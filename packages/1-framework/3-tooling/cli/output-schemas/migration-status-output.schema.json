@@ -44,16 +44,7 @@
                   "type": "string"
                 },
                 "status": {
-                  "anyOf": [
-                    {
-                      "const": "applied",
-                      "description": "Absent when the migration is on neither side of the path"
-                    },
-                    {
-                      "const": "pending",
-                      "description": "Absent when the migration is on neither side of the path"
-                    }
-                  ],
+                  "enum": ["applied", "pending"],
                   "description": "Absent when the migration is on neither side of the path"
                 }
               },
@@ -68,46 +59,25 @@
               ]
             }
           },
+          "origin": {
+            "enum": ["given", "signature-not-in-graph", "signed", "unknown", "unsigned"],
+            "description": "Where the status starts. `signed`: the database's contract signature, which the migration graph holds; `unsigned`: the database holds no signature for the space, so the status starts from the empty contract; `signature-not-in-graph`: the database's signature names a contract no migration reaches; `given`: the contract --from names; `unknown`: no database was read and no --from given. `currentContract` is absent when it is `unsigned` or `unknown`"
+          },
           "spaceId": {
             "type": "string"
-          },
-          "state": {
-            "anyOf": [
-              {
-                "const": "no-path",
-                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
-              },
-              {
-                "const": "pending",
-                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
-              },
-              {
-                "const": "signature-not-in-graph",
-                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
-              },
-              {
-                "const": "unknown",
-                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
-              },
-              {
-                "const": "unsigned",
-                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
-              },
-              {
-                "const": "up-to-date",
-                "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
-              }
-            ],
-            "description": "Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states"
           },
           "targetContract": {
             "type": "string"
           },
           "currentContract": {
             "type": "string"
+          },
+          "state": {
+            "enum": ["no-path", "pending", "up-to-date"],
+            "description": "Where the space stands against `targetContract`. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`. Absent when `origin` is `unknown`"
           }
         },
-        "required": ["migrations", "spaceId", "state", "targetContract"]
+        "required": ["migrations", "origin", "spaceId", "targetContract"]
       }
     },
     "policyDifferences": {

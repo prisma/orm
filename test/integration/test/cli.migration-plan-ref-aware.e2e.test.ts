@@ -204,11 +204,11 @@ withTempDir(({ createTempDir }) => {
             expect(apply.exitCode).toBe(0);
             const applyJson = parseJsonOutput<{
               migrations: readonly unknown[];
-              signatureHash: string;
+              signature: { storageHash: string };
               advancedRef?: { name: string; hash: string };
             }>(apply);
             expect(applyJson.migrations.length).toBeGreaterThanOrEqual(1);
-            expect(applyJson.signatureHash).toBe(planJson.to);
+            expect(applyJson.signature.storageHash).toBe(planJson.to);
             expect(applyJson.advancedRef).toEqual({
               name: 'db',
               hash: planJson.to,
@@ -240,7 +240,8 @@ withTempDir(({ createTempDir }) => {
             ).toBe(0);
             const applied = await runMigrate(ctx, ['--json']);
             expect(applied.exitCode).toBe(0);
-            const appliedHash = parseJsonOutput<{ signatureHash: string }>(applied).signatureHash;
+            const appliedHash = parseJsonOutput<{ signature: { storageHash: string } }>(applied)
+              .signature.storageHash;
 
             swapContract(ctx, 'contract-phone-bio');
             expect((await runContractEmit(ctx)).exitCode).toBe(0);
@@ -395,10 +396,10 @@ withTempDir(({ createTempDir }) => {
 
           const plan = await runMigrationPlan(ctx, ['--name', 'initial', '--json']);
           expect(plan.exitCode).toBe(0);
-          const planJson = parseJsonOutput<PlanJsonResult & { emittedExtensionDirs?: unknown[] }>(
-            plan,
-          );
-          expect(planJson.emittedExtensionDirs).toEqual([]);
+          const planJson = parseJsonOutput<
+            PlanJsonResult & { emittedExtensionMigrations?: unknown[] }
+          >(plan);
+          expect(planJson.emittedExtensionMigrations).toEqual([]);
           expect(listAppMigrationBundleDirs(ctx)).toHaveLength(1);
         });
       },
@@ -459,11 +460,11 @@ withTempDir(({ createTempDir }) => {
             expect(apply.exitCode).toBe(0);
             const applyJson = parseJsonOutput<{
               migrations: readonly unknown[];
-              signatureHash: string;
+              signature: { storageHash: string };
               advancedRef?: { name: string; hash: string };
             }>(apply);
             expect(applyJson.migrations.length).toBe(0);
-            expect(applyJson.signatureHash).toBe(dbRefHash);
+            expect(applyJson.signature.storageHash).toBe(dbRefHash);
             expect(applyJson.advancedRef).toEqual({ name: 'db', hash: dbRefHash });
             expect(readDbRefHash(ctx)).toBe(dbRefHash);
             expect(dbRefSnapshotExists(ctx)).toBe(true);

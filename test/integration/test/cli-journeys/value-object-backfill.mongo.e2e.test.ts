@@ -277,11 +277,12 @@ describe('Journeys (MongoDB): required fields new inside value objects and embed
     expect(planned.exitCode, `B1.06: migration plan: ${planned.stdout}\n${planned.stderr}`).toBe(0);
     const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
     expect({
-      pending: parseJsonOutput<{ pendingPlaceholders?: boolean }>(planned).pendingPlaceholders,
+      placeholderPaths: parseJsonOutput<{ placeholderPaths?: readonly string[] }>(planned)
+        .placeholderPaths,
       calls: fillCalls(readFileSync(join(dir, 'migration.ts'), 'utf-8')),
       ops: JSON.parse(readFileSync(join(dir, 'ops.json'), 'utf-8')),
     }).toEqual({
-      pending: true,
+      placeholderPaths: [expect.any(String)],
       calls: [
         "fillStoredKey({collection:'users',field:'addresses',path:'$[*].zip',value:placeholder('Address.zip:value')})",
         "fillStoredKey({collection:'users',field:'home',path:'$.zip',value:placeholder('Address.zip:value')})",
@@ -342,7 +343,7 @@ describe('Journeys (MongoDB): required fields new inside value objects and embed
     });
     await verifiedAndSettled(ctx, dbName, 'B2.06', async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
 
     await emit(ctx, { psl: ADDRESS_WITH_FLOOR_SEEN }, 'B2.07');
@@ -496,7 +497,7 @@ describe('Journeys (MongoDB): required fields new inside value objects and embed
     });
     await verifiedAndSettled(updateCtx, 'mongo_vo_b4_update', 'B4.15', async () => {
       const further = await runDbUpdate(updateCtx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
   });
 });

@@ -101,9 +101,11 @@ withTempDir(({ createTempDir }) => {
         );
         const apply2 = await runMigrate(ctx, ['--to', rollbackTarget, '-y', '--json']);
         expect(apply2.exitCode, 'apply rollback').toBe(0);
-        const applied2 = parseJsonOutput<{ mode: string; signatureHash: string }>(apply2);
+        const applied2 = parseJsonOutput<{ mode: string; signature: { storageHash: string } }>(
+          apply2,
+        );
         expect(applied2.mode, 'rollback applied').toBe('apply');
-        expect(applied2.signatureHash, 'signature moved back to C1').toBe(c1Hash);
+        expect(applied2.signature.storageHash, 'signature moved back to C1').toBe(c1Hash);
 
         // Graph has cycle (C1→C2→C1); planning from the rollback tip
         // (named explicitly — with no db ref, an unflagged plan would be

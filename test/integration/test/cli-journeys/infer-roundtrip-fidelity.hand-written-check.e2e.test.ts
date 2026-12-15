@@ -77,9 +77,9 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `db update --dry-run\n${stripAnsi(dryRun.stderr)}`).toBe(0);
         const plan = parseJsonOutput<{
-          readonly plan: { readonly operations: readonly { readonly id: string }[] };
+          readonly operations: readonly { readonly id: string }[];
         }>(dryRun);
-        const opIds = plan.plan.operations.map((op) => op.id);
+        const opIds = plan.operations.map((op) => op.id);
         expect(
           opIds.filter((id) => id.includes('CheckConstraint')),
           'no check-constraint operations for the hand-written check',

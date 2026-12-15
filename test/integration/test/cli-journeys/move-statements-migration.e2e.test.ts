@@ -221,17 +221,16 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx, [...MOVE, '--no-interactive', '--json']);
         expect(update.exitCode, `M2.05: db update with the move: ${update.stderr}`).toBe(0);
         const updated = parseJsonOutput<{
-          plan: { operations: readonly PlannedOperation[] };
+          operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(update);
-        expectOnlyTheMove(updated.plan.operations, updated.appliedStatements, 'M2.05');
+        expectOnlyTheMove(updated.operations, updated.appliedStatements, 'M2.05');
         await expectMovedState(ctx, db.connectionString, 'M2.06');
 
         const after = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(after.exitCode, `M2.07: db update --dry-run: ${after.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(after).plan
-            .operations,
+          parseJsonOutput<{ operations: readonly PlannedOperation[] }>(after).operations,
           'M2.07: nothing left to plan',
         ).toEqual([]);
       },

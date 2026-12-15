@@ -120,7 +120,7 @@ describe('migration plan', () => {
       to: HASH_TO,
       path: join('migrations', 'app', dirs.at(-1) ?? ''),
       operations: [{ id: 'table.user', label: 'Create table "user"', operationClass: 'additive' }],
-      emittedExtensionDirs: [],
+      emittedExtensionMigrations: [],
     });
     expect(dirs.at(-1)).toMatch(/_add_users$/);
   });
@@ -325,9 +325,10 @@ describe('migration plan', () => {
     expect(warnings.map(({ code, severity }) => ({ code, severity }))).toEqual([
       { code: 'MIGRATION.PLAN_ORIGIN_FORKS', severity: 'warn' },
     ]);
-    expect(warnings[0]?.summary).toContain("'db'");
-    expect(warnings[0]?.summary).toContain(HASH_FROM);
-    expect(warnings[0]?.summary).toContain(HASH_MID);
+    expect(warnings[0]?.meta).toEqual({
+      ref: { name: 'db', hash: HASH_FROM },
+      outgoingTo: [HASH_MID],
+    });
     expect(run.presented?.data).not.toHaveProperty('warnings');
   });
 
@@ -867,14 +868,12 @@ describe('migration plan', () => {
 
       expect(run.exitCode).toBe(0);
       const data = run.presented?.data as {
-        readonly pendingPlaceholders: boolean;
         readonly path: string;
         readonly baselinePath: string;
         readonly placeholderPaths: readonly string[];
         readonly operations: readonly { readonly id: string }[];
         readonly appliedStatements: readonly { readonly operationIndexes: readonly number[] }[];
       };
-      expect(data.pendingPlaceholders).toBe(true);
       expect([data.baselinePath, data.path]).toEqual([
         expect.stringMatching(/^migrations\/app\/[^/]+$/),
         expect.stringMatching(/^migrations\/app\/[^/]+$/),
@@ -908,7 +907,7 @@ describe('migration plan', () => {
       expect(answered.exitCode).toBe(0);
       const data = answered.presented?.data as { readonly path: string };
       expect(data.path).toMatch(/^migrations\/app\/[^/]+$/);
-      expect(data).toMatchObject({ pendingPlaceholders: true, placeholderPaths: [data.path] });
+      expect(data).toMatchObject({ placeholderPaths: [data.path] });
     });
 
     it('repeats the --config it was given in the commands that run the stub', async () => {
@@ -1118,7 +1117,7 @@ describe('migration plan', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      emittedExtensionDirs: [{ spaceId: 'cipherstash', dirName: '0001_seed' }],
+      emittedExtensionMigrations: [{ spaceId: 'cipherstash', dirName: '0001_seed' }],
     });
     const extensionDir = join('db-migrations', 'cipherstash', '0001_seed');
     const fieldRows = (run.presented?.presentation.human ?? []).flatMap((block) =>

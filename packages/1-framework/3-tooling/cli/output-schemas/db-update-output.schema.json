@@ -4,77 +4,28 @@
   "type": "object",
   "properties": {
     "mode": {
-      "anyOf": [
-        {
-          "const": "apply",
-          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
-        },
-        {
-          "const": "plan",
-          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
-        }
-      ],
+      "enum": ["apply", "plan"],
       "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
     },
-    "plan": {
-      "type": "object",
-      "properties": {
-        "destination": {
-          "type": "object",
-          "properties": {
-            "storageHash": {
-              "type": "string"
-            },
-            "profileHash": {
-              "type": "string"
-            }
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
           },
-          "required": ["storageHash"]
-        },
-        "operations": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string",
-                "description": "What the operation does, for people. Not promised"
-              },
-              "operationClass": {
-                "type": "string",
-                "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
-              }
-            },
-            "required": ["id", "label", "operationClass"]
+          "label": {
+            "type": "string",
+            "description": "What the operation does, for people. Not promised"
+          },
+          "operationClass": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
           }
         },
-        "preview": {
-          "type": "object",
-          "properties": {
-            "statements": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "language": {
-                    "type": "string",
-                    "description": "The statement's language, as the database family names it"
-                  },
-                  "text": {
-                    "type": "string"
-                  }
-                },
-                "required": ["language", "text"]
-              }
-            }
-          },
-          "required": ["statements"]
-        }
-      },
-      "required": ["destination", "operations"]
+        "required": ["id", "label", "operationClass"]
+      }
     },
     "target": {
       "type": "object",
@@ -88,6 +39,10 @@
       },
       "required": ["familyId", "id"]
     },
+    "to": {
+      "type": "string",
+      "description": "The storage hash the plan ends at"
+    },
     "accessChanges": {
       "type": "array",
       "items": {
@@ -95,6 +50,10 @@
         "properties": {
           "answered": {
             "type": "boolean"
+          },
+          "argument": {
+            "type": "string",
+            "description": "The subject as --delete or --allow takes it"
           },
           "operationIndex": {
             "type": "number"
@@ -119,7 +78,8 @@
                 "type": "string"
               },
               "name": {
-                "type": "string"
+                "type": "string",
+                "description": "The name the database knows a `storage` subject by"
               },
               "namespaceId": {
                 "type": "string"
@@ -130,21 +90,18 @@
             },
             "required": ["kind"]
           },
-          "text": {
-            "type": "string",
-            "description": "The subject as --delete or --allow takes it"
-          },
           "answeredBy": {
             "type": "object",
             "properties": {
-              "text": {
-                "type": "string"
+              "argument": {
+                "type": "string",
+                "description": "The subject as --delete or --allow takes it"
               },
               "verb": {
                 "enum": ["allow", "delete"]
               }
             },
-            "required": ["text", "verb"]
+            "required": ["argument", "verb"]
           },
           "loss": {
             "type": "string",
@@ -154,7 +111,7 @@
             "type": "string"
           }
         },
-        "required": ["answered", "operationIndex", "subject", "text"]
+        "required": ["answered", "argument", "operationIndex", "subject"]
       }
     },
     "addedNamespaces": {
@@ -165,6 +122,7 @@
     },
     "advancedRef": {
       "type": "object",
+      "description": "The ref the run moves: in `apply` mode it was moved, in `plan` mode it would be",
       "properties": {
         "hash": {
           "type": "string"
@@ -193,58 +151,37 @@
                 "type": "string",
                 "description": "An open set: a later release may add values. Known values: rename, convert, backfill, delete, allow"
               },
+              "coordinate": {
+                "type": "object",
+                "description": "What a convert or backfill statement names",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              },
               "entity": {
                 "type": "string",
                 "description": "An open set: a later release may add values. Known values: namespace, model, field, enumValue, valueObjectField"
               },
-              "field": {
+              "fromCoordinate": {
                 "type": "object",
-                "properties": {
-                  "enum": {
-                    "type": "string"
-                  },
-                  "field": {
-                    "type": "string"
-                  },
-                  "member": {
-                    "type": "string"
-                  },
-                  "model": {
-                    "type": "string"
-                  },
-                  "namespaceId": {
-                    "type": "string"
-                  },
-                  "valueObject": {
-                    "type": "string"
-                  }
-                }
-              },
-              "from": {
-                "type": "object",
-                "properties": {
-                  "enum": {
-                    "type": "string"
-                  },
-                  "field": {
-                    "type": "string"
-                  },
-                  "member": {
-                    "type": "string"
-                  },
-                  "model": {
-                    "type": "string"
-                  },
-                  "namespaceId": {
-                    "type": "string"
-                  },
-                  "valueObject": {
-                    "type": "string"
-                  }
-                }
-              },
-              "model": {
-                "type": "object",
+                "description": "What a rename renames, in the origin contract",
                 "properties": {
                   "enum": {
                     "type": "string"
@@ -268,6 +205,7 @@
               },
               "subject": {
                 "type": "object",
+                "description": "What a delete or allow statement consents to",
                 "properties": {
                   "kind": {
                     "type": "string",
@@ -286,7 +224,8 @@
                     "type": "string"
                   },
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The name the database knows a `storage` subject by"
                   },
                   "namespaceId": {
                     "type": "string"
@@ -297,8 +236,9 @@
                 },
                 "required": ["kind"]
               },
-              "to": {
+              "toCoordinate": {
                 "type": "object",
+                "description": "What a rename names it, in the destination contract",
                 "properties": {
                   "enum": {
                     "type": "string"
@@ -360,6 +300,10 @@
           "answered": {
             "type": "boolean"
           },
+          "argument": {
+            "type": "string",
+            "description": "The subject as --delete or --allow takes it"
+          },
           "operationIndex": {
             "type": "number"
           },
@@ -383,7 +327,8 @@
                 "type": "string"
               },
               "name": {
-                "type": "string"
+                "type": "string",
+                "description": "The name the database knows a `storage` subject by"
               },
               "namespaceId": {
                 "type": "string"
@@ -394,21 +339,18 @@
             },
             "required": ["kind"]
           },
-          "text": {
-            "type": "string",
-            "description": "The subject as --delete or --allow takes it"
-          },
           "answeredBy": {
             "type": "object",
             "properties": {
-              "text": {
-                "type": "string"
+              "argument": {
+                "type": "string",
+                "description": "The subject as --delete or --allow takes it"
               },
               "verb": {
                 "enum": ["allow", "delete"]
               }
             },
-            "required": ["text", "verb"]
+            "required": ["argument", "verb"]
           },
           "loss": {
             "type": "string",
@@ -418,7 +360,7 @@
             "type": "string"
           }
         },
-        "required": ["answered", "operationIndex", "subject", "text"]
+        "required": ["answered", "argument", "operationIndex", "subject"]
       }
     },
     "databasePoliciesUpdated": {
@@ -506,8 +448,12 @@
           },
           "signature": {
             "type": "object",
+            "description": "The signature the space holds after the run; in `apply` mode only",
             "properties": {
               "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
                 "type": "string"
               }
             },
@@ -523,17 +469,28 @@
         "enum": ["accessWidening", "dataLoss"]
       }
     },
-    "plannedAdvanceRef": {
+    "preview": {
       "type": "object",
       "properties": {
-        "hash": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string",
+                "description": "The statement as the database runs it"
+              },
+              "language": {
+                "type": "string",
+                "description": "The statement's language, as the database family names it"
+              }
+            },
+            "required": ["body", "language"]
+          }
         }
       },
-      "required": ["hash", "name"]
+      "required": ["statements"]
     },
     "removedNamespaces": {
       "type": "array",
@@ -546,14 +503,15 @@
           "answeredBy": {
             "type": "object",
             "properties": {
-              "text": {
-                "type": "string"
+              "argument": {
+                "type": "string",
+                "description": "The subject as --delete or --allow takes it"
               },
               "verb": {
                 "const": "delete"
               }
             },
-            "required": ["text", "verb"]
+            "required": ["argument", "verb"]
           }
         },
         "required": ["namespaceId"]
@@ -561,6 +519,7 @@
     },
     "signature": {
       "type": "object",
+      "description": "The application space's signature after the run; in `apply` mode only",
       "properties": {
         "storageHash": {
           "type": "string"
@@ -587,5 +546,5 @@
       }
     }
   },
-  "required": ["mode", "plan", "target"]
+  "required": ["mode", "operations", "target", "to"]
 }

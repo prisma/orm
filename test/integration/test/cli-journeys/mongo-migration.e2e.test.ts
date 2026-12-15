@@ -469,7 +469,7 @@ MigrationCLI.run(import.meta.url, M);
     expect(apply1.exitCode, `migrate additive: ${apply1.stdout}\n${apply1.stderr}`).toBe(0);
     const apply1Result = parseJsonOutput<{
       mode: string;
-      signatureHash: string;
+      signature: { storageHash: string };
       pathDecision?: {
         requiredInvariants: readonly string[];
         satisfiedInvariants: readonly string[];
@@ -526,11 +526,13 @@ MigrationCLI.run(import.meta.url, M);
     expect(apply2.exitCode, `re-apply: ${apply2.stdout}\n${apply2.stderr}`).toBe(0);
     const apply2Result = parseJsonOutput<{
       mode: string;
-      signatureHash: string;
+      signature: { storageHash: string };
       migrations: readonly unknown[];
     }>(apply2);
     expect(apply2Result.mode, 're-apply applied').toBe('apply');
-    expect(apply2Result.signatureHash, 'signature unchanged').toBe(apply1Result.signatureHash);
+    expect(apply2Result.signature.storageHash, 'signature unchanged').toBe(
+      apply1Result.signature.storageHash,
+    );
     expect(apply2Result.migrations, 'nothing to apply').toEqual([]);
 
     const usersAfterReApply = await client

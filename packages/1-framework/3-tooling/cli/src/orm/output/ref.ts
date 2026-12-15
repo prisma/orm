@@ -4,10 +4,12 @@ import type {
   DeclaredPoliciesReport,
   RefPoliciesResult,
 } from '../../control-api/operations/ref-policies';
+import { POLICY_SETTINGS, type PolicyEffect } from '../../utils/policy-settings';
 import {
   type DeclaredPoliciesOutput,
   declaredPoliciesOf,
   declaredPoliciesOutput,
+  everyValueOf,
   openSet,
   refNameOutput,
   refOutput,
@@ -24,13 +26,15 @@ export type MigrationRefDeleteOutput = typeof migrationRefDeleteOutput.infer;
 
 const policyValueOutput = type('string | string[]');
 
+const POLICY_EFFECTS = everyValueOf<PolicyEffect>()(['tightens', 'loosens', 'unchanged']);
+
 /** A setting a command changed in a ref's declaration; `before` or `after` is absent where the ref declared nothing. */
 const policyChangeOutput = type({
-  setting: openSet(['change', 'dataProtection.dataLoss', 'dataProtection.accessWidening']),
+  setting: openSet(POLICY_SETTINGS),
   'before?': policyValueOutput,
   'after?': policyValueOutput,
   effect: type
-    .enumerated('tightens', 'loosens', 'unchanged')
+    .enumerated(...POLICY_EFFECTS)
     .describe('What the change does to the policy in effect'),
 });
 

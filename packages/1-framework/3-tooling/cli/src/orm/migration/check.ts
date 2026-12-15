@@ -40,13 +40,10 @@ const FINDINGS_EXIT_CODE = 4;
  * makes it legal — the engine refuses a severity-`error` diagnostic only on a
  * run that exits 0.
  *
- * The summary leads with the path because the engine's diagnostic renderer
+ * The summary names the path because the engine's diagnostic renderer
  * prints `code`, `summary`, `why` and the next actions and never prints
- * `where`. Several failure texts name no package on their own — a hash
- * mismatch reads "Stored hash X does not match recomputed hash Y" — so
- * without the path a project with fifty migrations cannot be told which one
- * is broken. `where` still carries the path on its own for a `--json`
- * consumer.
+ * `where`, and several causes name no package on their own. The cause is
+ * `why`; `where` carries the path on its own for a `--json` consumer.
  */
 function failureDiagnostic(failure: CheckFailure): Diagnostic {
   if (!isStructuredErrorCode(failure.code)) {
@@ -57,7 +54,8 @@ function failureDiagnostic(failure: CheckFailure): Diagnostic {
   return {
     code: failure.code,
     severity: 'error',
-    summary: `${failure.where}: ${failure.why}`,
+    summary: `${failure.where} failed the check`,
+    why: failure.why,
     nextActions: failure.nextActions,
     where: { path: failure.where },
     meta: { spaceId: failure.space },

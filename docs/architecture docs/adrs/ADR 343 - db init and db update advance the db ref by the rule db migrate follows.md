@@ -36,7 +36,7 @@ The checkout's `migrations/app/refs/db.json` stays as committed. A job that does
 | `--advance-ref` and `--no-advance-ref` together | Refused before anything runs (`CLI.ADVANCE_REF_ARG_CONFLICT`) |
 | A ref that cannot be written after the database changed | The warning `MIGRATION.REF_NOT_WRITTEN`; the command exits 0 |
 
-A `--dry-run` of `db init` or `db update` reports the ref an apply would write as `plannedAdvanceRef`, by the same rule, and writes nothing. So a dry run with `--advance-ref <name>` plans `<name>`, in CI and with `--db` too. When CI is the only reason no ref would move, it reports none and gives the same one-line notice, worded for a preview. The rows of ADR 327 about a run that ends at the empty contract apply only to `db migrate`: `db init` ends at the emitted contract, and `db update` at the emitted contract or at a migration's destination.
+A `--dry-run` of `db init` or `db update` reports the ref an apply would write, by the same rule, as `advancedRef` with `mode: 'plan'`, and writes nothing. So a dry run with `--advance-ref <name>` plans `<name>`, in CI and with `--db` too. When CI is the only reason no ref would move, it reports none and gives the same one-line notice, worded for a preview. The rows of ADR 327 about a run that ends at the empty contract apply only to `db migrate`: `db init` ends at the emitted contract, and `db update` at the emitted contract or at a migration's destination.
 
 The warning's next action is a command that writes the ref later:
 

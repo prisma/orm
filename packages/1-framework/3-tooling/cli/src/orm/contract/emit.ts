@@ -16,35 +16,31 @@ import { controlProgressReporter } from '../progress';
 type EmitDocument = ContractEmitOutput;
 
 /** The packages `contract.d.ts` imports types from that are not installed, as a finding, with the packages in `meta`. */
-function typePackagesMissingDiagnostic(warning: string): Diagnostic {
-  const packages = warning
-    .split('\n')
-    .filter((line) => line.startsWith('  - '))
-    .map((line) => line.slice('  - '.length));
+function typePackagesMissingDiagnostic(packages: readonly string[]): Diagnostic {
   return {
     code: 'CONTRACT.TYPE_PACKAGES_MISSING',
     severity: 'warn',
     summary: 'contract.d.ts imports types from packages that are not installed',
     why: `The packages are ${packages.join(', ')}. TypeScript cannot read the contract's types until they are installed.`,
     nextActions: [{ kind: 'user-choice', label: 'Install them with your package manager' }],
-    meta: { packages },
+    meta: { packages: [...packages] },
   };
 }
 
-function hashRows(document: EmitDocument): Block {
+function hashRows({ contract }: EmitDocument): Block {
   return {
     kind: 'fields',
     rows: [
-      { label: 'storageHash', value: [{ text: document.storageHash, tone: 'identifier' }] },
-      ...(document.executionHash === undefined
+      { label: 'storageHash', value: [{ text: contract.storageHash, tone: 'identifier' }] },
+      ...(contract.executionHash === undefined
         ? []
         : [
             {
               label: 'executionHash',
-              value: [{ text: document.executionHash, tone: 'identifier' as const }],
+              value: [{ text: contract.executionHash, tone: 'identifier' as const }],
             },
           ]),
-      { label: 'profileHash', value: [{ text: document.profileHash, tone: 'identifier' }] },
+      { label: 'profileHash', value: [{ text: contract.profileHash, tone: 'identifier' }] },
     ],
   };
 }
@@ -210,14 +206,16 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
           ? []
           : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
       ];
-      if (result.validationWarning !== undefined) {
-        diagnostics.push(typePackagesMissingDiagnostic(result.validationWarning));
+      if (result.missingTypePackages !== undefined) {
+        diagnostics.push(typePackagesMissingDiagnostic(result.missingTypePackages));
       }
 
       const document: EmitDocument = {
-        storageHash: result.storageHash,
-        ...ifDefined('executionHash', result.executionHash),
-        profileHash: result.profileHash,
+        contract: {
+          storageHash: result.storageHash,
+          ...ifDefined('executionHash', result.executionHash),
+          profileHash: result.profileHash,
+        },
         files: { json: result.files.json, dts: result.files.dts },
         pinnedFiles: result.pinnedFiles.map(({ spaceId, path }) => ({ spaceId, path })),
         ...ifDefined(

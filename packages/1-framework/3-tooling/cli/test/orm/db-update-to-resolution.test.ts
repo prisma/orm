@@ -300,18 +300,15 @@ describe('db update --to bundle resolution', () => {
       expect(run.presented?.data).toEqual({
         mode: 'plan',
         target: { familyId: 'sql', id: 'postgres' },
-        plan: {
-          destination: { storageHash: HASH_B },
-          operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
-        },
+        to: HASH_B,
+        operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
         appliedStatements: [],
         dataLoss: [],
         accessChanges: [],
         removedNamespaces: [],
         addedNamespaces: [],
-        plannedAdvanceRef: { name: 'db', hash: HASH_B },
+        advancedRef: { name: 'db', hash: HASH_B },
       });
-      expect(run.presented?.data).not.toHaveProperty('advancedRef');
     },
   );
 

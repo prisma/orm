@@ -136,7 +136,7 @@ withTempDir(({ createTempDir }) => {
           parseJsonOutput<Record<string, unknown>>(update),
           'N2.04: names the changed table',
         ).toMatchObject({
-          plan: { operations: [] },
+          operations: [],
           changedStorageEntities: [
             {
               plane: 'storage',

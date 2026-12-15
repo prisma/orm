@@ -77,7 +77,7 @@ describe('the orm command family', () => {
     expect(error.docsUrl).toBe(docsUrlFor(error.code));
   });
 
-  it('retires the removed verb, db migrate --dry-run, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
+  it('retires the removed verb, db migrate --show, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
     expect(
       ormCommandFamily.redirects.map(({ from, flag, replacement }) => ({
         from,

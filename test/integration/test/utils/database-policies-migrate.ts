@@ -72,7 +72,7 @@ async function pendingRefWithPolicies(project: PolicyProject) {
 interface MigrateJson {
   readonly mode: 'plan' | 'apply';
   readonly migrations: readonly unknown[];
-  readonly signatureHash?: string;
+  readonly signature?: { readonly storageHash: string };
   readonly databasePoliciesUpdated?: readonly unknown[];
 }
 
@@ -203,7 +203,7 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         expect({ ...document, migrations: document.migrations.length }).toMatchObject({
           mode: 'apply',
           migrations: 1,
-          signatureHash: next,
+          signature: { storageHash: next },
           databasePoliciesUpdated: [CHANGE_DIFFERENCE],
         });
         expect({
@@ -267,11 +267,11 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         const document = parseJsonOutput<MigrateJson>(applied);
         expect({
           migrations: document.migrations.length,
-          signatureHash: document.signatureHash,
+          storageHash: document.signature?.storageHash,
           databasePoliciesUpdated: document.databasePoliciesUpdated,
         }).toStrictEqual({
           migrations: 1,
-          signatureHash: next,
+          storageHash: next,
           databasePoliciesUpdated: undefined,
         });
         expect({

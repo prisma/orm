@@ -175,7 +175,7 @@ async function expectSettled(
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }
@@ -262,8 +262,8 @@ withTempDir(({ createTempDir }) => {
             statement: {
               kind: 'rename',
               entity: 'namespace',
-              from: { namespaceId: 'billing' },
-              to: { namespaceId: 'finance' },
+              fromCoordinate: { namespaceId: 'billing' },
+              toCoordinate: { namespaceId: 'finance' },
             },
           },
           {
@@ -271,8 +271,8 @@ withTempDir(({ createTempDir }) => {
             statement: {
               kind: 'rename',
               entity: 'model',
-              from: { namespaceId: 'billing', model: 'Invoice' },
-              to: { namespaceId: 'finance', model: 'Bill' },
+              fromCoordinate: { namespaceId: 'billing', model: 'Invoice' },
+              toCoordinate: { namespaceId: 'finance', model: 'Bill' },
             },
           },
         ]);
@@ -338,12 +338,10 @@ withTempDir(({ createTempDir }) => {
           `N3.05: db update --delete billing: ${JSON.stringify(engineError(update))}`,
         ).toBe(0);
         const updated = parseJsonOutput<{
-          plan: { operations: readonly PlannedOperation[] };
+          operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(update);
-        expect(updated.plan.operations.map(({ label }) => label).at(-1)).toBe(
-          'Drop schema "billing"',
-        );
+        expect(updated.operations.map(({ label }) => label).at(-1)).toBe('Drop schema "billing"');
         expect(
           updated.appliedStatements
             .map(

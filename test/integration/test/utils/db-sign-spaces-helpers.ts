@@ -10,7 +10,7 @@ import { timeouts, withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import { expect } from 'vitest';
 import { TEST_BASELINE_INVARIANT_ID, TEST_SPACE_ID } from '../contract-space-fixture/constants';
-import { runOnEngine } from './cli-test-helpers';
+import { type EngineRunResult, runOnEngine } from './cli-test-helpers';
 import { engineDiagnosticCodes, planMigrationAndSelfEmit } from './journey-test-helpers';
 
 export const OLD_APP_HASH = `0ld0a99${'1'.repeat(57)}`;
@@ -64,14 +64,28 @@ function emittedStorageHash(project: Project): string {
   return contract.storage.storageHash;
 }
 
-export function signedSpaces(run: { readonly presented: { readonly data: unknown } | undefined }) {
-  const data = run.presented?.data as { readonly spaces: readonly SignedSpaceJson[] } | undefined;
-  return (data?.spaces ?? []).map((space) => ({
+/** How every space ended: the result's `spaces`, or the error's `meta.spaces` when a space was left unsigned. */
+export function signedSpaces(run: Pick<EngineRunResult, 'envelope' | 'presented'>) {
+  const document = (run.envelope?.ok === false ? run.envelope.error.meta : run.presented?.data) as
+    | { readonly spaces?: readonly SignedSpaceJson[] }
+    | undefined;
+  return (document?.spaces ?? []).map((space) => ({
     spaceId: space.spaceId,
     outcome: space.outcome,
     storageHash: space.contract.storageHash,
     previous: space.previous?.storageHash,
   }));
+}
+
+/** A `db sign` that left a space unsigned fails, whatever it signed. */
+export function expectSpacesNotSigned(
+  run: Pick<EngineRunResult, 'exitCode' | 'stderr' | 'envelope'>,
+) {
+  expect(run.exitCode, `db sign: ${run.stderr}`).toBe(2);
+  expect(run.envelope).toMatchObject({
+    ok: false,
+    error: { code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED' },
+  });
 }
 
 export async function prepareProject(
@@ -138,7 +152,7 @@ export async function signRefusingTestSpace(
 
   const first = await runOnEngine(project, ['db', 'sign', '--json']);
 
-  expect(first.exitCode, `first sign: ${first.stderr}`).toBe(4);
+  expectSpacesNotSigned(first);
   expect(signedSpaces(first)).toEqual([
     { spaceId: 'app', outcome: 'created', storageHash: hashes.appHash, previous: undefined },
     {

@@ -36,7 +36,9 @@ export function renderPreviewStatement(text: string, language: string): string |
  * empty arrays, but we have no evidence the preview is SQL-only when no
  * statements are present, so the family-agnostic label is the safer default.
  */
-export function previewBlockHeader(preview: OperationPreview): string {
+export function previewBlockHeader(preview: {
+  readonly statements: readonly { readonly language: string }[];
+}): string {
   const allSql =
     preview.statements.length > 0 && preview.statements.every((s) => s.language === 'sql');
   return allSql ? 'DDL preview' : 'Operation preview';

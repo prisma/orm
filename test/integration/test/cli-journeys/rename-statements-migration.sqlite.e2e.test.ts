@@ -149,8 +149,8 @@ function expectAppliedStatements(
       statement: {
         kind: 'rename',
         entity: 'model',
-        from: { model: 'Profile' },
-        to: { model: 'User' },
+        fromCoordinate: { model: 'Profile' },
+        toCoordinate: { model: 'User' },
       },
     },
     {
@@ -158,8 +158,8 @@ function expectAppliedStatements(
       statement: {
         kind: 'rename',
         entity: 'field',
-        from: { model: 'Profile', field: 'name' },
-        to: { model: 'User', field: 'fullName' },
+        fromCoordinate: { model: 'Profile', field: 'name' },
+        toCoordinate: { model: 'User', field: 'fullName' },
       },
     },
   ]);
@@ -303,32 +303,24 @@ withTempDir(({ createTempDir }) => {
         expect(update.exitCode, `S2.04: db update with statements: ${update.stderr}`).toBe(0);
         const updated = parseJsonOutput<{
           mode: string;
-          plan: { operations: readonly PlannedOperation[]; destination: { storageHash: string } };
+          to: string;
+          operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(update);
         expect(updated.mode, 'S2.04: db update applies without consent').toBe('apply');
-        expectOnlyRenames(updated.plan.operations, 'S2.04');
-        expectAppliedStatements(updated.appliedStatements, updated.plan.operations, 'S2.04');
+        expectOnlyRenames(updated.operations, 'S2.04');
+        expectAppliedStatements(updated.appliedStatements, updated.operations, 'S2.04');
         await expectRenamedState(ctx, 'S2.05');
 
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S2.06: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan
-            .operations,
+          parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
           'S2.06: db update without statements plans nothing against the live database',
         ).toEqual([]);
 
         expect(
-          existsSync(
-            join(
-              ctx.testDir,
-              'migrations',
-              'snapshots',
-              updated.plan.destination.storageHash,
-              'contract.json',
-            ),
-          ),
+          existsSync(join(ctx.testDir, 'migrations', 'snapshots', updated.to, 'contract.json')),
           'S2.07: db update stored the snapshot of the contract it applied',
         ).toBe(true);
         const again = await runDbUpdate(ctx, [...RENAMES, '--json']);

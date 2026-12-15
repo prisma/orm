@@ -144,10 +144,12 @@ function output(run: { readonly stdout: string; readonly stderr: string }): stri
 
 function storageHashOf(run: EngineCommandResult): string {
   const data = run.presented?.data;
-  if (typeof data !== 'object' || data === null || !('storageHash' in data)) {
+  const contract =
+    typeof data === 'object' && data !== null && 'contract' in data ? data.contract : undefined;
+  if (typeof contract !== 'object' || contract === null || !('storageHash' in contract)) {
     throw new Error('contract emit reported no storage hash');
   }
-  const { storageHash } = data;
+  const { storageHash } = contract;
   if (typeof storageHash !== 'string') {
     throw new Error('contract emit reported a storage hash that is not a string');
   }
@@ -177,7 +179,7 @@ async function printAndVerify(ctx: JourneyContext, connectionString: string): Pr
   expect(print.exitCode, `contract print\n${output(print)}`).toBe(0);
   expect(print.presented?.data).toMatchObject({
     psl: { path: 'contract.prisma' },
-    source: ['schema.prisma'],
+    sourcePaths: ['schema.prisma'],
   });
 
   const written = readFileSync(join(ctx.testDir, 'contract.prisma'), 'utf-8');

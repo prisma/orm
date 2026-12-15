@@ -179,12 +179,11 @@ describe('db init', () => {
     expect(resultMatchingOutputSchema('db init', run.envelope)).toMatchObject({
       mode: 'apply',
       target: { familyId: 'sql', id: 'postgres' },
-      plan: { destination: { storageHash: DEST_HASH } },
+      to: DEST_HASH,
       execution: { operationsPlanned: 2, operationsExecuted: 2 },
       signature: { storageHash: SIGNATURE_HASH },
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
     });
-    expect(run.presented?.data).not.toHaveProperty('plannedAdvanceRef');
     expect(run.presented?.data).not.toHaveProperty('appliedStatements');
   });
 

@@ -1,6 +1,14 @@
+import type { ControlPolicy } from '@internal/contract/types';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { type } from 'arktype';
-import { openSet, targetOutput } from './shapes';
+import { everyValueOf, type KnownCases, openSet, targetOutput } from './shapes';
+
+const CONTROL_POLICIES = everyValueOf<KnownCases<ControlPolicy>>()([
+  'managed',
+  'tolerated',
+  'external',
+  'observed',
+]);
 
 const hashFields = {
   storageHash: 'string',
@@ -9,7 +17,7 @@ const hashFields = {
 } as const;
 
 export const contractEmitOutput = type({
-  ...hashFields,
+  contract: hashFields,
   files: { json: 'string', dts: 'string' },
   pinnedFiles: type({ spaceId: 'string', path: 'string' }).array(),
   'rewrittenSnapshot?': {
@@ -29,7 +37,7 @@ export const contractPrintOutput = type({
     'The contract source files, relative to the working directory',
   ),
   sourceSettings: {
-    'defaultControlPolicy?': openSet(['managed', 'tolerated', 'external', 'observed']),
+    'defaultControlPolicy?': openSet(CONTROL_POLICIES),
   },
 });
 export type ContractPrintOutput = typeof contractPrintOutput.infer;

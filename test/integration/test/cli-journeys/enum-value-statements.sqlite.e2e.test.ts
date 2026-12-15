@@ -153,8 +153,8 @@ withTempDir(({ createTempDir }) => {
             statement: {
               kind: 'rename',
               entity: 'enumValue',
-              from: { enum: 'Status', member: 'ARCHIVED' },
-              to: { enum: 'Status', member: 'RETIRED' },
+              fromCoordinate: { enum: 'Status', member: 'ARCHIVED' },
+              toCoordinate: { enum: 'Status', member: 'RETIRED' },
             },
             operationIndexes: [0],
           },
@@ -176,7 +176,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S1.08: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+          parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
           'S1.08: nothing left to plan',
         ).toEqual([]);
       },
@@ -219,7 +219,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S2.07: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+          parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
           'S2.07: nothing left to plan',
         ).toEqual([]);
       },

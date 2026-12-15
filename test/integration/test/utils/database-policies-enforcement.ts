@@ -244,9 +244,13 @@ export function definePolicyEnforcementJourneys(
 
         const sign = await runDbSign(project.ctx, ['--json']);
 
-        expect(sign.exitCode, `db sign: ${sign.stdout}\n${sign.stderr}`).toBe(4);
-        expect(parseJsonOutput(sign), `db sign: ${sign.stdout}\n${sign.stderr}`).toMatchObject({
-          spaces: [{ spaceId: 'app', outcome: 'failed' }],
+        expect(sign.exitCode, `db sign: ${sign.stdout}\n${sign.stderr}`).toBe(2);
+        expect(sign.envelope, `db sign: ${sign.stdout}\n${sign.stderr}`).toMatchObject({
+          ok: false,
+          error: {
+            code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+            meta: { spaces: [{ spaceId: 'app', outcome: 'failed' }] },
+          },
         });
         expect((await appSignature(project))?.storageHash).toBe(base);
       });

@@ -181,7 +181,7 @@ withTempDir(({ createTempDir }) => {
         expect(applyRef.exitCode, 'apply --to prod').toBe(0);
         const applyResult = parseJsonOutput<{
           mode: string;
-          signatureHash: string;
+          signature: { storageHash: string };
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
@@ -189,7 +189,7 @@ withTempDir(({ createTempDir }) => {
           };
         }>(applyRef);
         expect(applyResult.mode, 'O.07: applied').toBe('apply');
-        expect(applyResult.signatureHash, 'O.07: signature advanced to C2').toBe(c2Hash);
+        expect(applyResult.signature.storageHash, 'O.07: signature advanced to C2').toBe(c2Hash);
         expect(applyResult.pathDecision?.requiredInvariants, 'O.07: required reflects ref').toEqual(
           [INVARIANT_ID],
         );
@@ -236,11 +236,11 @@ withTempDir(({ createTempDir }) => {
         expect(reapply.exitCode, 're-apply --to prod').toBe(0);
         const reapplyResult = parseJsonOutput<{
           mode: string;
-          signatureHash: string;
+          signature: { storageHash: string };
           migrations: readonly unknown[];
         }>(reapply);
         expect(reapplyResult.mode, 'O.10: applied').toBe('apply');
-        expect(reapplyResult.signatureHash, 'O.10: signature unchanged').toBe(c2Hash);
+        expect(reapplyResult.signature.storageHash, 'O.10: signature unchanged').toBe(c2Hash);
         expect(reapplyResult.migrations, 'O.10: nothing to apply').toEqual([]);
       },
       timeouts.spinUpPpgDev,
@@ -513,7 +513,7 @@ withTempDir(({ createTempDir }) => {
         const apply1 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply1.exitCode, 'apply --to prod after rollback').toBe(0);
         expect(
-          parseJsonOutput<{ signatureHash: string }>(apply1).signatureHash,
+          parseJsonOutput<{ signature: { storageHash: string } }>(apply1).signature.storageHash,
           'R.02: signature at C2',
         ).toBe(c2Hash);
 
@@ -541,13 +541,15 @@ withTempDir(({ createTempDir }) => {
         const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply2.exitCode, 're-apply --to prod after rollback').toBe(0);
         const apply2Result = parseJsonOutput<{
-          signatureHash: string;
+          signature: { storageHash: string };
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
           };
         }>(apply2);
-        expect(apply2Result.signatureHash, 'R.04: signature advanced back to C2').toBe(c2Hash);
+        expect(apply2Result.signature.storageHash, 'R.04: signature advanced back to C2').toBe(
+          c2Hash,
+        );
         // effectiveRequired empties out: the signature still has the id, so the
         // CLI's signature-subtraction strips it from the required set before
         // routing. requiredInvariants in pathDecision reflects the EFFECTIVE
@@ -663,7 +665,7 @@ MigrationCLI.run(import.meta.url, M);
           `apply --to prod (subset ref): ${applyRef.stdout}\n${applyRef.stderr}`,
         ).toBe(0);
         const applyResult = parseJsonOutput<{
-          signatureHash: string;
+          signature: { storageHash: string };
           migrations: readonly {
             dirName: string;
             from?: string;
@@ -679,7 +681,7 @@ MigrationCLI.run(import.meta.url, M);
             }[];
           };
         }>(applyRef);
-        expect(applyResult.signatureHash, 'S.05: signature still at C1').toBe(c1Hash);
+        expect(applyResult.signature.storageHash, 'S.05: signature still at C1').toBe(c1Hash);
         expect(applyResult.migrations[0]?.operationsExecuted, 'S.05: data transform executed').toBe(
           1,
         );

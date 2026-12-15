@@ -165,7 +165,7 @@ describe('db sign', () => {
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(existsSync(refsDirOf(dir))).toBe(false);
       expect(existsSync(join(dir, 'migrations', 'snapshots'))).toBe(false);
     });
@@ -233,7 +233,7 @@ describe('db sign', () => {
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(await refHashOf(dir, 'db')).toBeUndefined();
       expect(await refHashOf(dir, 'db', 'pgvector')).toBe(HASH_EXT);
       expect(existsSync(join(dir, 'migrations', 'snapshots'))).toBe(false);

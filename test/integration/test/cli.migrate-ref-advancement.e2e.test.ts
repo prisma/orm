@@ -237,7 +237,7 @@ withTempDir(({ createTempDir }) => {
           const rollback = await runMigrate(project, ['--to', `${second}^`, '--json']);
 
           expect(rollback.presented?.data).toMatchObject({
-            signatureHash: project.toHash,
+            signature: { storageHash: project.toHash },
             advancedRef: { name: 'db', hash: project.toHash },
           });
           expect(refPointerHash(refsDir, 'db')).toBe(project.toHash);

@@ -43,15 +43,16 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "body": {
+                    "type": "string",
+                    "description": "The statement as the database runs it"
+                  },
                   "language": {
                     "type": "string",
                     "description": "The statement's language, as the database family names it"
-                  },
-                  "text": {
-                    "type": "string"
                   }
                 },
-                "required": ["language", "text"]
+                "required": ["body", "language"]
               }
             }
           },

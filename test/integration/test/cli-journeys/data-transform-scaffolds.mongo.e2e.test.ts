@@ -118,10 +118,10 @@ describe('Journeys (MongoDB): --convert and --backfill write a data transform to
     ]);
     expect(planned.exitCode, `plan with ${statement.join(' ')}: ${planned.stderr}`).toBe(0);
     expect(
-      parseJsonOutput<{ pendingPlaceholders: boolean; operations: { label: string }[] }>(planned),
+      parseJsonOutput<{ placeholderPaths: string[]; operations: { label: string }[] }>(planned),
       'the plan lists the data transform and reports the placeholder to fill in',
     ).toMatchObject({
-      pendingPlaceholders: true,
+      placeholderPaths: [expect.any(String)],
       operations: expect.arrayContaining([
         {
           id: `data_transform.${slot.replace(':update', '')}`,

@@ -90,7 +90,7 @@ withTempDir(({ createTempDir }) => {
 
         const firstResult = parseJsonOutput<{
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(apply0);
         expect(firstResult.migrations, 'applied 1').toHaveLength(1);
 
@@ -123,7 +123,7 @@ withTempDir(({ createTempDir }) => {
           ['app'],
         );
         expect(signature.rows[0]?.['core_hash'], 'signature unchanged after failure').toBe(
-          firstResult.signatureHash,
+          firstResult.signature.storageHash,
         );
 
         // Fix: deduplicate emails
@@ -138,11 +138,11 @@ withTempDir(({ createTempDir }) => {
 
         const resumeResult = parseJsonOutput<{
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(applyResume);
         expect(resumeResult.migrations, 'applied 1 on resume').toHaveLength(1);
-        expect(resumeResult.signatureHash, 'signature advanced').not.toBe(
-          firstResult.signatureHash,
+        expect(resumeResult.signature.storageHash, 'signature advanced').not.toBe(
+          firstResult.signature.storageHash,
         );
       },
       timeouts.spinUpPpgDev,
@@ -200,7 +200,7 @@ withTempDir(({ createTempDir }) => {
         const result = parseJsonOutput<{
           mode: string;
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(apply1);
         expect(result.mode, 'applied, not planned').toBe('apply');
         expect(result.migrations, 'applied 1').toHaveLength(1);
@@ -220,7 +220,7 @@ withTempDir(({ createTempDir }) => {
           ['app'],
         );
         expect(signature.rows[0]?.['core_hash'], 'signature matches result').toBe(
-          result.signatureHash,
+          result.signature.storageHash,
         );
 
         // db verify passes

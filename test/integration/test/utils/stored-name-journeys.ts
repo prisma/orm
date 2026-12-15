@@ -182,7 +182,7 @@ export async function planAndApply(
     `${label}: ${journey.command}: ${result.stderr} ${JSON.stringify(engineError(result))}`,
   ).toBe(0);
   if (journey.command === 'db update') {
-    return operationsOf(parseJsonOutput<{ plan: { operations: PlannedOperation[] } }>(result).plan);
+    return operationsOf(parseJsonOutput<{ operations: PlannedOperation[] }>(result));
   }
   const planned = operationsOf(parseJsonOutput<{ operations: PlannedOperation[] }>(result));
   const dir = join(journey.testDir, 'migrations', 'app', latestMigrationDirName(journey));
@@ -230,7 +230,7 @@ export async function expectSettled(journey: StoredNameJourney, label: string): 
   const dryRun = await runDbUpdate(journey, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }

@@ -1001,6 +1001,28 @@ interface BuildSuccessArgs {
   readonly summary: string;
 }
 
+/** How the application space's path was chosen, as `db migrate` reports it; `--dry-run` reports the same. */
+export function migratePathDecisionOf(plan: PerSpacePlan): MigratePathDecision | undefined {
+  const decision = plan.pathDecision;
+  if (decision === undefined) return undefined;
+  return {
+    fromHash: decision.fromHash,
+    toHash: decision.toHash,
+    alternativeCount: decision.alternativeCount,
+    tieBreakReasons: decision.tieBreakReasons,
+    ...(decision.refName !== undefined ? { refName: decision.refName } : {}),
+    requiredInvariants: decision.requiredInvariants ?? [],
+    satisfiedInvariants: decision.satisfiedInvariants ?? [],
+    selectedPath: decision.selectedPath.map((entry) => ({
+      dirName: entry.dirName,
+      migrationHash: entry.migrationHash,
+      from: entry.from,
+      to: entry.to,
+      invariants: entry.invariants,
+    })),
+  };
+}
+
 function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
   // The signature hash surfaced at the top level is the **app space's**
   // post-migrate signature (the top-level `signatureHash` field).
@@ -1026,27 +1048,8 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
     }));
   });
 
-  const appPlan = appResolution?.entry;
-  const pathDecision: MigratePathDecision | undefined = appPlan?.pathDecision
-    ? {
-        fromHash: appPlan.pathDecision.fromHash,
-        toHash: appPlan.pathDecision.toHash,
-        alternativeCount: appPlan.pathDecision.alternativeCount,
-        tieBreakReasons: appPlan.pathDecision.tieBreakReasons,
-        ...(appPlan.pathDecision.refName !== undefined
-          ? { refName: appPlan.pathDecision.refName }
-          : {}),
-        requiredInvariants: appPlan.pathDecision.requiredInvariants ?? [],
-        satisfiedInvariants: appPlan.pathDecision.satisfiedInvariants ?? [],
-        selectedPath: appPlan.pathDecision.selectedPath.map((entry) => ({
-          dirName: entry.dirName,
-          migrationHash: entry.migrationHash,
-          from: entry.from,
-          to: entry.to,
-          invariants: entry.invariants,
-        })),
-      }
-    : undefined;
+  const pathDecision =
+    appResolution === undefined ? undefined : migratePathDecisionOf(appResolution.entry);
 
   return {
     migrationsApplied: applied.length,

@@ -380,7 +380,7 @@ describe('migration check', () => {
       expect(run.stderr).toContain('MIGRATION.CHECK_HASH_MISMATCH');
     });
 
-    it('keeps the path in the diagnostic summary, where a hash mismatch has no other name', async () => {
+    it('names the path in the diagnostic summary and the cause in why', async () => {
       const dir = await projectDir();
       const packageDir = await seedMigration(join(dir, 'migrations'));
       await corruptStoredHash(packageDir);
@@ -392,8 +392,9 @@ describe('migration check', () => {
 
       expect(diagnosticsOf(run)[0]).toMatchObject({
         code: 'MIGRATION.CHECK_HASH_MISMATCH',
-        summary: expect.stringContaining(
-          `migrations/app/20250101T0000_initial/migration.json: Stored hash ${HASH_UNPRODUCED} does not match recomputed hash`,
+        summary: 'migrations/app/20250101T0000_initial/migration.json failed the check',
+        why: expect.stringContaining(
+          `Stored hash ${HASH_UNPRODUCED} does not match recomputed hash`,
         ),
         where: { path: 'migrations/app/20250101T0000_initial/migration.json' },
       });

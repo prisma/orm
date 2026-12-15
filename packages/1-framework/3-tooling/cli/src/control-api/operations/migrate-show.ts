@@ -8,7 +8,10 @@ import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
 } from '@internal/migration-tools/aggregate-loading';
-import { spacesInApplyOrder } from '@internal/migration-tools/aggregate-planning';
+import {
+  type PerSpacePlan,
+  spacesInApplyOrder,
+} from '@internal/migration-tools/aggregate-planning';
 import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
@@ -26,11 +29,17 @@ import {
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
 import { createControlClient } from '../client';
-import type { CreateControlClient, MigrateTarget } from '../types';
+import type {
+  CreateControlClient,
+  MigratePathDecision,
+  MigrateTarget,
+  PerSpaceExecutionEntry,
+} from '../types';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import {
+  migratePathDecisionOf,
   neverPlannedSpaceFailure,
   planEverySpace,
   planSpaces,
@@ -44,6 +53,7 @@ import {
   requireDatabaseForLiveSignatureUse,
   resolveContractRef,
 } from './ref-resolution';
+import { buildPerSpaceBreakdown } from './run-migration';
 
 /**
  * One migration that will run in a `migrate --dry-run` preview, in execution order.
@@ -85,6 +95,12 @@ export interface MigrateShowPlanSuccess {
   readonly aggregate: ContractSpaceAggregate;
   readonly contractHash: string;
   readonly migrations: readonly MigrateShowMigration[];
+  /** Each space with a plan, and the operations it would run, in the order `db migrate` would run them. */
+  readonly perSpace: readonly PerSpaceExecutionEntry[];
+  /** How the application space's path was chosen, as `db migrate` would choose it. */
+  readonly pathDecision?: MigratePathDecision;
+  /** The storage hash the application space's path ends at. */
+  readonly targetHash: string;
   readonly summary: string;
   /** Present when the preview read the database: the signature hash, or the empty contract, of each space whose plan uses the signature. */
   readonly databaseSignatureHashBySpace?: ReadonlyMap<string, string>;
@@ -327,6 +343,7 @@ export async function executeMigrateShowPlan(
       signatureHash ?? (spaceId === aggregate.app.spaceId ? offlineFromHash : undefined),
     );
   const orderedMigrations: MigrateShowMigration[] = [];
+  const orderedPlans: { readonly spaceId: string; readonly entry: PerSpacePlan }[] = [];
   for (const space of spacesInApplyOrder(aggregate)) {
     const outcome = planned.get(space.spaceId);
     if (outcome === undefined) {
@@ -393,6 +410,7 @@ export async function executeMigrateShowPlan(
       );
     }
 
+    orderedPlans.push({ spaceId: space.spaceId, entry: outcome.plan });
     for (const edge of outcome.plan.migrationEdges) {
       orderedMigrations.push({
         spaceId: space.spaceId,
@@ -421,10 +439,17 @@ export async function executeMigrateShowPlan(
           ]),
         );
 
+  const appPlan = orderedPlans.find(({ spaceId }) => spaceId === aggregate.app.spaceId)?.entry;
+  const pathDecision = appPlan === undefined ? undefined : migratePathDecisionOf(appPlan);
   return ok({
     aggregate,
     contractHash,
     migrations: orderedMigrations,
+    perSpace: buildPerSpaceBreakdown(orderedPlans, aggregate.app.spaceId, {
+      includeSignatures: false,
+    }),
+    ...ifDefined('pathDecision', pathDecision),
+    targetHash,
     summary,
     ...ifDefined('databaseSignatureHashBySpace', databaseSignatureHashBySpace),
   });

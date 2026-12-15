@@ -5,7 +5,7 @@ export interface CheckFinding {
   readonly space: unknown;
   readonly code: string;
   readonly where: string | undefined;
-  readonly why: string;
+  readonly why: string | undefined;
   readonly nextActions: readonly NextAction[];
 }
 
@@ -29,7 +29,7 @@ export function checkReportOf(run: { readonly envelope: Envelope | undefined }):
         space: diagnostic.meta?.['spaceId'],
         code: diagnostic.code,
         where: diagnostic.where?.path,
-        why: diagnostic.summary.slice(`${diagnostic.where?.path ?? ''}: `.length),
+        why: diagnostic.why,
         nextActions: diagnostic.nextActions,
       })),
   };

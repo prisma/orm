@@ -72,6 +72,7 @@ export {
 
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
+import type { DbSignSpaceResult } from '../orm/output/db-check';
 
 export {
   CliStructuredError,
@@ -214,6 +215,28 @@ function notSignedSentence(
 /**
  * `db sign` wrote the signatures, then failed to write one or more refs or their snapshots. The database is signed; running the command again writes the refs. The error also names the spaces it did not sign: those whose schema failed verification, those whose signature changed while it ran, and those whose signature lacks invariants their head ref requires, and it carries each of those spaces' findings.
  */
+/**
+ * `db sign` left at least one space unsigned. Each space's finding is a diagnostic; `meta.spaces` says how every
+ * space ended, the signed ones too.
+ */
+export function errorSignSpacesNotSigned(options: {
+  readonly summary: string;
+  readonly spaces: readonly DbSignSpaceResult[];
+  readonly advancedRefs: readonly {
+    readonly spaceId: string;
+    readonly name: string;
+    readonly hash: string;
+  }[];
+  readonly diagnostics: readonly Diagnostic[];
+}): ActionableCliError {
+  return new ActionableCliError('MIGRATION.SIGN_SPACES_NOT_SIGNED', options.summary, {
+    why: 'db sign signs a space only when its live schema satisfies its contract, its signature records the invariants its head ref requires, and no other process changes its signature while db sign runs. Each space it did not sign has a diagnostic that says why.',
+    nextActions: [],
+    meta: { spaces: options.spaces, advancedRefs: options.advancedRefs },
+    diagnostics: options.diagnostics,
+  });
+}
+
 export function errorSignRefsNotWritten(options: {
   readonly signedSpaces: readonly string[];
   readonly failedSpaces: readonly string[];

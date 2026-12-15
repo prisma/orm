@@ -8,6 +8,7 @@ import { join, resolve } from 'pathe';
 import type { ContractSpaceSeedPhaseRecord } from '../../control-api/operations/contract-space-seed-phase';
 import type { MigrationPlanResult } from '../../control-api/operations/migration-plan';
 import { executeMigrationPlanCommand } from '../../control-api/operations/migration-plan';
+import type { DefaultOriginForks } from '../../control-api/operations/plan-resolution';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { statementFlag } from '../../control-api/statements/statement-flag';
 import { convertAndDelete, isStatementVerb } from '../../control-api/statements/statement-text';
@@ -164,17 +165,24 @@ function temporaryValueBlocks(result: MigrationPlanResult): readonly Block[] {
   );
 }
 
-/** The origin caveats and the planner's warnings, as `warn` diagnostics. */
+function originForksDiagnostic(forks: DefaultOriginForks): Diagnostic {
+  return {
+    code: 'MIGRATION.PLAN_ORIGIN_FORKS',
+    severity: 'warn',
+    summary: `The default origin ref '${forks.refName}' points at ${forks.refHash}, which already has a migration leading to ${forks.outgoingTo.join(', ')}`,
+    why: 'Planning from it forks the migration graph; pass --from to choose the origin explicitly.',
+    nextActions: [],
+    meta: {
+      ref: { name: forks.refName, hash: forks.refHash },
+      outgoingTo: [...forks.outgoingTo],
+    },
+  };
+}
+
+/** The origin caveat and the planner's warnings, as `warn` diagnostics. */
 function planDiagnostics(result: MigrationPlanResult): readonly Diagnostic[] {
   return [
-    ...(result.warnings ?? []).map(
-      (summary): Diagnostic => ({
-        code: 'MIGRATION.PLAN_ORIGIN_FORKS',
-        severity: 'warn',
-        summary,
-        nextActions: [],
-      }),
-    ),
+    ...(result.originForks === undefined ? [] : [originForksDiagnostic(result.originForks)]),
     ...(result.plannerWarnings ?? []).map(plannerWarningDiagnostic),
   ];
 }

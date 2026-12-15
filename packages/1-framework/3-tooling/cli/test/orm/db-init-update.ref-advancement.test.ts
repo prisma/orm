@@ -203,7 +203,6 @@ describe.each([
     expect(settled.presented?.data).toMatchObject({
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
     });
-    expect(settled.presented?.data).not.toHaveProperty('plannedAdvanceRef');
     expect(settled.envelope).toMatchObject({ ok: true, diagnostics: [] });
     expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
@@ -247,7 +246,8 @@ describe.each([
 
     expect(previewed.exitCode).toBe(0);
     expect(previewed.presented?.data).toMatchObject({
-      plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
+      mode: 'plan',
+      advancedRef: { name: 'db', hash: DEST_HASH },
     });
     expect(applied.exitCode).toBe(0);
     expect(applied.envelope).toMatchObject({
@@ -464,9 +464,9 @@ describe.each([
       const settled = await run([...db, '--dry-run']);
 
       expect(settled.presented?.data).toMatchObject({
-        plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
+        mode: 'plan',
+        advancedRef: { name: 'db', hash: DEST_HASH },
       });
-      expect(settled.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
     });
 
@@ -474,7 +474,7 @@ describe.each([
       const settled = await run([...db, '--dry-run'], { CI: 'true' });
 
       expect(settled.presented?.data).toBeDefined();
-      expect(settled.presented?.data).not.toHaveProperty('plannedAdvanceRef');
+      expect(settled.presented?.data).not.toHaveProperty('advancedRef');
       expect(settled.envelope).toMatchObject({
         ok: true,
         diagnostics: [
@@ -512,7 +512,8 @@ describe.each([
       const settled = await run([...db, '--dry-run', '--advance-ref', 'staging'], { CI: 'true' });
 
       expect(settled.presented?.data).toMatchObject({
-        plannedAdvanceRef: { name: 'staging', hash: DEST_HASH },
+        mode: 'plan',
+        advancedRef: { name: 'staging', hash: DEST_HASH },
       });
     });
 
@@ -520,7 +521,7 @@ describe.each([
       const settled = await run([...db, '--dry-run', '--no-advance-ref']);
 
       expect(settled.presented?.data).toBeDefined();
-      expect(settled.presented?.data).not.toHaveProperty('plannedAdvanceRef');
+      expect(settled.presented?.data).not.toHaveProperty('advancedRef');
     });
   });
 });

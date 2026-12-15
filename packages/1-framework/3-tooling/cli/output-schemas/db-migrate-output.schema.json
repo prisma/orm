@@ -32,20 +32,61 @@
       }
     },
     "mode": {
-      "anyOf": [
-        {
-          "const": "apply",
-          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
-        },
-        {
-          "const": "plan",
-          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
-        }
-      ],
+      "enum": ["apply", "plan"],
       "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
+    },
+    "perSpace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: app, extension"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What the operation does, for people. Not promised"
+                },
+                "operationClass": {
+                  "type": "string",
+                  "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+                }
+              },
+              "required": ["id", "label", "operationClass"]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "object",
+            "description": "The signature the space holds after the run; in `apply` mode only",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          }
+        },
+        "required": ["kind", "operations", "spaceId"]
+      }
     },
     "advancedRef": {
       "type": "object",
+      "description": "The ref the run moves: in `apply` mode it was moved, in `plan` mode it would be",
       "properties": {
         "hash": {
           "type": "string"
@@ -164,55 +205,19 @@
         "to"
       ]
     },
-    "perSpace": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "description": "An open set: a later release may add values. Known values: app, extension"
-          },
-          "operations": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string",
-                  "description": "What the operation does, for people. Not promised"
-                },
-                "operationClass": {
-                  "type": "string",
-                  "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
-                }
-              },
-              "required": ["id", "label", "operationClass"]
-            }
-          },
-          "spaceId": {
-            "type": "string"
-          },
-          "signature": {
-            "type": "object",
-            "properties": {
-              "storageHash": {
-                "type": "string"
-              }
-            },
-            "required": ["storageHash"]
-          }
+    "signature": {
+      "type": "object",
+      "description": "The application space's signature after the run; in `apply` mode only",
+      "properties": {
+        "storageHash": {
+          "type": "string"
         },
-        "required": ["kind", "operations", "spaceId"]
-      }
-    },
-    "signatureHash": {
-      "type": "string",
-      "description": "The application space's storage hash the database is signed with after the run; in `apply` mode only"
+        "profileHash": {
+          "type": "string"
+        }
+      },
+      "required": ["storageHash"]
     }
   },
-  "required": ["migrations", "mode"]
+  "required": ["migrations", "mode", "perSpace"]
 }

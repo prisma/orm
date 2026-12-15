@@ -250,6 +250,8 @@ describe('init installs', () => {
               'prisma.config.ts',
               'src/prisma/contract.prisma',
             ]),
+            filesDeleted: [],
+            filesRenamed: [],
           },
         },
       });
@@ -272,7 +274,18 @@ describe('init installs', () => {
         error: { code: 'CLI.INIT_EMIT_FAILED', severity: 'error' },
       });
       expect(run.envelope).toMatchObject({
-        error: { meta: { filesWritten: expect.arrayContaining(['prisma.config.ts']) } },
+        error: {
+          meta: {
+            filesWritten: expect.arrayContaining(['prisma.config.ts']),
+            filesDeleted: [],
+            filesRenamed: [],
+            packagesInstalled: {
+              deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
+              devDeps: ['prisma@latest', '@types/node'],
+            },
+            cause: expect.stringContaining('contract source is not readable'),
+          },
+        },
       });
       expect(skillCalls()).toEqual([]);
     },

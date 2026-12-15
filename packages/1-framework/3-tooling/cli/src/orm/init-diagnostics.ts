@@ -34,10 +34,32 @@ function initFailure(
  * one that tells the user what to run; `init` adds the emit that was waiting
  * on it.
  */
+/** What a run of `init` changed in the project before it failed. */
+export interface InitFilesChanged {
+  readonly filesWritten: readonly string[];
+  readonly filesDeleted: readonly string[];
+  readonly filesRenamed: readonly { readonly from: string; readonly to: string }[];
+}
+
+export const NO_FILES_CHANGED: InitFilesChanged = {
+  filesWritten: [],
+  filesDeleted: [],
+  filesRenamed: [],
+};
+
+function filesChangedMeta(changed: InitFilesChanged) {
+  return {
+    filesWritten: [...changed.filesWritten],
+    filesDeleted: [...changed.filesDeleted],
+    filesRenamed: changed.filesRenamed.map(({ from, to }) => ({ from, to })),
+  };
+}
+
 export function installFailedError(
   failure: CliStructuredError,
-  filesWritten: readonly string[],
+  changed: InitFilesChanged,
 ): CliStructuredError {
+  const { filesWritten } = changed;
   return initFailure('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
     why: failure.why ?? failure.message,
     nextActions: [
@@ -46,7 +68,7 @@ export function installFailedError(
         ? chooseAction(RERUN_AFTER_INSTALL)
         : runCommandAction('Emit the contract once the dependencies are installed', EMIT_COMMAND),
     ],
-    meta: { filesWritten, install: failure.meta ?? {} },
+    meta: { ...filesChangedMeta(changed), install: failure.meta ?? {} },
   });
 }
 
@@ -56,7 +78,12 @@ export const RERUN_AFTER_INSTALL = 'Run `prisma orm init` again once the depende
 /** The first emit failed against the freshly written scaffold. */
 export function emitFailedError(
   cause: string,
-  filesWritten: readonly string[],
+  changed: InitFilesChanged & {
+    readonly packagesInstalled: {
+      readonly deps: readonly string[];
+      readonly devDeps: readonly string[];
+    };
+  },
 ): CliStructuredError {
   return initFailure('CLI.INIT_EMIT_FAILED', 'Failed to emit contract', {
     why: `\`${EMIT_COMMAND}\` failed: ${cause}`,
@@ -66,6 +93,13 @@ export function emitFailedError(
       ),
       runCommandAction('Emit the contract', EMIT_COMMAND),
     ],
-    meta: { filesWritten, cause },
+    meta: {
+      ...filesChangedMeta(changed),
+      packagesInstalled: {
+        deps: [...changed.packagesInstalled.deps],
+        devDeps: [...changed.packagesInstalled.devDeps],
+      },
+      cause,
+    },
   });
 }

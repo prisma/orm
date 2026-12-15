@@ -252,7 +252,7 @@ describe('migrate', () => {
     expect(resultMatchingOutputSchema('db migrate', run.envelope)).toMatchObject({
       mode: 'apply',
       migrations: [expect.objectContaining({ to: C1, operationsExecuted: expect.any(Number) })],
-      signatureHash: C2,
+      signature: { storageHash: C2 },
       advancedRef: { name: 'db', hash: C2 },
     });
   });

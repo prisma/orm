@@ -1,8 +1,6 @@
 import { ok } from '@internal/utils/result';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DbSignSpaceOutcome } from '../../src/control-api/operations/db-sign';
-import { issueNodes } from '../../src/orm/db/verification';
-import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   cleanupProjectDirs,
   DATABASE_NOT_PROVIDED,
@@ -11,11 +9,11 @@ import {
   failedSpace,
   HASH_A,
   HASH_EXT,
-  HASH_PREVIOUS,
   harness,
   MISSING_COLUMN,
   mocks,
   NOT_PROVIDED,
+  notSignedErrorOf,
   OLDER_THAN_SUPPORTED,
   ormConfig,
   PROFILE_HASH,
@@ -48,27 +46,29 @@ describe('db sign refusing a space whose signature lacks a required invariant', 
     );
   });
 
-  it('completes at exit 4, signs the other space and advances only its ref', async () => {
+  it('fails at exit 2, signs the other space, advances only its ref and lists how every space ended', async () => {
     const dir = await projectDir();
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-    expect(run.exitCode).toBe(4);
-    expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
-    expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+    expect(signSummaryOf(run)).toBe(
       'Space "pgvector" requires invariants its contract signature does not record; signed "app"',
     );
-    expect(resultMatchingOutputSchema('db sign', run.envelope)).toEqual({
-      spaces: [
-        signedSpaceResult('app', HASH_A),
-        {
-          spaceId: 'pgvector',
-          outcome: 'missing-invariants',
-          contract: { storageHash: HASH_EXT, profileHash: PROFILE_HASH },
-          missingInvariants: [INSTALL_VECTOR],
-        },
-      ],
-      advancedRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
+    expect(notSignedErrorOf(run)).toEqual({
+      exitCode: 2,
+      code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+      meta: {
+        spaces: [
+          signedSpaceResult('app', HASH_A),
+          {
+            spaceId: 'pgvector',
+            outcome: 'missing-invariants',
+            contract: { storageHash: HASH_EXT, profileHash: PROFILE_HASH },
+            missingInvariants: [INSTALL_VECTOR],
+          },
+        ],
+        advancedRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
+      },
     });
     expect(await refHashOf(dir, 'db', 'pgvector')).toBeUndefined();
   });
@@ -96,45 +96,6 @@ describe('db sign refusing a space whose signature lacks a required invariant', 
     ]);
   });
 
-  it('prints each space with its status', async () => {
-    const dir = await projectDir();
-
-    const run = await harness(ormConfig()).run(['db', 'sign'], { cwd: dir });
-
-    expect(run.stdout).toBe(`app\tupdated\t${HASH_A}\npgvector\tmissing-invariants\t${HASH_EXT}\n`);
-  });
-
-  it('draws the missing invariants under the refused space', async () => {
-    const dir = await projectDir();
-
-    const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
-      cwd: dir,
-      isTty: { stdout: true },
-    });
-
-    expect(run.presented?.presentation.human[1]).toEqual({
-      kind: 'tree',
-      roots: [
-        {
-          label: [
-            { text: 'app: signed ' },
-            { text: HASH_A, tone: 'identifier' },
-            { text: ' (was ', tone: 'muted' },
-            { text: HASH_PREVIOUS, tone: 'identifier' },
-            { text: ')', tone: 'muted' },
-          ],
-          status: 'ok',
-        },
-        {
-          label:
-            'pgvector: not signed, its contract signature does not record invariants its head ref requires',
-          status: 'error',
-          children: [{ label: `missing invariant: ${INSTALL_VECTOR}`, status: 'error' }],
-        },
-      ],
-    });
-  });
-
   it('spells the refusal in --help', async () => {
     const dir = await projectDir();
 
@@ -160,39 +121,25 @@ describe('db sign refusing a space that also fails verification', () => {
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-    expect(run.exitCode).toBe(4);
+    expect(run.exitCode).toBe(2);
     expect(diagnosticsOf(run).map((diagnostic) => diagnostic.code)).toEqual([
       'MIGRATION.SIGN_INVARIANTS_MISSING',
       'CONTRACT.SCHEMA_VERIFICATION_FAILED',
     ]);
-    expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
-      'Space "pgvector" requires invariants its contract signature does not record; Database schema does not satisfy contract for space "pgvector"; signed "app"',
-    );
-  });
-
-  it('draws the schema issues under the missing invariants', async () => {
-    const dir = await projectDir();
-
-    const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
-      cwd: dir,
-      isTty: { stdout: true },
-    });
-
-    expect(run.presented?.presentation.human[1]).toMatchObject({
-      kind: 'tree',
-      roots: [
-        { status: 'ok' },
+    expect(notSignedErrorOf(run).meta).toMatchObject({
+      spaces: [
+        { spaceId: 'app' },
         {
-          label:
-            'pgvector: not signed, its contract signature does not record invariants its head ref requires, and the schema does not satisfy its contract',
-          status: 'error',
-          children: [
-            { label: `missing invariant: ${INSTALL_VECTOR}`, status: 'error' },
-            ...issueNodes([MISSING_COLUMN], 'error'),
-          ],
+          spaceId: 'pgvector',
+          outcome: 'missing-invariants',
+          missingInvariants: [INSTALL_VECTOR],
+          issues: [MISSING_COLUMN],
         },
       ],
     });
+    expect(signSummaryOf(run)).toBe(
+      'Space "pgvector" requires invariants its contract signature does not record; Database schema does not satisfy contract for space "pgvector"; signed "app"',
+    );
   });
 });
 
@@ -224,29 +171,16 @@ describe('db sign refusing a space whose database also does not provide what its
     });
   });
 
-  it('says the database does not provide what the contract requires, in the summary and the label, with no schema issue under it', async () => {
+  it('says the database does not provide what the contract requires in the summary', async () => {
     const dir = await projectDir();
 
-    const human = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
+    const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref', '--json'], {
       cwd: dir,
-      isTty: { stdout: true },
     });
 
-    expect(signSummaryOf(human)).toBe(
+    expect(signSummaryOf(run)).toBe(
       'Space "pgvector" requires invariants its contract signature does not record; the database does not provide what the contract requires for space "pgvector"; signed "app"',
     );
-    expect(human.presented?.presentation.human[1]).toMatchObject({
-      kind: 'tree',
-      roots: [
-        { status: 'ok' },
-        {
-          label:
-            'pgvector: not signed, its contract signature does not record invariants its head ref requires, and the database does not provide what its contract requires',
-          status: 'error',
-          children: [{ label: `missing invariant: ${INSTALL_VECTOR}`, status: 'error' }],
-        },
-      ],
-    });
   });
 });
 

@@ -164,6 +164,7 @@ withTempDir(({ createTempDir }) => {
           const app = migrationStatusAppSpace(statusJson);
           expect(app).toEqual({
             spaceId: 'app',
+            origin: 'signed',
             state: 'up-to-date',
             currentContract: signedHash,
             targetContract: signedHash,
@@ -232,7 +233,7 @@ withTempDir(({ createTempDir }) => {
 
           const refused = await runDbSign(ctx);
 
-          expect(refused.exitCode).toBe(4);
+          expect(refused.exitCode).toBe(2);
           expect(existsSync(refsDir(ctx))).toBe(false);
         });
       },

@@ -1,11 +1,23 @@
 import { type } from 'arktype';
+import type { InitAuthoring } from '../../commands/init/input-values';
+import type { RequiredPeerOutcome } from '../init-required-peers';
+import { everyValueOf } from './shapes';
+
+const AUTHORING = everyValueOf<InitAuthoring | 'prisma7'>()(['psl', 'typescript', 'prisma7']);
+
+const REQUIRED_PEER_OUTCOMES = everyValueOf<RequiredPeerOutcome>()([
+  'installed',
+  'already-listed',
+  'left-at-another-version',
+  'to-install',
+]);
 
 export const ormInitOutput = type({
   targetPackage: type({ name: 'string', 'shortName?': 'string' }).describe(
     'The database package init set up: its package name, and the short name --target takes when it is listed',
   ),
   authoring: type
-    .enumerated('psl', 'typescript', 'prisma7')
+    .enumerated(...AUTHORING)
     .describe(
       'How the contract is written; `prisma7` when an existing Prisma 7 schema is the source',
     ),
@@ -20,12 +32,7 @@ export const ormInitOutput = type({
     requiredPeers: type({
       name: 'string',
       version: 'string',
-      outcome: type.enumerated(
-        'installed',
-        'already-listed',
-        'left-at-another-version',
-        'to-install',
-      ),
+      outcome: type.enumerated(...REQUIRED_PEER_OUTCOMES),
     }).array(),
   },
   contractEmitted: 'boolean',

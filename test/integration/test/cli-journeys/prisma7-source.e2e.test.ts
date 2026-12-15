@@ -111,7 +111,7 @@ withTempDir(({ createTempDir }) => {
         expect(contractDts).toContain("['public']['Post']['title']");
         expect(contractDts).not.toContain("['public']['Post']['search']");
         expect(emit.presented?.data).toMatchObject({
-          storageHash: expect.any(String),
+          contract: { storageHash: expect.any(String) },
           files: { json: expect.any(String), dts: expect.any(String) },
         });
 

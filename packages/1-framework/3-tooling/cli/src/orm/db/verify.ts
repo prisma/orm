@@ -258,10 +258,6 @@ function verifyOutput(inputs: {
 }): DbVerifyOutput {
   const { verified, schema } = inputs;
   const signature = verified?.signature;
-  const signatureTargetId =
-    verified?.target.actual !== undefined && verified.target.actual !== verified.target.expected
-      ? verified.target.actual
-      : undefined;
   return {
     mode: inputs.mode,
     outcome: inputs.outcome,
@@ -277,7 +273,6 @@ function verifyOutput(inputs: {
         : {
             ...ifDefined('storageHash', signature.storageHash),
             ...ifDefined('profileHash', signature.profileHash),
-            ...ifDefined('targetId', signatureTargetId),
           },
     ),
     schemaVerification: schema === undefined ? 'skipped' : 'performed',

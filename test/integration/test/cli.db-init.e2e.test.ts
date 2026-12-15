@@ -75,12 +75,8 @@ withTempDir(({ createTempDir }) => {
             expect(jsonOutput).toMatchObject({
               mode: 'apply',
               target: { familyId: 'sql', id: 'postgres' },
-              plan: {
-                destination: {
-                  storageHash: expect.any(String),
-                },
-                operations: expect.any(Array),
-              },
+              to: expect.any(String),
+              operations: expect.any(Array),
               execution: {
                 operationsPlanned: expect.any(Number),
                 operationsExecuted: expect.any(Number),
@@ -165,12 +161,8 @@ withTempDir(({ createTempDir }) => {
             expect(jsonOutput).toMatchObject({
               mode: 'plan',
               target: { familyId: 'sql', id: 'postgres' },
-              plan: {
-                destination: {
-                  storageHash: expect.any(String),
-                },
-                operations: expect.any(Array),
-              },
+              to: expect.any(String),
+              operations: expect.any(Array),
             });
 
             // Verify no execution in plan mode
@@ -267,12 +259,8 @@ withTempDir(({ createTempDir }) => {
             expect(jsonOutput).toMatchObject({
               mode: 'apply',
               target: { familyId: 'sql', id: 'postgres' },
-              plan: {
-                destination: {
-                  storageHash: expect.any(String),
-                },
-                operations: [],
-              },
+              to: expect.any(String),
+              operations: [],
               execution: {
                 operationsPlanned: 0,
                 operationsExecuted: 0,

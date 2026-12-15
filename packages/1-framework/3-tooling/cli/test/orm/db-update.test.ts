@@ -174,6 +174,7 @@ function stepEvents(events: readonly EngineEvent[]): readonly EngineEvent[] {
 }
 
 const PROFILE_TO_USER = {
+  verb: 'rename',
   statement: {
     kind: 'rename',
     entity: 'model',
@@ -186,7 +187,13 @@ const PROFILE_TO_USER = {
 
 /** The statement as the result reports it, without the description for people. */
 const PROFILE_TO_USER_REPORTED = {
-  statement: PROFILE_TO_USER.statement,
+  verb: 'rename',
+  statement: {
+    kind: 'rename',
+    entity: 'model',
+    fromCoordinate: { namespaceId: 'app', model: 'Profile' },
+    toCoordinate: { namespaceId: 'app', model: 'User' },
+  },
   operationIndexes: PROFILE_TO_USER.operationIndexes,
 };
 
@@ -402,11 +409,11 @@ describe('db update --rename', () => {
     });
     expect(json.presented?.data).toMatchObject({
       dataLoss: [
-        { operationIndex: 0, subject: legacy, text: 'Legacy', loss: 'drop', answered: false },
+        { operationIndex: 0, subject: legacy, argument: 'Legacy', loss: 'drop', answered: false },
         {
           operationIndex: 0,
           subject: age,
-          text: 'User.age',
+          argument: 'User.age',
           loss: 'typeChange',
           answered: false,
         },
@@ -474,7 +481,7 @@ describe('db update --rename', () => {
     });
 
     expect(run.presented?.data).toMatchObject({
-      accessChanges: [{ operationIndex: 0, subject: user, text: 'User', answered: true }],
+      accessChanges: [{ operationIndex: 0, subject: user, argument: 'User', answered: true }],
     });
   });
 
@@ -561,17 +568,17 @@ describe('db update --rename', () => {
       dataLoss: [
         {
           answered: true,
-          answeredBy: { verb: 'delete', text: 'billing' },
+          answeredBy: { verb: 'delete', argument: 'billing' },
           removedNamespace: 'billing',
         },
         {
           answered: true,
-          answeredBy: { verb: 'delete', text: 'billing' },
+          answeredBy: { verb: 'delete', argument: 'billing' },
           removedNamespace: 'billing',
         },
       ],
       removedNamespaces: [
-        { namespaceId: 'billing', answeredBy: { verb: 'delete', text: 'billing' } },
+        { namespaceId: 'billing', answeredBy: { verb: 'delete', argument: 'billing' } },
       ],
       addedNamespaces: [],
     });
@@ -740,12 +747,11 @@ describe('db update', () => {
     expect(resultMatchingOutputSchema('db update', run.envelope)).toMatchObject({
       mode: 'apply',
       target: { familyId: 'sql', id: 'postgres' },
-      plan: { destination: { storageHash: DEST_HASH } },
+      to: DEST_HASH,
       execution: { operationsPlanned: 2, operationsExecuted: 2 },
       signature: { storageHash: SIGNATURE_HASH },
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
     });
-    expect(run.presented?.data).not.toHaveProperty('plannedAdvanceRef');
   });
 
   it('reports the control API`s spans as step events rather than printing them', async () => {

@@ -40,61 +40,10 @@
           },
           "outcome": {
             "type": "string",
-            "description": "An open set: a later release may add values. Known values: created, updated, unchanged, failed, missing-invariants, conflict"
+            "description": "How the space ended. `created`: it had no signature; `updated`: its signature held another contract, now in `previous`; `unchanged`: it was already signed with this contract"
           },
           "spaceId": {
             "type": "string"
-          },
-          "issues": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "actual": {
-                  "type": "object",
-                  "description": "The node the database has, in the database family's own shape"
-                },
-                "dependsOn": {
-                  "type": "array",
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "expected": {
-                  "type": "object",
-                  "description": "The node the contract expects, in the database family's own shape"
-                },
-                "explanation": {
-                  "type": "object",
-                  "properties": {
-                    "cause": {
-                      "type": "string",
-                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, database-capabilities-not-provided"
-                    },
-                    "notProvided": {
-                      "type": "object"
-                    }
-                  },
-                  "required": ["cause"]
-                }
-              },
-              "required": ["path"]
-            }
-          },
-          "missingInvariants": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           },
           "previous": {
             "type": "object",

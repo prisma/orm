@@ -350,7 +350,7 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     const updated = await runDbUpdate(ctx, ['--no-interactive', '--json']);
     expect(updated.exitCode, `S6.04: db update after the rename: ${updated.stderr}`).toBe(0);
     expect(
-      parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(updated).plan.operations,
+      parseJsonOutput<{ operations: readonly unknown[] }>(updated).operations,
       'S6.04: nothing is planned for the collection',
     ).toEqual([]);
     expect(await collections(dbName), 'S6.05: the collection keeps its new name').toEqual([

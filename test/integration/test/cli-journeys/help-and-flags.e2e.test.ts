@@ -107,7 +107,7 @@ withTempDir(({ createTempDir }) => {
 
         expect(stdoutEnvelope(result.stdout)).toMatchObject({
           ok: true,
-          result: { storageHash: expect.any(String) },
+          result: { contract: { storageHash: expect.any(String) } },
         });
       },
       timeouts.typeScriptCompilation,

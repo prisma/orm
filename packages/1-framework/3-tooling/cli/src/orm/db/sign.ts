@@ -37,6 +37,7 @@ import {
   errorContractArgConflict,
   errorContractValidationFailed,
   errorSignRefsNotWritten,
+  errorSignSpacesNotSigned,
   type UnwrittenRef,
 } from '../../utils/cli-errors';
 import {
@@ -52,17 +53,15 @@ import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
-import { type DbSignOutput, schemaIssueOf } from '../output/db-check';
+import { type DbSignOutput, type DbSignSpaceResult, schemaIssueOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
 import {
   databaseRefusedWhy,
-  driftIssues,
   includesDatabaseCapabilitiesNotProvided,
   isRefusingSpaces,
-  issueNodes,
   readEmittedContract,
   requireVerifyConnection,
   type SchemaDriftRecovery,
@@ -71,13 +70,6 @@ import {
   spacesRefusingDatabase,
   verificationThrow,
 } from './verification';
-
-/**
- * Verification ran and refused the signature. The command completed — it
- * answered the question "may this database be signed?" — so the refusal is a
- * diagnostic on a completed envelope rather than an error.
- */
-const FINDINGS_EXIT_CODE = 4;
 
 /** What advice prints where the user names the directory of the last migration the database applied. */
 const MIGRATION_DIRECTORY_PLACEHOLDER = '<migration directory>';
@@ -112,9 +104,8 @@ async function previousRefHash(refsDir: string, name: string): Promise<string | 
 }
 
 interface DbSignDocument {
-  readonly ok: boolean;
   readonly summary: string;
-  readonly spaces: readonly KnownDbSignSpaceOutcome[];
+  readonly spaces: readonly SignedOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
 }
 
@@ -148,7 +139,12 @@ function hashSpans(hash: string, previousHash: string | undefined): readonly Spa
   ];
 }
 
-function spaceNode(outcome: KnownDbSignSpaceOutcome): TreeNode {
+type SignedOutcome = Extract<
+  KnownDbSignSpaceOutcome,
+  { readonly status: 'created' | 'updated' | 'unchanged' }
+>;
+
+function spaceNode(outcome: SignedOutcome): TreeNode {
   switch (outcome.status) {
     case 'created':
       return {
@@ -175,44 +171,10 @@ function spaceNode(outcome: KnownDbSignSpaceOutcome): TreeNode {
         ],
         status: 'ok',
       };
-    case 'failed':
-      return {
-        label: `${outcome.space}: not signed, ${verificationFailure(outcome.schema)}`,
-        status: 'error',
-        children: issueNodes(driftIssues(outcome.schema.schema.issues), 'error'),
-      };
-    case 'missing-invariants':
-      return {
-        label: `${outcome.space}: not signed, its contract signature does not record invariants its head ref requires${outcome.schema === undefined ? '' : `, and ${verificationFailure(outcome.schema)}`}`,
-        status: 'error',
-        children: [
-          ...outcome.missingInvariants.map(
-            (id): TreeNode => ({ label: `missing invariant: ${id}`, status: 'error' }),
-          ),
-          ...(outcome.schema === undefined
-            ? []
-            : issueNodes(driftIssues(outcome.schema.schema.issues), 'error')),
-        ],
-      };
-    case 'conflict':
-      return {
-        label: `${outcome.space}: not signed, its contract signature changed after the schema was verified`,
-        status: 'error',
-        children: [
-          {
-            label: `signature when verified: ${outcome.expected?.storageHash ?? 'none'}`,
-            status: 'error',
-          },
-          {
-            label: `signature now: ${outcome.found?.storageHash ?? 'none'}`,
-            status: 'error',
-          },
-        ],
-      };
   }
 }
 
-function isSigned(outcome: KnownDbSignSpaceOutcome): boolean {
+function isSigned(outcome: KnownDbSignSpaceOutcome): outcome is SignedOutcome {
   return (
     outcome.status === 'created' || outcome.status === 'updated' || outcome.status === 'unchanged'
   );
@@ -220,13 +182,6 @@ function isSigned(outcome: KnownDbSignSpaceOutcome): boolean {
 
 function quotedList(spaces: readonly KnownDbSignSpaceOutcome[]): string {
   return spaces.map((outcome) => `"${outcome.space}"`).join(', ');
-}
-
-/** Why a space's verification failed, as a clause: the database lacks capabilities, or its schema does not match. The refusal's own text is in the space's diagnostic. */
-function verificationFailure(schema: VerifyDatabaseSchemaResult): string {
-  return includesDatabaseCapabilitiesNotProvided(schema.schema.issues)
-    ? 'the database does not provide what its contract requires'
-    : 'the schema does not satisfy its contract';
 }
 
 function failedSchemaOf(outcome: KnownDbSignSpaceOutcome): VerifyDatabaseSchemaResult | undefined {
@@ -378,33 +333,55 @@ function advancedRefSpans(
   return [{ text: subject }, ...hashSpans(advanced.hash, advanced.previousHash)];
 }
 
-/** One space's outcome as the result reports it; a space that failed verification carries its schema issues. */
-function signedSpaceOf(outcome: KnownDbSignSpaceOutcome): DbSignOutput['spaces'][number] {
-  const schema =
-    outcome.status === 'failed' || outcome.status === 'missing-invariants'
-      ? outcome.schema
-      : undefined;
-  return {
+function hashesOf(
+  hashes: { readonly storageHash: string; readonly profileHash?: string } | null | undefined,
+) {
+  return hashes === null || hashes === undefined
+    ? undefined
+    : { storageHash: hashes.storageHash, ...ifDefined('profileHash', hashes.profileHash) };
+}
+
+/** How one space ended: a space that was not signed carries what stopped it. */
+function spaceResultOf(outcome: KnownDbSignSpaceOutcome): DbSignSpaceResult {
+  const base = {
     spaceId: outcome.space,
     outcome: outcome.status,
     contract: {
       storageHash: outcome.contract.storageHash,
       ...ifDefined('profileHash', outcome.contract.profileHash),
     },
-    ...ifDefined(
-      'previous',
-      outcome.status === 'updated'
-        ? {
-            storageHash: outcome.previous.storageHash,
-            ...ifDefined('profileHash', outcome.previous.profileHash),
-          }
-        : undefined,
-    ),
-    ...ifDefined(
-      'missingInvariants',
-      outcome.status === 'missing-invariants' ? [...outcome.missingInvariants] : undefined,
-    ),
-    ...ifDefined('issues', schema?.schema.issues.map(schemaIssueOf)),
+  };
+  switch (outcome.status) {
+    case 'created':
+    case 'unchanged':
+      return base;
+    case 'updated':
+      return { ...base, ...ifDefined('previous', hashesOf(outcome.previous)) };
+    case 'failed':
+      return { ...base, issues: outcome.schema.schema.issues.map(schemaIssueOf) };
+    case 'missing-invariants':
+      return {
+        ...base,
+        missingInvariants: [...outcome.missingInvariants],
+        ...ifDefined('issues', outcome.schema?.schema.issues.map(schemaIssueOf)),
+      };
+    case 'conflict':
+      return {
+        ...base,
+        reason: outcome.reason,
+        ...ifDefined('expected', hashesOf(outcome.expected)),
+        ...ifDefined('found', hashesOf(outcome.found)),
+      };
+  }
+}
+
+/** A signed space as the result reports it. */
+function signedSpaceOf(result: DbSignSpaceResult): DbSignOutput['spaces'][number] {
+  return {
+    spaceId: result.spaceId,
+    outcome: result.outcome,
+    contract: result.contract,
+    ...ifDefined('previous', result.previous),
   };
 }
 
@@ -424,7 +401,7 @@ function signPresentations(inputs: {
     human: (): readonly Block[] => [
       inputs.header,
       { kind: 'tree', roots: document.spaces.map(spaceNode) },
-      { kind: 'summary', status: document.ok ? 'ok' : 'error', text: document.summary },
+      { kind: 'summary', status: 'ok', text: document.summary },
       ...(inputs.advanced === null
         ? [
             {
@@ -564,13 +541,13 @@ export function createDbSignCommand(
         'Idempotent. After signing, the db ref of each signed space is advanced to\n' +
         'its contract; pass --no-advance-ref to sign without touching any ref,\n' +
         'which is what a CI or deployment pipeline usually wants.\n' +
-        'Exit codes: 0 = signed. 2 = the command could not run (unresolvable\n' +
-        'contract reference, no emitted contract, unreachable database), or it\n' +
-        'signed the database but could not write every ref.\n' +
-        '4 = schema verification failed for a space, or its contract signature\n' +
-        'changed while db sign ran; that space was not signed. Also 4 when a space\n' +
-        'requires invariants its contract signature does not record; it is not\n' +
-        'signed, and db migrate provides them.\n' +
+        'Exit codes: 0 = every space signed. 2 = the command could not run\n' +
+        '(unresolvable contract reference, no emitted contract, unreachable\n' +
+        'database), it signed the database but could not write every ref, or it\n' +
+        'left a space unsigned: its schema failed verification,\n' +
+        'its signature changed while db sign ran,\n' +
+        'or it requires invariants its contract signature does not record,\n' +
+        'which db migrate provides. The other spaces are still signed.\n' +
         '--force signs a database whose change policy permits only migrations.\n' +
         'It overrides only that refusal: the schema is still verified against\n' +
         "every contract, and the database's recorded policies stay as they are.",
@@ -608,9 +585,6 @@ export function createDbSignCommand(
       },
     },
     needs: { config: ormConfigSection },
-    exitCodes: {
-      4: 'schema verification failed for a space, its signature changed while db sign ran, or it requires invariants its contract signature does not record; its signature was not written',
-    },
     handler: async (args, ctx) => {
       const positionalContract = args.positionals.contract;
       const flagContract = args.flags.contract;
@@ -859,22 +833,34 @@ export function createDbSignCommand(
           );
         }
 
-        const unsigned = spaces.filter((outcome) => !isSigned(outcome));
+        const advancedRefs = advanced.map(({ space, name, hash }) => ({
+          spaceId: space,
+          name,
+          hash,
+        }));
+        const results = spaces.map(spaceResultOf);
+        if (spaces.some((outcome) => !isSigned(outcome))) {
+          return notOk(
+            normalizeError(
+              errorSignSpacesNotSigned({
+                summary: signSummary(spaces),
+                spaces: results,
+                advancedRefs,
+                diagnostics,
+              }),
+            ),
+          );
+        }
         const document: DbSignDocument = {
-          ok: unsigned.length === 0,
           summary: signSummary(spaces),
-          spaces,
+          spaces: spaces.filter(isSigned),
           advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
         };
-        const output: DbSignOutput = {
-          spaces: spaces.map(signedSpaceOf),
-          advancedRefs: advanced.map(({ space, name, hash }) => ({ spaceId: space, name, hash })),
-        };
+        const output: DbSignOutput = { spaces: results.map(signedSpaceOf), advancedRefs };
         return ok(
           ctx.present(
             {
               data: output,
-              exitCode: unsigned.length === 0 ? 0 : FINDINGS_EXIT_CODE,
               ...(diagnostics.length === 0 ? {} : { diagnostics }),
             },
             signPresentations({

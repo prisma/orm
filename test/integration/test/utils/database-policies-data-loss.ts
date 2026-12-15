@@ -158,7 +158,7 @@ export function definePolicyDataLossJourneys(
 
         expect(parseJsonOutput(dryRun)).toMatchObject({
           permitted: ['dataLoss'],
-          dataLoss: [{ text: 'User.name', answered: true }],
+          dataLoss: [{ argument: 'User.name', answered: true }],
         });
         expect(applied.exitCode, `db update: ${applied.stdout}\n${applied.stderr}`).toBe(0);
         expect(parseJsonOutput(applied)).toMatchObject({ mode: 'apply' });

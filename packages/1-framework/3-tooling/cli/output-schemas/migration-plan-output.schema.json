@@ -21,58 +21,37 @@
                 "type": "string",
                 "description": "An open set: a later release may add values. Known values: rename, convert, backfill, delete, allow"
               },
+              "coordinate": {
+                "type": "object",
+                "description": "What a convert or backfill statement names",
+                "properties": {
+                  "enum": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  },
+                  "member": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "namespaceId": {
+                    "type": "string"
+                  },
+                  "valueObject": {
+                    "type": "string"
+                  }
+                }
+              },
               "entity": {
                 "type": "string",
                 "description": "An open set: a later release may add values. Known values: namespace, model, field, enumValue, valueObjectField"
               },
-              "field": {
+              "fromCoordinate": {
                 "type": "object",
-                "properties": {
-                  "enum": {
-                    "type": "string"
-                  },
-                  "field": {
-                    "type": "string"
-                  },
-                  "member": {
-                    "type": "string"
-                  },
-                  "model": {
-                    "type": "string"
-                  },
-                  "namespaceId": {
-                    "type": "string"
-                  },
-                  "valueObject": {
-                    "type": "string"
-                  }
-                }
-              },
-              "from": {
-                "type": "object",
-                "properties": {
-                  "enum": {
-                    "type": "string"
-                  },
-                  "field": {
-                    "type": "string"
-                  },
-                  "member": {
-                    "type": "string"
-                  },
-                  "model": {
-                    "type": "string"
-                  },
-                  "namespaceId": {
-                    "type": "string"
-                  },
-                  "valueObject": {
-                    "type": "string"
-                  }
-                }
-              },
-              "model": {
-                "type": "object",
+                "description": "What a rename renames, in the origin contract",
                 "properties": {
                   "enum": {
                     "type": "string"
@@ -96,6 +75,7 @@
               },
               "subject": {
                 "type": "object",
+                "description": "What a delete or allow statement consents to",
                 "properties": {
                   "kind": {
                     "type": "string",
@@ -114,7 +94,8 @@
                     "type": "string"
                   },
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The name the database knows a `storage` subject by"
                   },
                   "namespaceId": {
                     "type": "string"
@@ -125,8 +106,9 @@
                 },
                 "required": ["kind"]
               },
-              "to": {
+              "toCoordinate": {
                 "type": "object",
+                "description": "What a rename names it, in the destination contract",
                 "properties": {
                   "enum": {
                     "type": "string"
@@ -180,8 +162,9 @@
         "required": ["entityKind", "entityName", "plane"]
       }
     },
-    "emittedExtensionDirs": {
+    "emittedExtensionMigrations": {
       "type": "array",
+      "description": "The extension spaces' migrations this plan wrote beside the application's",
       "items": {
         "type": "object",
         "properties": {
@@ -273,9 +256,6 @@
       "type": "string",
       "description": "The migration directory written, relative to the working directory"
     },
-    "pendingPlaceholders": {
-      "type": "boolean"
-    },
     "placeholderPaths": {
       "type": "array",
       "description": "The migration directories with unfilled placeholder slots, relative to the working directory",
@@ -291,15 +271,16 @@
           "items": {
             "type": "object",
             "properties": {
+              "body": {
+                "type": "string",
+                "description": "The statement as the database runs it"
+              },
               "language": {
                 "type": "string",
                 "description": "The statement's language, as the database family names it"
-              },
-              "text": {
-                "type": "string"
               }
             },
-            "required": ["language", "text"]
+            "required": ["body", "language"]
           }
         }
       },
@@ -309,7 +290,7 @@
   "required": [
     "appliedStatements",
     "changedStorageEntities",
-    "emittedExtensionDirs",
+    "emittedExtensionMigrations",
     "noOp",
     "operations",
     "temporaryValues",

@@ -204,7 +204,7 @@ async function expectEndState(ctx: JourneyContext, db: Db, label: string): Promi
   const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
   expect(further.exitCode, `${label}: further plan: ${further.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations,
+    parseJsonOutput<{ operations: readonly unknown[] }>(further).operations,
     `${label}: a further plan is empty`,
   ).toEqual([]);
 }

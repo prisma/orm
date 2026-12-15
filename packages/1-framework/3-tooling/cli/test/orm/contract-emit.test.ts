@@ -111,9 +111,11 @@ describe('contract emit', () => {
     expect(run.exitCode).toBe(0);
     expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
     expect(resultMatchingOutputSchema('contract emit', run.envelope)).toEqual({
-      storageHash: 'storage-hash',
-      executionHash: 'execution-hash',
-      profileHash: 'profile-hash',
+      contract: {
+        storageHash: 'storage-hash',
+        executionHash: 'execution-hash',
+        profileHash: 'profile-hash',
+      },
       files: {
         json: join(OUTPUT_DIR, 'contract.json'),
         dts: join(OUTPUT_DIR, 'contract.d.ts'),
@@ -549,15 +551,7 @@ describe('contract emit', () => {
 
   it('reports the type packages contract.d.ts needs and that are not installed as a warn diagnostic', async () => {
     executeContractEmit.mockResolvedValue(
-      emitResult({
-        validationWarning: [
-          'contract.d.ts imports types from packages that are not installed:',
-          '  - @prisma/orm-postgres',
-          '',
-          'Install them with your package manager:',
-          '  @prisma/orm-postgres',
-        ].join('\n'),
-      }),
+      emitResult({ missingTypePackages: ['@prisma/orm-postgres'] }),
     );
 
     const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });

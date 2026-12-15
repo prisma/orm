@@ -174,8 +174,8 @@ const APPLIED_STATEMENTS = [
     statement: {
       kind: 'rename',
       entity: 'model',
-      from: { model: 'Profile' },
-      to: { model: 'User' },
+      fromCoordinate: { model: 'Profile' },
+      toCoordinate: { model: 'User' },
     },
   },
   {
@@ -183,8 +183,8 @@ const APPLIED_STATEMENTS = [
     statement: {
       kind: 'rename',
       entity: 'field',
-      from: { model: 'Profile', field: 'name' },
-      to: { model: 'User', field: 'fullName' },
+      fromCoordinate: { model: 'Profile', field: 'name' },
+      toCoordinate: { model: 'User', field: 'fullName' },
     },
   },
   { verb: 'delete', statement: { kind: 'delete', subject: { kind: 'model', model: 'Legacy' } } },

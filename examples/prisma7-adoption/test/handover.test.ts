@@ -119,7 +119,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             const result = await v8('db', 'migrate', '--advance-ref', 'db');
             expect(result).toMatchObject({
               mode: 'apply',
-              signatureHash: storageHash(dir),
+              signature: { storageHash: storageHash(dir) },
               advancedRef: { name: 'db', hash: storageHash(dir) },
             });
             expect(result['migrations']).toHaveLength(1);
@@ -362,7 +362,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             const replayed = resultEnvelope(
               await run(dir, freshUrl, 'prisma', ['db', 'migrate', '--json']),
             ).result;
-            expect(replayed).toMatchObject({ mode: 'apply', signatureHash: keyHash });
+            expect(replayed).toMatchObject({ mode: 'apply', signature: { storageHash: keyHash } });
             expect(replayed['migrations']).toHaveLength(6);
             expect(await constraintNames(freshUrl)).toEqual(
               await constraintNames(connectionString),

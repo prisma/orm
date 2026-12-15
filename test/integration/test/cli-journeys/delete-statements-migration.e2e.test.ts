@@ -122,8 +122,8 @@ const RENAMES_THEN_DELETE = [
     statement: {
       kind: 'rename',
       entity: 'model',
-      from: { model: 'Profile' },
-      to: { model: 'User' },
+      fromCoordinate: { model: 'Profile' },
+      toCoordinate: { model: 'User' },
     },
   },
   {
@@ -131,8 +131,8 @@ const RENAMES_THEN_DELETE = [
     statement: {
       kind: 'rename',
       entity: 'field',
-      from: { model: 'Profile', field: 'name' },
-      to: { model: 'User', field: 'fullName' },
+      fromCoordinate: { model: 'Profile', field: 'name' },
+      toCoordinate: { model: 'User', field: 'fullName' },
     },
   },
   { verb: 'delete', statement: { kind: 'delete', subject: { kind: 'model', model: 'Legacy' } } },
@@ -375,13 +375,13 @@ withTempDir(({ createTempDir }) => {
 
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S4.04: dry run: ${dryRun.stderr}`).toBe(0);
-        const listed = parseJsonOutput<{ accessChanges: readonly { text: string }[] }>(
+        const listed = parseJsonOutput<{ accessChanges: readonly { argument: string }[] }>(
           dryRun,
         ).accessChanges;
         expect(listed, 'S4.04: the dry run lists the access change as --allow takes it').toEqual([
           expect.objectContaining({
             subject: expect.objectContaining({ model: 'User' }),
-            text: 'User',
+            argument: 'User',
           }),
         ]);
 
@@ -400,7 +400,7 @@ withTempDir(({ createTempDir }) => {
         expect(kept.rows, 'S4.05: the policy is still there').toEqual([{ policies: 1 }]);
 
         const allowed = await runDbUpdate(ctx, [
-          ...listed.flatMap(({ text }) => ['--allow', text]),
+          ...listed.flatMap(({ argument }) => ['--allow', argument]),
           '--json',
         ]);
         expect(allowed.exitCode, `S4.06: db update --allow User: ${allowed.stderr}`).toBe(0);

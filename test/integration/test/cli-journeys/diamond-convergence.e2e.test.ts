@@ -184,11 +184,11 @@ withTempDir(({ createTempDir }) => {
         const stagingResult = parseJsonOutput<{
           mode: string;
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(applyStaging3);
         expect(stagingResult.mode, 'D.08: staging applied').toBe('apply');
         expect(stagingResult.migrations.length, 'D.08: staging applied 1 merge').toBe(1);
-        expect(stagingResult.signatureHash, 'D.08: staging signature at C5').toBe(c5Hash);
+        expect(stagingResult.signature.storageHash, 'D.08: staging signature at C5').toBe(c5Hash);
 
         // D.09: apply merge to production DB (C4→C5)
         const applyProd2 = await runMigrate(production, ['--to', 'production', '--json']);
@@ -196,11 +196,11 @@ withTempDir(({ createTempDir }) => {
         const prodResult = parseJsonOutput<{
           mode: string;
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(applyProd2);
         expect(prodResult.mode, 'D.09: production applied').toBe('apply');
         expect(prodResult.migrations.length, 'D.09: production applied 1 merge').toBe(1);
-        expect(prodResult.signatureHash, 'D.09: production signature at C5').toBe(c5Hash);
+        expect(prodResult.signature.storageHash, 'D.09: production signature at C5').toBe(c5Hash);
 
         // D.10: verify status shows distinct paths for each environment
         const statusStaging = await runMigrationStatus(staging, ['--to', 'staging', '--json']);
@@ -238,10 +238,10 @@ withTempDir(({ createTempDir }) => {
         const freshResult = parseJsonOutput<{
           mode: string;
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(applyFresh);
         expect(freshResult.mode, 'apply to empty database applied').toBe('apply');
-        expect(freshResult.signatureHash, 'empty-database signature at C5').toBe(c5Hash);
+        expect(freshResult.signature.storageHash, 'empty-database signature at C5').toBe(c5Hash);
         expect(freshResult.migrations.length, 'shortest path = 3 steps').toBe(3);
       },
       timeouts.spinUpPpgDev,

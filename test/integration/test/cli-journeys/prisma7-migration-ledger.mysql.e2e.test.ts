@@ -120,7 +120,7 @@ withTempDir(({ createTempDir }) => {
 
           const update = await runDbUpdate(ctx, ['--dry-run', '--json']);
           expect(update.exitCode, `db update --dry-run\n${output(update)}`).toBe(0);
-          expect(engineDocument(update)).toMatchObject({ mode: 'plan', plan: { operations: [] } });
+          expect(engineDocument(update)).toMatchObject({ mode: 'plan', operations: [] });
         });
       },
       timeouts.spinUpPpgDev,

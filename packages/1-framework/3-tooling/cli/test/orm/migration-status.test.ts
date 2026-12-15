@@ -56,6 +56,7 @@ describe('migration status', () => {
       spaces: [
         {
           spaceId: 'app',
+          origin: 'signed',
           state: 'up-to-date',
           currentContract: HASH_HEAD,
           targetContract: HASH_HEAD,
@@ -74,19 +75,6 @@ describe('migration status', () => {
         },
       ],
     });
-  });
-
-  it('says the space is unsigned, leaving out currentContract, when the database holds no signature', async () => {
-    const project = await projectWithOneMigration();
-
-    const run = await harness(driverConfig(project)).run(['migration', 'status', '--json'], {
-      cwd: project.dir,
-    });
-
-    expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
-      spaces: [{ spaceId: 'app', state: 'unsigned', targetContract: HASH_HEAD }],
-    });
-    expect(run.presented?.data).not.toHaveProperty(['spaces', 0, 'currentContract']);
   });
 
   it('records an unreadable contract as a warn diagnostic and still exits 0', async () => {
@@ -307,7 +295,7 @@ describe('migration status', () => {
     });
 
     expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
-      spaces: [{ state: 'signature-not-in-graph', currentContract: HASH_UNKNOWN }],
+      spaces: [{ origin: 'signature-not-in-graph', currentContract: HASH_UNKNOWN }],
     });
     expect(run.envelope?.diagnostics.map(({ code }) => code)).toEqual([
       'MIGRATION.SIGNATURE_NOT_IN_GRAPH',

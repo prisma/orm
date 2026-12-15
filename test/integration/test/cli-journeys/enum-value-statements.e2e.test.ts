@@ -122,8 +122,8 @@ withTempDir(({ createTempDir }) => {
             statement: {
               kind: 'rename',
               entity: 'enumValue',
-              from: { enum: 'Status', member: 'ARCHIVED' },
-              to: { enum: 'Status', member: 'RETIRED' },
+              fromCoordinate: { enum: 'Status', member: 'ARCHIVED' },
+              toCoordinate: { enum: 'Status', member: 'RETIRED' },
             },
             operationIndexes: [2, 3],
           },
@@ -200,8 +200,7 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(dryRun.exitCode, `E3.04: dry run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan
-            .operations,
+          parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
         ).toEqual([]);
 
         expect(await tasks(db.connectionString)).toEqual([

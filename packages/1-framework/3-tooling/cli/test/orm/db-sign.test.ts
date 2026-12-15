@@ -23,6 +23,7 @@ import {
   MISSING_COLUMN,
   mocks,
   NOT_PROVIDED,
+  notSignedErrorOf,
   OLDER_THAN_SUPPORTED,
   ormConfig,
   PROFILE_HASH,
@@ -206,38 +207,31 @@ describe('db sign', () => {
       );
     }
 
-    it('completes at exit 4 and reports every space', async () => {
+    it('fails at exit 2, signs the other space and lists how every space ended in the error', async () => {
       const dir = await projectDir();
       appFailsExtensionSigns();
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(run.exitCode).toBe(4);
-      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
-      expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+      expect(signSummaryOf(run)).toBe(
         'Database schema does not satisfy contract for space "app"; signed "pgvector"',
       );
-      expect(resultMatchingOutputSchema('db sign', run.envelope)).toEqual({
-        spaces: [
-          {
-            spaceId: 'app',
-            outcome: 'failed',
-            contract: { storageHash: HASH_A, profileHash: PROFILE_HASH },
-            issues: [MISSING_COLUMN],
-          },
-          signedSpaceResult('pgvector', HASH_EXT),
-        ],
-        advancedRefs: [{ spaceId: 'pgvector', name: 'db', hash: HASH_EXT }],
+      expect(notSignedErrorOf(run)).toEqual({
+        exitCode: 2,
+        code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+        meta: {
+          spaces: [
+            {
+              spaceId: 'app',
+              outcome: 'failed',
+              contract: { storageHash: HASH_A, profileHash: PROFILE_HASH },
+              issues: [MISSING_COLUMN],
+            },
+            signedSpaceResult('pgvector', HASH_EXT),
+          ],
+          advancedRefs: [{ spaceId: 'pgvector', name: 'db', hash: HASH_EXT }],
+        },
       });
-    });
-
-    it('prints a failed space with status failed', async () => {
-      const dir = await projectDir();
-      appFailsExtensionSigns();
-
-      const run = await harness(ormConfig()).run(['db', 'sign'], { cwd: dir });
-
-      expect(run.stdout).toBe(`app\tfailed\t${HASH_A}\npgvector\tupdated\t${HASH_EXT}\n`);
     });
 
     it('says nothing was signed when no space verified', async () => {
@@ -248,11 +242,11 @@ describe('db sign', () => {
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(run.exitCode).toBe(4);
-      expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+      expect(run.exitCode).toBe(2);
+      expect(signSummaryOf(run)).toBe(
         'Database schema does not satisfy contract for space "app"; signed nothing',
       );
-      expect(run.presented?.data).toMatchObject({ advancedRefs: [] });
+      expect(notSignedErrorOf(run).meta).toMatchObject({ advancedRefs: [] });
     });
 
     it('carries one error diagnostic per failed space', async () => {
@@ -301,7 +295,7 @@ describe('db sign', () => {
         cwd: dir,
       });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
         {
           kind: 'run-command',
@@ -326,7 +320,7 @@ describe('db sign', () => {
         cwd: dir,
       });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
         {
           kind: 'run-command',
@@ -362,42 +356,20 @@ describe('db sign', () => {
       });
     });
 
-    it('draws the drift under the failed space and closes with the failing summary', async () => {
+    it('prints the failing summary and the drift in the human output', async () => {
       const dir = await projectDir();
       appFailsExtensionSigns();
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
         cwd: dir,
-        isTty: { stdout: true },
+        isTty: { stdout: true, stderr: true },
       });
+      const shown = stripAnsi(run.stderr);
 
-      expect(run.presented?.presentation.human.slice(1, 3)).toEqual([
-        {
-          kind: 'tree',
-          roots: [
-            {
-              label: 'app: not signed, the schema does not satisfy its contract',
-              status: 'error',
-              children: [{ label: 'missing: public/users/email', status: 'error' }],
-            },
-            {
-              label: [
-                { text: 'pgvector: signed ' },
-                { text: HASH_EXT, tone: 'identifier' },
-                { text: ' (was ', tone: 'muted' },
-                { text: HASH_PREVIOUS, tone: 'identifier' },
-                { text: ')', tone: 'muted' },
-              ],
-              status: 'ok',
-            },
-          ],
-        },
-        {
-          kind: 'summary',
-          status: 'error',
-          text: 'Database schema does not satisfy contract for space "app"; signed "pgvector"',
-        },
-      ]);
+      expect(shown).toContain(
+        'Database schema does not satisfy contract for space "app"; signed "pgvector"',
+      );
+      expect(shown).toContain('missing: public/users/email');
     });
   });
 
@@ -413,7 +385,10 @@ describe('db sign', () => {
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
+      expect(signSummaryOf(run)).toBe(
+        'The database does not provide what the contract requires for space "app"; signed nothing',
+      );
       expect(diagnosticsOf(run)).toEqual([
         {
           code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
@@ -440,39 +415,11 @@ describe('db sign', () => {
       });
       const shown = stripAnsi(`${run.stderr}\n${run.stdout}`);
 
-      expect(run.presented?.presentation.human.slice(1, 3)).toEqual([
-        {
-          kind: 'tree',
-          roots: [
-            {
-              label: 'app: not signed, the database does not provide what its contract requires',
-              status: 'error',
-              children: [],
-            },
-          ],
-        },
-        {
-          kind: 'summary',
-          status: 'error',
-          text: 'The database does not provide what the contract requires for space "app"; signed nothing',
-        },
-      ]);
-      expect(shown.split(OLDER_THAN_SUPPORTED).length - 1).toBe(1);
-      expect(shown).not.toContain('db update');
-    });
-
-    it('carries the same summary in --json', async () => {
-      const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(
-        ok({
-          changePolicy: ['migrate', 'reconcile'],
-          spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)],
-        }),
-      );
-
-      expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+      expect(shown).toContain(
         'The database does not provide what the contract requires for space "app"; signed nothing',
       );
+      expect(shown.split(OLDER_THAN_SUPPORTED).length - 1).toBe(1);
+      expect(shown).not.toContain('db update');
     });
 
     describe('when the schema also differs', () => {
@@ -489,7 +436,7 @@ describe('db sign', () => {
 
         const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-        expect(run.exitCode).toBe(4);
+        expect(run.exitCode).toBe(2);
         expect(diagnosticsOf(run)).toEqual([
           {
             code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
@@ -514,23 +461,10 @@ describe('db sign', () => {
         });
         const shown = stripAnsi(`${run.stderr}\n${run.stdout}`);
 
-        expect(run.presented?.presentation.human.slice(1, 3)).toEqual([
-          {
-            kind: 'tree',
-            roots: [
-              {
-                label: 'app: not signed, the database does not provide what its contract requires',
-                status: 'error',
-                children: [{ label: 'missing: public/users/email', status: 'error' }],
-              },
-            ],
-          },
-          {
-            kind: 'summary',
-            status: 'error',
-            text: 'The database does not provide what the contract requires for space "app"; signed nothing',
-          },
-        ]);
+        expect(shown).toContain(
+          'The database does not provide what the contract requires for space "app"; signed nothing',
+        );
+        expect(shown).toContain('missing: public/users/email');
         expect(shown).not.toContain('prisma-test db update');
       });
     });
@@ -740,7 +674,7 @@ describe('db sign', () => {
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--help'], { cwd: dir });
 
-    expect(`${run.stdout}${run.stderr}`).toContain('4 = schema verification failed');
+    expect(`${run.stdout}${run.stderr}`).toContain('left a space unsigned');
   });
 
   it('does not turn a written signature into a failure when the hang-up fails', async () => {

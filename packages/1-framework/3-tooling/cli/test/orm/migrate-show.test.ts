@@ -183,9 +183,21 @@ describe('migrate --dry-run', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toEqual({
+      expect(resultMatchingOutputSchema('db migrate', run.envelope)).toEqual({
         mode: 'plan',
         migrations: [expect.objectContaining({ to: C1 })],
+        perSpace: [
+          {
+            spaceId: 'app',
+            kind: 'app',
+            operations: [expect.objectContaining({ id: 'table.users' })],
+          },
+        ],
+        pathDecision: expect.objectContaining({
+          to: C1,
+          selectedPath: [expect.objectContaining({ to: C1, providedInvariants: [] })],
+        }),
+        advancedRef: { name: 'db', hash: C1 },
       });
     });
 
@@ -340,7 +352,13 @@ describe('migrate --dry-run', () => {
       });
 
       expect(resultMatchingOutputSchema('db migrate', run.envelope)).toBeDefined();
-      expect(Object.keys(run.presented?.data ?? {}).sort()).toEqual(['migrations', 'mode']);
+      expect(Object.keys(run.presented?.data ?? {}).sort()).toEqual([
+        'advancedRef',
+        'migrations',
+        'mode',
+        'pathDecision',
+        'perSpace',
+      ]);
     });
 
     it('ships the topology as a drawing whose spans carry tone', async () => {

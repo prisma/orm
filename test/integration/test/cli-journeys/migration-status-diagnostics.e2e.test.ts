@@ -381,9 +381,10 @@ withTempDir(({ createTempDir }) => {
           const status = await runMigrationStatus(ctx, ['--json']);
 
           expect(status.exitCode).toBe(0);
-          expect(migrationStatusAppSpace(parseMigrationStatusJson(status)).state).toBe(
-            'signature-not-in-graph',
-          );
+          expect(migrationStatusAppSpace(parseMigrationStatusJson(status))).toMatchObject({
+            origin: 'signature-not-in-graph',
+            state: 'no-path',
+          });
           const diagnostics = status.presented?.diagnostics ?? [];
           expect(diagnostics.map((diagnostic) => diagnostic.code)).toContain(
             'MIGRATION.SIGNATURE_NOT_IN_GRAPH',

@@ -17,7 +17,7 @@ import { chooseAction } from '../utils/next-actions';
 import { runFindingsCollector } from './db/run-findings';
 import { defineOrmCommand } from './define-command';
 import { buildInitNextActions, initPresentations } from './init-blocks';
-import { emitFailedError, installFailedError } from './init-diagnostics';
+import { emitFailedError, installFailedError, NO_FILES_CHANGED } from './init-diagnostics';
 import { emitScaffoldedContract } from './init-emit';
 import {
   InitInstallFailedBeforeWriting,
@@ -201,7 +201,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }
-        return notOk(findings.failure(installFailedError(error.failure, [])));
+        return notOk(findings.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
       }
       for (const warning of inputs.warnings) {
         warn(warning);
@@ -326,7 +326,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           devDeps,
         });
         if (installFailure !== undefined) {
-          return notOk(findings.failure(installFailedError(installFailure, scaffold.filesWritten)));
+          return notOk(findings.failure(installFailedError(installFailure, scaffold)));
         }
         if (packageManager === 'pnpm') {
           for (const warning of buildCatalogWarnings(ctx.cwd, [...depsToInstall, ...devDeps])) {
@@ -344,7 +344,12 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         } catch (error) {
           ctx.report({ kind: 'step-finished', step: emitStep, outcome: 'failed' });
           return notOk(
-            findings.failure(emitFailedError(causeMessage(error), scaffold.filesWritten)),
+            findings.failure(
+              emitFailedError(causeMessage(error), {
+                ...scaffold,
+                packagesInstalled: { deps, devDeps },
+              }),
+            ),
           );
         }
       } else {

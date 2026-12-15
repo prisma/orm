@@ -6,6 +6,7 @@ import type {
   MigrationSpaceGraphEntry,
 } from '../../commands/json/schemas';
 import type { MigrationPlanResult } from '../../control-api/operations/migration-plan';
+import type { statusForMigrationHash } from '../../control-api/operations/migration-status-overlay';
 import {
   appliedStatementOf,
   appliedStatementOutput,
@@ -16,6 +17,7 @@ import {
   temporaryValueOutput,
 } from './db';
 import {
+  everyValueOf,
   migrationEndsOf,
   migrationOutput,
   operationOf,
@@ -67,29 +69,41 @@ export const migrationShowOutput = type({
 });
 export type MigrationShowOutput = typeof migrationShowOutput.infer;
 
-export const SPACE_STATES = [
-  'up-to-date',
+const MIGRATION_STATUSES = everyValueOf<NonNullable<ReturnType<typeof statusForMigrationHash>>>()([
+  'applied',
   'pending',
-  'no-path',
-  'unsigned',
-  'unknown',
-  'signature-not-in-graph',
-] as const;
+]);
+
+export const SPACE_STATES = ['up-to-date', 'pending', 'no-path'] as const;
 export type SpaceState = (typeof SPACE_STATES)[number];
+
+export const STATUS_ORIGINS = [
+  'signed',
+  'unsigned',
+  'signature-not-in-graph',
+  'given',
+  'unknown',
+] as const;
+export type StatusOriginKind = (typeof STATUS_ORIGINS)[number];
 
 const statusMigrationOutput = listedMigrationOutput.and({
   'status?': type
-    .enumerated('applied', 'pending')
+    .enumerated(...MIGRATION_STATUSES)
     .describe('Absent when the migration is on neither side of the path'),
 });
 
 export const migrationStatusOutput = type({
   spaces: type({
     spaceId: 'string',
-    state: type
+    origin: type
+      .enumerated(...STATUS_ORIGINS)
+      .describe(
+        "Where the status starts. `signed`: the database's contract signature, which the migration graph holds; `unsigned`: the database holds no signature for the space, so the status starts from the empty contract; `signature-not-in-graph`: the database's signature names a contract no migration reaches; `given`: the contract --from names; `unknown`: no database was read and no --from given. `currentContract` is absent when it is `unsigned` or `unknown`",
+      ),
+    'state?': type
       .enumerated(...SPACE_STATES)
       .describe(
-        'Where the space stands. `unsigned`: the database holds no signature for it; `unknown`: no database was read and no --from given. `currentContract` is absent in exactly these two states',
+        'Where the space stands against `targetContract`. `no-path`: no migrations lead from where it starts to the target, which is always so for `signature-not-in-graph`. Absent when `origin` is `unknown`',
       ),
     'currentContract?': 'string',
     targetContract: 'string',
@@ -164,11 +178,12 @@ export const migrationPlanOutput = type({
   'baselinePath?': type('string').describe(
     'The baseline migration directory written, relative to the working directory',
   ),
-  emittedExtensionDirs: type({ spaceId: 'string', dirName: 'string' }).array(),
+  emittedExtensionMigrations: type({ spaceId: 'string', dirName: 'string' })
+    .array()
+    .describe("The extension spaces' migrations this plan wrote beside the application's"),
   operations: operationOutput.array(),
   'baselineOperations?': operationOutput.array(),
   'preview?': previewOutput,
-  'pendingPlaceholders?': 'boolean',
   'placeholderPaths?': type('string[]').describe(
     'The migration directories with unfilled placeholder slots, relative to the working directory',
   ),
@@ -199,14 +214,13 @@ export function migrationPlanOutputOf(result: MigrationPlanResult): MigrationPla
     to: result.to,
     ...ifDefined('path', result.dir),
     ...ifDefined('baselinePath', result.baselineDir),
-    emittedExtensionDirs: result.emittedExtensionDirs.map(({ spaceId, dirName }) => ({
+    emittedExtensionMigrations: result.emittedExtensionDirs.map(({ spaceId, dirName }) => ({
       spaceId,
       dirName,
     })),
     operations: result.operations.map(operationOf),
     ...ifDefined('baselineOperations', result.baselineOperations?.map(operationOf)),
     ...ifDefined('preview', result.preview === undefined ? undefined : previewOf(result.preview)),
-    ...ifDefined('pendingPlaceholders', result.pendingPlaceholders),
     ...ifDefined(
       'placeholderPaths',
       result.placeholderDirs === undefined ? undefined : [...result.placeholderDirs],

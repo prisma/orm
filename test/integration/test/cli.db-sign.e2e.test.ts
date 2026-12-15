@@ -228,7 +228,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'settles with the findings exit code when schema verification fails',
+      'fails when schema verification fails',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { testSetup } = await setupDbSignFixture(
@@ -255,7 +255,7 @@ withTempDir(({ createTempDir }) => {
           await writeFile(contractPath, JSON.stringify(contractJson, null, 2), 'utf-8');
 
           const run = await runOnEngine(testSetup, ['db', 'sign']);
-          expect(run.exitCode).toBe(4);
+          expect(run.exitCode).toBe(2);
 
           // Verify that schema verification output was printed (not sign output)
           const output = stripAnsi(run.stderr);
@@ -294,12 +294,16 @@ withTempDir(({ createTempDir }) => {
           await writeFile(contractPath, JSON.stringify(contractJson, null, 2), 'utf-8');
 
           const run = await runOnEngine(testSetup, ['db', 'sign', '--json']);
-          expect(run.exitCode).toBe(4);
+          expect(run.exitCode).toBe(2);
 
-          expect(run.presented?.data).toMatchObject({
-            spaces: [{ spaceId: 'app', outcome: 'failed', issues: expect.any(Array) }],
+          expect(run.envelope).toMatchObject({
+            ok: false,
+            error: {
+              code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+              meta: { spaces: [{ spaceId: 'app', outcome: 'failed', issues: expect.any(Array) }] },
+            },
           });
-          expect(run.presented?.diagnostics).toEqual([
+          expect(run.envelope?.diagnostics).toEqual([
             expect.objectContaining({
               code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
               severity: 'error',

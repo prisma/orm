@@ -92,6 +92,7 @@ import {
   type MigrationStatusOutput,
   plannedMigrationOf,
   type SpaceState,
+  type StatusOriginKind,
 } from '../output/migration';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
@@ -215,17 +216,24 @@ function currentContractOf(origin: StatusOrigin | undefined): string | undefined
   return origin?.kind === 'offline' ? origin.hash : origin?.signature?.storageHash;
 }
 
-/** Where a space stands; `currentContract` is absent in exactly the `unsigned` and `unknown` states. */
+function originKindOf(
+  origin: StatusOrigin | undefined,
+  signatureDiverged: boolean,
+): StatusOriginKind {
+  if (origin === undefined) return 'unknown';
+  if (origin.kind === 'offline') return 'given';
+  if (origin.signature === undefined) return 'unsigned';
+  return signatureDiverged ? 'signature-not-in-graph' : 'signed';
+}
+
 function spaceStateOf(inputs: {
   readonly origin: StatusOrigin | undefined;
   readonly signatureDiverged: boolean;
   readonly hasNoPath: boolean;
   readonly atTarget: boolean;
-}): SpaceState {
-  if (inputs.signatureDiverged) return 'signature-not-in-graph';
-  if (inputs.origin === undefined) return 'unknown';
-  if (inputs.origin.kind === 'database' && inputs.origin.signature === undefined) return 'unsigned';
-  if (inputs.hasNoPath) return 'no-path';
+}): SpaceState | undefined {
+  if (inputs.origin === undefined) return undefined;
+  if (inputs.signatureDiverged || inputs.hasNoPath) return 'no-path';
   return inputs.atTarget ? 'up-to-date' : 'pending';
 }
 
@@ -748,12 +756,16 @@ export const migrationStatusCommand = defineOrmCommand({
 
         statusSpaces.push({
           spaceId: entry.space,
-          state: spaceStateOf({
-            origin,
-            signatureDiverged,
-            hasNoPath,
-            atTarget: originHash === targetHash,
-          }),
+          origin: originKindOf(origin, signatureDiverged),
+          ...ifDefined(
+            'state',
+            spaceStateOf({
+              origin,
+              signatureDiverged,
+              hasNoPath,
+              atTarget: originHash === targetHash,
+            }),
+          ),
           ...ifDefined('currentContract', currentContractOf(origin)),
           targetContract: targetHash,
           migrations,

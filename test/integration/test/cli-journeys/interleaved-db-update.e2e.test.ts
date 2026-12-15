@@ -52,7 +52,7 @@ withTempDir(({ createTempDir }) => {
         const apply0 = await runMigrate(ctx, ['--json']);
         expect(apply0.exitCode, '1: apply init').toBe(0);
         expect(
-          parseJsonOutput<{ signatureHash: string }>(apply0).signatureHash,
+          parseJsonOutput<{ signature: { storageHash: string } }>(apply0).signature.storageHash,
           '1: signature at C1',
         ).toBe(c1Hash);
 
@@ -72,7 +72,7 @@ withTempDir(({ createTempDir }) => {
         const apply1 = await runMigrate(ctx, ['--json']);
         expect(apply1.exitCode, '2: apply C2').toBe(0);
         expect(
-          parseJsonOutput<{ signatureHash: string }>(apply1).signatureHash,
+          parseJsonOutput<{ signature: { storageHash: string } }>(apply1).signature.storageHash,
           '2: signature at C2',
         ).toBe(c2Hash);
 
@@ -110,10 +110,10 @@ withTempDir(({ createTempDir }) => {
         expect(apply2.exitCode, '5: apply noop').toBe(0);
         const apply2Result = parseJsonOutput<{
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(apply2);
         expect(apply2Result.migrations, '5: 0 applied (already there)').toHaveLength(0);
-        expect(apply2Result.signatureHash, '5: signature still at C3').toBe(c3Hash);
+        expect(apply2Result.signature.storageHash, '5: signature still at C3').toBe(c3Hash);
 
         // 6. Future migrations resume normally: C3 → C4 (add avatar)
         swapContract(ctx, 'contract-all');
@@ -136,11 +136,11 @@ withTempDir(({ createTempDir }) => {
         const apply3Result = parseJsonOutput<{
           mode: string;
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(apply3);
         expect(apply3Result.mode, '6: applied, not planned').toBe('apply');
         expect(apply3Result.migrations, '6: applied 1').toHaveLength(1);
-        expect(apply3Result.signatureHash, '6: signature at C4').toBe(c4Hash);
+        expect(apply3Result.signature.storageHash, '6: signature at C4').toBe(c4Hash);
 
         // 7. Status clean
         const status = await runMigrationStatus(ctx, ['--json']);

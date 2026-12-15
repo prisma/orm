@@ -233,7 +233,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'reports plannedAdvanceRef on dry-run without writing ref files',
+      'reports the ref it would advance on dry-run without writing ref files',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { testSetup, configPath } = await setupDbInitFixture(
@@ -250,11 +250,10 @@ withTempDir(({ createTempDir }) => {
             '--no-color',
           ]);
 
-          const parsed = run.document as Record<string, unknown>;
-          expect(parsed['plannedAdvanceRef']).toEqual(
-            expect.objectContaining({ name: 'db', hash: expect.any(String) }),
-          );
-          expect(parsed).not.toHaveProperty('advancedRef');
+          expect(run.document).toMatchObject({
+            mode: 'plan',
+            advancedRef: { name: 'db', hash: expect.any(String) },
+          });
           expect(noRefFilesUnder(refsDir)).toBe(true);
         });
       },
@@ -272,11 +271,10 @@ withTempDir(({ createTempDir }) => {
           );
           const run = await runDbInit(testSetup, ['--config', configPath, '--json', '--no-color']);
 
-          const parsed = run.document as Record<string, unknown>;
-          expect(parsed['advancedRef']).toEqual(
-            expect.objectContaining({ name: 'db', hash: expect.any(String) }),
-          );
-          expect(parsed).not.toHaveProperty('plannedAdvanceRef');
+          expect(run.document).toMatchObject({
+            mode: 'apply',
+            advancedRef: { name: 'db', hash: expect.any(String) },
+          });
         });
       },
       timeouts.spinUpPpgDev,
@@ -539,7 +537,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'reports plannedAdvanceRef on dry-run without writing ref files',
+      'reports the ref it would advance on dry-run without writing ref files',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { testSetup, configPath } = await setupDbUpdateFixture(
@@ -557,11 +555,10 @@ withTempDir(({ createTempDir }) => {
           ]);
           const run = await runDbUpdate(testSetup, ['--config', configPath, '--dry-run', '--json']);
 
-          const parsed = run.document as Record<string, unknown>;
-          expect(parsed['plannedAdvanceRef']).toEqual(
-            expect.objectContaining({ name: 'db', hash: expect.any(String) }),
-          );
-          expect(parsed).not.toHaveProperty('advancedRef');
+          expect(run.document).toMatchObject({
+            mode: 'plan',
+            advancedRef: { name: 'db', hash: expect.any(String) },
+          });
           expect(noRefFilesUnder(refsDir)).toBe(true);
         });
       },
@@ -586,11 +583,10 @@ withTempDir(({ createTempDir }) => {
           ]);
           const run = await runDbUpdate(testSetup, ['--config', configPath, '--json']);
 
-          const parsed = run.document as Record<string, unknown>;
-          expect(parsed['advancedRef']).toEqual(
-            expect.objectContaining({ name: 'db', hash: expect.any(String) }),
-          );
-          expect(parsed).not.toHaveProperty('plannedAdvanceRef');
+          expect(run.document).toMatchObject({
+            mode: 'apply',
+            advancedRef: { name: 'db', hash: expect.any(String) },
+          });
         });
       },
       timeouts.spinUpPpgDev,

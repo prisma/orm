@@ -290,7 +290,7 @@ withTempDir(({ createTempDir }) => {
           '--json',
         ]);
         expect(planResult.exitCode, `plan: ${planResult.stderr}`).toBe(0);
-        expect(parseJsonOutput(planResult)).not.toHaveProperty('pendingPlaceholders');
+        expect(parseJsonOutput(planResult)).not.toHaveProperty('placeholderPaths');
 
         const migrationsDir = join(ctx.testDir, 'migrations', 'app');
         const [dirName] = readdirSync(migrationsDir).filter((d) => d.includes('add_required_name'));
@@ -368,11 +368,11 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(planResult.exitCode, `plan: ${planResult.stderr}`).toBe(0);
         expect(parseJsonOutput(planResult)).toMatchObject({
-          pendingPlaceholders: true,
+          placeholderPaths: [expect.any(String)],
           appliedStatements: [
             {
               verb: 'convert',
-              statement: { kind: 'convert', field: { model: 'User', field: 'score' } },
+              statement: { kind: 'convert', coordinate: { model: 'User', field: 'score' } },
             },
           ],
         });

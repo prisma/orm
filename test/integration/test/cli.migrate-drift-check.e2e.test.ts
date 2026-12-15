@@ -153,8 +153,8 @@ withTempDir(({ createTempDir }) => {
             expect((await planMigrationAndSelfEmit(ctx, ['--name', 'initial'])).exitCode).toBe(0);
             const firstApply = await runMigrate(ctx, ['--no-advance-ref', '--json']);
             expect(firstApply.exitCode).toBe(0);
-            const firstJson = parseJsonOutput<{ signatureHash: string }>(firstApply);
-            const staleSignature = firstJson.signatureHash;
+            const firstJson = parseJsonOutput<{ signature: { storageHash: string } }>(firstApply);
+            const staleSignature = firstJson.signature.storageHash;
 
             removeAppMigrationBundles(ctx);
             swapContract(ctx, 'contract-additive');
@@ -272,9 +272,10 @@ withTempDir(({ createTempDir }) => {
 
             const migrated = await runMigrate(ctx, ['--json']);
             expect(migrated.exitCode).toBe(0);
-            expect(parseJsonOutput<{ signatureHash: string }>(migrated).signatureHash).toBe(
-              targetHash,
-            );
+            expect(
+              parseJsonOutput<{ signature: { storageHash: string } }>(migrated).signature
+                .storageHash,
+            ).toBe(targetHash);
           });
         });
       },

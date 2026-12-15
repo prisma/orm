@@ -83,6 +83,8 @@ Structuring at origin also puts the `why` and the `nextActions` where the knowle
 
 ## Amendment: a check's `outcome` is a finding
 
-prisma-cli's ADR 0008 requires a command whose job is a check to report what it found in a field named `outcome`, with named values: `db verify` reports `match`, `signature-mismatch` or `schema-drift`, `migration check` reports `passed` or `failed`, and `db sign` reports each space's `outcome`. This clarifies rule 3; it does not reverse it.
+prisma-cli's ADR 0008 requires a command whose job is a check to report what it found in a field named `outcome`, with named values: `db verify` reports `match`, `signature-mismatch` or `schema-drift`, and `migration check` reports `passed` or `failed`. This clarifies rule 3; it does not reverse it.
 
 Rule 3 bans an outcome field that restates whether the operation succeeded, a second success-or-failure discriminator beside `ok`. A check's `outcome` is not that. The run succeeded: the envelope's `ok` is `true` and its result holds the answer, and `outcome` is part of that answer, what the check found, as ADR 239 already treats a finding on a completed run. A failure to run the check, such as a database that cannot be reached, is still `ok: false` with its error, and no result. So results keep one discriminator, `ok`, and no result carries an `ok` of its own.
+
+`db sign` is not a check: it changes the database. When it leaves a space unsigned it did not do its job, so the run is `ok: false`, exits `2` with `MIGRATION.SIGN_SPACES_NOT_SIGNED`, and lists how every space ended in that error's `meta`. On success each space's `outcome` says how the space ended (`created`, `updated` or `unchanged`), as the engine's `step-finished` event says how a step ended. That is a second meaning of `outcome`, not a success-or-failure discriminator: every value of it is a success.

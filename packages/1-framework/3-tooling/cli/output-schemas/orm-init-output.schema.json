@@ -4,20 +4,7 @@
   "type": "object",
   "properties": {
     "authoring": {
-      "anyOf": [
-        {
-          "const": "prisma7",
-          "description": "How the contract is written; `prisma7` when an existing Prisma 7 schema is the source"
-        },
-        {
-          "const": "psl",
-          "description": "How the contract is written; `prisma7` when an existing Prisma 7 schema is the source"
-        },
-        {
-          "const": "typescript",
-          "description": "How the contract is written; `prisma7` when an existing Prisma 7 schema is the source"
-        }
-      ],
+      "enum": ["prisma7", "psl", "typescript"],
       "description": "How the contract is written; `prisma7` when an existing Prisma 7 schema is the source"
     },
     "contractEmitted": {
@@ -84,16 +71,7 @@
           }
         },
         "status": {
-          "anyOf": [
-            {
-              "const": "installed",
-              "description": "`skipped` under --skip-install"
-            },
-            {
-              "const": "skipped",
-              "description": "`skipped` under --skip-install"
-            }
-          ],
+          "enum": ["installed", "skipped"],
           "description": "`skipped` under --skip-install"
         }
       },

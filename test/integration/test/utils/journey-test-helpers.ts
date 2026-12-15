@@ -765,7 +765,6 @@ export interface DbVerifyJson {
   readonly signature?: {
     readonly storageHash?: string;
     readonly profileHash?: string;
-    readonly targetId?: string;
   };
   readonly schemaVerification: 'performed' | 'skipped';
   readonly strict?: boolean;
@@ -832,17 +831,19 @@ export interface MigrationStatusMigrationJson {
   readonly status?: 'applied' | 'pending';
 }
 
-export type MigrationStatusState =
-  | 'up-to-date'
-  | 'pending'
-  | 'no-path'
+export type MigrationStatusState = 'up-to-date' | 'pending' | 'no-path';
+
+export type MigrationStatusOrigin =
+  | 'signed'
   | 'unsigned'
-  | 'unknown'
-  | 'signature-not-in-graph';
+  | 'signature-not-in-graph'
+  | 'given'
+  | 'unknown';
 
 export interface MigrationStatusSpaceJson {
   readonly spaceId: string;
-  readonly state: MigrationStatusState;
+  readonly origin: MigrationStatusOrigin;
+  readonly state?: MigrationStatusState;
   readonly currentContract?: string;
   readonly targetContract: string;
   readonly migrations: readonly MigrationStatusMigrationJson[];

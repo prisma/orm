@@ -19,20 +19,7 @@
       "enum": ["full", "schema-only", "signature-only"]
     },
     "outcome": {
-      "anyOf": [
-        {
-          "const": "match",
-          "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
-        },
-        {
-          "const": "schema-drift",
-          "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
-        },
-        {
-          "const": "signature-mismatch",
-          "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
-        }
-      ],
+      "enum": ["match", "schema-drift", "signature-mismatch"],
       "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
     },
     "schemaVerification": {
@@ -68,10 +55,6 @@
         },
         "storageHash": {
           "type": "string"
-        },
-        "targetId": {
-          "type": "string",
-          "description": "Present when the signature names another target"
         }
       }
     },

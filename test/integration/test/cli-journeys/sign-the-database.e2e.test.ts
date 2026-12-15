@@ -119,8 +119,8 @@ describe('sign a database this toolchain has never seen, then transition to wire
       const emitBase = await runContractEmit(ctx);
       expect(emitBase.exitCode, `2.0: emit base\n${stripAnsi(emitBase.stderr)}`).toBe(0);
       const refused = await runDbSign(ctx, ['--json']);
-      expect(refused.exitCode, `2.0: db sign refused\n${stripAnsi(refused.stderr)}`).toBe(4);
-      expect(refused.presented?.diagnostics[0]?.nextActions, '2.0: next actions').toEqual([
+      expect(refused.exitCode, `2.0: db sign refused\n${stripAnsi(refused.stderr)}`).toBe(2);
+      expect(refused.envelope?.diagnostics[0]?.nextActions, '2.0: next actions').toEqual([
         {
           kind: 'run-command',
           label: 'Change the database to match the contract, then sign again',
@@ -184,7 +184,7 @@ describe('sign a database this toolchain has never seen, then transition to wire
       expect(dryRun.exitCode, `2.3: db update dry-run\n${stripAnsi(dryRun.stderr)}`).toBe(0);
       expect(parseJsonOutput(dryRun), '2.3: zero operations').toMatchObject({
         mode: 'plan',
-        plan: { operations: [] },
+        operations: [],
       });
     },
     timeouts.spinUpPpgDev,

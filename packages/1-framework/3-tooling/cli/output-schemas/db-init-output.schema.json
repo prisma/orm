@@ -4,77 +4,28 @@
   "type": "object",
   "properties": {
     "mode": {
-      "anyOf": [
-        {
-          "const": "apply",
-          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
-        },
-        {
-          "const": "plan",
-          "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
-        }
-      ],
+      "enum": ["apply", "plan"],
       "description": "`plan`: nothing was applied (--dry-run). `apply`: the run changed the database"
     },
-    "plan": {
-      "type": "object",
-      "properties": {
-        "destination": {
-          "type": "object",
-          "properties": {
-            "storageHash": {
-              "type": "string"
-            },
-            "profileHash": {
-              "type": "string"
-            }
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
           },
-          "required": ["storageHash"]
-        },
-        "operations": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string",
-                "description": "What the operation does, for people. Not promised"
-              },
-              "operationClass": {
-                "type": "string",
-                "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
-              }
-            },
-            "required": ["id", "label", "operationClass"]
+          "label": {
+            "type": "string",
+            "description": "What the operation does, for people. Not promised"
+          },
+          "operationClass": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
           }
         },
-        "preview": {
-          "type": "object",
-          "properties": {
-            "statements": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "language": {
-                    "type": "string",
-                    "description": "The statement's language, as the database family names it"
-                  },
-                  "text": {
-                    "type": "string"
-                  }
-                },
-                "required": ["language", "text"]
-              }
-            }
-          },
-          "required": ["statements"]
-        }
-      },
-      "required": ["destination", "operations"]
+        "required": ["id", "label", "operationClass"]
+      }
     },
     "target": {
       "type": "object",
@@ -88,8 +39,13 @@
       },
       "required": ["familyId", "id"]
     },
+    "to": {
+      "type": "string",
+      "description": "The storage hash the plan ends at"
+    },
     "advancedRef": {
       "type": "object",
+      "description": "The ref the run moves: in `apply` mode it was moved, in `plan` mode it would be",
       "properties": {
         "hash": {
           "type": "string"
@@ -185,8 +141,12 @@
           },
           "signature": {
             "type": "object",
+            "description": "The signature the space holds after the run; in `apply` mode only",
             "properties": {
               "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
                 "type": "string"
               }
             },
@@ -196,20 +156,32 @@
         "required": ["kind", "operations", "spaceId"]
       }
     },
-    "plannedAdvanceRef": {
+    "preview": {
       "type": "object",
       "properties": {
-        "hash": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string",
+                "description": "The statement as the database runs it"
+              },
+              "language": {
+                "type": "string",
+                "description": "The statement's language, as the database family names it"
+              }
+            },
+            "required": ["body", "language"]
+          }
         }
       },
-      "required": ["hash", "name"]
+      "required": ["statements"]
     },
     "signature": {
       "type": "object",
+      "description": "The application space's signature after the run; in `apply` mode only",
       "properties": {
         "storageHash": {
           "type": "string"
@@ -221,5 +193,5 @@
       "required": ["storageHash"]
     }
   },
-  "required": ["mode", "plan", "target"]
+  "required": ["mode", "operations", "target", "to"]
 }

@@ -2,12 +2,15 @@ import {
   ACCESS_WIDENING_LEVELS,
   CHANGE_STRATEGIES,
   DATA_LOSS_LEVELS,
+  type DatabasePolicyDifference,
   type DeclaredDatabasePolicies,
   type MigrationOperationClass,
 } from '@internal/framework-components/control';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
+import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
+import { POLICY_SETTINGS as POLICY_SETTING_KEYS } from '../../utils/policy-settings';
 
 /**
  * A set a later 8.x release may add to: a string, its known values in the schema's description, so a reader
@@ -17,6 +20,25 @@ export function openSet(known: readonly string[]) {
   return type('string').describe(
     `An open set: a later release may add values. Known values: ${known.join(', ')}`,
   );
+}
+
+/** The named cases of a set a later release may add to, without the stand-in for the cases it adds. */
+export type KnownCases<T> = T extends FutureCase
+  ? never
+  : T extends string
+    ? string extends T
+      ? never
+      : T
+    : never;
+
+/**
+ * Every value of the union `T`, listed once: a value the union gains and the list lacks fails typecheck, so a
+ * schema's known values cannot fall behind the type that owns them.
+ */
+export function everyValueOf<T extends string>() {
+  return <const Values extends readonly T[]>(
+    values: Values & ([Exclude<T, Values[number]>] extends [never] ? unknown : never),
+  ): Values => values;
 }
 
 /** The database target: its family and its own id. */
@@ -105,12 +127,12 @@ export function migrationEndsOf(migration: {
   };
 }
 
-const OPERATION_CLASSES = [
+const OPERATION_CLASSES = everyValueOf<KnownCases<MigrationOperationClass>>()([
   'additive',
   'widening',
   'destructive',
   'data',
-] as const satisfies readonly MigrationOperationClass[];
+]);
 
 /** An operation of a plan or a migration. Its `label` is text for people and not promised. */
 export const operationOutput = type({
@@ -131,7 +153,7 @@ export function operationOf(operation: {
 /** The statements a plan's or a migration's operations run, for a person to read. */
 export const previewOutput = type({
   statements: type({
-    text: 'string',
+    body: type('string').describe('The statement as the database runs it'),
     language: type('string').describe("The statement's language, as the database family names it"),
   }).array(),
 });
@@ -140,8 +162,11 @@ export type PreviewOutput = typeof previewOutput.infer;
 const policyValueOutput = type('string | string[]');
 
 /** A policy setting whose two values differ: what a ref declares, or a run recorded, and what the database had. */
+const POLICY_SETTINGS =
+  everyValueOf<KnownCases<DatabasePolicyDifference['setting']>>()(POLICY_SETTING_KEYS);
+
 export const policyDifferenceOutput = type({
-  setting: openSet(['change', 'dataProtection.dataLoss', 'dataProtection.accessWidening']),
+  setting: openSet(POLICY_SETTINGS),
   declared: policyValueOutput,
   inForce: policyValueOutput,
 });

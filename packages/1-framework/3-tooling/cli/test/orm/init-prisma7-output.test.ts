@@ -196,6 +196,33 @@ describe('the Prisma 7 result document', () => {
   );
 
   it(
+    'names the config it renamed and the packages it installed when the emit fails',
+    async () => {
+      copyFixture();
+      emit.mockRejectedValue(new Error('contract source is not readable'));
+
+      const run = await harness().run([...prisma7Argv(), '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CLI.INIT_EMIT_FAILED',
+          meta: {
+            filesRenamed: [{ from: 'prisma.config.ts', to: 'prisma7.config.ts' }],
+            filesDeleted: [],
+            packagesInstalled: {
+              deps: expect.arrayContaining(['@prisma/orm-postgres']),
+              devDeps: expect.arrayContaining(['@prisma/prisma7@7']),
+            },
+          },
+        },
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'writes nothing when the install before the check fails',
     async () => {
       copyFixture();

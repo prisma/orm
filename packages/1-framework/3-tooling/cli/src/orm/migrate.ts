@@ -89,7 +89,7 @@ import {
 } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
-import { type DbMigrateOutput, dbMigrateApplyOutputOf, migrateMigrationOf } from './output/db';
+import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
 import { outputSchemaSpecifier } from './output/schema-files';
 import { reportPrismaContractSpaceApplied } from './prisma-contract-space-report';
 import { controlProgressReporter } from './progress';
@@ -364,10 +364,19 @@ export function createMigrateCommand(
           summary: plan.summary,
         };
         const dbConnection = args.flags.db ?? ctx.config.db?.connection;
-        const output: DbMigrateOutput = {
+        const plannedRef = refAdvancementDecision(
+          args.flags,
+          ctx.isCI,
+          plan.targetHash === EMPTY_CONTRACT_HASH,
+        );
+        const output = dbMigrateOutputOf({
           mode: 'plan',
-          migrations: document.migrations.map(migrateMigrationOf),
-        };
+          migrations: plan.migrations,
+          perSpace: plan.perSpace,
+          pathDecision: plan.pathDecision,
+          advancedRef:
+            plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
+        });
         return ok(
           ctx.present(
             { data: output },

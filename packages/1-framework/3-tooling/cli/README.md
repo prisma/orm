@@ -92,7 +92,7 @@ Two commands print a document instead of data lines: `contract print` prints the
 | `migration ref policy show`, `set`, `delete` | `setting<TAB>value` per setting the ref declares afterwards (`change`, `dataProtection.dataLoss`, `dataProtection.accessWidening`), `change` comma-separated; a setting not declared is left out |
 | `db migrate` | `space`, `name`, `from`, `to`, `operations` per applied migration |
 | `db migrate --dry-run` | `space`, `name`, `from`, `to` per migration that will run; there is no operation count before the run |
-| `db sign` | `space`, `status`, `storage hash` per space; `status` is the JSON `outcome` (`created`, `updated`, `unchanged`, `conflict`, `failed` or `missing-invariants`) |
+| `db sign` | `space`, `status`, `storage hash` per space; `status` is the JSON `outcome` (`created`, `updated` or `unchanged`). A run that leaves a space unsigned fails and prints no data lines |
 | `orm init` | the paths of the files written |
 | `contract emit` | the paths of `contract.json` and `contract.d.ts`, then each path it wrote under `migrations/` for an extension pack |
 | `contract print` | the PSL, when not written with `--output` |
@@ -802,7 +802,7 @@ The command needs a `driver` in the config, as `db verify` does.
 4. **Sign**: the family's `signSpaces` writes the signature of every space that verified, but only while the signature still holds what step 2 read. On PostgreSQL and SQLite it first takes the lock `migrate` takes (one transaction-scoped advisory lock for the signature table on PostgreSQL, `BEGIN IMMEDIATE` on SQLite), and all signatures are written in one transaction, so a failed write leaves every signature as it was. On MongoDB, which has no lock or transaction for this, each space's signature is written on its own with a compare-and-swap, so a failed write leaves the spaces signed before it signed. A signature that already holds the contract's hashes is left unchanged.
 5. **Advance refs**: each signed or unchanged space's `db` ref (or the `--advance-ref` name) is advanced to its contract hash, and the contract is written into that space's snapshot store. `--no-advance-ref` skips this step. A ref or snapshot that cannot be written does not undo the signatures: the command still writes every other ref, then fails with `MIGRATION.SIGN_REFS_NOT_WRITTEN`, which says the database was signed, names each ref it could not write and why, and gives the `db sign` command to run again once the cause is fixed. It still names every space it did not sign and carries each one's finding.
 
-A space that fails verification is not signed. Its differences are reported, the other spaces are still signed, and the command exits with code 4. A space whose signature another process, such as `migrate`, changed after step 2 is not signed either: its signature is left as that process wrote it, the other spaces are still signed, and the command exits with code 4. Running `db sign` again once the other process has finished signs it. A space whose signature lacks invariants its head ref requires is not signed; when its schema also fails verification, both are reported.
+A space that fails verification is not signed. The other spaces are still signed, and the run fails at exit 2 with `MIGRATION.SIGN_SPACES_NOT_SIGNED`, whose `meta.spaces` says how every space ended and whose diagnostics report each unsigned space's differences. A space whose signature another process, such as `migrate`, changed after step 2 is not signed either: its signature is left as that process wrote it, the other spaces are still signed, and the run fails the same way. Running `db sign` again once the other process has finished signs it. A space whose signature lacks invariants its head ref requires is not signed; when its schema also fails verification, both are reported.
 
 **Output Format (TTY):**
 
@@ -840,12 +840,11 @@ database  postgresql://localhost/app
 }
 ```
 
-Each space has `spaceId`, `outcome` and `contract`. `outcome` is `created` (the space had no signature), `updated` (with `previous`, the hashes the signature held), `unchanged` (the signature already held the contract's hashes), `failed`, `conflict`, or `missing-invariants` (the space's head ref requires invariants its signature does not record, listed in `missingInvariants`; run `db migrate`). A failed space also carries `issues`, the schema issues; the human summary names the failed and the signed spaces, for example `Database schema does not satisfy contract for space "app"; signed "pgvector"`. Each failed space also produces one diagnostic with `spaceId` in its meta, under the verification result's code: `CONTRACT.SCHEMA_VERIFICATION_FAILED` for a SQL schema that does not match, or `CONTRACT.VERIFY_FAILED` when the result carries no dotted code. A space refused because the database does not provide what its contract requires, whether or not its schema also differs, makes the human summary say, for example, `The database does not provide what the contract requires for space "app"; signed nothing`, and produces one `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` diagnostic whose summary is the refusal's text and which has no next actions. While any space is refused, no space in the run gets advice that would change the database, because `db update`, `db init` and `db migrate` refuse it: another space's drift has no next actions and its `why` says so, and a space whose signature lacks invariants gets no `db migrate`. For a space in conflict the human summary says, for example, `Contract signature of space "app" changed while db sign ran; signed "pgvector"`, and the space produces one `MIGRATION.CONCURRENT_CHANGE` diagnostic with `reason: 'storageHash'`, `spaceId`, `expectedStorageHash` and `foundStorageHash` (each left out when there was no signature) and `destinationStorageHash` in its meta.
+Each space has `spaceId`, `outcome` and `contract`. `outcome` is `created` (the space had no signature), `updated` (with `previous`, the hashes the signature held) or `unchanged` (the signature already held the contract's hashes). When a space is left unsigned the run fails with `MIGRATION.SIGN_SPACES_NOT_SIGNED`: its summary names the unsigned and the signed spaces, for example `Database schema does not satisfy contract for space "app"; signed "pgvector"`, and its `meta.spaces` lists every space with these fields, plus `failed`, `conflict` or `missing-invariants` as `outcome`, `issues` for a space whose schema failed, `missingInvariants` for a space whose head ref requires invariants its signature does not record (run `db migrate`), and `reason`, `expected` and `found` for a space in conflict. Each unsigned space also produces one diagnostic with `spaceId` in its meta, under the verification result's code: `CONTRACT.SCHEMA_VERIFICATION_FAILED` for a SQL schema that does not match, or `CONTRACT.VERIFY_FAILED` when the result carries no dotted code. A space refused because the database does not provide what its contract requires, whether or not its schema also differs, makes the summary say, for example, `The database does not provide what the contract requires for space "app"; signed nothing`, and produces one `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` diagnostic whose summary is the refusal's text and which has no next actions. While any space is refused, no space in the run gets advice that would change the database, because `db update`, `db init` and `db migrate` refuse it: another space's drift has no next actions and its `why` says so, and a space whose signature lacks invariants gets no `db migrate`. A space in conflict produces one `MIGRATION.CONCURRENT_CHANGE` diagnostic with `reason: 'storageHash'`, `spaceId`, `expectedStorageHash` and `foundStorageHash` (each left out when there was no signature) and `destinationStorageHash` in its meta.
 
 **Exit codes:**
 - `0`: every space signed or already signed
-- `2`: the command could not run (unresolvable contract reference, no emitted contract, unreachable database, missing driver or connection), or it signed the database but could not write every ref (`MIGRATION.SIGN_REFS_NOT_WRITTEN`)
-- `4`: schema verification failed for at least one space, a space's signature lacks invariants its head ref requires (`MIGRATION.SIGN_INVARIANTS_MISSING`), or its signature changed while `db sign` ran; that space's signature was not written
+- `2`: the command could not run (unresolvable contract reference, no emitted contract, unreachable database, missing driver or connection), it signed the database but could not write every ref (`MIGRATION.SIGN_REFS_NOT_WRITTEN`), or it left a space unsigned (`MIGRATION.SIGN_SPACES_NOT_SIGNED`): schema verification failed for it, its signature lacks invariants its head ref requires, or its signature changed while `db sign` ran
 
 **Relationship to Other Commands:**
 - **`db verify`**: checks that the signature exists and matches the contract, then runs schema verification by default. `db sign` writes the signature that `db verify` checks.
@@ -931,7 +930,7 @@ prisma db init --json
 - `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
 - A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref; or, when the snapshot store could not be read, repairing that entry first.
 - Without a ref the run also stores no snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads.
-- `--dry-run` reports the ref an apply would advance as `plannedAdvanceRef` and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).
+- `--dry-run` reports the ref an apply would advance as `advancedRef`, with `mode: 'plan'`, and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).
 
 **Config File Requirements:**
 
@@ -1025,18 +1024,14 @@ Applying migration plan and verifying schema...
 {
   "mode": "apply",
   "target": { "familyId": "sql", "id": "postgres" },
-  "plan": {
-    "destination": {
-      "storageHash": "abc123..."
-    },
-    "operations": [
-      {
-        "id": "table.user",
-        "label": "Create table user",
-        "operationClass": "additive"
-      }
-    ]
-  },
+  "to": "abc123...",
+  "operations": [
+    {
+      "id": "table.user",
+      "label": "Create table user",
+      "operationClass": "additive"
+    }
+  ],
   "execution": {
     "operationsPlanned": 4,
     "operationsExecuted": 4
@@ -1208,7 +1203,7 @@ prisma migration plan [--config <path>] [--name <slug>] [--from <contract>] [--t
 4. Diffs the starting contract against the destination using the target's migration planner
 5. Scaffolds a new migration package: `migration.ts` (containing `placeholder(...)` lambdas for any data transforms), `migration.json` (with a content-addressed `migrationHash` over the planned ops, or over `[]` when the planner could not lower any calls because of placeholders), and `ops.json` (the planned ops, or `[]` in the placeholder-blocked case). The bookend contracts are written write-if-absent into the shared snapshot store at `migrations/snapshots/<hex>/contract.{json,d.ts}`. The package is **always** fully attested — there is no draft state on disk.
 6. Reports each warning the planner raised as a `MIGRATION.PLANNER_WARNING` diagnostic, its `kind` in `meta`, as `db update` and `db init` do, and an origin caveat, a default origin that forks the graph, as `MIGRATION.PLAN_ORIGIN_FORKS`
-7. If the plan has unfilled `placeholder(...)` slots, the command returns a successful `pendingPlaceholders` envelope (a warning, not a failure) asking the developer to fill in the slots before re-emitting. `placeholderPaths` lists the written directories whose `migration.ts` has slots, and the next step names only those files, so an auto-baseline written beside the migration is not named. The output still lists the operations that resolved, and any `Statements applied`, so a rename and the drops beside it show; JSON `operations` lists the same operations, so the `operationIndexes` of `appliedStatements` point into it. A `--convert` or `--backfill` statement of a model field is listed with the slot it wrote, as `convert field "User.age" (conversion slot written in migration.ts)` or `backfill field "User.name" (backfill slots written in migration.ts)`, and empty `operationIndexes`, always: its operations are not attributed to it. A `--backfill` of a value object field lists its fills, which are pending until the slot is filled. The on-disk `ops.json` is `[]` and `migrationHash` is the hash of `(metadata, [])`, so applying the migration as-written will not advance the storage hash to the intended destination — the runner's destination-hash post-check surfaces this as a state mismatch. After filling in the placeholders, run `node <package dir>/migration.ts` to re-emit `ops.json` and the corresponding `migrationHash`. `PN-MIG-2001` is raised only at self-emit time when a slot is still unfilled.
+7. If the plan has unfilled `placeholder(...)` slots, the command succeeds (a warning, not a failure) and asks the developer to fill in the slots before re-emitting. `placeholderPaths` lists the written directories whose `migration.ts` has slots, and the next step names only those files, so an auto-baseline written beside the migration is not named. The output still lists the operations that resolved, and any `Statements applied`, so a rename and the drops beside it show; JSON `operations` lists the same operations, so the `operationIndexes` of `appliedStatements` point into it. A `--convert` or `--backfill` statement of a model field is listed with the slot it wrote, as `convert field "User.age" (conversion slot written in migration.ts)` or `backfill field "User.name" (backfill slots written in migration.ts)`, and empty `operationIndexes`, always: its operations are not attributed to it. A `--backfill` of a value object field lists its fills, which are pending until the slot is filled. The on-disk `ops.json` is `[]` and `migrationHash` is the hash of `(metadata, [])`, so applying the migration as-written will not advance the storage hash to the intended destination — the runner's destination-hash post-check surfaces this as a state mismatch. After filling in the placeholders, run `node <package dir>/migration.ts` to re-emit `ops.json` and the corresponding `migrationHash`. `PN-MIG-2001` is raised only at self-emit time when a slot is still unfilled.
 
 **Outputs:**
 - `migrations/<dir>/migration.ts` — editable migration source (with `placeholder(...)` slots when the planner inserted them)
@@ -1299,7 +1294,7 @@ prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-ad
 - `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). When omitted, applies toward the emitted `contract.json`; `--to @contract` does the same. When `--to` resolves to another on-disk graph node, verification and apply use the snapshot store entry for that node's hash — so a planned rollback or other arbitrary-target edge applies without editing contract source. A ref name is a `--to` form; refs live in `migrations/<space>/refs/<name>.json`.
 - `--advance-ref <name>`: After a successful apply, advance the named ref instead of `db`, whether or not `--db` is given and in CI too
 - `--no-advance-ref`: Apply without advancing any ref or writing any snapshot. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
-- `--dry-run`: Preview the migration route without applying anything (read-only)
+- `--dry-run`: Preview the migration route without applying anything (read-only). The `--json` result has `mode: 'plan'` and reports what an apply would do: `migrations`, `perSpace` (each space's operations), `pathDecision` and `advancedRef` (the ref it would advance). It has no `signature` and no `operationsExecuted`, since nothing ran
 - `--from <contract>`: The origin for the `--dry-run` preview, with the same forms as `--to`. Defaults to the database's contract signature. A contract other than `@db` makes the preview start offline; it still reads the database when `--to` is `@db`.
 - `--config <path>`: Path to `prisma.config.ts`
 - `--json`: Output as JSON object

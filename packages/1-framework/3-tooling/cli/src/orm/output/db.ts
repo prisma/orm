@@ -1,9 +1,23 @@
-import type { OperationPreview } from '@internal/framework-components/control';
+import {
+  DATA_PROTECTION_KEYS,
+  type EnumValueCoordinateJson,
+  type FieldCoordinateJson,
+  type MigrationDataLossKind,
+  type MigrationStatementJson,
+  type MigrationSubjectJson,
+  type ModelCoordinateJson,
+  type OperationPreview,
+  type ValueObjectFieldCoordinateJson,
+} from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { ifDefined } from '@internal/utils/defined';
+import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
 import type { ChangedStorageEntity } from '../../control-api/operations/changed-storage-entities';
-import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
+import type {
+  AppliedStatementReport,
+  ConsentStatementJson,
+} from '../../control-api/statements/report-applied-statements';
 import type { TemporaryValueReport } from '../../control-api/statements/temporary-values';
 import type {
   MigratePathDecision,
@@ -12,6 +26,8 @@ import type {
 } from '../../control-api/types';
 import type { MigrationCommandResult, PlannedSubjectJson } from '../../utils/formatters/migrations';
 import {
+  everyValueOf,
+  type KnownCases,
   migrationEndsOf,
   migrationOutput,
   openSet,
@@ -25,24 +41,58 @@ import {
   targetOutput,
 } from './shapes';
 
-const hashesOutput = type({ storageHash: 'string', 'profileHash?': 'string' });
+/** The contract signature a database holds for a space: the storage hash of its contract, and its profile hash when known. */
+export const signatureOutput = type({ storageHash: 'string', 'profileHash?': 'string' });
+type SignatureOutput = typeof signatureOutput.infer;
 
-/** A ref a run moved, or would move: its name and the storage hash it names after the run. */
-const movedRefOutput = type({ name: 'string', hash: 'string' });
+/** A ref a run moved, or in `plan` mode would move: its name and the storage hash it names after the run. */
+const advancedRefOutput = type({ name: 'string', hash: 'string' }).describe(
+  'The ref the run moves: in `apply` mode it was moved, in `plan` mode it would be',
+);
+
+const SPACE_KINDS = everyValueOf<KnownCases<PerSpaceExecutionEntry['kind']>>()([
+  'app',
+  'extension',
+]);
 
 const perSpaceOutput = type({
   spaceId: 'string',
-  kind: openSet(['app', 'extension']),
+  kind: openSet(SPACE_KINDS),
   operations: operationOutput.array(),
-  'signature?': { storageHash: 'string' },
+  'signature?': signatureOutput.describe(
+    'The signature the space holds after the run; in `apply` mode only',
+  ),
 });
 type PerSpaceOutput = typeof perSpaceOutput.infer;
 
+const RUN_MODES = everyValueOf<MigrationCommandResult['mode']>()(['plan', 'apply']);
+
 const runModeOutput = type
-  .enumerated('plan', 'apply')
+  .enumerated(...RUN_MODES)
   .describe('`plan`: nothing was applied (--dry-run). `apply`: the run changed the database');
 
-/** Where a contract names something: every key optional, since each kind of subject has its own. */
+type CoordinateJson =
+  | ModelCoordinateJson
+  | FieldCoordinateJson
+  | EnumValueCoordinateJson
+  | ValueObjectFieldCoordinateJson;
+
+type KeysOf<T> = T extends unknown ? keyof T : never;
+
+/**
+ * Every key a coordinate may have. The mappers copy coordinates and subjects whole, so these lists exist for
+ * typecheck: a key the framework adds fails here until the output type lists it.
+ */
+export const COORDINATE_KEYS: Record<KeysOf<CoordinateJson>, true> = {
+  namespaceId: true,
+  model: true,
+  field: true,
+  enum: true,
+  member: true,
+  valueObject: true,
+};
+
+/** Where a contract names something: every key optional, since each kind of coordinate has its own. */
 const coordinateOutput = type({
   'namespaceId?': 'string',
   'model?': 'string',
@@ -51,55 +101,107 @@ const coordinateOutput = type({
   'member?': 'string',
   'valueObject?': 'string',
 });
+type CoordinateOutput = typeof coordinateOutput.infer;
+
+const SUBJECT_KINDS = everyValueOf<KnownCases<MigrationSubjectJson['kind']>>()([
+  'model',
+  'field',
+  'enumValue',
+  'valueObjectField',
+  'storage',
+]);
+
+export const SUBJECT_KEYS: Record<KeysOf<MigrationSubjectJson>, true> = {
+  ...COORDINATE_KEYS,
+  kind: true,
+  name: true,
+};
 
 const subjectOutput = coordinateOutput.and({
-  kind: openSet(['model', 'field', 'enumValue', 'valueObjectField', 'storage']),
-  'name?': 'string',
+  kind: openSet(SUBJECT_KINDS),
+  'name?': type('string').describe('The name the database knows a `storage` subject by'),
 });
+type SubjectOutput = typeof subjectOutput.infer;
+
+const STATEMENT_KINDS = everyValueOf<
+  KnownCases<MigrationStatementJson['kind'] | ConsentStatementJson['kind']>
+>()(['rename', 'convert', 'backfill', 'delete', 'allow']);
+
+const STATEMENT_ENTITIES = everyValueOf<KnownCases<MigrationStatementJson['entity']>>()([
+  'namespace',
+  'model',
+  'field',
+  'enumValue',
+  'valueObjectField',
+]);
+
+/** Every key a statement may have: a key the framework adds fails typecheck here until `statementOf` maps it. */
+export const STATEMENT_KEYS: Record<KeysOf<MigrationStatementJson | ConsentStatementJson>, true> = {
+  kind: true,
+  entity: true,
+  from: true,
+  to: true,
+  field: true,
+  model: true,
+  subject: true,
+};
 
 const statementOutput = type({
-  kind: openSet(['rename', 'convert', 'backfill', 'delete', 'allow']),
-  'entity?': openSet(['namespace', 'model', 'field', 'enumValue', 'valueObjectField']),
-  'from?': coordinateOutput,
-  'to?': coordinateOutput,
-  'field?': coordinateOutput,
-  'model?': coordinateOutput,
-  'subject?': subjectOutput,
+  kind: openSet(STATEMENT_KINDS),
+  'entity?': openSet(STATEMENT_ENTITIES),
+  'fromCoordinate?': coordinateOutput.describe('What a rename renames, in the origin contract'),
+  'toCoordinate?': coordinateOutput.describe('What a rename names it, in the destination contract'),
+  'coordinate?': coordinateOutput.describe('What a convert or backfill statement names'),
+  'subject?': subjectOutput.describe('What a delete or allow statement consents to'),
 });
+type StatementOutput = typeof statementOutput.infer;
+
+const CONSENT_VERBS = everyValueOf<NonNullable<PlannedSubjectJson['answeredBy']>['verb']>()([
+  'delete',
+  'allow',
+]);
+
+const LOSS_KINDS = everyValueOf<KnownCases<MigrationDataLossKind>>()(['drop', 'typeChange']);
+
+const flagArgumentOutput = type('string').describe('The subject as --delete or --allow takes it');
 
 const plannedSubjectOutput = type({
   operationIndex: 'number',
   subject: subjectOutput,
-  text: type('string').describe('The subject as --delete or --allow takes it'),
+  argument: flagArgumentOutput,
   answered: 'boolean',
-  'answeredBy?': { verb: type.enumerated('delete', 'allow'), text: 'string' },
+  'answeredBy?': {
+    verb: type.enumerated(...CONSENT_VERBS),
+    argument: flagArgumentOutput,
+  },
   'removedNamespace?': 'string',
-  'loss?': openSet(['drop', 'typeChange']),
+  'loss?': openSet(LOSS_KINDS),
 });
 
 /** The result `db init` and `db update` share; the fields marked as `db update`'s are absent from `db init`'s. */
 const dbRunFields = {
   mode: runModeOutput,
   target: targetOutput,
-  plan: {
-    destination: hashesOutput,
-    operations: operationOutput.array(),
-    'preview?': previewOutput,
-  },
+  to: type('string').describe('The storage hash the plan ends at'),
+  operations: operationOutput.array(),
+  'preview?': previewOutput,
   'execution?': { operationsPlanned: 'number', operationsExecuted: 'number' },
-  'signature?': hashesOutput,
+  'signature?': signatureOutput.describe(
+    "The application space's signature after the run; in `apply` mode only",
+  ),
   'databasePoliciesUpdated?': policyDifferenceOutput.array(),
   'perSpace?': perSpaceOutput.array(),
-  'advancedRef?': movedRefOutput,
-  'plannedAdvanceRef?': movedRefOutput,
+  'advancedRef?': advancedRefOutput,
 } as const;
 
 export const dbInitOutput = type(dbRunFields);
 export type DbInitOutput = typeof dbInitOutput.infer;
 
+const STORAGE_PLANES = everyValueOf<ChangedStorageEntity['plane']>()(['domain', 'storage']);
+
 /** A storage entity that differs between two contracts. */
 export const changedStorageEntityOutput = type({
-  plane: type.enumerated('domain', 'storage'),
+  plane: type.enumerated(...STORAGE_PLANES),
   'namespaceId?': 'string',
   entityKind: 'string',
   entityName: 'string',
@@ -107,7 +209,7 @@ export const changedStorageEntityOutput = type({
 
 /** A statement a plan applied, and the positions of its operations in the result's `operations`. */
 export const appliedStatementOutput = type({
-  verb: openSet(['rename', 'convert', 'backfill', 'delete', 'allow']),
+  verb: openSet(STATEMENT_KINDS),
   statement: statementOutput,
   operationIndexes: 'number[]',
 });
@@ -122,10 +224,10 @@ export const dbUpdateOutput = type({
   'temporaryValues?': temporaryValueOutput.array(),
   'dataLoss?': plannedSubjectOutput.array(),
   'accessChanges?': plannedSubjectOutput.array(),
-  'permitted?': type.enumerated('dataLoss', 'accessWidening').array(),
+  'permitted?': type.enumerated(...DATA_PROTECTION_KEYS).array(),
   'removedNamespaces?': type({
     namespaceId: 'string',
-    'answeredBy?': { verb: "'delete'", text: 'string' },
+    'answeredBy?': { verb: "'delete'", argument: flagArgumentOutput },
   }).array(),
   'addedNamespaces?': 'string[]',
 });
@@ -139,10 +241,10 @@ const migrateMigrationOutput = migrationOutput.and({
 export const dbMigrateOutput = type({
   mode: runModeOutput,
   migrations: migrateMigrationOutput.array(),
-  'signatureHash?': type('string').describe(
-    "The application space's storage hash the database is signed with after the run; in `apply` mode only",
+  'signature?': signatureOutput.describe(
+    "The application space's signature after the run; in `apply` mode only",
   ),
-  'perSpace?': perSpaceOutput.array(),
+  perSpace: perSpaceOutput.array(),
   'pathDecision?': {
     'from?': 'string',
     to: 'string',
@@ -152,13 +254,20 @@ export const dbMigrateOutput = type({
     satisfiedInvariants: 'string[]',
     selectedPath: migrationOutput.and({ providedInvariants: 'string[]' }).array(),
   },
-  'advancedRef?': movedRefOutput,
+  'advancedRef?': advancedRefOutput,
   'databasePoliciesUpdated?': policyDifferenceOutput.array(),
 });
 export type DbMigrateOutput = typeof dbMigrateOutput.infer;
 
-const ifRef = (ref: { readonly name: string; readonly hash: string } | null | undefined) =>
+const refOf = (ref: { readonly name: string; readonly hash: string } | null | undefined) =>
   ref === null || ref === undefined ? undefined : { name: ref.name, hash: ref.hash };
+
+function signatureOf(hashes: {
+  readonly storageHash: string;
+  readonly profileHash?: string;
+}): SignatureOutput {
+  return { storageHash: hashes.storageHash, ...ifDefined('profileHash', hashes.profileHash) };
+}
 
 /** The result of `db init` or `db update`, from what the run reports for its human output. */
 export function dbRunOutputOf(
@@ -168,26 +277,23 @@ export function dbRunOutputOf(
   return {
     mode: result.mode,
     target,
-    plan: {
-      destination: hashesOf(result.plan.destination),
-      operations: result.plan.operations.map(operationOf),
-      ...ifDefined(
-        'preview',
-        result.plan.preview === undefined ? undefined : previewOf(result.plan.preview),
-      ),
-    },
+    to: result.plan.destination.storageHash,
+    operations: result.plan.operations.map(operationOf),
+    ...ifDefined(
+      'preview',
+      result.plan.preview === undefined ? undefined : previewOf(result.plan.preview),
+    ),
     ...ifDefined('execution', result.execution === undefined ? undefined : { ...result.execution }),
     ...ifDefined(
       'signature',
-      result.signature === undefined ? undefined : hashesOf(result.signature),
+      result.signature === undefined ? undefined : signatureOf(result.signature),
     ),
     ...ifDefined(
       'databasePoliciesUpdated',
       result.databasePoliciesUpdated?.map(policyDifferenceOf),
     ),
     ...ifDefined('perSpace', result.perSpace?.map(perSpaceOf)),
-    ...ifDefined('advancedRef', ifRef(result.advancedRef)),
-    ...ifDefined('plannedAdvanceRef', ifRef(result.plannedAdvanceRef)),
+    ...ifDefined('advancedRef', refOf(result.advancedRef ?? result.plannedAdvanceRef)),
     ...ifDefined(
       'changedStorageEntities',
       result.changedStorageEntities?.map(changedStorageEntityOf),
@@ -203,7 +309,9 @@ export function dbRunOutputOf(
         namespaceId: removed.namespaceId,
         ...ifDefined(
           'answeredBy',
-          removed.answeredBy === undefined ? undefined : { ...removed.answeredBy },
+          removed.answeredBy === undefined
+            ? undefined
+            : { verb: removed.answeredBy.verb, argument: removed.answeredBy.text },
         ),
       })),
     ),
@@ -228,11 +336,28 @@ export function changedStorageEntityOf(
 export function appliedStatementOf(
   applied: AppliedStatementReport,
 ): typeof appliedStatementOutput.infer {
-  return {
-    verb: applied.verb,
-    statement: statementOf(Object(Reflect.get(applied, 'statement'))),
-    operationIndexes: [...applied.operationIndexes],
-  };
+  const operationIndexes = [...applied.operationIndexes];
+  switch (applied.verb) {
+    case 'rename':
+    case 'convert':
+    case 'backfill':
+      return {
+        verb: applied.verb,
+        statement: migrationStatementOf(applied.statement),
+        operationIndexes,
+      };
+    case 'delete':
+    case 'allow':
+      return {
+        verb: applied.verb,
+        statement: consentStatementOf(applied.statement),
+        operationIndexes,
+      };
+    default: {
+      const later: FutureCase = applied.verb;
+      return { verb: later, statement: { kind: later }, operationIndexes };
+    }
+  }
 }
 
 export function temporaryValueOf(
@@ -241,12 +366,10 @@ export function temporaryValueOf(
   return { field: temporary.field, value: temporary.value };
 }
 
-function hashesOf(hashes: { readonly storageHash: string; readonly profileHash?: string }) {
-  return { storageHash: hashes.storageHash, ...ifDefined('profileHash', hashes.profileHash) };
-}
-
 export function previewOf(preview: OperationPreview): PreviewOutput {
-  return { statements: preview.statements.map(({ text, language }) => ({ text, language })) };
+  return {
+    statements: preview.statements.map(({ text, language }) => ({ body: text, language })),
+  };
 }
 
 export function perSpaceOf(entry: PerSpaceExecutionEntry): PerSpaceOutput {
@@ -256,68 +379,88 @@ export function perSpaceOf(entry: PerSpaceExecutionEntry): PerSpaceOutput {
     operations: entry.operations.map(operationOf),
     ...ifDefined(
       'signature',
-      entry.signature === undefined ? undefined : { storageHash: entry.signature.storageHash },
+      entry.signature === undefined ? undefined : signatureOf(entry.signature),
     ),
   };
 }
 
-type CoordinateOutput = typeof coordinateOutput.infer;
-type SubjectOutput = typeof subjectOutput.infer;
-
-function coordinateOf(coordinate: object): CoordinateOutput {
-  const read = (key: string): string | undefined => {
-    const value: unknown = Reflect.get(coordinate, key);
-    return typeof value === 'string' ? value : undefined;
-  };
-  return {
-    ...ifDefined('namespaceId', read('namespaceId')),
-    ...ifDefined('model', read('model')),
-    ...ifDefined('field', read('field')),
-    ...ifDefined('enum', read('enum')),
-    ...ifDefined('member', read('member')),
-    ...ifDefined('valueObject', read('valueObject')),
-  };
+function coordinateOf(
+  coordinate: CoordinateJson | { readonly namespaceId: string },
+): CoordinateOutput {
+  return { ...coordinate };
 }
 
-function subjectOf(subject: object): SubjectOutput {
-  const name: unknown = Reflect.get(subject, 'name');
-  return {
-    kind: String(Reflect.get(subject, 'kind')),
-    ...coordinateOf(subject),
-    ...ifDefined('name', typeof name === 'string' ? name : undefined),
-  };
+function subjectOf(subject: MigrationSubjectJson): SubjectOutput {
+  return { ...subject };
 }
 
-function statementOf(statement: object): typeof statementOutput.infer {
-  const coordinateAt = (key: string): CoordinateOutput | undefined => {
-    const value: unknown = Reflect.get(statement, key);
-    return typeof value === 'object' && value !== null ? coordinateOf(value) : undefined;
-  };
-  const entity: unknown = Reflect.get(statement, 'entity');
-  const subject: unknown = Reflect.get(statement, 'subject');
-  return {
-    kind: String(Reflect.get(statement, 'kind')),
-    ...ifDefined('entity', typeof entity === 'string' ? entity : undefined),
-    ...ifDefined('from', coordinateAt('from')),
-    ...ifDefined('to', coordinateAt('to')),
-    ...ifDefined('field', coordinateAt('field')),
-    ...ifDefined('model', coordinateAt('model')),
-    ...ifDefined(
-      'subject',
-      typeof subject === 'object' && subject !== null ? subjectOf(subject) : undefined,
-    ),
-  };
+/**
+ * A statement as the result writes it. Coordinates get names of their own (`fromCoordinate`, `coordinate`),
+ * since `from`, `to`, `field` and `model` name strings elsewhere in the same result.
+ */
+function migrationStatementOf(statement: MigrationStatementJson): StatementOutput {
+  switch (statement.kind) {
+    case 'rename':
+      switch (statement.entity) {
+        case 'namespace':
+        case 'model':
+        case 'field':
+        case 'enumValue':
+        case 'valueObjectField':
+          return {
+            kind: statement.kind,
+            entity: statement.entity,
+            fromCoordinate: coordinateOf(statement.from),
+            toCoordinate: coordinateOf(statement.to),
+          };
+        default: {
+          const later: FutureCase = statement.entity;
+          return { kind: statement.kind, entity: later };
+        }
+      }
+    case 'convert':
+    case 'backfill':
+      switch (statement.entity) {
+        case 'field':
+        case 'valueObjectField':
+          return {
+            kind: statement.kind,
+            entity: statement.entity,
+            coordinate: coordinateOf(statement.field),
+          };
+        case 'model':
+          return {
+            kind: statement.kind,
+            entity: statement.entity,
+            coordinate: coordinateOf(statement.model),
+          };
+        default: {
+          const later: FutureCase = statement.entity;
+          return { kind: statement.kind, entity: later };
+        }
+      }
+    default: {
+      const later: FutureCase = statement.kind;
+      return { kind: later, entity: statement.entity };
+    }
+  }
+}
+
+function consentStatementOf(statement: ConsentStatementJson): StatementOutput {
+  return { kind: statement.kind, subject: subjectOf(statement.subject) };
 }
 
 function plannedSubjectOf(planned: PlannedSubjectJson): typeof plannedSubjectOutput.infer {
   return {
     operationIndex: planned.operationIndex,
     subject: subjectOf(planned.subject),
-    text: planned.text,
+    argument: planned.text,
     answered: planned.answered,
     ...ifDefined(
       'answeredBy',
-      planned.answeredBy === undefined ? undefined : { ...planned.answeredBy },
+      planned.answeredBy === undefined
+        ? undefined
+        : { verb: planned.answeredBy.verb, argument: planned.answeredBy.text },
     ),
     ...ifDefined('removedNamespace', planned.removedNamespace),
     ...ifDefined('loss', planned.loss),
@@ -361,23 +504,47 @@ export function pathDecisionOf(
   };
 }
 
+/** What `db migrate` ran, or with --dry-run would run: the parts both modes share. */
+export function dbMigrateOutputOf(inputs: {
+  readonly mode: DbMigrateOutput['mode'];
+  readonly migrations: readonly Parameters<typeof migrateMigrationOf>[0][];
+  readonly perSpace: readonly PerSpaceExecutionEntry[];
+  readonly pathDecision: MigratePathDecision | undefined;
+  readonly advancedRef: { readonly name: string; readonly hash: string } | null | undefined;
+  readonly signatureHash?: string;
+  readonly databasePoliciesUpdated?: MigrateSuccess['databasePoliciesUpdated'];
+}): DbMigrateOutput {
+  return {
+    mode: inputs.mode,
+    migrations: inputs.migrations.map(migrateMigrationOf),
+    ...ifDefined(
+      'signature',
+      inputs.signatureHash === undefined ? undefined : { storageHash: inputs.signatureHash },
+    ),
+    perSpace: inputs.perSpace.map(perSpaceOf),
+    ...ifDefined(
+      'pathDecision',
+      inputs.pathDecision === undefined ? undefined : pathDecisionOf(inputs.pathDecision),
+    ),
+    ...ifDefined('advancedRef', refOf(inputs.advancedRef)),
+    ...ifDefined(
+      'databasePoliciesUpdated',
+      inputs.databasePoliciesUpdated?.map(policyDifferenceOf),
+    ),
+  };
+}
+
 export function dbMigrateApplyOutputOf(
   success: MigrateSuccess,
   advancedRef: { readonly name: string; readonly hash: string } | null,
 ): DbMigrateOutput {
-  return {
+  return dbMigrateOutputOf({
     mode: 'apply',
-    migrations: success.applied.map(migrateMigrationOf),
+    migrations: success.applied,
+    perSpace: success.perSpace,
+    pathDecision: success.pathDecision,
+    advancedRef,
     signatureHash: success.signatureHash,
-    perSpace: success.perSpace.map(perSpaceOf),
-    ...ifDefined(
-      'pathDecision',
-      success.pathDecision === undefined ? undefined : pathDecisionOf(success.pathDecision),
-    ),
-    ...ifDefined('advancedRef', ifRef(advancedRef)),
-    ...ifDefined(
-      'databasePoliciesUpdated',
-      success.databasePoliciesUpdated?.map(policyDifferenceOf),
-    ),
-  };
+    databasePoliciesUpdated: success.databasePoliciesUpdated,
+  });
 }

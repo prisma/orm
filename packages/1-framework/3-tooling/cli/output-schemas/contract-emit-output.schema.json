@@ -3,6 +3,21 @@
   "title": "The result of prisma contract emit --json",
   "type": "object",
   "properties": {
+    "contract": {
+      "type": "object",
+      "properties": {
+        "profileHash": {
+          "type": "string"
+        },
+        "storageHash": {
+          "type": "string"
+        },
+        "executionHash": {
+          "type": "string"
+        }
+      },
+      "required": ["profileHash", "storageHash"]
+    },
     "files": {
       "type": "object",
       "properties": {
@@ -30,15 +45,6 @@
         "required": ["path", "spaceId"]
       }
     },
-    "profileHash": {
-      "type": "string"
-    },
-    "storageHash": {
-      "type": "string"
-    },
-    "executionHash": {
-      "type": "string"
-    },
     "rewrittenSnapshot": {
       "type": "object",
       "properties": {
@@ -56,5 +62,5 @@
       "required": ["path", "previousProfileHash", "profileHash"]
     }
   },
-  "required": ["files", "pinnedFiles", "profileHash", "storageHash"]
+  "required": ["contract", "files", "pinnedFiles"]
 }

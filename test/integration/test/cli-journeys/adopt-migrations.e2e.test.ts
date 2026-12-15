@@ -63,11 +63,13 @@ withTempDir(({ createTempDir }) => {
         const applyBaselineResult = parseJsonOutput<{
           mode: string;
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(applyBaseline);
         expect(applyBaselineResult.mode, 'O.04: applied').toBe('apply');
         expect(applyBaselineResult.migrations.length, 'O.04: baseline is no-op').toBe(0);
-        expect(applyBaselineResult.signatureHash, 'O.04: signature still at C2').toBe(c2Hash);
+        expect(applyBaselineResult.signature.storageHash, 'O.04: signature still at C2').toBe(
+          c2Hash,
+        );
 
         // O.05: swap to contract-phone-bio (C3) → emit → plan incremental C2→C3
         swapContract(ctx, 'contract-phone-bio');
@@ -89,11 +91,11 @@ withTempDir(({ createTempDir }) => {
         const applyIncrementalResult = parseJsonOutput<{
           mode: string;
           migrations: readonly unknown[];
-          signatureHash: string;
+          signature: { storageHash: string };
         }>(applyIncremental);
         expect(applyIncrementalResult.mode, 'O.06: applied').toBe('apply');
         expect(applyIncrementalResult.migrations.length, 'O.06: applied 1').toBe(1);
-        expect(applyIncrementalResult.signatureHash, 'O.06: signature at C3').toBe(c3Hash);
+        expect(applyIncrementalResult.signature.storageHash, 'O.06: signature at C3').toBe(c3Hash);
 
         // O.07: verify status shows both migrations applied
         const status = await runMigrationStatus(ctx, ['--json']);

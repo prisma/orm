@@ -37,6 +37,7 @@ import { findPackageByDirPath, resolveAppTargetPath } from '../../utils/migratio
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import { previewOf } from '../output/db';
 import type { MigrationShowOutput } from '../output/migration';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { migrationEndsOf, operationOf } from '../output/shapes';
@@ -88,7 +89,7 @@ function operationBlocks(migration: ShowMigration): readonly Block[] {
  */
 function previewBlocks(migration: ShowMigration): readonly Block[] {
   const statements = migration.preview.statements
-    .map((statement) => renderPreviewStatement(statement.text, statement.language))
+    .map((statement) => renderPreviewStatement(statement.body, statement.language))
     .filter((text): text is string => text !== undefined);
   if (statements.length === 0) {
     return [];
@@ -339,9 +340,7 @@ export const migrationShowCommand = defineOrmCommand({
         }),
         createdAt: pkg.metadata.createdAt,
         operations: ops.map(operationOf),
-        preview: {
-          statements: preview.statements.map(({ text, language }) => ({ text, language })),
-        },
+        preview: previewOf(preview),
       },
     };
 

@@ -9,20 +9,7 @@
         "type": "object",
         "properties": {
           "effect": {
-            "anyOf": [
-              {
-                "const": "loosens",
-                "description": "What the change does to the policy in effect"
-              },
-              {
-                "const": "tightens",
-                "description": "What the change does to the policy in effect"
-              },
-              {
-                "const": "unchanged",
-                "description": "What the change does to the policy in effect"
-              }
-            ],
+            "enum": ["loosens", "tightens", "unchanged"],
             "description": "What the change does to the policy in effect"
           },
           "setting": {
