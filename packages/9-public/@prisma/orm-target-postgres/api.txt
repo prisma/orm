@@ -425,7 +425,9 @@
 ./driver/control: class PostgresControlDriver, required method close(): Promise<void>
 ./driver/control: class PostgresControlDriver, required method databaseName(): Promise<string | undefined>
 ./driver/control: class PostgresControlDriver, required method query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<{ readonly rows: Row[]; }>
-./driver/control: export default = const postgresDriverDescriptor: ControlDriverDescriptor<'sql', 'postgres', PostgresControlDriver>
+./driver/control: export default = const postgresDriverDescriptor: ControlDriverDescriptor<'sql', 'postgres', PostgresControlDriver, PostgresControlConnection>
+./driver/control: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresControlPassword; }
+./driver/control: type PostgresControlPassword = (() => Promise<string> | string) | string
 ./driver/runtime: export default = const postgresRuntimeDriverDescriptor: Omit<RuntimeDriverDescriptor<'sql', 'postgres', PostgresDriverCreateOptions, PostgresRuntimeDriver>, 'capabilities'> & { readonly capabilities: typeof postgresDriverCapabilities; }
 ./driver/runtime: function createPgClient(config: ClientConfig, sessionSettings: SessionSettings): Client
 ./driver/runtime: function createPgPool(config: PoolConfig, sessionSettings: SessionSettings): Pool
@@ -443,6 +445,8 @@
 ./driver: function createPgClient(config: ClientConfig, sessionSettings: SessionSettings): Client
 ./driver: function createPgPool(config: PoolConfig, sessionSettings: SessionSettings): Pool
 ./driver: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; readonly ownedByDriver: boolean; } | { readonly kind: 'pgPool'; readonly pool: Pool; readonly ownedByDriver: boolean; } | { readonly kind: 'url'; readonly url: string; }
+./driver: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresControlPassword; }
+./driver: type PostgresControlPassword = (() => Promise<string> | string) | string
 ./driver: type PostgresDriverCreateOptions = Omit<PostgresDriverOptions, 'connect'>
 ./driver: type PostgresRuntimeDriver = RuntimeDriverInstance<'sql', 'postgres'> & SqlDriver<PostgresBinding>
 ./target/codec-descriptor: abstract class PostgresCodecDescriptor<P = void> extends CodecDescriptorImpl<P> implements AnyPostgresCodecDescriptor
