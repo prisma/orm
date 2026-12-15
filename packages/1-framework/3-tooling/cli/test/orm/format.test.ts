@@ -211,8 +211,7 @@ describe('format', () => {
         cwd: dir,
       },
     );
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(envelope?.ok).toBe(false);
     expect(envelope?.nextActions.length).toBeGreaterThan(0);

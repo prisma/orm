@@ -155,11 +155,11 @@ function storageHashOf(run: EngineCommandResult): string {
 }
 
 function errorOf(run: EngineCommandResult): { readonly code: string; readonly summary: string } {
-  const terminal = run.envelope;
-  if (terminal === undefined || terminal.ok) {
+  const envelope = run.envelope;
+  if (envelope === undefined || envelope.ok) {
     throw new Error('the run did not settle as an error');
   }
-  const { code, summary } = terminal.error;
+  const { code, summary } = envelope.error;
   return { code, summary };
 }
 

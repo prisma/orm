@@ -7,7 +7,6 @@ import {
   DATABASE_NOT_PROVIDED,
   DRIFTED,
   diagnosticsOf,
-  envelopeOf,
   failedSpace,
   HASH_A,
   HASH_EXT,
@@ -52,7 +51,7 @@ describe('db sign refusing a space whose signature lacks a required invariant', 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(4);
-    expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
     expect(run.presented?.data).toEqual({
       ok: false,
       summary:

@@ -324,8 +324,7 @@ describe('migration show', () => {
       ['migration', 'show', 'nonexistent123', '--json'],
       { cwd: dir },
     );
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } });

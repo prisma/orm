@@ -418,8 +418,8 @@ describe('init lists the packages the facade names as peers', () => {
         cwd: projectDir,
       });
 
-      const terminal = run.envelope;
-      expect(terminal).toMatchObject({
+      const envelope = run.envelope;
+      expect(envelope).toMatchObject({
         ok: false,
         error: {
           meta: expect.objectContaining({

@@ -707,11 +707,11 @@ export function parseJsonOutput<T = Record<string, unknown>>(result: EngineComma
   if (result.presented !== undefined) {
     return (result.presented.presentation.json ?? result.presented.data) as T;
   }
-  const terminal = result.envelope;
-  if (terminal === undefined) {
+  const envelope = result.envelope;
+  if (envelope === undefined) {
     throw new Error(`Step produced no envelope (exit ${result.exitCode}):\n${result.stderr}`);
   }
-  return (terminal.ok ? terminal.result : terminal.error) as T;
+  return (envelope.ok ? envelope.result : envelope.error) as T;
 }
 
 /**
@@ -823,11 +823,11 @@ export function readEmittedContractStorageHash(ctx: JourneyContext): string {
  * a presented document.
  */
 export function engineError(result: EngineCommandResult): Diagnostic | undefined {
-  const terminal = result.envelope;
-  if (terminal === undefined || terminal.ok) {
+  const envelope = result.envelope;
+  if (envelope === undefined || envelope.ok) {
     return undefined;
   }
-  return terminal.error;
+  return envelope.error;
 }
 
 export function parseMigrationStatusJson(result: EngineCommandResult): MigrationStatusJson {

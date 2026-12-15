@@ -8,7 +8,7 @@ import {
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { notOk, ok } from '@internal/utils/result';
 import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
-import type { EngineEvent, Envelope } from '@prisma/cli-engine';
+import type { EngineEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -166,10 +166,6 @@ function planSuccess(): Record<string, unknown> {
 
 function harness(config: Record<string, unknown> = ormConfig()) {
   return createOrmTestCli({ commands, groups, orm: config });
-}
-
-function envelopeOf(run: { readonly envelope: Envelope | undefined }): unknown {
-  return run.envelope;
 }
 
 function stepEvents(events: readonly EngineEvent[]): readonly EngineEvent[] {
@@ -1009,7 +1005,7 @@ describe('db update', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
     });
@@ -1028,7 +1024,7 @@ describe('db update', () => {
     ).run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CLI.FILE_NOT_FOUND' },
     });
@@ -1041,7 +1037,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.PLANNING_FAILED' },
     });
@@ -1054,7 +1050,7 @@ describe('db update', () => {
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CONTRACT.DEFAULT_INVALID',
@@ -1128,7 +1124,7 @@ describe('db update', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.EXECUTION_FAILED',
@@ -1195,7 +1191,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'CONTRACT.VALIDATION_FAILED',
@@ -1248,7 +1244,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
@@ -1287,7 +1283,7 @@ describe('db update', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: expect.any(String) } });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: expect.any(String) } });
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 
@@ -1344,7 +1340,7 @@ describe('db update', () => {
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
       });

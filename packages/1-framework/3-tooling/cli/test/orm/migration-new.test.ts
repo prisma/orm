@@ -273,8 +273,7 @@ describe('migration new', () => {
       cwd: project.dir,
     });
 
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({
@@ -303,8 +302,7 @@ describe('migration new', () => {
       { cwd: project.dir },
     );
 
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(envelope).toMatchObject({
       nextActions: [
@@ -363,8 +361,7 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' },
@@ -393,8 +390,7 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: {
@@ -555,8 +551,7 @@ describe('migration new', () => {
     const run = await harness(project).run(['migration', 'new', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
     expect(envelope?.ok).toBe(false);

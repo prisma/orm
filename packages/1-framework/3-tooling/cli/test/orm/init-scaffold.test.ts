@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type { Envelope, PackageManagerRunner } from '@prisma/cli-engine';
+import type { PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
@@ -56,10 +56,6 @@ function installFakeProjectLocalCli(dir: string): void {
     }),
   );
   writeFileSync(join(packageDir, 'bin/prisma.mjs'), '');
-}
-
-function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  return run.envelope;
 }
 
 describe('init scaffold', () => {
@@ -358,7 +354,7 @@ describe('init scaffold', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.INIT_WRITE_FAILED',
@@ -391,7 +387,7 @@ describe('init scaffold', () => {
 
         const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-        expect(envelopeOf(run)).toMatchObject({ ok: true });
+        expect(run.envelope).toMatchObject({ ok: true });
         expect(run.exitCode).toBe(0);
         expect(calls.slice(1).map((call) => call.args)).toEqual([['add', '-D', 'prisma@latest']]);
       },
@@ -445,7 +441,7 @@ describe('init scaffold', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_PROBE_FAILED' },
         });

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import type { Envelope, MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
+import type { MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
@@ -113,10 +113,6 @@ function runtimeInstalls(): (readonly string[])[] {
   return installs.filter((args) => args[0] === 'add' && !args.includes('-D'));
 }
 
-function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  return run.envelope;
-}
-
 describe('init adds the required peers that are not Prisma ORM packages', () => {
   it(
     'adds a required peer once, leaves an optional one, and adds neither the driver nor the engine twice',
@@ -203,7 +199,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(initLoads).toBe(0);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
@@ -235,7 +231,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       });
 
       expect(initLoads).toBe(0);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
@@ -251,7 +247,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
           ]),
         },
       });
-      expect(JSON.stringify(envelopeOf(run))).not.toContain('pnpm add');
+      expect(JSON.stringify(run.envelope)).not.toContain('pnpm add');
     },
     timeouts.coldTransformImport,
   );
@@ -271,7 +267,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
           meta: {
@@ -301,7 +297,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         })
       ).run(POSTGRES, { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -395,7 +391,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect({ wrote, initLoads, installs }).toEqual({ wrote: false, initLoads: 0, installs: [] });
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
@@ -436,7 +432,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -463,7 +459,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: { restoreCommand: 'pnpm install' },
@@ -500,7 +496,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -525,7 +521,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -557,7 +553,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -610,7 +606,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
       const { run, wrote } = await skipInstallWithFrameworkAt('8.0.4');
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -631,7 +627,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
       });
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -662,7 +658,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -714,7 +710,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -817,7 +813,7 @@ describe('a required peer that is not a Prisma ORM package', () => {
       const run = await (await harness()).run([...POSTGRES, '--skip-install'], { cwd: projectDir });
 
       expect(existsSync(join(projectDir, 'prisma.config.ts'))).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {

@@ -26,8 +26,7 @@ import {
 } from '../utils/journey-test-helpers';
 
 function errorEnvelope(run: EngineCommandResult) {
-  const terminal = run.envelope;
-  const envelope = terminal;
+  const envelope = run.envelope;
   return envelope !== undefined && !envelope.ok ? envelope : undefined;
 }
 

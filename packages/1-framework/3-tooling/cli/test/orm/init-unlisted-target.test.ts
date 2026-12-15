@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type { Envelope, MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
+import type { MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
@@ -96,10 +96,6 @@ function harness(
   });
 }
 
-function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  return run.envelope;
-}
-
 function writeProjectFile(relative: string, content: string): void {
   mkdirSync(join(projectDir, relative, '..'), { recursive: true });
   writeFileSync(join(projectDir, relative), content);
@@ -182,7 +178,7 @@ describe('init with a facade that is in no list', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_INVALID_FLAG_VALUE',
@@ -211,7 +207,7 @@ describe('init with a facade that is in no list', () => {
         answers: ['another-package', '../outside'],
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_INVALID_FLAG_VALUE',
@@ -234,7 +230,7 @@ describe('init with a facade that is in no list', () => {
       });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: true,
         exitCode: 4,
         diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } }],
@@ -266,7 +262,7 @@ describe('init with a facade that is in no list', () => {
         { cwd: projectDir },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(JSON.parse(readProjectFile('package.json'))).toMatchObject({
         dependencies: { [UNLISTED]: '^1.0.0' },
       });
@@ -286,7 +282,7 @@ describe('an unlisted package that cannot be used', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([['add', NO_INIT, 'dotenv']]);
       expect(loaded).toEqual(['prisma-orm-noinit/init']);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -319,7 +315,7 @@ describe('an unlisted package that cannot be used', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([]);
       expect(lookups).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
@@ -373,7 +369,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       expect(installs).toEqual([]);
       expect(loaded).toEqual([]);
       expect(projectEntries()).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
@@ -410,7 +406,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
 
       expect(lookups).toEqual(['sqlite']);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
@@ -428,7 +424,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual(['acmedb']);
       expect(installs[0]).toEqual(['add', 'acmedb', 'dotenv']);
       expect(run.presented?.data).toMatchObject({ target: 'acmedb', package: 'acmedb' });
@@ -446,7 +442,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([]);
       expect(projectEntries()).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
@@ -484,7 +480,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       expect(run.exitCode).toBe(2);
       expect(installs).toEqual([]);
       expect(projectEntries()).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
@@ -527,7 +523,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
 
       expect(lookups).toEqual(['acmedb']);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.ABORTED' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.ABORTED' } });
     },
     timeouts.coldTransformImport,
   );
@@ -543,7 +539,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       });
 
       const output = JSON.stringify(run.json);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: { code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED', meta: { reason: 'lookup-failed' } },
       });
       expect(output).not.toContain('token');
@@ -562,7 +558,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
         env: { npm_config_registry: 'https://user:token@registry.example/' },
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           why: `${TAKEN('acmedb')} No package named acmedb was found on https://registry.example. Nothing was changed.`,
           nextActions: [
@@ -606,7 +602,7 @@ describe('which copy of an unlisted package init checks', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual([]);
       expect(installs[0]).toEqual(['add', 'dotenv']);
       expect(loaded).toEqual(['acmedb/init']);
@@ -625,7 +621,7 @@ describe('which copy of an unlisted package init checks', () => {
         { cwd: projectDir },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual([]);
       expect(installs).toEqual([]);
     },
@@ -641,7 +637,7 @@ describe('which copy of an unlisted package init checks', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(lookups).toEqual(['acmedb']);
       expect(installs[0]).toEqual(['add', 'acmedb', 'dotenv']);
     },
@@ -660,7 +656,7 @@ describe('which copy of an unlisted package init checks', () => {
 
       expect(lookups).toEqual(['acmedb']);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           meta: { reason: 'keyword-missing', registry: REGISTRY },
@@ -688,7 +684,7 @@ describe('which copy of an unlisted package init checks', () => {
       expect(lookups).toEqual([]);
       expect(installs).toEqual([]);
       expect(loaded).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
@@ -718,7 +714,7 @@ describe('which copy of an unlisted package init checks', () => {
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           meta: { reason: 'keyword-missing' },
@@ -738,7 +734,7 @@ describe('which copy of an unlisted package init checks', () => {
       });
 
       expect(lookups).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           why: expect.stringContaining(
@@ -775,7 +771,7 @@ describe('an unlisted --target in a Prisma 7 project', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE',
@@ -808,7 +804,7 @@ describe('an unlisted --target in a Prisma 7 project', () => {
         },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(run.presented?.data).toMatchObject({
         authoring: 'psl',
         prisma7: null,
@@ -884,7 +880,7 @@ describe('init with the published facades that are in no list', () => {
         cwd: projectDir,
       });
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(run.presented?.data).toMatchObject({ target: packageName, package: packageName });
       expect(readFileSync(join(projectDir, 'prisma.config.ts'), 'utf-8')).toContain(
         `from '${moduleBase}/config'`,
@@ -915,7 +911,7 @@ describe('init with the published facades that are in no list', () => {
         { cwd: projectDir },
       );
 
-      expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
+      expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
       expect(readProjectFile(schemaPath)).toBe(contribution.starterContract(authoring));
       expect(readProjectFile('prisma.config.ts')).toBe(
         initConfigFile({

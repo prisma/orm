@@ -16,7 +16,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CONNECTION,
   cleanupProjectDirs,
-  envelopeOf,
   failedSpace,
   HASH_A,
   HASH_EXT,
@@ -120,7 +119,7 @@ describe('db sign', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.INVALID_REF_NAME' },
       });
@@ -282,7 +281,7 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
       });
@@ -305,7 +304,7 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.VALIDATION_FAILED' },
       });
@@ -432,7 +431,7 @@ describe('db sign', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.ADVANCE_REF_ARG_CONFLICT' },
       });

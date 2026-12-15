@@ -43,11 +43,11 @@ async function scaffold(target: OfflineProject, from: string) {
   const run = await harness(target).run(['migration', 'new', '--from', from, '--json'], {
     cwd: target.dir,
   });
-  const terminal = run.envelope;
+  const envelope = run.envelope;
   return {
     exitCode: run.exitCode,
     data: run.presented?.data,
-    envelope: terminal,
+    envelope: envelope,
   };
 }
 

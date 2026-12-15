@@ -283,8 +283,7 @@ withTempDir(({ createTempDir }) => {
         expect(existsSync(join(ctx.testDir, 'contract.json'))).toBe(false);
         expect(existsSync(join(ctx.testDir, 'contract.d.ts'))).toBe(false);
 
-        const terminal = emit.envelope;
-        const envelope = terminal;
+        const envelope = emit.envelope;
         expect(envelope).toMatchObject({
           ok: false,
           error: {

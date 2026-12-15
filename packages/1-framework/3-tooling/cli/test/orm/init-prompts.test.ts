@@ -1,5 +1,4 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type { Envelope } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
@@ -26,10 +25,6 @@ afterEach(() => {
 
 function harness() {
   return createTestCli({ commands: BIN_COMMANDS, groups: BIN_GROUPS });
-}
-
-function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  return run.envelope;
 }
 
 describe('init prompts', () => {
@@ -86,7 +81,7 @@ describe('init prompts', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_AUTHORING_SCHEMA_PATH_MISMATCH' },
         });
@@ -133,7 +128,7 @@ describe('init prompts', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.INIT_MISSING_FLAGS',
@@ -188,7 +183,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_MISSING_FLAGS', meta: { missingFlags: ['target'] } },
         });
@@ -206,7 +201,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.INIT_INVALID_FLAG_VALUE',
@@ -236,7 +231,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_STRICT_PROBE_WITHOUT_PROBE' },
         });
@@ -266,7 +261,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_INVALID_MANIFEST' },
         });
@@ -295,7 +290,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_INVALID_TSCONFIG' },
         });

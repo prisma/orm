@@ -1,10 +1,5 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type {
-  Envelope,
-  MountedTree,
-  PackageManagerId,
-  PackageManagerRunner,
-} from '@prisma/cli-engine';
+import type { MountedTree, PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
@@ -74,10 +69,6 @@ function harness(packageManager?: PackageManagerId) {
 
 function scaffoldArgv(...extra: string[]): string[] {
   return ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', ...extra];
-}
-
-function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  return run.envelope;
 }
 
 function skillCalls(): readonly RunnerCall[] {
@@ -226,7 +217,7 @@ describe('init installs', () => {
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: true,
         exitCode: 4,
         diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', severity: 'error' }],
@@ -256,7 +247,7 @@ describe('init installs', () => {
         filesWritten: expect.arrayContaining(['prisma.config.ts', 'src/prisma/contract.prisma']),
         packagesInstalled: { status: 'failed' },
       });
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [
           {
             code: 'CLI.INIT_INSTALL_FAILED',
@@ -298,7 +289,7 @@ describe('init installs', () => {
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(5);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: true,
         exitCode: 5,
         diagnostics: [{ code: 'CLI.INIT_EMIT_FAILED', severity: 'error' }],
@@ -330,7 +321,7 @@ describe('init installs', () => {
       const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
       });
       expect(calls.map((call) => `${call.file} ${call.args.join(' ')}`)).toEqual([
@@ -578,7 +569,7 @@ describe('init installs', () => {
         });
 
         expect(run.exitCode).toBe(4);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
         });
       },

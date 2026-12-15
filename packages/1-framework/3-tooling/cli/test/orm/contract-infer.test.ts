@@ -1,11 +1,12 @@
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { CliStructuredError } from '@internal/errors/control';
-import type { Envelope, ErroredEnvelope, MountedTree } from '@prisma/cli-engine';
+import type { MountedTree } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { createContractInferCommand } from '../../src/orm/contract/infer';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -92,14 +93,6 @@ function ormConfig(dir: string, overrides: Record<string, unknown> = {}): Record
 
 function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups, orm: config });
-}
-
-function erroredEnvelope(run: { readonly envelope: Envelope | undefined }): ErroredEnvelope {
-  const terminal = run.envelope;
-  if (terminal === undefined || terminal.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return terminal;
 }
 
 describe('contract infer', () => {
@@ -247,8 +240,7 @@ describe('contract infer', () => {
       ['contract', 'infer', '--json'],
       { cwd: dir },
     );
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' } });
@@ -292,8 +284,7 @@ describe('contract infer', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
       cwd: dir,
     });
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(mocks.close).toHaveBeenCalled();

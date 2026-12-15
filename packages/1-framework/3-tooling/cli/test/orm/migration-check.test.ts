@@ -559,8 +559,7 @@ describe('migration check', () => {
         ['migration', 'check', '--space', 'nope', '--json'],
         { cwd: dir },
       );
-      const terminal = run.envelope;
-      const envelope = terminal;
+      const envelope = run.envelope;
 
       expect(envelope?.nextActions.length).toBeGreaterThan(0);
       expect(envelope?.ok).toBe(false);

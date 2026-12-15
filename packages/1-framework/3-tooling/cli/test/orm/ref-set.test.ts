@@ -285,8 +285,7 @@ describe('ref set', () => {
     const run = await harness().run(['migration', 'ref', 'set', 'staging', HASH_A, '--json'], {
       cwd: dir,
     });
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({
@@ -353,8 +352,7 @@ describe('ref set', () => {
     const run = await harness().run(['migration', 'ref', 'set', 'staging', HASH_ABSENT, '--json'], {
       cwd: dir,
     });
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
 
     expect(envelope?.ok).toBe(false);
     expect(envelope?.nextActions.length).toBeGreaterThan(0);

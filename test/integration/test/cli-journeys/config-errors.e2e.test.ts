@@ -20,11 +20,11 @@ import {
 
 /** The dotted code the run settled with, read off its envelope. */
 function settledCode(result: EngineCommandResult): string | undefined {
-  const terminal = result.envelope;
-  if (terminal === undefined || terminal.ok) {
+  const envelope = result.envelope;
+  if (envelope === undefined || envelope.ok) {
     return undefined;
   }
-  return terminal.error.code;
+  return envelope.error.code;
 }
 
 withTempDir(({ createTempDir }) => {

@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { erroredEnvelope } from '../helpers/envelope';
 import {
-  erroredEnvelope,
   harness,
   harnessWithConfigIn,
   mocks,

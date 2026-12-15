@@ -2,7 +2,6 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
 import { writeRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
-import type { Envelope } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -187,16 +186,12 @@ function harness(config: Record<string, unknown> = ormConfig()) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function envelopeOf(run: { readonly envelope: Envelope | undefined }): unknown {
-  return run.envelope;
-}
-
 describe('db update questions', () => {
   it('refuses where nobody can answer, listing every question across spaces with its flags', async () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    const envelope = envelopeOf(run) as {
+    const envelope = run.envelope as {
       readonly error: { readonly code: string; readonly nextActions: unknown };
     };
     expect(envelope.error.code).toBe('CLI.CONSENT_REQUIRED');
@@ -269,7 +264,7 @@ describe('db update questions', () => {
       { cwd: projectDir },
     );
 
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'CLI.CONSENT_REQUIRED',
         meta: { unanswered: [{ subject: 'User', verbs: ['allow'] }] },
@@ -297,7 +292,7 @@ describe('db update questions', () => {
       isTty: { stdin: true },
     });
 
-    expect([envelopeOf(confirmed), envelopeOf(yes)]).toMatchObject([
+    expect([confirmed.envelope, yes.envelope]).toMatchObject([
       { error: { code: 'CLI.CONSENT_REQUIRED' } },
       { error: { code: 'CLI.CONSENT_REQUIRED' } },
     ]);
@@ -318,7 +313,7 @@ describe('db update questions', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_INVALID',
         why: '--delete Status.ARCHIVED names what --rename Status.ARCHIVED:Status.RETIRED renames in the same run, so it cannot also be deleted.',
@@ -351,7 +346,7 @@ describe('db update questions', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         nextActions: [
@@ -377,7 +372,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(JSON.stringify(envelopeOf(run))).toContain(
+    expect(JSON.stringify(run.envelope)).toContain(
       `The CLI could not read the migrations: Failed to parse \\"${join(packageDir, 'migration.json')}\\"`,
     );
   });
@@ -441,7 +436,7 @@ describe('db update questions', () => {
     });
 
     expect(Date.now() - started).toBeLessThan(5000);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         why: expect.stringContaining(
@@ -458,7 +453,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         why: expect.stringContaining(
@@ -481,7 +476,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
+    expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
   });
 
   it('hands a --convert with one or two names to the control API, which tells a variant from a field', async () => {
@@ -506,7 +501,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         meta: { statements: [{ verb: 'convert', text: 'app.User.age' }] },
@@ -550,7 +545,7 @@ describe('db update questions', () => {
       { cwd: projectDir },
     );
 
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
         nextActions: [

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Envelope, MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
+import type { MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
@@ -71,10 +71,6 @@ afterEach(() => {
 
 function harness() {
   return createTestCli({ commands, groups: BIN_GROUPS, packageManagerRunner: runner });
-}
-
-function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
-  return run.envelope;
 }
 
 function writeProjectFile(relative: string, content: string): void {
@@ -186,7 +182,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
           ),
         );
 
-        expect(envelopeOf(init)).toMatchObject({ ok: true, diagnostics: [] });
+        expect(init.envelope).toMatchObject({ ok: true, diagnostics: [] });
         expect(init.exitCode).toBe(0);
         expect(init.presented?.data).toMatchObject({ contractEmitted: true });
         expect(existsSync(join(projectDir, 'src/prisma/contract.d.ts'))).toBe(true);
@@ -243,7 +239,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
       );
 
       expect(init.exitCode).toBe(2);
-      expect(envelopeOf(init)).toMatchObject({
+      expect(init.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',

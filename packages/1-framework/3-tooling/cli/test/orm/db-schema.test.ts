@@ -1,6 +1,5 @@
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import type { Envelope } from '@prisma/cli-engine';
 import stripAnsi from 'strip-ansi';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
@@ -126,10 +125,6 @@ function ormConfig(overrides: Record<string, unknown> = {}): Record<string, unkn
 
 function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups: BIN_GROUPS, orm: config });
-}
-
-function envelopeOf(run: { readonly envelope: Envelope | undefined }): unknown {
-  return run.envelope;
 }
 
 describe('db schema', () => {
@@ -377,7 +372,7 @@ describe('db schema', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
     });
@@ -389,7 +384,7 @@ describe('db schema', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DRIVER_REQUIRED' },
     });
@@ -433,7 +428,7 @@ describe('db schema', () => {
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: reportedRefusedConnection('db schema'),
     });
@@ -444,7 +439,7 @@ describe('db schema', () => {
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'DRIVER.CONNECTION_FAILED' },
       diagnostics: reportedDiagnostics,
@@ -458,7 +453,7 @@ describe('db schema', () => {
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(1);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CLI.INTERNAL_ERROR' },
     });
@@ -487,7 +482,7 @@ describe('db schema', () => {
       });
 
       expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run)).toMatchObject({ ok: true });
+      expect(run.envelope).toMatchObject({ ok: true });
     });
   });
 });

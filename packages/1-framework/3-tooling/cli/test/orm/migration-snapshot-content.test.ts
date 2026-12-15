@@ -95,8 +95,7 @@ describe('contract snapshot content verification', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.envelope;
-    const envelope = terminal;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: {

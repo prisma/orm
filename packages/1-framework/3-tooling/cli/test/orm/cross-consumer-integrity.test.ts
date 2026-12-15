@@ -215,15 +215,15 @@ describe('cross-consumer contract-space integrity matrix', () => {
     const run = await harness(driverConfig(project)).run(['db', 'migrate', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.envelope as
+    const envelope = run.envelope as
       | { ok: boolean; error?: { code: string; meta?: Record<string, unknown> } }
       | undefined;
-    const violations = (terminal?.error?.meta?.['violations'] ?? []) as ReadonlyArray<
+    const violations = (envelope?.error?.meta?.['violations'] ?? []) as ReadonlyArray<
       Record<string, unknown>
     >;
 
     expect(run.exitCode).not.toBe(0);
-    expect(terminal?.error?.code).toBe('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION');
+    expect(envelope?.error?.code).toBe('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION');
     expect(violations.some((violation) => violation['kind'] === 'orphanSpaceDir')).toBe(true);
   });
 
