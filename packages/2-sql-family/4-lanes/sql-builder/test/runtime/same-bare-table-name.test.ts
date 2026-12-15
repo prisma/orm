@@ -5,7 +5,7 @@ import type {
   SelectAst,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import type { Contract } from '../fixtures/generated/contract';

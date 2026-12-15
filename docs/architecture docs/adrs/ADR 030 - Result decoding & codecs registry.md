@@ -47,7 +47,6 @@ For each projected field in a result row:
 
 3. **Adapter codec next**
    - Adapter maps target wire types to recommended codecs, e.g., timestamptz → time/iso8601@1
-   - Driven by adapter capabilities and profile per ADR 031
 
 4. **Driver native mapping last**
    - Whatever the driver returns is surfaced, possibly as strings or buffers

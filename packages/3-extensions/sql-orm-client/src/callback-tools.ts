@@ -5,6 +5,7 @@ import type {
   SqlStorage,
 } from '@internal/sql-contract/types';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   type CodecExpression,
   type Expression,
@@ -22,7 +23,6 @@ import {
   isExpressionNode,
 } from '@internal/sql-relational-core/functions';
 import type { IndexReference } from '@internal/sql-relational-core/index-reference';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';

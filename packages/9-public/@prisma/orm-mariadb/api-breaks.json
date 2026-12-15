@@ -375,7 +375,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/query-lane-context`, which publishes the same module."
+    "reason": "The facade no longer forwards this path. `@prisma/orm-family-sql/relational-core/query-lane-context` publishes its names except `ExecutionContext`, which Prisma 8.0 stopped publishing there; import `ExecutionContext` from `@prisma/orm-mariadb/family-runtime`, which exports the same declaration."
   },
   {
     "path": "./runtime",
@@ -2248,6 +2248,744 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-mariadb/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AggregateCurrentDBState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AppSpacePlanningInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "CallerPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureCheckResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureCheckSection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureRecordLike",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSpaceWithGraph",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityComputationInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegritySpaceState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PerSpacePlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerError",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerOutput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerSuccess",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ResolveRecordedPathInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ResolveRecordedPathOutcome",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "SchemaCheckSection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierError",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierOutput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierSuccess",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "allStorageElementsExternal",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "buildFabricatedMigrationEdge",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "collectAggregateNamespaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "computeIntegrityViolations",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "contractHashAtSignature",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "createAggregateContractSpace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "createContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "loadProblemToViolation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "planMigration",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "requireHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "resolveRecordedPath",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "spacesInApplyOrder",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "verifyMigration",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/hash",
+    "export": "VerifyResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/hash forwards `@prisma/orm-toolchain/migration-tools/hash` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/hash",
+    "export": "verifyMigrationHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/hash forwards `@prisma/orm-toolchain/migration-tools/hash` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "PackageLoadProblem",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "ReadMigrationsDirResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "copyFilesWithRename",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "formatMigrationDirName",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "readMigrationPackage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "readMigrationsDir",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "writeMigrationMetadata",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "writeMigrationOps",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ClassifyInstalledSpaceRowInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ComputeExtensionSpaceApplyPathInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "DiskContractSpaceState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ExtensionSpaceApplyPathOutcome",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "InstalledSpacePosition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "RESERVED_SPACE_SUBDIR_NAMES",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SPACE_REFS_DIRNAME",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceApplyInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpacePlanInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpacePlanOutput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceSignatureRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceVerifierViolation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ValidSpaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "VerifyContractSpacesInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "VerifyContractSpacesResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "assertValidSpaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "classificationNeedsLedger",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "classifyInstalledSpaceRow",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "computeExtensionSpaceApplyPath",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "gatherDiskContractSpaceState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "isValidSpaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "listContractSpaceDirectories",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "planAllSpaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "readContractSpaceHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "verifyContractSpaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StatementActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-mariadb/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StatementEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-mariadb/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AggregateContractSpace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "DeclaredExtensionEntry",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityQueryOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityViolation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "LoadAggregateInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "loadContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "materialiseMigrationPackage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-mariadb/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
   },
   {
     "path": "./control",

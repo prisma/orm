@@ -32,7 +32,7 @@ Provide a deterministic, verifiable representation of the application's data con
 **Non-goals:**
 - Migration planning or execution
 - Query compilation or execution
-- Runtime capability discovery
+- Checking capabilities against a database or connection
 - Policy enforcement
 
 ## Architecture

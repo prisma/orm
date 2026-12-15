@@ -2,6 +2,15 @@ import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
   entry: {
+    'exports/space-directories': 'src/exports/space-directories.ts',
+    'exports/space-planning': 'src/exports/space-planning.ts',
+    'exports/ref-files': 'src/exports/ref-files.ts',
+    'exports/migration-writing': 'src/exports/migration-writing.ts',
+    'exports/migration-reading': 'src/exports/migration-reading.ts',
+    'exports/test': 'src/exports/test.ts',
+    'exports/aggregate-verification': 'src/exports/aggregate-verification.ts',
+    'exports/aggregate-loading': 'src/exports/aggregate-loading.ts',
+    'exports/aggregate-planning': 'src/exports/aggregate-planning.ts',
     'exports/metadata': 'src/exports/metadata.ts',
     'exports/package': 'src/exports/package.ts',
     'exports/graph': 'src/exports/graph.ts',

@@ -3,8 +3,8 @@
  */
 
 import { MigrationToolsError } from '@internal/migration-tools/errors';
+import { readRefs } from '@internal/migration-tools/ref-files';
 import type { Refs } from '@internal/migration-tools/refs';
-import { readRefs } from '@internal/migration-tools/refs';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { CliStructuredError } from '../../utils/cli-errors';
 

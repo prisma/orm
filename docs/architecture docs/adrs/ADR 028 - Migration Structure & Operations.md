@@ -188,7 +188,7 @@ All path operations reconstruct the graph from migration files by default. The o
 
 Ops in `ops.json` resolve to executors at apply time:
 - Core ops are executed by the target adapter and honor transactional semantics and idempotency (ADR 037, ADR 038).
-- Extension ops carry `kind: "ext.op"` and `extId`; they are validated and executed by the corresponding extension pack, with capability gates enforced (ADR 116).
+- Extension ops carry `kind: "ext.op"` and `extId`; they are validated and executed by the corresponding extension pack.
 - Pre/post checks use `{ description, sql }` for SQL targets (this ADR §Operation envelope) and the per-family check vocabulary for other targets ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). Canonicalization and deterministic naming make ops hash-stable (ADR 010, ADR 009, ADR 106).
 
 ### No compilation at apply time

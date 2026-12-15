@@ -15,7 +15,7 @@ import {
   ParamRef,
   type SelectAst,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   createExecutionContext,
   createSqlExecutionStack,

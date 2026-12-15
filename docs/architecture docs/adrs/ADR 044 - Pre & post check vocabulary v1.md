@@ -8,7 +8,7 @@ Migration edges in Prisma Next carry pre and post checks to prove applicability 
 
 ## Decision
 
-Introduce a versioned, minimal check vocabulary with stable identifiers, JSON parameter schemas, evaluation semantics, namespacing for extensions, and capability negotiation. Runners must validate check shapes at load time and apply deterministic evaluation order
+Introduce a versioned, minimal check vocabulary with stable identifiers, JSON parameter schemas, evaluation semantics, and namespacing for extensions. Runners must validate check shapes at load time and apply deterministic evaluation order
 
 ## Goals
 
@@ -115,7 +115,7 @@ When a pre check establishes already applied, runners record a no-op outcome rat
   - `pg.constraintDefMatches`
   - `mysql.storageEngineIs`
   - `mongo.collectionOptionsMatch`
-- Unrecognized checks cause a capability error at load time unless marked `optional: true`
+- Unrecognized checks cause a validation error at load time unless marked `optional: true`
 - Extension checks must provide a JSON schema in the bundle for validation
 
 ### Extended check example
@@ -128,10 +128,10 @@ When a pre check establishes already applied, runners record a no-op outcome rat
 }
 ```
 
-## Capability negotiation
+## Supported checks
 
 - Bundles declare the set of required check IDs
-- Runners and PPg advertise supported check sets via adapter capability discovery
+- The runner's code fixes the set of checks it supports
 - If a required check is unsupported, the bundle is rejected with a stable error code
 - Optional checks are skipped with a warning when unsupported
 
@@ -221,7 +221,7 @@ On failure, runners emit a stable error envelope per ADR 027 with
 ### Negative
 
 - Additional schema validation burden for op authors
-- New capability surface to maintain across adapters
+- New check surface to maintain across adapters
 
 ### Mitigations
 

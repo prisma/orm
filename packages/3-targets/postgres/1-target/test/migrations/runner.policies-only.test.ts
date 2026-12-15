@@ -47,11 +47,7 @@ function familyAtDestination() {
     signatureLocation: 'prisma.signatures',
     readSignature: async () => ({
       ...destination,
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: new Date(0),
-      appTag: null,
-      meta: {},
       invariants: [],
     }),
     introspect: async () => ({}),

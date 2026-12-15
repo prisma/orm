@@ -1,6 +1,6 @@
 import type { NamespaceId } from '@internal/contract/types';
 import type { AsyncIterableResult } from '@internal/framework-components/runtime';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import { createCollectionTables } from '../src/collection-tables';

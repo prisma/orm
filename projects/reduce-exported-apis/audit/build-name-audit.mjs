@@ -49,6 +49,7 @@ function evidenceOf(row) {
     generated: [],
     generator: [],
     app: [],
+    appTests: [],
     docs: [],
     changeRecords: [],
     docsSite: [],
@@ -66,6 +67,7 @@ function evidenceOf(row) {
     if (kind === 'generated') found.generated.push(...files);
     else if (kind === 'generator') found.generator.push(...files);
     else if (kind === 'app') found.app.push(...files);
+    else if (kind === 'app-tests') found.appTests.push(...files);
     else if (kind === 'docs') found.docs.push(...files);
     else if (kind === 'change-record') found.changeRecords.push(...files);
     else if (kind === 'docs-site') found.docsSite.push(...files);
@@ -99,6 +101,10 @@ function testFor(found) {
 /** A keep whose only users are below-GA packages of ours. */
 const weakKeep = (decided) => decided.test === 3 && gaOurs(decided.found).length === 0;
 
+/** A name a later pull request renamed or removed: the table records it, but it is neither kept nor counted as this project's removal. */
+const isRenamed = (decided) =>
+  decided?.mechanism?.kind === 'renamed' || decided?.mechanism?.kind === 'removed-later';
+
 /** How a removed name stops being published: the slice contract's four cases. */
 function mechanismOf(row, found) {
   if (found.siblings.size) return { kind: 'sibling', workspaces: [...found.siblings.keys()] };
@@ -117,10 +123,15 @@ const mechanismText = {
     "only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath",
   'sibling-published-elsewhere':
     'only other workspace packages of this package use it, and they import it from the path where the same declaration stays published',
+  'published-elsewhere':
+    'the same declaration stays published on another path, so this path need not publish it',
+  'test-subpath-published-elsewhere':
+    'only tests outside its workspace package use it, and they import it from the path where the same declaration stays published',
 };
 const shownMechanism = (row, decided) =>
-  decided.mechanism.kind === 'sibling' && sameDeclarationOn(row).length
-    ? 'sibling-published-elsewhere'
+  (decided.mechanism.kind === 'sibling' || decided.mechanism.kind === 'test-subpath') &&
+  sameDeclarationOn(row).length
+    ? `${decided.mechanism.kind}-published-elsewhere`
     : decided.mechanism.kind;
 
 const decisions = new Map();
@@ -289,11 +300,20 @@ for (const row of rows) {
   const kept = row.aggregateOf.filter(
     (member) => decisions.get(`${member}#${row.name}`)?.decision !== 'remove',
   );
+  const memberDecisions = row.aggregateOf
+    .map((member) => decisions.get(`${member}#${row.name}`))
+    .filter((decided) => decided !== undefined);
+  // A name its modules' rows mark as renamed or removed later is not this project's removal here either.
+  const later =
+    !kept.length && memberDecisions.length > 0 && memberDecisions.every(isRenamed)
+      ? memberDecisions[0].mechanism
+      : undefined;
   decisions.set(keyOf(row), {
     decision: kept.length ? decisions.get(`${kept[0]}#${row.name}`).decision : 'remove',
     test: 'aggregate',
     members: row.aggregateOf,
     found: evidenceOf(row),
+    ...(later === undefined ? {} : { mechanism: later }),
   });
 }
 
@@ -361,6 +381,8 @@ function evidenceText(row, decided) {
   if (found.generator.length) parts.push(`a generator's template (${list(found.generator, 1)})`);
   if (found.app.length)
     parts.push(`applications (${list([...new Set(found.app.map(consumerOf))], 2)})`);
+  if (found.appTests.length)
+    parts.push(`applications' tests (${list([...new Set(found.appTests.map(consumerOf))], 2)})`);
   if (found.docs.length) parts.push(`docs (${found.docs.length})`);
   if (found.docsSite.length) parts.push(`the docs site (${found.docsSite.length})`);
   if (found.changeRecords.length)
@@ -384,6 +406,7 @@ function evidenceText(row, decided) {
 }
 
 function testText(decided, row) {
+  if (isRenamed(decided)) return decided.reason;
   if (decided.test === 'override')
     return decided.mechanism
       ? `${decided.reason}; ${mechanismText[decided.mechanism.kind]}`
@@ -410,14 +433,20 @@ for (const path of paths) {
     .filter((row) => row.path === path)
     .sort((a, b) => a.name.localeCompare(b.name));
   const count = (decision) =>
-    pathRows.filter((row) => decisions.get(keyOf(row)).decision === decision).length;
+    pathRows.filter(
+      (row) =>
+        decisions.get(keyOf(row)).decision === decision && !isRenamed(decisions.get(keyOf(row))),
+    ).length;
   const summary = `keep ${count('keep')}, ea ${count('ea')}, remove ${count('remove')}`;
   const aggregated = pathRows.filter((row) => row.aggregateOf);
   const own = pathRows.filter((row) => !row.aggregateOf);
   const parts = [];
   if (aggregated.length) {
     const members = [...new Set(aggregated.flatMap((row) => row.aggregateOf))].map(pathLabel);
-    const removed = aggregated.filter((row) => decisions.get(keyOf(row)).decision === 'remove');
+    const removed = aggregated.filter(
+      (row) =>
+        decisions.get(keyOf(row)).decision === 'remove' && !isRenamed(decisions.get(keyOf(row))),
+    );
     parts.push(
       `This path re-exports ${list(
         members.map((member) => `\`${member}\``),
@@ -428,11 +457,12 @@ for (const path of paths) {
   if (own.length) {
     for (const decision of Object.keys(totals))
       totals[decision] += own.filter(
-        (row) => decisions.get(keyOf(row)).decision === decision,
+        (row) =>
+          decisions.get(keyOf(row)).decision === decision && !isRenamed(decisions.get(keyOf(row))),
       ).length;
     const lines = own.map((row) => {
       const decided = decisions.get(keyOf(row));
-      return `| \`${row.name}\` | ${decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
+      return `| \`${row.name}\` | ${isRenamed(decided) ? (decided.mechanism.kind === 'renamed' ? 'renamed' : 'removed later') : decided.decision} | ${testText(decided, row)} | ${evidenceText(row, decided)} |`;
     });
     parts.push(
       `${aggregated.length ? 'Its other names come from a module the package does not publish:\n\n' : ''}| Name | Decision | Test | Who uses it |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
@@ -489,7 +519,12 @@ if (check) {
   writeFileSync(tableFile, table);
   // The work list for whoever stops publishing the removed names.
   const removals = rows
-    .filter((row) => !row.aggregateOf && decisions.get(keyOf(row)).decision === 'remove')
+    .filter(
+      (row) =>
+        !row.aggregateOf &&
+        decisions.get(keyOf(row)).decision === 'remove' &&
+        !isRenamed(decisions.get(keyOf(row))),
+    )
     .map((row) => {
       const decided = decisions.get(keyOf(row));
       return {
@@ -511,8 +546,9 @@ if (check) {
 const own = rows.filter((row) => !row.aggregateOf).map((row) => [row, decisions.get(keyOf(row))]);
 const byTest = {};
 for (const [row, decided] of own) {
-  const label =
-    decided.decision === 'remove'
+  const label = isRenamed(decided)
+    ? `${decided.mechanism.kind === 'renamed' ? 'renamed' : 'removed later'} (override)`
+    : decided.decision === 'remove'
       ? `remove: ${shownMechanism(row, decided)}`
       : decided.test === 'override'
         ? `${decided.decision}: ${decided.reason.split(/[:(]/)[0].trim()} (override)`

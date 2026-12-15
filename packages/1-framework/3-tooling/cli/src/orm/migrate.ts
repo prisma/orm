@@ -4,11 +4,12 @@ import {
   createControlStack,
   type DatabasePolicyDifference,
 } from '@internal/framework-components/control';
-import { contractHashAtSignature } from '@internal/migration-tools/aggregate';
+import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { advanceRef } from '@internal/migration-tools/ref-files';
 import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
-import { advanceRef, type RefEntry } from '@internal/migration-tools/refs';
+import type { RefEntry } from '@internal/migration-tools/refs';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
@@ -490,8 +491,8 @@ export function createMigrateCommand(
       try {
         await client.connect(dbConnection);
         const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate();
-        if (prismaContractSpace?.outcome === 'applied')
-          reportPrismaContractSpaceApplied(ctx.report);
+        const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
+        if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
         const signatures = await client.readAllSignatures();
         const appSignature = signatures.get(aggregate.app.spaceId) ?? null;
@@ -630,6 +631,7 @@ export function createMigrateCommand(
           onProgress: controlProgressReporter(ctx.report),
           ...ifDefined('target', migrateTargetOf(target)),
           ...(permitPolicyChange ? { permitPolicyChange } : {}),
+          prismaContractSpaceApplied,
         });
         if (!applied.ok) {
           return notOk(normalizeError(applied.failure));

@@ -1,4 +1,4 @@
-import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { describe, expect, it } from 'vitest';
 import { migrationPlanForDatabase } from '../../src/control-api/operations/plan-arguments';

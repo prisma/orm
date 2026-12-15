@@ -1,4 +1,4 @@
-import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { unreadableFiles } from '../../control-api/operations/contract-space-aggregate-loader';
 import { integrityViolationToCheckFailure } from '../../utils/integrity-violation-to-check-failure';

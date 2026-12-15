@@ -2769,7 +2769,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BooleanCodecType`, `Functions`, `Subquery` are published at `@prisma/orm-family-sql/builder/types`; `createFunctions` is published at `@prisma/orm-family-sql/builder/runtime`; its other names are no longer published."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BooleanCodecType`, `Functions`, `Subquery` are published at `@prisma/orm-family-sql/builder/types`; its other names are no longer published. Prisma 8.0 stopped publishing some names this list once sent to other paths: see \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/middleware",
@@ -3138,7 +3138,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AttachedEntities`, `AuthoredColumnDefault`, `AuthoredColumnDefaultLiteralValue`, `BoundEnumType`, `CapabilitiesFromKeys`, `CapabilityContributor`, `CapabilityKey`, `CapabilityKeysOf`, `CheckNode`, `CodecInput`, `CodecTypeMap`, `ColumnNode`, `ColumnRef`, `ComposedAuthoringHelpers`, `ContractDefinition`, `ContractInput`, `ContractModelBuilder`, `DeferredIndexColumn`, `DeferredIndexExpression`, `DeferredIndexOptions`, `EnumMember`, `EnumTypeHandle`, `ExtractCodecTypesFromPack`, `FieldNode`, `ForeignKeyModelReference`, `ForeignKeyNode`, `ForeignKeyTableReference`, `IndexConstraint`, `IndexExpressionInput`, `IndexNode`, `IndexOptionsFunction`, `IndexOptionsInput`, `ManyOptions`, `MergeEnums`, `ModelLike`, `ModelNode`, `PrimaryKeyNode`, `RelationNode`, `ScalarFieldBuilder`, `ScalarMemberNode`, `SharedForeignKeyView`, `SharedTableMerge`, `SharedTableRefusal`, `SqlExpression`, `SqlNamespaceFactory`, `TableNode`, `TableProperties`, `TableSharer`, `TargetFieldRef`, `UniqueConstraintNode`, `ValueObjectFieldNode`, `ValueObjectMemberNode`, `ValueObjectNode`, `VariantTableSharer`, `applySqlSpecifierControlPolicy`, `autoincrement`, `bindEnumType`, `buildBoundContract`, `buildContractDefinition`, `buildSqlContractFromDefinition`, `capabilitiesFromKeys`, `capabilityKeysOf`, `check`, `columnsPhrase`, `composedExtensionPackRefs`, `createComposedAuthoringHelpers`, `defineContract`, `enumType`, `extensionModel`, `field`, `isValueObjectMember`, `member`, `mergeSharedTable`, `model`, `now`, `rel`, `sql`, `storedAsListColumn`, `unbound` are published at `@prisma/orm-family-sql/contract-ts/contract-builder`; `ConfigTarget`, `ContractConfig`, `TypeScriptContractFromPathOptions`, `TypeScriptContractSpecifierOptions`, `emptyContract`, `refuseOtherTargetOnLoad`, `typescriptContract`, `typescriptContractFromPath` are published at `@prisma/orm-family-sql/contract-ts/config-types`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AttachedEntities`, `AuthoredColumnDefault`, `AuthoredColumnDefaultLiteralValue`, `CheckNode`, `CodecInput`, `CodecTypeMap`, `ColumnNode`, `ColumnRef`, `ComposedAuthoringHelpers`, `ContractDefinition`, `ContractInput`, `ContractModelBuilder`, `DeferredIndexColumn`, `DeferredIndexExpression`, `DeferredIndexOptions`, `EnumMember`, `EnumTypeHandle`, `ExtractCodecTypesFromPack`, `FieldNode`, `ForeignKeyModelReference`, `ForeignKeyNode`, `ForeignKeyTableReference`, `IndexConstraint`, `IndexExpressionInput`, `IndexNode`, `IndexOptionsFunction`, `IndexOptionsInput`, `MergeEnums`, `ModelLike`, `ModelNode`, `PrimaryKeyNode`, `RelationNode`, `ScalarFieldBuilder`, `ScalarMemberNode`, `SqlExpression`, `SqlNamespaceFactory`, `TableNode`, `TableProperties`, `TargetFieldRef`, `UniqueConstraintNode`, `ValueObjectFieldNode`, `ValueObjectMemberNode`, `ValueObjectNode`, `autoincrement`, `bindEnumType`, `buildBoundContract`, `buildSqlContractFromDefinition`, `check`, `createComposedAuthoringHelpers`, `enumType`, `extensionModel`, `field`, `member`, `model`, `now`, `rel`, `sql`, `unbound` are published at `@prisma/orm-family-sql/contract-ts/contract-builder`; `ConfigTarget`, `ContractConfig`, `TypeScriptContractFromPathOptions`, `TypeScriptContractSpecifierOptions`, `refuseOtherTargetOnLoad`, `typescriptContract`, `typescriptContractFromPath` are published at `@prisma/orm-family-sql/contract-ts/config-types`. Prisma 8.0 stopped publishing some names this list once sent to other paths: see \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family",
@@ -3147,7 +3147,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Nothing outside its own package imported this path, so it is no longer published. `COLUMN_RENAME_UNMATCHED_CODE`, `CallSubjects`, `CallWithCompanions`, `CodecControlHooks`, `ColumnOnOneSide`, `ColumnRename`, `ColumnRenameRequest`, `ContractColumn`, `ContractColumns`, `ContractToSchemaIROptions`, `ControlPolicySubject`, `ConvertedColumn`, `CreateSqlMigrationPlanOptions`, `DefaultResolver`, `DefaultResolverColumn`, `DocumentPlace`, `FieldEvent`, `FieldEventCall`, `FieldEventContext`, `FieldStatementColumns`, `FieldStorageEffect`, `FillValueCheck`, `FillValueTypes`, `INIT_ADDITIVE_POLICY`, `JsonKeyPath`, `JsonPath`, `JsonPathStep`, `MarkedRemoval`, `MigrationOperationClass`, `MigrationOperationPolicy`, `MigrationPlan`, `MigrationPlanOperation`, `MigrationPlanner`, `MigrationPlannerConflict`, `MigrationPlannerResult`, `ModelStorageEffect`, `ModelTable`, `NO_RENAMED_ORIGINS`, `NamespaceRename`, `NamespaceStatementTarget`, `NoTable`, `PlanFieldEventOperationsOptions`, `PlannedStatement`, `PlannedStatements`, `PlannedStoredRewrites`, `ReadColumnDefault`, `ReadReportedDefault`, `ReportedBody`, `ReportedLiteralDefault`, `RequiredColumn`, `RequiredColumnMark`, `ResolveIdentityValueInput`, `RowsHoldingValueMark`, `SQL_OPERATIONS_OPEN_PLACES`, `SameName`, `SchemaTables`, `SingleOperationCall`, `SqlControlExtensionDescriptor`, `SqlControlFamilyInstance`, `SqlControlTargetDescriptor`, `SqlDatabaseCapabilitiesNotProvidedFn`, `SqlDefaultFunctionName`, `SqlDescribedContractSpace`, `SqlMigrationPlan`, `SqlMigrationPlanContractInfo`, `SqlMigrationPlanOperation`, `SqlMigrationPlanOperationStep`, `SqlMigrationPlanOperationTarget`, `SqlMigrationPlanner`, `SqlMigrationPlannerPlanOptions`, `SqlMigrationRunner`, `SqlMigrationRunnerErrorCode`, `SqlMigrationRunnerExecuteCallbacks`, `SqlMigrationRunnerExecuteOptions`, `SqlMigrationRunnerFailure`, `SqlMigrationRunnerResult`, `SqlMigrationRunnerSuccessValue`, `SqlOperationsLocation`, `SqlOperationsReader`, `SqlPlanTargetDetails`, `SqlPlannerConflict`, `SqlPlannerConflictKind`, `SqlPlannerConflictLocation`, `SqlPlannerFailureResult`, `SqlPlannerResult`, `SqlPlannerSuccessResult`, `SqlPslBuildContext`, `SqlQuote`, `SqlQuotingRules`, `SqlSchemaDiffFn`, `SqlSchemaDiffInput`, `SqlSchemaDiffResult`, `SqlSlot`, `SqlTargetOperationsFormat`, `SqlTextSources`, `StatementColumn`, `StatementOperations`, `StatementOwnership`, `StatementPlanningTarget`, `StorageRenames`, `StorageTypePlanResult`, `StoredEnumValue`, `StoredKeyFill`, `StoredKeyFillField`, `StoredKeyRewrite`, `StoredRewrite`, `StoredRewriteCalls`, `StoredValueCallClasses`, `StoredValueCodec`, `StoredValueReplacement`, `StoredValueRewrite`, `StoredValueSubject`, `SubjectStorage`, `SuppressionRecord`, `TABLE_NAME_CASE_CHANGED_CODE`, `TableMove`, `TableNameCaseGuardTable`, `TableRename`, `TableRenameByHand`, `TableRenameRequest`, `TargetMigrationsCapability`, `TargetRefusal`, `UnfilledValue`, `UnknownKeyProbe`, `UnnamedFieldFill`, `VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED`, `VariantRowRewrite`, `WorkingSchemaOrigins`, `acceptedByDataType`, `appliedStatementsInOrder`, `assembleAuthoringContributions`, `backfillOfDefaultedField`, `checkDatabasePoliciesHeld`, `checkSqlDefaultText`, `checkSqlExpressionText`, `columnTakesTemporaryValue`, `contractColumns`, `contractNamespaceToSchemaIR`, `contractToSchemaIR`, `convertedColumnMeta`, `convertedColumnOf`, `createMigrationPlan`, `createSqlOperationsReader`, `createSqlTextSources`, `detectDestructiveChanges`, `detectTableNameCaseChanges`, `encodeStoredValue`, `exactName`, `extractCodecControlHooks`, `fieldEventStorage`, `fieldOfColumn`, `fieldRenameStorageEffect`, `fieldStatementColumns`, `fillKeyProblem`, `fillValueProblem`, `isUnfilledSlot`, `jsonPathText`, `keepRowsEdit`, `keyPathOf`, `modelRenameStorageEffect`, `otherSpaceDeclaring`, `parseJsonPath`, `partitionCallsByControlPolicy`, `partitionIssuesByControlPolicy`, `planEnumValueRewrites`, `planFieldEventCalls`, `planFieldEventOperations`, `planStatements`, `planStoredRewrites`, `planValueObjectFieldFills`, `planValueObjectFieldRewrites`, `planVariantRowRewrites`, `plannerFailure`, `plannerSuccess`, `probeUnknownKeys`, `readColumnDefault`, `readReportedDefault`, `removalsOfMigration`, `requiredColumnMeta`, `requiredColumnOf`, `requiredColumnsOfMigration`, `resolveColumnRenameAgainst`, `resolveTableRenameAgainst`, `rowsHoldingValueFailure`, `rowsHoldingValueMeta`, `rowsHoldingValueOf`, `rowsWithoutValueFailure`, `rowsWithoutValueSummary`, `runnerFailure`, `runnerSuccess`, `scalarTypeNamesOf`, `slotSource`, `sqlDefaultFunctions`, `sqlOfSlot`, `sqlTypeLookupsOf`, `storageNameOfOperation`, `storedValueOperationIndexes`, `storedValueSubjects`, `subjectsOfCalls`, `unconvertedFieldOf`, `unknownCallNames`, `unmatchedColumnRename`, `unmatchedTableRename`, `unnamedFieldFillOf` are published at `@prisma/orm-family-sql/family/control`; `SqlDiffVerdict`, `SqlDiffVerdictInput`, `StorageTypeVerdict`, `StorageTypeVerdictInput`, `VerifySqlSchemaByDiffInput`, `arraysEqual`, `classifyDiffSubjectGranularity`, `classifySqlDiffIssue`, `computeSqlDiffVerdict`, `computeStorageTypeVerdict`, `verifySqlSchemaByDiff` are published at `@prisma/orm-family-sql/family/diff`; `EnumInfo`, `InferredRelations`, `PslPrinterOptions`, `RelationField`, `buildChildRelationField`, `deriveBackRelationFieldName`, `deriveRelationFieldName`, `inferRelations`, `pluralize`, `toEnumName`, `toFieldName`, `toModelName` are published at `@prisma/orm-family-sql/family/psl-infer`; `ColumnTypeOf`, `ColumnTypeReadsDefault`, `DefaultMappingOptions`, `DefaultMappingResult`, `GeneratorCallRefusal`, `GeneratorCallsResult`, `InferredTypeConstructor`, `InferredTypeConstructors`, `IntrospectedTable`, `PhaseCallText`, `PslTypeArgument`, `PslTypeCall`, `WrittenPslTypeCall`, `WrittenTypeChoiceCall`, `fewestArgumentsCall`, `generatorCallsFor`, `inferColumnTypes`, `inferredTypeConstructors`, `mapDefault`, `sameInNormalForm`, `toEnumMemberName`, `writtenTypeChoiceCall` are published at `@prisma/orm-family-sql/family/psl-build`; `ContractMarkerRow`, `parseContractMarkerRow` are published at `@prisma/orm-family-sql/family/verify`; `ExecuteRequestLowerer`, `Lowerer`, `SqlControlAdapter`, `resolveIntrospectedColumnType` are published at `@prisma/orm-family-sql/family/control-adapter`; `idGeneratorFunctionBindings`, `sqlIntegerArgumentGeneratorFunctions`, `sqlTargetTypeConstructors` are published at `@prisma/orm-family-sql/family/pack`; `Migration` is published at `@prisma/orm-family-sql/family/migration`; `ResolvedDomainModel`, `UNBOUND_DOMAIN_NAMESPACE_ID`, `resolveDomainModel`, `timestampNowRuntimeGenerator` are published at `@prisma/orm-family-sql/family/runtime`; `ResolvedStorageTable`, `resolveStorageTable` are published at `@prisma/orm-family-sql/contract/resolve-storage-table`; `SqlContractSerializer`, `SqlContractSerializerBase`, `SqlEntityHydrationFactory`, `SqlSchemaVerifierBase` are published at `@prisma/orm-family-sql/family/ir`."
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `CallSubjects`, `CallWithCompanions`, `CodecControlHooks`, `ColumnRename`, `ColumnRenameRequest`, `ContractColumn`, `ContractColumns`, `ContractToSchemaIROptions`, `ControlPolicySubject`, `ConvertedColumn`, `DefaultResolver`, `DefaultResolverColumn`, `DocumentPlace`, `FieldEvent`, `FieldEventCall`, `FieldEventContext`, `FieldStatementColumns`, `FillValueCheck`, `FillValueTypes`, `JsonKeyPath`, `JsonPath`, `JsonPathStep`, `MarkedRemoval`, `MigrationOperationClass`, `MigrationOperationPolicy`, `MigrationPlan`, `MigrationPlanOperation`, `MigrationPlannerConflict`, `ModelTable`, `NO_RENAMED_ORIGINS`, `NamespaceRename`, `NamespaceStatementTarget`, `PlanFieldEventOperationsOptions`, `PlannedStatement`, `PlannedStatements`, `PlannedStoredRewrites`, `ReadColumnDefault`, `ReadReportedDefault`, `ReportedBody`, `ReportedLiteralDefault`, `RequiredColumn`, `RequiredColumnMark`, `ResolveIdentityValueInput`, `RowsHoldingValueMark`, `SQL_OPERATIONS_OPEN_PLACES`, `SameName`, `SchemaTables`, `SingleOperationCall`, `SqlControlExtensionDescriptor`, `SqlControlFamilyInstance`, `SqlControlTargetDescriptor`, `SqlDatabaseCapabilitiesNotProvidedFn`, `SqlDefaultFunctionName`, `SqlDescribedContractSpace`, `SqlMigrationPlan`, `SqlMigrationPlanContractInfo`, `SqlMigrationPlanOperation`, `SqlMigrationPlanOperationStep`, `SqlMigrationPlanOperationTarget`, `SqlMigrationPlanner`, `SqlMigrationPlannerPlanOptions`, `SqlMigrationRunner`, `SqlMigrationRunnerErrorCode`, `SqlMigrationRunnerExecuteCallbacks`, `SqlMigrationRunnerExecuteOptions`, `SqlMigrationRunnerFailure`, `SqlMigrationRunnerResult`, `SqlMigrationRunnerSuccessValue`, `SqlOperationsLocation`, `SqlOperationsReader`, `SqlPlanTargetDetails`, `SqlPlannerConflict`, `SqlPlannerConflictKind`, `SqlPlannerConflictLocation`, `SqlPlannerFailureResult`, `SqlPlannerResult`, `SqlPlannerSuccessResult`, `SqlPslBuildContext`, `SqlQuote`, `SqlQuotingRules`, `SqlSchemaDiffFn`, `SqlSchemaDiffInput`, `SqlSchemaDiffResult`, `SqlSlot`, `SqlTargetOperationsFormat`, `SqlTextSources`, `StatementColumn`, `StatementOperations`, `StatementOwnership`, `StatementPlanningTarget`, `StorageRenames`, `StorageTypePlanResult`, `StoredEnumValue`, `StoredKeyFill`, `StoredKeyFillField`, `StoredKeyRewrite`, `StoredRewriteCalls`, `StoredValueCallClasses`, `StoredValueCodec`, `StoredValueReplacement`, `StoredValueRewrite`, `StoredValueSubject`, `SubjectStorage`, `SuppressionRecord`, `TableMove`, `TableNameCaseGuardTable`, `TableRename`, `TableRenameByHand`, `TableRenameRequest`, `TargetMigrationsCapability`, `TargetRefusal`, `UnfilledValue`, `UnknownKeyProbe`, `VariantRowRewrite`, `WorkingSchemaOrigins`, `appliedStatementsInOrder`, `backfillOfDefaultedField`, `checkDatabasePoliciesHeld`, `checkSqlDefaultText`, `checkSqlExpressionText`, `columnTakesTemporaryValue`, `contractColumns`, `contractNamespaceToSchemaIR`, `contractToSchemaIR`, `convertedColumnMeta`, `convertedColumnOf`, `createSqlOperationsReader`, `createSqlTextSources`, `detectTableNameCaseChanges`, `encodeStoredValue`, `exactName`, `extractCodecControlHooks`, `fieldEventStorage`, `fieldOfColumn`, `fieldStatementColumns`, `fillKeyProblem`, `fillValueProblem`, `isUnfilledSlot`, `keepRowsEdit`, `keyPathOf`, `otherSpaceDeclaring`, `parseJsonPath`, `partitionCallsByControlPolicy`, `partitionIssuesByControlPolicy`, `planFieldEventCalls`, `planStatements`, `planStoredRewrites`, `plannerFailure`, `probeUnknownKeys`, `readColumnDefault`, `readReportedDefault`, `removalsOfMigration`, `requiredColumnMeta`, `requiredColumnOf`, `requiredColumnsOfMigration`, `resolveColumnRenameAgainst`, `resolveTableRenameAgainst`, `rowsHoldingValueFailure`, `rowsHoldingValueMeta`, `rowsHoldingValueOf`, `rowsWithoutValueFailure`, `runnerFailure`, `runnerSuccess`, `scalarTypeNamesOf`, `slotSource`, `sqlDefaultFunctions`, `sqlOfSlot`, `sqlTypeLookupsOf`, `storageNameOfOperation`, `subjectsOfCalls`, `unconvertedFieldOf`, `unknownCallNames`, `unmatchedColumnRename`, `unmatchedTableRename` are published at `@prisma/orm-family-sql/family/control`; `VerifySqlSchemaByDiffInput`, `classifyDiffSubjectGranularity`, `verifySqlSchemaByDiff` are published at `@prisma/orm-family-sql/family/diff`; `EnumInfo`, `InferredRelations`, `PslPrinterOptions`, `RelationField`, `buildChildRelationField`, `deriveRelationFieldName`, `inferRelations`, `toEnumName`, `toFieldName`, `toModelName` are published at `@prisma/orm-family-sql/family/psl-infer`; `ColumnTypeOf`, `ColumnTypeReadsDefault`, `DefaultMappingOptions`, `DefaultMappingResult`, `GeneratorCallRefusal`, `GeneratorCallsResult`, `InferredTypeConstructor`, `InferredTypeConstructors`, `IntrospectedTable`, `PhaseCallText`, `PslTypeArgument`, `PslTypeCall`, `WrittenPslTypeCall`, `WrittenTypeChoiceCall`, `generatorCallsFor`, `inferColumnTypes`, `inferredTypeConstructors`, `mapDefault`, `toEnumMemberName`, `writtenTypeChoiceCall` are published at `@prisma/orm-family-sql/family/psl-build`; `ExecuteRequestLowerer`, `Lowerer`, `SqlControlAdapter`, `resolveIntrospectedColumnType` are published at `@prisma/orm-family-sql/family/control-adapter`; `idGeneratorFunctionBindings`, `sqlIntegerArgumentGeneratorFunctions`, `sqlTargetTypeConstructors` are published at `@prisma/orm-family-sql/family/pack`; `Migration` is published at `@prisma/orm-family-sql/family/migration`; `timestampNowRuntimeGenerator` is published at `@prisma/orm-family-sql/family/runtime`; `ResolvedStorageTable`, `resolveStorageTable` are published at `@prisma/orm-family-sql/contract/resolve-storage-table`; `SqlContractSerializerBase`, `SqlEntityHydrationFactory`, `SqlSchemaVerifierBase` are published at `@prisma/orm-family-sql/family/ir`. Prisma 8.0 stopped publishing some names this list once sent to other paths: see \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./schema-ir",
@@ -9001,24 +9001,6 @@
   },
   {
     "path": "./builder/runtime",
-    "export": "RawLaneOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4aec15c09278bf37",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./builder/runtime",
-    "export": "SqlOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "07ba70e9e49b8296",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./builder/runtime",
     "export": "createFieldProxy",
     "test": "value",
     "kind": "break",
@@ -10765,39 +10747,12 @@
   },
   {
     "path": "./orm-client",
-    "export": "CollectionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "50072674adc6d512",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./orm-client",
     "export": "ComparisonMethods",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3585eb34e1e6bc72",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./orm-client",
-    "export": "GroupedCollection",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e993459515c55734",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./orm-client",
-    "export": "GroupedCollection",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e993459515c55734",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -10825,15 +10780,6 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "aeafb13d041941df",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./orm-client",
-    "export": "OrmOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "44fb7efe92e5a937",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -10906,15 +10852,6 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./relational-core",
-    "export": "ExecutionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fa4f07d612dfa0ce",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./relational-core",
@@ -12033,15 +11970,6 @@
     "reason": "@prisma/orm-family-sql/relational-core/index-reference no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
-    "path": "./relational-core/query-lane-context",
-    "export": "ExecutionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fa4f07d612dfa0ce",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
     "path": "./relational-core/types",
     "export": "BuildOptions",
     "test": "type",
@@ -12214,30 +12142,12 @@
   },
   {
     "path": "./runtime",
-    "export": "ExecutionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fa4f07d612dfa0ce",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./runtime",
     "export": "RuntimeFamilyAdapter",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
-  },
-  {
-    "path": "./runtime",
-    "export": "RuntimeOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "560639cb30e19e6b",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12319,15 +12229,6 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "564eda7e976ae9ef",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
-  },
-  {
-    "path": "./runtime",
-    "export": "createExecutionContext",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "40e56dc5e5cbfca7",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
     "path": "./runtime",
@@ -12510,33 +12411,6 @@
     "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
-    "path": "./runtime",
-    "export": "SqlRuntimeBase",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4245083073a3536d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqlRuntimeBase",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4245083073a3536d",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqlRuntimeBase",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4245083073a3536d",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
-  },
-  {
     "path": "./family/control",
     "export": "SqlControlAdapterDescriptor",
     "test": "type",
@@ -12597,7 +12471,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a908b1e4c16bee1d",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. `SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by its `_prisma` contract space, and `db sign` no longer creates a table."
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. `SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by its `_prisma` contract space, and `db sign` no longer creates a table. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
     "path": "./family/control",
@@ -12633,7 +12507,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "dfcbb2062f9274bd",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
     "path": "./family/control",
@@ -12706,6 +12580,42 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f14e59ae93f691d2",
     "reason": "The `kind` `'earlier-release'` of `ContractSignatureReadResult`, for a database whose Prisma contract space is at its earlier contract, the release candidates', is renamed `'earlier-contract'` after that state."
+  },
+  {
+    "path": "./runtime",
+    "export": "StatementActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+  },
+  {
+    "path": "./runtime",
+    "export": "StatementEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+  },
+  {
+    "path": "./relational-core",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-family-sql/runtime, which exports the same declaration."
+  },
+  {
+    "path": "./relational-core/query-lane-context",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/query-lane-context no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-family-sql/runtime, which exports the same declaration."
   },
   {
     "path": "./contract",
@@ -13363,5 +13273,122 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7528cfc08b39e238",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "RawLaneOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "68a4442d19258861",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "SqlOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "88dc34d1e05807d7",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CollectionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f6db9e89b9a393a5",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "24cdf85af199c2d4",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "24cdf85af199c2d4",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "61a238856757ce2e",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "19d82a7275461f7d",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./runtime",
+    "export": "RuntimeOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7ecab4e8b41db3a6",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlRuntimeBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "37a401b048190704",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlRuntimeBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "37a401b048190704",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlRuntimeBase",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "37a401b048190704",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./runtime",
+    "export": "createExecutionContext",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f6f014e0906f9bb1",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
+  },
+  {
+    "path": "./family/verify",
+    "export": "parseContractSignatureRow",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "052ad1ed7e0a7e67",
+    "reason": "It returns `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`, and it no longer reads the columns `contract_json`, `canonical_version`, `app_tag` and `meta`: no target has them. The database's policies are read with the control adapter's `readDatabaseConfig`."
   }
 ]

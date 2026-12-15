@@ -58,7 +58,7 @@ A condition built by `fns`, such as `fns.eq` or `fns.and`, is an expression of t
 
 ### Row locking
 
-`forUpdate()`, `forNoKeyUpdate()`, `forShare()` and `forKeyShare()` render the matching locking clause after `LIMIT`/`OFFSET`. Each exists only when the adapter reports its capability, and so does each option. The lock lasts until the enclosing transaction ends, so use it inside a transaction.
+`forUpdate()`, `forNoKeyUpdate()`, `forShare()` and `forKeyShare()` render the matching locking clause after `LIMIT`/`OFFSET`. Each exists only when the contract requires its capability, and so does each option. The lock lasts until the enclosing transaction ends, so use it inside a transaction.
 
 ```typescript
 // FOR NO KEY UPDATE: does not block foreign-key checks on the row

@@ -13,9 +13,10 @@ import {
   writeContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
+import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import {
   EMPTY_CONTRACT_REF,
   isReservedContractRef,

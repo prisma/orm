@@ -247,11 +247,7 @@ export interface PlanMeta {
 export interface ContractSignatureRecord {
   readonly storageHash: string;
   readonly profileHash: string;
-  readonly contractJson: unknown | null;
-  readonly canonicalVersion: number | null;
   readonly updatedAt: Date;
-  readonly appTag: string | null;
-  readonly meta: Record<string, unknown>;
   readonly invariants: readonly string[];
 }
 

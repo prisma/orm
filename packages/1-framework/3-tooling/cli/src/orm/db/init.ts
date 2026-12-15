@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { MigrationPlannerConflict } from '@internal/framework-components/control';
-import { advanceRef } from '@internal/migration-tools/refs';
+import { advanceRef } from '@internal/migration-tools/ref-files';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';

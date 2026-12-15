@@ -137,16 +137,12 @@ describe('initSignature', () => {
       profileHash: 'def',
     });
 
-    const signature = await controlAdapter.readSignature(driver, APP);
-    expect(signature).not.toBeNull();
-    expect(signature?.storageHash).toBe('abc');
-    expect(signature?.profileHash).toBe('def');
-    expect(signature?.updatedAt).toBeInstanceOf(Date);
-    expect(signature?.meta).toEqual({});
-    expect(signature?.contractJson).toBeNull();
-    expect(signature?.canonicalVersion).toBeNull();
-    expect(signature?.appTag).toBeNull();
-    expect(signature?.invariants).toEqual([]);
+    expect(await controlAdapter.readSignature(driver, APP)).toEqual({
+      storageHash: 'abc',
+      profileHash: 'def',
+      updatedAt: expect.any(Date),
+      invariants: [],
+    });
   });
 
   it('writes invariants to the signature document', async () => {

@@ -310,11 +310,7 @@ describe('the MySQL migration runner, when something throws', () => {
           ? {
               storageHash: HASH,
               profileHash: HASH,
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             }
           : null;
@@ -374,11 +370,7 @@ describe('the MySQL migration runner, when something throws', () => {
           ? {
               storageHash: HASH,
               profileHash: HASH,
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             }
           : null;
