@@ -1,4 +1,5 @@
 import type { Index as StorageIndex, StorageTable } from '@internal/sql-contract/types';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { type } from 'arktype';
@@ -214,7 +215,7 @@ function assertFullTextIndex(
     );
   }
   const fields = definition.weightGroups.flat();
-  const columns = index.columns ?? [];
+  const columns = (index.columns ?? []).map(indexColumnName);
   if (columns.length !== fields.length || columns.some((column, i) => column !== fields[i])) {
     throw invalidFullTextIndex(
       index,
