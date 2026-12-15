@@ -307,7 +307,7 @@ unchanged, and a re-emit picks up any contract shape. No user action required.
 Incidental substrate diff only.
 -->
 
-Prisma 8.0 no longer publishes `EnumValues`. Where code annotated a value union with `EnumValues<Db['enums'][X]>`, use the `.Value` phantom, `Db['enums'][X]['Value']`; from the contract's types, `NamespacedEnums<Contract>[ns][Enum]['values'][number]` gives the same union.
+Prisma 8.0 no longer publishes `EnumValues`. Where code annotated a value union with `EnumValues<Db['enums'][X]>`, where `Db` is your client's type, use the `.Value` phantom, `Db['enums'][X]['Value']`. It needs no new import. Code that already depends on `@prisma/orm-framework` can also write `NamespacedEnums<Contract>[ns][Enum]['values'][number]`, which gives the same union; no facade forwards `NamespacedEnums`.
 
 <!--
 Dependabot runtime-deps group bump (PR #962): runtime dependency version
