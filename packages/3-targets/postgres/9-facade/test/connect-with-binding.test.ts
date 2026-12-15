@@ -85,3 +85,47 @@ describe('the pool connectWithBinding creates for a url binding', () => {
     expect(await poolConfigFor({ max: 0 })).toMatchObject({ max: 0 });
   });
 });
+
+describe('the pool connectWithBinding creates for a url binding with a password', () => {
+  async function poolConfigFor(url: string, password: string | (() => Promise<string>)) {
+    created.configs.length = 0;
+    await connectWithBinding({ connect: vi.fn() }, { kind: 'url', url, password }, {});
+    return created.configs[0];
+  }
+
+  it('hands pg the connection settings of the url and the password, not the connection string', async () => {
+    const password = async () => 'token';
+
+    expect(await poolConfigFor('postgres://app@db.example.com:5433/app', password)).toEqual({
+      user: 'app',
+      password,
+      host: 'db.example.com',
+      port: '5433',
+      database: 'app',
+      connectionTimeoutMillis: 20_000,
+      idleTimeoutMillis: 30_000,
+      Client: expect.any(Function),
+    });
+  });
+
+  it('hands pg the settings pg reads from the url, and no other query parameter', async () => {
+    expect(
+      await poolConfigFor(
+        'postgres://app@db.example.com/app?application_name=reporting&sslmode=no-verify&options=-c%20search_path%3Dapp&max=7&binary=true',
+        'secret',
+      ),
+    ).toEqual({
+      user: 'app',
+      password: 'secret',
+      host: 'db.example.com',
+      port: '',
+      database: 'app',
+      application_name: 'reporting',
+      options: '-c search_path=app',
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 20_000,
+      idleTimeoutMillis: 30_000,
+      Client: expect.any(Function),
+    });
+  });
+});

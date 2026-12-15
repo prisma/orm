@@ -68,7 +68,7 @@ test('postgres() and postgresServerless() differ only in the binding and pool op
     keyof PostgresServerlessOptions<TestContract>,
     keyof PostgresOptions<TestContract>
   >;
-  expectTypeOf<ClientOnly>().toEqualTypeOf<'binding' | 'url' | 'pg' | 'poolOptions'>();
+  expectTypeOf<ClientOnly>().toEqualTypeOf<'binding' | 'url' | 'password' | 'pg' | 'poolOptions'>();
   expectTypeOf<ServerlessOnly>().toBeNever();
 });
 

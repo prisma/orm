@@ -19,6 +19,7 @@ import {
   connectWithBinding,
   type PostgresBinding,
   type PostgresBindingInput,
+  type PostgresPassword,
   postgresBindingRules,
   resolveOptionalPostgresBinding,
   resolvePostgresBinding,
@@ -55,11 +56,19 @@ export interface PostgresOptionsBase extends PostgresExecutionOptions {
   readonly poolOptions?: PostgresPoolOptions;
 }
 
-export interface PostgresBindingOptions {
-  readonly binding?: PostgresBinding;
-  readonly url?: string;
-  readonly pg?: Pool | Client;
-}
+export type PostgresBindingOptions =
+  | {
+      readonly url: string;
+      readonly password?: PostgresPassword;
+      readonly binding?: never;
+      readonly pg?: never;
+    }
+  | {
+      readonly binding?: PostgresBinding;
+      readonly url?: string;
+      readonly pg?: Pool | Client;
+      readonly password?: never;
+    };
 
 export type PostgresOptions<
   TContract extends Contract<SqlStorage>,
