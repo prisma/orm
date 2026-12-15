@@ -118,7 +118,7 @@ pnpm prisma db migrate
 pnpm prisma db verify
 ```
 
-Every command here reaches the database through `db.connection` in `prisma.config.ts`, which is what lets `db init`, `db update` and `db migrate` keep the `db` ref current.
+Every command here reaches the database through `db.connection` in `prisma.config.ts`, which is what lets `db init`, `db update` and `db migrate` keep the `db` ref current. On PostgreSQL, `db.connection` is a url, or `{ url, password }` with a url that has no password, where `password` is a string or a function that returns one or a promise of one, such as a short-lived IAM token.
 
 The `db` ref is a named pointer at `migrations/app/refs/db.json` — just `{ hash, invariants }`. It records which contract hash the project's dev database has been brought up to — the offline planner's stand-in for "where is my local DB?" without opening a connection at plan time. The contract it names resolves through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` by that hash, the same store every migration graph node resolves through.
 
