@@ -102,11 +102,7 @@ function fixtureSignature(): ContractSignatureRecord {
   return {
     storageHash: FIXTURE_STORAGE_HASH,
     profileHash: FIXTURE_PROFILE_HASH,
-    contractJson: null,
-    canonicalVersion: 1,
     updatedAt: new Date(FIXTURE_TIMESTAMP),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }

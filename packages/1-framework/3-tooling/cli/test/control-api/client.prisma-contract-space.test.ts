@@ -54,11 +54,7 @@ function signatureAt(
   return {
     storageHash,
     profileHash: 'profile',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date('2026-11-27T00:00:00.000Z'),
-    appTag: null,
-    meta: {},
     invariants,
   };
 }

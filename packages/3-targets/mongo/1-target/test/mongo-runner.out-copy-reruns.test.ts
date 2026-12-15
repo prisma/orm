@@ -162,11 +162,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
         readSignature: async () => ({
           storageHash: 'origin',
           profileHash: 'origin',
-          contractJson: null,
-          canonicalVersion: null,
           updatedAt: new Date(0),
-          appTag: null,
-          meta: {},
           invariants: [],
         }),
         updateSignature: async () => false,

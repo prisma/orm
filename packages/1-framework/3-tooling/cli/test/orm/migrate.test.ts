@@ -28,7 +28,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { stdoutErrorMeta } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { reference } from '../utils/plan-origins';
@@ -44,6 +44,7 @@ const MISSING_COLUMN: SchemaDiffIssue = {
 
 const mocks = {
   connect: vi.fn(),
+  bringPrismaContractSpaceUpToDate: vi.fn(),
   readAllSignatures: vi.fn(),
   migrate: vi.fn(),
   renderContractDts: vi.fn(),
@@ -55,9 +56,9 @@ const SNAPSHOT_CONTRACT_DTS = '/* rendered */ export type Contract = { rendered:
 /** The command tree mounted over a control-client double instead of the real client. */
 const clientDouble = {
   connect: mocks.connect,
-  bringPrismaContractSpaceUpToDate: async () => undefined,
+  bringPrismaContractSpaceUpToDate: mocks.bringPrismaContractSpaceUpToDate,
   readAllSignatures: mocks.readAllSignatures,
-  readDatabaseConfig: async () => configOfAppSignature(mocks.readAllSignatures()),
+  readDatabaseConfig: async () => databaseConfig(),
   migrate: mocks.migrate,
   renderContractDts: mocks.renderContractDts,
   close: mocks.close,
@@ -204,6 +205,7 @@ function appliedSuccess(): Record<string, unknown> {
 
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
+  mocks.bringPrismaContractSpaceUpToDate.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.readAllSignatures.mockReset().mockResolvedValue(new Map());
   mocks.migrate.mockReset().mockResolvedValue(ok(appliedSuccess()));
@@ -960,6 +962,24 @@ describe('migrate', () => {
     });
 
     expect(mocks.connect).toHaveBeenCalledWith('postgres://other/db');
+  });
+
+  it('tells the client whether it updated the Prisma contract space first, so a failed apply says so', async () => {
+    const cwd = await buildProject();
+    mocks.bringPrismaContractSpaceUpToDate.mockResolvedValueOnce({
+      outcome: 'applied',
+      operationsExecuted: 1,
+    });
+    await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+    mocks.bringPrismaContractSpaceUpToDate.mockResolvedValueOnce({
+      outcome: 'atHead',
+      operationsExecuted: 0,
+    });
+    await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(mocks.migrate.mock.calls.map(([options]) => options.prismaContractSpaceApplied)).toEqual(
+      [true, false],
+    );
   });
 
   it('errors when the target has no migration runner', async () => {

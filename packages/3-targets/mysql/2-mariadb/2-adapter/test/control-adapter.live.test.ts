@@ -102,7 +102,7 @@ describe('the MariaDB control adapter against a MariaDB server', {
           signature: {
             storageHash: 'sha256:core',
             profileHash: 'sha256:profile',
-            meta: {},
+            updatedAt: expect.any(Date),
             invariants: ['inv'],
           },
           ledger: [{ space: 'app', migrationName: 'init', to: 'sha256:core', operationCount: 1 }],

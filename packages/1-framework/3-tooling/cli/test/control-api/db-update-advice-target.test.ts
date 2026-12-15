@@ -25,7 +25,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { contractOf } from './statements/statement-fixtures';
 
@@ -75,11 +75,7 @@ const destination = contractAt(DESTINATION_HASH, ['latitude', 'lng'], ['NEW']);
 const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
-  contractJson: null,
-  canonicalVersion: null,
   updatedAt: new Date(0),
-  appTag: null,
-  meta: {},
   invariants: [],
 };
 
@@ -88,7 +84,7 @@ function familyAt(signatureRecord: ContractSignatureRecord) {
     familyId: 'sql',
     signatureLocation: 'prisma.signatures',
     readAllSignatures: async () => new Map([['app', signatureRecord]]),
-    readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signatureRecord]])),
+    readDatabaseConfig: async () => databaseConfig(),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     toOperationPreview: () => ({ statements: [] }),
@@ -191,6 +187,7 @@ async function runToProduction(options: {
   readonly signature?: ContractSignatureRecord;
   readonly emittedContractHash?: string;
   readonly migrateOnly?: boolean;
+  readonly prismaContractSpaceApplied?: boolean;
 }) {
   const dir = createTestProjectDir('db-update-advice-target');
   tempDirs.push(dir);
@@ -244,6 +241,9 @@ async function runToProduction(options: {
       ...(options.migrateOnly === true ? { policies: { change: ['migrate' as const] } } : {}),
     },
     permitPolicyChange: true,
+    ...(options.prismaContractSpaceApplied === undefined
+      ? {}
+      : { prismaContractSpaceApplied: options.prismaContractSpaceApplied }),
   }).catch((error: unknown) => notOk(error as { readonly fix?: string }));
   return { result, asked };
 }
@@ -467,4 +467,25 @@ describe('db update --to <ref> refused on a database at the ref contract that la
       );
     },
   );
+});
+
+describe("db update's failed apply after it updated the Prisma contract space", () => {
+  it("says so after the runner's outcome, and only when this command brought them up to date", async () => {
+    const runs = await Promise.all(
+      [true, false].map((prismaContractSpaceApplied) =>
+        runToProduction({
+          mode: 'apply',
+          migrationToRef: false,
+          runner: RUNNER_FAILED,
+          prismaContractSpaceApplied,
+        }),
+      ),
+    );
+
+    expect(
+      runs.map(({ result }) =>
+        result.ok ? undefined : (result.failure as { readonly why?: string }).why,
+      ),
+    ).toEqual(['The Prisma contract space was updated.', undefined]);
+  });
 });

@@ -64,11 +64,7 @@ export function signatureRecord(
   return {
     storageHash: 'test',
     profileHash: 'test-profile',
-    contractJson: null,
-    canonicalVersion: 1,
     updatedAt: new Date('2026-01-01T00:00:00Z'),
-    appTag: null,
-    meta: {},
     invariants: [],
     ...overrides,
   };

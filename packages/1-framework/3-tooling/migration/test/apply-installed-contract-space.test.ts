@@ -56,11 +56,7 @@ function signature(
   return {
     storageHash,
     profileHash: 'profile',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants,
   };
 }

@@ -30,11 +30,7 @@ export function parseMongoSignatureDoc(doc: unknown): ContractSignatureRecord {
   return {
     storageHash: result.storageHash,
     profileHash: result.profileHash,
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: result.updatedAt instanceof Date ? result.updatedAt : new Date(),
-    appTag: null,
-    meta: {},
     invariants: result.invariants,
   };
 }

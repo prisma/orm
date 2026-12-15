@@ -936,11 +936,7 @@ describe('ControlClient progress emission', () => {
     const prismaRow = {
       storageHash: 'prisma-head',
       profileHash: 'profile',
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: new Date('2026-12-02T00:00:00.000Z'),
-      appTag: null,
-      meta: {},
       invariants: [],
     };
     const appRow = { ...prismaRow, storageHash: 'app-head' };
@@ -1033,11 +1029,7 @@ describe('ControlClient progress emission', () => {
       const expectedSignature = {
         storageHash: 'abc',
         profileHash: 'def',
-        contractJson: null,
-        canonicalVersion: 1,
         updatedAt: new Date(),
-        appTag: null,
-        meta: {},
         invariants: [],
       };
       mockFamilyInstance.readSignature = async () => expectedSignature;

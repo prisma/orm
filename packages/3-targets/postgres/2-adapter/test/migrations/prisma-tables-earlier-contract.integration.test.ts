@@ -15,8 +15,7 @@ import {
 
 const earlierRelease = expect.objectContaining({
   code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
-  message:
-    'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
+  message: 'The Prisma contract space in this database is behind the installed release of Prisma',
   why: expect.stringContaining('`prisma_contract`'),
   fix: expect.stringContaining('`{bin} db update`'),
   meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
