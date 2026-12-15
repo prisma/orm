@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { Runtime } from '@internal/sql-runtime';
 import { expectTypeOf, test } from 'vitest';
+import type { PostgresPassword } from '../src/exports/runtime';
 import postgres, { type PostgresClient, type PostgresOptions } from '../src/runtime/postgres';
 import postgresServerless, {
   type PostgresServerlessClient,
@@ -52,7 +53,10 @@ test('the connection types orm and the transaction context from the contract', a
 
 test('connect() rejects bindings other than { url }', () => {
   const serverless = {} as Serverless;
-  expectTypeOf(serverless.connect).parameter(0).toEqualTypeOf<{ readonly url: string }>();
+  expectTypeOf(serverless.connect).parameter(0).toEqualTypeOf<{
+    readonly url: string;
+    readonly password?: PostgresPassword;
+  }>();
   // @ts-expect-error binding is restricted to { url }; pg/binding shapes are not accepted
   void serverless.connect({ pg: {} as unknown });
   // @ts-expect-error binding is restricted to { url }; binding shape is not accepted
@@ -84,4 +88,13 @@ test('the cursor option has no disabled flag', () => {
     // @ts-expect-error cursors are off when the option is unset; there is no disabled flag
     cursor: { disabled: true },
   });
+});
+
+test('connect() takes a password with the url', async () => {
+  const serverless = {} as Serverless;
+  await serverless.connect({ url: 'postgres://app@db/app', password: async () => 'token' });
+  await serverless.connect({ url: 'postgres://app@db/app', password: () => 'token' });
+  await serverless.connect({ url: 'postgres://app@db/app', password: 'secret' });
+  // @ts-expect-error a password is a string or a function that returns one
+  await serverless.connect({ url: 'postgres://app@db/app', password: 42 });
 });

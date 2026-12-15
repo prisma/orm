@@ -556,3 +556,50 @@ describe('postgresServerless checks its stack against the contract', () => {
     ]);
   });
 });
+
+describe('postgresServerless().connect() refuses a password', () => {
+  const secret = 'hunter2-secret';
+  const host = 'db.example.com';
+
+  function visibleTextOf(error: unknown): string {
+    const { message, why, fix, meta } = error as {
+      message?: string;
+      why?: string;
+      fix?: string;
+      meta?: unknown;
+    };
+    return JSON.stringify({ message, why, fix, meta });
+  }
+
+  it('that is neither a string nor a function, naming only its type', async () => {
+    const serverless = postgresServerless({ contract });
+    const error = await serverless
+      .connect({ url: `postgres://app@${host}/app`, password: { token: secret } } as unknown as {
+        url: string;
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'RUNTIME.BINDING_INVALID',
+      message: 'The password option must be a string or a function',
+      meta: { extension: 'postgres', reason: 'invalid password input', receivedType: 'object' },
+    });
+    expect(visibleTextOf(error)).not.toContain(secret);
+    expect(visibleTextOf(error)).not.toContain(host);
+  });
+
+  it('next to a url that has one, without either password or the url in the error', async () => {
+    const serverless = postgresServerless({ contract });
+    const error = await serverless
+      .connect({ url: `postgres://app:url-secret@${host}/app`, password: secret })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'RUNTIME.BINDING_INVALID',
+      meta: { extension: 'postgres', reason: 'password in url and password option' },
+    });
+    for (const value of [secret, 'url-secret', host]) {
+      expect(visibleTextOf(error)).not.toContain(value);
+    }
+  });
+});

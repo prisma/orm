@@ -263,11 +263,43 @@ function urlHasPassword(url: string): boolean {
   );
 }
 
+function checkPasswordOption(
+  password: unknown,
+  wording: BindingWording,
+): asserts password is PostgresPassword | undefined {
+  if (password !== undefined && !isPassword(password)) {
+    throw invalidInput(
+      wording,
+      {
+        name: 'password option',
+        value: password,
+        expected: passwordExpectation,
+        reason: 'invalid password input',
+      },
+      'The password option must be a string or a function',
+      passwordFix,
+    );
+  }
+}
+
+type UrlBinding = Extract<PostgresBinding, { readonly kind: 'url' }>;
+
+export function resolvePostgresUrlInput(
+  input: { readonly url: string; readonly password?: PostgresPassword },
+  extension = 'postgres',
+): UrlBinding {
+  const wording = wordingOf({ extension, kinds: { url: true } });
+  const url = validatePostgresUrl(input.url, extension);
+  const password: unknown = input.password;
+  checkPasswordOption(password, wording);
+  return urlBinding(url, password, wording);
+}
+
 function urlBinding(
   url: string,
   password: PostgresPassword | undefined,
   wording: BindingWording,
-): PostgresBinding {
+): UrlBinding {
   if (password === undefined) return { kind: 'url', url };
   if (urlHasPassword(url)) {
     throw postgresError(
@@ -350,20 +382,7 @@ function checkInputTypes(
       `Pass a ${wording.pgObjects} as pg, or pass a connection string as url.`,
     );
   }
-  const password: unknown = options.password;
-  if (password !== undefined && !isPassword(password)) {
-    throw invalidInput(
-      wording,
-      {
-        name: 'password option',
-        value: password,
-        expected: passwordExpectation,
-        reason: 'invalid password input',
-      },
-      'The password option must be a string or a function',
-      passwordFix,
-    );
-  }
+  checkPasswordOption(options.password, wording);
   if (binding !== undefined) {
     const kind: unknown = 'kind' in binding ? binding.kind : undefined;
     if (!isBindingKind(kind) || rules.kinds[kind] !== true) throw unknownKindError(wording, kind);

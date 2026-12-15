@@ -13,12 +13,13 @@ import {
   toRuntimeOptions,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { postgresError } from '../errors';
 import { validatePostgresContract } from '../static/contract-from-json';
 import { buildPostgresStaticContext } from '../static/postgres-static';
-import { validatePostgresUrl } from './binding';
+import { type PostgresPassword, resolvePostgresUrlInput } from './binding';
 import {
   buildPostgresRuntimeBoundMembers,
   type PostgresLifecycleMembers,
@@ -51,6 +52,7 @@ export interface PostgresServerlessClient<
 > extends PostgresStaticMembers<TContract> {
   connect(binding: {
     readonly url: string;
+    readonly password?: PostgresPassword;
   }): Promise<PostgresServerlessConnection<TContract, TCollections>>;
 }
 
@@ -200,7 +202,7 @@ export default function postgresServerless<
     contract,
 
     async connect(binding) {
-      const url = validatePostgresUrl(binding.url);
+      const { url, password } = resolvePostgresUrlInput(binding);
 
       const driverDescriptor = stack.driver;
 
@@ -211,7 +213,11 @@ export default function postgresServerless<
 
       const pgClient = suppressIdleConnectionErrors(
         createPgClient(
-          { connectionString: url, connectionTimeoutMillis: DEFAULT_CONNECT_TIMEOUT_MILLIS },
+          {
+            connectionString: url,
+            ...ifDefined('password', password),
+            connectionTimeoutMillis: DEFAULT_CONNECT_TIMEOUT_MILLIS,
+          },
           stack.target.sessionSettings ?? {},
         ),
       );
