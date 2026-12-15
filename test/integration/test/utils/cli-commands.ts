@@ -26,4 +26,4 @@ export { printPsl } from '@internal/psl-printer';
 // the commands above: one copy, so the hash the test computes is the hash the
 // command computed.
 export { computeIndexContentHash, normalizeSqlBody } from '@internal/sql-schema-ir/naming';
-export { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
+export { computeContentHash } from '@internal/target-postgres/test';

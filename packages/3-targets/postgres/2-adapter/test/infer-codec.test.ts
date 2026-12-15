@@ -1,4 +1,4 @@
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { postgresRawCodecInferer } from '../src/core/adapter';
 

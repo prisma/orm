@@ -1,8 +1,5 @@
 export {
-  assemblePostgresCodecRegistry,
   assemblePostgresCodecRegistryWithBuiltins,
-  createPostgresBuiltinCodecLookup,
-  createPostgresCodecRegistryWithBuiltins,
   type PostgresCodecRegistry,
 } from '../core/codec-registry';
 export type {
@@ -37,56 +34,15 @@ export type {
   PgVarcharDescriptor,
   PgXmlDescriptor,
 } from '../core/codecs';
-export {
-  isPgEnumParams,
-  pgBitColumn,
-  pgBoolColumn,
-  pgCharColumn,
-  pgEnumDescriptor,
-  pgFloat4Column,
-  pgFloat8Column,
-  pgFloatColumn,
-  pgInetColumn,
-  pgInt2Column,
-  pgInt4Column,
-  pgInt8Column,
-  pgInt8NumberColumn,
-  pgIntColumn,
-  pgIntervalColumn,
-  pgJsonbColumn,
-  pgJsonColumn,
-  pgMoneyColumn,
-  pgNumericBigNumberColumn,
-  pgNumericBigNumberDescriptor,
-  pgNumericColumn,
-  pgOidColumn,
-  pgTextColumn,
-  pgTimetzColumn,
-  pgUnboundedIntColumn,
-  pgUuidColumn,
-  pgVarbitColumn,
-  pgVarcharColumn,
-  pgXmlColumn,
-} from '../core/codecs';
+export { pgEnumDescriptor } from '../core/codecs';
 export type { PgInterval } from '../core/data-type-values';
 export {
   PgTimestampDateCodec,
   PgTimestampDateDescriptor,
   PgTimestamptzDateCodec,
   PgTimestamptzDateDescriptor,
-  pgTimestampDateColumn,
-  pgTimestampDateDescriptor,
-  pgTimestamptzDateColumn,
-  pgTimestamptzDateDescriptor,
 } from '../core/date-codecs';
 export {
   PgIntervalStringCodec,
   PgIntervalStringDescriptor,
-  pgIntervalStringColumn,
-  pgIntervalStringDescriptor,
 } from '../core/interval-string-codec';
-export { parsePostgresListText } from '../core/list-decoder';
-export {
-  postgresCodecDescriptorRegistry,
-  postgresCodecRegistry,
-} from '../core/registry';

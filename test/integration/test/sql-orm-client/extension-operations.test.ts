@@ -1,4 +1,4 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import { sql } from '@internal/sql-builder/runtime';
 import { toTsquery, tsquery, websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expect, it } from 'vitest';

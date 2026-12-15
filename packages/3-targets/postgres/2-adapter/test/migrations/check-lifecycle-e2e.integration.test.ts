@@ -10,7 +10,7 @@ import { CheckConstraint, SqlStorage, type StorageTable } from '@internal/sql-co
 import { check, type SqlExpression, sql } from '@internal/sql-contract-ts/contract-builder';
 import { defineContract } from '@internal/sql-contract-ts/test';
 import { composeCheckWirePrefix, computeCheckContentHash } from '@internal/sql-schema-ir/naming';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import {
   PostgresDatabaseSchemaNode,

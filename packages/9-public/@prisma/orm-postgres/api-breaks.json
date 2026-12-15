@@ -9,15 +9,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./adapter/adapter",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/adapter/adapter`, which publishes the same module."
-  },
-  {
     "path": "./adapter/control",
     "export": "*",
     "test": "path",
@@ -621,24 +612,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./target/codec-descriptor",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/codec-descriptor`, which publishes the same module."
-  },
-  {
-    "path": "./target/codecs",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/codecs`, which publishes the same module."
-  },
-  {
     "path": "./target/contract-free",
     "export": "*",
     "test": "path",
@@ -664,15 +637,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./target/data-types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/data-types`, which publishes the same module."
   },
   {
     "path": "./target/ddl",
@@ -709,15 +673,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./target/full-text-index-authoring",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/full-text-index-authoring`, which publishes the same module."
   },
   {
     "path": "./target/issue-planner",
@@ -837,15 +792,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./target/rls-canonicalize",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/rls-canonicalize`, which publishes the same module."
-  },
-  {
     "path": "./target/schema-ir-annotations",
     "export": "*",
     "test": "path",
@@ -853,33 +799,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./target/server-version",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/server-version`, which publishes the same module."
-  },
-  {
-    "path": "./target/sql-utils",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/sql-utils`, which publishes the same module."
-  },
-  {
-    "path": "./target/types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/types`, which publishes the same module."
   },
   {
     "path": "./utils",
@@ -2887,6 +2806,105 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_CHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_FLOAT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_TEXT_ARRAY_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_VARCHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_FLOAT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_INT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_TEXT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresFullTextMethods",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/runtime`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "decodePostgresListText",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "postgresNowGenerators",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "validatePostgresIsolationLevel",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./config",

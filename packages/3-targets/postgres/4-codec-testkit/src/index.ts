@@ -54,14 +54,12 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { AnyPostgresCodecDescriptor } from '@internal/target-postgres/codec-descriptor';
-import {
-  parsePostgresListText,
-  postgresCodecDescriptorRegistry,
-} from '@internal/target-postgres/codecs';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
 import {
   createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+  postgresCodecDescriptorRegistry,
+} from '@internal/target-postgres/test';
 import { ifDefined } from '@internal/utils/defined';
 import { structuredError } from '@internal/utils/structured-error';
 

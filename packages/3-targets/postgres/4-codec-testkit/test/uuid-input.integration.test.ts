@@ -1,7 +1,7 @@
 import postgresControlDriverDescriptor from '@internal/driver-postgres/control';
 import { readContractValue } from '@internal/framework-components/codec';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
 import { pgText, pgUuid } from '@internal/target-postgres/data-types';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

@@ -3,8 +3,8 @@ import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
 } from '@internal/framework-components/control';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 import {

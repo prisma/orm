@@ -3,7 +3,7 @@ import { issueOutcome } from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { normalizeSqlBody, parseNaming } from '@internal/sql-schema-ir/naming';
 import { buildPostgresPlanDiff } from '@internal/target-postgres/diff-database-schema';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
+import { computeContentHash } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,

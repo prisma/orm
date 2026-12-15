@@ -627,6 +627,8 @@ The wire-name mechanics are family-shared from 0.17 (they now serve secondary in
 
 Behavior is byte-identical — same `<prefix>_<8hex>` format and parse pattern, same treat-as-all-prefix contract for names that do not parse, same minimal trim-and-collapse normalizer (still a stability commitment: any change would re-suffix every wire name). `@prisma/orm-target-postgres/target/rls-canonicalize` keeps the RLS-specific exports (`computeContentHash`, `ContentHashParts`, `POLICY_OPERATION_PREDICATES`, `RlsPolicyOperation`); there are no re-export shims for the moved names. The naming module additionally exposes `computeIndexContentHash`, `WIRE_NAME_PREFIX_MAX_LENGTH` (54), and `assertWireNamePrefixLength` — the index-side siblings of the RLS hash assembly.
 
+Prisma 8.0 no longer publishes `computeContentHash` or `ContentHashParts`: only the PostgreSQL target uses them, to name the policies it plans. If your extension computes a policy's wire name itself, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ## `sql-index-entities-are-name-identified`
 
 Indexes are name-identified end to end. Two SPI layers change shape; take them in order.
@@ -664,6 +666,8 @@ Re-emit your pack's contract space with the upgraded toolchain (`build:contract-
 The two flat fields could disagree; the union cannot be written wrong, which is why the migration authoring surface carries it.
 
 The stored `contract.json` shape does not change — it stays flat and now has its own type: `SerializedRlsPolicy`, hydrated by `policyInputFromSerialized` (0.16's `rlsPolicyInputFromFlat`, renamed for the boundary it serves). Both are exported from `@prisma/orm-target-postgres/target/types`.
+
+Prisma 8.0 no longer publishes `SerializedRlsPolicy` or `policyInputFromSerialized`: only the PostgreSQL target reads stored policies. Pack code builds `PostgresRlsPolicy` with the `naming` union, as above.
 
 Pack code that constructs `PostgresRlsPolicy` directly already passes `naming` and needs no edit. Pack code that builds the migration literal, or that names `PostgresRlsPolicyMigrationInput` in a signature, switches to `RenderedRlsPolicyLiteral`. Regenerate any migration your pack ships that calls `createRlsPolicy`.
 

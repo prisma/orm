@@ -870,6 +870,8 @@ postgresExplicitTypes.PlainJson.output.codecId; // was postgresExplicitTypes.Jso
 
 `postgresScalarTypes.Json` is the convenience type, a type choice whose `storage` option picks `PlainJson` or `Jsonb`. Code that reads `.output` from it, or treats it as a type constructor, reads `postgresScalarTypes.PlainJson` instead.
 
+Prisma 8.0 no longer publishes `postgresExplicitTypes` or `postgresScalarTypes`. Read the codec id from `@prisma/orm-target-postgres/target/codec-ids`: `PG_JSON_CODEC_ID` is `'pg/json@1'`.
+
 ### `psl-renamed-sql-string`
 
 `sql.String(n)` shared a name with the `String` convenience type and meant something else: a `varchar(n)` column. It is renamed `sql.Varchar(n)`. In each matched schema, replace `sql.String(` with `sql.Varchar(`, in fields and in `types {}` aliases:

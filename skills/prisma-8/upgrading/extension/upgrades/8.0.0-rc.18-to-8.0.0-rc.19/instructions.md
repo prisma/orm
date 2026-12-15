@@ -1427,6 +1427,8 @@ const adapter = new PostgresControlAdapter(
 );
 ```
 
+Prisma 8.0 no longer publishes `PostgresControlAdapter`, `assemblePostgresCodecRegistry`, `createPostgresCodecRegistryWithBuiltins`, `createPostgresBuiltinCodecLookup` or `createPostgresBuiltinDataTypeLookup`: only the PostgreSQL target's own packages and tests use them. Build a control adapter from a stack instead: `createControlStack` from `@prisma/orm-framework/components/control` assembles the stack's codecs and data types, and the default export of `@prisma/orm-target-postgres/adapter/control` creates the adapter from it with `create(stack)`. If your extension needs one of these names, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ```ts
 // Before
 import { SqliteControlAdapter } from '@prisma/orm-sqlite/adapter/control';
