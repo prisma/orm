@@ -9,8 +9,8 @@ The runtime and the migration runner must know which data contract a database cu
 ## Decision
 
 Store the current contract identity in a small, reserved table, `prisma.signatures` on PostgreSQL, in each database:
-- The contract signature records the core hash of the data contract and the profile hash pinned by the contract (declared capability profile)
-- The runtime implements three verification modes: startup, onFirstUse, and always
+- The contract signature records the contract's storage hash, in the column `core_hash`, and the profile hash of the capabilities the contract requires, in `profile_hash`
+- The SQL runtime checks the signature once per runtime, before its first use of the database, and warns on a difference (see Verification). The MongoDB runtime does not check it
 - Cross-environment drift is reported with structured errors and remediation guidance, never auto-patched
 
 ## Contract signature schema
@@ -55,8 +55,8 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 
 ### Notes
 - `signatures` has one row per loaded contract space, primary-keyed by `space`. The application has one row (`space = 'app'`); each loaded extension has one row; the Prisma contract space has one row (`space = '_prisma'`), which records the form these tables themselves are in.
-- core_hash is the canonical hash of contract.json after canonicalization
-- profile_hash mirrors the contract-pinned capability profile and is used to enforce equality at verification time
+- core_hash holds the contract's storage hash
+- profile_hash records the contract's required capabilities the database was signed for; `prisma db verify` reports a mismatch and the runtime warns
 - invariants is the set-semantic, monotonic record of `invariantId`s that have been applied to this database at least once in its history. Populated by server-side union on every successful `migrate`; never shrinks. The reading is "applied-at-least-once," not "currently true of the data" — the data transform's `check` is the authority for the latter. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the full semantics.
 - signed_at is when the row was last written
 - A contract is never stored in these tables. On PostgreSQL each migration's destination contract is kept in a table of its own, `prisma.contract`, once per storage hash: the contract store. Contracts are stored only where the target keeps a contract store, which only PostgreSQL does; the project turns storing off with `db.storeContracts: false` in `prisma.config.ts` ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)). The table is created whatever the setting.
@@ -73,63 +73,50 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - On every target the tables, or MongoDB's collections, are created and changed only by the migrations of the target's Prisma contract space.
 
 ## Ownership and lifecycle
-- The migration runner is the only component that updates the contract signature
+- The migration runner and `prisma db sign` are the only components that update the contract signature
 - It writes `core_hash`, `profile_hash`, and the `invariants` union at the end of a successful edge apply, in the same transaction when transactional DDL is available
 - It also writes an entry to the migration ledger for audit. Where the project stores contracts and the family has a contract store, it first stores the migration's destination contract, so a failed store leaves no ledger row ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md))
-- For profile-only updates (no DDL), the runner updates `profile_hash` after a successful verification that the database satisfies the contract-declared capabilities (core_hash remains unchanged)
+- When only the contract's required capabilities change, `prisma db sign` writes `profile_hash` after verification confirms the database provides the contract's `db.` capabilities (core_hash remains unchanged)
 - The `invariants` field is merged server-side, atomically. Postgres uses a self-referential expression `invariants = array(select distinct unnest(invariants || $N::text[]) order by 1)`; Mongo uses an aggregation pipeline (`$setUnion + $sortArray`); SQLite merges the set inside `BEGIN EXCLUSIVE` together with signature read/write paths. The server-side path means a single statement (or document operation, or exclusive transaction) reads the existing set, unions in the incoming ids, dedupes, and writes — eliminating the read-then-write race that two concurrent runners would otherwise expose if they each unioned client-side and wrote back. `invariants: []` is a no-op merge (preserves existing set), not a clobber. See [ADR 208 §"Server-side merge for invariants"](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the rationale.
 - The runtime reads but never mutates the signature
-- Reads are cheap, cached per process, and invalidated by configurable TTLs or explicit cache busting
-- If the signature is missing, the runtime reports contract/signature-missing and refuses to execute in strict mode
+- The SQL runtime reads the contract signature once and keeps the result for the life of the runtime
+- If the signature is missing, the runtime warns with `CONTRACT.SIGNATURE_MISSING` and goes on ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md))
 
 ## Namespacing and multi-tenant
 - Default behavior is per schema for Postgres
 - Each database has one `prisma.signatures` and one `prisma.config`
 - The runtime verifies against the schema implied by the Plan's meta.refs or a configured default schema
 - Alternative centralized mode is supported for platforms that mandate a single control schema
-- Adapters surface a signatureLocator to find the correct row keyed by schema_name or tenant_id
+- Not built: a `signatureLocator` that adapters would surface to find the row by schema or tenant
 - Policy is defined by deployment, not by Plans
 - Plans must not embed tenant identifiers beyond normal table qualification
 
-## Verification modes
+## Verification
 
-### startup
-- Verify once when the runtime starts
-- Read the contract signature, compare contract coreHash/profileHash to signature values, cache the result
-- On mismatch, throw contract/hash-mismatch or contract/target-mismatch and refuse to start in strict mode
-- Intended for stable production processes and long-lived workers
+The SQL runtime has one verification mode, `onFirstUse`, set by `verifyContractSignature: 'onFirstUse' | false` (the default is `'onFirstUse'`). The MongoDB runtime does not check the signature.
 
-### onFirstUse
-- Verify lazily the first time a table from a schema is referenced
-- Uses Plan meta.refs.tables if present, else a configured default schema
-- Caches per schema in memory for the process lifetime
-- Good balance for modern serverless or frequently recycled workers
-
-### always
-- Verify for every Plan
-- Highest safety, highest cost
-- Recommended for CI, preflight, and debug sessions
+- Once per runtime, before its first use of the database, the SQL runtime reads the contract signature and compares the signature's hashes with the contract's storage hash and profile hash. It keeps the result for the life of the runtime
+- On a mismatch of the storage hash, or of the profile hash when the contract has one, it warns with `CONTRACT.SIGNATURE_MISMATCH` and goes on
+- A read that cannot reach the database fails the call with the driver's connection error, and the next use reads again. A read that fails in any other way is a warning, `CONTRACT.SIGNATURE_READ_FAILED`, or `CONTRACT.SIGNATURE_ROW_CORRUPT` when the row cannot be decoded
+- `false` turns the check off
+- Modes that check at startup or for every plan are not built; a check that must fail is `prisma db verify`
 
 ## Drift handling
 
 ### Error taxonomy
-- contract/signature-missing when the contract signature table or row is absent
-- contract/hash-mismatch when DB core_hash and Plan coreHash differ
-- contract/target-mismatch when DB profile_hash and contract profileHash differ (run a profile-only verify if the contract intentionally changed capability profile)
+- `CONTRACT.SIGNATURE_MISSING` when the contract signature table or row is absent
+- `CONTRACT.SIGNATURE_MISMATCH` when DB core_hash and the contract's storage hash differ, or the contract has a profileHash and DB profile_hash differs from it (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
-- In strict mode these are blocking errors
-- In permissive mode contract signature-missing may be downgraded to a warning in dev if configured, but hash-mismatch remains an error
-- Errors include a remediation hint:
-  - run migration planner to build an edge from contract signature to app contract
-  - or re-emit types and Plans against the DB's current contract if the app is outdated
+- A missing or mismatched contract signature makes the runtime warn ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)). `prisma db verify` fails on either
+- `prisma db verify`'s failures say what to run: `prisma db sign`, or a migration when the database differs from the contract
 
 ### Minor drift tolerances
 - Only comment and description changes are considered minor and may be ignored if the profile declares them non-material
 - Column default differences, index method changes, and nullability are material and must be reconciled by a migration
 
 ### Cross-environment examples
-- Dev DB on Hdev, app built against Hhead → runtime refuses and instructs to plan and apply path Hdev → Hhead
+- Dev DB on Hdev, app built against Hhead → the runtime warns, and `prisma db verify` fails and says to migrate the database from Hdev to Hhead
 - Prod DB on Hprod, CI planning Hprod → Hnew → preflight succeeds if path exists; release gates promotion on this status
 
 ## Concurrency and locks
@@ -146,9 +133,7 @@ createRuntime({
   contract,
   adapter,
   driver,
-  verify: 'startup' | 'onFirstUse' | 'always',
-  verifyCacheTtlMs?: number,
-  signatureLocator?: { schema?: string, centralized?: { schema: string, key: string } },
+  verifyContractSignature: 'onFirstUse' | false,
 })
 ```
 
@@ -163,9 +148,7 @@ createRunner({
 ```
 
 ## Performance
-- Contract signature read is O(1) and amortized in startup and onFirstUse modes
-- In always, the extra read adds sub-millisecond overhead on pooled connections on Postgres
-- Cache TTL is configurable to trade freshness for fewer reads in high-throughput services
+- Contract signature read is O(1), and the SQL runtime reads it once
 
 ## Security
 - The contract signature table should be owned by a role with DDL privileges
@@ -183,23 +166,22 @@ createRunner({
 ## Consequences
 
 ### Positive
-- Simple, fast verification with clear modes and minimal reads
+- Simple, fast verification with minimal reads
 - Unambiguous drift detection that agents and humans can reason about
 - Works across environments and supports squashed baselines without special cases
 
 ### Trade-offs
 - Requires creating a reserved schema/table in each target schema or a centralized control schema
-- always mode adds a small per-query overhead and should be limited to CI and debug
 
 ### Runtime read-side behaviour (TML-2680)
 
 The SQL runtime's contract signature read path no longer throws on hash mismatch or absent signature. Instead, on the first `execute()` call per runtime (unless `verifyContractSignature: false`), the runtime emits a structured `warn`-level log line with `code: 'CONTRACT.SIGNATURE_MISMATCH'` or `code: 'CONTRACT.SIGNATURE_MISSING'` and proceeds with the query. The check runs **once per runtime instance**; subsequent queries skip the signature read entirely. The signature write path and the explicit `db-verify` CLI verification surface are unchanged. Operators who need fail-fast verification should use `db-verify`; the runtime's role is a silent diagnostic during normal query execution.
 
-Amended 2026-11-20: the read runs before the runtime's first use of the database: its first statement, or a connection taken to hold (by `connection()`, a transaction, or a subclass's raw connection such as a Supabase role session), whichever comes first. It always goes through the driver. Before, it ran at the first statement, when a caller could already hold a connection. On a pool with no connection to spare, the read then could not get one: a Supabase role-bound query waited for the connection it held itself, and on a PostgreSQL pool of one a first query's read and a first transaction waited for each other. The calls failed when the pool's connection timeout ended. A read that cannot reach the database still fails the call with `CONTRACT.SIGNATURE_READ_FAILED`; only drift is a logged diagnostic.
+The read runs before the runtime's first use of the database: its first statement, or a connection taken to hold (by `connection()`, a transaction, or a subclass's raw connection such as a Supabase role session), whichever comes first. It always goes through the driver. Reading before a caller holds a connection matters on a pool with no connection to spare: a read at the first statement could wait for the connection its own caller held, as a Supabase role-bound query would, or on a PostgreSQL pool of one a first query's read and a first transaction would wait for each other until the pool's connection timeout. A read that cannot reach the database fails the call, with the driver's connection error, and the next use reads again; drift, and a read that fails in any other way, are logged warnings.
 
 ## Testing
 - Migration runner tests that contract signature is updated atomically with edge apply
-- Runtime tests for each verification mode with and without cache
+- Runtime tests for the check, on and off
 - Drift scenarios across schemas and tenants
 - Adapter conformance tests for signature DDL and read APIs
 

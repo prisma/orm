@@ -103,7 +103,7 @@ Within a major version, the promise covers:
 
 Nothing that is GA is removed within a major. When something is replaced, the replacement arrives beside it, and the old form is marked deprecated and keeps working until the next major.
 
-A later release may still change four kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. Every release's notes list each change to behaviour.
+A later release may still change four kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour.
 
 ## What an application writes
 

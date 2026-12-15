@@ -111,7 +111,8 @@ Mutation defaults change how the execution plane fills omitted values, but they 
 
 Move to section-owned hashes, where each top-level section computes its own hash:
 
-- `storageHash`: hash of DB-satisfied expectations (the `storage` section and pinned capability requirements)
+- `storageHash`: hash of the `storage` section
+- `profileHash`: hash of `requiredCapabilities`
 - `executionHash`: hash of `execution` (including `execution.mutations.defaults`)
 - `contractHash` (optional): hash of `{ storageHash, executionHash, ... }` for distribution/debugging
 
@@ -119,7 +120,7 @@ Move to section-owned hashes, where each top-level section computes its own hash
 
 The database's contract signature verifies only what the database must satisfy:
 
-- verify `storageHash`
+- verify `storageHash` and `profileHash`
 - do **not** require signature updates when `executionHash` changes
 
 ## Worked example (proposed contract shape)
@@ -132,11 +133,10 @@ The database's contract signature verifies only what the database must satisfy:
 
   "storageHash": "<storage>",
   "executionHash": "<execution>",
+  "profileHash": "<requiredCapabilities>",
   "contractHash": "<root>",
 
-  "capabilities": {
-    "postgres": { "returning": true }
-  },
+  "requiredCapabilities": ["db.returning"],
 
   "storage": {
     "tables": {
@@ -174,7 +174,7 @@ Note: the exact JSON layout for defaults can be an array (as shown) or a map key
 flowchart TD
   C[contract.json] --> S[storage]
   C --> E[execution]
-  C --> Caps[capabilities]
+  C --> Caps[requiredCapabilities]
 
   S --> SH[storageHash]
   E --> EH[executionHash]
@@ -183,6 +183,8 @@ flowchart TD
   EH --> Root
 
   SH --> Signature[(contract signature)]
+  Caps --> PH[profileHash]
+  PH --> Signature
   EH -. not required .-> Signature
 ```
 

@@ -52,7 +52,7 @@ Features we could only use by raising the floor again:
 
 Already available at the 15 floor, for future use: plain `MERGE`, and `NULLS NOT DISTINCT` on unique constraints/indexes.
 
-If any of these becomes worth emitting, the path is per-server capability gating in the Postgres adapter — emit the newer SQL when the connected server supports it — not raising the floor.
+If any of these becomes worth emitting, the path is a new capability in that version's list in the target's table: the query client writes the newer SQL only for a contract that requires it, and `prisma db sign` refuses an older server for that contract ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The floor does not change.
 
 ## Enforcement
 

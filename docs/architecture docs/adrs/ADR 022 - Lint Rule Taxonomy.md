@@ -33,9 +33,6 @@ Rule IDs are lowercase kebab case and namespaced by domain where helpful
 - **latency-budget**: enforce max expected latency per Plan
 - **sql-size-budget**: enforce max SQL text size to avoid accidental explosions
 
-### Target constraints
-- **adapter-capability-missing**: rule-level signal when lane requires capabilities not available in adapter
-
 ### Privacy and PII
 - **sensitive-column-read**: reading columns tagged sensitive in the contract requires annotations or role
 
@@ -57,7 +54,6 @@ Rule IDs are lowercase kebab case and namespaced by domain where helpful
 - row-count-budget: error when budget configured
 - latency-budget: warn when budget configured
 - sql-size-budget: warn
-- adapter-capability-missing: error
 - sensitive-column-read: error
 
 #### permissive
@@ -69,7 +65,6 @@ Rule IDs are lowercase kebab case and namespaced by domain where helpful
 - row-count-budget: warn when budget configured
 - latency-budget: off
 - sql-size-budget: off
-- adapter-capability-missing: error
 - sensitive-column-read: warn
 
 Rules not listed default to off

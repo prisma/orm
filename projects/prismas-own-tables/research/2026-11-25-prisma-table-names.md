@@ -97,7 +97,7 @@ No surveyed tool uses "marker" or "signature" for this record. This repository's
 
 "Signature" has established meanings nearby that could mislead:
 
-- A cryptographic signature, made with a private key to prove who produced something. Prisma's own `docs/reference/extensions-glossary.md` uses it this way ("Bundle Signing: cryptographic signatures for preflight bundles"), as does the Supabase JWT error. None of the migration tools surveyed sign anything; they store checksums or hashes (Flyway, Liquibase, Atlas's `atlas.sum`), so a reader may expect a signature to be verifiable against a key, which the marker is not.
+- A cryptographic signature, made with a private key to prove who produced something. Prisma's extensions glossary, since deleted, used it this way ("Bundle Signing: cryptographic signatures for preflight bundles"), as does the Supabase JWT error. None of the migration tools surveyed sign anything; they store checksums or hashes (Flyway, Liquibase, Atlas's `atlas.sum`), so a reader may expect a signature to be verifiable against a key, which the marker is not.
 - In PostgreSQL, a "function signature" is a function's name and argument types. A table of "contract signatures" in a PostgreSQL schema could be read that way by a database administrator. This is an inference, not a documented confusion.
 - On the other side, the repository already uses "sign" for writing the marker (`db sign`) and calls the marker a "signature" in the error reference and in `db sign` output. So "signature" would match the command's verb.
 
