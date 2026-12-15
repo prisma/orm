@@ -12,7 +12,11 @@ export const contractEmitOutput = type({
   ...hashFields,
   files: { json: 'string', dts: 'string' },
   pinnedFiles: type({ spaceId: 'string', path: 'string' }).array(),
-  'rewrittenSnapshot?': { dir: 'string', previousProfileHash: 'string', profileHash: 'string' },
+  'rewrittenSnapshot?': {
+    path: type('string').describe('The snapshot directory whose contract.json was updated'),
+    previousProfileHash: 'string',
+    profileHash: 'string',
+  },
 });
 export type ContractEmitOutput = typeof contractEmitOutput.infer;
 
@@ -21,7 +25,9 @@ export const contractPrintOutput = type({
   psl: type({ 'path?': 'string', 'text?': 'string' }).describe(
     'The file the PSL was written to (`path`, with --output), or the PSL itself (`text`)',
   ),
-  source: 'string[]',
+  sourcePaths: type('string[]').describe(
+    'The contract source files, relative to the working directory',
+  ),
   sourceSettings: {
     'defaultControlPolicy?': openSet(['managed', 'tolerated', 'external', 'observed']),
   },

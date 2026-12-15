@@ -237,9 +237,6 @@
     "to": {
       "type": "string"
     },
-    "baselineDir": {
-      "type": "string"
-    },
     "baselineOperations": {
       "type": "array",
       "items": {
@@ -260,8 +257,9 @@
         "required": ["id", "label", "operationClass"]
       }
     },
-    "dir": {
-      "type": "string"
+    "baselinePath": {
+      "type": "string",
+      "description": "The baseline migration directory written, relative to the working directory"
     },
     "from": {
       "type": "string",
@@ -271,11 +269,16 @@
       "type": "boolean",
       "description": "True when no --from was given and no db ref existed, so the plan starts from the empty contract"
     },
+    "path": {
+      "type": "string",
+      "description": "The migration directory written, relative to the working directory"
+    },
     "pendingPlaceholders": {
       "type": "boolean"
     },
-    "placeholderDirs": {
+    "placeholderPaths": {
       "type": "array",
+      "description": "The migration directories with unfilled placeholder slots, relative to the working directory",
       "items": {
         "type": "string"
       }

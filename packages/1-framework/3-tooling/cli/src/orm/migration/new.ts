@@ -114,7 +114,7 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
       const contractPath = contractPathFor(ctx.config);
       const document = scaffolded.value;
       const output: MigrationNewOutput = {
-        dir: document.dir,
+        path: document.dir,
         ...ifDefined('from', document.from ?? undefined),
         to: document.to,
       };

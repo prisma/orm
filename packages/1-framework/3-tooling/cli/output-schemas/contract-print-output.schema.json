@@ -15,8 +15,9 @@
         }
       }
     },
-    "source": {
+    "sourcePaths": {
       "type": "array",
+      "description": "The contract source files, relative to the working directory",
       "items": {
         "type": "string"
       }
@@ -43,5 +44,5 @@
       "required": ["familyId", "id"]
     }
   },
-  "required": ["psl", "source", "sourceSettings", "target"]
+  "required": ["psl", "sourcePaths", "sourceSettings", "target"]
 }

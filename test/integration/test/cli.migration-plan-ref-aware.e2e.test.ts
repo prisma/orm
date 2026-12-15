@@ -33,8 +33,8 @@ interface MigrationManifest {
 interface PlanJsonResult {
   readonly from?: string;
   readonly to: string;
-  readonly dir?: string;
-  readonly baselineDir?: string;
+  readonly path?: string;
+  readonly baselinePath?: string;
   readonly noOp?: boolean;
 }
 
@@ -184,9 +184,9 @@ withTempDir(({ createTempDir }) => {
             ]);
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
-            expect(planJson.baselineDir).toBeDefined();
-            expect(planJson.dir).toBeDefined();
-            expect(planJson.baselineDir! < planJson.dir!).toBe(true);
+            expect(planJson.baselinePath).toBeDefined();
+            expect(planJson.path).toBeDefined();
+            expect(planJson.baselinePath! < planJson.path!).toBe(true);
 
             const dirs = listAppMigrationBundleDirs(ctx);
             expect(dirs).toHaveLength(2);
@@ -248,7 +248,7 @@ withTempDir(({ createTempDir }) => {
             const plan = await runMigrationPlan(ctx, ['--json']);
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
-            expect(planJson.baselineDir).toBeUndefined();
+            expect(planJson.baselinePath).toBeUndefined();
             expect(listAppMigrationBundleDirs(ctx)).toHaveLength(3);
             expect(readDbRefHash(ctx)).toBe(appliedHash);
             expect(planJson.from).toBe(appliedHash);
@@ -297,7 +297,7 @@ withTempDir(({ createTempDir }) => {
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
             expect(planJson.from).toBe(stagingHash);
-            expect(planJson.baselineDir).toBeUndefined();
+            expect(planJson.baselinePath).toBeUndefined();
           });
         });
       },
@@ -327,7 +327,7 @@ withTempDir(({ createTempDir }) => {
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
             expect(planJson.from).toBe(c1Hash);
-            expect(planJson.baselineDir).toBeUndefined();
+            expect(planJson.baselinePath).toBeUndefined();
           });
         });
       },
@@ -443,8 +443,8 @@ withTempDir(({ createTempDir }) => {
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
             expect(planJson.noOp).toBe(false);
-            expect(planJson.baselineDir).toBeDefined();
-            expect(planJson.dir).toBeUndefined();
+            expect(planJson.baselinePath).toBeDefined();
+            expect(planJson.path).toBeUndefined();
             expect(planJson.from).toBe(dbRefHash);
             expect(planJson.to).toBe(dbRefHash);
 
@@ -506,7 +506,7 @@ withTempDir(({ createTempDir }) => {
 
             expect(explicitJson.from).toBe(implicitJson.from);
             expect(explicitJson.to).toBe(implicitJson.to);
-            expect(Boolean(explicitJson.baselineDir)).toBe(Boolean(implicitJson.baselineDir));
+            expect(Boolean(explicitJson.baselinePath)).toBe(Boolean(implicitJson.baselinePath));
           });
         });
       },

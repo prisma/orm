@@ -88,7 +88,7 @@ describe('migration new --from takes every recorded contract reference form', ()
     async (from) => {
       expect(await scaffold(await project(), from)).toMatchObject({
         exitCode: 0,
-        data: { dir: expect.any(String), to: HASH_TO },
+        data: { path: expect.any(String), to: HASH_TO },
       });
     },
   );
@@ -180,7 +180,7 @@ describe('migration new --from on an empty migrations directory', () => {
 
     expect(await scaffold(empty, from)).toMatchObject({
       exitCode: 0,
-      data: { dir: expect.any(String), to: HASH_TO },
+      data: { path: expect.any(String), to: HASH_TO },
     });
   });
 

@@ -49,7 +49,18 @@ function hashRows(document: EmitDocument): Block {
   };
 }
 
-function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Block[] {
+function rewrittenSnapshotOf({
+  dir,
+  previousProfileHash,
+  profileHash,
+}: RewrittenSnapshot): NonNullable<EmitDocument['rewrittenSnapshot']> {
+  return { path: dir, previousProfileHash, profileHash };
+}
+
+function rewrittenSnapshotBlocks(
+  snapshot: NonNullable<EmitDocument['rewrittenSnapshot']>,
+  cwd: string,
+): Block[] {
   return [
     {
       kind: 'summary',
@@ -59,7 +70,7 @@ function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Bloc
     {
       kind: 'fields',
       rows: [
-        { label: 'snapshot', value: relative(cwd, snapshot.dir) },
+        { label: 'snapshot', value: relative(cwd, snapshot.path) },
         {
           label: 'old profileHash',
           value: [{ text: snapshot.previousProfileHash, tone: 'identifier' }],
@@ -138,7 +149,7 @@ function emitPresentations(inputs: {
         ...document.pinnedFiles.map(({ path }) => relative(cwd, path)),
         ...(document.rewrittenSnapshot === undefined
           ? []
-          : [relative(cwd, document.rewrittenSnapshot.dir)]),
+          : [relative(cwd, document.rewrittenSnapshot.path)]),
       ].map((value) => [value]),
     json: () => document,
   };
@@ -211,7 +222,9 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         pinnedFiles: result.pinnedFiles.map(({ spaceId, path }) => ({ spaceId, path })),
         ...ifDefined(
           'rewrittenSnapshot',
-          result.rewrittenSnapshot === undefined ? undefined : { ...result.rewrittenSnapshot },
+          result.rewrittenSnapshot === undefined
+            ? undefined
+            : rewrittenSnapshotOf(result.rewrittenSnapshot),
         ),
       };
       ctx.report({

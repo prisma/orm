@@ -390,7 +390,13 @@ describe('contract emit', () => {
     it('carries it in the JSON document', async () => {
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
-      expect(run.presented?.data).toMatchObject({ rewrittenSnapshot });
+      expect(run.presented?.data).toMatchObject({
+        rewrittenSnapshot: {
+          path: rewrittenSnapshot.dir,
+          previousProfileHash: rewrittenSnapshot.previousProfileHash,
+          profileHash: rewrittenSnapshot.profileHash,
+        },
+      });
     });
   });
 

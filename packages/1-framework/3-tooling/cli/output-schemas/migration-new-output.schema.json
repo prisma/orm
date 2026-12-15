@@ -3,8 +3,9 @@
   "title": "The result of prisma migration new --json",
   "type": "object",
   "properties": {
-    "dir": {
-      "type": "string"
+    "path": {
+      "type": "string",
+      "description": "The migration directory written, relative to the working directory"
     },
     "to": {
       "type": "string"
@@ -14,5 +15,5 @@
       "description": "The storage hash the migration starts from; absent for a baseline"
     }
   },
-  "required": ["dir", "to"]
+  "required": ["path", "to"]
 }

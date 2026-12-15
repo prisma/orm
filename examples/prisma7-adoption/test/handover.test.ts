@@ -169,7 +169,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const additiveHash = storageHash(dir);
           const additivePlan = await v8('migration', 'plan', '--name', 'add-comments');
           expect(additivePlan).toMatchObject({ from: signedHash, to: additiveHash });
-          const baseline = readBundle(dir, String(additivePlan['baselineDir']));
+          const baseline = readBundle(dir, String(additivePlan['baselinePath']));
           expect(baseline).toMatchObject({ from: null, to: signedHash });
           expect(operationClasses(baseline)).toEqual([
             ['schema.public', 'additive'],
@@ -186,11 +186,11 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             ['foreignKey._PostToTag._PostToTag_A_fkey', 'additive'],
           ]);
           expect(renderedSql(baseline)).toContain('CONSTRAINT "_PostToTag_AB_pkey" PRIMARY KEY');
-          const bundleNames = [additivePlan['baselineDir'], additivePlan['dir']].map((bundleDir) =>
-            basename(String(bundleDir)),
+          const bundleNames = [additivePlan['baselinePath'], additivePlan['path']].map(
+            (bundleDir) => basename(String(bundleDir)),
           );
           expect([...bundleNames].sort()).toEqual(bundleNames);
-          const additive = readBundle(dir, String(additivePlan['dir']));
+          const additive = readBundle(dir, String(additivePlan['path']));
           expect(additive).toMatchObject({ from: signedHash, to: additiveHash });
           expect(operationClasses(additive)).toEqual([
             ['table.Comment', 'additive'],
@@ -258,8 +258,8 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             'User.bio',
           );
           expect(destructivePlan).toMatchObject({ from: additiveHash, to: destructiveHash });
-          expect(destructivePlan['baselineDir']).toBeUndefined();
-          const destructive = readBundle(dir, String(destructivePlan['dir']));
+          expect(destructivePlan['baselinePath']).toBeUndefined();
+          const destructive = readBundle(dir, String(destructivePlan['path']));
           expect(destructive).toMatchObject({ from: additiveHash, to: destructiveHash });
           expect(operationClasses(destructive)).toEqual([
             ['dropDefault.Post.likes', 'widening'],
@@ -299,7 +299,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const sequenceHash = storageHash(dir);
           const sequencePlan = await v8('migration', 'plan', '--name', 'number-posts');
           expect(sequencePlan).toMatchObject({ from: destructiveHash, to: sequenceHash });
-          const sequenced = readBundle(dir, String(sequencePlan['dir']));
+          const sequenced = readBundle(dir, String(sequencePlan['path']));
           expect(sequenced).toMatchObject({ from: destructiveHash, to: sequenceHash });
           expect(operationClasses(sequenced)).toEqual(SEQUENCE_PLAN_OPERATIONS);
           expect(
@@ -347,7 +347,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const keyHash = storageHash(dir);
           const keyPlan = await v8('migration', 'plan', '--name', 'move-user-key');
           expect(keyPlan).toMatchObject({ from: sequenceHash, to: keyHash });
-          const keyed = readBundle(dir, String(keyPlan['dir']));
+          const keyed = readBundle(dir, String(keyPlan['path']));
           expect(operationClasses(keyed)).toEqual(KEY_PLAN_OPERATIONS);
           expect(renderedSql(keyed)).toBe(KEY_PLAN_SQL);
           await migrate();

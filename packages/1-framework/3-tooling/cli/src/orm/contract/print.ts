@@ -368,7 +368,7 @@ export function createContractPrintCommand({ printPsl }: ContractPrintCommandDep
           outputPath === undefined
             ? { text: printed.psl }
             : { path: relative(ctx.cwd, outputPath) },
-        source: sourcePaths,
+        sourcePaths,
         sourceSettings: { ...ifDefined('defaultControlPolicy', defaultControlPolicy) },
       };
 

@@ -58,7 +58,7 @@ describe('migration new', () => {
 
     expect(run.exitCode).toBe(0);
     expect(resultMatchingOutputSchema('migration new', run.envelope)).toEqual({
-      dir: join('migrations', 'app', dirs[0] ?? ''),
+      path: join('migrations', 'app', dirs[0] ?? ''),
       to: HASH_TO,
     });
     expect(run.presented?.diagnostics).toEqual([]);

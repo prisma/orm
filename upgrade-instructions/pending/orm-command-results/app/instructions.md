@@ -50,8 +50,8 @@ Per command:
 | `migration graph` | `spaces[].space`, `contracts[].hash`, `migrations[].{name, hash, fromContract, toContract}` | `spaces[].spaceId`, `contracts[].storageHash`, `migrations[].{dirName, migrationHash, from, to}` |
 | `migration show` | `migration.{space, name, hash, fromContract, toContract}` | `migration.{spaceId, dirName, migrationHash, from, to}` |
 | `migration check` | `ok`, `failures[]` | `outcome`: `passed` or `failed`. Each failure is an `error` diagnostic: `code`, `where.path`, and `meta.spaceId` |
-| `migration plan` | `from: null`, `warnings`, `plannerWarnings` | `from` left out; warnings as diagnostics (`MIGRATION.PLAN_ORIGIN_FORKS`, `MIGRATION.PLANNER_WARNING`) |
-| `migration new` | `from: null` | `from` left out |
+| `migration plan` | `from: null`, `warnings`, `plannerWarnings`, `dir`, `baselineDir`, `placeholderDirs` | `from` left out; warnings as diagnostics (`MIGRATION.PLAN_ORIGIN_FORKS`, `MIGRATION.PLANNER_WARNING`); `path`, `baselinePath`, `placeholderPaths` |
+| `migration new` | `from: null`, `dir` | `from` left out; `path` |
 | `migration ref list` | `refs: { <name>: { hash, invariants, policies } }` | `refs: [{ name, hash, invariants, policies }]`, sorted by name |
 | `migration ref set` | `ref: "<name>"`, `hash`, `invariants`, `policies` | `ref: { name, hash, invariants, policies }` |
 | `migration ref delete` | `ref: "<name>"`, `deleted: true` | `ref: { name }` |
@@ -61,8 +61,9 @@ Per command:
 | `db verify` | `ok`; two shapes (the schema-only shape under `--schema-only` and on schema drift); `target.{expected, actual}`; `schema.{summary, strict, warnings}`; `meta` | One shape: `mode`, `outcome` (`match`, `signature-mismatch` or `schema-drift`), `contract`, `target: { familyId, id }`, `signature` (with `targetId` when it names another target), `schemaVerification`, and when the schema was checked `strict`, `spaces[].{spaceId, issues, warnings}` and `unclaimed`. Exit code 4 is unchanged |
 | `db sign` | `ok`, `spaces[].{space, status, schema}`, `advancedRefs[].space` | `spaces[].{spaceId, outcome, contract, previous, missingInvariants, issues}`, `advancedRefs[].spaceId` |
 | `db schema` | `meta.dbUrl` | gone |
-| `contract emit` | `outDir` | gone; read the directory of `files.json` |
+| `contract emit` | `outDir`, `rewrittenSnapshot.dir` | `outDir` gone, read the directory of `files.json`; `rewrittenSnapshot.path` |
 | `contract print`, `contract infer` | `meta.dbUrl` | gone |
+| `contract print` | `source` | `sourcePaths` |
 | `orm init` | `target`, `package`; `prisma7: null`; `configRenamedTo: null`; `nextSteps`; `warnings` | `targetPackage: { name, shortName }`, `shortName` only for a listed package; `prisma7` and `configRenamedTo` left out; next steps in the envelope's `nextActions`; warnings as `CLI.INIT_WARNING` diagnostics |
 
 ## `db-migrate-show-is-dry-run`

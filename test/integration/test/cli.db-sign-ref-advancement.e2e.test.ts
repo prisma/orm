@@ -32,8 +32,8 @@ const ADD_NAME_COLUMN = `ALTER TABLE "user" ADD COLUMN name text;`;
 interface PlanJson {
   readonly from?: string;
   readonly to: string;
-  readonly dir?: string;
-  readonly baselineDir?: string;
+  readonly path?: string;
+  readonly baselinePath?: string;
   readonly operations: readonly { readonly id: string; readonly label: string }[];
 }
 
@@ -122,7 +122,7 @@ withTempDir(({ createTempDir }) => {
           const planJson = parseJsonOutput<PlanJson>(plan);
           expect(planJson.from).toBe(signedHash);
           expect(planJson.to).toBe(targetHash);
-          expect(planJson.baselineDir).toBeDefined();
+          expect(planJson.baselinePath).toBeDefined();
           expect(planJson.operations).toHaveLength(1);
           expect(planJson.operations[0]?.label).toMatch(/name/);
           expect(planJson.operations.map((operation) => operation.label)).not.toContainEqual(

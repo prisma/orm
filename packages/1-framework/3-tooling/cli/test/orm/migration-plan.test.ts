@@ -118,7 +118,7 @@ describe('migration plan', () => {
       noOp: false,
       from: HASH_FROM,
       to: HASH_TO,
-      dir: join('migrations', 'app', dirs.at(-1) ?? ''),
+      path: join('migrations', 'app', dirs.at(-1) ?? ''),
       operations: [{ id: 'table.user', label: 'Create table "user"', operationClass: 'additive' }],
       emittedExtensionDirs: [],
     });
@@ -264,8 +264,8 @@ describe('migration plan', () => {
     expect(run.exitCode).toBe(0);
     expect(dirs.map((entry) => entry.replace(/^\d+T\d+_/, ''))).toEqual(['baseline', 'delta']);
     expect(run.presented?.data).toMatchObject({
-      baselineDir: join('migrations', 'app', dirs[0] ?? ''),
-      dir: join('migrations', 'app', dirs[1] ?? ''),
+      baselinePath: join('migrations', 'app', dirs[0] ?? ''),
+      path: join('migrations', 'app', dirs[1] ?? ''),
     });
   });
 
@@ -868,18 +868,18 @@ describe('migration plan', () => {
       expect(run.exitCode).toBe(0);
       const data = run.presented?.data as {
         readonly pendingPlaceholders: boolean;
-        readonly dir: string;
-        readonly baselineDir: string;
-        readonly placeholderDirs: readonly string[];
+        readonly path: string;
+        readonly baselinePath: string;
+        readonly placeholderPaths: readonly string[];
         readonly operations: readonly { readonly id: string }[];
         readonly appliedStatements: readonly { readonly operationIndexes: readonly number[] }[];
       };
       expect(data.pendingPlaceholders).toBe(true);
-      expect([data.baselineDir, data.dir]).toEqual([
+      expect([data.baselinePath, data.path]).toEqual([
         expect.stringMatching(/^migrations\/app\/[^/]+$/),
         expect.stringMatching(/^migrations\/app\/[^/]+$/),
       ]);
-      expect(data.placeholderDirs).toEqual([data.baselineDir, data.dir]);
+      expect(data.placeholderPaths).toEqual([data.baselinePath, data.path]);
       expect(
         data.appliedStatements.map(({ operationIndexes }) =>
           operationIndexes.map((index) => data.operations[index]?.id),
@@ -906,9 +906,9 @@ describe('migration plan', () => {
         { cwd: project.dir },
       );
       expect(answered.exitCode).toBe(0);
-      const data = answered.presented?.data as { readonly dir: string };
-      expect(data.dir).toMatch(/^migrations\/app\/[^/]+$/);
-      expect(data).toMatchObject({ pendingPlaceholders: true, placeholderDirs: [data.dir] });
+      const data = answered.presented?.data as { readonly path: string };
+      expect(data.path).toMatch(/^migrations\/app\/[^/]+$/);
+      expect(data).toMatchObject({ pendingPlaceholders: true, placeholderPaths: [data.path] });
     });
 
     it('repeats the --config it was given in the commands that run the stub', async () => {
@@ -923,14 +923,14 @@ describe('migration plan', () => {
         ['migration', 'plan', '--delete', 'Legacy', '--config', 'prisma.config.ts', '--json'],
         { cwd: project.dir },
       );
-      const data = answered.presented?.data as { readonly dir: string };
+      const data = answered.presented?.data as { readonly path: string };
       expect({
         next: answered.presented?.presentation.next?.at(-1),
       }).toEqual({
         next: {
           kind: 'run-command',
           label: 'Run it to self-emit ops.json and attest the package',
-          command: `node ${data.dir}/migration.ts --config prisma.config.ts`,
+          command: `node ${data.path}/migration.ts --config prisma.config.ts`,
         },
       });
     });
@@ -1050,8 +1050,8 @@ describe('migration plan', () => {
 
     expect(run.exitCode).toBe(0);
     const data = run.presented?.data as {
-      baselineDir: string;
-      dir: string;
+      baselinePath: string;
+      path: string;
       operations: readonly { id: string; operationClass: string }[];
       baselineOperations?: readonly { id: string; operationClass: string }[];
     };
@@ -1060,7 +1060,7 @@ describe('migration plan', () => {
     const tree = (run.presented?.presentation.human ?? []).find(
       (block) => block.kind === 'tree',
     ) as { roots: readonly { label: string; children: readonly unknown[] }[] };
-    expect(tree.roots.map((root) => root.label)).toEqual([data.baselineDir, data.dir]);
+    expect(tree.roots.map((root) => root.label)).toEqual([data.baselinePath, data.path]);
     expect(tree.roots.map((root) => root.children.length)).toEqual([2, 2]);
     expect(run.presented?.presentation.human).toContainEqual({
       kind: 'summary',

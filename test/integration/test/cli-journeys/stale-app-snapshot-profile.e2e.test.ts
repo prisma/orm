@@ -75,7 +75,7 @@ withTempDir(({ createTempDir }) => {
         ) as SnapshotProfile;
         expect(parseJsonOutput(emit)).toMatchObject({
           rewrittenSnapshot: {
-            dir: snapshotDir,
+            path: snapshotDir,
             previousProfileHash: stale.profileHash,
             profileHash: emitted.profileHash,
           },

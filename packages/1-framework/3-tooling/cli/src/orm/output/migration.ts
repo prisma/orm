@@ -158,14 +158,20 @@ export const migrationPlanOutput = type({
   ),
   'from?': type('string').describe('The storage hash the plan starts from; absent for a baseline'),
   to: 'string',
-  'dir?': 'string',
-  'baselineDir?': 'string',
+  'path?': type('string').describe(
+    'The migration directory written, relative to the working directory',
+  ),
+  'baselinePath?': type('string').describe(
+    'The baseline migration directory written, relative to the working directory',
+  ),
   emittedExtensionDirs: type({ spaceId: 'string', dirName: 'string' }).array(),
   operations: operationOutput.array(),
   'baselineOperations?': operationOutput.array(),
   'preview?': previewOutput,
   'pendingPlaceholders?': 'boolean',
-  'placeholderDirs?': 'string[]',
+  'placeholderPaths?': type('string[]').describe(
+    'The migration directories with unfilled placeholder slots, relative to the working directory',
+  ),
   'fromDefaulted?': type('boolean').describe(
     'True when no --from was given and no db ref existed, so the plan starts from the empty contract',
   ),
@@ -176,7 +182,9 @@ export const migrationPlanOutput = type({
 export type MigrationPlanOutput = typeof migrationPlanOutput.infer;
 
 export const migrationNewOutput = type({
-  dir: 'string',
+  path: type('string').describe(
+    'The migration directory written, relative to the working directory',
+  ),
   'from?': type('string').describe(
     'The storage hash the migration starts from; absent for a baseline',
   ),
@@ -189,8 +197,8 @@ export function migrationPlanOutputOf(result: MigrationPlanResult): MigrationPla
     noOp: result.noOp,
     ...ifDefined('from', result.from ?? undefined),
     to: result.to,
-    ...ifDefined('dir', result.dir),
-    ...ifDefined('baselineDir', result.baselineDir),
+    ...ifDefined('path', result.dir),
+    ...ifDefined('baselinePath', result.baselineDir),
     emittedExtensionDirs: result.emittedExtensionDirs.map(({ spaceId, dirName }) => ({
       spaceId,
       dirName,
@@ -200,7 +208,7 @@ export function migrationPlanOutputOf(result: MigrationPlanResult): MigrationPla
     ...ifDefined('preview', result.preview === undefined ? undefined : previewOf(result.preview)),
     ...ifDefined('pendingPlaceholders', result.pendingPlaceholders),
     ...ifDefined(
-      'placeholderDirs',
+      'placeholderPaths',
       result.placeholderDirs === undefined ? undefined : [...result.placeholderDirs],
     ),
     ...ifDefined('fromDefaulted', result.fromDefaulted),

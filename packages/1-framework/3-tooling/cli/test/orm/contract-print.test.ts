@@ -103,7 +103,7 @@ describe('contract print', () => {
     expect(resultMatchingOutputSchema('contract print', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { text: PSL },
-      source: ['prisma/schema.prisma'],
+      sourcePaths: ['prisma/schema.prisma'],
       sourceSettings: {},
     });
     expect(await readdir(dir)).toEqual([]);
@@ -121,7 +121,7 @@ describe('contract print', () => {
     expect(resultMatchingOutputSchema('contract print', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { path: 'generated/contract.prisma' },
-      source: ['prisma/schema.prisma'],
+      sourcePaths: ['prisma/schema.prisma'],
       sourceSettings: {},
     });
   });

@@ -42,8 +42,9 @@
     "rewrittenSnapshot": {
       "type": "object",
       "properties": {
-        "dir": {
-          "type": "string"
+        "path": {
+          "type": "string",
+          "description": "The snapshot directory whose contract.json was updated"
         },
         "previousProfileHash": {
           "type": "string"
@@ -52,7 +53,7 @@
           "type": "string"
         }
       },
-      "required": ["dir", "previousProfileHash", "profileHash"]
+      "required": ["path", "previousProfileHash", "profileHash"]
     }
   },
   "required": ["files", "pinnedFiles", "profileHash", "storageHash"]
