@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildSchemaLookupMap,
   hasForeignKey,
+  hasIndex,
+  hasUniqueConstraint,
 } from '../../src/core/migrations/planner-schema-lookup';
 
 function makeTable(overrides: Partial<SqlTableIRInput> = {}): SqlSchemaIR['tables'][string] {
@@ -258,5 +260,49 @@ describe('hasForeignKey — key encoding', () => {
         ),
       ).toBe(false);
     });
+  });
+});
+
+describe('index lookups over ordered columns', () => {
+  const lookup = () =>
+    buildSchemaLookupMap(
+      new SqlSchemaIR({
+        tables: {
+          post: makeTable({
+            indexes: [
+              {
+                naming: { kind: 'exact', name: 'post_author_idx' },
+                columns: [{ name: 'author_id', direction: 'desc' }, 'created_at'],
+                where: undefined,
+                unique: false,
+                type: undefined,
+                options: undefined,
+                annotations: undefined,
+                dependsOn: undefined,
+                partial: false,
+              },
+              {
+                naming: { kind: 'exact', name: 'post_slug_key' },
+                columns: [{ name: 'slug', nulls: 'first' }],
+                where: undefined,
+                unique: true,
+                type: undefined,
+                options: undefined,
+                annotations: undefined,
+                dependsOn: undefined,
+                partial: false,
+              },
+            ],
+          }),
+        },
+      }),
+    ).get('post')!;
+
+  it('finds an index by the names of its ordered columns', () => {
+    expect(hasIndex(lookup(), ['author_id', 'created_at'])).toBe(true);
+  });
+
+  it('finds a unique index by the names of its ordered columns', () => {
+    expect(hasUniqueConstraint(lookup(), ['slug'])).toBe(true);
   });
 });
