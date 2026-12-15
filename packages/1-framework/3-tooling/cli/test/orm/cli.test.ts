@@ -238,7 +238,7 @@ describe('a retired invocation', () => {
     },
     {
       path: 'migrate reset',
-      why: "Prisma 8 has no reset: `db update` moves the database to the contract without a reset and asks before losing data, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate reset` instead.",
+      why: "Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate reset` instead.",
       nextActions: [replacement('prisma-test db update'), help('db update')],
     },
     {

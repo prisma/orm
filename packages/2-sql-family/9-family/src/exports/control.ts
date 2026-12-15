@@ -231,6 +231,11 @@ export { probeUnknownKeys } from '../core/migrations/unknown-key-probe';
 export type { StoredKeyFill } from '../core/migrations/value-object-field-fills';
 export type { StoredKeyRewrite } from '../core/migrations/value-object-field-planning';
 export type { VariantRowRewrite } from '../core/migrations/variant-planning';
+export {
+  contractTableNames,
+  contractTableNamesByNamespace,
+  isUndeclaredOtherMigrationToolTable,
+} from '../core/other-migration-tool-tables';
 export type {
   ContractColumn,
   ContractColumns,

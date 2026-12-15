@@ -2197,6 +2197,8 @@
 ./family/control: function columnTakesTemporaryValue(table: StorageTable, column: string): boolean
 ./family/control: function contractColumns(contract: unknown): ContractColumns
 ./family/control: function contractNamespaceToSchemaIR(storage: SqlStorage, namespaceId: string, options: ContractToSchemaIROptions): SqlSchemaIR
+./family/control: function contractTableNames(contract: unknown): ReadonlySet<string>
+./family/control: function contractTableNamesByNamespace(contract: unknown): ReadonlyMap<string, readonly string[]>
 ./family/control: function contractToSchemaIR(contract: Contract<SqlStorage> | null, options: ContractToSchemaIROptions): SqlSchemaIR
 ./family/control: function convertedColumnMeta(table: string, column: string, by: ConvertedColumn['by']): { readonly convertedColumn: ConvertedColumn; }
 ./family/control: function convertedColumnOf(step: SqlMigrationPlanOperationStep): ConvertedColumn | undefined
@@ -2213,6 +2215,7 @@
 ./family/control: function fieldStatementColumns(statements: readonly ResolvedMigrationStatement[], contract: ContractWithDomain): FieldStatementColumns
 ./family/control: function fillKeyProblem(keyPath: { readonly key: string; readonly path: string; }, field: StoredKeyFillField | undefined): string | undefined
 ./family/control: function fillValueProblem(value: JsonValue, field: StoredKeyFillField | undefined): string | undefined
+./family/control: function isUndeclaredOtherMigrationToolTable(table: string, declaredTables: ReadonlySet<string>): boolean
 ./family/control: function isUnfilledSlot(slot: SqlSlot | undefined): slot is Extract<SqlSlot, { readonly kind: 'placeholder'; }>
 ./family/control: function keepRowsEdit<TRemoval extends OpFactoryCall>(removal: TRemoval, mark: RowsHoldingValueMark, classes: StoredValueCallClasses<TRemoval>): KeepDataEdit
 ./family/control: function keyPathOf(path: JsonPath): JsonKeyPath | undefined
