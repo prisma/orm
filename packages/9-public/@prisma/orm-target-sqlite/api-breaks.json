@@ -5155,5 +5155,131 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d252b8ee7924ce9c",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./adapter",
+    "export": "SqliteContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1333729f1db9031c",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./adapter/types",
+    "export": "SqliteContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1333729f1db9031c",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "74a949cffeef3544",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "74a949cffeef3544",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "102a4afc297784ee",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteUnboundDatabase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2470953f3e1fd261",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteUnboundDatabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2470953f3e1fd261",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "sqliteCreateNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6db0c7c285116ea8",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "SqliteContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "74a949cffeef3544",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "SqliteContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "74a949cffeef3544",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "SqliteContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "102a4afc297784ee",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "SqliteUnboundDatabase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2470953f3e1fd261",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "SqliteUnboundDatabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2470953f3e1fd261",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target/types",
+    "export": "sqliteCreateNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6db0c7c285116ea8",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   }
 ]

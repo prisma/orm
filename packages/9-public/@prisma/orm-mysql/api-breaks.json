@@ -2707,5 +2707,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "@prisma/orm-mysql/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./control",
+    "export": "MysqlControlClientOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d067df439d630b83",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   }
 ]

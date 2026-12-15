@@ -1,9 +1,17 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   createSqlOperationRegistry,
   reservedQueryOperationNames,
   type SqlOperationDescriptor,
 } from '../src/sql-operations';
+
+const extensionsDirectory = new URL('../../../../3-extensions/', import.meta.url);
+
+/** The extensions this repository releases to SQL stacks, by directory name, which is each one's package id. */
+const ourExtensionIds = readdirSync(extensionsDirectory).filter((directory) =>
+  existsSync(new URL(`${directory}/src/exports/runtime.ts`, extensionsDirectory)),
+);
 
 const noopImpl = () => ({ returnType: { codecId: 'pg/bool@1', nullable: false } });
 
@@ -41,14 +49,60 @@ describe('SqlOperationRegistry', () => {
   it('lists the operations extensions provide apart from those of the target and its adapter', () => {
     const registry = createSqlOperationRegistry();
     const fromTarget = descriptor({ self: { codecId: 'pg/float8@1' } });
-    const fromExtension = descriptor();
+    const fromExtension = descriptor({ self: { codecId: 'acme/shape@1' } });
     registry.register('distance', fromTarget, 'postgres');
-    registry.register('distance', fromExtension, 'pgvector');
+    registry.register('distance', fromExtension, 'acme');
 
-    expect([...registry.settle([], 'postgres').fromExtensions]).toEqual([
+    expect([...registry.settle([], 'postgres').fnsFallback]).toEqual([
       ['distance', [fromExtension]],
     ]);
   });
+
+  it.each([
+    ['pgvector', 'cosineDistance'],
+    ['postgis', 'distance'],
+  ])(
+    "lists %s's operation %s, which it has in 8.0, beside an extension's of its name",
+    (packId, name) => {
+      const registry = createSqlOperationRegistry();
+      const ours = descriptor({ self: { codecId: 'pg/geometry@1' } });
+      const fromExtension = descriptor({ self: { codecId: 'acme/shape@1' } });
+      registry.register(name, ours, packId);
+      registry.register(name, fromExtension, 'acme');
+
+      expect([...registry.settle([], 'postgres').fnsFallback]).toEqual([
+        [name, [ours, fromExtension]],
+      ]);
+    },
+  );
+
+  it('finds the extensions this repository releases', () => {
+    expect(ourExtensionIds).toEqual(
+      expect.arrayContaining(['arktype-json', 'citext', 'pgvector', 'postgis', 'supabase']),
+    );
+  });
+
+  it.each(ourExtensionIds)('finds the extension in directory %s under that id', (directory) => {
+    const sourceDirectory = new URL(`${directory}/src/`, extensionsDirectory);
+    const sources = readdirSync(sourceDirectory, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => readFileSync(new URL(file, sourceDirectory), 'utf8'));
+    expect(sources.some((source) => source.includes(`id: '${directory}'`))).toBe(true);
+  });
+
+  it.each(ourExtensionIds)(
+    'leaves out an operation %s adds after 8.0, which gives way to an extension that has its name',
+    (packId) => {
+      const registry = createSqlOperationRegistry();
+      const fromExtension = descriptor({ self: { codecId: 'acme/shape@1' } });
+      registry.register('similarTo', descriptor(), packId);
+      registry.register('similarTo', fromExtension, 'acme');
+
+      expect([...registry.settle([], 'postgres').fnsFallback]).toEqual([
+        ['similarTo', [fromExtension]],
+      ]);
+    },
+  );
 
   const targetOperationNames = [
     'add',

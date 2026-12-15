@@ -1374,7 +1374,7 @@ describe('createModelAccessor', () => {
           queryOperations: {
             byCodecId: new Map([['pg/int4@1', new Map([['gt', laterMethod]])]]),
             byName: new Map([['gt', [laterMethod]]]),
-            fromExtensions: new Map([['gt', [laterMethod]]]),
+            fnsFallback: new Map([['gt', [laterMethod]]]),
           },
         },
         'public',
