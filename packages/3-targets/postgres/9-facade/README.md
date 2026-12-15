@@ -253,7 +253,7 @@ export const db = postgres({
 });
 ```
 
-Token authentication usually needs TLS, as in this url: `sslrootcert` names the certificate bundle your provider publishes. On `postgres()`, the option has the same form in the other two places a url goes: `binding: { kind: 'url', url, password }` and `db.connect({ url, password })`.
+In this url, `sslrootcert` names the certificate bundle your provider publishes; use the path where you saved it. On `postgres()`, the option has the same form in the other two places a url goes: `binding: { kind: 'url', url, password }` and `db.connect({ url, password })`.
 
 - **When the function is called.** `pg` calls it each time the pool opens a new connection and the server asks for a password, and sends what it returns as that connection's password. Nothing is cached: every new connection gets a fresh call. If getting a token is slow, cache it inside the function and fetch a new one before the cached one expires.
 - **When a token expires.** A connection that is already open stays logged in. The pool closes a connection once it has been idle for `poolOptions.idleTimeoutMillis` (see below); a connection in steady use stays open and is never logged in again with a fresh token.
@@ -261,7 +261,7 @@ Token authentication usually needs TLS, as in this url: `sslrootcert` names the 
 
 Without `password`, the url is used as it is.
 
-#### Other options
+#### Other options and client behaviour
 
 Pass `collections` to give models custom collection classes: `postgres({ contract, url, collections: { Post: PostCollection } })`, where `PostCollection` extends `Collection<Contract, 'Post'>` from `@prisma/orm-postgres/orm-client`. `db.orm.public.Post` and `tx.orm.public.Post` inside `db.transaction(...)` are then a `PostCollection`. The client's type carries the classes as its second type parameter, `PostgresClient<Contract, { Post: typeof PostCollection }>`, which defaults to no classes; a parameter typed `PostgresClient<Contract>` accepts a client with classes. `postgresServerless()` accepts the same option, and every connection it opens uses the classes.
 
