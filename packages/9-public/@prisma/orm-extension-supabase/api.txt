@@ -19,7 +19,7 @@
 (not exported) type StorageColumnTypes = ColumnTypesFromStorage<ContractBase['storage'], CodecTypes_2, ParameterizedOutputTypeFunctions, ColumnTypeOverrides, 'output'>
 (not exported) type StorageHash = StorageHashBase<'ba1278c831abc67bcdfe94cd7516ad01c6d53f88a7f02110ea2539c19be984b5'>
 (not exported) type SupabaseBinding = Exclude<PostgresBinding, { readonly kind: 'pgClient'; }>
-(not exported) type SupabaseBindingOptions = Omit<PostgresBindingOptions, 'binding' | 'pg'> & { readonly binding?: SupabaseBinding; readonly pg?: Pool; }
+(not exported) type SupabaseBindingOptions = Extract<PostgresBindingOptions, { readonly url: string; }> | { readonly binding?: SupabaseBinding; readonly url?: string; readonly pg?: Pool; readonly password?: never; }
 (not exported) type SupabaseRole = (typeof SupabaseRole)['values'][number]
 (not exported) type SupabaseStackProvides<TContract extends Contract<SqlStorage>> = StackProvides<TContract, { readonly adapter: typeof postgresAdapter; readonly driver: typeof postgresDriver; }>
 (not exported) type TypeMaps_2 = TypeMaps<CodecTypes_2, QueryOperationTypes_2, FieldOutputTypes, FieldInputTypes, StorageColumnTypes, StorageColumnInputTypes, AggregateTypes>
