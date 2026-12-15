@@ -351,7 +351,7 @@ const contract = postgresTarget.contractSerializer.deserializeContract(
 Use `typescriptContract` from this package when wiring TS-authored contracts in `prisma.config.ts`.
 
 ```typescript
-import { defineConfig } from '@internal/cli/config-types';
+import { defineConfig } from '@internal/config/config-types';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import { contract } from './src/prisma/contract';
 

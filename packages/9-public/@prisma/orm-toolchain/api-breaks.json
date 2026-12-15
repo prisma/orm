@@ -3210,7 +3210,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "This path only re-exported names the framework owns, and only a database's facade passes on another package's names, so it is no longer published. `ContractConfig`, `ContractSourceContext`, `PrismaConfig`, `defineConfig` are published at `@prisma/orm-framework/config/config-types`. An application imports `defineConfig` from its facade's `config` path instead, such as `@prisma/orm-postgres/config`. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+    "reason": "This path only re-exported names the framework owns, and only a database's facade passes on another package's names, so it is no longer published. `ContractConfig`, `ContractSourceContext`, `PrismaConfig`, `defineConfig` are published at `@prisma/orm-framework/config/config-types`. An application imports `defineConfig` from its facade's `config` path instead, such as `@prisma/orm-postgres/config`. See \"names-re-exported-from-another-package\" in the extension and application upgrade guides."
   },
   {
     "path": "./cli",
