@@ -1,8 +1,7 @@
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqliteBinding } from '@internal/driver-sqlite/runtime';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createRawLane, sql as sqlBuilder } from '@internal/sql-builder/runtime';
 import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';

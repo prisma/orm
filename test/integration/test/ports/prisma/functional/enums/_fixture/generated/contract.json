@@ -6,12 +6,12 @@
   "roots": {
     "User": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "Plan": {
             "codecId": "mongo/string@1",
@@ -50,7 +50,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "Plan",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -74,7 +74,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "User": {
@@ -118,11 +118,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "db24033c393cb884873db36d86f10c259809670cb5d97438370c66ba92c13220"
+    "storageHash": "abf3e144511c086b22d55a92b67dd08e2b54bbb1027c045b7b131b0d59bb3528"
   },
   "requiredCapabilities": [],
   "extensions": {},

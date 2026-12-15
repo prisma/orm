@@ -1,7 +1,6 @@
-import { type Contract, coreHash } from '@internal/contract/types';
+import { type Contract, coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';

@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2603d3851793833097fa6301b5be02318b16e7062b98fd51003e8b28f9731bf5'>;
+  StorageHashBase<'c211b2b8f9b53fce36f9fbb6f5ee10c50fea39ab44a0c2112f24aa93c90cc5ec'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -214,45 +214,45 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Comment = {
-    body: FieldOutputTypes['__unbound__']['Comment']['body'];
-    id: FieldOutputTypes['__unbound__']['Comment']['id'];
-    postId: FieldOutputTypes['__unbound__']['Comment']['postId'];
+    body: FieldOutputTypes['unbound']['Comment']['body'];
+    id: FieldOutputTypes['unbound']['Comment']['id'];
+    postId: FieldOutputTypes['unbound']['Comment']['postId'];
     readonly [RelationKeys]?: never;
   };
   export type Item = {
-    id: FieldOutputTypes['__unbound__']['Item']['id'];
-    label: FieldOutputTypes['__unbound__']['Item']['label'];
-    name: FieldOutputTypes['__unbound__']['Item']['name'];
+    id: FieldOutputTypes['unbound']['Item']['id'];
+    label: FieldOutputTypes['unbound']['Item']['label'];
+    name: FieldOutputTypes['unbound']['Item']['name'];
     readonly [RelationKeys]?: never;
   };
   export type Post = {
-    id: FieldOutputTypes['__unbound__']['Post']['id'];
-    title: FieldOutputTypes['__unbound__']['Post']['title'];
-    userId: FieldOutputTypes['__unbound__']['Post']['userId'];
-    views: FieldOutputTypes['__unbound__']['Post']['views'];
+    id: FieldOutputTypes['unbound']['Post']['id'];
+    title: FieldOutputTypes['unbound']['Post']['title'];
+    userId: FieldOutputTypes['unbound']['Post']['userId'];
+    views: FieldOutputTypes['unbound']['Post']['views'];
     author: User;
     comments: Comment[];
     readonly [RelationKeys]?: 'author' | 'comments';
   };
   export type Profile = {
-    bio: FieldOutputTypes['__unbound__']['Profile']['bio'];
-    id: FieldOutputTypes['__unbound__']['Profile']['id'];
-    userId: FieldOutputTypes['__unbound__']['Profile']['userId'];
+    bio: FieldOutputTypes['unbound']['Profile']['bio'];
+    id: FieldOutputTypes['unbound']['Profile']['id'];
+    userId: FieldOutputTypes['unbound']['Profile']['userId'];
     readonly [RelationKeys]?: never;
   };
   export type TypedRow = {
-    active: FieldOutputTypes['__unbound__']['TypedRow']['active'];
-    createdAt: FieldOutputTypes['__unbound__']['TypedRow']['createdAt'];
-    id: FieldOutputTypes['__unbound__']['TypedRow']['id'];
-    label: FieldOutputTypes['__unbound__']['TypedRow']['label'];
-    metadata: FieldOutputTypes['__unbound__']['TypedRow']['metadata'];
+    active: FieldOutputTypes['unbound']['TypedRow']['active'];
+    createdAt: FieldOutputTypes['unbound']['TypedRow']['createdAt'];
+    id: FieldOutputTypes['unbound']['TypedRow']['id'];
+    label: FieldOutputTypes['unbound']['TypedRow']['label'];
+    metadata: FieldOutputTypes['unbound']['TypedRow']['metadata'];
     readonly [RelationKeys]?: never;
   };
   export type User = {
-    email: FieldOutputTypes['__unbound__']['User']['email'];
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    invitedById: FieldOutputTypes['__unbound__']['User']['invitedById'];
-    name: FieldOutputTypes['__unbound__']['User']['name'];
+    email: FieldOutputTypes['unbound']['User']['email'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    invitedById: FieldOutputTypes['unbound']['User']['invitedById'];
+    name: FieldOutputTypes['unbound']['User']['name'];
     posts: Post[];
     profile: Profile | null;
     readonly [RelationKeys]?: 'posts' | 'profile';
@@ -281,8 +281,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -481,25 +481,19 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly comments: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Comment';
-    };
-    readonly items: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Item' };
-    readonly posts: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
-    readonly profiles: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Profile';
-    };
+    readonly comments: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Comment' };
+    readonly items: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Item' };
+    readonly posts: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
+    readonly profiles: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Profile' };
     readonly typed_rows: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'TypedRow';
     };
-    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Comment: {
             readonly fields: {
@@ -519,7 +513,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'comments';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly body: { readonly column: 'body' };
                 readonly id: { readonly column: 'id' };
@@ -545,7 +539,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'items';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly label: { readonly column: 'label' };
@@ -575,7 +569,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly author: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -587,7 +581,7 @@ type ContractBase = Omit<
               };
               readonly comments: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Comment';
                 };
                 readonly cardinality: '1:N';
@@ -599,7 +593,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'posts';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly title: { readonly column: 'title' };
@@ -626,7 +620,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'profiles';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly bio: { readonly column: 'bio' };
                 readonly id: { readonly column: 'id' };
@@ -660,7 +654,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'typed_rows';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly active: { readonly column: 'active' };
                 readonly createdAt: { readonly column: 'created_at' };
@@ -692,7 +686,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly posts: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Post';
                 };
                 readonly cardinality: '1:N';
@@ -703,7 +697,7 @@ type ContractBase = Omit<
               };
               readonly profile: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Profile';
                 };
                 readonly cardinality: '1:1';
@@ -716,7 +710,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'users';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };

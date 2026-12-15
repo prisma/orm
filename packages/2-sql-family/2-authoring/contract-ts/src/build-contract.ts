@@ -16,6 +16,7 @@ import {
   effectiveControlPolicy,
   type StorageBase,
   type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import { encodeEnumTypeMembers } from '@internal/contract-authoring';
 import {
@@ -27,7 +28,6 @@ import type {
   DataTypeLookup,
   TypeLookups,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { discriminatorValueSet } from '@internal/sql-contract/check-expressions';
 import { sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
 import {

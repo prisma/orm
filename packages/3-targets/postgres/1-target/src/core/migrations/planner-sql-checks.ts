@@ -19,7 +19,7 @@ import { autoincrementWidthOfPseudoType } from './autoincrement-widths';
 /**
  * String-keyed entry points the migration ops use to render
  * schema-qualified DDL and catalog checks. The `schema` argument is
- * interpreted as a namespace coordinate: the framework `__unbound__`
+ * interpreted as a namespace coordinate: the framework `unbound`
  * sentinel resolves to the late-bound `PostgresUnboundSchema` singleton
  * (which elides the qualifier so `search_path` decides at runtime); any
  * other id materialises a `PostgresSchema(id)` whose qualifier is the

@@ -1,11 +1,15 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   SqlMigrationPlanOperation,
   SqlMigrationPlanOperationStep,
 } from '@internal/family-sql/control';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -22,7 +26,7 @@ import {
 } from './fixtures/runner-fixtures';
 
 /**
- * Multi-tenancy on Postgres via the late-bound `__unbound__` namespace.
+ * Multi-tenancy on Postgres via the late-bound `unbound` namespace.
  *
  * A single contract authored with an unbound namespace is applied against
  * two distinct tenant schemas on the same Postgres instance, each addressed
@@ -97,7 +101,7 @@ describe('`namespace unbound` multi-tenancy via search_path', { concurrent: fals
     driver = await createDriver(database.connectionString);
 
     // Pre-create the tenant schemas. The planner has no contract-level
-    // "create schema" op for `__unbound__` because the late-bound slot
+    // "create schema" op for `unbound` because the late-bound slot
     // is, by construction, supplied externally — typically by the
     // operator pre-creating the schema and configuring `search_path`
     // on the connection / role.

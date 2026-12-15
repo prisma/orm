@@ -9,8 +9,8 @@ const TARGET_FAMILY = 'mongo' as const;
 
 const storageBody = {
   namespaces: {
-    __unbound__: {
-      id: '__unbound__' as const,
+    unbound: {
+      id: 'unbound' as const,
       kind: 'mongo-namespace' as const,
       entries: {
         collection: {
@@ -76,7 +76,7 @@ export const mongoTestContractSpaceContract: MongoContract = {
   roots: {},
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {},
       },
     },

@@ -34,7 +34,6 @@ import {
   type ModelWithTable,
   modelCoordinate,
   modelsByCoordinate,
-  pslNamespaceName,
   type VariantInfo,
   variantInfo,
 } from './contract-model-index';
@@ -52,7 +51,6 @@ import {
   refuseEnumAndNativeEnumSharingName,
   refuseEnumsOutsideDefaultNamespace,
   refuseModelOwner,
-  refuseNamespaceNamedUnbound,
   refuseRegisteredDatabaseTypes,
   refuseRlsWithoutModel,
   refuseUnderivedChecks,
@@ -320,12 +318,10 @@ function buildNamespace(
   if (namespaceModels.length === 0 && blocks.length === 0 && compositeTypes.length === 0) {
     return undefined;
   }
-  refuseNamespaceNamedUnbound(namespaceId);
-  const name = pslNamespaceName(namespaceId);
-  refuseUnwritableName('namespace', name);
+  refuseUnwritableName('namespace', namespaceId);
   return makePslNamespace({
     kind: 'namespace',
-    name,
+    name: namespaceId,
     entries: makePslNamespaceEntries(namespaceModels, compositeTypes, blocks),
     span: SYNTHETIC_SPAN,
   });

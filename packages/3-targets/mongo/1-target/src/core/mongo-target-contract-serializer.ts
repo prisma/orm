@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { MongoContractSerializerBase } from '@internal/family-mongo/ir';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   type MongoCollectionInput,
   type MongoContract,

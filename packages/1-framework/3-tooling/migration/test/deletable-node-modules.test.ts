@@ -24,8 +24,7 @@
 
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';

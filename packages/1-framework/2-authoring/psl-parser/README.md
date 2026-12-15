@@ -58,7 +58,7 @@ Strongly typed AST classes wrap the tree for convenient reading. See [ADR 253](.
 
 `buildSymbolTable({ documents, sources, defaultNamespaceId })` collects the declarations of a schema's files: namespaces, models, composite types, named types, generic blocks and their fields. It reports duplicate declarations. It does not resolve references and does not interpret blocks.
 
-The default namespace's members, the named types and the names of the namespaces share one set of names, and the default namespace's own name is taken there whether or not a block is written. A top-level declaration therefore cannot be named `public` where that is the default, or `unbound` or `__unbound__` where the late-bound namespace is.
+The default namespace's members, the named types and the names of the namespaces share one set of names, and the default namespace's own name is taken there whether or not a block is written. A top-level declaration therefore cannot be named `public` where that is the default, or `unbound` where the late-bound namespace is.
 
 Each symbol carries the members of its declaration. A model or composite type symbol has its fields and attributes; a generic block symbol has its entries and its attributes, both in source order, and a repeated entry key appears once per occurrence. Consumers read a declaration's members from its symbol, not from the symbol's syntax node.
 

@@ -3,6 +3,7 @@ import {
   type Contract,
   profileHash,
   type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import type {
   AnyCodecDescriptor,
@@ -10,7 +11,6 @@ import type {
   DataType,
 } from '@internal/framework-components/codec';
 import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType, sqlRawDataType } from '@internal/sql-contract/data-type';
 import {
   CheckConstraint,

@@ -1,9 +1,8 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type MigrationPackage,
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';

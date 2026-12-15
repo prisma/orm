@@ -27,7 +27,7 @@ const createdAtDefaults: MutationDefaults = {
       buildExecutionSection({
         defaults: [
           {
-            ref: { namespace: '__unbound__', entry: 'users', field: 'created_at' },
+            ref: { namespace: 'unbound', entry: 'users', field: 'created_at' },
             onCreate: { kind: 'generator', id: 'now' },
           },
         ],

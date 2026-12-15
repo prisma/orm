@@ -18,6 +18,7 @@
   "dependencies": {
     "@internal/config": "workspace:8.0.0-rc.28",
     "@internal/config-loader": "workspace:8.0.0-rc.28",
+    "@internal/contract": "workspace:8.0.0-rc.28",
     "@internal/errors": "workspace:8.0.0-rc.28",
     "@internal/framework-components": "workspace:8.0.0-rc.28",
     "@internal/psl-parser": "workspace:8.0.0-rc.28",

@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'db24033c393cb884873db36d86f10c259809670cb5d97438370c66ba92c13220'>;
+  StorageHashBase<'abf3e144511c086b22d55a92b67dd08e2b54bbb1027c045b7b131b0d59bb3528'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -27,7 +27,7 @@ export type CodecTypes = MongoCodecTypes;
 type ParameterizedOutputTypeFunctions = MongoParameterizedOutputTypes;
 
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly User: {
         readonly plan: {
@@ -57,14 +57,14 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_User = {
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    plan: FieldOutputTypes['__unbound__']['User']['plan'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    plan: FieldOutputTypes['unbound']['User']['plan'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     User: Models.unbound_User;
   };
 };
@@ -74,8 +74,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -110,11 +110,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly User: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly User: {
             readonly fields: {

@@ -31,8 +31,8 @@ function contractWith(collection: string): MongoContract {
     storage: new MongoStorage({
       storageHash: coreHash('test-storage'),
       namespaces: {
-        __unbound__: buildMongoNamespace({
-          id: '__unbound__',
+        unbound: buildMongoNamespace({
+          id: 'unbound',
           entries: { collection: { [collection]: new MongoCollection({}) } },
         }),
       },

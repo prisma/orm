@@ -1,8 +1,9 @@
-import type {
-  ColumnDefault,
-  ColumnDefaultLiteralInputValue,
-  ContractSignatureRecord,
-  LedgerEntryRecord,
+import {
+  type ColumnDefault,
+  type ColumnDefaultLiteralInputValue,
+  type ContractSignatureRecord,
+  type LedgerEntryRecord,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   errorDatabasePoliciesReadFailed,
@@ -44,7 +45,6 @@ import {
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';

@@ -38,7 +38,7 @@ type StoredAs<TFields extends string> = { readonly [K in TFields]: { readonly fi
 type PipelineContract = MongoContract & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Product: {
             readonly fields: {
@@ -90,7 +90,7 @@ type TestCodecTypes = {
 };
 
 type TestFieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Product: {
       readonly _id: string;
       readonly name: string;
@@ -124,7 +124,7 @@ const contractJson = {
   roots: { products: crossRef('Product'), orders: crossRef('Order') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           Product: {
             fields: {
@@ -173,8 +173,8 @@ const contractJson = {
   storage: {
     storageHash: 'test-hash',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'mongo-namespace',
         entries: {
           collection: {

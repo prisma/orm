@@ -106,9 +106,7 @@ describe('the comparisons see what they compare', () => {
     expectTypeOf<'auth.Account.user' | 'public.User.badges' | 'public.Employee.manager'>().toExtend<
       keyof Part<Built<'postgresParity'>, 'relation'>
     >();
-    expectTypeOf<'__unbound__.Post.tags'>().toExtend<
-      keyof Part<Emitted<'sqliteParity'>, 'relation'>
-    >();
+    expectTypeOf<'unbound.Post.tags'>().toExtend<keyof Part<Emitted<'sqliteParity'>, 'relation'>>();
   });
 });
 

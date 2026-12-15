@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createContract } from '@repo/test-utils';
 import { type } from 'arktype';
 import { type as typeOfSecondCopy } from 'arktype-second-copy';

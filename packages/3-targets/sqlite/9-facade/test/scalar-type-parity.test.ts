@@ -137,7 +137,7 @@ describe('sqlite scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               table: {
                 sample: {

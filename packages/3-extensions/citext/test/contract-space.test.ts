@@ -16,7 +16,7 @@ import citextControl from '../src/exports/control';
 
 describe('the citext contract space', () => {
   it('declares the citext extension in the unbound namespace', () => {
-    expect(contractJson.storage.namespaces.__unbound__.entries.extension).toEqual({
+    expect(contractJson.storage.namespaces.unbound.entries.extension).toEqual({
       citext: { kind: 'extension', name: 'citext' },
     });
   });

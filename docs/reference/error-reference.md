@@ -428,7 +428,6 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - an extension has its own control policy (meta: `namespaceId`, `name`, `control`).
 - Namespaces, meta and roots:
   - a storage or domain namespace holds nothing PSL writes, or the contract lacks a namespace the PSL source would create, such as the default namespace (meta: `plane`, `namespaceId`);
-  - a namespace is named `unbound` and is not the late-binding namespace, which PSL writes as `namespace unbound` (meta: `namespaceId`);
   - the contract has top-level `meta` entries (meta: `keys`);
   - the contract has roots other than one per model that is not a variant, keyed by its table name (meta: `root`);
   - the contract registers database types in `storage.types`, which PSL cannot declare: `This contract registers the database types <names>, which PSL cannot declare. It is an extension's contract space, written in TypeScript.` Only the pgvector and PostGIS contract spaces do (meta: `types`).
@@ -635,7 +634,7 @@ The MongoDB TypeScript builder raises the same code for the names it keys an obj
 
 ### CONTRACT.NAMESPACE_INVALID
 
-A namespace name is empty, whitespace-only, or a reserved sentinel (`__unbound__`, `__unspecified__`, or Postgres's reserved `unbound`), either in the declared `namespaces` list or on a model. Raised by the SQL contract builder. Payload: `namespace`, `reason`, `modelKey`. MySQL and MariaDB also raise it when a TypeScript contract puts a model in a namespace, which they do not support: `MySQL and MariaDB do not support namespaces, but the contract puts a model in namespace "<name>".`, with the fix to remove `namespace` from the model. Payload: `received`.
+A namespace name is empty, whitespace-only, or reserved (`__unspecified__`, or `unbound`, the late-binding namespace), either in the declared `namespaces` list or on a model. Raised by the SQL contract builder. Payload: `namespace`, `reason`, `modelKey`. MySQL and MariaDB also raise it when a TypeScript contract puts a model in a namespace, which they do not support: `MySQL and MariaDB do not support namespaces, but the contract puts a model in namespace "<name>".`, with the fix to remove `namespace` from the model. Payload: `received`.
 
 ### CONTRACT.NAMESPACE_UNKNOWN
 

@@ -1,4 +1,9 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sqlFamilyDescriptor, { type SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import { createMigrationPlan } from '@internal/family-sql/test';
@@ -9,7 +14,6 @@ import {
   type MigrationRunnerFailure,
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';

@@ -39,7 +39,7 @@ function contractWithNullableList(fieldName: string): Contract {
       >;
     };
   };
-  const field = json.domain.namespaces['__unbound__']!.models['User']!.fields[fieldName]!;
+  const field = json.domain.namespaces['unbound']!.models['User']!.fields[fieldName]!;
   field['nullable'] = false;
   field['many'] = { elementNullable: true };
   return json as unknown as Contract;

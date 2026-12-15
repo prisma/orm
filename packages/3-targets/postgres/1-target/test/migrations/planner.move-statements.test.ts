@@ -3,14 +3,13 @@
  * table to the destination schema with `ALTER TABLE … SET SCHEMA`, creating the schema first when
  * the database lacks it, instead of dropping the table and creating it again.
  */
-import { asNamespaceId, type Contract } from '@internal/contract/types';
+import { asNamespaceId, type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
   planOriginOf,
   type ResolvedModelRenameStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

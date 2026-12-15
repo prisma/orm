@@ -268,7 +268,7 @@ test('where().select().all() returns AsyncIterableResult<InferRootRow>', () => {
 });
 
 type AssigneeRelation<Nullable extends boolean> = {
-  readonly to: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+  readonly to: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   readonly cardinality: 'N:1';
   readonly nullable: Nullable;
   readonly on: {
@@ -280,11 +280,11 @@ type AssigneeRelation<Nullable extends boolean> = {
 type ContractWithAssignee<Nullable extends boolean> = Omit<Contract, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
-          readonly User: Contract['domain']['namespaces']['__unbound__']['models']['User'];
+          readonly User: Contract['domain']['namespaces']['unbound']['models']['User'];
           readonly Task: Omit<
-            Contract['domain']['namespaces']['__unbound__']['models']['Task'],
+            Contract['domain']['namespaces']['unbound']['models']['Task'],
             'relations'
           > & { readonly relations: { readonly assignee: AssigneeRelation<Nullable> } };
         };

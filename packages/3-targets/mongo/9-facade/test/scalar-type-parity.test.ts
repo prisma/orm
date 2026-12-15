@@ -151,7 +151,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.domain.namespaces['__unbound__']?.models['doc']?.fields).toMatchObject({
+    expect(result.value.domain.namespaces['unbound']?.models['doc']?.fields).toMatchObject({
       embedding: { type: { kind: 'scalar', codecId: 'mongo/vector@1', typeParams: { length: 3 } } },
       plain: { type: { kind: 'scalar', codecId: 'mongo/vector@1' } },
     });
@@ -165,7 +165,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               sample: {
                 fields: {
@@ -189,7 +189,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               post: {
                 fields: {
@@ -207,7 +207,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       },
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               collection: {
                 post: {
@@ -243,7 +243,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value.storage).toHaveProperty(
       [
         'namespaces',
-        '__unbound__',
+        'unbound',
         'entries',
         'collection',
         'post',

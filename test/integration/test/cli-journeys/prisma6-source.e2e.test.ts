@@ -143,7 +143,7 @@ withTempDir(({ createTempDir }) => {
       expect(existsSync(contractJsonPath)).toBe(true);
       expect(existsSync(join(ctx.testDir, 'contract.d.ts'))).toBe(true);
       const contract = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as EmittedContract;
-      const collections = contract.storage.namespaces['__unbound__']?.entries.collection;
+      const collections = contract.storage.namespaces['unbound']?.entries.collection;
       expect(collections).toEqual({
         User: {
           kind: 'mongo-collection',
@@ -171,7 +171,7 @@ withTempDir(({ createTempDir }) => {
           ],
         },
       });
-      const postFields = contract.domain.namespaces['__unbound__']?.models['Post']?.fields;
+      const postFields = contract.domain.namespaces['unbound']?.models['Post']?.fields;
       expect({
         views: postFields?.['views']?.type.codecId,
         likes: postFields?.['likes']?.type.codecId,

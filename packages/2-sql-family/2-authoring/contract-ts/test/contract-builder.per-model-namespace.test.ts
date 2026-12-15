@@ -29,7 +29,7 @@ const sqliteTargetPack: TargetPackRef<'sql', 'sqlite'> = {
   familyId: 'sql',
   targetId: 'sqlite',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   supportsNamespaces: false,
   displayName: 'SQLite',
 };
@@ -118,20 +118,6 @@ describe('per-model `namespace` field (TS builder)', () => {
         },
       }),
     ).toThrow(/User.*auth.*does not declare any namespaces/);
-  });
-
-  it('rejects per-model `namespace: "__unbound__"` — the IR sentinel is reserved on every target', () => {
-    expect(() =>
-      defineContract({
-        ...testTypeLookups,
-        family: sqlFamilyPack,
-        target: postgresTargetPack,
-        createNamespace: createTestSqlNamespace,
-        models: {
-          User: model('User', { namespace: '__unbound__', ...userModelArgs }),
-        },
-      }),
-    ).toThrow(/__unbound__.*reserved/);
   });
 
   it('rejects per-model `namespace: "__unspecified__"` — the parser sentinel is reserved on every target', () => {

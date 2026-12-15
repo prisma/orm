@@ -118,7 +118,7 @@ describe('PSL scalar-list Mongo parity', () => {
       );
       expect(mongoResult.contract.domain).toMatchObject({
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               Note: {
                 fields: {

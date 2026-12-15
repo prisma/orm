@@ -8,10 +8,15 @@
  *       framework references but does not own the cluster's role list.
  */
 
-import { type Contract, type ControlPolicy, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  type ControlPolicy,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { PostgresRole, PostgresSchema } from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';

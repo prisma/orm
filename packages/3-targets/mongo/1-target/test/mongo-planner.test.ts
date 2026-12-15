@@ -75,8 +75,8 @@ function makeContract(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: builtCollections },
         },
@@ -2381,12 +2381,12 @@ describe('MongoMigrationPlanner', () => {
         builtCollections[name] = makeStorageCollection(data);
       }
       const namespace = buildMongoNamespace({
-        id: '__unbound__',
+        id: 'unbound',
         entries: { collection: builtCollections, valueSet: valueSets },
       });
       const storage = new MongoStorage({
         storageHash: coreHash('test-storage'),
-        namespaces: { __unbound__: namespace },
+        namespaces: { unbound: namespace },
       });
       return { ...base, storage };
     }

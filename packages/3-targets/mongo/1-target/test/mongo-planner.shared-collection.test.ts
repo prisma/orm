@@ -321,9 +321,7 @@ describe('MongoMigrationPlanner, field changes in a collection that stores sever
             schema,
           }),
         ).dataLoss.map(({ subject }) => subject),
-      ).toEqual([
-        { kind: 'field', namespaceId: '__unbound__', model: 'SuperAdmin', field: 'level' },
-      ]);
+      ).toEqual([{ kind: 'field', namespaceId: 'unbound', model: 'SuperAdmin', field: 'level' }]);
     });
 
     it('removes a variant field when no other model can hold the discriminator value', () => {
@@ -343,9 +341,7 @@ describe('MongoMigrationPlanner, field changes in a collection that stores sever
             schema,
           }),
         ).dataLoss.map(({ subject }) => subject),
-      ).toEqual([
-        { kind: 'field', namespaceId: '__unbound__', model: 'SuperAdmin', field: 'level' },
-      ]);
+      ).toEqual([{ kind: 'field', namespaceId: 'unbound', model: 'SuperAdmin', field: 'level' }]);
     });
   });
 

@@ -68,7 +68,7 @@ function minimal(overrides?: Record<string, unknown>): Contract {
   };
 }
 
-const UNBOUND = '__unbound__';
+const UNBOUND = 'unbound';
 
 function unboundStorage(tables: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -200,7 +200,7 @@ describe('canonicalizeContractToObject', () => {
               name: { type: { kind: 'scalar', codecId: 'text' }, nullable: false },
               age: { type: { kind: 'scalar', codecId: 'int' }, nullable: false },
             },
-            storage: { namespaceId: '__unbound__', table: 'users', fields: {} },
+            storage: { namespaceId: 'unbound', table: 'users', fields: {} },
             relations: {},
           },
         },
@@ -292,7 +292,7 @@ describe('values the canonicalizer keeps', () => {
             fields: {
               name: { type: { kind: 'scalar', codecId: 'text' }, nullable: false, many: false },
             },
-            storage: { namespaceId: '__unbound__', table: 'users', fields: {} },
+            storage: { namespaceId: 'unbound', table: 'users', fields: {} },
             relations: {},
           },
         },
@@ -393,7 +393,7 @@ describe('index and unique sorting', () => {
                 default: isoString,
               },
             },
-            storage: { namespaceId: '__unbound__', table: 'users', fields: {} },
+            storage: { namespaceId: 'unbound', table: 'users', fields: {} },
             relations: {},
           },
         },

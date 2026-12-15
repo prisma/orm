@@ -44,7 +44,7 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('queryable-seam-test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},

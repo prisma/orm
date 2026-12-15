@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'9e95f61d8a09930ad6c77d66c38692b0e50cf18a744bac1f4fddbe37e4a66ffe'>;
+  StorageHashBase<'ad867f2130445ce83501773c0fc9c989b435ac798ba63fac58706a9f78ad6e07'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -40,12 +40,11 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
   FieldTypeOverrides,
   'input'
 >;
-export type CommentContentOutput = ValueObjectOutputTypes['__unbound__']['CommentContent'];
-export type CommentContentInput = ValueObjectInputTypes['__unbound__']['CommentContent'];
+export type CommentContentOutput = ValueObjectOutputTypes['unbound']['CommentContent'];
+export type CommentContentInput = ValueObjectInputTypes['unbound']['CommentContent'];
 export type CommentContentUpvotesOutput =
-  ValueObjectOutputTypes['__unbound__']['CommentContentUpvotes'];
-export type CommentContentUpvotesInput =
-  ValueObjectInputTypes['__unbound__']['CommentContentUpvotes'];
+  ValueObjectOutputTypes['unbound']['CommentContentUpvotes'];
+export type CommentContentUpvotesInput = ValueObjectInputTypes['unbound']['CommentContentUpvotes'];
 type FieldTypeOverrides = {};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
@@ -66,15 +65,15 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_CommentRequiredList = {
-    contents: FieldOutputTypes['__unbound__']['CommentRequiredList']['contents'];
-    country: FieldOutputTypes['__unbound__']['CommentRequiredList']['country'];
-    id: FieldOutputTypes['__unbound__']['CommentRequiredList']['id'];
+    contents: FieldOutputTypes['unbound']['CommentRequiredList']['contents'];
+    country: FieldOutputTypes['unbound']['CommentRequiredList']['country'];
+    id: FieldOutputTypes['unbound']['CommentRequiredList']['id'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     CommentRequiredList: Models.unbound_CommentRequiredList;
   };
 };
@@ -84,8 +83,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -142,7 +141,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'CommentContentUpvotes';
                   };
@@ -174,13 +173,13 @@ type ContractBase = Omit<
   readonly targetFamily: 'mongo';
   readonly roots: {
     readonly comment_required_list: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'CommentRequiredList';
     };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly CommentRequiredList: {
             readonly fields: {
@@ -189,7 +188,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'CommentContent';
                 };

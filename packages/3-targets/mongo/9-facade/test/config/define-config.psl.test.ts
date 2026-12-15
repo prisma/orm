@@ -51,7 +51,7 @@ describe('a Prisma 8 Mongo schema read through defineConfig', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(
-      result.value.domain.namespaces['__unbound__']?.models['Post']?.fields['value']?.type,
+      result.value.domain.namespaces['unbound']?.models['Post']?.fields['value']?.type,
     ).toEqual({ kind: 'scalar', codecId });
   });
 

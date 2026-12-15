@@ -12,7 +12,7 @@ const contract: Contract<SqlStorage> = createContract<SqlStorage>({
   storage: new SqlStorage({
     storageHash: coreHash('sqlite-structured-errors-test'),
     namespaces: {
-      __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
 });

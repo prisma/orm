@@ -3,9 +3,9 @@ import sqliteTargetDescriptor from '@internal/target-sqlite/control';
 import { releaseCandidatePrismaTables } from '../migrations/fixtures/release-candidate-prisma-tables';
 
 const migrations = sqliteTargetDescriptor.contractSpace?.migrations ?? [];
-if (migrations.length !== 1) {
+if (migrations.length === 0 || migrations.slice(1).some((migration) => migration.ops.length > 0)) {
   throw new Error(
-    "PRISMA_TABLES_SQL reads only the first migration of the SQLite target's _prisma space; with more than one, apply the space instead, as createPrismaTables in runner-fixtures.ts does.",
+    "PRISMA_TABLES_SQL reads only the first migration of the SQLite target's _prisma space; once a later one has operations, apply the space instead, as createPrismaTables in runner-fixtures.ts does.",
   );
 }
 

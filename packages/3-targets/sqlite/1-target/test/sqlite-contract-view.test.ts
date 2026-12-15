@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { SqliteContractSerializer } from '../src/core/sqlite-contract-serializer';
 import { SqliteContractView } from '../src/core/sqlite-contract-view';
@@ -27,7 +27,7 @@ describe('SqliteContractView', () => {
     expect(view.table.users).toBe(rawTables?.users);
   });
 
-  it('view.namespace.__unbound__ reaches the default namespace by id', () => {
+  it('view.namespace.unbound reaches the default namespace by id', () => {
     const view = SqliteContractView.from(contract);
     expect(view.namespace[UNBOUND_NAMESPACE_ID].table.users).toBe(view.table.users);
   });

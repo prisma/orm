@@ -59,7 +59,7 @@ const upgrade = 'test/integration/test/upgrade-instructions';
 const snapshotFiles = (hashes: readonly string[]) =>
   hashes.map((hash) => `migrations/snapshots/${hash}/contract.json`);
 const telemetrySnapshots = snapshotFiles([
-  'c362aaaae16293f5176500fddf88b9f7b9e44755cf853f235b682e9a1ccd4eaf',
+  'dd254567cfa1d8d92dc84ba6b5da83fd1610db7eb85adf83da58985dda6c180b',
   'f8cf5ef0c56e27d5cb0245a1f69c315ae41e90e54e5db7c2ac38eca8f5affd6c',
 ]);
 const telemetrySnapshotsBeforeTheHashScript = snapshotFiles([
@@ -93,6 +93,14 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     path: `${upgrade}/stored-files-format-version/fixtures/after/app/${file}`,
     why: 'copies of the telemetry backend snapshots below, under the names they had before the contract hash script',
   })),
+  {
+    path: `${upgrade}/unbound-namespace-id/fixtures/before/`,
+    why: 'the files before the unbound-namespace-id script, which name the late-binding namespace `__unbound__`',
+  },
+  {
+    path: 'packages/3-targets/sqlite/1-target/migrations/snapshots/9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507/',
+    why: "the contract of Prisma's own SQLite tables as 8.0.0-rc.27 and rc.28 wrote it, which the migration that renames the namespace starts from",
+  },
   {
     path: `${upgrade}/contract-hash-inputs/fixtures/`,
     why: 'the fixtures of the contract hash script: copies of the migration graph examples below, and contracts that hold every default a family leaves out, written only to be hashed',
@@ -227,6 +235,10 @@ const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why:
   {
     path: 'test/integration/test/release-candidate-projects/fixtures/',
     why: 'projects as release candidates wrote them',
+  },
+  {
+    path: `${upgrade}/unbound-namespace-id/fixtures/before/`,
+    why: 'projects before the unbound-namespace-id script, as 8.0.0-rc.28 wrote them',
   },
   {
     path: 'packages/1-framework/3-tooling/migration/test/fixtures/mixed-format-versions/mixed/',

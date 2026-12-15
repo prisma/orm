@@ -161,7 +161,7 @@ const CELLS: ReadonlyArray<{
     target: 'mongo',
     authoring: 'psl',
     hashes: {
-      storageHash: '59a02aaa1b17af18da9827b9abd6e84e2f1ca0bae0056c8a9b1115d90d367ca9',
+      storageHash: 'b2932fc60989492888c761acf3f7732e0af4d58617fcc9f2e5cc93dc9b2d78ce',
       profileHash: MONGO_PROFILE_HASH,
     },
   },
@@ -169,7 +169,7 @@ const CELLS: ReadonlyArray<{
     target: 'mongo',
     authoring: 'typescript',
     hashes: {
-      storageHash: '4de0cc36761f793d1163bd29ba299cde56380cb4c02b4f943edf1796c877e903',
+      storageHash: 'c9e8a010e9db4777e76dd0e73eeb2abd9c80e2405566d2954ebf59a4417d806b',
       profileHash: MONGO_PROFILE_HASH,
     },
   },
@@ -177,8 +177,8 @@ const CELLS: ReadonlyArray<{
     target: 'sqlite',
     authoring: 'psl',
     hashes: {
-      storageHash: '5f01bdf8e242448a114e05c2fe2e5d7d39add19c8c0cfb9257d319f08a0b86c7',
-      executionHash: 'e896a1b1e3c931b4091430b26fe7719bfe41520e8f1b3b1fa3e58ae9298d6b19',
+      storageHash: 'c3e9cfb9c84d1dbe62a1e12f22eb835eacf9af4b5387fc6f7dc5741c1ba4a7ce',
+      executionHash: 'eb869712d5efcf43375706d3f6c1c29cac3bc4844715400fc5ad5bb708fca160',
       profileHash: SQLITE_PROFILE_HASH,
     },
   },
@@ -186,8 +186,8 @@ const CELLS: ReadonlyArray<{
     target: 'sqlite',
     authoring: 'typescript',
     hashes: {
-      storageHash: '7edbc98c9bd34222d60fa4d3e50d57f9b593eb2fdf552ed960746662ad1c386f',
-      executionHash: '2e6b2d12b2dc17d6a7311d5adb0d9749e46ca8dbc64b111c860a3b50db3e4490',
+      storageHash: '9e1d67418e0258a7f8383b126fcac7cdc7636c45870443146f9877085128228b',
+      executionHash: '1d945c3a1dda702e44b162add72f1cbe148de6daeb7695287ebf1f263fd691fa',
       profileHash: SQLITE_PROFILE_HASH,
     },
   },
@@ -195,8 +195,8 @@ const CELLS: ReadonlyArray<{
     target: 'mysql',
     authoring: 'psl',
     hashes: {
-      storageHash: '69f96008cfede7ba79a753d8a54f534aa01d15c3a56daf7e763c895855cc9199',
-      executionHash: 'e896a1b1e3c931b4091430b26fe7719bfe41520e8f1b3b1fa3e58ae9298d6b19',
+      storageHash: 'cf724f3807fcb3623dec25a6bfb594b2dcc88c5803665cf355e6d53aaafd8230',
+      executionHash: 'eb869712d5efcf43375706d3f6c1c29cac3bc4844715400fc5ad5bb708fca160',
       profileHash: MYSQL_PROFILE_HASH,
     },
   },
@@ -204,8 +204,8 @@ const CELLS: ReadonlyArray<{
     target: 'mysql',
     authoring: 'typescript',
     hashes: {
-      storageHash: '80589494705fcc70ba98bf07d0decbe6faa06988ef8d452729586da4546d7dcf',
-      executionHash: '2e6b2d12b2dc17d6a7311d5adb0d9749e46ca8dbc64b111c860a3b50db3e4490',
+      storageHash: '1a345269f6c02c07a291f90c244dfcccd9253a121e31e4b1c69427afe69f74a4',
+      executionHash: '1d945c3a1dda702e44b162add72f1cbe148de6daeb7695287ebf1f263fd691fa',
       profileHash: MYSQL_PROFILE_HASH,
     },
   },

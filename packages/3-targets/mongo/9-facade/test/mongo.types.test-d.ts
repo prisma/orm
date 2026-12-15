@@ -92,7 +92,7 @@ type EnumContract = MongoContractWithTypeMaps<
     readonly roots: Record<string, never>;
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly enum: { readonly Role: RoleEnum };
           readonly models: Record<string, never>;
           readonly valueObjects: Record<string, never>;
@@ -101,8 +101,8 @@ type EnumContract = MongoContractWithTypeMaps<
     };
     readonly storage: {
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: { readonly collection: Record<string, never> };
         };
@@ -119,7 +119,7 @@ type EnumContract = MongoContractWithTypeMaps<
 
 declare const enumDb: MongoClient<EnumContract>;
 
-test('db.enums.Role is a ContractEnumAccessor (unbound projection, no __unbound__ key needed)', () => {
+test('db.enums.Role is a ContractEnumAccessor (unbound projection, no unbound key needed)', () => {
   expectTypeOf<(typeof enumDb)['enums']['Role']>().toMatchTypeOf<ContractEnumAccessor<RoleEnum>>();
 });
 
@@ -165,7 +165,7 @@ test('TS DSL defineContract: db.enums.Role.members.User resolves to "user" liter
 test('TS DSL defineContract: namespace enum slot is typed without a cast', () => {
   // MongoDomainNamespaceFromDefinition now includes enum?, so reading the
   // entries from a built contract doesn't need a RuntimeNs cast.
-  type Ns = (typeof dslContract)['domain']['namespaces']['__unbound__'];
+  type Ns = (typeof dslContract)['domain']['namespaces']['unbound'];
   type RoleEntry = NonNullable<Ns['enum']>['Role'];
   type MemberValue = RoleEntry['members'][number]['value'];
   expectTypeOf<MemberValue>().toEqualTypeOf<'user' | 'admin'>();

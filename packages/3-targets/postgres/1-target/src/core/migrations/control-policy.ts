@@ -1,4 +1,4 @@
-import type { Contract, ControlPolicy } from '@internal/contract/types';
+import { type Contract, type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   ControlPolicySubject,
   SqlPlannerConflict,
@@ -6,7 +6,7 @@ import type {
 } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome } from '@internal/framework-components/control';
-import { entityAt, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { entityAt } from '@internal/framework-components/ir';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';

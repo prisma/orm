@@ -9,6 +9,7 @@ import {
   type ContractValueObject,
   type ContractWithDomain,
   type StorageBase,
+  UNBOUND_NAMESPACE_ID,
   valueObjectAt,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
@@ -24,7 +25,6 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
