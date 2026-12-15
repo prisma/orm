@@ -31,8 +31,8 @@ A database from `create-db` is deleted at its `deletionDate` unless the user cla
 
 Before you deploy the app, or put it online to share:
 
-1. Ask the user whether they have claimed the database. You cannot check this yourself. If they have not, tell them the app uses an unclaimed database, and show them the claim URL and the deletion time. Claiming is free and needs a Prisma account, so the user does it, not the agent. Keep the database they built on; do not create a new one for the deploy.
-2. Set the same connection string as `DATABASE_URL` on the host that runs the app, in its environment or secret settings, not in committed files.
-3. If the database was already deleted, tell the user that its data is gone. Create a new one as described above, apply the app's schema to it as described in [`migrations.md`](migrations.md), and set it on the host.
+1. Ask the user whether they have claimed the database. You cannot check this yourself. If they have not, tell them the app uses an unclaimed database, and show them the claim URL and the deletion time. The deletion time is the `deletionDate` in the `create-db` output; `.env` does not store it, so in a later session say the database is deleted 72 hours after it was created and ask the user when that was. Claiming is free and needs a Prisma account, so the user does it, not the agent. Keep the database they built on: it holds their data, and the claim URL applies only to it. A new database would start empty and unclaimed.
+2. Set the same connection string on the host that runs the app, in the variable the app reads (usually `DATABASE_URL`), in its environment or secret settings, not in committed files.
+3. If the database was already deleted, tell the user that its data is gone. Create a new one as described above. It is empty, so apply the app's schema to it as described in [`migrations.md`](migrations.md), and set it on the host.
 
 The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db#deploy-or-share-your-app-with-a-create-db-database) covers deploying with a claimed database.
