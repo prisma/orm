@@ -1024,7 +1024,7 @@
 ./migration-tools/migration-ts: function hasMigrationTs(packageDir: string): Promise<boolean>
 ./migration-tools/migration-ts: function shebangLineFor(runtime: ScaffoldRuntime): string
 ./migration-tools/migration-ts: function writeMigrationTs(packageDir: string, content: string): Promise<void>
-./migration-tools/migration-ts: type ScaffoldRuntime = NonExhaustive<'bun' | 'deno' | 'node'>
+./migration-tools/migration-ts: type ScaffoldRuntime = NonExhaustive<'bun' | 'node'>
 ./migration-tools/migration: abstract class Migration<_TOperation extends MigrationPlanOperation = MigrationPlanOperation, TFamilyId extends string = string, TTargetId extends string = string, _Start extends Contract = Contract, _End extends Contract = Contract> implements MigrationPlan
 ./migration-tools/migration: class Migration, abstract readonly required property get operations(): readonly (MigrationPlanOperation | Promise<MigrationPlanOperation>)[]
 ./migration-tools/migration: class Migration, abstract readonly required property targetId: string
@@ -1448,7 +1448,7 @@
 ./migration-tools: type RefDocument = RefDocumentV1
 ./migration-tools: type Refs = Readonly<Record<string, RefEntry>>
 ./migration-tools: type ResolveRecordedPathOutcome = NonExhaustive<{ readonly kind: 'ok'; readonly result: PerSpacePlan; } | { readonly kind: 'unreachable'; } | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[]; }, 'kind'>
-./migration-tools: type ScaffoldRuntime = NonExhaustive<'bun' | 'deno' | 'node'>
+./migration-tools: type ScaffoldRuntime = NonExhaustive<'bun' | 'node'>
 ./migration-tools: type SpaceVerifierViolation = NonExhaustive<{ readonly kind: 'declaredButUnmigrated'; readonly spaceId: string; readonly remediation: string; } | { readonly kind: 'hashMismatch'; readonly spaceId: string; readonly priorHeadHash: string; readonly signatureHash: string; readonly remediation: string; } | { readonly kind: 'invariantsMismatch'; readonly spaceId: string; readonly onDiskInvariants: readonly string[]; readonly signatureInvariants: readonly string[]; readonly remediation: string; } | { readonly kind: 'orphanSignature'; readonly spaceId: string; readonly remediation: string; } | { readonly kind: 'orphanSpaceDir'; readonly spaceId: string; readonly remediation: string; }, 'kind'>
 ./migration-tools: type ValidSpaceId = string & { readonly __brand: 'ValidSpaceId'; }
 ./migration-tools: type VerifierError = { readonly kind: 'introspectionFailure'; readonly detail: string; }
