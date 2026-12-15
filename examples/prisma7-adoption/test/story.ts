@@ -56,19 +56,18 @@ export async function run(
   return output;
 }
 
-/** The envelope of the `result` event in the line-delimited JSON a Prisma 8 command prints. */
+/** The one envelope a Prisma 8 command prints on stdout under --json; `run` also captures stderr. */
 export function resultEnvelope(output: string): {
   readonly ok: boolean;
   readonly result: Record<string, unknown>;
   readonly diagnostics: readonly { readonly code: string }[];
 } {
-  const terminal = output
+  const envelopes = output
     .split('\n')
     .filter((line) => line.startsWith('{'))
-    .map((line) => JSON.parse(line))
-    .find((event) => event.kind === 'result');
-  expect(terminal, output).toBeDefined();
-  return terminal.envelope;
+    .map((line) => JSON.parse(line));
+  expect(envelopes, output).toHaveLength(1);
+  return envelopes[0];
 }
 
 export async function verifyHasNoFindings(cwd: string, databaseUrl: string): Promise<void> {

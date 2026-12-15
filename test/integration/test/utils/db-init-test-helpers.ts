@@ -1,6 +1,6 @@
 import { loadOrmConfig, ormCommandFamily } from '@internal/cli';
 import { ifDefined } from '@internal/utils/defined';
-import type { StreamEvent } from '@prisma/cli-engine';
+import type { Envelope } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import type { setupTestDirectoryFromFixtures } from './cli-test-helpers';
 import { ormEngineMount, setupDbTestFixture } from './cli-test-helpers';
@@ -26,22 +26,21 @@ export interface DbInitRun {
   readonly exitCode: number;
   readonly stdout: string;
   readonly stderr: string;
-  /** Parsed stream (events plus the terminal result) in json mode. */
-  readonly json: readonly StreamEvent[];
+  /** The envelope a --json run printed; undefined in human mode. */
+  readonly envelope: Envelope | undefined;
   /**
    * The command's own document: the envelope's `result` when it completed and
    * its `error` when it did not. Undefined for a run that never settled a
-   * command, and in human mode, where no frame is written.
+   * command, and in human mode, where no envelope is written.
    */
   readonly document: unknown;
 }
 
-function terminalDocument(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result') {
+function terminalDocument(envelope: Envelope | undefined): unknown {
+  if (envelope === undefined) {
     return undefined;
   }
-  return terminal.envelope.ok ? terminal.envelope.result : terminal.envelope.error;
+  return envelope.ok ? envelope.result : envelope.error;
 }
 
 /**
@@ -66,7 +65,7 @@ export async function runDbInit(
       loadOrmConfig({ cwd: testSetup.testDir, ...ifDefined('configPath', configPath) }),
   });
   // Both streams are one terminal, as in the journey harness, so stdout carries
-  // no data lines. A step that wants the JSON frames passes --json.
+  // no data lines. A step that wants the JSON envelope passes --json.
   const run = await cli.run(['db', 'init', ...args], {
     cwd: testSetup.testDir,
     isTty: { stdout: true, stderr: true },
@@ -76,8 +75,8 @@ export async function runDbInit(
     exitCode: run.exitCode,
     stdout: run.stdout,
     stderr: run.stderr,
-    json: run.json,
-    document: terminalDocument(run.json),
+    envelope: run.envelope,
+    document: terminalDocument(run.envelope),
   };
 }
 

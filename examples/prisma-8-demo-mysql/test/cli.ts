@@ -32,9 +32,8 @@ export async function prisma(
     ({ stdout }) => ({ stdout, exitCode: 0 }),
     (error: { stdout: string; code: number }) => ({ stdout: error.stdout, exitCode: error.code }),
   );
-  const lines = stdout.trim().split('\n');
-  const last = JSON.parse(lines[lines.length - 1] ?? '{}');
-  return { exitCode, result: last.envelope?.result ?? last.envelope };
+  const envelope = JSON.parse(stdout);
+  return { exitCode, result: envelope.result ?? envelope };
 }
 
 export interface ProjectCopy {

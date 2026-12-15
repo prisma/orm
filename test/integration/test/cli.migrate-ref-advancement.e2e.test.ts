@@ -451,9 +451,9 @@ withTempDir(({ createTempDir }) => {
           ]);
 
           expect(run.exitCode).not.toBe(0);
-          expect(run.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: { ok: false, error: { code: 'MIGRATION.INVALID_REF_NAME' } },
+          expect(run.envelope).toMatchObject({
+            ok: false,
+            error: { code: 'MIGRATION.INVALID_REF_NAME' },
           });
         });
       },
@@ -501,7 +501,7 @@ withTempDir(({ createTempDir }) => {
           ]);
 
           expect(run.exitCode).not.toBe(0);
-          expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+          expect(run.envelope).toMatchObject({ ok: false });
           expect(refFilesAbsent(refsDir, 'staging')).toBe(true);
         });
       },

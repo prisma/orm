@@ -180,9 +180,8 @@ withTempDir(({ createTempDir }) => {
           const failed = await runMigrate(project, ['--json']);
           expect(failed.exitCode).not.toBe(0);
 
-          const terminal = failed.json.at(-1);
-          const envelope =
-            terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+          const terminal = failed.envelope;
+          const envelope = terminal;
           expect(envelope).toMatchObject({
             ok: false,
             error: { meta: { kind: 'neverPlanned', spaceId: 'app' } },

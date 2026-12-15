@@ -330,9 +330,8 @@ describe('emit parity fixture diagnostics', () => {
           { testDir: testSetup.testDir, configPath: testSetup.pslConfigPath },
           ['contract', 'emit', '--json'],
         );
-        const terminal = run.json.at(-1);
-        const envelope =
-          terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+        const terminal = run.envelope;
+        const envelope = terminal;
 
         expect(run.exitCode).toBe(2);
         expect(envelope).toMatchObject({

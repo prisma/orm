@@ -16,7 +16,7 @@ import { MigrationCLI } from '@internal/cli/migration-cli';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import type { EngineEvent, MountedTree, PresentedResult, StreamEvent } from '@prisma/cli-engine';
+import type { EngineEvent, Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import { createTestCli, type TestCli } from '@prisma/cli-engine/testing';
 import { afterEach, beforeEach } from 'vitest';
 
@@ -33,7 +33,7 @@ export interface EngineRunResult {
   readonly stdout: string;
   readonly stderr: string;
   readonly events: readonly EngineEvent[];
-  readonly json: readonly StreamEvent[];
+  readonly envelope: Envelope | undefined;
   readonly presented: PresentedResult<unknown> | undefined;
 }
 
@@ -143,7 +143,7 @@ export async function runOnEngine(
     stdout: run.stdout,
     stderr: run.stderr,
     events: run.events,
-    json: run.json,
+    envelope: run.envelope,
     presented: run.presented,
   };
 }

@@ -21,8 +21,8 @@ const emitFixtureSubdir = 'emit';
 
 /** What the run settled with, read off the terminal frame of the json stream. */
 function settledEnvelope(run: EngineRunResult): CompletedEnvelope | ErroredEnvelope | undefined {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+  const terminal = run.envelope;
+  return terminal;
 }
 
 describe('emit command', () => {
@@ -605,9 +605,8 @@ model Post {
       const run = await runOnEngine(testSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
 
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const terminal = run.envelope;
+      const envelope = terminal;
       expect(envelope).toMatchObject({
         ok: false,
         error: {
@@ -654,9 +653,8 @@ model Post {
 
       const run = await runOnEngine(testSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const terminal = run.envelope;
+      const envelope = terminal;
       expect(envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.SOURCE_LOAD_FAILED', why: 'Schema has 3 errors' },
@@ -685,9 +683,8 @@ model Post {
       const run = await runOnEngine(testSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
 
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const terminal = run.envelope;
+      const envelope = terminal;
       expect(envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.VERSION_MARKER_MISSING' },
