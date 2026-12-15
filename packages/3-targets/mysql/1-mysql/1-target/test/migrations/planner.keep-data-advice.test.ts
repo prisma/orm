@@ -28,8 +28,8 @@ function contractWith(
         relations: {},
         ...(base === undefined
           ? {}
-          : { base: { namespace: asNamespaceId('__unbound__'), model: base } }),
-        storage: { table, namespaceId: '__unbound__', fields: { id: { column: 'id' } } },
+          : { base: { namespace: asNamespaceId('unbound'), model: base } }),
+        storage: { table, namespaceId: 'unbound', fields: { id: { column: 'id' } } },
       },
     ]),
   );
@@ -60,7 +60,7 @@ describe('MysqlMigrationPlanner, advice on keeping the rows of a dropped table',
     expect(dataLossOf(from, to)).toEqual([
       {
         operationIndex: 1,
-        subject: { kind: 'model', namespaceId: '__unbound__', model: 'Profile' },
+        subject: { kind: 'model', namespaceId: 'unbound', model: 'Profile' },
         loss: 'drop',
         label: 'Drop table profiles',
         keepDataAdvice:
@@ -82,7 +82,7 @@ describe('MysqlMigrationPlanner, advice on keeping the rows of a dropped table',
     expect(dataLossOf(from, to)).toEqual([
       {
         operationIndex: 2,
-        subject: { kind: 'model', namespaceId: '__unbound__', model: 'Task' },
+        subject: { kind: 'model', namespaceId: 'unbound', model: 'Task' },
         loss: 'drop',
         label: 'Drop table tasks',
         keepDataAdvice:

@@ -58,7 +58,7 @@ The FK reference carrier, `ForeignKeyReference`, gains an optional `spaceId`:
 
 ```ts
 export class ForeignKeyReference extends SqlNode {
-  readonly namespaceId: NamespaceId;  // UNBOUND_NAMESPACE_ID ('__unbound__') for single-namespace refs
+  readonly namespaceId: NamespaceId;  // UNBOUND_NAMESPACE_ID ('unbound') for single-namespace refs
   readonly tableName: string;
   readonly columns: readonly string[];
   declare readonly spaceId?: string;  // absent = local; present = cross-space

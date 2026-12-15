@@ -43,8 +43,8 @@ const baseContract: MongoContract = {
   }),
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {

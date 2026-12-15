@@ -32,7 +32,7 @@ function migration(dirName: string) {
 
 describe('postgis extension descriptor', () => {
   it('declares the postgis extension and the parameterised geometry type', () => {
-    const unboundNamespace = space.contractJson.storage.namespaces['__unbound__'] as {
+    const unboundNamespace = space.contractJson.storage.namespaces['unbound'] as {
       readonly entries: Record<string, Record<string, unknown>>;
     };
     expect(unboundNamespace.entries).toEqual({

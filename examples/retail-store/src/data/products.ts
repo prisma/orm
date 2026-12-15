@@ -3,7 +3,7 @@ import { MongoParamRef } from '@prisma/orm-mongo/value';
 import type { FieldOutputTypes } from '../contract';
 import type { Db } from '../db';
 
-type Product = FieldOutputTypes['__unbound__']['Product'];
+type Product = FieldOutputTypes['unbound']['Product'];
 
 type StoredProduct = Omit<Product, 'id'> & { readonly _id: Product['id'] };
 

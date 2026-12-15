@@ -29,7 +29,7 @@ type TablesInNamespace<NS extends { readonly entries: NamespaceEntries }> =
     : Readonly<Record<string, StorageTable>>;
 
 // Union of every table name declared in any namespace of `C`. Replaces
-// the prior `UnboundTables<C>` indexing (which only saw `__unbound__`).
+// the prior `UnboundTables<C>` indexing (which only saw the `unbound` namespace).
 export type UnboundTables<C extends TableProxyContract> = {
   readonly [Name in TableNamesAcrossNamespaces<C>]: TableInAnyNamespace<C, Name>;
 };

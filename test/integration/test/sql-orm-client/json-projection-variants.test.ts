@@ -35,8 +35,8 @@ const sqliteContract = new TestSqlContractSerializer().deserializeContract({
   storage: {
     storageHash: 'test-core',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             post: {

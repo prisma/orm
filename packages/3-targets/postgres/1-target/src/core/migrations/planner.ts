@@ -1,4 +1,8 @@
-import { type Contract, governingControlPolicy } from '@internal/contract/types';
+import {
+  type Contract,
+  governingControlPolicy,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   appliedStatementsInOrder,
   backfillOfDefaultedField,
@@ -45,8 +49,6 @@ import {
   issueOutcome,
   type MigrationOperationPolicy,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
@@ -1250,7 +1252,7 @@ function extensionsDeclaredByPacks(
           .map(
             (name): SqlPlannerConflict => ({
               kind: 'unsupportedOperation',
-              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
+              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_NAMESPACE_ID}".`,
               why: `${thenEmit('Remove this declaration from the contract source')}; then run the command again. The extension that declares database extension "${name}" installs it.`,
             }),
           ),

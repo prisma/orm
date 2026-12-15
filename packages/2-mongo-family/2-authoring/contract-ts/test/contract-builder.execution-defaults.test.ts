@@ -1,8 +1,7 @@
 import { computeExecutionHash } from '@internal/contract/test';
-import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
+import { domainModelsAtDefaultNamespace, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import { singleGeneratorBinding } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { defineContract } from '../src/contract-builder';
 import type { FieldBuilder } from '../src/contract-dsl';
@@ -162,7 +161,7 @@ describe('Mongo TS generated field misuse', () => {
     }));
 
     expect({
-      field: contract.domain.namespaces.__unbound__.models.Post.fields.createdAt,
+      field: contract.domain.namespaces.unbound.models.Post.fields.createdAt,
       defaults: contract.execution?.mutations.defaults,
     }).toEqual({
       field: { type: { kind: 'scalar', codecId: 'mongo/date@1' }, nullable: true, many: false },

@@ -15,7 +15,7 @@ const threads = {
   roots: {},
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           Comment: {
             fields: { body: text },

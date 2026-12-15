@@ -21,7 +21,7 @@ const purse = (amount: string, code: string) => ({
 
 describe('a bare Decimal on MongoDB', () => {
   it('is typed BigNumber in the emitted contract, and Decimal(as: string) as text', () => {
-    type Purse = FieldOutputTypes['__unbound__']['Purse'];
+    type Purse = FieldOutputTypes['unbound']['Purse'];
     expectTypeOf<Purse['amount']>().toEqualTypeOf<BigNumber>();
     expectTypeOf<Purse['history']>().toEqualTypeOf<readonly BigNumber[]>();
     expectTypeOf<Purse['limit']>().toEqualTypeOf<{ readonly value: BigNumber } | null>();

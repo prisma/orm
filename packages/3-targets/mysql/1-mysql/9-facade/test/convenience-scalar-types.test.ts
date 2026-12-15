@@ -133,7 +133,7 @@ describe('a MySQL scalar convenience type', () => {
 
   it.each(rows)('%s is a column of %s', (convenience, _explicit, codecId, typeParams) => {
     const result = emit(model(`v ${convenience}`));
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -155,7 +155,7 @@ describe('a MySQL scalar convenience type', () => {
       return JSON.parse(JSON.stringify(result.value.storage));
     };
     const tenZero = storageOf('NumericString(10, 0)');
-    expect(tenZero.namespaces['__unbound__'].entries.table.event.columns.v).toMatchObject({
+    expect(tenZero.namespaces['unbound'].entries.table.event.columns.v).toMatchObject({
       codecId: 'mysql/decimal@1',
       typeParams: { precision: 10, scale: 0 },
     });
@@ -181,7 +181,7 @@ describe('a MySQL scalar convenience type', () => {
     expect(failure(model('v NumericString @default("12.5")'))).toContain(wholeNumber);
     expect(failure(model('v NumericString(10) @default("12.5")'))).toContain(wholeNumber);
     const whole = emit(model('v NumericString @default(12)'));
-    expect(whole.ok && whole.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(whole.ok && whole.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: { event: { columns: { v: { default: { kind: 'literal', value: '12' } } } } },
       },
@@ -197,7 +197,7 @@ describe('a MySQL scalar convenience type', () => {
         'ten    NumericString(10) @default("-12.00")',
       ),
     );
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -223,7 +223,7 @@ describe('a MySQL scalar convenience type', () => {
         'count  BigInt(as: number) @default(7)',
       ),
     );
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -254,7 +254,7 @@ describe('a MySQL scalar convenience type', () => {
         'nul   Json @default(json`null`)',
       ),
     );
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -277,7 +277,7 @@ describe('a MySQL scalar convenience type', () => {
 
   it('fills an unwritten scale with 30 whether or not the precision is written, so Decimal(precision: 40) has 10 digits before the point', () => {
     const result = emit(model('v Decimal(precision: 40)', 'w NumericString(40)'));
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -365,7 +365,7 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
     );
     const columns: Readonly<
       Record<string, { readonly codecId: string; readonly typeParams?: unknown }>
-    > = contract.storage.namespaces['__unbound__']?.entries.table?.['event']?.columns ?? {};
+    > = contract.storage.namespaces['unbound']?.entries.table?.['event']?.columns ?? {};
     const shape = (name: string) => [columns[name]?.codecId, columns[name]?.typeParams];
     expect({
       id: shape('id'),
@@ -439,7 +439,7 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
         ),
       );
     const tenZero = storageOf([10, 0]);
-    expect(tenZero.namespaces['__unbound__'].entries.table.Event.columns.v).toMatchObject({
+    expect(tenZero.namespaces['unbound'].entries.table.Event.columns.v).toMatchObject({
       typeParams: { precision: 10, scale: 0 },
       default: { kind: 'literal', value: '12' },
     });

@@ -1,5 +1,4 @@
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';

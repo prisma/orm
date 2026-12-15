@@ -9,8 +9,8 @@ import {
   type ControlPolicy,
   profileHash,
   type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   indexInputFromSerialized,
   type ReferentialAction,

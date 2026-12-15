@@ -59,7 +59,7 @@ function contextForInterpretOptions(
   }
   return {
     composedExtensions: [],
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     composedExtensionContracts: new Map(),
     authoringContributions: {
       type: { ...scalarsFromCodecIds, ...authoring?.type },

@@ -15,7 +15,7 @@ export function enumField(codecId: string, enumName: string, nullable = false): 
     valueSet: {
       plane: 'domain',
       entityKind: 'enum',
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
       entityName: enumName,
     },
   };
@@ -42,7 +42,7 @@ export function arrayEnumField(
     valueSet: {
       plane: 'domain',
       entityKind: 'enum',
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
       entityName: enumName,
     },
   };
@@ -57,13 +57,13 @@ export function memberEnumField(codecId: string, enumName: string): ContractValu
     valueSet: {
       plane: 'storage',
       entityKind: 'valueSet',
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
       entityName: enumName,
     },
   };
 }
 
-function valueObjectType(entityName: string, namespaceId = '__unbound__'): ContractField['type'] {
+function valueObjectType(entityName: string, namespaceId = 'unbound'): ContractField['type'] {
   return {
     kind: 'valueObject',
     plane: 'storage',
@@ -76,7 +76,7 @@ function valueObjectType(entityName: string, namespaceId = '__unbound__'): Contr
 export function voField(
   name: string,
   nullable = false,
-  namespaceId = '__unbound__',
+  namespaceId = 'unbound',
 ): FieldWithoutValueSet {
   return { type: valueObjectType(name, namespaceId), nullable, many: false };
 }

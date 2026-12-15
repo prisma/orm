@@ -24,7 +24,7 @@ const mongoTargetPack = {
   familyId: 'mongo',
   targetId: 'mongo',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   authoring: { type: mongoTestScalarTypes },
   generatorFunctions: [
     {
@@ -99,7 +99,7 @@ test('the built contract types its execution defaults with the collection and fi
   expectTypeOf<Defaults>().toEqualTypeOf<
     | {
         readonly ref: {
-          readonly namespace: '__unbound__';
+          readonly namespace: 'unbound';
           readonly entry: 'posts';
           readonly field: 'createdAt';
         };
@@ -107,7 +107,7 @@ test('the built contract types its execution defaults with the collection and fi
       }
     | {
         readonly ref: {
-          readonly namespace: '__unbound__';
+          readonly namespace: 'unbound';
           readonly entry: 'posts';
           readonly field: 'touchedAt';
         };
@@ -137,7 +137,7 @@ test('the built contract types an execution default ref with the stored name of 
   type Defaults = NonNullable<(typeof contract)['execution']>['mutations']['defaults'][number];
   expectTypeOf<Defaults>().toEqualTypeOf<{
     readonly ref: {
-      readonly namespace: '__unbound__';
+      readonly namespace: 'unbound';
       readonly entry: 'posts';
       readonly field: 'created_at';
     };

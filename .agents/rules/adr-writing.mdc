@@ -8,7 +8,6 @@ alwaysApply: false
 - **Lead with a grounding example and the decision.** Open with a representative code or usage sample that can be copied and run, and the decision itself. *Then* build up **why → how → consequences**, and put **alternatives considered last**. The "why" starts with what goes wrong without the decision, before any mechanism. Don't open with context or rejected designs: a reader should see what the decision *is* first.
 - **ADRs are long-lived — no transient references.** No ticket numbers, no PR numbers, no milestone or task IDs, and no "before this refactor / what we used to do" framing. Code and other docs may cite a Linear ticket; an ADR may not, because it is read long after the ticket matters. The shape you replaced is an *alternative considered*, stated timelessly. History stays only where it explains something permanent, such as versions that remain published.
 - Keep responsibility splits explicit (e.g. adapter lowering vs codec encode/decode vs driver transport/normalization)
-- If an ADR discusses capabilities, follow `.cursor/rules/capabilities-ownership.mdc` for wording
 - If you need to describe sequencing (order of operations), keep it **short** and place it near the responsibilities/decision; avoid long procedural sections that read out-of-place
 - Use fenced code blocks for SQL (` ```sql `) and TS (` ```ts `); avoid nested backticks inside inline code
 - Worked examples should be end-to-end and make it obvious which layer owns each step (lane, adapter, codec, driver, runtime)

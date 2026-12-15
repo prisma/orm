@@ -214,7 +214,7 @@ describe('generateModelsType', () => {
     const result = generateModelsType(models, () => '{ readonly table: "users" }');
     expect(result).toContain('readonly User:');
     expect(result).toContain('readonly codecId: "sql/text@1"');
-    expect(result).toContain('readonly namespace: "__unbound__"');
+    expect(result).toContain('readonly namespace: "unbound"');
     expect(result).toContain('readonly model: "Post"');
     expect(result).toContain('readonly table: "users"');
   });
@@ -276,7 +276,7 @@ describe('generateModelsType', () => {
       Dog: makeModel({ base: crossRef('Animal') }),
     };
     const result = generateModelsType(models, noopStorage);
-    expect(result).toContain('readonly namespace: "__unbound__"');
+    expect(result).toContain('readonly namespace: "unbound"');
     expect(result).toContain('readonly model: "Animal"');
   });
 });
@@ -293,10 +293,10 @@ describe('generateRootsType', () => {
   it('generates literal object type for roots', () => {
     const result = generateRootsType({ users: crossRef('User'), posts: crossRef('Post') });
     expect(result).toContain(
-      'readonly users: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "User" }',
+      'readonly users: { readonly namespace: "unbound" & NamespaceId; readonly model: "User" }',
     );
     expect(result).toContain(
-      'readonly posts: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" }',
+      'readonly posts: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" }',
     );
   });
 });
@@ -310,7 +310,7 @@ describe('generateModelRelationsType', () => {
     const result = generateModelRelationsType({
       posts: { to: crossRef('Post'), cardinality: '1:N' },
     });
-    expect(result).toContain('readonly namespace: "__unbound__"');
+    expect(result).toContain('readonly namespace: "unbound"');
     expect(result).toContain('readonly model: "Post"');
     expect(result).toContain('readonly cardinality: "1:N"');
   });
@@ -400,7 +400,7 @@ describe('generateModelRelationsType', () => {
   });
 
   it('emits never for a cross-space relation (Option B non-navigable)', () => {
-    const crossSpaceRef = { namespace: '__unbound__', model: 'User', space: 'supabase' };
+    const crossSpaceRef = { namespace: 'unbound', model: 'User', space: 'supabase' };
     const result = generateModelRelationsType({
       user: {
         to: crossSpaceRef,
@@ -774,15 +774,15 @@ describe('generateValueObjectTypeAliases', () => {
     expect(
       generateValueObjectTypeAliases([
         ['Address', 'public'],
-        ['Point', '__unbound__'],
+        ['Point', 'unbound'],
       ]).split('\n'),
     ).toEqual([
       "type ValueObjectOutputTypes = ValueObjectTypesFromStorage<ContractBase['storage']['namespaces'], CodecTypes, ParameterizedOutputTypeFunctions, FieldTypeOverrides, \"output\">;",
       "type ValueObjectInputTypes = ValueObjectTypesFromStorage<ContractBase['storage']['namespaces'], CodecTypes, ParameterizedOutputTypeFunctions, FieldTypeOverrides, \"input\">;",
       'export type AddressOutput = ValueObjectOutputTypes["public"]["Address"];',
       'export type AddressInput = ValueObjectInputTypes["public"]["Address"];',
-      'export type PointOutput = ValueObjectOutputTypes["__unbound__"]["Point"];',
-      'export type PointInput = ValueObjectInputTypes["__unbound__"]["Point"];',
+      'export type PointOutput = ValueObjectOutputTypes["unbound"]["Point"];',
+      'export type PointInput = ValueObjectInputTypes["unbound"]["Point"];',
     ]);
   });
 });

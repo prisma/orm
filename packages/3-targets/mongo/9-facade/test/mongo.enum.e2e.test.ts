@@ -1,10 +1,10 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import {
   type CodecLookupWithDescriptors,
   createDataTypeLookup,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { assembleMongoCodecRegistry } from '@internal/mongo-codec';
 import {
   deriveCollectionValidators,
@@ -286,7 +286,7 @@ describe('mongo enum — end-to-end (replica set)', {
       // F14: MongoDomainNamespaceFromDefinition now carries enum?, so the
       // namespace enum entries are accessible without a RuntimeNs cast.
       // The members tuple preserves the literal value union via EnumTypeHandle.
-      type Ns = (typeof contract)['domain']['namespaces']['__unbound__'];
+      type Ns = (typeof contract)['domain']['namespaces']['unbound'];
       type RoleEntry = NonNullable<Ns['enum']>['Role'];
       type MemberValue = RoleEntry['members'][number]['value'];
       expectTypeOf<MemberValue>().toEqualTypeOf<'user' | 'admin'>();

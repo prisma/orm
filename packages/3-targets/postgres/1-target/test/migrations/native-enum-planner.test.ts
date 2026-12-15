@@ -441,7 +441,7 @@ describe('op building (typed DDL node)', () => {
 
   it('an unbound-namespace create builds a node with no schema so search_path resolves it', async () => {
     const { lowerer, received } = recordingLowerer();
-    await new CreateNativeEnumTypeCall('__unbound__', 'mood', ['happy']).toOp(lowerer);
+    await new CreateNativeEnumTypeCall('unbound', 'mood', ['happy']).toOp(lowerer);
     const node = received.find((n): n is PostgresCreateType => n instanceof PostgresCreateType);
     expect(node?.schema).toBeUndefined();
     expect(node?.name).toBe('mood');

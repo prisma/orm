@@ -4,9 +4,9 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { EmitStackInput } from '@internal/emitter';
 import { createTestContract, emit } from '@internal/emitter/test/utils';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   extractCodecTypeImports,
   extractComponentIds,
@@ -229,8 +229,8 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 const _contract: Contract = {} as any;
 const _storage: Contract['storage'] = _contract.storage;
 const _namespaces: Contract['storage']['namespaces'] = _storage.namespaces;
-const _tables: Contract['storage']['namespaces']['__unbound__']['entries']['table'] =
-  _namespaces['__unbound__'].entries.table;
+const _tables: Contract['storage']['namespaces']['unbound']['entries']['table'] =
+  _namespaces['unbound'].entries.table;
 
 // Verify we can access CodecTypes
 const _codecTypes: CodecTypes = {} as any;
@@ -239,7 +239,7 @@ const _codecTypes: CodecTypes = {} as any;
 const _sqlStorage: SqlStorage = _contract.storage;
 
 // Verify the contract type is correctly structured
-type UserTable = Contract['storage']['namespaces']['__unbound__']['entries']['table']['user'];
+type UserTable = Contract['storage']['namespaces']['unbound']['entries']['table']['user'];
 type UserColumns = UserTable['columns'];
 type UserIdColumn = UserColumns['id'];
 `;
@@ -392,12 +392,12 @@ const contract = new SqlContractSerializer().deserializeContract(contractJson) a
 
 // Verify we can access all exported types
 const _namespaces: Namespaces = contract.storage.namespaces;
-const _tables = _namespaces['__unbound__'].entries.table;
+const _tables = _namespaces['unbound'].entries.table;
 // Models resolve per-namespace from the domain plane (no flat top-level Models export).
-const _models = contract.domain.namespaces['__unbound__'].models;
+const _models = contract.domain.namespaces['unbound'].models;
 
 // Verify we can access nested types
-type UserTable = Namespaces['__unbound__']['entries']['table']['user'];
+type UserTable = Namespaces['unbound']['entries']['table']['user'];
 type UserColumns = UserTable['columns'];
 type UserIdColumn = UserColumns['id'];
 type UserIdCodecId = UserIdColumn['codecId'];

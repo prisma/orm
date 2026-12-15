@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'14d7c0572b82810bc4db485ebc5a470ceea9484b85880740307c37fd8b299b49'>;
+  StorageHashBase<'50b97213ed6c56e11415078236ac92894f65e8098531ca7deea1e1655a6d5205'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
@@ -343,14 +343,14 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
-        readonly kind: 'postgres-unbound-schema';
-        readonly entries: { readonly table: {} };
-      };
       readonly public: {
         readonly id: 'public';
         readonly kind: 'postgres-schema';
+        readonly entries: { readonly table: {} };
+      };
+      readonly unbound: {
+        readonly id: 'unbound';
+        readonly kind: 'postgres-unbound-schema';
         readonly entries: { readonly table: {} };
       };
     };

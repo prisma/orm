@@ -45,7 +45,7 @@ const model = (...fields: readonly string[]) =>
 function fieldTypes(schema: string) {
   const result = interpret(schema);
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
-  const fields = result.value.domain.namespaces['__unbound__']?.models['Doc']?.fields ?? {};
+  const fields = result.value.domain.namespaces['unbound']?.models['Doc']?.fields ?? {};
   return Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.type]));
 }
 

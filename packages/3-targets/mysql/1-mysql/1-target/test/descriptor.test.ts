@@ -13,7 +13,7 @@ describe('the MySQL target descriptor', () => {
       displayName: mysqlTargetDescriptorMeta.displayName,
     }).toEqual({
       targetId: 'mysql',
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       supportsNamespaces: false,
       displayName: 'MySQL',
     });

@@ -302,7 +302,7 @@ Week 3: Create migration H2 → H3 (add likes)
 - Each stage is a stable, testable milestone
 - Bootstrap speed is a constraint
 
-For most teams, regular migrations suffice and intermediate baselines can be retroactively added via squashing (ADR 102).
+For most teams, regular migrations suffice and intermediate baselines could be added later by squashing (ADR 102), which is not built.
 
 ### Option C: Bulk Update (Not Recommended)
 
@@ -405,8 +405,8 @@ const db_b = connect({
 - Can re-run initialization
 
 **If baseline migration fails:**
-- Rollback transaction (atomic per ADR 037)
-- Database reverts to previous state
+- Where the database runs DDL in a transaction, the migration transaction rolls back (ADR 037) and the database returns to its previous state
+- Where it does not, such as on MongoDB or MySQL, the operations that ran stay applied
 - Signature not written (only written after successful apply)
 
 **If adoption abandoned:**

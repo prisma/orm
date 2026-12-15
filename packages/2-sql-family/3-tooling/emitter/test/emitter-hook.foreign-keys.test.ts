@@ -36,8 +36,8 @@ describe('generateContractDts — FK literal (FK1)', () => {
             indexes: [{ columns: ['userId'], name: 'post_userId_idx', unique: false }],
             foreignKeys: [
               {
-                source: { namespaceId: '__unbound__', tableName: 'post', columns: ['userId'] },
-                target: { namespaceId: '__unbound__', tableName: 'user', columns: ['id'] },
+                source: { namespaceId: 'unbound', tableName: 'post', columns: ['userId'] },
+                target: { namespaceId: 'unbound', tableName: 'user', columns: ['id'] },
               },
             ],
           },
@@ -83,8 +83,8 @@ describe('generateContractDts — FK literal (FK1)', () => {
             indexes: [],
             foreignKeys: [
               {
-                source: { namespaceId: '__unbound__', tableName: 'post', columns: ['userId'] },
-                target: { namespaceId: '__unbound__', tableName: 'user', columns: ['id'] },
+                source: { namespaceId: 'unbound', tableName: 'post', columns: ['userId'] },
+                target: { namespaceId: 'unbound', tableName: 'user', columns: ['id'] },
                 name: 'post_userId_fkey',
                 onDelete: 'cascade',
               },

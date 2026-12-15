@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'cd9a1aac05962691c094debe6f156e8607b6bab6ec579633728c55bb65e62a92'>;
+  StorageHashBase<'c97b34427e9b593a4d0adb047848ca4b763db5367e4ebbacdf5f3c19c7616b86'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -180,7 +180,7 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
 type ParameterizedOutputTypeFunctions = never;
 
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly Reading: {
         readonly big: { readonly output: 1n | 10n; readonly input: 1n | 10n };
@@ -206,7 +206,7 @@ export type FieldInputTypes = FieldTypesFromDomain<
   ContractBase['storage']['namespaces']
 >;
 type ColumnTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly readings: {
       readonly big: { readonly output: 1n | 10n; readonly input: 1n | 10n };
       readonly text: { readonly output: 'low' | 'high'; readonly input: 'low' | 'high' };
@@ -230,11 +230,11 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Reading = {
-    big: FieldOutputTypes['__unbound__']['Reading']['big'];
-    id: FieldOutputTypes['__unbound__']['Reading']['id'];
-    real: FieldOutputTypes['__unbound__']['Reading']['real'];
-    text: FieldOutputTypes['__unbound__']['Reading']['text'];
-    when: FieldOutputTypes['__unbound__']['Reading']['when'];
+    big: FieldOutputTypes['unbound']['Reading']['big'];
+    id: FieldOutputTypes['unbound']['Reading']['id'];
+    real: FieldOutputTypes['unbound']['Reading']['real'];
+    text: FieldOutputTypes['unbound']['Reading']['text'];
+    when: FieldOutputTypes['unbound']['Reading']['when'];
     readonly [RelationKeys]?: never;
   };
 }
@@ -256,8 +256,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -325,14 +325,11 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly readings: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Reading';
-    };
+    readonly readings: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Reading' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Reading: {
             readonly fields: {
@@ -360,7 +357,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'readings';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly big: { readonly column: 'big' };
                 readonly id: { readonly column: 'id' };

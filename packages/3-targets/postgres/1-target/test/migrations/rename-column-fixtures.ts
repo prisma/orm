@@ -1,5 +1,10 @@
-import { type Contract, coreHash, crossRef, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  coreHash,
+  crossRef,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   type CheckConstraintInput,
   type IndexInput,

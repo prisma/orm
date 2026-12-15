@@ -6,17 +6,17 @@
   "roots": {
     "tasks": {
       "model": "Task",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Bug": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "id": {
@@ -102,7 +102,7 @@
             "variants": {
               "bug": {
                 "model": "Bug",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               }
             }
           }
@@ -112,7 +112,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "tasks": {
@@ -160,11 +160,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "fae050a6b4b796ada7899b1e05424ee7855826d73d5d952191aa0dd35f857538"
+    "storageHash": "cfc71c7e09f26e055d563afe35ecd6b51549d7df50846ccacc153183ce098264"
   },
   "requiredCapabilities": [],
   "extensions": {},

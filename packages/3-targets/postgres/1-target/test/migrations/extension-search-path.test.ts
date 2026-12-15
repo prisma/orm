@@ -19,7 +19,7 @@ import { PostgresExtensionSchemaNode } from '../../src/core/schema-ir/postgres-e
 import { postgresDiffSubjectGranularity } from '../../src/core/schema-ir/schema-node-kinds';
 import { postgresTypeComponents, postgresTypeLookups } from '../postgres-type-lookups';
 
-const UNBOUND = '__unbound__';
+const UNBOUND = 'unbound';
 
 const lowerer: ExecuteRequestLowerer = {
   lower: () => ({ sql: 'check', params: [] }),

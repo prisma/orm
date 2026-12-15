@@ -20,7 +20,7 @@ export const mongoTestStack = {
     familyId: 'mongo',
     targetId: 'mongo',
     version: '0.0.1',
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
   },
 } as const satisfies Pick<MongoContextInput, 'target'>;
 

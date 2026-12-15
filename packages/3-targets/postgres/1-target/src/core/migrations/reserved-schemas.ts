@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { changeInContractSource } from '@internal/family-sql/control';
 import { isPrismaContractSpace } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { PRISMA_TABLES_SCHEMA, RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA } from '../prisma-tables';

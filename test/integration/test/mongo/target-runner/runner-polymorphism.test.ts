@@ -151,7 +151,7 @@ function makeContractFromPsl(): MongoContract {
     sourceId: 'polymorphic-schema.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: scalarTypeConstructors,

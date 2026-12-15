@@ -79,7 +79,7 @@ const withColumns = (
     >
   >,
 ) => ({
-  storage: { namespaces: { __unbound__: { entries: { table: { event: { columns } } } } } },
+  storage: { namespaces: { unbound: { entries: { table: { event: { columns } } } } } },
 });
 
 const rows = [

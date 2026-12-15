@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CallSubjects,
   exactName,
@@ -29,7 +29,6 @@ import {
   type SchemaDiffIssue,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { RelationalSchemaNodeKind, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { mysqlError } from '../errors';

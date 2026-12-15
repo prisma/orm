@@ -42,9 +42,9 @@ type SpaceCollections = Readonly<Record<string, SpaceCollection>>;
 function collectionsOf(contract: unknown): SpaceCollections {
   return (
     contract as {
-      storage: { namespaces: { __unbound__: { entries: { collection: SpaceCollections } } } };
+      storage: { namespaces: { unbound: { entries: { collection: SpaceCollections } } } };
     }
-  ).storage.namespaces.__unbound__.entries.collection;
+  ).storage.namespaces.unbound.entries.collection;
 }
 
 /** The kinds of command a migration of the space after the first may run: a `collMod` that changes a validator, and an index's creation. */
@@ -160,7 +160,7 @@ function migrationsThatChangeConfigOrLedger(
 const contractCollections: Record<
   string,
   { readonly validator: { readonly jsonSchema: Record<string, unknown> } }
-> = contractJson.storage.namespaces.__unbound__.entries.collection;
+> = contractJson.storage.namespaces.unbound.entries.collection;
 
 /** The validator the first migration creates `collection` with. */
 function createdValidator(collection: string) {

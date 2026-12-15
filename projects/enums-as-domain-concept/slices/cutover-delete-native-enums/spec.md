@@ -55,8 +55,8 @@ non-goals scope native-enum adoption OUT. With introspection deleted, `contract
 infer` against a database containing `CREATE TYPE … AS ENUM` columns must fail with a
 clear, actionable diagnostic (name the type, say native enums are not adoptable,
 point at the value-set form) — never silently drop the column or print a stale native
-block (per the explicit-opt-in-over-diagnostics and namespace-diagnostic-wording
-rules, the wording names what was found and what to do). The
+block (per the explicit-opt-in-over-diagnostics
+rule, the wording names what was found and what to do). The
 `print-psl.enums.test.ts` native round-trip tests convert to assert the diagnostic.
 
 **4. Regenerate the demo migration history into the new representation, keeping it

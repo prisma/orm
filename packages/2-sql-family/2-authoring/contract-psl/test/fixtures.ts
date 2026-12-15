@@ -196,7 +196,7 @@ export const sqliteTarget: TargetPackRef<'sql', 'sqlite'> = {
   targetId: 'sqlite',
   id: 'sqlite',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   supportsNamespaces: false,
   displayName: 'SQLite',
 };

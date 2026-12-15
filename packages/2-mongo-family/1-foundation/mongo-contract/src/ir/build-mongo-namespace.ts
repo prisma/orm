@@ -1,8 +1,8 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   freezeNode,
   hydrateNamespaceEntities,
   NamespaceBase,
-  UNBOUND_NAMESPACE_ID,
 } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { composeMongoEntityKinds } from '../entity-kinds';

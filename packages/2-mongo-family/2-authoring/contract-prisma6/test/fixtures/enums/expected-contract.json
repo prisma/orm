@@ -4,13 +4,13 @@
   "targetFamily": "mongo",
   "roots": {
     "Post": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -30,7 +30,7 @@
                 "valueSet": {
                   "plane": "domain",
                   "entityKind": "enum",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityName": "Status"
                 }
               },
@@ -43,7 +43,7 @@
                 "valueSet": {
                   "plane": "domain",
                   "entityKind": "enum",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityName": "Role"
                 }
               }
@@ -101,10 +101,10 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "7daf882e8231e99846577bc5a77a06a915ed7c9868e336db14c0c0561168c2da",
+    "storageHash": "a7df9dd270cfe539e9b271a5a76b84dcd842cc517a9a312252bc73a009884476",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {

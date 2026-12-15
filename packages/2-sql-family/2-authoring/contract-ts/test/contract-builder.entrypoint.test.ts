@@ -150,7 +150,7 @@ describe('defineContract namespace declaration runtime guards', () => {
     familyId: 'sql',
     targetId: 'sqlite',
     version: '0.0.1',
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     supportsNamespaces: false,
     displayName: 'SQLite',
   } as const satisfies TargetPackRef<'sql', 'sqlite'>;
@@ -190,30 +190,6 @@ describe('defineContract namespace declaration runtime guards', () => {
         models: {},
       }),
     ).not.toThrow();
-  });
-
-  it('rejects the reserved IR sentinel `__unbound__` in the declared namespaces list', () => {
-    expect(() =>
-      defineContract({
-        ...testTypeLookups,
-        family: sqlFamilyPack,
-        target: postgresTargetPack,
-        namespaces: ['__unbound__'],
-        createNamespace: createTestSqlNamespace,
-        models: {},
-      }),
-    ).toThrow(/__unbound__.*reserved/i);
-
-    expect(() =>
-      defineContract({
-        ...testTypeLookups,
-        family: sqlFamilyPack,
-        target: postgresTargetPack,
-        namespaces: ['__unbound__'],
-        createNamespace: createTestSqlNamespace,
-        models: {},
-      }),
-    ).toThrow(expect.objectContaining({ code: 'CONTRACT.NAMESPACE_INVALID' }));
   });
 
   it('rejects the reserved parser-synthesised sentinel `__unspecified__` in the declared namespaces list', () => {

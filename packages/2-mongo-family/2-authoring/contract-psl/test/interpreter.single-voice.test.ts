@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { interpretMongoContract } from './interpreter-test-helpers';
 
@@ -119,7 +119,7 @@ model Item {
         type: {
           kind: 'valueObject',
           plane: 'storage',
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           entityKind: 'valueObject',
           entityName: 'String',
         },

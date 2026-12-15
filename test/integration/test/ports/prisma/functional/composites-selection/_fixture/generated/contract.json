@@ -6,12 +6,12 @@
   "roots": {
     "user": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "User": {
             "fields": {
@@ -28,7 +28,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Profile",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               }
@@ -52,7 +52,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "user": {
@@ -172,7 +172,7 @@
                     "entityKind": "valueObject",
                     "entityName": "Name",
                     "kind": "valueObject",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -185,7 +185,7 @@
                     "entityKind": "valueObject",
                     "entityName": "Thing",
                     "kind": "valueObject",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -195,7 +195,7 @@
                     "entityKind": "valueObject",
                     "entityName": "Name",
                     "kind": "valueObject",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -221,11 +221,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "b3c91e79fa787fa88c766f5ddab1d452e0f30282ed28fdca06e062df1145bd60"
+    "storageHash": "27b9173b6e281f33b6cd238a51d03d573bbc90ef2a650c54e37cc007144413c5"
   },
   "requiredCapabilities": [],
   "extensions": {},

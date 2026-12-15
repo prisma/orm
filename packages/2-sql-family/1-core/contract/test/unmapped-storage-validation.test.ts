@@ -1,9 +1,9 @@
 /**
  * Storage no model maps: a column no field maps, a table no model maps, and a foreign key no relation travels. The contract validates; every field must map a column that exists, and a generated default must target a column a field maps.
  */
+
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import type { ContractModel } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type ContractModel, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -89,7 +89,7 @@ describe('storage no model maps', () => {
 
     expect(() => validateSqlContractFully(contract)).toThrow(
       new ContractValidationError(
-        'Model "__unbound__:User" field "email" has no entry in storage.fields, so no column holds it',
+        'Model "unbound:User" field "email" has no entry in storage.fields, so no column holds it',
         'storage',
       ),
     );
@@ -113,7 +113,7 @@ describe('storage no model maps', () => {
 
     expect(() => validateSqlContractFully(contract)).toThrow(
       new ContractValidationError(
-        'Execution default for column "legacy_key" of table "__unbound__.user" targets a column no field maps; execution defaults are declared on fields. Give the column a database default instead.',
+        'Execution default for column "legacy_key" of table "unbound.user" targets a column no field maps; execution defaults are declared on fields. Give the column a database default instead.',
         'storage',
       ),
     );

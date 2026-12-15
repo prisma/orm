@@ -10,7 +10,13 @@
  * window.
  */
 
-import { type Contract, type ControlPolicy, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  type ControlPolicy,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ExecuteRequestLowerer,
   SqlControlAdapter,
@@ -20,7 +26,6 @@ import {
   type ControlStack,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

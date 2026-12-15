@@ -31,7 +31,7 @@ const admin: ContractModel<MongoModelStorage> = {
   fields: { level: scalarField('mongo/int32@1') },
   relations: {},
   storage: { collection: 'users', fields: { level: { field: 'admin_level' } } },
-  base: { namespace: asNamespaceId('__unbound__'), model: 'User' },
+  base: { namespace: asNamespaceId('unbound'), model: 'User' },
 };
 
 const models = { User: user, Admin: admin };
@@ -95,6 +95,6 @@ describe('stored names', () => {
   });
 
   it('reads the models of a namespace as MongoDB models', () => {
-    expect(mongoModelsOf({ namespaces: { __unbound__: { models } } }, '__unbound__')).toBe(models);
+    expect(mongoModelsOf({ namespaces: { unbound: { models } } }, 'unbound')).toBe(models);
   });
 });

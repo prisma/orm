@@ -4692,33 +4692,6 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
-        "entries": {
-          "role": {
-            "anon": {
-              "control": "external",
-              "kind": "role",
-              "name": "anon",
-              "namespaceId": "__unbound__"
-            },
-            "authenticated": {
-              "control": "external",
-              "kind": "role",
-              "name": "authenticated",
-              "namespaceId": "__unbound__"
-            },
-            "service_role": {
-              "control": "external",
-              "kind": "role",
-              "name": "service_role",
-              "namespaceId": "__unbound__"
-            }
-          },
-          "table": {}
-        },
-        "id": "__unbound__",
-        "kind": "postgres-unbound-schema"
-      },
       "auth": {
         "entries": {
           "native_enum": {
@@ -8894,9 +8867,36 @@
         },
         "id": "storage",
         "kind": "postgres-schema"
+      },
+      "unbound": {
+        "entries": {
+          "role": {
+            "anon": {
+              "control": "external",
+              "kind": "role",
+              "name": "anon",
+              "namespaceId": "unbound"
+            },
+            "authenticated": {
+              "control": "external",
+              "kind": "role",
+              "name": "authenticated",
+              "namespaceId": "unbound"
+            },
+            "service_role": {
+              "control": "external",
+              "kind": "role",
+              "name": "service_role",
+              "namespaceId": "unbound"
+            }
+          },
+          "table": {}
+        },
+        "id": "unbound",
+        "kind": "postgres-unbound-schema"
       }
     },
-    "storageHash": "ba1278c831abc67bcdfe94cd7516ad01c6d53f88a7f02110ea2539c19be984b5"
+    "storageHash": "383d29c9b42e5056a1fb9fa17b668289166dff3f83b66946b9414313bdef0b0a"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

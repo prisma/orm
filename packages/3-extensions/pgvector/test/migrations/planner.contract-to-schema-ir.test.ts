@@ -1,6 +1,12 @@
 import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
 import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   CodecControlHooks,
   SqlMigrationPlanOperation,
@@ -14,7 +20,6 @@ import { detectDestructiveChanges } from '@internal/family-sql/test';
 import type { AnyCodecDescriptor } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, type SchemaOwnership } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   SqlStorage,
   type SqlStorageInput,
@@ -932,7 +937,7 @@ describe('incremental migration with full contract surface (enums, FKs)', () => 
     )) as SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
     const opIds = ops.map((op) => op.id);
 
-    expect(opIds).toEqual(['column.__unbound__.user.name']);
+    expect(opIds).toEqual(['column.unbound.user.name']);
     expect(opIds.filter((id) => id.startsWith('type.'))).toHaveLength(0);
   });
 

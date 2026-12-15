@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b3c91e79fa787fa88c766f5ddab1d452e0f30282ed28fdca06e062df1145bd60'>;
+  StorageHashBase<'27b9173b6e281f33b6cd238a51d03d573bbc90ef2a650c54e37cc007144413c5'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -40,12 +40,12 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
   FieldTypeOverrides,
   'input'
 >;
-export type NameOutput = ValueObjectOutputTypes['__unbound__']['Name'];
-export type NameInput = ValueObjectInputTypes['__unbound__']['Name'];
-export type ProfileOutput = ValueObjectOutputTypes['__unbound__']['Profile'];
-export type ProfileInput = ValueObjectInputTypes['__unbound__']['Profile'];
-export type ThingOutput = ValueObjectOutputTypes['__unbound__']['Thing'];
-export type ThingInput = ValueObjectInputTypes['__unbound__']['Thing'];
+export type NameOutput = ValueObjectOutputTypes['unbound']['Name'];
+export type NameInput = ValueObjectInputTypes['unbound']['Name'];
+export type ProfileOutput = ValueObjectOutputTypes['unbound']['Profile'];
+export type ProfileInput = ValueObjectInputTypes['unbound']['Profile'];
+export type ThingOutput = ValueObjectOutputTypes['unbound']['Thing'];
+export type ThingInput = ValueObjectInputTypes['unbound']['Thing'];
 type FieldTypeOverrides = {};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
@@ -66,14 +66,14 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_User = {
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    profile: FieldOutputTypes['__unbound__']['User']['profile'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    profile: FieldOutputTypes['unbound']['User']['profile'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     User: Models.unbound_User;
   };
 };
@@ -83,8 +83,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -165,7 +165,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Name';
                   };
@@ -175,7 +175,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Thing';
                   };
@@ -186,7 +186,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Name';
                   };
@@ -216,11 +216,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly user: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly user: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly User: {
             readonly fields: {
@@ -233,7 +233,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Profile';
                 };

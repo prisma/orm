@@ -50,15 +50,15 @@ interface MongoShapedExtensionContract {
   readonly roots: Record<string, never>;
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: Record<string, never>;
       };
     };
   };
   readonly storage: {
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-namespace';
         readonly entries: {
           readonly collection: Record<
@@ -89,11 +89,11 @@ function buildMongoExtensionContract(): MongoShapedExtensionContract {
     target: 'mongo',
     targetFamily: 'mongo',
     roots: {},
-    domain: { namespaces: { __unbound__: { models: {} } } },
+    domain: { namespaces: { unbound: { models: {} } } },
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {

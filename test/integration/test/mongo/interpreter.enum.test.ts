@@ -1,5 +1,5 @@
 import mongoAdapter from '@internal/adapter-mongo/control';
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import {
   mongoFamilyEntityTypes,
@@ -14,7 +14,6 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   describeUnsupportedMongoAttribute,
   interpretPslDocumentToMongoContract,
@@ -90,7 +89,7 @@ function interpret(
     sourceId: 'mongo-enum-schema.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: { ...scalarTypeConstructors, ...authoringContributions.type },
@@ -132,7 +131,7 @@ function interpretOk(
 }
 
 describe('PSL enum lowering', { timeout: timeouts.typeScriptCompilation }, () => {
-  it('lowers enum block to domain.namespaces[__unbound__].enum', () => {
+  it('lowers enum block to domain.namespaces[unbound].enum', () => {
     const contract = interpretOk(`
 enum Role {
   @@type("mongo/string@1")

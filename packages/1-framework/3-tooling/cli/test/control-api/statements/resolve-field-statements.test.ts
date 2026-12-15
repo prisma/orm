@@ -279,15 +279,15 @@ describe('a field whose stored name holds a dot', () => {
   it('reads Model.a.b as the field "a.b" when no namespace is named "Model"', () => {
     const result = resolve(
       ['User.o.d:User.od'],
-      contractOf({ __unbound__: { models: { User: { fields: ['_id', 'o.d'] } } } }),
-      contractOf({ __unbound__: { models: { User: { fields: ['_id', 'od'] } } } }),
+      contractOf({ unbound: { models: { User: { fields: ['_id', 'o.d'] } } } }),
+      contractOf({ unbound: { models: { User: { fields: ['_id', 'od'] } } } }),
     );
     expect(expectValue(result)).toEqual([
       {
         kind: 'rename',
         entity: 'field',
-        from: { namespaceId: '__unbound__', model: 'User', field: 'o.d' },
-        to: { namespaceId: '__unbound__', model: 'User', field: 'od' },
+        from: { namespaceId: 'unbound', model: 'User', field: 'o.d' },
+        to: { namespaceId: 'unbound', model: 'User', field: 'od' },
       },
     ]);
   });

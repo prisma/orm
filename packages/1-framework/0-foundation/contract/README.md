@@ -63,7 +63,6 @@ For SQL contracts, use `@internal/sql-contract-ts/schema-sql` instead.
 
 - When adding column defaults, re-emit the contract and verify the emitted JSON includes the full default payload.
 - Keep `nullable: false` explicit for columns with defaults in emitted contracts.
-- Add the corresponding `defaults.*` capability when using function defaults like `autoincrement()` or `now()`.
 
 ## Related Subsystems
 

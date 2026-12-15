@@ -6,20 +6,20 @@
   "roots": {
     "prisma_config": {
       "model": "Config",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "prisma_ledger": {
       "model": "Ledger",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "prisma_signatures": {
       "model": "Signature",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Config": {
             "fields": {
@@ -48,7 +48,7 @@
                   "column": "policies"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "prisma_config"
             }
           },
@@ -180,7 +180,7 @@
                   "column": "space"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "prisma_ledger"
             }
           },
@@ -253,7 +253,7 @@
                   "column": "space"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "prisma_signatures"
             }
           }
@@ -263,7 +263,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "prisma_config": {
@@ -446,10 +446,10 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "c9b8c35275d7654636b2ed1c50a9bcf3a5dc6f60893c73d43aa0e9aecb716eb1"
+    "storageHash": "b21a73dee4f7148e63e4e5dcda1125d50505b01c70454405aab871a2cd999420"
   },
   "requiredCapabilities": [],
   "extensions": {},

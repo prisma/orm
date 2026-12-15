@@ -43,7 +43,7 @@ function recordingDescriptor(seen: BlockSpecContext[]) {
 function mongoContext(seen: BlockSpecContext[]): ContractSourceContext {
   return {
     composedExtensions: [],
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     composedExtensionContracts: new Map(),
     authoringContributions: {
       dataTypes: {},

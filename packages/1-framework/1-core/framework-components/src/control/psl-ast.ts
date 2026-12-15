@@ -157,18 +157,12 @@ export interface PslTypesBlock {
  * synthesised and never appears in user-authored PSL source — writing
  * `namespace __unspecified__ { … }` is a parse error.
  *
- * Distinct from the IR sentinel `__unbound__`: the PSL bucket describes
+ * Distinct from the IR sentinel `unbound`: the PSL bucket describes
  * syntactic absence at the parser layer; the IR sentinel describes a late-
  * bound storage slot at the IR layer. Per-target interpreters decide how
  * (or whether) to map the PSL bucket to the IR sentinel.
  */
 export const UNSPECIFIED_PSL_NAMESPACE_ID = '__unspecified__';
-
-/**
- * The name the unbound namespace is written under in PSL: `namespace unbound { … }`. Readers map it
- * to the IR's `__unbound__` namespace id, and writers map that id back to it.
- */
-export const UNBOUND_PSL_NAMESPACE_NAME = 'unbound';
 
 /** A value in {@link PslNamespace.entries}: a built-in entity node or an extension-contributed {@link PslExtensionBlock}. */
 export type PslNamespaceEntry = PslModel | PslCompositeType | PslExtensionBlock;
