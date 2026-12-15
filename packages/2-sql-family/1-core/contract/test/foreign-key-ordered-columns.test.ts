@@ -33,13 +33,13 @@ function foreignKey(
 
 function declared(
   columns: readonly IndexColumn[],
-  names: { readonly map?: string; readonly name?: string } = {},
+  names: { readonly map?: string; readonly name?: string; readonly unique?: boolean } = {},
 ): IndexCandidate {
   return {
     index: lowerAuthoredIndex('post', {
       columns,
       where: undefined,
-      unique: undefined,
+      unique: names.unique,
       map: names.map,
       name: names.name,
       type: undefined,
@@ -91,6 +91,21 @@ describe('a derived backing index beside a declared index with ordering', () => 
     const other = declared(['created_at', DESC('author_id')]);
     const result = materialize([foreignKey(['author_id'], true)], [other]);
     expect(result.indexes).toHaveLength(2);
+  });
+
+  it('names the first of two non-identical declared indexes on exactly its columns and keeps both', () => {
+    const desc = declared([DESC('author_id')]);
+    const descNullsLast = declared([{ name: 'author_id', direction: 'desc', nulls: 'last' }]);
+    const result = materialize([foreignKey(['author_id'], true)], [desc, descNullsLast]);
+    expect(result.indexes).toEqual([desc.index, descNullsLast.index]);
+    expect(result.foreignKeys[0]?.index).toEqual({ name: nameOf(desc.index.naming) });
+  });
+
+  it('is served by a unique descending index on exactly its columns, with no derived index', () => {
+    const unique = declared([DESC('author_id')], { unique: true });
+    const result = materialize([foreignKey(['author_id'], true)], [unique]);
+    expect(result.indexes).toEqual([unique.index]);
+    expect(result.foreignKeys[0]?.index).toEqual({ name: nameOf(unique.index.naming) });
   });
 
   it('merges with an ascending declared index and leaves the descending one apart', () => {
