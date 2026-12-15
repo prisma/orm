@@ -4,6 +4,36 @@
 /** Names the five tests decide wrongly, each with the reason the table shows. */
 export const nameOverrides = {
   // The PostgreSQL target keeps two sets whole, though the census finds users for only some of their members.
+  '@prisma/orm-target-postgres/target/data-types#pgBitLengthParams': {
+    decision: 'keep',
+    reason:
+      "3, as a set with the data types: a codec for a parameterized PostgreSQL data type joins that type's parameter schema with its own keys, as the codec authoring guide says, so an extension that declares one needs the schema",
+  },
+  '@prisma/orm-target-postgres/target/data-types#pgCharacterLengthParams': {
+    decision: 'keep',
+    reason:
+      "3, as a set with the data types: a codec for a parameterized PostgreSQL data type joins that type's parameter schema with its own keys, as the codec authoring guide says, so an extension that declares one needs the schema",
+  },
+  '@prisma/orm-target-postgres/target/data-types#pgEnumParams': {
+    decision: 'keep',
+    reason:
+      "3, as a set with the data types: a codec for a parameterized PostgreSQL data type joins that type's parameter schema with its own keys, as the codec authoring guide says, so an extension that declares one needs the schema",
+  },
+  '@prisma/orm-target-postgres/target/data-types#pgNumericParams': {
+    decision: 'keep',
+    reason:
+      "3, as a set with the data types: a codec for a parameterized PostgreSQL data type joins that type's parameter schema with its own keys, as the codec authoring guide says, so an extension that declares one needs the schema",
+  },
+  '@prisma/orm-target-postgres/target/data-types#pgPrecisionParams': {
+    decision: 'keep',
+    reason:
+      "3, as a set with the data types: a codec for a parameterized PostgreSQL data type joins that type's parameter schema with its own keys, as the codec authoring guide says, so an extension that declares one needs the schema",
+  },
+  '@prisma/orm-target-postgres/target/codec-descriptor#postgresCodec': {
+    decision: 'keep',
+    reason:
+      '2: the error a PostgreSQL stack raises for a descriptor that is not a PostgreSQL descriptor tells an extension author to adapt it with `postgresCodec()`, so the target promises it',
+  },
   '@prisma/orm-target-postgres/adapter/column-types#boolColumn': {
     decision: 'keep',
     reason:
@@ -499,7 +529,19 @@ export const siblingSubpaths = {
   '@prisma/orm-target-postgres': 'target-wiring',
 };
 
-/** Names that leave the package's fallback subpath for one named for their module: a module that code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
+/** Names that go to a subpath named for their module rather than the package's fallback subpath: the module's name is free, or code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
 export const siblingSubpathOfName = {
   '@prisma/orm-family-sql/contract/required-capabilities#describeRefusedValue': 'refused-value',
+  '@prisma/orm-target-postgres/target/codecs#assemblePostgresCodecRegistry': 'codec-registry',
+  '@prisma/orm-target-postgres/target/codecs#createPostgresBuiltinCodecLookup': 'codec-registry',
+  '@prisma/orm-target-postgres/target/codecs#createPostgresCodecRegistryWithBuiltins':
+    'codec-registry',
+  '@prisma/orm-target-postgres/target/codecs#parsePostgresListText': 'list-decoder',
+  '@prisma/orm-target-postgres/target/codecs#postgresCodecRegistry': 'registry',
+  '@prisma/orm-target-postgres/target/runtime#postgresNowGenerators': 'date-time-now-generators',
+  '@prisma/orm-target-postgres/target/runtime#validatePostgresIsolationLevel':
+    'transaction-isolation',
+  '@prisma/orm-target-postgres/target/server-version#readPostgresServerVersionNumber':
+    'server-version-number',
+  '@prisma/orm-target-postgres/target/types#PostgresSchemaNodeKind': 'schema-node-kinds',
 };

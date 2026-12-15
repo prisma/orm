@@ -624,6 +624,8 @@ The `@prisma/orm-postgres` facade forwards it as `@prisma/orm-postgres/target/da
 
 The subpath carries every `pg/*` type (`pgText`, `pgBool`, `pgInt2`, `pgInt4`, `pgInt8`, `pgNumeric`, `pgFloat4`, `pgFloat8`, `pgJson`, `pgJsonb`, the text-backed types, and the temporal ones), the `postgresDataTypes` array, and `postgresDataTypeEntries()`.
 
+Prisma 8.0 no longer publishes `postgresDataTypeEntries()`: only the PostgreSQL target uses it, to register the authoring entries of its own types. An extension registers entries for its own types under `authoring.dataTypes`; the data types themselves stay published.
+
 A cast whose source belongs to another pack only makes sense when that pack is in the stack, which is why assembly, not the extension, checks it: `pgvector/vector` casting from `pg/numeric` is valid only when the Postgres target is composed in.
 
 ## `a-target-adapted-codec-extends-the-template`

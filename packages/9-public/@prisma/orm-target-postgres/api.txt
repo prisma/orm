@@ -336,6 +336,7 @@
 (not exported) type CodecDescriptorMap = typeof codecDescriptorMap
 (not exported) type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown; }>
 (not exported) type CreateIndexExtrasInput = Omit<CreateIndexExtras, 'where'> & { readonly where?: SqlTextInput; }
+(not exported) type DescriptorCodec<D extends AnyCodecDescriptorTemplate> = ReturnType<ReturnType<D['factory']>>
 (not exported) type DescriptorParams<D extends AnyCodecDescriptorTemplate> = D extends CodecDescriptorTemplate<infer P> ? P : never
 (not exported) type ExtractedCodecTypes = ExtractCodecTypes<CodecDescriptorMap>
 (not exported) type FullTextColumn<CT extends CodecTypesBase> = Extract<TraitExpression<readonly ['textual'], boolean, CT>, { buildAst(): unknown; }>
@@ -453,6 +454,7 @@
 ./target/codec-descriptor: class PostgresCodecDescriptor, readonly required property descriptorKind: "postgres-codec"
 ./target/codec-descriptor: class PostgresCodecDescriptor, required method projectJson(expression: ProjectionExpr, ref: CodecRef): ProjectionExpr
 ./target/codec-descriptor: function definePostgresCodecs<const Descriptors extends readonly AnyPostgresCodecDescriptor[]>(descriptors: Descriptors): Descriptors
+./target/codec-descriptor: function postgresCodec<D extends AnyCodecDescriptorTemplate & { readonly jsonType: JsonType; }>(descriptor: D, options: PostgresCodecOptions<DescriptorParams<D>, DescriptorCodec<D>>): AdaptedPostgresCodecDescriptor<D>
 ./target/codec-descriptor: interface AnyPostgresCodecDescriptor extends AnyCodecDescriptor
 ./target/codec-descriptor: interface AnyPostgresCodecDescriptor, readonly optional property jsonType?: JsonType
 ./target/codec-descriptor: interface AnyPostgresCodecDescriptor, readonly required property descriptorKind: typeof POSTGRES_CODEC_DESCRIPTOR_KIND
@@ -460,6 +462,12 @@
 ./target/codec-descriptor: interface PostgresCodecDescriptorRegistry
 ./target/codec-descriptor: interface PostgresCodecDescriptorRegistry, required method descriptorFor(codecId: string): AnyPostgresCodecDescriptor | undefined
 ./target/codec-descriptor: interface PostgresCodecDescriptorRegistry, required method values(): IterableIterator<AnyPostgresCodecDescriptor>
+./target/codec-descriptor: interface PostgresCodecOptions, readonly optional property jsonArrayProjection?: (expression: ProjectionExpr, params: P) => ProjectionExpr
+./target/codec-descriptor: interface PostgresCodecOptions, readonly optional property renderValueLiteral?: (value: JsonValue, side: 'input' | 'output') => string | undefined
+./target/codec-descriptor: interface PostgresCodecOptions, readonly required property dataType: DataType
+./target/codec-descriptor: interface PostgresCodecOptions, readonly required property factory: (descriptor: PostgresCodecDescriptor<P>, dataType: DataType, params: P) => (ctx: CodecInstanceContext) => C
+./target/codec-descriptor: interface PostgresCodecOptions, readonly required property jsonProjection: (expression: ProjectionExpr, params: P) => ProjectionExpr
+./target/codec-descriptor: interface PostgresCodecOptions<P, C extends Codec<string, readonly CodecTrait[], unknown, unknown> = Codec<string, readonly CodecTrait[], unknown, unknown>>
 ./target/codec-descriptor: type AdaptedPostgresCodecDescriptor<D extends AnyCodecDescriptorTemplate> = Pick<D, keyof CodecDescriptorTemplate<DescriptorParams<D>>> & Pick<CodecDescriptor, 'dataType'> & Pick<AnyPostgresCodecDescriptor, 'descriptorKind' | 'projectJson'> & { readonly jsonType: JsonType; }
 ./target/codec-ids: const PG_BIT_CODEC_ID: "pg/bit@1"
 ./target/codec-ids: const PG_BOOL_CODEC_ID: "pg/bool@1"
@@ -824,11 +832,14 @@
 ./target/codecs: type PostgresCodecRegistry = CodecRegistry & PostgresCodecDescriptorRegistry
 ./target/control: export default = const postgresTargetDescriptor: SqlControlTargetDescriptor<"postgres", PostgresPlanTargetDetails, Contract<SqlStorage<string>>>
 ./target/data-types: const pgBit: SqlDataType<{ length?: number; }>
+./target/data-types: const pgBitLengthParams: ObjectType<{ length?: number; }, {}>
 ./target/data-types: const pgBool: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgBytea: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgChar: SqlDataType<{ length?: number; }>
+./target/data-types: const pgCharacterLengthParams: ObjectType<{ length?: number; }, {}>
 ./target/data-types: const pgDate: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgEnum: SqlDataType<{ typeName: string; }>
+./target/data-types: const pgEnumParams: ObjectType<{ typeName: string; }, {}>
 ./target/data-types: const pgFloat4: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgFloat8: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgInet: SqlDataType<Readonly<Record<string, unknown>>>
@@ -841,7 +852,9 @@
 ./target/data-types: const pgJsonbEnumRefusal = "A CHECK lists a string member as SQL text, which PostgreSQL reads as the JSON text of a document rather than as a string, and a number member as a number, which PostgreSQL cannot compare with jsonb, so no CHECK can compare a value with the members. No enum can use a jsonb codec; use a text enum instead."
 ./target/data-types: const pgMoney: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgNumeric: SqlDataType<{ precision?: number; scale?: number; }>
+./target/data-types: const pgNumericParams: ObjectType<{ precision?: number; scale?: number; }, {}>
 ./target/data-types: const pgOid: SqlDataType<Readonly<Record<string, unknown>>>
+./target/data-types: const pgPrecisionParams: ObjectType<{ precision?: number; }, {}>
 ./target/data-types: const pgText: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgTextArray: SqlDataType<Readonly<Record<string, unknown>>>
 ./target/data-types: const pgTime: SqlDataType<{ precision?: number; }>

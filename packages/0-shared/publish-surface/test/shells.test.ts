@@ -92,8 +92,12 @@ describe('publicShells', () => {
     expect(dangling).toEqual([]);
   });
 
-  it('decides for every subpath a framework or SQL family package exports whether it is published', () => {
-    const shells = ['@prisma/orm-framework', '@prisma/orm-family-sql'] as const;
+  it('decides for every subpath a framework, SQL family or PostgreSQL target package exports whether it is published', () => {
+    const shells = [
+      '@prisma/orm-framework',
+      '@prisma/orm-family-sql',
+      '@prisma/orm-target-postgres',
+    ] as const;
     const undecided = shells
       .flatMap((shell) => publicShells.get(shell)?.packages ?? [])
       .flatMap((pkg) => {

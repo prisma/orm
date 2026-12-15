@@ -1,7 +1,6 @@
 export {
   buildPostgresCodecDescriptorRegistry,
   isPostgresCodecDescriptor,
-  postgresCodec,
 } from '../core/codec-descriptor';
 export {
   pgBitColumn,

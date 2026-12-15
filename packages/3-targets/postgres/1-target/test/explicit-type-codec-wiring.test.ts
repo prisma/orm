@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { postgresAggregateDescriptors } from '../src/core/aggregates';
 import { codecDescriptorMap } from '../src/core/codec-type-map';
 import { codecDescriptors } from '../src/core/codecs';
+import * as dateCodecs from '../src/core/date-codecs';
+import * as intervalStringCodec from '../src/core/interval-string-codec';
 import { postgresCodecRegistry } from '../src/core/registry';
 import * as codecIds from '../src/exports/codec-ids';
-import * as codecs from '../src/exports/codecs';
+import * as publishedCodecs from '../src/exports/codecs';
+
+const codecs = { ...publishedCodecs, ...dateCodecs, ...intervalStringCodec };
 
 const rowsFor = (codecId: string) =>
   postgresAggregateDescriptors.filter(
