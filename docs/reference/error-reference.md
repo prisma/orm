@@ -2025,7 +2025,7 @@ When the origin is a ref (the `db` ref that `migration plan` and `migration new`
 | --- | --- | --- |
 | The `db` ref (the default origin, or `--from db`) | The command that refused, from each end of the migration graph: `migration plan --from <end>`, a plan to the emitted contract, or `migration new --from <end>`. Then, when the `db` ref is not at the emitted contract, `db update --advance-ref db`. | A plan to the ref's own contract could put a contract an earlier `db update` passed through into the history that ships. `db update` brings the development database and the `db` ref to the emitted contract, which the plan puts in the graph; `--advance-ref db` makes it move the ref in CI and under `--db` too. |
 | Another ref, named with `--from` | `migration plan --from <end> --to <ref>`, then the command that refused, again. | The ref names the contract its environment's deploy migrates to next, which is not proof that the database is there. The plan records that contract in the graph, so a deploy to the ref can find a path to it, and the command can then start from it. |
-| A full hash no migration records | The command that refused, with `--from` each ref whose contract is in the graph (`@empty` for a ref at the empty contract), or, when there is none, each end of the graph. | Only a contract in the migration graph, a migration's end or the empty contract, can start a plan. |
+| A full hash no migration records | The command that refused, with `--from` each ref whose contract is in the graph (`@empty` for a ref at the empty contract), or, when there is none, each end of the graph. | Only a contract in the migration graph, one a migration starts or ends at or the empty contract, can start a plan. |
 
 Rules every printed command follows:
 
