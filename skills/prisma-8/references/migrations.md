@@ -145,15 +145,15 @@ migrations/app/refs/
 
 Both land on disk in one invocation — expect two new directories in `git status`. `db migrate` then finds a path through the baseline and applies the delta. This closes the dev → ship trap where a single-bundle plan referenced a hash that was not yet a graph node and produced an unapplyable migration (`MIGRATION.PATH_UNREACHABLE` at apply time).
 
-**The `db` ref points at a contract that is not in the migration graph.** After the graph is **non-empty**, the `db` ref can point at a contract no migration ends at: `db update` moved it while you iterated without planning migrations, `db.json` (tracked in git) came from another branch or a teammate, or the migration that ended there was removed. The next `migration plan` or `migration new` without `--from` refuses with `MIGRATION.HASH_NOT_IN_GRAPH`, saying that the `db` ref points at a contract that is not present in your migration graph. The fix is the same whatever the cause: plan a migration from the end of your migration graph to the ref's contract, which adds that contract to the graph. The error prints the exact command, with the real migration directory name:
+**The `db` ref points at a contract that is not in the migration graph.** After the graph is **non-empty**, the `db` ref can point at a contract no migration ends at: `db update` moved it while you iterated without planning migrations, `db.json` (tracked in git) came from another branch or a teammate, or the migration that ended there was removed. The next `migration plan` or `migration new` without `--from` refuses with `MIGRATION.HASH_NOT_IN_GRAPH`, saying that the `db` ref points at a contract that is not present in your migration graph. The fix is the same whatever the cause: plan a migration from the end of your migration graph to the emitted contract, then, when the `db` ref was at another contract, run `db update` so the development database and the `db` ref reach it. The error prints the exact commands, with the real migration directory name:
 
 ```bash
-pnpm prisma migration plan --from <migration-dir> --to db --name catch_up
-# then plan as usual
-pnpm prisma migration plan --name my_change
+pnpm prisma migration plan --from <migration-dir> --name my_change
+# only when the error also prints it:
+pnpm prisma db update
 ```
 
-When the graph has several ends, the error prints one command per end: pick the end this branch builds on. Do not point the `db` ref somewhere else with `migration ref set`: it accepts only a contract that a migration ends at, and the database is at the ref's contract.
+The plan goes to the emitted contract, not to the ref's contract, so a contract an earlier `db update` passed through never enters the history you ship. When the graph has several ends, the error prints one plan per end: pick the end this branch builds on. Do not point the `db` ref somewhere else with `migration ref set`: it accepts only a contract that a migration ends at, and the database is at the ref's contract.
 
 If the `db` ref's pointer is itself missing and the hash isn't a graph node either (`MIGRATION.SNAPSHOT_MISSING`), create it with `migration ref set db <hash>` or advance it with `db update --advance-ref db`.
 

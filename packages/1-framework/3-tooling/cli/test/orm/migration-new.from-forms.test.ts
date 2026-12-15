@@ -1,7 +1,5 @@
-import { mkdir } from 'node:fs/promises';
-import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { writeRef } from '@internal/migration-tools/refs';
-import { dirname, join } from 'pathe';
+import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { harness } from './fixtures/migration-plan-project';
 import {
@@ -133,9 +131,6 @@ describe('migration new --from takes every recorded contract reference form', ()
       hash: HASH_ABSENT,
       invariants: [],
     });
-    await mkdir(contractSnapshotDir(dirname(target.appMigrationsDir), HASH_ABSENT), {
-      recursive: true,
-    });
 
     expect(await scaffold(target, 'staging')).toMatchObject({
       exitCode: 2,
@@ -149,7 +144,7 @@ describe('migration new --from takes every recorded contract reference form', ()
         nextActions: [
           {
             kind: 'run-command',
-            command: `prisma-test migration plan --from ${NEXT} --to staging`,
+            command: `prisma-test migration plan --from ${NEXT}`,
           },
         ],
       },

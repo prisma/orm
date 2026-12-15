@@ -47,11 +47,7 @@ import {
   loadContractSpaceAggregateForCli,
   refusePackageCorruptionOnAggregate,
 } from './contract-space-aggregate-loader';
-import {
-  refContractMissing,
-  resolveDefaultOriginHash,
-  resolveExplicitOrigin,
-} from './plan-resolution';
+import { planSpaceOf, resolveDefaultOriginHash, resolveExplicitOrigin } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 export interface MigrationNewOptions {
@@ -184,7 +180,6 @@ export async function executeMigrationNewCommand(
         }),
       );
     }
-    let refOutsideGraph: string | undefined;
     const origin = resolveExplicitOrigin(from, {
       space: aggregate.app,
       migrationDirResolution: migrationDirResolutionFor(config, cwd),
@@ -197,32 +192,20 @@ export async function executeMigrationNewCommand(
             meta: { input: from, resolvedHash: hash },
           });
         }
-        refOutsideGraph = hash;
-        return errorContractNotInGraph(
-          hash,
-          refName,
-          { graph: aggregate.app.graph(), refs: aggregate.app.refs },
-          { invocation, meta: { input: from } },
-        );
+        return errorContractNotInGraph(hash, refName, planSpaceOf(aggregate.app), {
+          invocation,
+          meta: { input: from },
+        });
       },
     });
     if (!origin.ok) {
-      const missing =
-        refOutsideGraph === undefined
-          ? undefined
-          : await refContractMissing(migrationsDir, refOutsideGraph, invocation);
-      return notOk(missing ?? origin.failure);
+      return notOk(origin.failure);
     }
     fromHash = origin.value.kind === 'empty' ? null : origin.value.ref.hash;
   } else {
     const origin = resolveDefaultOriginHash(aggregate.app, invocation);
     if (!origin.ok) {
-      const dbRef = aggregate.app.refs['db'];
-      const missing =
-        origin.failure.code === 'MIGRATION.HASH_NOT_IN_GRAPH' && dbRef !== undefined
-          ? await refContractMissing(migrationsDir, dbRef.hash, invocation)
-          : undefined;
-      return notOk(missing ?? origin.failure);
+      return notOk(origin.failure);
     }
     if (origin.value.kind === 'ref-needs-baseline') {
       return notOk(

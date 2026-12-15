@@ -36,7 +36,7 @@ import {
   historyEndDirectories,
   type MigrationPlanArguments,
   migrationPlanChoice,
-  migrationPlansToRef,
+  migrationPlansFromHistoryEnds,
   type PlanSpace,
   refsInGraph,
 } from '../control-api/operations/plan-arguments';
@@ -576,7 +576,7 @@ export function errorContractNotInGraph(
   const advice =
     refName === undefined
       ? contractNotInGraphAdvice(reachableRefs, ends, invocation)
-      : refNotInGraphAdvice(space, refName, invocation);
+      : refNotInGraphAdvice(space, hash, refName, invocation);
   return new ActionableCliError(
     'MIGRATION.HASH_NOT_IN_GRAPH',
     refName === undefined
@@ -586,7 +586,7 @@ export function errorContractNotInGraph(
       why:
         refName === undefined
           ? `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at \`${hash}\`.`
-          : `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at the contract the \`${refName}\` ref points at. A migration planned to that contract adds it to the migration graph.`,
+          : `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at the contract the \`${refName}\` ref points at.`,
       ...advice,
       meta: {
         ...options?.meta,
@@ -602,35 +602,53 @@ export function errorContractNotInGraph(
 
 function refNotInGraphAdvice(
   space: PlanSpace,
+  hash: string,
   refName: string,
   invocation: CliInvocation | undefined,
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
-  const plans = migrationPlansToRef(space, refName).map(({ end, plan }) => {
+  const plans = migrationPlansFromHistoryEnds(space).map(({ end, plan }) => {
     const printed = printedPlan(invocation, plan, []);
     if (printed.kind === 'none') {
       throw new InvariantError(
-        `A ref outside the migration graph has no plan to it: ${printed.reason}`,
+        `A plan to the emitted contract cannot be printed: ${printed.reason}`,
       );
     }
     return { end, printed };
   });
+  const dbUpdate = cliCommand(invocation, 'db update');
+  const updateAfter = refName === 'db' && space.emittedHash !== hash;
+  const then = updateAfter
+    ? ` Once it is planned, run \`${dbUpdate}\`, so the development database and the \`db\` ref reach the emitted contract.`
+    : '';
+  const thenAction = updateAfter
+    ? [
+        runCommandAction(
+          'Then bring the development database and the db ref to the emitted contract',
+          dbUpdate,
+        ),
+      ]
+    : [];
   const [only] = plans;
   if (plans.length === 1 && only !== undefined) {
     return {
-      fix: `Plan a migration from the end of your migration graph to that contract with ${quotedPlan(only.printed)}, then run this command again.`,
+      fix: `Plan a migration from the end of your migration graph to the emitted contract with ${quotedPlan(only.printed)}.${then}`,
       nextActions: [
-        planAction(`Plan a migration to the contract the ${refName} ref points at`, only.printed),
+        planAction('Plan a migration to the emitted contract', only.printed),
+        ...thenAction,
       ],
     };
   }
   return {
-    fix: `Your migration graph has ${plans.length} ends. Plan a migration to that contract from the end this branch builds on, with one of ${plans.map(({ printed }) => quotedPlan(printed)).join(', ')}. Then run this command again.`,
-    nextActions: plans.map(({ end, printed }) =>
-      planAction(
-        `If this branch builds on ${end}, plan a migration from it to the contract the ${refName} ref points at`,
-        printed,
+    fix: `Your migration graph has ${plans.length} ends. Plan a migration to the emitted contract from the end this branch builds on, with one of ${plans.map(({ printed }) => quotedPlan(printed)).join(', ')}.${then}`,
+    nextActions: [
+      ...plans.map(({ end, printed }) =>
+        planAction(
+          `If this branch builds on ${end}, plan a migration from it to the emitted contract`,
+          printed,
+        ),
       ),
-    ),
+      ...thenAction,
+    ],
   };
 }
 

@@ -345,7 +345,7 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m2 --to db');
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m2`');
       expect(result.failure.message).toBe(
         `The \`db\` ref points at contract \`${HASH_ORPHAN}\`, which is not present in your migration graph`,
       );
@@ -364,7 +364,7 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m1 --to staging');
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m1`');
       expect(result.failure.fix).not.toContain('ref set');
     }
   });
@@ -817,7 +817,7 @@ describe('resolveDefaultOriginHash', () => {
     const result = resolveDefaultOriginHash(space);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from a --to db');
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from a`');
       expect(result.failure.meta).toMatchObject({ refName: 'db', historyEndDirectories: ['a'] });
     }
   });
@@ -884,12 +884,12 @@ describe('assertFromIsGraphNode', () => {
     const graph = reconstructGraph(bundles);
     const refs = { tip: { hash: HASH_A, invariants: [] } };
 
-    expect(() => assertFromIsGraphNode(HASH_ORPHAN, undefined, graph, refs)).toThrow(
+    expect(() => assertFromIsGraphNode(HASH_ORPHAN, undefined, { graph, refs })).toThrow(
       CliStructuredError,
     );
 
     try {
-      assertFromIsGraphNode(HASH_ORPHAN, undefined, graph, refs);
+      assertFromIsGraphNode(HASH_ORPHAN, undefined, { graph, refs });
     } catch (error) {
       if (CliStructuredError.is(error)) {
         expectRefuse(error, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from tip');

@@ -16,7 +16,7 @@ import {
   migrationPlanFromForStatements,
   migrationPlanFromRun,
   migrationPlanReplacing,
-  migrationPlansToRef,
+  migrationPlansFromHistoryEnds,
   migrationPlanTo,
   type PlanEnd,
 } from '../../src/control-api/operations/plan-arguments';
@@ -396,29 +396,21 @@ describe('migrationPlanTo names a --to migration plan resolves to the intended e
   });
 });
 
-describe('migrationPlansToRef names plans migration plan resolves, from each end of the history to the ref', () => {
-  it('starts each plan at an end of a forked history, by its directory, and ends it at the ref', async () => {
+describe('migrationPlansFromHistoryEnds names plans migration plan resolves, from each end of the history to the emitted contract', () => {
+  it('starts each plan at an end of a forked history, by its directory, and leaves --to out', async () => {
     const first = pkg(E, A);
     const left = pkg(A, B);
     const right = pkg(A, C);
     const aggregateSpace = space([first, left, right], { db: ref(OFF_GRAPH) });
-    const plans = migrationPlansToRef(planSpaceOf(aggregateSpace), 'db');
+    const plans = migrationPlansFromHistoryEnds(planSpaceOf(aggregateSpace));
 
-    expect(plans.map(({ end }) => end)).toEqual([left.dirName, right.dirName]);
-    const resolved = await Promise.all(
-      plans.map(async ({ plan }) => {
-        if (plan.to.kind !== 'reference') throw new Error(`not a reference: ${plan.to.kind}`);
-        const to = await resolveToForPlan(plan.to.reference, {
-          space: aggregateSpace,
-          migrationDirResolution: MIGRATION_DIR_RESOLUTION,
-        });
-        return [await resolvedStart(aggregateSpace, plan.from), to.ok && to.value.hash];
-      }),
-    );
-    expect(resolved).toEqual([
-      [B, OFF_GRAPH],
-      [C, OFF_GRAPH],
+    expect(plans.map(({ end, plan }) => [end, plan.to])).toEqual([
+      [left.dirName, { kind: 'default' }],
+      [right.dirName, { kind: 'default' }],
     ]);
+    expect(
+      await Promise.all(plans.map(({ plan }) => resolvedStart(aggregateSpace, plan.from))),
+    ).toEqual([B, C]);
   });
 });
 

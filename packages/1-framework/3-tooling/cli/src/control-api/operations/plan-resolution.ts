@@ -1,14 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import {
-  contractSnapshotDir,
-  hasContractSnapshot,
-} from '@internal/migration-tools/contract-snapshot-store';
-import {
-  errorContractSnapshotMissing,
-  MigrationToolsError,
-} from '@internal/migration-tools/errors';
+import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { assertHashIsGraphNode, isGraphNode } from '@internal/migration-tools/migration-graph';
 import type { ContractRef, MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
@@ -17,12 +10,11 @@ import {
   isReservedContractRef,
   parseContractRef,
 } from '@internal/migration-tools/ref-resolution';
-import type { NamedRef, Refs } from '@internal/migration-tools/refs';
+import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
-import { join } from 'pathe';
 import {
   CliStructuredError,
   errorContractNotInGraph,
@@ -37,7 +29,7 @@ import {
 } from '../../utils/contract-ref-forms';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { mapContractAtError } from './contract-at-errors';
-import { refsInGraph } from './plan-arguments';
+import { type PlanSpace, refsInGraph } from './plan-arguments';
 
 const FULL_HASH_PATTERN = /^([0-9a-f]{64}|empty)$/;
 
@@ -94,45 +86,26 @@ function outgoingDestinations(graph: MigrationGraph, hash: string): readonly str
 export function assertFromIsGraphNode(
   fromHash: string,
   refName: string | undefined,
-  graph: MigrationGraph,
-  refs: Refs,
+  space: PlanSpace,
   invocation?: CliInvocation,
 ): void {
   try {
-    assertHashIsGraphNode(fromHash, graph);
+    assertHashIsGraphNode(fromHash, space.graph);
   } catch (error) {
     if (MigrationToolsError.is(error) && error.code === 'MIGRATION.HASH_NOT_IN_GRAPH') {
-      throw errorContractNotInGraph(
-        fromHash,
-        refName,
-        { graph, refs },
-        { cause: error, invocation },
-      );
+      throw errorContractNotInGraph(fromHash, refName, space, { cause: error, invocation });
     }
     throw error;
   }
 }
 
-/**
- * The refusal `migration plan` gives when the store holds no contract for `hash`, the contract of a
- * ref outside the migration graph, or undefined when it holds one. `migration plan` reads that
- * contract before it checks graph membership; `migration new` does not read it, so it asks here
- * before it refuses the ref, and never prints a plan to a ref whose contract cannot be read.
- */
-export async function refContractMissing(
-  migrationsDir: string,
-  hash: string,
-  invocation: CliInvocation | undefined,
-): Promise<CliStructuredError | undefined> {
-  if (await hasContractSnapshot(migrationsDir, hash)) return undefined;
-  const refusal = mapContractAtError(
-    errorContractSnapshotMissing(
-      hash,
-      join(contractSnapshotDir(migrationsDir, hash), 'contract.json'),
-    ),
-    { artifactRole: 'from', ...ifDefined('invocation', invocation) },
-  );
-  return refusal.ok ? undefined : refusal.failure;
+/** The space as advice reads it: its migration graph, its refs, and the emitted contract's hash. */
+export function planSpaceOf(space: AggregateContractSpace): PlanSpace {
+  return {
+    graph: space.graph(),
+    refs: space.refs,
+    emittedHash: space.contract().storage.storageHash,
+  };
 }
 
 export type DefaultOriginHash =
@@ -167,7 +140,7 @@ export function resolveDefaultOriginHash(
     return notOk(errorPlanOriginUnknown(refsInGraph({ graph, refs }), { graph, refs }, invocation));
   }
   try {
-    assertFromIsGraphNode(dbRef.hash, 'db', graph, refs, invocation);
+    assertFromIsGraphNode(dbRef.hash, 'db', planSpaceOf(space), invocation);
   } catch (error) {
     if (CliStructuredError.is(error)) {
       return notOk(error);
@@ -225,7 +198,6 @@ async function resolveContractRef(
 async function resolveFromPolicy(
   parsed: ContractRef,
   input: ResolveFromForPlanInput,
-  refs: Refs,
   explicitFromLabel?: string,
 ): Promise<Result<FromResolution, CliStructuredError>> {
   const resolution = await resolveContractRef(parsed, input.space, {
@@ -254,13 +226,11 @@ async function resolveFromPolicy(
     });
   }
 
-  const graph = input.space.graph();
   try {
     assertFromIsGraphNode(
       hash,
       parsed.provenance.kind === 'ref' ? parsed.provenance.refName : undefined,
-      graph,
-      refs,
+      planSpaceOf(input.space),
       input.invocation,
     );
   } catch (error) {
@@ -359,7 +329,6 @@ export async function resolveFromForPlan(
     const resolved = await resolveFromPolicy(
       { hash: dbRef.hash, provenance: { kind: 'ref', refName: 'db' } },
       input,
-      refs,
     );
     if (!resolved.ok) {
       return resolved;
@@ -392,7 +361,7 @@ export async function resolveFromForPlan(
   if (origin.value.kind === 'empty') {
     return ok({ kind: 'greenfield', fromHash: null, fromContract: null, defaulted: false });
   }
-  return resolveFromPolicy(origin.value.ref, input, refs, optionsFrom);
+  return resolveFromPolicy(origin.value.ref, input, optionsFrom);
 }
 
 export interface ResolveToForPlanInput {

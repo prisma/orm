@@ -413,12 +413,25 @@ describe('errorContractNotInGraph', () => {
     refs: {},
   };
 
-  it('tells the user to plan a migration from the end of the migration graph to the db ref', () => {
-    const envelope = errorContractNotInGraph(OFF_GRAPH, 'db', linear).toEnvelope();
+  const UPDATE =
+    ' Once it is planned, run `{bin} db update`, so the development database and the `db` ref reach the emitted contract.';
+
+  it('tells the user to plan a migration from the end of the migration graph to the emitted contract, the db ref at it', () => {
+    const envelope = errorContractNotInGraph(OFF_GRAPH, 'db', {
+      ...linear,
+      emittedHash: OFF_GRAPH,
+    }).toEnvelope();
     expect(envelope).toMatchObject({
       code: 'MIGRATION.HASH_NOT_IN_GRAPH',
       summary: `The \`db\` ref points at contract \`${OFF_GRAPH}\`, which is not present in your migration graph`,
-      fix: 'Plan a migration from the end of your migration graph to that contract with `{bin} migration plan --from second --to db`, then run this command again.',
+      fix: 'Plan a migration from the end of your migration graph to the emitted contract with `{bin} migration plan --from second`.',
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Plan a migration to the emitted contract',
+          command: '{bin} migration plan --from second',
+        },
+      ],
       meta: {
         resolvedHash: OFF_GRAPH,
         refName: 'db',
@@ -428,39 +441,78 @@ describe('errorContractNotInGraph', () => {
     });
     expect(envelope.why).toContain('can only start from a contract that a migration ends at');
     expect(JSON.stringify(envelope)).not.toContain('ref set');
+    expect(JSON.stringify(envelope)).not.toContain('--to');
+  });
+
+  it('says to run db update after the plan when the db ref is at another contract than the emitted one', () => {
+    const error = errorContractNotInGraph(
+      OFF_GRAPH,
+      'db',
+      { ...linear, emittedHash: END },
+      {
+        invocation,
+      },
+    );
+    expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
+      fix: `Plan a migration from the end of your migration graph to the emitted contract with \`{bin} migration plan --from second --config ${CONFIG}\`. Once it is planned, run \`{bin} db update --config ${CONFIG}\`, so the development database and the \`db\` ref reach the emitted contract.`,
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Plan a migration to the emitted contract',
+          command: `{bin} migration plan --from second --config ${CONFIG}`,
+        },
+        {
+          kind: 'run-command',
+          label: 'Then bring the development database and the db ref to the emitted contract',
+          command: `{bin} db update --config ${CONFIG}`,
+        },
+      ],
+    });
   });
 
   it('gives one command per end of a forked migration graph', () => {
-    const error = errorContractNotInGraph(OFF_GRAPH, 'db', forked);
+    const error = errorContractNotInGraph(OFF_GRAPH, 'db', { ...forked, emittedHash: END });
     expect(error.fix).toBe(
-      'Your migration graph has 2 ends. Plan a migration to that contract from the end this branch builds on, with one of `{bin} migration plan --from add_posts --to db`, `{bin} migration plan --from add_tags --to db`. Then run this command again.',
+      `Your migration graph has 2 ends. Plan a migration to the emitted contract from the end this branch builds on, with one of \`{bin} migration plan --from add_posts\`, \`{bin} migration plan --from add_tags\`.${UPDATE}`,
     );
     expect(error.nextActions).toEqual([
       {
         kind: 'run-command',
         label:
-          'If this branch builds on add_posts, plan a migration from it to the contract the db ref points at',
-        command: '{bin} migration plan --from add_posts --to db',
+          'If this branch builds on add_posts, plan a migration from it to the emitted contract',
+        command: '{bin} migration plan --from add_posts',
       },
       {
         kind: 'run-command',
         label:
-          'If this branch builds on add_tags, plan a migration from it to the contract the db ref points at',
-        command: '{bin} migration plan --from add_tags --to db',
+          'If this branch builds on add_tags, plan a migration from it to the emitted contract',
+        command: '{bin} migration plan --from add_tags',
+      },
+      {
+        kind: 'run-command',
+        label: 'Then bring the development database and the db ref to the emitted contract',
+        command: '{bin} db update',
       },
     ]);
   });
 
-  it('names the ref the user gave and plans to it', () => {
-    const error = errorContractNotInGraph(OFF_GRAPH, 'staging', linear, { invocation });
+  it('names the ref the user gave, and says nothing of db update for a ref other than db', () => {
+    const error = errorContractNotInGraph(
+      OFF_GRAPH,
+      'staging',
+      { ...linear, emittedHash: END },
+      {
+        invocation,
+      },
+    );
     expect(error.message).toBe(
       `The \`staging\` ref points at contract \`${OFF_GRAPH}\`, which is not present in your migration graph`,
     );
     expect(error.nextActions).toEqual([
       {
         kind: 'run-command',
-        label: 'Plan a migration to the contract the staging ref points at',
-        command: `{bin} migration plan --from second --to staging --config ${CONFIG}`,
+        label: 'Plan a migration to the emitted contract',
+        command: `{bin} migration plan --from second --config ${CONFIG}`,
       },
     ]);
   });
