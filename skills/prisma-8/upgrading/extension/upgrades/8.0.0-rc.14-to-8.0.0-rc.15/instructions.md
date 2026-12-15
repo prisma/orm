@@ -1073,6 +1073,8 @@ const pgvectorRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'> = {
 
 Without it, building the runtime adapter fails with `CONTRACT.DATA_TYPE_UNREGISTERED`, because the runtime stack has no data type to write the extension codec's casts from. When building an adapter by hand, pass the same list: `createPostgresAdapter({ codecDescriptors, dataTypes: pgvectorDataTypes })`. An extension whose codecs represent only the target's data types, such as `arktype/json@1` over `pg/jsonb`, has no data types of its own and adds nothing.
 
+Prisma 8.0 no longer publishes `createPostgresAdapter`: only tests build an adapter by hand. Build the runtime stack with the adapter's runtime descriptor, the default export of `@prisma/orm-target-postgres/adapter/runtime`, which takes the data types from the extension descriptors in the stack.
+
 ## `column-descriptors-drop-native-type`
 
 Delete `nativeType` from every column type descriptor: column type helpers, hand-written descriptors, and enum descriptors.
@@ -1231,6 +1233,8 @@ This supersedes the section about lowering entries in the `data-types-column-def
 | `sqlDefaultLiteralTagEntry` from `@prisma/orm-family-sql/family/control` | Nothing to register. The SQL family descriptor registers `sqlExpressionAuthoringEntry` from `@prisma/orm-family-sql/contract/sql-expression` under `SQL_EXPRESSION_DATA_TYPE_ID` |
 | `PSL_INVALID_DEFAULT_SQL` from `@prisma/orm-family-sql/family/control` | The string `'PSL_INVALID_DEFAULT_SQL'`. The code itself is unchanged |
 | `createPostgresDataTypeEntries`, `createSqliteDataTypeEntries` in the adapters | `postgresDataTypeEntries()` from `@prisma/orm-target-postgres/target/data-types`, `sqliteDataTypeEntries()` from `@prisma/orm-target-sqlite/target/data-types` |
+
+Prisma 8.0 no longer publishes `postgresDataTypeEntries()`: only the PostgreSQL target uses it. An extension registers entries for its own types under `authoring.dataTypes`.
 
 Prisma 8.0 no longer publishes `sqlExpressionAuthoringEntry` on `@prisma/orm-family-sql/contract/sql-expression`; the SQL family descriptor registers it, so an extension has nothing to register or import.
 
@@ -1582,6 +1586,8 @@ const adapter = new PostgresControlAdapter(codecRegistry, dataTypeLookup);
 
 `assemblePostgresCodecRegistryWithBuiltins(extensions, dataTypeLookup)` and `createPostgresAdapterWithCodecRegistry(codecRegistry, dataTypeLookup)` change the same way. `createPostgresCodecRegistryWithBuiltins(codecDescriptors, dataTypeLookup)` takes the lookup in place of a list of data types, and defaults to the target's own. A built-in adapter in a test is `new PostgresControlAdapter(createPostgresBuiltinCodecLookup(), createPostgresBuiltinDataTypeLookup())`.
 
+Prisma 8.0 no longer publishes `PostgresControlAdapter`, `assemblePostgresCodecRegistry`, `createPostgresCodecRegistryWithBuiltins`, `createPostgresBuiltinCodecLookup` or `createPostgresBuiltinDataTypeLookup`: only the PostgreSQL target's own packages and tests use them. Build a control adapter from a stack instead: `createControlStack` from `@prisma/orm-framework/components/control` assembles the stack's codecs and data types, and the default export of `@prisma/orm-target-postgres/adapter/control` creates the adapter from it with `create(stack)`. If your extension needs one of these names, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ## `contract-to-schema-takes-components`
 
 ```ts
@@ -1622,6 +1628,8 @@ const ctx: AuthoringEntityContext = {
 ```
 
 Pass the lookups of the stack the context serves; `createDataTypeLookup` from `@prisma/orm-framework/components/codec` builds a data type lookup from a list of data types, and `{ ...emptyCodecLookup, descriptorFor: () => undefined }`, with `emptyCodecLookup` from the same module, stands in where no codecs apply. A stub codec lookup that answers `descriptorFor` is typed `CodecLookupWithDescriptors`. A call of `interpretPslDocumentToMongoContract` passes `codecLookup` as well: the stack's codec lookup, or that stand-in.
+
+Prisma 8.0 no longer publishes `createPostgresBuiltinCodecLookup`. Take the codec lookup from the assembled stack, as `sqlTypeLookupsOf(frameworkComponents)` gives it.
 
 ## `mongo-derive-json-schema-takes-lookups`
 
@@ -1959,6 +1967,8 @@ When a computed projection such as `fns.eq` or `fns.raw` names a codec id but no
 ```ts
 renderLoweredSql(ast, contract, codecDescriptorRegistry, dataTypeLookup, postgresAdapterCapabilities);
 ```
+
+Prisma 8.0 no longer publishes `createPostgresBuiltinDataTypeLookup`. Pass the stack's data type lookup.
 
 `postgresAdapterCapabilities` comes from `@prisma/orm-target-postgres/adapter/adapter`. Prisma does not publish the PostgreSQL adapter's `renderLoweredSql`, so this step applies only to code inside the Prisma repository; an extension outside it has nothing to change.
 

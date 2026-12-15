@@ -24,13 +24,13 @@ import {
   sqlIntColumn,
   sqlVarcharColumn,
 } from '@internal/sql-relational-core/test';
+import postgres from '@internal/target-postgres/control';
 import {
   pgBitColumn,
   pgCharColumn,
   pgInetColumn,
   pgNumericColumn,
-} from '@internal/target-postgres/codecs';
-import postgres from '@internal/target-postgres/control';
+} from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createPrismaTables } from '../postgres-bootstrap';

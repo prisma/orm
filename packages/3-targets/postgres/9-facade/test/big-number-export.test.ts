@@ -1,4 +1,4 @@
-import { pgNumericBigNumberDescriptor } from '@internal/target-postgres/codecs';
+import { pgNumericBigNumberDescriptor } from '@internal/target-postgres/test';
 import { BigNumber as SharedBigNumber } from '@internal/type-implementations/big-number';
 import { expect, test } from 'vitest';
 import { BigNumber } from '../src/exports/runtime';

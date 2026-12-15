@@ -1,7 +1,8 @@
 import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
-import { postgresDataTypeEntries, postgresDataTypes } from '../../src/exports/data-types';
+import { postgresDataTypeEntries } from '../../src/core/data-type-entries';
+import { postgresDataTypes } from '../../src/exports/data-types';
 
 /** The data types a Postgres stack registers: the SQL family's `sql/expression` first, then the target's. */
 export const postgresDataTypeSupport: DataTypeSupport = {

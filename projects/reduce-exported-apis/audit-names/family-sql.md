@@ -115,7 +115,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `AuthoredColumnDefaultLiteralValue` | keep | 5: `AuthoredColumnDefault` names it | nobody |
 | `autoincrement` | keep | 2 | the docs site (1); upgrade guides and release notes (5); our packages: mysql (ea), mariadb (ea), postgres, sqlite (ea) |
 | `bindEnumType` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
-| `BoundEnumType` | remove | nothing imports it | nobody |
+| `BoundEnumType` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract-authoring` |
 | `buildBoundContract` | keep | 3 | upgrade guides and release notes (2); our packages: mysql (ea), postgres, sqlite (ea) |
 | `buildContractDefinition` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | upgrade guides and release notes (3); other packages' tests (2) |
 | `buildSqlContractFromDefinition` | keep | 3 | upgrade guides and release notes (2); our packages: postgres |
@@ -384,7 +384,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `describeRefusedValue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `refused-value` subpath, named for its module | inside this package: @internal/family-sql |
+| `describeRefusedValue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `refused-value` subpath, named for its module or for what it holds | inside this package: @internal/family-sql |
 | `requiredCapabilitiesFix` | keep | 3 (below-GA packages only) | upgrade guides and release notes (1); our packages: mysql (ea), mariadb (ea), sqlite (ea) |
 | `RequiredCapabilitiesFix` | keep | 3 (below-GA packages only; 5 also holds) | our packages: mysql (ea) |
 | `requiredCapabilitiesFor` | keep | 3 | upgrade guides and release notes (1); our packages: mysql (ea), postgres, sqlite (ea) |
@@ -558,7 +558,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | --- | --- | --- | --- |
 | `acceptedByDataType` | remove | only its own workspace package uses it | its own workspace package |
 | `appliedStatementsInOrder` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
-| `assembleAuthoringContributions` | remove | nothing imports it | nobody |
+| `assembleAuthoringContributions` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `backfillOfDefaultedField` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `CallSubjects` | keep | 3 | upgrade guides and release notes (2); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `CallWithCompanions` | keep | 5: `planStatements` names it | nobody |
@@ -627,9 +627,9 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `MigrationOperationClass` | keep | 3 (below-GA packages only; 5 also holds) | our packages: target-mysql (ea), target-sqlite (ea) |
 | `MigrationOperationPolicy` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `MigrationPlan` | keep | 5: `@prisma/orm-toolchain` names it | nobody |
-| `MigrationPlanner` | remove | nothing imports it | upgrade guides and release notes (1) |
+| `MigrationPlanner` | remove | nothing imports it | upgrade guides and release notes (1); the same declaration stays on `@prisma/orm-framework/components/control` |
 | `MigrationPlannerConflict` | keep | 5: `@prisma/orm-toolchain` names it | upgrade guides and release notes (1) |
-| `MigrationPlannerResult` | remove | nothing imports it | nobody |
+| `MigrationPlannerResult` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `MigrationPlanOperation` | keep | 5: `@prisma/orm-toolchain` names it | nobody |
 | `modelRenameStorageEffect` | remove | nothing imports it | nobody |
 | `ModelStorageEffect` | remove | nothing imports it | nobody |
@@ -877,12 +877,12 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `default` | remove | nothing imports it | nobody |
-| `ResolvedDomainModel` | remove | nothing imports it | nobody |
-| `resolveDomainModel` | remove | nothing imports it | nobody |
+| `ResolvedDomainModel` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
+| `resolveDomainModel` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
 | `ResolvedStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `resolveStorageTable` | remove | nothing imports it | the same declaration stays on `contract/resolve-storage-table` |
 | `timestampNowRuntimeGenerator` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | nothing imports it | nobody |
+| `UNBOUND_DOMAIN_NAMESPACE_ID` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/contract/types` |
 
 ### `family/verify` (keep 1, ea 0, remove 1)
 
@@ -1423,7 +1423,7 @@ Its other names come from a module the package does not publish:
 | `BudgetsOptions` | keep | 5: `budgets` names it | nobody |
 | `ClientActivity` | keep | 5: `SqlMiddleware` names it | upgrade guides and release notes (2) |
 | `ClientActivityEnd` | keep | 5: `ActivityHandle` names it | nobody |
-| `ClientActivityEnded` | remove | nothing imports it | upgrade guides and release notes (4) |
+| `ClientActivityEnded` | remove | nothing imports it | upgrade guides and release notes (4); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `ClientActivityKind` | keep | 5: `SqlRuntimeBase` names it | upgrade guides and release notes (2) |
 | `ClientActivityResult` | keep | 5: `ActivityHandle` names it | nobody |
 | `CloseRefusal` | keep | 5: `RuntimeOptions` names it | nobody |
@@ -1507,9 +1507,9 @@ Its other names come from a module the package does not publish:
 | `TelemetryOutcome` | keep | 5: `RuntimeTelemetryEvent` names it | nobody |
 | `toRuntimeOptions` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
 | `ToSqlMember` | keep | 3 | our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
-| `TransactionActivity` | remove | nothing imports it | nobody |
+| `TransactionActivity` | remove | nothing imports it | the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `TransactionContext` | keep | 2 | the docs site (1); upgrade guides and release notes (2); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
-| `TransactionEnded` | remove | nothing imports it | upgrade guides and release notes (2) |
+| `TransactionEnded` | remove | nothing imports it | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/runtime` |
 | `validateCodecRegistryCompleteness` | remove | only its own workspace package uses it | its own workspace package |
 | `validateContractCodecMappings` | remove | nothing imports it | nobody |
 | `VerifyContractSignatureOption` | keep | 5: `RuntimeExecutionOptions` names it | nobody |

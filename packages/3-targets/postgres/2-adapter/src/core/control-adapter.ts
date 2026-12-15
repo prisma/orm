@@ -82,10 +82,7 @@ import type {
   SqlUniqueIRInput,
 } from '@internal/sql-schema-ir/types';
 import { RelationalSchemaNodeKind } from '@internal/sql-schema-ir/types';
-import {
-  type PostgresCodecRegistry,
-  parsePostgresListText,
-} from '@internal/target-postgres/codecs';
+import type { PostgresCodecRegistry } from '@internal/target-postgres/codecs';
 import {
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_LOCATIONS,
@@ -122,16 +119,18 @@ import type {
 } from '@internal/target-postgres/ddl';
 import { readPostgresDefault } from '@internal/target-postgres/default-normalizer';
 import { postgresError } from '@internal/target-postgres/errors';
+import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
 import { introspectedTypeText } from '@internal/target-postgres/native-type-normalizer';
-import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-canonicalize';
-import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version';
+import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-policy-sql';
+import { PostgresSchemaNodeKind } from '@internal/target-postgres/schema-node-kinds';
+import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version-number';
 import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from '@internal/target-postgres/signature-lock';
+import { quoteIdentifier } from '@internal/target-postgres/sql-identifiers';
 import {
   CONTROL_PLANE_LC_MONETARY,
   escapeLiteral,
   inlineLiteral,
-  quoteIdentifier,
-} from '@internal/target-postgres/sql-utils';
+} from '@internal/target-postgres/sql-literals';
 import {
   PostgresDatabaseSchemaNode,
   PostgresExtensionSchemaNode,
@@ -139,7 +138,6 @@ import {
   PostgresNativeEnumSchemaNode,
   PostgresPolicySchemaNode,
   PostgresRoleSchemaNode,
-  PostgresSchemaNodeKind,
   PostgresTableSchemaNode,
 } from '@internal/target-postgres/types';
 import { blindCast } from '@internal/utils/casts';
