@@ -5,6 +5,8 @@ import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { initWarnings } from '../helpers/init-warnings';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 /**
@@ -45,8 +47,7 @@ describe('init prompts', () => {
 
         expect(run.exitCode).toBe(0);
         expect(run.presented?.data).toMatchObject({
-          ok: true,
-          target: 'postgres',
+          targetPackage: expect.objectContaining({ shortName: 'postgres' }),
           authoring: 'psl',
           schemaPath: 'src/prisma/contract.prisma',
         });
@@ -67,7 +68,7 @@ describe('init prompts', () => {
 
         expect(run.exitCode).toBe(0);
         expect(run.presented?.data).toMatchObject({
-          target: 'mongodb',
+          targetPackage: expect.objectContaining({ shortName: 'mongodb' }),
           authoring: 'typescript',
           schemaPath: 'db/schema.ts',
         });
@@ -115,7 +116,7 @@ describe('init prompts', () => {
 
         expect(run.exitCode).toBe(0);
         expect(run.presented?.data).toMatchObject({
-          target: 'postgres',
+          targetPackage: expect.objectContaining({ shortName: 'postgres' }),
           authoring: 'typescript',
           schemaPath: 'src/prisma/contract.ts',
         });
@@ -167,7 +168,7 @@ describe('init prompts', () => {
 
         expect(run.exitCode).toBe(0);
         expect(run.presented?.data).toMatchObject({
-          target: 'mongodb',
+          targetPackage: expect.objectContaining({ shortName: 'mongodb' }),
           authoring: 'psl',
           schemaPath: 'prisma/contract.prisma',
         });
@@ -365,16 +366,15 @@ describe('init prompts', () => {
           { cwd: projectDir },
         );
 
-        expect(run.presented?.presentation.json).toMatchObject({
-          ok: true,
-          target: 'postgres',
+        expect(resultMatchingOutputSchema('orm init', run.envelope)).toMatchObject({
+          targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },
           authoring: 'psl',
           schemaPath: 'src/prisma/contract.prisma',
           filesRenamed: [],
           packagesInstalled: { status: 'skipped', deps: [], devDeps: [] },
           contractEmitted: false,
-          prisma7: null,
         });
+        expect(run.presented?.presentation.json).not.toHaveProperty('prisma7');
       },
       timeouts.coldTransformImport,
     );
@@ -402,9 +402,7 @@ describe('init prompts', () => {
 
         expect(run.exitCode).toBe(0);
         expect(readFileSync(join(projectDir, '.env'), 'utf-8')).toBe('DATABASE_URL=keep-me\n');
-        expect(run.events).toContainEqual(
-          expect.objectContaining({ kind: 'message', severity: 'warn' }),
-        );
+        expect(initWarnings(run)).toContainEqual(expect.stringContaining('.env'));
       },
       timeouts.coldTransformImport,
     );
@@ -432,9 +430,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(0);
-        expect(run.presented?.data).toMatchObject({
-          filesDeleted: ['src/prisma/contract.json'],
-        });
+        expect(run.presented?.data).toMatchObject({ filesDeleted: ['src/prisma/contract.json'] });
         expect(existsSync(join(projectDir, 'src/prisma/contract.json'))).toBe(false);
       },
       timeouts.coldTransformImport,

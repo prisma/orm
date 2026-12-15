@@ -14,6 +14,7 @@ import {
   lookUpRegistryKeywords as realRegistryLookup,
 } from '../../src/orm/registry-keywords';
 import { erroredEnvelope } from '../helpers/envelope';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -146,8 +147,7 @@ describe('init with a facade that is in no list', () => {
       expect(installs[0]).toEqual(['add', UNLISTED, 'dotenv']);
       expect(installs[1]).toEqual(['add', 'somedb-driver']);
       expect(run.presented?.data).toMatchObject({
-        target: UNLISTED,
-        package: UNLISTED,
+        targetPackage: { name: UNLISTED },
         packagesInstalled: {
           status: 'installed',
           deps: [UNLISTED, 'dotenv', 'somedb-driver'],
@@ -169,7 +169,7 @@ describe('init with a facade that is in no list', () => {
       expect(run.exitCode).toBe(0);
       expect(installs[0]).toEqual(['add', UNLISTED, 'dotenv']);
       expect(installs[1]).toEqual(['add', 'somedb-driver']);
-      expect(run.presented?.data).toMatchObject({ target: UNLISTED, package: UNLISTED });
+      expect(run.presented?.data).toMatchObject({ targetPackage: { name: UNLISTED } });
     },
     timeouts.coldTransformImport,
   );
@@ -226,24 +226,18 @@ describe('init with a facade that is in no list', () => {
   );
 
   it(
-    'reports a failed first install with the package as target and package, and writes nothing',
+    'fails with the install error when the first install fails, and writes nothing',
     async () => {
       installsFail = true;
       const run = await harness(await unlistedPackage()).run(starter(UNLISTED), {
         cwd: projectDir,
       });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(envelopeOf(run)).toMatchObject({
-        ok: true,
-        exitCode: 4,
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } }],
-      });
-      expect(run.presented?.data).toMatchObject({
-        target: UNLISTED,
-        package: UNLISTED,
-        filesWritten: [],
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
       expect(installs).toEqual([['add', UNLISTED, 'dotenv']]);
       expect(loaded).toEqual([]);
@@ -431,7 +425,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
       expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
       expect(lookups).toEqual(['acmedb']);
       expect(installs[0]).toEqual(['add', 'acmedb', 'dotenv']);
-      expect(run.presented?.data).toMatchObject({ target: 'acmedb', package: 'acmedb' });
+      expect(run.presented?.data).toMatchObject({ targetPackage: { name: 'acmedb' } });
     },
     timeouts.coldTransformImport,
   );
@@ -809,13 +803,13 @@ describe('an unlisted --target in a Prisma 7 project', () => {
       );
 
       expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        authoring: 'psl',
-        prisma7: null,
-        warnings: expect.arrayContaining([
+      expect(run.presented?.data).toMatchObject({ authoring: 'psl' });
+      expect(run.presented?.data).not.toHaveProperty('prisma7');
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
           `${UNLISTED} is not in the list of database packages that can keep a Prisma 7 schema, so init sets up a fresh Prisma 8 project instead and leaves ${PRISMA7_SCHEMA} alone.`,
         ]),
-      });
+      );
       expect(readProjectFile(PRISMA7_SCHEMA)).toContain('provider = "postgresql"');
     },
     timeouts.coldTransformImport,
@@ -824,17 +818,13 @@ describe('an unlisted --target in a Prisma 7 project', () => {
 
 describe('init with a listed facade', () => {
   it(
-    'reports a failed first install with the short name as target and the package name as package',
+    'fails with the install error when the first install of a listed facade fails, and writes nothing',
     async () => {
       installsFail = true;
       const run = await harness().run(starter('postgres'), { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        package: '@prisma/orm-postgres',
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
-      });
+      expect(run.exitCode).toBe(2);
+      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.INIT_INSTALL_FAILED' } });
       expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
       expect(projectEntries()).toEqual([]);
     },
@@ -850,8 +840,7 @@ describe('init with a listed facade', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        package: '@prisma/orm-postgres',
+        targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },
       });
     },
     timeouts.coldTransformImport,
@@ -865,8 +854,7 @@ describe('init with a listed facade', () => {
       expect(run.exitCode).toBe(0);
       expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
       expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        package: '@prisma/orm-postgres',
+        targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },
       });
     },
     timeouts.coldTransformImport,
@@ -885,7 +873,7 @@ describe('init with the published facades that are in no list', () => {
       });
 
       expect(run.exitCode, JSON.stringify(envelopeOf(run))).toBe(0);
-      expect(run.presented?.data).toMatchObject({ target: packageName, package: packageName });
+      expect(run.presented?.data).toMatchObject({ targetPackage: { name: packageName } });
       expect(readFileSync(join(projectDir, 'prisma.config.ts'), 'utf-8')).toContain(
         `from '${moduleBase}/config'`,
       );

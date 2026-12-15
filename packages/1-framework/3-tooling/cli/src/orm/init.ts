@@ -1,30 +1,23 @@
-import { docsUrlFor } from '@internal/utils/structured-error';
+import { ifDefined } from '@internal/utils/defined';
 import { flag } from '@prisma/cli-engine';
-import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
-import { CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
-import { type } from 'arktype';
+import type { NextAction } from '@prisma/cli-engine/protocol';
+import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import { quoteSpec } from '../commands/init/detect-package-manager';
 import { errorInitProbeFailed } from '../commands/init/errors';
-import {
-  buildNextSteps,
-  type InitOutput,
-  InitOutputSchema,
-  type InstallStatus,
-  NEXT_STEPS_BEFORE_SCAFFOLD,
-} from '../commands/init/output';
 import { versionMajor } from '../commands/init/prisma7-detect';
 import { type ProbeOutcome, probeServerVersion } from '../commands/init/probe-db';
 import {
   KNOWN_TARGET_PACKAGES,
-  reportedTargetName,
   TARGET_FLAG_PLACEHOLDER,
   TARGET_SHORT_NAMES,
+  type TargetPackage,
 } from '../commands/init/target-packages';
 import { chooseAction } from '../utils/next-actions';
+import { runFindingsCollector } from './db/run-findings';
 import { defineOrmCommand } from './define-command';
 import { buildInitNextActions, initPresentations } from './init-blocks';
-import { EMIT_COMMAND, emitFailedFinding, installFailedFinding } from './init-diagnostics';
+import { emitFailedError, installFailedError } from './init-diagnostics';
 import { emitScaffoldedContract } from './init-emit';
 import {
   InitInstallFailedBeforeWriting,
@@ -37,6 +30,8 @@ import { requiredPeerSpecifier, requiredPeersForSetup } from './init-required-pe
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
 import { createTargetPackagePreparation } from './init-target-package';
 import { normalizeError } from './normalize-error';
+import type { OrmInitOutput } from './output/init';
+import { outputSchemaSpecifier } from './output/schema-files';
 import { type ImportFromProject, importFromProject } from './project-modules';
 import {
   type LookUpRegistryKeywords,
@@ -45,11 +40,9 @@ import {
   lookUpRegistryPeers,
 } from './registry-keywords';
 
-/** Each of these is a finding on a completed run, not an error. */
-const INIT_EXIT_CODES = {
-  4: 'dependency install failed',
-  5: 'scaffold written and installed; contract emit failed',
-} as const;
+function targetPackageOf(target: TargetPackage): OrmInitOutput['targetPackage'] {
+  return { name: target.packageName, ...ifDefined('shortName', target.listed?.shortName) };
+}
 
 function probeWarning(
   outcome: ProbeOutcome,
@@ -160,13 +153,17 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         }),
       },
     },
-    exitCodes: INIT_EXIT_CODES,
+    outputSchema: outputSchemaSpecifier('orm init'),
     installsPackages: true,
     handler: async (args, ctx) => {
-      const warnings: string[] = [];
+      const findings = runFindingsCollector();
       const warn = (text: string): void => {
-        warnings.push(text);
-        ctx.report({ kind: 'message', severity: 'warn', text });
+        findings.add({
+          code: 'CLI.INIT_WARNING',
+          severity: 'warn',
+          summary: text,
+          nextActions: [],
+        });
       };
 
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
@@ -204,39 +201,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }
-        const document: InitOutput = {
-          ok: true,
-          target: reportedTargetName(error.target),
-          package: error.target.packageName,
-          authoring: error.authoring,
-          schemaPath: error.schemaPath,
-          filesWritten: [],
-          filesDeleted: [],
-          filesRenamed: [],
-          packagesInstalled: { status: 'failed', deps: [], devDeps: [], requiredPeers: [] },
-          contractEmitted: false,
-          prisma7:
-            error.authoring === 'prisma7'
-              ? {
-                  schemaPath: error.schemaPath,
-                  configRenamedTo: null,
-                  scriptsRewritten: [],
-                  packagesMoved: [],
-                }
-              : null,
-          nextSteps: [...NEXT_STEPS_BEFORE_SCAFFOLD],
-          warnings,
-        };
-        return ok(
-          ctx.present(
-            {
-              data: document,
-              exitCode: 4,
-              diagnostics: [installFailedFinding(error.failure, [])],
-            },
-            initPresentations({ document, complete: false, nextActions: [] }),
-          ),
-        );
+        return notOk(findings.failure(installFailedError(error.failure, [])));
       }
       for (const warning of inputs.warnings) {
         warn(warning);
@@ -247,7 +212,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         warn(warning);
       }
       for (const note of scaffold.notes) {
-        ctx.report({ kind: 'message', severity: 'info', text: note });
+        findings.add({ code: 'CLI.INIT_NOTE', severity: 'info', summary: note, nextActions: [] });
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -298,22 +263,20 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       const adoptsPrisma7 = inputs.contractSource.kind === 'prisma7-schema';
       const prisma7Steps = adoptsPrisma7 ? { packagesMoved, clientMoved: moveClient } : null;
 
-      const findings: Diagnostic[] = [];
       const extraActions: NextAction[] = [];
-      let packagesInstalled: InstallStatus = 'skipped';
+      let packagesInstalled: OrmInitOutput['packagesInstalled']['status'] = 'skipped';
       let contractEmitted = false;
 
-      const settle = (exitCode: 0 | 4 | 5) => {
+      const settle = () => {
         const installed = packagesInstalled === 'installed';
-        const document: InitOutput = {
-          ok: true,
-          target: reportedTargetName(inputs.target),
-          package: inputs.target.packageName,
+        const configRenamedTo = scaffold.filesRenamed[0]?.to;
+        const document: OrmInitOutput = {
+          targetPackage: targetPackageOf(inputs.target),
           authoring: adoptsPrisma7 ? 'prisma7' : inputs.authoring,
           schemaPath: inputs.schemaPath,
-          filesWritten: scaffold.filesWritten,
-          filesDeleted: scaffold.filesDeleted,
-          filesRenamed: scaffold.filesRenamed,
+          filesWritten: [...scaffold.filesWritten],
+          filesDeleted: [...scaffold.filesDeleted],
+          filesRenamed: scaffold.filesRenamed.map(({ from, to }) => ({ from, to })),
           packagesInstalled: {
             status: packagesInstalled,
             deps: installed ? deps : [...inputs.preinstalled],
@@ -325,46 +288,23 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             })),
           },
           contractEmitted,
-          prisma7: adoptsPrisma7
-            ? {
-                schemaPath: inputs.schemaPath,
-                configRenamedTo: scaffold.filesRenamed[0]?.to ?? null,
-                scriptsRewritten: [...scaffold.scriptsRewritten],
-                packagesMoved,
-              }
-            : null,
-          nextSteps: buildNextSteps({
-            target: reportedTargetName(inputs.target),
-            packagesInstalled,
-            contractEmitted,
-            emitCommand: EMIT_COMMAND,
-            schemaPath: inputs.schemaPath,
-            prisma7: prisma7Steps,
-          }),
-          warnings,
+          ...ifDefined(
+            'prisma7',
+            adoptsPrisma7
+              ? {
+                  schemaPath: inputs.schemaPath,
+                  ...ifDefined('configRenamedTo', configRenamedTo),
+                  scriptsRewritten: [...scaffold.scriptsRewritten],
+                  packagesMoved,
+                }
+              : undefined,
+          ),
         };
-        const validated = InitOutputSchema(document);
-        if (validated instanceof type.errors) {
-          return notOk(
-            new CliStructuredError(
-              'CLI.INIT_INVALID_OUTPUT_DOCUMENT',
-              'Init produced an invalid output document',
-              {
-                why: `The success document failed schema validation: ${String(validated)}`,
-                nextActions: [
-                  chooseAction('This is a bug in Prisma ORM. Please report it with `-v` output.'),
-                ],
-                docsUrl: docsUrlFor('CLI.INIT_INVALID_OUTPUT_DOCUMENT'),
-              },
-            ),
-          );
-        }
         return ok(
           ctx.present(
-            { data: document, exitCode, diagnostics: findings },
+            { data: document, diagnostics: findings.diagnostics() },
             initPresentations({
               document,
-              complete: exitCode === 0,
               nextActions: [
                 ...extraActions,
                 ...buildInitNextActions({
@@ -386,9 +326,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           devDeps,
         });
         if (installFailure !== undefined) {
-          packagesInstalled = 'failed';
-          findings.push(installFailedFinding(installFailure, scaffold.filesWritten));
-          return settle(4);
+          return notOk(findings.failure(installFailedError(installFailure, scaffold.filesWritten)));
         }
         if (packageManager === 'pnpm') {
           for (const warning of buildCatalogWarnings(ctx.cwd, [...depsToInstall, ...devDeps])) {
@@ -405,8 +343,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           ctx.report({ kind: 'step-finished', step: emitStep, outcome: 'ok' });
         } catch (error) {
           ctx.report({ kind: 'step-finished', step: emitStep, outcome: 'failed' });
-          findings.push(emitFailedFinding(causeMessage(error), scaffold.filesWritten));
-          return settle(5);
+          return notOk(
+            findings.failure(emitFailedError(causeMessage(error), scaffold.filesWritten)),
+          );
         }
       } else {
         extraActions.push(
@@ -437,7 +376,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         }
       }
 
-      return settle(0);
+      return settle();
     },
   });
 

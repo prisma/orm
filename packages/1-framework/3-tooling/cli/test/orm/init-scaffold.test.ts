@@ -5,6 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { initWarnings } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 let projectDir: string;
@@ -78,10 +79,11 @@ describe('init scaffold', () => {
 
         expect(run.exitCode).toBe(0);
         expect(merged).toContain('"strict": true');
-        expect(run.events).toContainEqual({
-          kind: 'message',
+        expect(run.presented?.diagnostics).toContainEqual({
+          code: 'CLI.INIT_NOTE',
           severity: 'info',
-          text: 'Updated tsconfig.json with required compiler options.',
+          summary: 'Updated tsconfig.json with required compiler options.',
+          nextActions: [],
         });
       },
       timeouts.coldTransformImport,
@@ -150,9 +152,9 @@ describe('init scaffold', () => {
         const manifest = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8'));
 
         expect(manifest).toMatchObject({ private: true, type: 'module' });
-        expect(run.presented?.data).toMatchObject({
-          warnings: expect.arrayContaining([expect.stringContaining('created a minimal one')]),
-        });
+        expect(initWarnings(run)).toEqual(
+          expect.arrayContaining([expect.stringContaining('created a minimal one')]),
+        );
       },
       timeouts.coldTransformImport,
     );
@@ -170,13 +172,13 @@ describe('init scaffold', () => {
         const manifest = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8'));
 
         expect(manifest).not.toHaveProperty('type');
-        expect(run.presented?.data).toMatchObject({
-          warnings: expect.arrayContaining([
+        expect(initWarnings(run)).toEqual(
+          expect.arrayContaining([
             expect.stringMatching(
               /^package\.json declares no "type".*MODULE_TYPELESS_PACKAGE_JSON warning/,
             ),
           ]),
-        });
+        );
       },
       timeouts.coldTransformImport,
     );
@@ -255,9 +257,9 @@ describe('init scaffold', () => {
         const run = await harness().run(scaffoldArgv(...SKIP_ALL), { cwd: projectDir });
 
         expect(readFileSync(join(projectDir, 'README.md'), 'utf-8')).toBe('# mine\n');
-        expect(run.presented?.data).toMatchObject({
-          warnings: expect.arrayContaining([expect.stringContaining('README.md already exists')]),
-        });
+        expect(initWarnings(run)).toEqual(
+          expect.arrayContaining([expect.stringContaining('README.md already exists')]),
+        );
       },
       timeouts.coldTransformImport,
     );
@@ -410,9 +412,9 @@ describe('init scaffold', () => {
 
         const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
-        expect(run.presented?.data).toMatchObject({
-          warnings: expect.arrayContaining([expect.stringContaining('catalog overrides detected')]),
-        });
+        expect(initWarnings(run)).toEqual(
+          expect.arrayContaining([expect.stringContaining('catalog overrides detected')]),
+        );
       },
       timeouts.coldTransformImport,
     );
@@ -427,9 +429,9 @@ describe('init scaffold', () => {
         });
 
         expect(run.exitCode).toBe(0);
-        expect(run.presented?.data).toMatchObject({
-          warnings: expect.arrayContaining([expect.stringContaining('DATABASE_URL')]),
-        });
+        expect(initWarnings(run)).toEqual(
+          expect.arrayContaining([expect.stringContaining('DATABASE_URL')]),
+        );
       },
       timeouts.coldTransformImport,
     );

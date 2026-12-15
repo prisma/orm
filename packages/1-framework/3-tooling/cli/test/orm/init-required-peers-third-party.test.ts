@@ -13,6 +13,7 @@ import {
   type ProjectImport,
 } from '../../src/orm/project-modules';
 import { errorCodeOf } from '../helpers/envelope';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -175,7 +176,6 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(runtimeInstalls().flat()).not.toContain('temporal-polyfill@^1.0.8');
       expect(run.presented?.data).toMatchObject({
-        warnings: expect.not.arrayContaining([expect.stringContaining('temporal-polyfill')]),
         packagesInstalled: {
           requiredPeers: expect.arrayContaining([
             {
@@ -186,6 +186,9 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
           ]),
         },
       });
+      expect(initWarnings(run)).toEqual(
+        expect.not.arrayContaining([expect.stringContaining('temporal-polyfill')]),
+      );
     },
     timeouts.coldTransformImport,
   );

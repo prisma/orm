@@ -89,10 +89,6 @@
       "types": "./dist/exports/init-contribution.d.mts",
       "import": "./dist/exports/init-contribution.mjs"
     },
-    "./init-output": {
-      "types": "./dist/exports/init-output.d.mts",
-      "import": "./dist/exports/init-output.mjs"
-    },
     "./migration-cli": {
       "types": "./dist/migration-cli.d.mts",
       "import": "./dist/migration-cli.mjs"

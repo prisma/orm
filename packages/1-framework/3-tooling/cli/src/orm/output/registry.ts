@@ -7,6 +7,7 @@ import {
 } from './contract';
 import { dbInitOutput, dbMigrateOutput, dbUpdateOutput } from './db';
 import { dbSchemaOutput, dbSignOutput, dbVerifyOutput } from './db-check';
+import { ormInitOutput } from './init';
 import {
   migrationCheckOutput,
   migrationGraphOutput,
@@ -51,4 +52,5 @@ export const ormOutputTypes: Readonly<Record<string, Type>> = {
   'migration ref set': migrationRefSetOutput,
   'migration show': migrationShowOutput,
   'migration status': migrationStatusOutput,
+  'orm init': ormInitOutput,
 };
