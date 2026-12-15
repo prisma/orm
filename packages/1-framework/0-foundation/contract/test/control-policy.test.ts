@@ -42,6 +42,13 @@ describe('effectiveControlPolicy', () => {
     it('returns managed when both are undefined', () => {
       expect(effectiveControlPolicy(undefined, undefined)).toBe('managed');
     });
+
+    it('returns a contract default this release does not know, whatever the node declares', () => {
+      expect([
+        effectiveControlPolicy('observed', 'archived'),
+        effectiveControlPolicy('external', 'archived'),
+      ]).toEqual(['archived', 'archived']);
+    });
   });
 });
 

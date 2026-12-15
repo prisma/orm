@@ -3,7 +3,10 @@ import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { allStorageElementsExternal } from '../../src/aggregate/all-external';
 
-function contractWith(tableControl: ControlPolicy | undefined) {
+function contractWith(
+  tableControl: ControlPolicy | undefined,
+  defaultControlPolicy: ControlPolicy = 'external',
+) {
   return {
     ...createSqlContract({
       target: 'postgres',
@@ -20,7 +23,7 @@ function contractWith(tableControl: ControlPolicy | undefined) {
         },
       },
     }),
-    defaultControlPolicy: 'external' as const,
+    defaultControlPolicy,
   };
 }
 
@@ -31,5 +34,9 @@ describe('allStorageElementsExternal', () => {
 
   it('is false when an element declares a policy this release does not know', () => {
     expect(allStorageElementsExternal(contractWith('archived'))).toBe(false);
+  });
+
+  it('is false under a contract default this release does not know, even for an external element', () => {
+    expect(allStorageElementsExternal(contractWith('external', 'archived'))).toBe(false);
   });
 });

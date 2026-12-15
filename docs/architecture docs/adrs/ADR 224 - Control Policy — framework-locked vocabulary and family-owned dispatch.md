@@ -84,13 +84,24 @@ The four values sit on a spectrum of framework ownership:
 
 `managed` is the framework's home ground: it owns the object end to end. `external` is the opposite pole — the framework will *check* the object against a declaration but will never *write* to it, which is exactly what referencing someone else's schema requires. `tolerated` and `observed` fill the middle: `tolerated` creates an object once and then leaves it alone (useful for objects the framework introduces but does not keep in lockstep), and `observed` is purely informational, a declaration the framework reports on but never acts upon.
 
+A later 8.x release may add a value, so the type is an open set: `NonExhaustive<…>` accepts the four values and any other string, as [ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) asks of a set users both write and read.
+
 ```ts
 export type ControlPolicy = NonExhaustive<'managed' | 'tolerated' | 'external' | 'observed'>;
 ```
 
 The vocabulary is **framework-locked**. A target may extend the set of IR node *kinds* that carry a policy — Postgres enums carry one, and roles or RLS policies would when they become persisted kinds — but no target may introduce a fifth *value*. Because only the framework defines values, the verifier and planner dispatch over every value a release knows without ever inspecting which target produced the object, and a value a release does not know never reaches them (below). A new value is a deliberate framework-level change, made only when a concrete need for a fifth posture appears; it is not an extension point targets reach for.
 
-A later 8.x release may add a value, so `ControlPolicy` is an open set, `NonExhaustive<'managed' | 'tolerated' | 'external' | 'observed'>`, as [ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) asks of a set users both write and read. A policy decides two things at once, whether Prisma may write to an object and how strictly the verifier grades it, so code that meets a value it does not know must not guess either: treating it as `managed` could write to a schema the application must never touch, and treating it as any value that never writes picks a strictness the new value may not share. The safe answer is to refuse. A contract whose policy this release does not know is refused when it is loaded, by the SQL and MongoDB contract validators, naming the value, so a planner or verifier never sees one. Should one reach them anyway, our own code changes nothing: the planners emit no change for the object, the verifier grades every difference a `fail`, an unknown contract default is a floor no object's own policy can raise, and a space with an unknown policy is not treated as all-`external`. Code outside our packages that switches over a policy should refuse a value it does not know in its `default` branch. The cost is the one ADR 341 accepts for such sets: the compiler no longer checks how a policy is written, so a misspelled `control: 'extrenal'` is caught when the contract is validated, not when it compiles.
+A policy decides two things at once, whether Prisma may write to an object and how strictly the verifier grades it, so code that meets a value it does not know must not guess either: treating it as `managed` could write to a schema the application must never touch, and treating it as any value that never writes picks a strictness the new value may not share. The safe answer is to refuse, or to change nothing:
+
+- **Loading.** The SQL and MongoDB contract validators refuse a contract holding a policy this release does not know, naming the value, so a planner or verifier normally never sees one.
+- **Resolving.** Should one get past them, an unknown contract default wins over every object's own policy, in `effectiveControlPolicy`.
+- **Planning.** The planners emit no change for an object under an unknown policy.
+- **Verifying.** The verifier grades every difference under an unknown policy a `fail`.
+- **Skipping migrations.** A contract space with an unknown policy is not treated as all-`external`, so it cannot advance without migrations.
+- **Code outside our packages** that switches over a policy should refuse a value it does not know in its `default` branch.
+
+The cost is the one ADR 341 accepts for such sets: the compiler no longer checks how a policy is written, so a misspelled `control: 'extrenal'` is caught when the contract is validated, not when it compiles.
 
 Adding a value is a change to the framework: its meaning for the verifier and for each family's planner, its place in the SQL, Postgres and MongoDB validators and in the framework's list of known policies, and upgrade instructions for code that switches over the set.
 

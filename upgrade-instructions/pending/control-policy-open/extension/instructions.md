@@ -8,10 +8,23 @@ changes:
 
       - Where code checks every policy, with a `switch` or a `const unreachable: never = policy` assignment, add a `default` branch that refuses the policy: change nothing and report it. Do not treat it as `'managed'`, which could change an object the application must never touch.
       - Name all four policies (`managed`, `tolerated`, `external`, `observed`) in their own cases before the `default` branch; the compiler cannot check that you handled every one.
+
+      ```ts
+      switch (table.control) {
+        case 'managed': /* … */ break;
+        case 'tolerated': /* … */ break;
+        case 'external': /* … */ break;
+        case 'observed': /* … */ break;
+        default:
+          throw new Error(`Unknown control policy ${table.control}; change nothing.`);
+      }
+      ```
+
       - A misspelled policy, such as `control: 'extrenal'`, no longer fails to compile. It is refused, naming the value, when the contract is validated: by `contract emit`, by any command that reads the contract, and when the client loads it.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '\bControlPolicy\b'
         - '\b(?:controlPolicy|defaultControlPolicy)\b'
+        - '\.control\b'
 ---
