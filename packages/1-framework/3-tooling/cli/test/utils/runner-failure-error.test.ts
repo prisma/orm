@@ -1,5 +1,6 @@
 import { migrationRunnerFailure } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
+import { dbInitRunnerFailureError } from '../../src/utils/db-init-failure';
 import { runnerFailureError } from '../../src/utils/runner-failure-error';
 
 const failed = (failingSpace: string | undefined) =>
@@ -30,7 +31,7 @@ describe('runnerFailureError', () => {
       'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.';
 
     it('says so last, after the space the apply stopped in, and records it in the meta', () => {
-      const error = runnerFailureError(failed('audit'), [], true);
+      const error = runnerFailureError(failed('audit'), [], { prismaSpaceApplied: true });
 
       expect({
         code: error.code,
@@ -45,6 +46,19 @@ describe('runnerFailureError', () => {
       });
     });
 
+    it("db init's failure says so too", () => {
+      const error = dbInitRunnerFailureError(
+        failed('app'),
+        { prismaSpaceApplied: true },
+        { cwd: '/work/app', configPath: undefined, dbGiven: false },
+      );
+
+      expect({ why: error.why, meta: error.meta }).toEqual({
+        why: `Table already exists. The operations that ran before the failure stay applied. ${SENTENCE}`,
+        meta: { failingSpace: 'app', prismaSpaceApplied: true },
+      });
+    });
+
     it("ends the runner's why with a full stop before it, and stands alone without one", () => {
       const unpunctuated = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Failed', {
         why: 'The failed apply changed nothing',
@@ -55,8 +69,8 @@ describe('runnerFailureError', () => {
       });
 
       expect([
-        runnerFailureError(unpunctuated, [], true).why,
-        runnerFailureError(withoutWhy, [], true).why,
+        runnerFailureError(unpunctuated, [], { prismaSpaceApplied: true }).why,
+        runnerFailureError(withoutWhy, [], { prismaSpaceApplied: true }).why,
       ]).toEqual([`The failed apply changed nothing. ${SENTENCE}`, SENTENCE]);
     });
   });

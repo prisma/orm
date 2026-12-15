@@ -84,8 +84,7 @@ function clientWhosePrismaSpaceIs(state: 'behind' | 'atHead') {
   const family = {
     familyId: 'sql',
     create: () => familyInstance,
-    // biome-ignore lint/suspicious/noExplicitAny: required for mock flexibility
-  } as unknown as ControlFamilyDescriptor<any, any>;
+  } as unknown as ControlFamilyDescriptor<'sql', ControlFamilyInstance<'sql', unknown>>;
   const target = {
     kind: 'target',
     targetId: 'postgres',
@@ -97,8 +96,7 @@ function clientWhosePrismaSpaceIs(state: 'behind' | 'atHead') {
       }),
     },
     contractSpace: prismaSpace,
-    // biome-ignore lint/suspicious/noExplicitAny: required for mock flexibility
-  } as unknown as ControlTargetDescriptor<any, any, any>;
+  } as unknown as ControlTargetDescriptor<'sql', 'postgres'>;
   return createControlClient({
     family,
     target,

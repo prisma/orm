@@ -1,6 +1,7 @@
 import { APP_SPACE_ID, type MigrationRunnerFailure } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
+import type { RunnerFailureFacts } from '../control-api/types';
 import { ActionableCliError, type CliStructuredError } from './cli-errors';
 import { adviceText, type RunnerAdvice } from './runner-advice';
 
@@ -28,13 +29,14 @@ function whyOf(failure: MigrationRunnerFailure, prismaSpaceApplied: boolean): st
 /**
  * A runner failure as the CLI reports it: the runner's code, message, why and meta, and the failure
  * itself as `cause`, with the CLI's advice: each way out as a next action, and all of them as `fix`
- * prose. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `prismaSpaceApplied`, the command brought the Prisma space up to date before the apply: the why says so, and the meta records it as `prismaSpaceApplied: true`.
+ * prose. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaSpaceApplied`, the command brought the Prisma space up to date before the apply: the why says so, and the meta records it as `prismaSpaceApplied: true`.
  */
 export function runnerFailureError(
   failure: MigrationRunnerFailure,
   advice: RunnerAdvice,
-  prismaSpaceApplied = false,
+  facts: Pick<RunnerFailureFacts, 'prismaSpaceApplied'> = {},
 ): CliStructuredError {
+  const prismaSpaceApplied = facts.prismaSpaceApplied === true;
   return new ActionableCliError(failure.code, failure.message, {
     ...ifDefined('why', whyOf(failure, prismaSpaceApplied)),
     ...(advice.length === 0 ? {} : { fix: adviceText(advice) }),
