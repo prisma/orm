@@ -11,7 +11,8 @@ import pgvector from '@internal/extension-pgvector/runtime';
 import type { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
-import { Collection, createPreparedRowQuery } from '@internal/sql-orm-client';
+import { Collection } from '@internal/sql-orm-client';
+import { createPreparedRowQuery } from '@internal/sql-orm-client/test';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import {
   createExecutionContext,

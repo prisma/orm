@@ -101,7 +101,7 @@ export class SupabaseRuntimeImpl<
     readonly session: BoundSession & Ea_TransactionStartTarget;
   }> {
     const parent = options?.activityParent;
-    const conn = await this.acquireRawConnection(options);
+    const conn = await this.ea_acquireRawConnection(options);
 
     try {
       await conn.execute({
@@ -130,13 +130,13 @@ export class SupabaseRuntimeImpl<
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: ActivityExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return self.queryAgainstQueryable<Row>(plan, conn, { ...options, scope: 'connection' });
+        return self.ea_queryAgainstQueryable<Row>(plan, conn, { ...options, scope: 'connection' });
       },
       execute(
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
         options?: ActivityExecuteOptions,
       ): Promise<SqlStatementStats> {
-        return self.executeStatisticsAgainstQueryable(plan, conn, {
+        return self.ea_executeStatisticsAgainstQueryable(plan, conn, {
           ...options,
           scope: 'connection',
         });
@@ -222,7 +222,7 @@ export class SupabaseRuntimeImpl<
           startActivity: async (activity) =>
             runtime().ea_startActivityOnRoute(route, activity, undefined),
           planContentHash: async (plan) =>
-            runtime().planContentHashFor(plan, 'connection', undefined),
+            runtime().ea_planContentHashFor(plan, 'connection', undefined),
         },
       };
       // Each statement of a role-bound activity runs on a role session of its own, as a role-bound query does; its transaction holds one session until it settles.
@@ -248,7 +248,7 @@ export class SupabaseRuntimeImpl<
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
   ): Promise<SqlStatementStats> {
-    return this.runPreparedExecuteAgainstQueryable<Params>(
+    return this.ea_runPreparedExecuteAgainstQueryable<Params>(
       blindCast<
         PreparedExecutionImpl<Params>,
         'SQL runtime prepare returns PreparedExecutionImpl instances for statistics plans'
@@ -267,7 +267,7 @@ export class SupabaseRuntimeImpl<
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
   ): AsyncIterableResult<Row> {
-    return this.runPreparedQueryAgainstQueryable<Params, Row>(
+    return this.ea_runPreparedQueryAgainstQueryable<Params, Row>(
       blindCast<
         PreparedStatementImpl<Params, Row>,
         'SQL runtime prepare returns PreparedStatementImpl instances'

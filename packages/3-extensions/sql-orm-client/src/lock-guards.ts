@@ -1,4 +1,4 @@
-import { type LockConflict, lockIncompatible } from '@internal/sql-relational-core/ast';
+import { type LockConflict, lockIncompatible } from '@internal/sql-relational-core/family-wiring';
 import { combineBranchEntries } from './combine-branches';
 import type { CollectionState, IncludeExpr } from './types';
 

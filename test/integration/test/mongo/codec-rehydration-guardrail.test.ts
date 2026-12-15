@@ -24,6 +24,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -169,6 +170,7 @@ function extContract(): MongoContract {
 function planAndRehydrate(contract: MongoContract): readonly MongoMigrationPlanOperation[] {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: contractToMongoSchemaIR(null),
     policy: ALL_POLICY,
@@ -215,6 +217,7 @@ describe('codec-rehydration guardrail', { timeout: timeouts.spinUpMongoMemorySer
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   it('runs a rehydrated aggregate across spaces without consulting codec runtime instances', async () => {

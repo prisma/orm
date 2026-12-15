@@ -307,6 +307,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/2-sql-family/9-family/src/exports/test.ts",
+      "domain": "sql",
+      "layer": "family",
+      "plane": "migration"
+    },
+    {
       "glob": "packages/2-sql-family/9-family/src/exports/verify.ts",
       "domain": "sql",
       "layer": "family",
@@ -626,6 +632,12 @@
     },
     {
       "glob": "packages/3-targets/mysql/1-mysql/1-target/src/contract-types.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mongo/1-target/src/contract-types.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"
@@ -1952,6 +1964,12 @@
     },
     {
       "glob": "packages/3-targets/mongo/1-target/src/exports/pack.ts",
+      "domain": "extensions",
+      "layer": "targets",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/mongo/1-target/src/exports/prisma-collections.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "shared"

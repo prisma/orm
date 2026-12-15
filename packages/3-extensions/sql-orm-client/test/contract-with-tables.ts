@@ -3,11 +3,11 @@ import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypes } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
-  buildContractDefinition,
   buildSqlContractFromDefinition,
   type ModelLike,
   type TableNode,
 } from '@internal/sql-contract-ts/contract-builder';
+import { buildContractDefinition } from '@internal/sql-contract-ts/test';
 import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';

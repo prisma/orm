@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs';
-import {
-  createSqlOperationRegistry,
-  type SqlOperationDescriptors,
-  type SqlQueryOperations,
-} from '@internal/sql-operations';
+import type { SqlOperationDescriptors, SqlQueryOperations } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AndExpr,

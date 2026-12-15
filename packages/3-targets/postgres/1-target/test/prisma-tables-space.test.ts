@@ -1,5 +1,8 @@
 import type { Contract } from '@internal/contract/types';
-import { type MigrationPackage, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import {
+  type MigrationPackage,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
@@ -54,7 +57,7 @@ describe("the Postgres target's contract space for Prisma's own tables", () => {
     const space = prismaTablesSpace();
     expect(() =>
       assertDescriptorSelfConsistency({
-        extensionId: PRISMA_SPACE_ID,
+        extensionId: PRISMA_CONTRACT_SPACE_ID,
         contractJson: space.contractJson,
         headRefHash: space.headRef.hash,
         normalizeStorage: normalizeSqlStorage,

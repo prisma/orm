@@ -61,7 +61,7 @@ changes:
         - 'import[ \t]+(?:type[ \t]+)?\{[^}]*(?<![\w$])(?:int8Column|numericColumn)(?![\w$])[^}]*\}[ \t]*from[ \t]*[''"](?:@prisma/orm-postgres/adapter/column-types|@internal/adapter-postgres/column-types)[''"]'
   - id: ts-renamed-postgres-type-groupings
     summary: |
-      `@internal/target-postgres/control` exports `postgresExplicitTypes`, every explicit PostgreSQL type, and `postgresScalarTypes`, which holds the explicit types, the convenience types such as `Int` and `String`, and the deprecated aliases. They replace `postgresScalarAuthoringTypes`, `postgresNativeAuthoringTypes` and `postgresScalarAndNativeTypeConstructors`, which are removed.
+      `@prisma/orm-target-postgres/target/control` exports `postgresExplicitTypes`, every explicit PostgreSQL type, and `postgresScalarTypes`, which holds the explicit types, the convenience types such as `Int` and `String`, and the deprecated aliases. They replace `postgresScalarAuthoringTypes`, `postgresNativeAuthoringTypes` and `postgresScalarAndNativeTypeConstructors`, which are removed.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -240,7 +240,7 @@ The old helpers still compile, and nothing warns where they are called. They are
 
 ### `ts-renamed-postgres-column-helpers`
 
-The detection matches a file that imports `int8Column` or `numericColumn` from `@prisma/orm-postgres/adapter/column-types` or `@internal/adapter-postgres/column-types`. In that file, rename the import and every use of the imported name. Each column helper is named after the explicit type it gives:
+The detection matches a file that imports `int8Column` or `numericColumn` from `@prisma/orm-postgres/adapter/column-types` or `@prisma/orm-target-postgres/adapter/column-types`. In that file, rename the import and every use of the imported name. Each column helper is named after the explicit type it gives:
 
 ```ts
 import { int8BigIntColumn, numericStringColumn } from '@prisma/orm-postgres/adapter/column-types';
@@ -251,7 +251,7 @@ field.column(numericStringColumn(10, 2)); // was numericColumn(10, 2)
 
 ### `ts-renamed-postgres-type-groupings`
 
-Replace the removed exports of `@internal/target-postgres/control`:
+Replace the removed exports of `@prisma/orm-target-postgres/target/control`:
 
 | Before | After |
 | --- | --- |

@@ -1,6 +1,6 @@
 import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { mysqlAggregateDescriptors } from '../src/core/aggregates';
 import { mysqlCodecRegistry } from '../src/core/registry';

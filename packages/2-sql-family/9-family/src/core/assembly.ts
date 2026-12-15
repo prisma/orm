@@ -4,8 +4,11 @@ import {
   type TargetBoundComponentDescriptor,
 } from '@internal/framework-components/components';
 import { assertUniqueCodecOwner } from '@internal/framework-components/control';
-import { findSqlDataTypeCollision, isSqlDataType } from '@internal/sql-contract/data-type';
-import { assertNothingCastsFromSqlExpression } from '@internal/sql-contract/sql-expression';
+import { isSqlDataType } from '@internal/sql-contract/data-type';
+import {
+  assertNothingCastsFromSqlExpression,
+  findSqlDataTypeCollision,
+} from '@internal/sql-contract/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { CodecControlHooks } from './migrations/types';

@@ -5,7 +5,7 @@ import {
   coreHash,
   profileHash,
 } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { readContractValue } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,

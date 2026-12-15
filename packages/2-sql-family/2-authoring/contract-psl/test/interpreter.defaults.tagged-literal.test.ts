@@ -1,8 +1,6 @@
 import type { DataTypeAuthoringEntry } from '@internal/framework-components/authoring';
-import {
-  SQL_EXPRESSION_DATA_TYPE_ID,
-  sqlExpressionAuthoringEntry,
-} from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_DATA_TYPE_ID } from '@internal/sql-contract/sql-expression';
+import { sqlExpressionAuthoringEntry } from '@internal/sql-contract/test';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';

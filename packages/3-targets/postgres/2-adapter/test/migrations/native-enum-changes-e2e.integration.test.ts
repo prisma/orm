@@ -8,7 +8,7 @@
  *  - Member-change refusal (R9): rename/removal/reorder each plan zero ops and leave the database
  *    untouched.
  */
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { issueOutcome } from '@internal/framework-components/control';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {

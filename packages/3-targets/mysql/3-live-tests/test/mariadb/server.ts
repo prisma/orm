@@ -2,7 +2,10 @@ import mariadbAdapter from '@internal/adapter-mariadb/control';
 import mariadbDriver from '@internal/driver-mariadb/control';
 import mariadbRuntimeDriver from '@internal/driver-mariadb/runtime';
 import sql from '@internal/family-sql/control';
-import { createControlStack, PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import {
+  createControlStack,
+  PRISMA_CONTRACT_SPACE_ID,
+} from '@internal/framework-components/control';
 import mariadb from '@internal/mariadb/runtime';
 import { contractFromJson } from '@internal/mariadb/static';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
@@ -20,8 +23,8 @@ const controlStack = createControlStack({
   driver: mariadbDriver,
 });
 
-const prismaSpace = mariadbTarget.contractSpace;
-if (prismaSpace === undefined) throw new Error('The target carries no _prisma space.');
+const prismaContractSpace = mariadbTarget.contractSpace;
+if (prismaContractSpace === undefined) throw new Error('The target carries no _prisma space.');
 
 export const mariadbLiveServer: LiveServer = {
   displayName: 'MariaDB',
@@ -29,11 +32,11 @@ export const mariadbLiveServer: LiveServer = {
   contract,
   client: (options) => mariadb({ ...options, contract }),
   controlAdapter: () => mariadbAdapter.create(controlStack),
-  prismaSpace,
-  applyPrismaSpace: (driver) =>
+  prismaContractSpace,
+  applyPrismaContractSpace: (driver) =>
     applyInstalledContractSpace({
-      spaceId: PRISMA_SPACE_ID,
-      contractSpace: prismaSpace,
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
+      contractSpace: prismaContractSpace,
       driver,
       familyInstance: sql.create(controlStack),
       migrations: mariadbTarget.migrations,

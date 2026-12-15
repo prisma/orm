@@ -95,7 +95,7 @@ export async function withDatabase(
 /** Applies the `_prisma` space, expecting it to fail, and whether the database is as it was. */
 export async function stopsChangingNothing(server: LiveServer, driver: Driver) {
   const before = await contents(driver);
-  const result = await server.applyPrismaSpace(driver);
+  const result = await server.applyPrismaContractSpace(driver);
   return {
     failure: result.ok ? undefined : result.failure,
     unchanged: JSON.stringify(await contents(driver)) === JSON.stringify(before),
@@ -108,7 +108,7 @@ export async function runFirstMigrationUntil(
   driver: Driver,
   stops: readonly (readonly [operationId: string, steps: number])[],
 ): Promise<void> {
-  const [migration] = server.prismaSpace.migrations;
+  const [migration] = server.prismaContractSpace.migrations;
   const operations = (migration?.ops ?? []) as readonly SqlMigrationPlanOperation<unknown>[];
   for (const [operationId, steps] of stops) {
     const operation = operations.find((op) => op.id === operationId);

@@ -8,6 +8,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isReservedCollectionName } from '@prisma/orm-target-mongo/target/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
@@ -272,7 +273,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       verified: verified.exitCode,
       collections: (await db.listCollections({}, { nameOnly: true }).toArray())
         .map(({ name }) => name)
-        .filter((collection) => !collection.startsWith('_prisma'))
+        .filter((collection) => !isReservedCollectionName(collection))
         .sort(),
       items: (await documents(db, 'items')).map(({ name }) => name).sort(),
     }).toEqual({

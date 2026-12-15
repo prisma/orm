@@ -31,7 +31,6 @@ import type {
   ContractCodecRegistry,
   ContractSignatureReadResult,
   LoweredStatement,
-  PreparedExecuteRequest,
   SqlCodecCallContext,
   SqlConnection,
   SqlDriver,
@@ -42,6 +41,7 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
+import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
 import {
   createSqlParamRefMutator,
   type SqlParamRefMutator,
@@ -333,7 +333,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         runtimeWork: false,
       }),
     startActivity: (route, activity) => this.ea_startActivityOnRoute(route, activity, undefined),
-    planContentHash: (plan, parent) => this.planContentHashFor(plan, 'transaction', parent),
+    planContentHash: (plan, parent) => this.ea_planContentHashFor(plan, 'transaction', parent),
     startTransactionActivity: (parent) =>
       startTransactionActivity<SqlMiddlewareContext>({
         middleware: this.middleware,
@@ -504,14 +504,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
     options?: RuntimeExecuteOptions,
   ): AsyncIterableResult<Row> {
-    return this.queryAgainstQueryable<Row>(plan, this.driver, options);
+    return this.ea_queryAgainstQueryable<Row>(plan, this.driver, options);
   }
 
   override execute(
     plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
     options?: RuntimeExecuteOptions,
   ): Promise<SqlStatementStats> {
-    return this.executeStatisticsAgainstQueryable(plan, this.driver, options);
+    return this.ea_executeStatisticsAgainstQueryable(plan, this.driver, options);
   }
 
   [preparedStatementQuery]<Params, Row>(
@@ -519,7 +519,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     params: Params,
     options?: RuntimeExecuteOptions,
   ): AsyncIterableResult<Row> {
-    return this.runPreparedQueryAgainstQueryable<Params, Row>(
+    return this.ea_runPreparedQueryAgainstQueryable<Params, Row>(
       blindCast<
         PreparedStatementImpl<Params, Row>,
         'prepared statements are created by this runtime implementation'
@@ -535,7 +535,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     params: Params,
     options?: RuntimeExecuteOptions,
   ): Promise<SqlStatementStats> {
-    return this.runPreparedExecuteAgainstQueryable<Params>(
+    return this.ea_runPreparedExecuteAgainstQueryable<Params>(
       blindCast<
         PreparedExecutionImpl<Params>,
         'prepared statements are created by this runtime implementation'
@@ -559,7 +559,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       return this.ea_startActivityOnRoute(this.#runtimeRoute, activity, undefined);
     },
     planContentHash: (plan: HashablePlan): Promise<string> =>
-      this.planContentHashFor(plan, 'runtime', undefined),
+      this.ea_planContentHashFor(plan, 'runtime', undefined),
   };
 
   /**
@@ -594,7 +594,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /** The content hash of the statement `plan` would send on a queryable of `scope` beneath `parent`. */
-  protected async planContentHashFor(
+  protected async ea_planContentHashFor(
     plan: HashablePlan,
     scope: ActivityRoute['scope'],
     parent: ActivityParent | undefined,
@@ -626,7 +626,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /** An activity route whose statements run on `queryable`. */
-  protected queryableRoute(
+  private queryableRoute(
     queryable: SqlQueryable,
     scope: ActivityRoute['scope'],
     parent: () => ActivityParent | undefined,
@@ -637,15 +637,15 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       parent,
       ...options,
       query: <Row>(plan: SqlOrmPlan<Row>, executeOptions: ActivityExecuteOptions) =>
-        this.queryAgainstQueryable<Row>(plan, queryable, { ...executeOptions, scope }),
+        this.ea_queryAgainstQueryable<Row>(plan, queryable, { ...executeOptions, scope }),
       execute: (plan, executeOptions) =>
-        this.executeStatisticsAgainstQueryable(plan, queryable, { ...executeOptions, scope }),
+        this.ea_executeStatisticsAgainstQueryable(plan, queryable, { ...executeOptions, scope }),
       preparedQuery: <Params, Row>(
         statement: PreparedStatementImpl<Params, Row>,
         params: Params,
         executeOptions: ActivityExecuteOptions,
       ) =>
-        this.runPreparedQueryAgainstQueryable<Params, Row>(statement, params, queryable, {
+        this.ea_runPreparedQueryAgainstQueryable<Params, Row>(statement, params, queryable, {
           ...executeOptions,
           scope,
         }),
@@ -654,14 +654,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         params: Params,
         executeOptions: ActivityExecuteOptions,
       ) =>
-        this.runPreparedExecuteAgainstQueryable<Params>(statement, params, queryable, {
+        this.ea_runPreparedExecuteAgainstQueryable<Params>(statement, params, queryable, {
           ...executeOptions,
           scope,
         }),
     };
   }
 
-  /** The activity route of a held connection that `owner` wraps: its statements run on `connection`, and its transactions begin there. A held connection must come from {@link acquireRawConnection}. */
+  /** The activity route of a held connection that `owner` wraps: its statements run on `connection`, and its transactions begin there. A held connection must come from {@link ea_acquireRawConnection}. */
   protected ea_connectionRoute(
     connection: SqlConnection,
     owner: TransactionStartTarget,
@@ -705,7 +705,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
   }
 
-  /** The `activitySource` member of a held connection that `owner()` wraps. A held connection must come from {@link acquireRawConnection}. */
+  /** The `activitySource` member of a held connection that `owner()` wraps. A held connection must come from {@link ea_acquireRawConnection}. */
   protected ea_connectionActivitySource(
     connection: SqlConnection,
     owner: () => TransactionStartTarget,
@@ -720,7 +720,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
           undefined,
         ),
       planContentHash: (plan: HashablePlan): Promise<string> =>
-        this.planContentHashFor(plan, 'connection', this.#transactions.get(connection)?.activity),
+        this.ea_planContentHashFor(
+          plan,
+          'connection',
+          this.#transactions.get(connection)?.activity,
+        ),
     };
   }
 
@@ -746,7 +750,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         return this.ea_startActivityOnRoute(route, activity, run);
       },
       planContentHash: (plan: HashablePlan): Promise<string> =>
-        this.planContentHashFor(plan, route.scope, run),
+        this.ea_planContentHashFor(plan, route.scope, run),
     };
     const handle: ActivityHandle<K> &
       PreparedStatementQueryTarget &
@@ -830,7 +834,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   /**
    * Returns a raw driver connection, after the contract signature check has finished through the driver; the check only logs, so a signature that cannot be read never stops the connection being taken; when the check's read fails with a connection error, this rejects with that error and takes no connection. Every connection the runtime or a subclass holds must come from here, so the check never waits for a connection its caller holds. SQL issued on it runs below the middleware/codec/telemetry pipeline. It carries its own lifecycle (`release`/`destroy`/`beginTransaction`); the caller owns disposal. It follows the runtime's close rule for connections: see {@link Runtime.close}. Pass the `activityParent` of the activity it is acquired for, so it is admitted after `close()` while that activity is open.
    */
-  protected async acquireRawConnection(
+  protected async ea_acquireRawConnection(
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
   ): Promise<SqlConnection> {
     const endOperation = this.beginOperation(this.driver, options);
@@ -1058,8 +1062,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return this.encodeDraftParams(draftWithMutations, codecCtx);
   }
 
-  /** Query rows against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link acquireRawConnection}. */
-  protected queryAgainstQueryable<Row>(
+  /** Query rows against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
+  protected ea_queryAgainstQueryable<Row>(
     plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
@@ -1101,8 +1105,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return new AsyncIterableResult(generator());
   }
 
-  /** Execute statistics against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link acquireRawConnection}. */
-  protected async executeStatisticsAgainstQueryable(
+  /** Execute statistics against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
+  protected async ea_executeStatisticsAgainstQueryable(
     plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
@@ -1237,8 +1241,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     >(prepared);
   }
 
-  /** Query prepared rows against a caller-supplied queryable through the full pipeline. A held connection must come from {@link acquireRawConnection}. */
-  protected runPreparedQueryAgainstQueryable<P, Row>(
+  /** Query prepared rows against a caller-supplied queryable through the full pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
+  protected ea_runPreparedQueryAgainstQueryable<P, Row>(
     ps: PreparedStatementImpl<P, Row>,
     userParams: unknown,
     queryable: SqlQueryable,
@@ -1340,8 +1344,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     );
   }
 
-  /** Execute a prepared statement's statistics against a caller-supplied queryable through the full pipeline. A held connection must come from {@link acquireRawConnection}. */
-  protected async runPreparedExecuteAgainstQueryable<P>(
+  /** Execute a prepared statement's statistics against a caller-supplied queryable through the full pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
+  protected async ea_runPreparedExecuteAgainstQueryable<P>(
     ps: PreparedExecutionImpl<P>,
     userParams: unknown,
     queryable: SqlQueryable,
@@ -1431,7 +1435,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
   ): Promise<RuntimeConnection & TransactionStartTarget> {
     const parent = options?.activityParent;
-    const driverConn = await this.acquireRawConnection(options);
+    const driverConn = await this.ea_acquireRawConnection(options);
     const self = this;
 
     const wrappedConnection: RuntimeConnection &
@@ -1450,7 +1454,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return self.queryAgainstQueryable<Row>(plan, driverConn, {
+        return self.ea_queryAgainstQueryable<Row>(plan, driverConn, {
           ...options,
           scope: 'connection',
         });
@@ -1459,7 +1463,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
         options?: RuntimeExecuteOptions,
       ): Promise<SqlStatementStats> {
-        return self.executeStatisticsAgainstQueryable(plan, driverConn, {
+        return self.ea_executeStatisticsAgainstQueryable(plan, driverConn, {
           ...options,
           scope: 'connection',
         });
@@ -1469,7 +1473,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         params: Params,
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return self.runPreparedQueryAgainstQueryable<Params, Row>(
+        return self.ea_runPreparedQueryAgainstQueryable<Params, Row>(
           blindCast<
             PreparedStatementImpl<Params, Row>,
             'prepared statements are created by this runtime implementation'
@@ -1484,7 +1488,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         params: Params,
         options?: RuntimeExecuteOptions,
       ): Promise<SqlStatementStats> {
-        return self.runPreparedExecuteAgainstQueryable<Params>(
+        return self.ea_runPreparedExecuteAgainstQueryable<Params>(
           blindCast<
             PreparedExecutionImpl<Params>,
             'prepared statements are created by this runtime implementation'
@@ -1500,7 +1504,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link acquireRawConnection}.
+   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
    */
   protected async ea_beginTransactionOn(
     connection: SqlConnection,
@@ -1639,9 +1643,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       return;
     }
 
-    if (readResult.kind === 'earlier-release') {
+    if (readResult.kind === 'earlier-contract') {
       this.sqlCtx.log.warn({
-        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
         scope: 'contract-signature-verification',
         expected,
         actual: null,

@@ -9,7 +9,7 @@ import {
 } from './integration-helpers';
 import { seedComments, seedPosts, seedProfiles, seedUsers } from './runtime-helpers';
 
-type NumericPostField = import('@internal/sql-orm-client').NumericFieldNames<
+type NumericPostField = import('@internal/sql-orm-client/test').NumericFieldNames<
   ReturnType<typeof getTestContract>,
   'Post'
 >;

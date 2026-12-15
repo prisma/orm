@@ -7,11 +7,8 @@ import {
   OrExpr,
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
-import {
-  type Expression,
-  ExpressionImpl,
-  isExpression,
-} from '@internal/sql-relational-core/expression';
+import { type Expression, isExpression } from '@internal/sql-relational-core/expression';
+import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { columnOfCallerField, getModelFieldColumns, modelOf } from './collection-contract';
 import { hasTrait } from './column-codec';

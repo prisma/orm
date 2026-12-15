@@ -10,7 +10,7 @@ import {
   errorPrismaTablesMissing,
   isUndeclaredOtherMigrationToolTable,
   readColumnDefault,
-  unlessPrismaSpace,
+  unlessPrismaContractSpace,
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { codecForRef, type DataType } from '@internal/framework-components/codec';
@@ -143,12 +143,13 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await readSignatureResult(driver, space);
-    if (result.kind === 'earlier-release') throw errorReleaseCandidateTablesLeft(result.found);
+    if (result.kind === 'earlier-contract')
+      throw errorReleaseCandidateTablesLeft(result.tablesLeft);
     return result.kind === 'present' ? result.record : null;
   }
 
   /**
-   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies, which only the server's answer that the table does not exist shows: `information_schema` also hides a table the role holds no grant on. A database that still has a release candidate's tables, wholly or beside the new ones after a move that stopped part way, is behind, and a command that changes the database brings it up to date first. A read that fails, such as one the role may not make, fails closed.
+   * Reads the database's config from the one row of `prisma_config`, whatever `prisma_signatures` holds. A database without the table records no policies, which only the server's answer that the table does not exist shows: `information_schema` also hides a table the role holds no grant on. A database that still has a table of the Prisma contract space's earlier contract, the release candidates', is behind, and a command that changes the database brings it up to date first. A read that fails, such as one the role may not make, fails closed.
    */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<TargetId>,
@@ -182,7 +183,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
           throw errorReleaseCandidateTablesLeft(releaseCandidateTablesLeft);
         }
         const signatures = new Map<string, ContractSignatureRecord>();
-        if (signaturesTable === 'missing' || signaturesTable === 'refused') return signatures;
+        if (signaturesTable === 'missing') return signatures;
         for (const row of await selectSignatureRows(driver, undefined)) {
           const space = String(row['space']);
           signatures.set(
@@ -205,7 +206,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<readonly LedgerEntryRecord[]> {
     return withSignatureReadErrorHandling(
       async () => {
-        const found = await unlessPrismaSpace(
+        const found = await unlessPrismaContractSpace(
           space,
           async () => (await readPrismaTablesState(driver)).releaseCandidateTablesLeft,
         );

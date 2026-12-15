@@ -1,7 +1,7 @@
 export { createTable } from '../contract-free/ddl';
 export {
   isReservedTableName,
-  PRISMA_SPACE_SIGNATURE_COLUMNS,
+  PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,

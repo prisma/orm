@@ -440,21 +440,9 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "AnyInsertValue",
-      "status": "closed",
-      "reason": "Code users write over the SQL syntax tree is exhaustive over its kinds, as our renderers and ExprVisitor are, and new SQL functions and operators arrive as contributed operations (OperationExpr), as ADR 020 sets out for aggregates; so in 8.x the tree gains no new kind and the set changes only in a major version. A catch-all member would also lack the methods the classes share (accept, rewrite)."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "type": "AnyJsonValueProjection",
       "status": "closed",
       "reason": "Each kind has a required method on JsonValueProjectionVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "AnyOperationArg",
-      "status": "closed",
-      "reason": "Code users write over the SQL syntax tree is exhaustive over its kinds, as our renderers and ExprVisitor are, and new SQL functions and operators arrive as contributed operations (OperationExpr), as ADR 020 sets out for aggregates; so in 8.x the tree gains no new kind and the set changes only in a major version. A catch-all member would also lack the methods the classes share (accept, rewrite)."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -509,24 +497,6 @@
       "type": "EncodedLiteralDefault",
       "status": "closed",
       "reason": "Fixed by its meaning: an encoded default is SQL NULL or a wire value."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "Expr",
-      "status": "closed",
-      "reason": "Code users write over the SQL syntax tree is exhaustive over its kinds, as our renderers and ExprVisitor are, and new SQL functions and operators arrive as contributed operations (OperationExpr), as ADR 020 sets out for aggregates; so in 8.x the tree gains no new kind and the set changes only in a major version. A catch-all member would also lack the methods the classes share (accept, rewrite)."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "FieldStorageEffect",
-      "status": "closed",
-      "reason": "Fixed by its meaning: a rename changes a column or table name, moves a table, or changes nothing in storage."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "GeneratedIdColumnAlias",
-      "status": "input",
-      "reason": "The aliases users write for a generated id column; Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -599,12 +569,6 @@
       "type": "ContractSignatureReadResult",
       "status": "closed",
       "reason": "Fixed by its meaning: the signature row is present, absent, or its table is missing."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "ModelStorageEffect",
-      "status": "closed",
-      "reason": "Fixed by its meaning: a rename changes a column or table name, moves a table, or changes nothing in storage."
     },
     {
       "package": "@prisma/orm-family-sql",

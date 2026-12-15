@@ -167,7 +167,7 @@ class MongoRuntimeImpl
         ),
       // When MongoRuntimeImpl grows connection()/transaction() surfaces,
       // derive a scope-narrowed ctx per call (mirror
-      // SqlRuntime#executeStatisticsAgainstQueryable in `sql-runtime.ts`).
+      // SqlRuntimeBase#ea_executeStatisticsAgainstQueryable in `sql-runtime.ts`).
       scope: 'runtime',
     };
 

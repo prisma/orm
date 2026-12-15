@@ -1,9 +1,7 @@
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
-import sql, {
-  createMigrationPlan,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
@@ -21,7 +19,12 @@ import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
 import { frameworkComponents, loadExampleContract } from '../example-contract';
-import { applyPrismaSpace, controlStack, createAdapter, EVERY_CLASS } from './planner-harness';
+import {
+  applyPrismaContractSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+} from './planner-harness';
 
 const MIGRATE_ONLY: DatabasePolicies = {
   change: ['migrate'],
@@ -55,7 +58,7 @@ async function withDriver<T>(
   const driver = await mysqlDriver.create(url);
   try {
     const family = sql.create(controlStack);
-    await applyPrismaSpace(driver, family);
+    await applyPrismaContractSpace(driver, family);
     return await fn(driver, family);
   } finally {
     await driver.close();

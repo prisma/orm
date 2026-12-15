@@ -21,7 +21,7 @@ changes:
   - id: mongo-result-shape-includes-and-value-objects
     summary: |
       `contractModelToMongoResultShape(model, options)` (`@prisma/orm-mongo/query-builder`,
-      `@internal/mongo-query-builder`) takes `includes`, a map from relation name to the shape of
+      `@prisma/orm-family-mongo/query-builder`) takes `includes`, a map from relation name to the shape of
       the included document, instead of `includeRelationNames`, and an optional `valueObjects`
       map that makes value-object fields decode as documents. `contractFieldToMongoFieldShape`
       takes the same `valueObjects` as an optional second argument.
@@ -32,7 +32,7 @@ changes:
   - id: mongo-compile-query-value-objects
     summary: |
       `compileMongoQuery(collection, state, storageHash, model, valueObjects)`
-      (`@prisma/orm-mongo/orm`, `@internal/mongo-orm`) takes the contract's value objects as a
+      (`@prisma/orm-mongo/orm`, `@prisma/orm-family-mongo/orm`) takes the contract's value objects as a
       fifth argument, and each `MongoIncludeExpr` in the state carries the related model as
       `targetModel`.
     detection:
@@ -42,7 +42,7 @@ changes:
   - id: psl-unknown-field-preset-lists-presets
     summary: |
       `reportUnknownFieldPreset(...)` (`@prisma/orm-framework/psl-parser/interpret`,
-      `@internal/psl-parser/interpret`) takes the `authoringContributions` it looks the namespace's
+      `@prisma/orm-framework/psl-parser/interpret`) takes the `authoringContributions` it looks the namespace's
       presets up in, and its message lists them.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -51,7 +51,7 @@ changes:
   - id: mongo-double-codec-encodes-double
     summary: |
       The `mongo/double@1` codec's `encode` (from `buildStandardCodecRegistry()` or
-      `mongoStandardCodecs` in `@prisma/orm-mongo/target/codecs`, `@internal/target-mongo/codecs`)
+      `mongoStandardCodecs` in `@prisma/orm-mongo/target/codecs`, `@prisma/orm-target-mongo/target/codecs`)
       returns the driver's `Double` wrapping the number, so a whole number is stored as a BSON
       double; it refuses a value that is not a number. The `mongo/int32@1` codec's `encode` refuses
       a value that is not an integer in the signed 32-bit range. The `mongo/string@1`,
@@ -65,7 +65,7 @@ changes:
   - id: mongo-insert-results-carry-documents
     summary: |
       `InsertOneResult` and `InsertManyResult` (`@prisma/orm-mongo/query-ast/execution`,
-      `@internal/mongo-query-ast/execution`) carry the inserted documents as stored: `document` on
+      `@prisma/orm-family-mongo/query-ast/execution`) carry the inserted documents as stored: `document` on
       one, `documents` on the other, in insert order. A Mongo driver's `insertOne` and `insertMany`
       commands must yield them; the ORM returns them, decoded, from `create()` and `createAll()`.
     detection:
@@ -80,14 +80,14 @@ changes:
   - id: mongo-codec-types-carry-traits
     summary: |
       Each entry of the Mongo `CodecTypes` map (`@prisma/orm-mongo/target/codec-types`,
-      `@internal/target-mongo/codec-types`) carries `traits`, the union of its codec descriptor's
+      `@prisma/orm-target-mongo/target/codec-types`) carries `traits`, the union of its codec descriptor's
       traits. The ORM's field accessor gives `inc` and `mul` to a field whose codec has the
       `numeric` trait, taking the codec's input type, and `FieldExpression` takes that operand
       type as an optional second type parameter.
   - id: mongo-field-builder-preset-not-optional
     summary: |
       The Mongo `FieldBuilder` (`@prisma/orm-mongo/contract-builder`,
-      `@internal/mongo-contract-ts/contract-builder`)'s `optional` and `many` are properties whose type refuses a call when
+      `@prisma/orm-family-mongo/contract-ts/contract-builder`)'s `optional` and `many` are properties whose type refuses a call when
       the builder carries execution defaults: a function whose `this` type is a string that says
       why. The widest constraint,
       `FieldBuilder<ContractFieldType, boolean, boolean, EnumTypeHandle | undefined, ExecutionMutationDefaultPhases | undefined>`,

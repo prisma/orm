@@ -10,12 +10,12 @@
 
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import {
   AggregateExpr,
   type AnyExpression,
   FunctionCallExpr,
 } from '@internal/sql-relational-core/ast';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, it, vi } from 'vitest';
 import { createAggregateBuilder } from '../src/aggregate-builder';

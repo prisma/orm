@@ -30,7 +30,7 @@ describe('the Mongo target runner across spaces', () => {
       space: 'audit',
       plan,
       driver: {},
-      destinationContract: {},
+      destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
       policy: { allowedOperationClasses: ['widening'] },
       frameworkComponents: [],
       migrationEdges: [],

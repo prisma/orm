@@ -11,6 +11,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isReservedCollectionName } from '@prisma/orm-target-mongo/target/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -164,7 +165,7 @@ async function documents(db: Db, collection: string) {
 async function expectEndState(ctx: JourneyContext, db: Db, label: string): Promise<void> {
   const collections = (await db.listCollections().toArray())
     .map(({ name }) => name)
-    .filter((name) => !name.startsWith('_prisma'))
+    .filter((name) => !isReservedCollectionName(name))
     .sort();
   expect(
     {

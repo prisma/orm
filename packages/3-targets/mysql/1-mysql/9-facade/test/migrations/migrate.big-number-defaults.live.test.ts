@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { emitFixture } from '../emit';
 import { frameworkComponents } from '../example-contract';
 import {
-  applyPrismaSpace,
+  applyPrismaContractSpace,
   controlStack,
   createAdapter,
   EVERY_CLASS,
@@ -25,7 +25,7 @@ async function withDriver<T>(
   const driver = await mysqlDriver.create(url);
   try {
     const family = sql.create(controlStack);
-    await applyPrismaSpace(driver, family);
+    await applyPrismaContractSpace(driver, family);
     return await fn(driver, family);
   } finally {
     await driver.close();

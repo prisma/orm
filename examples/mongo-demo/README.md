@@ -54,7 +54,7 @@ export MONGODB_URL=mongodb://localhost:27017/mongo-demo
 pnpm migration:apply
 ```
 
-This creates the unique index on `users.email` and records the migration in the `_prisma_migrations` collection.
+This creates the unique index on `users.email` and records the migration in the `prisma_ledger` collection, and the contract it reached in `prisma_signatures`. The first command creates those collections, with `prisma_config`, where the database records its policies.
 
 ## Scripts
 

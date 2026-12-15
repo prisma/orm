@@ -1,4 +1,3 @@
-export { SqlContractSerializer } from '../core/ir/sql-contract-serializer';
 export {
   SqlContractSerializerBase,
   type SqlEntityHydrationFactory,

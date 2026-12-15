@@ -18,9 +18,9 @@ import {
   renderSqlTypeName,
   type SqlDataType,
   sqlDataTypeOfCodec,
-  sqlStorageType,
   unquotedSqlBaseName,
 } from '@internal/sql-contract/data-type';
+import { sqlStorageType } from '@internal/sql-contract/family-wiring';
 import { printSqlExpressionLiteral, sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
 import {
   type CheckConstraint,

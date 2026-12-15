@@ -1,11 +1,11 @@
-import type * as ContractBuilder from '@internal/sql-contract-ts/contract-builder';
+import type * as ContractBuilder from '@internal/sql-contract-ts/family-wiring';
 import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it, vi } from 'vitest';
 import { actor, contact, diagnosticsOf, humanWithContact } from './sti-variant-support';
 
 const LATER = 'later' as unknown as FutureCase;
 
-vi.mock('@internal/sql-contract-ts/contract-builder', async (importOriginal) => {
+vi.mock('@internal/sql-contract-ts/family-wiring', async (importOriginal) => {
   const original = await importOriginal<typeof ContractBuilder>();
   return {
     ...original,

@@ -1,7 +1,7 @@
 import type { SqlQueryOperations } from '@internal/sql-operations';
-import { AggregateExpr, type CodecRef, isAggregateFn } from '@internal/sql-relational-core/ast';
+import { AggregateExpr, type CodecRef } from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
-import { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import { ExpressionImpl, isAggregateFn } from '@internal/sql-relational-core/family-wiring';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { assertDefined } from '@internal/utils/assertions';
