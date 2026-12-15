@@ -540,11 +540,7 @@ export interface MigrationPlanResult {
   readonly warnings?: readonly string[];
   /** What the planner flagged without refusing to plan it, as `db update` and `db init` list it. */
   readonly plannerWarnings?: readonly MigrationPlannerConflict[];
-  /**
-   * Present when the plan goes to the emitted contract and the `db` ref still points at a contract
-   * no migration ends at, so the development database reaches the plan's end with `db update`, not
-   * `db migrate`.
-   */
+  /** Present when the `db` ref points at a contract that no migration, this plan's included, ends at. */
   readonly dbRefOutsideGraph?: true;
   /**
    * When true, `migration.ts` was written but contains unfilled
@@ -699,9 +695,7 @@ async function executeMigrationPlanCommandInner(
   const resolutionSpace = tolerantAggregateResult.value.app;
   const dbRefHash = resolutionSpace.refs['db']?.hash;
   const dbRefOutsideGraph =
-    options.to === undefined &&
-    dbRefHash !== undefined &&
-    !isGraphNode(dbRefHash, resolutionSpace.graph());
+    dbRefHash !== undefined && !isGraphNode(dbRefHash, resolutionSpace.graph());
   const withDbRefPosition = (result: MigrationPlanResult): MigrationPlanResult =>
     dbRefOutsideGraph && result.from !== dbRefHash && result.to !== dbRefHash
       ? { ...result, dbRefOutsideGraph: true }

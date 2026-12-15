@@ -58,6 +58,7 @@ import {
   printedWayToTarget,
   quotedPlan,
   selfEmitCommand,
+  withoutStatements,
 } from './printed-command';
 
 export {
@@ -644,13 +645,27 @@ function printedStarts(
   };
 }
 
-/** The advice when no plan from the history can be printed, for `reason`. */
-function noPlanAdvice(reason: string): {
-  readonly fix: string;
-  readonly nextActions: readonly NextAction[];
-} {
-  const fix = `No plan from the end of your migration graph can be printed for this command: ${reason}. Run it again without the --rename, --delete, --convert or --backfill it was given, and answer the questions the plan asks.`;
-  return { fix, nextActions: [chooseAction(fix)] };
+/**
+ * The advice when no plan from the history can carry the command's statements, for `reason`: the
+ * plan that runs without them, which the user can run in place of their command, or, when there is
+ * none either, why.
+ */
+function noPlanAdvice(
+  reason: string,
+  plans: ReadonlyArray<{ readonly end: string; readonly plan: MigrationPlanArguments }>,
+  invocation: CliInvocation | undefined,
+  flags: readonly string[],
+): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+  const without = printedStarts(plans, invocation, withoutStatements(flags));
+  const lead = `No plan from the end of your migration graph can carry the --rename, --delete, --convert or --backfill this command was given: ${reason}.`;
+  if (without.starts.length === 0) {
+    const fix = `${lead} ${without.reason}.`;
+    return { fix, nextActions: [chooseAction(fix)] };
+  }
+  return {
+    fix: `${lead} Plan without them ${endsText(without.starts)}.`,
+    nextActions: endActions(without.starts, 'Plan without the statements'),
+  };
 }
 
 /** The commands as a sentence names them: one, or a choice by the end this branch builds on. */
@@ -685,9 +700,10 @@ function dbRefNotInGraphAdvice(
   invocation: CliInvocation | undefined,
   rerun: OriginRerun,
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+  const plans = migrationPlansFromHistoryEnds(space);
   const { starts, reason } =
     rerun.command === 'migration plan'
-      ? printedStarts(migrationPlansFromHistoryEnds(space), invocation, rerun.flags)
+      ? printedStarts(plans, invocation, rerun.flags)
       : {
           starts: historyEndDirectories(space.graph).map((end) => ({
             end,
@@ -699,7 +715,7 @@ function dbRefNotInGraphAdvice(
           })),
           reason: '',
         };
-  if (starts.length === 0) return noPlanAdvice(reason);
+  if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, rerun.flags);
   const verb = rerun.command === 'migration plan' ? 'Plan' : 'Write';
   const dbUpdate = cliCommand(
     invocation,
@@ -753,12 +769,9 @@ function refNotInGraphAdvice(
   invocation: CliInvocation | undefined,
   rerun: OriginRerun,
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
-  const { starts, reason } = printedStarts(
-    migrationPlansFromHistoryEnds(space, { kind: 'ref', name: refName }),
-    invocation,
-    [],
-  );
-  if (starts.length === 0) return noPlanAdvice(reason);
+  const plans = migrationPlansFromHistoryEnds(space, { kind: 'ref', name: refName });
+  const { starts, reason } = printedStarts(plans, invocation, []);
+  if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, []);
   const again = rerunFrom(invocation, rerun, refName);
   return {
     fix: `Plan the migration that reaches the contract the \`${refName}\` ref points at ${endsText(starts)}, which adds it to the migration graph. Then run \`${again}\` again.`,
@@ -778,15 +791,12 @@ function contractNotInGraphAdvice(
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
   const to: MigrationPlanArguments['to'] =
     rerun.to === undefined ? { kind: 'default' } : { kind: 'reference', reference: rerun.to };
-  const { starts, reason } = printedStarts(
-    (reachableRefs.length > 0 ? reachableRefs : ends).map((start) => ({
-      end: start,
-      plan: { from: { kind: 'reference', reference: start }, to },
-    })),
-    invocation,
-    rerun.flags,
-  );
-  if (starts.length === 0) return noPlanAdvice(reason);
+  const plans = (reachableRefs.length > 0 ? reachableRefs : ends).map((start) => ({
+    end: start,
+    plan: { from: { kind: 'reference', reference: start } as const, to },
+  }));
+  const { starts, reason } = printedStarts(plans, invocation, rerun.flags);
+  if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, rerun.flags);
   return {
     fix: `Pass --from a contract a migration ends at, such as ${starts.map(({ command }) => `\`${command}\``).join(' or ')}; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
     nextActions: starts.map(({ end, command }) => runCommandAction(`Plan from ${end}`, command)),

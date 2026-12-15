@@ -246,6 +246,30 @@ describe('migration plan', () => {
     ]);
   });
 
+  it("says to run db update --to the plan's target next when the plan names one and the db ref stays outside the graph", async () => {
+    const project = await plannableProject();
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: 'f'.repeat(64) });
+    await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_TO });
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
+      hash: HASH_TO,
+      invariants: [],
+    });
+
+    const run = await harness(project, {
+      overrides: { db: { connection: 'postgres://localhost/app' } },
+    }).run(['migration', 'plan', '--from', '20260101T0000_initial', '--to', 'production'], {
+      cwd: project.dir,
+      isTty: { stdout: true },
+    });
+
+    expect(run.exitCode, `${run.stdout}${run.stderr}`).toBe(0);
+    expect(run.presented?.presentation.next?.at(-1)).toEqual({
+      kind: 'run-command',
+      label: "Bring the development database and the db ref to the migration's contract",
+      command: 'prisma-test db update --to production',
+    });
+  });
+
   it('repeats --config in the db migrate command it says to run next', async () => {
     const project = await plannableProject();
 

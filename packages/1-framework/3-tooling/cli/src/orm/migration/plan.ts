@@ -9,7 +9,7 @@ import type { ContractSpaceSeedPhaseRecord } from '../../control-api/operations/
 import type { MigrationPlanResult } from '../../control-api/operations/migration-plan';
 import { executeMigrationPlanCommand } from '../../control-api/operations/migration-plan';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
-import { statementFlag } from '../../control-api/statements/statement-flag';
+import { shellQuoted, statementFlag } from '../../control-api/statements/statement-flag';
 import { convertAndDelete, isStatementVerb } from '../../control-api/statements/statement-text';
 import type { CreateControlClient } from '../../control-api/types';
 import { errorConvertAndDelete } from '../../utils/cli-errors';
@@ -227,6 +227,7 @@ function planNextActions(
   result: MigrationPlanResult,
   migrationsRelative: string,
   invocation: CliInvocation,
+  to: string | undefined,
 ): readonly NextAction[] {
   if (result.pendingPlaceholders === true) {
     const stubFiles = (result.placeholderDirs ?? []).map((dir) => join(dir, 'migration.ts'));
@@ -250,12 +251,13 @@ function planNextActions(
     { kind: 'edit-file', label: `Review ${written.join(' and ')}` },
     result.dbRefOutsideGraph === true
       ? runCommandAction(
-          'Bring the development database and the db ref to the emitted contract',
-          cliCommand(
-            invocation,
-            'db update',
-            advisesDbFlag(invocation) ? ['--advance-ref', 'db'] : [],
-          ),
+          to === undefined
+            ? 'Bring the development database and the db ref to the emitted contract'
+            : "Bring the development database and the db ref to the migration's contract",
+          cliCommand(invocation, 'db update', [
+            ...(to === undefined ? [] : ['--to', shellQuoted(to)]),
+            ...(advisesDbFlag(invocation) ? ['--advance-ref', 'db'] : []),
+          ]),
         )
       : runCommandAction('Apply the migration', cliCommand(invocation, 'db migrate')),
   ];
@@ -288,7 +290,8 @@ function planPresentations(inputs: {
       ...planBlocks(inputs.document, inputs.migrationsRelative),
     ],
     json: () => inputs.document,
-    next: () => planNextActions(inputs.document, inputs.migrationsRelative, inputs.invocation),
+    next: () =>
+      planNextActions(inputs.document, inputs.migrationsRelative, inputs.invocation, inputs.to),
   };
 }
 

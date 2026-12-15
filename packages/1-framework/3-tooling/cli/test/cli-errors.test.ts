@@ -544,20 +544,24 @@ describe('errorContractNotInGraph', () => {
     refs: {},
     emittedHash: OFF_GRAPH,
   };
-  const NO_PLAN =
-    'No plan from the end of your migration graph can be printed for this command: A plan from `@empty` creates every model, so its statements name nothing it can resolve. Run it again without the --rename, --delete, --convert or --backfill it was given, and answer the questions the plan asks.';
-
-  it('prints no plan from an end at the empty contract when the command carries statements, and says why', () => {
+  it('names the plan without the statements when no end can carry them, keeping --name', () => {
     const rerun = {
       command: 'migration plan',
       flags: ['--backfill User.plan', '--name', 'add_plan'],
     } as const;
-    expect({
-      db: errorContractNotInGraph(OFF_GRAPH, 'db', rolledBack, { rerun }).nextActions,
-      hash: errorContractNotInGraph(OFF_GRAPH, undefined, rolledBack, { rerun }).nextActions,
-    }).toEqual({
-      db: [{ kind: 'user-choice', label: NO_PLAN }],
-      hash: [{ kind: 'user-choice', label: NO_PLAN }],
+    const db = errorContractNotInGraph(OFF_GRAPH, 'db', rolledBack, { rerun });
+    const hash = errorContractNotInGraph(OFF_GRAPH, undefined, rolledBack, { rerun });
+    const planWithout = [
+      {
+        kind: 'run-command',
+        label: 'Plan without the statements',
+        command: '{bin} migration plan --from @empty --name add_plan',
+      },
+    ];
+    expect({ db: db.nextActions, hash: hash.nextActions, fix: db.fix }).toEqual({
+      db: planWithout,
+      hash: planWithout,
+      fix: 'No plan from the end of your migration graph can carry the --rename, --delete, --convert or --backfill this command was given: A plan from `@empty` creates every model, so its statements name nothing it can resolve. Plan without them from the end of your migration graph with `{bin} migration plan --from @empty --name add_plan`.',
     });
   });
 
