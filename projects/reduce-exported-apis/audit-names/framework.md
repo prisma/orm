@@ -10,9 +10,9 @@ Names on paths that re-export a package's subpaths whole, whether the build make
 
 Totals, without those paths: keep 1288, ea 0, remove 135.
 
-### `components` (keep 657, ea 0, remove 56)
+### `components` (keep 657, ea 0, remove 53)
 
-This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `DATABASE_POLICIES_META_KEY`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `isPrismaSpace`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `PRISMA_SPACE_ID`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`.
+This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`.
 
 ### `components/authoring` (keep 131, ea 0, remove 17)
 
@@ -1079,9 +1079,9 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 | --- | --- | --- | --- |
 | `validateStorageValueObjects` | keep | 3 | our packages: family-mongo (ea), family-sql |
 
-### `errors` (keep 44, ea 0, remove 3)
+### `errors` (keep 44, ea 0, remove 2)
 
-This path re-exports `errors/control`, `errors/execution`, `errors/migration` whole, so each of those names follows its module's row. Removed: `errorEnumCodecNotInPackStack`, `errorJsonFormatNotSupported`, `errorPrismaSpaceBehind`.
+This path re-exports `errors/control`, `errors/execution`, `errors/migration` whole, so each of those names follows its module's row. Removed: `errorEnumCodecNotInPackStack`, `errorJsonFormatNotSupported`.
 
 ### `errors/control` (keep 24, ea 0, remove 2)
 

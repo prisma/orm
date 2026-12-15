@@ -300,11 +300,20 @@ for (const row of rows) {
   const kept = row.aggregateOf.filter(
     (member) => decisions.get(`${member}#${row.name}`)?.decision !== 'remove',
   );
+  const memberDecisions = row.aggregateOf
+    .map((member) => decisions.get(`${member}#${row.name}`))
+    .filter((decided) => decided !== undefined);
+  // A name its modules' rows mark as renamed or removed later is not this project's removal here either.
+  const later =
+    !kept.length && memberDecisions.length > 0 && memberDecisions.every(isRenamed)
+      ? memberDecisions[0].mechanism
+      : undefined;
   decisions.set(keyOf(row), {
     decision: kept.length ? decisions.get(`${kept[0]}#${row.name}`).decision : 'remove',
     test: 'aggregate',
     members: row.aggregateOf,
     found: evidenceOf(row),
+    ...(later === undefined ? {} : { mechanism: later }),
   });
 }
 
