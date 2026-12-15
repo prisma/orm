@@ -2018,7 +2018,30 @@ A contract hash the user supplied (or that a ref resolved to) is not a node in t
 - `migration new` without `--from`, for a `db` ref on an empty graph.
 - `migration ref set`, for a hash no migration records.
 
-The envelope lists the reachable hashes and suggests a valid one, or planning a migration that ends at the hash to introduce it. When no ref reaches the graph, `migration plan` offers the plan from an explicit origin as a choice, with `--from <contract>` and the contracts where the migration history ends, not as a command to run. It also offers `migration ref set db <contract>` for the contract the database is at, naming the contract when a migration records only one and otherwise pointing to `migration list` and `migration status`. Every command it prints carries the `--config` that `migration plan` or `migration new` was given. Payload: `resolvedHash` and `reachableRefs` at the `migration plan` sites; `resolvedHash` and `reachableHashes` at the `migration ref set` site; at the `migration new` sites, `input` and `resolvedHash` for a `--from` no migration records, `input` for a `--from` on an empty migrations directory, and `refName` and `resolvedHash` for a `db` ref on an empty graph.
+When the origin is a ref (the `db` ref that `migration plan` and `migration new` start from without `--from`, or a ref `--from` names) and the migration graph has migrations, the summary says that the ref points at a contract that is not present in the migration graph. The ref can get there because `db update` moved it, because `db.json` came from another branch or a teammate, or because the migration that ended there was removed; the recovery is the same for each, so the error does not guess. The recovery depends on the origin:
+
+| Origin | What the refusal prints | Why |
+| --- | --- | --- |
+| The `db` ref (the default origin, or `--from db`) | The command that refused, from each end of the migration graph: `migration plan --from <end>`, a plan to the emitted contract, or `migration new --from <end>`. Then, when the `db` ref is not at the emitted contract, `db update --advance-ref db`. | A plan to the ref's own contract could put a contract an earlier `db update` passed through into the history that ships. `db update` brings the development database and the `db` ref to the emitted contract, which the plan puts in the graph; `--advance-ref db` makes it move the ref in CI and under `--db` too. |
+| Another ref, named with `--from` | `migration plan --from <end> --to <ref> --name=<ref>`, then the command that refused, again. The catch-up's name is `<ref>_catch_up` (cut to fit the 64-character limit on a directory's name) when the rerun's directory would otherwise get the same name, after lowercasing, the replacement of other characters and that limit, so the two never share a directory. | The ref names the contract its environment's deploy migrates to next, which is not proof that the database is there. The plan records that contract in the graph, so a deploy to the ref can find a path to it, and the command can then start from it. |
+| A full hash no migration records, given to `migration plan --from` | The command that refused, with `--from` each ref whose contract is in the graph (`@empty` for a ref at the empty contract), or, when there is none, each end of the graph. | Only a contract in the migration graph, one a migration starts or ends at or the empty contract, can start a plan. |
+| A full hash no migration records, given to `migration new --from` | No command: it says to pass `--from` a contract a migration records, which `migration list` shows. | As above. |
+
+Rules every printed command follows:
+
+- It repeats the flags the user gave: `--to`, `--rename`, `--delete`, `--convert`, `--backfill`, `--name` (written `--name=<value>`) and `--config`. The `db` ref's plan leaves out `--to`, so the ref ends at the emitted contract.
+- `<end>` is the directory of the latest migration that ends at that end of the graph, or the end's hash when that directory's name resolves to something else as a contract reference, such as a ref of the same name. An end at the empty contract is `@empty`. With several ends it prints one command for each and says to pick the one the branch builds on.
+- A plan from the empty contract cannot carry `--rename`, `--delete`, `--convert` or `--backfill`, so with those the advice leaves out an end or ref at the empty contract. When nothing is left, it prints the plan without those statements and says why.
+
+`migration ref set` lists the reachable hashes and suggests planning a migration that ends at the hash to introduce it.
+
+| Site | Payload |
+| --- | --- |
+| `migration plan`, and `migration new` for a ref | `resolvedHash`; `refName` when a ref was the origin; `reachableRefs`, the refs whose contract is in the graph; `historyEndDirectories`, the names the commands use for the ends of the graph; and `input` at the `migration new --from <ref>` site |
+| `migration ref set` | `resolvedHash`, `reachableHashes` |
+| `migration new --from` a full hash no migration records | `input`, `resolvedHash` |
+| `migration new --from` on an empty migrations directory | `input` |
+| `migration new` with a `db` ref on an empty graph | `refName`, `resolvedHash` |
 
 ### MIGRATION.INSTALLED_SPACE_UNREACHABLE
 
