@@ -36,7 +36,7 @@ const origin = users('from', {});
 const live = [schemaCollection('users')];
 
 const NOT_FILLED = (field: string) =>
-  `The documents already in the collection will not have the field, so applying the migration stops if any of them fail the new validator. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`;
+  `Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`;
 
 function warnings(result: ReturnType<typeof plan>) {
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
@@ -272,7 +272,7 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
         {
           kind: 'requiredFieldNotFilled',
           summary: 'New required field "User.code" gets no value in the existing documents',
-          why: `A unique index covers it, and one temporary value in every document would break the index. ${NOT_FILLED('User.code')}`,
+          why: `A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it. ${NOT_FILLED('User.code')}`,
         },
       ],
     });
@@ -287,7 +287,7 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
     const noTemporaryValue = (field: string) => ({
       kind: 'requiredFieldNotFilled',
       summary: `New required field "${field}" gets no value in the existing documents`,
-      why: `The plan has no temporary value for its type. ${NOT_FILLED(field)}`,
+      why: `The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. ${NOT_FILLED(field)}`,
     });
 
     expect([
@@ -350,7 +350,7 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
       {
         kind: 'requiredFieldNotFilled',
         summary: 'New required field "User.role" gets no value in the existing documents',
-        why: `The plan has no temporary value for its type. ${NOT_FILLED('User.role')}`,
+        why: `The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. ${NOT_FILLED('User.role')}`,
       },
     ]);
   });

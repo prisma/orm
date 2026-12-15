@@ -436,7 +436,7 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
     const warning = {
       kind: 'requiredFieldNotFilled',
       summary: 'New required field "User.avatar" gets no value in the existing documents',
-      why: 'The plan has no temporary value for its type. The documents already in the collection will not have the field, so applying the migration stops if any of them fail the new validator. Plan with --backfill User.avatar and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.',
+      why: 'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Plan with --backfill User.avatar and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.',
     };
 
     const planned = await throughMigrationPlan('mongo_w2_plan', journey, 'W2');

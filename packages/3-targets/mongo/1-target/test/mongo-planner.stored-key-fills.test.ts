@@ -221,10 +221,11 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       {
         kind: 'requiredFieldNotFilled',
         summary: `New required field "${field}" gets no value in the existing documents`,
-        why: `${reason} The documents already in the collection will not have the field, so applying the migration stops if any of them fail the new validator. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+        why: `${reason} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
       },
     ];
-    const noTemporaryValue = 'The plan has no temporary value for its type.';
+    const noTemporaryValue =
+      'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.';
 
     expect(
       outcomes.map((outcome) => ({
@@ -250,7 +251,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
         temporaryValues: [],
         warnings: notFilled(
           'Address.code',
-          'A unique index covers it, and one temporary value in every document would break the index.',
+          'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
         ),
       },
     ]);

@@ -55,9 +55,10 @@ export interface FieldFill {
 export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex';
 
 const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
-  noTemporaryValue: 'The plan has no temporary value for its type.',
+  noTemporaryValue:
+    'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
   underUniqueIndex:
-    'A unique index covers it, and one temporary value in every document would break the index.',
+    'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
 };
 
 /** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored. */
@@ -68,7 +69,7 @@ export function requiredFieldNotFilledWarning(
   return {
     kind: 'requiredFieldNotFilled',
     summary: `New required field "${field}" gets no value in the existing documents`,
-    why: `${NOT_FILLED_REASONS[reason]} The documents already in the collection will not have the field, so applying the migration stops if any of them fail the new validator. Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+    why: `${NOT_FILLED_REASONS[reason]} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
   };
 }
 
