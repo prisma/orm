@@ -12250,5 +12250,15 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see upgrade-instructions/pending/unbound-namespace-id."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/contract-view-data-type.test.ts",
+    "line": 3,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-framework/components/ir\"' has no exported member 'UNBOUND_NAMESPACE_ID'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see upgrade-instructions/pending/unbound-namespace-id."
   }
 ]
