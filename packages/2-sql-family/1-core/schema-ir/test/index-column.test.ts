@@ -121,6 +121,22 @@ describe('computeIndexContentHash over columns', () => {
   });
 });
 
+describe('computeIndexContentHash key order', () => {
+  it('hashes an object column the same whatever its key order', () => {
+    expect(
+      computeIndexContentHash({
+        columns: [{ direction: 'desc', nulls: 'last', name: 'x' }],
+        unique: false,
+      }),
+    ).toBe(
+      computeIndexContentHash({
+        columns: [{ name: 'x', direction: 'desc', nulls: 'last' }],
+        unique: false,
+      }),
+    );
+  });
+});
+
 describe('defaultIndexName over columns', () => {
   it('uses column names only', () => {
     expect(defaultIndexName('item', ['a', { name: 'b', direction: 'desc' }])).toBe('item_a_b_idx');

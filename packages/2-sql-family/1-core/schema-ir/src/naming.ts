@@ -285,6 +285,15 @@ function withSortedKeys(value: unknown): unknown {
   );
 }
 
+function canonicalIndexColumn(column: IndexColumn): IndexColumn {
+  if (typeof column === 'string') return column;
+  return {
+    name: column.name,
+    ...(column.direction !== undefined && { direction: column.direction }),
+    ...(column.nulls !== undefined && { nulls: column.nulls }),
+  };
+}
+
 export function computeIndexContentHash(parts: IndexContentHashParts): string {
   const sortedOptions = Object.entries(parts.options ?? {})
     .map(([key, value]): readonly [string, string] => [key, normalizeIndexOptionValue(value)])
@@ -293,7 +302,7 @@ export function computeIndexContentHash(parts: IndexContentHashParts): string {
   const tuple = JSON.stringify([
     normalizeSqlBody(parts.expression ?? ''),
     normalizeSqlBody(parts.where ?? ''),
-    parts.columns ?? [],
+    (parts.columns ?? []).map(canonicalIndexColumn),
     parts.unique,
     parts.type ?? '',
     sortedOptions,
