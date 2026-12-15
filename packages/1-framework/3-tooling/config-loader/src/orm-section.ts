@@ -80,7 +80,7 @@ const ormSubsectionsSchema = configSchema({
   adapter: reference(configSchema({ kind: "'adapter'", ...targetLikeFields })),
   'driver?': reference(configSchema({ kind: "'driver'", ...targetLikeFields })),
   'extensions?': [reference(configSchema({ kind: "'extension'", ...targetLikeFields })), '[]'],
-  'db?': { 'connection?': reference(configSchema('unknown')) },
+  'db?': { 'connection?': reference(configSchema('unknown')), 'storeContracts?': 'boolean' },
   'contract?': {
     source: contractSource,
     output: ['path', '=', () => 'src/prisma/contract.json'],

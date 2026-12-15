@@ -49,6 +49,8 @@ export interface SqliteConfigOptions<Path extends string = string> {
   readonly output?: string;
   readonly db?: {
     readonly connection?: string;
+    /** Whether commands that change the database store each migration's contract in it. Unset, where the target can store them. */
+    readonly storeContracts?: boolean;
   };
   readonly extensions?: readonly ControlExtensionDescriptor<'sql', 'sqlite'>[];
   readonly migrations?: {

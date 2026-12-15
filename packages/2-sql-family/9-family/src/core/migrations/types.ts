@@ -36,7 +36,7 @@ import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import type { Result } from '@internal/utils/result';
 import type { NonExhaustive } from '@internal/utils/types';
-import type { SqlControlAdapter } from '../control-adapter';
+import type { SqlContractStore, SqlControlAdapter } from '../control-adapter';
 
 export type AnyRecord = Readonly<Record<string, unknown>>;
 
@@ -170,6 +170,8 @@ export interface SqlControlExtensionDescriptor<TTargetId extends string>
 export interface SqlControlAdapterDescriptor<TTargetId extends string>
   extends ControlAdapterDescriptor<'sql', TTargetId, SqlControlAdapter<TTargetId>> {
   readonly queryOperations?: () => SqlOperationDescriptors;
+  /** The contract store the target's adapter keeps in the database, when it keeps one. Its presence gives the family instance `readContract`. */
+  readonly contractStore?: SqlContractStore<TTargetId>;
 }
 
 export interface SqlMigrationPlanOperationStep {

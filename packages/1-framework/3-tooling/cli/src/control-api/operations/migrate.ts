@@ -61,6 +61,7 @@ import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
 import type {
+  ContractStoringOption,
   MigratePathDecision,
   MigrateResult,
   MigrateSuccess,
@@ -73,6 +74,7 @@ import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
+import { checkContractsToStore, contractStoringOf } from './contract-storing';
 import {
   type CheckedDatabasePolicies,
   checkRunPolicies,
@@ -99,7 +101,6 @@ import {
   runnerFailureFacts,
 } from './run-migration';
 import { migrationWithUnfilledPlaceholders } from './unfilled-placeholders';
-import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
  * Inputs for the aggregate-walking `migrate` control-api
@@ -111,7 +112,8 @@ import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
  * aggregate runtime.
  */
 export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId extends string>
-  extends UnrecordedSnapshotListener {
+  extends UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
@@ -176,6 +178,9 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     target,
     onProgress,
   } = options;
+  const storing = contractStoringOf(options.storeContracts, familyInstance, targetId);
+  if (!storing.ok) return storing;
+  const contractStoring = storing.value;
   const ref = target?.kind === 'ref' ? target.ref : undefined;
   if (options.permitPolicyChange === true && ref === undefined) {
     return notOk(
@@ -396,12 +401,14 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, options.invocation));
   }
 
-  await reportUnrecordedSnapshots(
-    collectOrdered(applyOrder, perSpacePlans),
+  const contractsChecked = await checkContractsToStore({
+    storing: contractStoring,
+    resolutions: collectOrdered(applyOrder, perSpacePlans),
     migrationsDir,
-    options.verifySnapshotContent,
-    options.onUnrecordedSnapshot,
-  );
+    verifySnapshotContent: options.verifySnapshotContent,
+    onUnrecordedSnapshot: options.onUnrecordedSnapshot,
+  });
+  if (!contractsChecked.ok) return contractsChecked;
   const applied = await runMigration({
     aggregate,
     perSpacePlans,
@@ -414,6 +421,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
     expectedDatabasePolicies: inForce,
     action: 'migrate',
+    contractStoring,
     ...ifDefined('onProgress', onProgress),
   });
 
@@ -581,6 +589,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     databasePolicies: policiesToWrite.policies,
     expectedDatabasePolicies: args.inForce,
     action: 'migrate',
+    contractStoring: 'none',
     ...ifDefined('onProgress', args.onProgress),
   });
   if (!applied.ok) {

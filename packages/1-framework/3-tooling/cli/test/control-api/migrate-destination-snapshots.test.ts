@@ -2,6 +2,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
+  ContractStoreCapable,
   ControlDriverInstance,
   ControlFamilyInstance,
   MigrationPlanOperation,
@@ -96,7 +97,7 @@ async function migrationsDirWithUnreadableMiddleSnapshot(): Promise<{
   return { migrationsDir, middleSnapshot: stored };
 }
 
-/** A family that refuses a contract holding the key `zzz`, as the strict contract reader does. */
+/** A family that keeps a contract store and refuses a contract holding the key `zzz`, as the strict contract reader does. */
 function strictFamily(
   signatures: ReadonlyMap<string, ContractSignatureRecord> = new Map(),
 ): ControlFamilyInstance<'sql', unknown> {
@@ -107,7 +108,9 @@ function strictFamily(
     | 'readAllSignatures'
     | 'accessChangesOf'
     | 'readDatabaseConfig'
-  > = {
+  > &
+    ContractStoreCapable<'sql'> = {
+    readContract: async () => undefined,
     familyId: 'sql',
     deserializeContract: (json) => {
       if (json !== null && typeof json === 'object' && 'zzz' in json) {
@@ -288,5 +291,74 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
     });
 
     expect(unrecorded).toEqual([]);
+  });
+});
+
+describe('executeMigrate applies the storeContracts setting', () => {
+  async function migrationsDirWithMiddleSnapshotNotJson(): Promise<string> {
+    const { migrationsDir } = await migrationsDirWithUnreadableMiddleSnapshot();
+    await writeFile(join(contractSnapshotDir(migrationsDir, MIDDLE), 'contract.json'), '{ nope');
+    return migrationsDir;
+  }
+
+  it('hands the runner no contracts, and reports no unreadable snapshot, under false', async () => {
+    const migrationsDir = await migrationsDirWithMiddleSnapshotNotJson();
+    const { handed, migrations } = recordingMigrations();
+    const unrecorded: unknown[] = [];
+
+    const result = await executeMigrate({
+      ...migrateOptions(migrationsDir, migrations),
+      storeContracts: false,
+      onUnrecordedSnapshot: (each) => unrecorded.push(each),
+    });
+
+    expect({ ok: result.ok, handed, unrecorded }).toEqual({
+      ok: true,
+      handed: [[undefined, undefined]],
+      unrecorded: [],
+    });
+  });
+
+  it('refuses before running anything under true when a snapshot on the path cannot be read', async () => {
+    const migrationsDir = await migrationsDirWithMiddleSnapshotNotJson();
+    const { handed, migrations } = recordingMigrations();
+
+    const result = await executeMigrate({
+      ...migrateOptions(migrationsDir, migrations),
+      storeContracts: true,
+    });
+
+    expect({ handed, failure: result.ok ? undefined : result.failure }).toMatchObject({
+      handed: [],
+      failure: {
+        code: 'MIGRATION.CONTRACT_SNAPSHOT_UNSTORABLE',
+        meta: { spaceId: 'app', dirName: '20260101T0000_initial' },
+      },
+    });
+  });
+
+  it('refuses under true, before it reads the database, where the family keeps no contract store', async () => {
+    const { migrationsDir } = await migrationsDirWithUnreadableMiddleSnapshot();
+    const { handed, migrations } = recordingMigrations();
+    const read: string[] = [];
+    const { readContract: _noStore, ...withoutStore } = strictFamily();
+
+    const result = await executeMigrate({
+      ...migrateOptions(migrationsDir, migrations),
+      familyInstance: {
+        ...withoutStore,
+        readAllSignatures: async () => {
+          read.push('signatures');
+          return new Map();
+        },
+      },
+      storeContracts: true,
+    });
+
+    expect({ handed, read, code: result.ok ? undefined : result.failure.code }).toEqual({
+      handed: [],
+      read: [],
+      code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
+    });
   });
 });

@@ -170,7 +170,6 @@ export interface SqlControlAdapter<TTarget extends string = string>
       readonly migrationName: string;
       readonly migrationHash: string;
       readonly operations: readonly unknown[];
-      readonly destinationContractJson?: unknown;
     },
   ): Promise<void>;
 
@@ -216,6 +215,26 @@ export interface SqlControlAdapter<TTarget extends string = string>
     contract?: unknown,
     schema?: string,
   ): Promise<SqlSchemaIRNode>;
+}
+
+/**
+ * A contract store the database keeps: each migration's destination contract, under its storage hash, as Prisma Studio and the Console read it. A target whose adapter provides one declares it on its adapter descriptor (`SqlControlAdapterDescriptor.contractStore`), so the family knows before it creates the adapter. The family stores a migration's contract through it, on the runner's driver, before that migration's ledger row.
+ */
+export interface SqlContractStore<TTarget extends string = string> {
+  /** Stores `contractJson` under `storageHash`; a hash already stored keeps its one copy. */
+  storeContract(options: {
+    readonly adapter: SqlControlAdapter<TTarget>;
+    readonly driver: SqlControlDriverInstance<TTarget>;
+    readonly storageHash: string;
+    readonly contractJson: unknown;
+  }): Promise<void>;
+
+  /** The contract JSON stored under `storageHash`, as stored, or `undefined` when none is. */
+  readContract(options: {
+    readonly adapter: SqlControlAdapter<TTarget>;
+    readonly driver: SqlControlDriverInstance<TTarget>;
+    readonly storageHash: string;
+  }): Promise<unknown>;
 }
 
 /**

@@ -18,6 +18,7 @@ import type { CliInvocation } from '../../utils/printed-command';
 import type { AnswerPlanQuestions } from '../statements/plan-questions';
 import type { StatementText } from '../statements/statement-text';
 import type {
+  ContractStoringOption,
   DbUpdateResult,
   OnControlProgress,
   PlannerWarningsListener,
@@ -37,7 +38,8 @@ import { DB_UPDATE_POLICY } from './db-update-policy';
  */
 export interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId extends string>
   extends PlannerWarningsListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly adapter: ControlAdapterInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
@@ -128,6 +130,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
     ...ifDefined('onUnreadableOrigin', options.onUnreadableOrigin),
+    ...ifDefined('storeContracts', options.storeContracts),
     ...ifDefined('onProgress', options.onProgress),
   })) as DbUpdateResult;
 }

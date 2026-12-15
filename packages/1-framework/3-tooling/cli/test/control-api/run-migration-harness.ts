@@ -105,6 +105,7 @@ export async function runFailure(
     frameworkComponents: [],
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
     action: 'migrate',
+    contractStoring: 'where-readable',
   });
   return result.ok ? undefined : result.failure;
 }
@@ -156,6 +157,7 @@ export async function runnerOptionsFor(
     frameworkComponents: [],
     policy: { allowedOperationClasses: ['additive'] },
     action: 'migrate',
+    contractStoring: 'where-readable',
     ...ifDefined('databasePolicies', databasePolicies),
   });
   return captured;

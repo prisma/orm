@@ -224,6 +224,7 @@ export function createDbInitCommand(
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
         const result = await client.dbInit({
+          ...ifDefined('storeContracts', ctx.config.db?.storeContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db init', ctx.cwd),
           contract: contractJson,
           mode,

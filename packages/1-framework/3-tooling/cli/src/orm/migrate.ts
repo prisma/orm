@@ -489,7 +489,9 @@ export function createMigrateCommand(
       const diagnostics: Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
-        const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate();
+        const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate(
+          ifDefined('storeContracts', ctx.config.db?.storeContracts),
+        );
         if (prismaContractSpace?.outcome === 'applied')
           reportPrismaContractSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
@@ -617,6 +619,7 @@ export function createMigrateCommand(
         }
 
         const applied = await client.migrate({
+          ...ifDefined('storeContracts', ctx.config.db?.storeContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db migrate', ctx.cwd),
           contract: applyContract,
           migrationsDir,

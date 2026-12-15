@@ -9,8 +9,10 @@ import { createControlStack } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
+import { ifDefined } from '@internal/utils/defined';
 import { applicationDomainOf } from '@repo/test-utils';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
+import type { SqlContractStore } from '../src/core/control-adapter';
 
 const TARGET = 'postgres' as const;
 const TARGET_FAMILY = 'sql' as const;
@@ -67,6 +69,7 @@ export function buildContract(
 
 export function makeStack(options?: {
   readonly createAdapter?: () => unknown;
+  readonly contractStore?: SqlContractStore<'postgres'>;
 }): ControlStack<'sql', 'postgres'> {
   return createControlStack({
     family: {
@@ -109,6 +112,7 @@ export function makeStack(options?: {
         (() => ({ familyId: 'sql', targetId: 'postgres' }))) as unknown as (
         stack: unknown,
       ) => never,
+      ...ifDefined('contractStore', options?.contractStore),
     },
     extensions: [],
   });

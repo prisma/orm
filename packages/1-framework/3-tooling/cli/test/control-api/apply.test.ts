@@ -116,6 +116,7 @@ async function runWithAction(action: RunAction): Promise<ControlProgressEvent[]>
     frameworkComponents: [],
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
     action,
+    contractStoring: 'where-readable',
     onProgress: (event) => events.push(event),
   });
   return events;
@@ -181,6 +182,7 @@ describe('runMigration, a runner failure', () => {
       frameworkComponents: [],
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
       action: 'migrate',
+      contractStoring: 'where-readable',
     });
 
     expect(result.ok).toBe(false);
@@ -250,6 +252,7 @@ describe('runMigration, a type change that failed', () => {
       frameworkComponents: [],
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
       action: 'migrate',
+      contractStoring: 'where-readable',
     });
 
     const facts = result.ok

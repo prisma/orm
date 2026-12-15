@@ -501,6 +501,7 @@ export function createDbUpdateCommand(
           ...unansweredConsents(ctx.statements),
         ].map(statementFlag);
         const result = await client.dbUpdate({
+          ...ifDefined('storeContracts', ctx.config.db?.storeContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db update', ctx.cwd),
           contract: contractJson,
           mode,

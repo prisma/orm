@@ -29,23 +29,6 @@ export async function unrecordedSnapshotsOnPath(
   return found;
 }
 
-/** Hands `listener` each migration on the path whose snapshot the run cannot record; nothing is read without a listener. */
-export async function reportUnrecordedSnapshots(
-  resolutions: readonly OrderedResolution[],
-  migrationsDir: string,
-  verifySnapshotContent: SnapshotContentVerifier | undefined,
-  listener: ((unrecorded: UnrecordedSnapshot) => void) | undefined,
-): Promise<void> {
-  if (listener === undefined) return;
-  for (const unrecorded of await unrecordedSnapshotsOnPath(
-    resolutions,
-    migrationsDir,
-    verifySnapshotContent,
-  )) {
-    listener(unrecorded);
-  }
-}
-
 async function snapshotProblem(
   migrationsDir: string,
   hash: string,

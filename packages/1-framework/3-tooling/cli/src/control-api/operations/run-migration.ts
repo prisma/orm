@@ -43,6 +43,7 @@ import type {
   RowsHoldingValueReport,
   RunnerFailureFacts,
 } from '../types';
+import type { ContractStoring } from './contract-storing';
 
 /**
  * Span id emitted via `onProgress` for the run phase. Stable
@@ -223,6 +224,8 @@ export interface RunMigrationInputs<TFamilyId extends string, TTargetId extends 
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
   readonly policy: MigrationOperationPolicy;
   readonly action: RunAction;
+  /** Under `none`, the runner is handed no destination contract, so it stores none. */
+  readonly contractStoring: ContractStoring;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -250,6 +253,13 @@ export interface RunMigrationValue {
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
+
+function withoutDestinationContract<TEdge extends { readonly destinationContractJson?: unknown }>({
+  destinationContractJson: _notStored,
+  ...edge
+}: TEdge): Omit<TEdge, 'destinationContractJson'> {
+  return edge;
+}
 
 /**
  * Runner-driving tail shared by every run caller — `db init`,
@@ -282,6 +292,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     databasePolicies,
     expectedDatabasePolicies,
     action,
+    contractStoring,
     onProgress,
   } = inputs;
 
@@ -304,7 +315,10 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     policy,
     ...(r.spaceId === aggregate.app.spaceId ? ifDefined('databasePolicies', databasePolicies) : {}),
     frameworkComponents,
-    migrationEdges: r.entry.migrationEdges,
+    migrationEdges:
+      contractStoring === 'none'
+        ? r.entry.migrationEdges.map(withoutDestinationContract)
+        : r.entry.migrationEdges,
     // Per-space post-apply schema verification is non-strict: each
     // space's `destinationContract` describes only its own slice; a
     // strict verifier would treat every other space's tables as

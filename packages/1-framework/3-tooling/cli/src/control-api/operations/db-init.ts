@@ -11,6 +11,7 @@ import type { SnapshotContentVerifier } from '@internal/migration-tools/contract
 import { ifDefined } from '@internal/utils/defined';
 import type { CliInvocation } from '../../utils/printed-command';
 import type {
+  ContractStoringOption,
   DbInitResult,
   OnControlProgress,
   PlannerWarningsListener,
@@ -37,7 +38,8 @@ import { executeRun } from './db-run';
  */
 export interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extends string>
   extends PlannerWarningsListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly adapter: ControlAdapterInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
@@ -100,6 +102,7 @@ export async function executeDbInit<TFamilyId extends string, TTargetId extends 
     ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
+    ...ifDefined('storeContracts', options.storeContracts),
     ...ifDefined('onProgress', options.onProgress),
   });
   return result as DbInitResult;
