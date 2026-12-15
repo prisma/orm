@@ -28,7 +28,7 @@ import {
   unreachableSpaceFailure,
 } from '../../src/control-api/operations/migrate';
 import type { CliInvocation } from '../../src/utils/printed-command';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -74,11 +74,7 @@ function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -107,7 +103,7 @@ function fakeFamily(args: {
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => args.signatures,
-    readDatabaseConfig: async () => configOfAppSignature(args.signatures),
+    readDatabaseConfig: async () => databaseConfig(),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<

@@ -48,11 +48,7 @@ describe('runtime readSignature through the Postgres runtime driver', () => {
         record: {
           storageHash: 'core',
           profileHash: 'profile',
-          contractJson: null,
-          canonicalVersion: null,
           updatedAt: new Date('2026-11-01T00:00:00Z'),
-          appTag: null,
-          meta: {},
           invariants: ['inv-1'],
         },
       });
@@ -89,7 +85,7 @@ describe('runtime readSignature through the Postgres runtime driver', () => {
 
       expect(result).toMatchObject({
         kind: 'present',
-        record: { storageHash: 'core', profileHash: 'profile', meta: {} },
+        record: { storageHash: 'core', profileHash: 'profile' },
       });
     },
     timeouts.spinUpPpgDev,

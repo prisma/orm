@@ -41,6 +41,8 @@ A row of `signatures` says which contract one contract space was signed with. `c
 
 The release candidates kept one table, `prisma_contract.marker`, with the columns `contract_json`, `canonical_version`, `app_tag` and `meta` as well. Nothing read the first three, and `meta` held only the policies. The Prisma contract space's first migration moves each of its rows into `signatures`, moves the application row's `meta.policies` into `config`, and drops it.
 
+On every target a contract space's signature reads as the framework's `ContractSignatureRecord`, which has only `storageHash`, `profileHash`, `invariants` and `updatedAt`, the time the signature was last written. It carries no policies; a family reads them with `readDatabaseConfig`.
+
 ### Schema evolution (TML-2397)
 
 The contract signature was originally a singleton — one row keyed by `id smallint primary key default 1`. [ADR 212 — Contract spaces](./ADR%20212%20-%20Contract%20spaces.md) made each contract space (the application plus every loaded schema-contributing extension) own its own signature row, so the schema gained a `space text not null` column and re-keyed by `(space)`:
@@ -174,7 +176,7 @@ createRunner({
 ## Alternatives considered
 - **Storing the hash in database comments or extension metadata**: rejected due to portability and permission variability across vendors
 - **Storing the hash outside the database in an app config store**: rejected because it breaks the invariant that the database can self-describe its contract
-- **The policies under the application row's `meta`, in the contract signature**, as the release candidates did. Rejected on PostgreSQL: the policies govern every space in the database, so a row that belongs to one space is the wrong place for them, and a reader had to know which space's row held them.
+- **The policies under the application row's `meta`, in the contract signature**, as the release candidates did. Rejected on every target: the policies govern every space in the database, so a row that belongs to one space is the wrong place for them, and a reader had to know which space's row held them.
 - **The contract's JSON in the signature**, for drift analysis. Rejected: nothing read it, every writer wrote `NULL`, and a contract is large. Where contracts are kept, PostgreSQL's `prisma.contract` keeps them once per hash.
 - **Recording a full migration history as the source of truth**: retained as an optional ledger for audit, but the signature remains the authoritative state
 

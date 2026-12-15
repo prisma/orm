@@ -17,7 +17,7 @@ import {
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -33,11 +33,7 @@ function signatureRecord(fields: {
   return {
     storageHash: fields.storageHash,
     profileHash: fields.profileHash ?? '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -58,8 +54,7 @@ function createMockFamilyInstance(overrides?: {
   return {
     familyId: 'sql',
     readAllSignatures: overrides?.readAllSignatures ?? (async () => new Map()),
-    readDatabaseConfig: async () =>
-      configOfAppSignature((overrides?.readAllSignatures ?? (async () => new Map()))()),
+    readDatabaseConfig: async () => databaseConfig(),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
