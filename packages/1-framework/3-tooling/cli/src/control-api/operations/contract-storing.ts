@@ -8,8 +8,9 @@ import {
   type SnapshotContentVerifier,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { dirname, join, relative } from 'pathe';
+import { dirname, join } from 'pathe';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
+import { type CliInvocation, cliCommand, printedPath } from '../../utils/printed-command';
 import type { UnrecordedSnapshot } from '../types';
 import type { OrderedResolution } from './run-migration';
 import { unrecordedSnapshotsOnPath } from './unrecorded-snapshots';
@@ -56,6 +57,8 @@ export async function checkContractsToStore(args: {
   readonly migrationsDir: string;
   readonly verifySnapshotContent: SnapshotContentVerifier | undefined;
   readonly onUnrecordedSnapshot: ((unrecorded: UnrecordedSnapshot) => void) | undefined;
+  /** The command line the refusal's advice repeats: paths relative to its directory, and its `--config`. */
+  readonly invocation: CliInvocation;
 }): Promise<Result<void, CliStructuredError>> {
   const { storing, resolutions, migrationsDir, verifySnapshotContent, onUnrecordedSnapshot } = args;
   if (storing === 'none') return ok(undefined);
@@ -70,6 +73,7 @@ export async function checkContractsToStore(args: {
         if (edge.destinationContractJson !== undefined) continue;
         return notOk(
           errorContractNotStorable({
+            invocation: args.invocation,
             spaceId,
             dirName: edge.dirName,
             expectedPath: join(contractSnapshotDir(migrationsDir, edge.to), 'contract.json'),
@@ -94,30 +98,33 @@ export async function checkContractsToStore(args: {
 }
 
 function fixForContractNotStorable(
+  invocation: CliInvocation,
   spaceId: string,
   unreadable: UnrecordedSnapshot | undefined,
   turnOff: string,
 ): string {
+  const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
   if (spaceId === APP_SPACE_ID) {
     return `Restore the snapshot from version control and run the command again. Or ${turnOff}`;
   }
   const extension = `The migration belongs to the extension "${spaceId}".`;
   if (unreadable === undefined) {
-    return `${extension} Run \`{bin} contract emit\`, which writes the snapshot of each migration the installed extension ships a contract for. If the extension ships none for this migration, ${turnOff}`;
+    return `${extension} Run ${emit}, which writes the snapshot of each migration the installed extension ships a contract for. If the extension ships none for this migration, ${turnOff}`;
   }
-  return `${extension} Restore the snapshot from version control, or delete its folder, ${relative(process.cwd(), dirname(unreadable.path))}, and run \`{bin} contract emit\`, which writes it again if the installed extension ships a contract for this migration. Then run the command again. Or ${turnOff}`;
+  return `${extension} Restore the snapshot from version control, or delete its folder, ${printedPath(invocation, dirname(unreadable.path))}, and run ${emit}, which writes it again if the installed extension ships a contract for this migration. Then run the command again. Or ${turnOff}`;
 }
 
 function errorContractNotStorable(args: {
+  readonly invocation: CliInvocation;
   readonly spaceId: string;
   readonly dirName: string;
   readonly expectedPath: string;
   readonly unreadable: UnrecordedSnapshot | undefined;
 }): CliStructuredError {
-  const { spaceId, dirName, expectedPath, unreadable } = args;
+  const { invocation, spaceId, dirName, expectedPath, unreadable } = args;
   const snapshot =
     unreadable === undefined
-      ? `its contract snapshot, ${relative(process.cwd(), expectedPath)}, is missing`
+      ? `its contract snapshot, ${printedPath(invocation, expectedPath)}, is missing`
       : `its contract snapshot cannot be read: ${unreadable.reason}`;
   const turnOff =
     'run the command once with `db.storeContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema.';
@@ -126,7 +133,7 @@ function errorContractNotStorable(args: {
     "A migration's contract cannot be stored",
     {
       why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
-      fix: fixForContractNotStorable(spaceId, unreadable, turnOff),
+      fix: fixForContractNotStorable(invocation, spaceId, unreadable, turnOff),
       meta: {
         spaceId,
         dirName,

@@ -416,6 +416,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     migrationsDir,
     verifySnapshotContent: options.verifySnapshotContent,
     onUnrecordedSnapshot: options.onUnrecordedSnapshot,
+    invocation: options.invocation,
   });
   if (!contractsChecked.ok) return contractsChecked;
   const applied = await runMigration({
