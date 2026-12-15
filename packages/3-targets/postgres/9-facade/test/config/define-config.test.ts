@@ -171,6 +171,18 @@ describe('defineConfig facade', () => {
     });
   });
 
+  it('gives no connection for a connection object whose url is unset, as for an unset url string', () => {
+    const contract = {
+      path: './prisma/contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    };
+    const unset: string = process.env['PRISMA_8_UNSET_DATABASE_URL'] as string;
+
+    const config = defineConfig({ contract, db: { connection: { url: unset, password: 'x' } } });
+
+    expect(config.db?.connection).toBeUndefined();
+  });
+
   it('passes migrations config through', () => {
     const config = defineConfig({
       contract: {

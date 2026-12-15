@@ -145,6 +145,11 @@ function resolveContractConfig(
   };
 }
 
+function dbOf(db: PostgresConfigOptions['db']): PostgresConfigOptions['db'] {
+  const connection = db?.connection;
+  return typeof connection === 'object' && connection.url === undefined ? {} : db;
+}
+
 /** The PostgreSQL `defineConfig`. */
 export function defineConfig<const Path extends string>(
   options: PostgresConfigOptions<Path>,
@@ -156,7 +161,7 @@ export function defineConfig<const Path extends string>(
     extensions,
     contract: { ...contractConfig, typesModule: contractTypesModule },
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },
-    ...ifDefined('db', options.db),
+    ...ifDefined('db', dbOf(options.db)),
     ...ifDefined('formatter', options.formatter),
   });
 }
