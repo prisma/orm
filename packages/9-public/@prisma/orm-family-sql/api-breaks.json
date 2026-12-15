@@ -8978,8 +8978,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/builder/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./builder/runtime",
@@ -8987,8 +8987,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/builder/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./builder/runtime",
@@ -8996,8 +8996,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/builder/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./builder/runtime",
@@ -9005,7 +9005,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "df1cddc96df0f064",
+    "fingerprint": "4aec15c09278bf37",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9014,7 +9014,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b4f2c3b4a8209fda",
+    "fingerprint": "07ba70e9e49b8296",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9023,8 +9023,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "26cb22f0338a36a0",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/builder/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./builder/types",
@@ -9032,7 +9032,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "347690f3e45cde68",
+    "fingerprint": "d3d55e24358dc778",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9041,7 +9041,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3c7f5085f3cb8fcd",
+    "fingerprint": "49ba34d5cbc3c266",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9050,7 +9050,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7595efefd87f043c",
+    "fingerprint": "71d4cb40f24a8b23",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9059,7 +9059,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "cb9c9b5cf728d836",
+    "fingerprint": "21bf515a21b3d795",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9068,8 +9068,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f901a94286218e5c",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/builder/types no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-family-sql/relational-core/index-reference, which exports the same declaration."
   },
   {
     "path": "./builder/types",
@@ -9077,7 +9077,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "717601b5c464e33d",
+    "fingerprint": "69a063a79250290a",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -9113,7 +9113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "158ab573838a5920",
+    "fingerprint": "cc7c293f53312a15",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). A contract without query operations no longer gives `fns` an index signature typed `never`, so a function name no package gives is a type error (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10130,8 +10130,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8683cbbbf2411944",
-    "reason": "@prisma/orm-family-sql/contract-ts/config-types no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/contract-ts/config-types no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -10148,7 +10148,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "71b04362a148ff2d",
+    "fingerprint": "aa498ba5da2040bd",
     "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
   },
   {
@@ -10211,8 +10211,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c408ee3a1c418323",
-    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -10220,8 +10220,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "13484143f859e740",
-    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -10247,8 +10247,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "96cbc080d8e537a6",
-    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/contract-ts/contract-builder no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -10463,8 +10463,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9f1350000a67b070",
-    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/control no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/control",
@@ -10544,8 +10544,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9cc8214f3c37ad99",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/control-adapter no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/diff",
@@ -10562,8 +10562,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b8b267d63ad85907",
-    "reason": "@prisma/orm-family-sql/family/diff no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/diff no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/diff",
@@ -10580,8 +10580,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6da2e73bb954e9c4",
-    "reason": "@prisma/orm-family-sql/family/diff no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/diff no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/diff",
@@ -10616,8 +10616,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "224bd1f932bb4c69",
-    "reason": "@prisma/orm-family-sql/family/diff no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/diff no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/ir",
@@ -10625,8 +10625,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "06b5961d85eff7ba",
-    "reason": "@prisma/orm-family-sql/family/ir no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/ir no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/ir",
@@ -10634,8 +10634,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "06b5961d85eff7ba",
-    "reason": "@prisma/orm-family-sql/family/ir no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/ir no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./family/ir",
@@ -10688,8 +10688,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "316175f54f8616e5",
-    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-family-sql/contract/resolve-storage-table, which exports the same declaration. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-family-sql/contract/resolve-storage-table, which exports the same declaration."
   },
   {
     "path": "./family/runtime",
@@ -10706,8 +10706,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c6fe532353681425",
-    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-family-sql/contract/resolve-storage-table, which exports the same declaration. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-family-sql/contract/resolve-storage-table, which exports the same declaration."
   },
   {
     "path": "./family/verify",
@@ -10733,8 +10733,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fc4e3c65d88cc81f",
-    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fnsFallback`, the operations under each name that no later release of ours added (ADR 342)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/operations no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./operations",
@@ -10742,8 +10742,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7c9161319a4f788b",
-    "reason": "`register` takes the id of the package that provides the operation and refuses, from any package, the target included, a name of a built-in function, field method or 8.0 target aggregate, or a name every JavaScript object or promise has. `settle(codecs, targetId)` replaces `entries()`: it refuses an extension's operation named like a query operation a SQL target has in 8.0, and two operations of one name that `fns` has no codec to choose between, and returns the operations keyed by name and codec plus `fnsFallback`, the operations under each name that no later release of ours added (ADR 342)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/operations no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./orm-client",
@@ -10751,7 +10751,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "08291f0d8ce214e6",
+    "fingerprint": "df57bd27a2d504a5",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10760,7 +10760,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "89a66e2e848dc0ca",
+    "fingerprint": "87976ea66f704802",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10769,7 +10769,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "de2c0095bfff4b5f",
+    "fingerprint": "50072674adc6d512",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10778,7 +10778,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ad4c53cf59ecda7f",
+    "fingerprint": "3585eb34e1e6bc72",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10787,7 +10787,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0ccf7e62737f2d1a",
+    "fingerprint": "e993459515c55734",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10796,7 +10796,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0ccf7e62737f2d1a",
+    "fingerprint": "e993459515c55734",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10805,7 +10805,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "dde767ddfa903dc5",
+    "fingerprint": "d04fb1828654e0cd",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10823,7 +10823,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bbfa06d00662aa0b",
+    "fingerprint": "aeafb13d041941df",
     "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10832,7 +10832,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "cce808744929fa80",
+    "fingerprint": "44fb7efe92e5a937",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10841,8 +10841,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4264a429a0f3711b",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./orm-client",
@@ -10850,8 +10850,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b2887b2325e04e20",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./orm-client",
@@ -10859,8 +10859,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "175a17c628a92f93",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -10868,8 +10868,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ccbbc8d9e4f725d5",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -10877,8 +10877,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e7b3d4cda36b7f16",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -10913,7 +10913,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "643a51a0e36bdc69",
+    "fingerprint": "fa4f07d612dfa0ce",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -10922,8 +10922,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0484866acdb970a3",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -10931,8 +10931,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -10940,8 +10940,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -10949,8 +10949,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11048,8 +11048,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e5bf8a54d18c33bf",
-    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11084,8 +11084,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "61644cf4b0e6fdb4",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11093,8 +11093,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "962c8f85947d348d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11102,8 +11102,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e7cc6b3e196f9fcc",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11111,8 +11111,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "037e886e281eae3a",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11129,8 +11129,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "722f0291a7842ffc",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11201,8 +11201,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5e7b3dedd2ac06db",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11210,8 +11210,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "51360d1c168fed5b",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11228,8 +11228,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "70f84477aed9c304",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11237,8 +11237,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ab71f9c50c6748ba",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11264,8 +11264,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fb69228b9fdecc2d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11291,8 +11291,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a749f6232cc9dc57",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11300,8 +11300,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5e25ce1b2f4001ce",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core",
@@ -11498,8 +11498,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "df420583f4bc1d7d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/aggregate-descriptor-registry",
@@ -11507,8 +11507,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "04ede0b8a065e56e",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11516,8 +11516,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ccbbc8d9e4f725d5",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11525,8 +11525,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e7b3d4cda36b7f16",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11588,8 +11588,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5e7b3dedd2ac06db",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11597,8 +11597,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "51360d1c168fed5b",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11633,8 +11633,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "fb69228b9fdecc2d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11660,8 +11660,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a749f6232cc9dc57",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11669,8 +11669,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5e25ce1b2f4001ce",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/ast no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/ast",
@@ -11876,7 +11876,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "06cc757ee83ac69b",
+    "fingerprint": "6b92a4de16594ae6",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -11885,7 +11885,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "77ba46ccbeba3ff3",
+    "fingerprint": "1af3d918a7ad7eda",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -11894,7 +11894,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d1057b461d693798",
+    "fingerprint": "e1c8df844ca7e26e",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -11903,7 +11903,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "08bb94f87ab8f27f",
+    "fingerprint": "0886adc5d1dce8e1",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -11912,8 +11912,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -11921,8 +11921,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -11930,8 +11930,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bca5974941f43e48",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -11939,8 +11939,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e5bf8a54d18c33bf",
-    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -11975,8 +11975,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "61644cf4b0e6fdb4",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -11984,8 +11984,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "962c8f85947d348d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -11993,8 +11993,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e7cc6b3e196f9fcc",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/expression",
@@ -12002,8 +12002,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "70f84477aed9c304",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/expression no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/index-reference",
@@ -12011,7 +12011,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f901a94286218e5c",
+    "fingerprint": "e0a10af0c265d05a",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12020,8 +12020,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4bac642fb030b5d7",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/index-reference no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/index-reference",
@@ -12029,8 +12029,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "08fa55a693ad013c",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/index-reference no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/query-lane-context",
@@ -12038,7 +12038,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "643a51a0e36bdc69",
+    "fingerprint": "fa4f07d612dfa0ce",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12074,8 +12074,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0484866acdb970a3",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/types no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/types",
@@ -12146,8 +12146,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "037e886e281eae3a",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/types no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/types",
@@ -12155,8 +12155,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "722f0291a7842ffc",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/relational-core/types no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./relational-core/types",
@@ -12218,7 +12218,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "643a51a0e36bdc69",
+    "fingerprint": "fa4f07d612dfa0ce",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12236,7 +12236,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8577685e1c3fb780",
+    "fingerprint": "c7befd652d340d03",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12254,7 +12254,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c4682cf932cb0328",
+    "fingerprint": "0552298bb1a2b942",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12263,7 +12263,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9c27a6f07df853d8",
+    "fingerprint": "eef3fbdcdf20653f",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12272,7 +12272,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "35944b077b4846df",
+    "fingerprint": "fd1442d3236e7d85",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12281,7 +12281,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f883402280337904",
+    "fingerprint": "81fd8e2225135577",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12290,7 +12290,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ea2ed92628654237",
+    "fingerprint": "1fe138bcf9883927",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12299,7 +12299,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4aef95cdd0d0733d",
+    "fingerprint": "e53440cb7a3af5c0",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12308,7 +12308,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "490b98dc47b39eaf",
+    "fingerprint": "b4e5839484e96cb9",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12317,7 +12317,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2e19038e26fa62ee",
+    "fingerprint": "564eda7e976ae9ef",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12326,7 +12326,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "531c5c9c3544bedb",
+    "fingerprint": "0a73a1267ea0dbc2",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12335,7 +12335,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "52aefb08544acbab",
+    "fingerprint": "e3e4f084993b810c",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12344,7 +12344,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "44477157d26ff14a",
+    "fingerprint": "144c1718ca458d40",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12362,8 +12362,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "002891a3d6e28573",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12371,8 +12371,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "598c5e6b37f6687e",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12380,8 +12380,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "17d57f02c602dd35",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/runtime no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12389,7 +12389,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "da111347fca72a87",
+    "fingerprint": "93248c121614f65a",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12470,7 +12470,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4adc750e66b5d078",
+    "fingerprint": "613e6778b508b142",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12479,7 +12479,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "914167843c7164f0",
+    "fingerprint": "d37fa6d4f9e66d68",
     "reason": "Its `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -12488,7 +12488,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "19c6674f81611986",
+    "fingerprint": "cf9f5cdc86bdff1c",
     "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Inside a relation callback, a relation's `updateFirst` and `updateAll` also take a callback that returns the values to set, their object form takes an expression for a scalar field, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
@@ -12497,7 +12497,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "19c6674f81611986",
+    "fingerprint": "cf9f5cdc86bdff1c",
     "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Inside a relation callback, a relation's `updateFirst` and `updateAll` also take a callback that returns the values to set, their object form takes an expression for a scalar field, and on a relation with no field that links the related rows to the record the object form no longer accepts a function."
   },
   {
@@ -12506,8 +12506,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "43474b73a69da842",
-    "reason": "It returns the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-family-sql/orm-client no longer publishes it, and no other path does: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12515,8 +12515,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a2caf775cc8c62ca",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "541805efb9067e5e",
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12524,8 +12524,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a2caf775cc8c62ca",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "541805efb9067e5e",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -12533,8 +12533,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a2caf775cc8c62ca",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "541805efb9067e5e",
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide."
   },
   {
     "path": "./family/control",
@@ -12605,8 +12605,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9cc8214f3c37ad99",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+    "fingerprint": "50fd0c430f4df71e",
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./family/control",
@@ -12659,7 +12659,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "316175f54f8616e5",
+    "fingerprint": "101f9f73e1e236bd",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -12794,7 +12794,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c6fe532353681425",
+    "fingerprint": "336be347c18e2240",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -12821,7 +12821,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "316175f54f8616e5",
+    "fingerprint": "101f9f73e1e236bd",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -12830,7 +12830,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c6fe532353681425",
+    "fingerprint": "336be347c18e2240",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -13298,7 +13298,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "76eb5e6df5a52140",
+    "fingerprint": "859fc8d1c6c9d318",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
