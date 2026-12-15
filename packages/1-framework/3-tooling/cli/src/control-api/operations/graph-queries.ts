@@ -5,7 +5,7 @@
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-verification';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { findPath, findPathWithInvariants } from '@internal/migration-tools/migration-graph';
 import { ifDefined } from '@internal/utils/defined';

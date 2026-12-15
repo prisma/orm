@@ -7,8 +7,8 @@ import {
   type ProjectionItem,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   hasContractCapability,

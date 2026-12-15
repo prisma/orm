@@ -9,7 +9,7 @@ import {
   ParamRef,
   type ProjectionItem,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { DescribeCollectionRowsOptions } from '../../src/collection-dispatch';
 import { createCollectionTables } from '../../src/collection-tables';
 import { deleteAst, projectTableColumns, updateAst } from '../../src/mutation-statements';

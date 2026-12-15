@@ -6,8 +6,8 @@ import { instantiateExecutionStack } from '@internal/framework-components/test/e
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import type { Adapter, AnyQueryAst, LoweredStatement } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import {
   createExecutionContext,
   createSqlExecutionStack,

@@ -14,7 +14,7 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import type { MigrationPlan } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { MongoContract } from '@internal/mongo-contract';
 import {
   describeUnsupportedMongoAttribute,

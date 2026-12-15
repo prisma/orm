@@ -1,4 +1,4 @@
-import type { AggregateContractSpace } from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { spacePathOfRecordedPath } from '../../src/control-api/operations/migrate';

@@ -1,4 +1,4 @@
-import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type { MigrationSpaceListEntry } from '../../commands/json/schemas';
 import { listRefsByContractHash } from '../../control-api/operations/migration-list';

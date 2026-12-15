@@ -1,4 +1,4 @@
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isAbsolute, relative, resolve } from 'pathe';
 import { type CliStructuredError, errorRuntime } from './cli-errors';

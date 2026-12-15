@@ -3,7 +3,8 @@ import {
   writeContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefName, MigrationToolsError } from '@internal/migration-tools/errors';
-import { advanceRef, validateRefName } from '@internal/migration-tools/refs';
+import { advanceRef } from '@internal/migration-tools/ref-files';
+import { validateRefName } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';

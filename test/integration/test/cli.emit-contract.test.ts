@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import type { ContractSourceContext } from '@internal/cli/config-types';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import { loadConfig, type PrismaConfig } from '@internal/config-loader';
 import type { ControlStack } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';

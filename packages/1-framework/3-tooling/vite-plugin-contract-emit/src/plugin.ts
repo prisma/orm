@@ -1,5 +1,5 @@
-import type { ContractEmitResult } from '@internal/cli/control-api';
-import { disposeEmitQueue, executeContractEmit } from '@internal/cli/control-api';
+import type { ContractEmitResult } from '@internal/cli/contract-emit';
+import { disposeEmitQueue, executeContractEmit } from '@internal/cli/contract-emit';
 import { expandContractInputs, loadConfigForSections } from '@internal/config-loader';
 import { getEmittedArtifactPaths } from '@internal/emitter';
 import { extname, resolve } from 'pathe';

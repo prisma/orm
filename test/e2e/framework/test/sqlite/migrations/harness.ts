@@ -17,7 +17,6 @@ import type { Contract } from '@prisma/orm-sqlite/contract/types';
 import { field } from '@prisma/orm-sqlite/contract-builder';
 import sqlFamilyDescriptor from '@prisma/orm-sqlite/family/control';
 import type { SqlStorage } from '@prisma/orm-sqlite/family-contract/types';
-import { buildFabricatedMigrationEdge } from '@prisma/orm-sqlite/migration-tools/aggregate';
 import { applyInstalledContractSpace } from '@prisma/orm-sqlite/migration-tools/spaces';
 import sqliteAdapterDescriptor, {
   createSqliteBuiltinCodecLookup,
@@ -107,11 +106,13 @@ function synthEdges(plan: {
   readonly operations: readonly unknown[];
 }) {
   return [
-    buildFabricatedMigrationEdge({
-      currentSignatureStorageHash: plan.origin?.storageHash,
-      destinationStorageHash: plan.destination.storageHash,
+    {
+      dirName: '',
+      migrationHash: plan.destination.storageHash,
+      from: plan.origin?.storageHash ?? '',
+      to: plan.destination.storageHash,
       operationCount: plan.operations.length,
-    }),
+    },
   ];
 }
 

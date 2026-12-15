@@ -27,13 +27,13 @@ import {
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   type PlannerSuccess as AggregatePlan,
-  type ContractSignatureRecordLike,
-  type ContractSpaceAggregate,
   collectAggregateNamespaces,
   planMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-planning';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate-verification';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,

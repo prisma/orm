@@ -7,11 +7,11 @@
  */
 
 import type { Contract } from '@internal/contract/types';
+import { verifyMigration } from '@internal/migration-tools/aggregate-verification';
 import {
   createAggregateContractSpace,
   createContractSpaceAggregate,
-  verifyMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/test';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   relationalNodeGranularity,

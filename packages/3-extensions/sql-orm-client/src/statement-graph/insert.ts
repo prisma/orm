@@ -5,7 +5,7 @@ import type {
   ProjectionItem,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { WrittenRowOwner } from '../written-keys';
 import type { NodeId, StorageRow } from './edge';
 import { withColumns } from './filtered-statement';

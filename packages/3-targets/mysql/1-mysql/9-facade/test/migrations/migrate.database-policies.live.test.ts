@@ -9,10 +9,8 @@ import {
   type MigrationPlan,
   type MigrationRunnerResult,
 } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import mysql, { type MysqlPlanTargetDetails } from '@internal/target-mysql/control';
 import { ifDefined } from '@internal/utils/defined';
 import { timeouts } from '@repo/test-utils';

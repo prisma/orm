@@ -5,5 +5,5 @@ export const isChangeRecord = (file) =>
     file,
   ) || /(^|\/)CHANGELOG\.md$/.test(file);
 
-/** The applications in this repository. End-to-end tests stand in for one but are not one, so a name only they use is not promised. */
-export const APPLICATION_SCOPES = ['examples', 'apps', 'packages/9-public/@prisma/orm-better-auth'];
+/** The applications in this repository. End-to-end tests stand in for one but are not one, so a name only they use is not promised; nor is a name only an application's own tests and fixtures use. `@prisma/orm-better-auth` is one of our published packages, so its imports are test 3's evidence, not an application's. */
+export const APPLICATION_SCOPES = ['examples', 'apps'];
