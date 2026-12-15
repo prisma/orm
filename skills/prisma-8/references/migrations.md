@@ -149,7 +149,7 @@ Both land on disk in one invocation — expect two new directories in `git statu
 
 ```bash
 pnpm prisma migration plan --from <migration-dir> --name my_change   # or migration new --from <migration-dir>
-# only when the error also prints it:
+# only when the error prints it (the plan's own next action then says db update too):
 pnpm prisma db update
 ```
 

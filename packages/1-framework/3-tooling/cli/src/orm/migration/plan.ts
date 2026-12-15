@@ -21,6 +21,7 @@ import { previewBlockHeader } from '../../utils/formatters/migrations';
 import { runCommandAction } from '../../utils/next-actions';
 import { plannerWarningText } from '../../utils/planner-warning-text';
 import {
+  advisesDbFlag,
   type CliInvocation,
   cliCommand,
   cliInvocation,
@@ -247,7 +248,16 @@ function planNextActions(
   }
   return [
     { kind: 'edit-file', label: `Review ${written.join(' and ')}` },
-    runCommandAction('Apply the migration', cliCommand(invocation, 'db migrate')),
+    result.dbRefOutsideGraph === true
+      ? runCommandAction(
+          'Bring the development database and the db ref to the emitted contract',
+          cliCommand(
+            invocation,
+            'db update',
+            advisesDbFlag(invocation) ? ['--advance-ref', 'db'] : [],
+          ),
+        )
+      : runCommandAction('Apply the migration', cliCommand(invocation, 'db migrate')),
   ];
 }
 

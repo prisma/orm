@@ -231,6 +231,8 @@
 (not exported) interface ResolveFromForPlanInput
 (not exported) interface ResolveFromForPlanInput, readonly optional property invocation?: CliInvocation
 (not exported) interface ResolveFromForPlanInput, readonly optional property optionsFrom?: string | undefined
+(not exported) interface ResolveFromForPlanInput, readonly optional property rerunFlags?: readonly string[]
+(not exported) interface ResolveFromForPlanInput, readonly optional property rerunTo?: string | undefined
 (not exported) interface ResolveFromForPlanInput, readonly required property migrationDirResolution: MigrationDirResolution
 (not exported) interface ResolveFromForPlanInput, readonly required property space: AggregateContractSpace
 (not exported) interface ResolveToForPlanInput
@@ -647,6 +649,7 @@
 ./cli/control-api: interface MigrationPlanResult
 ./cli/control-api: interface MigrationPlanResult, readonly optional property baselineDir?: string
 ./cli/control-api: interface MigrationPlanResult, readonly optional property baselineOperations?: readonly { readonly id: string; readonly label: string; readonly operationClass: string; }[]
+./cli/control-api: interface MigrationPlanResult, readonly optional property dbRefOutsideGraph?: true
 ./cli/control-api: interface MigrationPlanResult, readonly optional property dir?: string
 ./cli/control-api: interface MigrationPlanResult, readonly optional property fromDefaulted?: boolean
 ./cli/control-api: interface MigrationPlanResult, readonly optional property pendingPlaceholders?: boolean

@@ -217,6 +217,35 @@ describe('migration plan', () => {
     });
   });
 
+  it('says to run db update next, not db migrate, when the db ref is still outside the migration graph', async () => {
+    const offGraph = 'f'.repeat(64);
+    const nextOf = async (connected: boolean) => {
+      const project = await plannableProject();
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: offGraph });
+      const run = await harness(
+        project,
+        connected ? { overrides: { db: { connection: 'postgres://localhost/app' } } } : {},
+      ).run(['migration', 'plan', '--from', '20260101T0000_initial'], {
+        cwd: project.dir,
+        isTty: { stdout: true },
+      });
+      return run.presented?.presentation.next?.at(-1);
+    };
+
+    expect([await nextOf(true), await nextOf(false)]).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Bring the development database and the db ref to the emitted contract',
+        command: 'prisma-test db update',
+      },
+      {
+        kind: 'run-command',
+        label: 'Bring the development database and the db ref to the emitted contract',
+        command: 'prisma-test db update --advance-ref db --db <url>',
+      },
+    ]);
+  });
+
   it('repeats --config in the db migrate command it says to run next', async () => {
     const project = await plannableProject();
 

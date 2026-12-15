@@ -447,6 +447,12 @@ withTempDir(({ createTempDir }) => {
               '--json',
             ]);
             expect(planned.exitCode, JSON.stringify(engineError(planned))).toBe(0);
+            const plannedResult = planned.json.at(-1);
+            expect(
+              plannedResult !== undefined && plannedResult.kind === 'result'
+                ? plannedResult.envelope.nextActions?.at(-1)?.command
+                : plannedResult,
+            ).toBe(update);
             const emitted = parseJsonOutput<PlanJsonResult>(planned).to;
             expect(emitted).not.toBe(intermediate);
             expect(
