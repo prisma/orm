@@ -17,7 +17,7 @@ This package measures how much work TypeScript does to check Prisma 8 queries, a
 - **A query case grows with the schema.** It must cost exactly the same on the 500-model schema as on the 10-model one. `growsWithSchema` lists the cases that still grow: today a create and an insert, because the contract lists generated defaults for all tables in one tuple. These may cost up to `maxGrowthWithSchema` (1.5) times as much on the larger schema, or 1,000 instantiations more if that is larger.
 - **The file is out of date.** A case costs less than its anchor, a case has no anchor, an anchor belongs to a deleted case, or a case in `growsWithSchema` no longer grows. Run `pnpm type-perf:update` and commit the file. Failing on these keeps budgets tight: an improvement lowers the anchor as soon as it lands, so no unused headroom builds up for a later change to spend.
 
-`pnpm type-perf:update` lowers anchors, adds anchors for new cases, removes those of deleted cases and removes cases from `growsWithSchema` that no longer grow. It never raises an anchor and never adds a case to the list. Only a person does that, by editing the file. A Claude Code hook (`.claude/scripts/protect-type-perf-budgets.mjs`) stops agents from editing it.
+`pnpm type-perf:update` lowers anchors, adds anchors for new cases, removes those of deleted cases and removes cases from `growsWithSchema` that no longer grow. It never raises an anchor and never adds a case to the list. Only a person does that, by editing the file.
 
 ## Commands
 

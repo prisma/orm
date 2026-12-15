@@ -495,7 +495,7 @@ jobs:
       - name: Test the type-perf tooling
         if: needs.changes.outputs.inert != 'true'
         run: pnpm --filter type-perf-tests run test
-      - name: Check type-check costs against counts.json and budgets.json
+      - name: Check type-check costs against budgets.json
         if: needs.changes.outputs.inert != 'true'
         run: pnpm type-perf
 
