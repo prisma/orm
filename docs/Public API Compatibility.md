@@ -243,6 +243,8 @@ A deliberate break needs a reason a user would accept, and the release notes mus
 
 A record covers the export only as it is now. `fingerprint` is taken from the export's lines in `api.txt` and from the types of the same package those lines use. When any of them changes, the record stops applying, and the break is reported again for you to judge afresh. Some changes that are not API changes also change a fingerprint: a renumbered `(not exported)` type, or an upgrade of TypeScript or API Extractor. After one of those, paste the printed record again.
 
+When merging the base branch conflicts in an `api-breaks.json`, start from the base branch's records. `git diff $(git merge-base HEAD <base>) <base> -- <file>` shows the records the base branch added and deleted since your branch began. Add your branch's records for breaks the base branch does not record. Where both record the same break, keep one record whose reason names both changes, as step 3 says. Leave out records the base branch deleted: keeping both sides of the conflict brings them back, and keeps your branch's old fingerprints. Then run `pnpm build` and `pnpm api:update`. Paste again each record the job prints, keeping the old record's reason, since a printed record has `…` in its place. A printed record's `kind` is always `break`: keep the old record's `allowed` only after judging that the change it now covers is still one the policy permits.
+
 Two other things are recorded the same way, each with the record the job prints: a published package that is deleted, in `packages/9-public/removed-packages.json`, and an example app's error, described next.
 
 ## The last release's example apps fail
