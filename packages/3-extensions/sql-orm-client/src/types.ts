@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef, CodecTrait } from '@internal/framework-components/codec';
 import type {
   ExtractAggregateTypes,
   ExtractCodecTypes,
@@ -17,8 +18,6 @@ import type {
 import {
   type AnyExpression,
   type BinaryOp,
-  type CodecRef,
-  type CodecTrait,
   type LimitOffsetValue,
   ListExpression,
   type LockingClause,

@@ -14,7 +14,7 @@
  */
 
 import postgresAdapter from '@internal/adapter-postgres/control';
-import { defineConfig as ormConfig } from '@internal/cli/config-types';
+import { defineConfig as ormConfig } from '@internal/config/config-types';
 import sql from '@internal/family-sql/control';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import postgres from '@internal/target-postgres/control';

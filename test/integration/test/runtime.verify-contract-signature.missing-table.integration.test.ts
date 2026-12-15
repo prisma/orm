@@ -1,10 +1,10 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
+import type { Log } from '@internal/framework-components/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
-import type { Log } from '@internal/sql-runtime';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';

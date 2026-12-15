@@ -1,5 +1,5 @@
 import mongoAdapter from '@internal/adapter-mongo/control';
-import { defineConfig as ormConfig } from '@internal/cli/config-types';
+import { defineConfig as ormConfig } from '@internal/config/config-types';
 import mongoDriver from '@internal/driver-mongo/control';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';

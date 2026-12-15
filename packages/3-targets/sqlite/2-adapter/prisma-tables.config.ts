@@ -7,7 +7,7 @@
  * `pnpm exec tsx ../1-target/migrations/<dir>/migration.ts --config prisma-tables.config.ts`.
  */
 
-import { defineConfig as ormConfig } from '@internal/cli/config-types';
+import { defineConfig as ormConfig } from '@internal/config/config-types';
 import sql from '@internal/family-sql/control';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import sqlite from '@internal/target-sqlite/control';

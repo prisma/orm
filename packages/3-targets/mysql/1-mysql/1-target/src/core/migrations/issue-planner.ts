@@ -1,11 +1,14 @@
 import {
   changeInContractSource,
-  type MigrationOperationPolicy,
   type SqlPlannerConflict,
   type SqlPlannerConflictLocation,
 } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
-import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
+import {
+  issueOutcome,
+  type MigrationOperationPolicy,
+  orderIssuesByDependencies,
+} from '@internal/framework-components/control';
 import type { DdlColumn } from '@internal/sql-relational-core/ast';
 import {
   RelationalSchemaNodeKind,

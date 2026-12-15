@@ -1,4 +1,5 @@
 import type { ExecutionMutationDefaultPhases } from '@internal/contract/types';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import {
   type AuthoringTypeNamespace,
   type DataTypeSupport,
@@ -29,10 +30,7 @@ import {
 import { instantiatePslTypeChoice } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
-import type {
-  AuthoredColumnDefault,
-  EnumTypeHandle,
-} from '@internal/sql-contract-ts/contract-builder';
+import type { AuthoredColumnDefault } from '@internal/sql-contract-ts/contract-builder';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';

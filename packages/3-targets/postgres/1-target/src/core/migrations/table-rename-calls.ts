@@ -1,12 +1,12 @@
 import type { Contract } from '@internal/contract/types';
 import type {
   ColumnRename,
-  MigrationOperationPolicy,
   TableRename,
   TableRenameByHand,
   TableRenameRequest,
 } from '@internal/family-sql/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
+import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { assertDefined } from '@internal/utils/assertions';

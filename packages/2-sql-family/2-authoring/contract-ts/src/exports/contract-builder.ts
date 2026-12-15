@@ -55,11 +55,4 @@ export type {
 export type { ExtractCodecTypesFromPack } from '../contract-types';
 export { autoincrement, now } from '../default-functions';
 export type { SqlNamespaceFactory } from '../derived-checks';
-export type {
-  CodecInput,
-  CodecTypeMap,
-  EnumMember,
-  EnumTypeHandle,
-} from '../enum-type';
-export { bindEnumType, enumType, member } from '../enum-type';
 export { unbound } from '../unbound';

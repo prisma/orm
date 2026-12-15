@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import type { PrismaConfig } from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import * as configLoader from '@internal/config-loader';
 import {
   type CliStructuredError,

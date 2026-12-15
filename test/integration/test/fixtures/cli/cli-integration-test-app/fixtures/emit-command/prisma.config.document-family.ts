@@ -1,4 +1,4 @@
-import { defineConfig as ormConfig } from '@internal/cli/config-types';
+import { defineConfig as ormConfig } from '@internal/config/config-types';
 import type { ControlFamilyInstance } from '@internal/framework-components/control';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
 import { definePrismaConfig } from '@prisma/cli-engine';

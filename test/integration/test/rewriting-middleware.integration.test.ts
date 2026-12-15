@@ -2,6 +2,7 @@ import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
 import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
+import type { Log } from '@internal/framework-components/runtime';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
@@ -19,7 +20,6 @@ import type { ExecutionContext } from '@internal/sql-relational-core/execution-c
 import {
   createExecutionContext,
   createSqlExecutionStack,
-  type Log,
   type Runtime,
   type SqlMiddleware,
   type SqlRuntimeAdapterInstance,

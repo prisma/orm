@@ -546,11 +546,6 @@ export const nameOverrides = {
       '3, below-GA packages only (the MongoDB, MySQL and SQLite targets): the id of the generator for the current time as text, which any target that stores times as text uses',
   },
   // Decisions the census gets wrong for other reasons.
-  '@prisma/orm-framework/components/authoring#unknownTypeChoiceArgumentMessage': {
-    decision: 'keep',
-    reason:
-      "kept for the build: the Postgres facade bundles a copy of psl-parser's `interpret` module, which imports it, so the facade's build needs it on a published path; the plan makes the facade depend on psl-parser normally before 8.0 so it can go",
-  },
   '@prisma/orm-framework/components/psl-ast#PslDefaultValue': {
     decision: 'remove',
     mechanism: 'nothing',
@@ -594,6 +589,8 @@ export const siblingSubpaths = {
 
 /** Names that go to a subpath named for their module rather than the package's fallback subpath: the module's name is free, or code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
 export const siblingSubpathOfName = {
+  '@prisma/orm-framework/components/authoring#unknownTypeChoiceArgumentMessage':
+    'type-choice-messages',
   '@prisma/orm-family-sql/relational-core/query-lane-context#ExecutionContext': 'execution-context',
   '@prisma/orm-toolchain/migration-tools/aggregate#loadContractSpaceAggregate': 'aggregate-loading',
   '@prisma/orm-toolchain/migration-tools/aggregate#LoadAggregateInput': 'aggregate-loading',

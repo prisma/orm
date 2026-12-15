@@ -1,9 +1,6 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver, {
-  createPgClient,
-  suppressIdleConnectionErrors,
-} from '@internal/driver-postgres/runtime';
+import postgresDriver, { createPgClient } from '@internal/driver-postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { CollectionClasses, NoCollectionClasses } from '@internal/sql-orm-client';
 import type { Runtime } from '@internal/sql-runtime';
@@ -15,6 +12,7 @@ import {
 import postgresTarget from '@internal/target-postgres/runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
+import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import { postgresError } from '../errors';
 import { validatePostgresContract } from '../static/contract-from-json';
 import { buildPostgresStaticContext } from '../static/postgres-static';

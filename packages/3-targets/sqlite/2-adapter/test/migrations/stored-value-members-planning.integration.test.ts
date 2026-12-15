@@ -5,6 +5,7 @@
  */
 import type { Contract } from '@internal/contract/types';
 import { asNamespaceId } from '@internal/contract/types';
+import { enumType, member } from '@internal/contract-authoring';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
@@ -15,11 +16,7 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  buildSqlContractFromDefinition,
-  enumType,
-  member,
-} from '@internal/sql-contract-ts/contract-builder';
+import { buildSqlContractFromDefinition } from '@internal/sql-contract-ts/contract-builder';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
 import sqlitePack from '@internal/target-sqlite/pack';

@@ -1,12 +1,12 @@
 import {
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
-  suppressIdleConnectionErrors,
 } from '@internal/driver-postgres/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type { Client, Pool } from 'pg';
 import { parse } from 'pg-connection-string';
 import { postgresError } from '../errors';

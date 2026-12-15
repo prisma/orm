@@ -4,6 +4,7 @@ export default defineConfig({
   entry: [
     'src/exports/authoring-namespaces.ts',
     'src/exports/tagged-literal.ts',
+    'src/exports/type-choice-messages.ts',
     'src/exports/test/control.ts',
     'src/exports/test/execution.ts',
     'src/exports/codec.ts',

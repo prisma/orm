@@ -1,5 +1,5 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
-import { defineConfig as ormConfig } from '@internal/cli/config-types';
+import { defineConfig as ormConfig } from '@internal/config/config-types';
 import postgresDriver from '@internal/driver-postgres/control';
 import type { ControlFamilyDescriptor } from '@internal/framework-components/control';
 import { sqlEmission } from '@internal/sql-contract-emitter';

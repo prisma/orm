@@ -1,6 +1,5 @@
 import type { Contract } from '@internal/contract/types';
 import type {
-  MigrationOperationPolicy,
   PlannedStatements,
   SqlMigrationPlanner,
   SqlMigrationPlannerPlanOptions,
@@ -27,6 +26,7 @@ import type {
   AppliedMigrationStatement,
   MigrationAccessChange,
   MigrationDataLoss,
+  MigrationOperationPolicy,
   MigrationPlanner,
   MigrationScaffoldContext,
   MigrationTemporaryValue,

@@ -1,4 +1,5 @@
 import type { Contract, JsonValue } from '@internal/contract/types';
+import { enumType, member } from '@internal/contract-authoring';
 import type { DataTypeAuthoringEntry } from '@internal/framework-components/authoring';
 import {
   type Codec,
@@ -7,7 +8,7 @@ import {
   dataTypeId,
 } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { enumType, field, member, model } from '@internal/sql-contract-ts/contract-builder';
+import { field, model } from '@internal/sql-contract-ts/contract-builder';
 import { defineContract } from '@internal/sql-contract-ts/test';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';

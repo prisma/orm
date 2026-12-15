@@ -9,15 +9,6 @@
  */
 
 // Re-export core control plane types for consumer convenience
-export type {
-  ControlStack,
-  MigrationOperationSubject,
-  MigrationPlanSubjects,
-  MigrationSubject,
-  ResolvedMigrationStatement,
-  VerifyDatabaseResult,
-  VerifyDatabaseSchemaResult,
-} from '@internal/framework-components/control';
 // Client factory
 export { createControlClient } from '../control-api/client';
 
