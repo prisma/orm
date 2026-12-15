@@ -10,6 +10,7 @@ import {
   type ValueObjectFieldCoordinateJson,
 } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { FutureCase } from '@internal/utils/types';
 import { type } from 'arktype';
@@ -102,7 +103,7 @@ type CoordinateOutput = typeof coordinateOutput.infer;
 
 /**
  * The keys of a coordinate. Typed on both the framework's keys and the output's, so a key added to either side
- * fails typecheck until both list it and `coordinateOf` copies it.
+ * fails typecheck until both list it. `coordinateOf` copies exactly the keys listed here.
  */
 export const COORDINATE_KEYS: KeysOfBoth<KeysOf<CoordinateJson>, keyof CoordinateOutput> = {
   namespaceId: true,
@@ -127,7 +128,7 @@ const subjectOutput = coordinateOutput.and({
 });
 type SubjectOutput = typeof subjectOutput.infer;
 
-/** The keys of a subject, typed on both sides as {@link COORDINATE_KEYS} is; `subjectOf` copies each. */
+/** The keys of a subject, typed on both sides as {@link COORDINATE_KEYS} is. `subjectOf` copies exactly the keys listed here. */
 export const SUBJECT_KEYS: KeysOfBoth<KeysOf<MigrationSubjectJson>, keyof SubjectOutput> = {
   ...COORDINATE_KEYS,
   kind: true,
@@ -406,30 +407,29 @@ export function perSpaceOf(entry: PerSpaceExecutionEntry): PerSpaceOutput {
   };
 }
 
+/** Each key of `keys` whose value in `source` is a string, so a key the record lists is always copied when present. */
+function copiedKeys<K extends string>(
+  source: object,
+  keys: Readonly<Record<K, true>>,
+): { [P in K]?: string } {
+  const copied: { [P in K]?: string } = {};
+  for (const key of blindCast<readonly K[], 'Object.keys of a record keyed by K'>(
+    Object.keys(keys),
+  )) {
+    const value: unknown = Reflect.get(source, key);
+    if (typeof value === 'string') copied[key] = value;
+  }
+  return copied;
+}
+
 function coordinateOf(
   coordinate: CoordinateJson | { readonly namespaceId: string },
 ): CoordinateOutput {
-  return {
-    ...ifDefined('namespaceId', coordinate.namespaceId),
-    ...ifDefined('model', 'model' in coordinate ? coordinate.model : undefined),
-    ...ifDefined('field', 'field' in coordinate ? coordinate.field : undefined),
-    ...ifDefined('enum', 'enum' in coordinate ? coordinate.enum : undefined),
-    ...ifDefined('member', 'member' in coordinate ? coordinate.member : undefined),
-    ...ifDefined('valueObject', 'valueObject' in coordinate ? coordinate.valueObject : undefined),
-  };
+  return copiedKeys(coordinate, COORDINATE_KEYS);
 }
 
 function subjectOf(subject: MigrationSubjectJson): SubjectOutput {
-  return {
-    kind: subject.kind,
-    ...ifDefined('namespaceId', 'namespaceId' in subject ? subject.namespaceId : undefined),
-    ...ifDefined('model', 'model' in subject ? subject.model : undefined),
-    ...ifDefined('field', 'field' in subject ? subject.field : undefined),
-    ...ifDefined('enum', 'enum' in subject ? subject.enum : undefined),
-    ...ifDefined('member', 'member' in subject ? subject.member : undefined),
-    ...ifDefined('valueObject', 'valueObject' in subject ? subject.valueObject : undefined),
-    ...ifDefined('name', 'name' in subject ? subject.name : undefined),
-  };
+  return { ...copiedKeys(subject, SUBJECT_KEYS), kind: subject.kind };
 }
 
 /**

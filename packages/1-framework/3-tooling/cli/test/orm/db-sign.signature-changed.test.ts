@@ -95,7 +95,7 @@ describe('db sign when a signature changes while it runs', () => {
         ],
         meta: {
           reason: 'storageHash',
-          spaceId: 'app',
+          space: 'app',
           expectedStorageHash: HASH_PREVIOUS,
           foundStorageHash: HASH_MOVED,
           destinationStorageHash: HASH_A,
@@ -125,8 +125,10 @@ describe('db sign when a signature changes while it runs', () => {
         why: 'Another process changed the contract signature and changed it back while db sign was writing it, so db sign did not sign the space.',
         meta: {
           reason: 'signatureChanged',
+          space: 'app',
           expectedStorageHash: HASH_PREVIOUS,
           foundStorageHash: HASH_PREVIOUS,
+          destinationStorageHash: HASH_A,
         },
       },
     ]);
@@ -151,8 +153,17 @@ describe('db sign when a signature changes while it runs', () => {
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-    expect(diagnosticsOf(run)).toMatchObject([
-      { code: 'MIGRATION.CONCURRENT_CHANGE', meta: { reason: 'storageHash' } },
+    expect(diagnosticsOf(run).map(({ code, meta }) => ({ code, meta }))).toEqual([
+      {
+        code: 'MIGRATION.CONCURRENT_CHANGE',
+        meta: {
+          reason: 'storageHash',
+          space: 'app',
+          expectedStorageHash: HASH_PREVIOUS,
+          foundStorageHash: HASH_PREVIOUS,
+          destinationStorageHash: HASH_A,
+        },
+      },
     ]);
   });
 

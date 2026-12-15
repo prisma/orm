@@ -103,7 +103,6 @@ withTempDir(({ createTempDir }) => {
         const planned = parseJsonOutput<{
           operations: readonly PlannedOperation[];
           appliedStatements: readonly {
-            verb: string;
             statement: unknown;
             operationIndexes: number[];
           }[];
