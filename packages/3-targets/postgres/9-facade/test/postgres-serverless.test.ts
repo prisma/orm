@@ -12,6 +12,7 @@ type QueryMock = ReturnType<typeof vi.fn>;
 interface RecordedClient {
   readonly database: string | undefined;
   readonly connectionTimeoutMillis: number | undefined;
+  readonly password: unknown;
   readonly connect: QueryMock;
   readonly query: QueryMock;
   readonly end: QueryMock;
@@ -46,9 +47,15 @@ vi.mock('pg', () => {
     end = vi.fn(() => recorded.endImpl());
     readonly database: string | undefined;
     readonly connectionTimeoutMillis: number | undefined;
-    constructor(config?: { database?: string; connectionTimeoutMillis?: number }) {
+    readonly password: unknown;
+    constructor(config?: {
+      database?: string;
+      connectionTimeoutMillis?: number;
+      password?: unknown;
+    }) {
       this.database = config?.database;
       this.connectionTimeoutMillis = config?.connectionTimeoutMillis;
+      this.password = config?.password;
       recorded.clients.push(this);
     }
   }
@@ -209,6 +216,14 @@ describe('postgresServerless connect()', () => {
 
     await first.close();
     await second.close();
+  });
+
+  it('gives the pg.Client it opens the password', async () => {
+    const password = async () => 'token';
+
+    await using _db = await postgresServerless({ contract }).connect({ url, password });
+
+    expect(recorded.clients.map((client) => client.password)).toEqual([password]);
   });
 
   it('never constructs a pg.Pool over a full connect and dispose lifecycle', async () => {
