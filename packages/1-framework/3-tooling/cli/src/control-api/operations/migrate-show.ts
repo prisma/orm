@@ -3,7 +3,7 @@
  */
 
 import type { PrismaConfig } from '@internal/config/config-types';
-import { type ChangeStrategy, createControlStack } from '@internal/framework-components/control';
+import type { ChangeStrategy } from '@internal/framework-components/control';
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
@@ -29,7 +29,7 @@ import { createControlClient } from '../client';
 import type { CreateControlClient, MigrateTarget } from '../types';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
-import { contractStoringOf } from './contract-storing';
+import { contractStoringOfConfig } from './contract-storing';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import {
   neverPlannedSpaceFailure,
@@ -106,11 +106,7 @@ export async function executeMigrateShowPlan(
   options: ExecuteMigrateShowPlanOptions,
 ): Promise<Result<MigrateShowPlanSuccess, CliStructuredError>> {
   const config = options.config;
-  const storing = contractStoringOf(
-    config.db?.storeContracts,
-    config.family.create(createControlStack(config)),
-    config.target.targetId,
-  );
+  const storing = contractStoringOfConfig(config);
   if (!storing.ok) return storing;
   const { configPath, migrationsDir, migrationsRelative, refsDir } = resolveMigrationPaths(
     config,

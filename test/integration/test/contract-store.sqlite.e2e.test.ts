@@ -2,7 +2,7 @@
  * `db.storeContracts` on SQLite, whose family keeps no contract store: `true` refuses before any change, through the command line and the control client; unset stores nothing and warns of nothing.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createSqliteControlClient } from '@internal/sqlite/control';
 import { join } from 'pathe';
@@ -113,7 +113,7 @@ function migrationTo(ctx: JourneyContext, dirName: string): string {
 withTempDir(({ createTempDir }) => {
   describe('storeContracts: true on SQLite', () => {
     it.each(COMMANDS.map((argv) => [argv.join(' '), argv] as const))(
-      '%s refuses on an empty database before it creates any table',
+      '%s refuses before it connects, so no database file is created',
       async (_command, argv) => {
         const ctx = await setupProject(createTempDir, true);
 
@@ -121,8 +121,8 @@ withTempDir(({ createTempDir }) => {
 
         expect({
           code: engineError(refused)?.code,
-          database: databaseState(ctx.dbPath),
-        }).toEqual({ code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED', database: {} });
+          databaseFileExists: existsSync(ctx.dbPath),
+        }).toEqual({ code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED', databaseFileExists: false });
       },
       timeouts.spinUpPpgDev,
     );
@@ -161,6 +161,73 @@ withTempDir(({ createTempDir }) => {
           await client.close();
         }
         expect(databaseState(ctx.dbPath)).toEqual({});
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('storeContracts: true on SQLite, through the control client', () => {
+    const failureCode = (result: {
+      readonly ok: boolean;
+      readonly failure?: { readonly code: string };
+    }) => result.failure?.code;
+    const runOptions = (ctx: SqliteProject) => ({
+      storeContracts: true,
+      contract: JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8')),
+      migrationsDir: join(ctx.testDir, 'migrations'),
+      invocation: { cwd: ctx.testDir, configPath: undefined, dbGiven: false },
+      connection: ctx.dbPath,
+    });
+    const calls = [
+      [
+        'dbInit',
+        (client: ReturnType<typeof createSqliteControlClient>, ctx: SqliteProject) =>
+          client.dbInit({ ...runOptions(ctx), mode: 'apply' }).then(failureCode),
+      ],
+      [
+        'dbUpdate',
+        (client: ReturnType<typeof createSqliteControlClient>, ctx: SqliteProject) =>
+          client
+            .dbUpdate({ ...runOptions(ctx), mode: 'apply', answerQuestions: async () => [] })
+            .then(failureCode),
+      ],
+      [
+        'migrate',
+        (client: ReturnType<typeof createSqliteControlClient>, ctx: SqliteProject) =>
+          client.migrate(runOptions(ctx)).then(failureCode),
+      ],
+    ] as const;
+
+    it.each(calls)(
+      '%s refuses before it connects, so no database file is created',
+      async (_method, call) => {
+        const ctx = await setupProject(createTempDir, undefined);
+        const client = createSqliteControlClient({ connection: ctx.dbPath });
+        try {
+          expect({
+            code: await call(client, ctx),
+            databaseFileExists: existsSync(ctx.dbPath),
+          }).toEqual({ code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED', databaseFileExists: false });
+        } finally {
+          await client.close();
+        }
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'bringPrismaContractSpaceUpToDate refuses before it connects, so no database file is created',
+      async () => {
+        const ctx = await setupProject(createTempDir, undefined);
+        const client = createSqliteControlClient({ connection: ctx.dbPath });
+        try {
+          await expect(
+            client.bringPrismaContractSpaceUpToDate({ storeContracts: true }),
+          ).rejects.toMatchObject({ code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED' });
+        } finally {
+          await client.close();
+        }
+        expect(existsSync(ctx.dbPath)).toBe(false);
       },
       timeouts.spinUpPpgDev,
     );

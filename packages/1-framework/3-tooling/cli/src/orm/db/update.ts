@@ -28,6 +28,7 @@ import {
   type ResolveContractRefToSnapshotSuccess,
   resolveContractRefToSnapshot,
 } from '../../control-api/operations/contract-snapshot-resolution';
+import { contractStoringOfConfig } from '../../control-api/operations/contract-storing';
 import {
   type DatabasePosition,
   databasePositionOf,
@@ -349,6 +350,10 @@ export function createDbUpdateCommand(
         return notOk(
           normalizeError(errorAdvanceRefArgConflict({ advanceRef: args.flags.advanceRef })),
         );
+      }
+      const storing = contractStoringOfConfig(ctx.config);
+      if (!storing.ok) {
+        return notOk(normalizeError(storing.failure));
       }
       const startedAt = Date.now();
       const given = ctx.statements

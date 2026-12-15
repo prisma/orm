@@ -398,6 +398,8 @@ class ControlClientImpl implements ControlClient {
 
   async dbInit(options: DbInitOptions): Promise<DbInitResult> {
     const { onProgress } = options;
+    const storing = this.contractStoring(options.storeContracts);
+    if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'dbInit', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
@@ -422,8 +424,6 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
-    const storing = this.contractStoring(options.storeContracts, familyInstance);
-    if (!storing.ok) return storing;
     let prismaContractSpaceApplied = false;
     if (options.mode === 'apply') {
       const prismaContractSpace = await this.applyPrismaContractSpace(
@@ -456,6 +456,8 @@ class ControlClientImpl implements ControlClient {
 
   async dbUpdate(options: DbUpdateOptions): Promise<DbUpdateResult> {
     const { onProgress } = options;
+    const storing = this.contractStoring(options.storeContracts);
+    if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'dbUpdate', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
@@ -480,8 +482,6 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
-    const storing = this.contractStoring(options.storeContracts, familyInstance);
-    if (!storing.ok) return storing;
     let prismaContractSpaceApplied = false;
     if (options.mode === 'apply') {
       const prismaContractSpace = await this.applyPrismaContractSpace(
@@ -570,8 +570,7 @@ class ControlClientImpl implements ControlClient {
   async bringPrismaContractSpaceUpToDate(
     options?: ContractStoringOption,
   ): Promise<InstalledContractSpaceApplied | undefined> {
-    const { familyInstance } = await this.ensureConnected();
-    const storing = this.contractStoring(options?.storeContracts, familyInstance);
+    const storing = this.contractStoring(options?.storeContracts);
     if (!storing.ok) throw storing.failure;
     const applied = await this.applyPrismaContractSpace(undefined);
     if (!applied.ok) throw applied.failure;
@@ -645,16 +644,21 @@ class ControlClientImpl implements ControlClient {
     return contractJson === undefined ? { kind: 'missing' } : { kind: 'found', contractJson };
   }
 
-  /** Refuses `storeContracts: true` where the family keeps no contract store, before the caller reads or changes the database. */
+  /** Refuses `storeContracts: true` where the family keeps no contract store, before the client connects. */
   private contractStoring(
     storeContracts: boolean | undefined,
-    familyInstance: ControlFamilyInstance<string, unknown>,
   ): Result<ContractStoring, CliStructuredError> {
-    return contractStoringOf(storeContracts, familyInstance, this.options.target.targetId);
+    this.init();
+    if (!this.familyInstance) {
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
+    }
+    return contractStoringOf(storeContracts, this.familyInstance, this.options.target.targetId);
   }
 
   async migrate(options: MigrateOptions): Promise<MigrateResult> {
     const { onProgress } = options;
+    const storing = this.contractStoring(options.storeContracts);
+    if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'migrate', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
@@ -677,8 +681,6 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
-    const storing = this.contractStoring(options.storeContracts, familyInstance);
-    if (!storing.ok) return storing;
     const prismaContractSpace = await this.applyPrismaContractSpace(
       options.onPrismaContractSpaceApplied,
     );

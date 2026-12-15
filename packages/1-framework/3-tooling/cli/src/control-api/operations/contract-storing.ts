@@ -1,6 +1,8 @@
+import type { PrismaConfig } from '@internal/config/config-types';
 import {
   APP_SPACE_ID,
   type ControlFamilyInstance,
+  createControlStack,
   hasContractStore,
 } from '@internal/framework-components/control';
 import {
@@ -34,6 +36,17 @@ export function contractStoringOf(
     return storeContracts === true ? notOk(errorContractStoreUnsupported(targetId)) : ok('none');
   }
   return ok(storeContracts === true ? 'every' : 'where-readable');
+}
+
+/** {@link contractStoringOf} for a project's config, settled without connecting to the database. */
+export function contractStoringOfConfig(
+  config: PrismaConfig,
+): Result<ContractStoring, CliStructuredError> {
+  return contractStoringOf(
+    config.db?.storeContracts,
+    config.family.create(createControlStack(config)),
+    config.target.targetId,
+  );
 }
 
 function errorContractStoreUnsupported(targetId: string): CliStructuredError {

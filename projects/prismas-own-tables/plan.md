@@ -135,5 +135,4 @@ Studio (`prisma/studio`) and the Console (`prisma/pdp-control-plane`) are part o
 
 ## Recorded, not yet scheduled
 
-- **On SQLite, a refused command leaves an empty database file.** With `db: { storeContracts: true }` and a database path that does not exist yet, `db init`, `db update` and `db migrate` refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` but leave an empty (0-byte) file at that path, because the command connects to the database (which creates the file) before the control client refuses. The file has no tables. `db migrate --show` creates none. Found by slice 7's manual QA.
 - **The unreadable-snapshot warning lacks the ⚠ marker other warnings have.** The warning a run prints for a migration whose contract snapshot is malformed (`unrecordedSnapshotWarning` in the CLI, through `onUnrecordedSnapshot`) is printed without the ⚠ marker the CLI's other warnings carry, so it is lost among the progress lines; it also prints the path twice and does not say that Studio and the Console cannot show that migration's schema. Found by slice 7's manual QA.

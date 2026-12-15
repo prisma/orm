@@ -31,6 +31,7 @@ import {
   loadContractSpaceAggregateForCli,
   refuseContractSpaceIntegrity,
 } from '../control-api/operations/contract-space-aggregate-loader';
+import { contractStoringOfConfig } from '../control-api/operations/contract-storing';
 import { databasePoliciesInForce } from '../control-api/operations/database-policies';
 import { refuseUnknownInvariants } from '../control-api/operations/invariants';
 import { planEverySpace } from '../control-api/operations/migrate';
@@ -404,6 +405,10 @@ export function createMigrateCommand(
         );
       }
 
+      const storing = contractStoringOfConfig(ctx.config);
+      if (!storing.ok) {
+        return notOk(normalizeError(storing.failure));
+      }
       const liveTarget = isLiveSignatureRef(args.flags.to);
       const startedAt = Date.now();
       const prepared = await prepareMigrationRun({
