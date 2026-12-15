@@ -1,3 +1,5 @@
+import { inspect } from 'node:util'
+
 import { faker } from '@faker-js/faker'
 import { copycat } from '@snaplet/copycat'
 import { expectTypeOf } from 'expect-type'
@@ -243,6 +245,19 @@ testMatrix.setupTestSuite(
       })
 
       expect(helper).toHaveBeenCalled()
+    })
+
+    // https://github.com/prisma/prisma/issues/25501
+    test('itx client of an extended client can list its keys', async () => {
+      const xprisma = prisma.$extends({})
+
+      await xprisma.$transaction((tx) => {
+        expect(() => Reflect.ownKeys(tx)).not.toThrow()
+        expect(Object.keys(tx)).not.toContain('$on')
+        expect(() => ({ ...tx })).not.toThrow()
+        expect(() => inspect(tx)).not.toThrow()
+        return Promise.resolve()
+      })
     })
 
     test('methods from itx client denylist are optional within client extensions', async () => {

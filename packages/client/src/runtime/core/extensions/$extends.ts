@@ -13,7 +13,9 @@ export function $extends(this: Client, extension: ExtensionArgs | ((client: Clie
   const newClient = Object.create(this._originalClient, {
     _extensions: { value: this._extensions.append(extension) },
     _appliedParent: { value: this, configurable: true },
-    $on: { value: undefined },
+    // Configurable, so that the itx client's proxy can hide it: a proxy's `ownKeys` must list
+    // every non-configurable own property of its target.
+    $on: { value: undefined, configurable: true },
   }) as Client
 
   return applyModelsAndClientExtensions(newClient)
