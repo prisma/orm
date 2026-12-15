@@ -243,6 +243,8 @@ A deliberate break needs a reason a user would accept, and the release notes mus
 
 A record covers the export only as it is now. `fingerprint` is taken from the export's lines in `api.txt` and from the types of the same package those lines use. When any of them changes, the record stops applying, and the break is reported again for you to judge afresh. Some changes that are not API changes also change a fingerprint: a renumbered `(not exported)` type, or an upgrade of TypeScript or API Extractor. After one of those, paste the printed record again.
 
+When merging the base branch conflicts in an `api-breaks.json`, start from the base branch's records, add your branch's records for breaks the base branch does not record, and leave out records the base branch deleted since your branch began. Keeping both sides brings back records the base branch removed as stale and keeps your branch's old fingerprints. Then run `pnpm build` and `pnpm api:update`, and paste again each record the job prints.
+
 Two other things are recorded the same way, each with the record the job prints: a published package that is deleted, in `packages/9-public/removed-packages.json`, and an example app's error, described next.
 
 ## The last release's example apps fail
