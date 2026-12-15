@@ -1,4 +1,5 @@
 import type { SessionSettings } from '@internal/framework-components/components';
+import { ifDefined } from '@internal/utils/defined';
 import { Client, type ClientBase, type ClientConfig, Pool, type PoolConfig } from 'pg';
 import { parse } from 'pg-connection-string';
 import { timedStatement } from './timed-statement';
@@ -59,7 +60,12 @@ const startupSettingsOf = new WeakMap<object, SessionSettings>();
 function clientClassStartingWith(sessionSettings: SessionSettings): typeof Client {
   return class SessionSettingsClient extends Client {
     constructor(config?: ClientConfig) {
-      super(pgConnectionConfig({ ...config }, sessionSettings));
+      super(
+        pgConnectionConfig(
+          { ...config, ...ifDefined('password', config?.password) },
+          sessionSettings,
+        ),
+      );
     }
   };
 }
