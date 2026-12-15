@@ -211,4 +211,23 @@ describe('the refusal of a contract that cannot be stored', () => {
       meta: { spaceId: 'pgvector', dirName: '20261029T0000_index' },
     });
   });
+
+  it('refuses a migration whose destination is not a storage hash with the same code, naming it', async () => {
+    const result = await checkContractsToStore({
+      storing: 'every',
+      resolutions: [
+        { spaceId: 'app', entry: planWith(edge('20260101T0000_legacy', 'legacy-hash')) },
+      ],
+      migrationsDir: join(createTestProjectDir('contract-storing'), 'migrations'),
+      verifySnapshotContent: undefined,
+      onUnrecordedSnapshot: undefined,
+      invocation: { cwd: process.cwd(), configPath: undefined, dbGiven: false },
+    });
+
+    expect(result.ok ? undefined : result.failure).toMatchObject({
+      code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
+      why: expect.stringContaining('the contract it ends at, "legacy-hash", is not a storage hash'),
+      meta: { spaceId: 'app', dirName: '20260101T0000_legacy' },
+    });
+  });
 });
