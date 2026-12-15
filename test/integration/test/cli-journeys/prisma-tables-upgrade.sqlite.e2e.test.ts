@@ -31,7 +31,8 @@ import {
 
 const PRISMA_TABLES_HEAD = sqliteTargetDescriptor.contractSpace!.headRef.hash;
 const FIRST_PRISMA_TABLES_MIGRATION = sqliteTargetDescriptor.contractSpace!.migrations[0]!.dirName;
-const BROUGHT_UP_TO_DATE = 'Prisma contract space updated.';
+const BROUGHT_UP_TO_DATE =
+  'The records Prisma keeps for itself in this database were brought up to date.';
 
 const BASE_PSL = `// use prisma-8
 
