@@ -867,7 +867,6 @@
 ./components/control: const CHANGE_STRATEGIES: readonly ["migrate", "reconcile"]
 ./components/control: const CONTRACT_SNAPSHOTS_DIRNAME = "snapshots"
 ./components/control: const DATABASE_POLICIES_KEYS: readonly ["change", "dataProtection"]
-./components/control: const DATABASE_POLICIES_META_KEY = "policies"
 ./components/control: const DATA_LOSS_LEVELS: readonly ["data-loss-forbidden", "data-loss-with-consent", "data-loss-permitted"]
 ./components/control: const DATA_PROTECTION_KEYS: readonly ["dataLoss", "accessWidening"]
 ./components/control: const DEFAULT_DATABASE_POLICIES: DatabasePolicies
@@ -1928,7 +1927,6 @@
 ./components: const CHANGE_STRATEGIES: readonly ["migrate", "reconcile"]
 ./components: const CONTRACT_SNAPSHOTS_DIRNAME = "snapshots"
 ./components: const DATABASE_POLICIES_KEYS: readonly ["change", "dataProtection"]
-./components: const DATABASE_POLICIES_META_KEY = "policies"
 ./components: const DATA_LOSS_LEVELS: readonly ["data-loss-forbidden", "data-loss-with-consent", "data-loss-permitted"]
 ./components: const DATA_PROTECTION_KEYS: readonly ["dataLoss", "accessWidening"]
 ./components: const DATA_TYPE_ID_PATTERN: RegExp
@@ -3816,11 +3814,7 @@
 ./contract/types: interface ContractModelBase, readonly required property storage: TModelStorage
 ./contract/types: interface ContractModelBase<TModelStorage extends ModelStorageBase = ModelStorageBase>
 ./contract/types: interface ContractSignatureRecord
-./contract/types: interface ContractSignatureRecord, readonly required property appTag: null | string
-./contract/types: interface ContractSignatureRecord, readonly required property canonicalVersion: null | number
-./contract/types: interface ContractSignatureRecord, readonly required property contractJson: null | unknown
 ./contract/types: interface ContractSignatureRecord, readonly required property invariants: readonly string[]
-./contract/types: interface ContractSignatureRecord, readonly required property meta: Record<string, unknown>
 ./contract/types: interface ContractSignatureRecord, readonly required property profileHash: string
 ./contract/types: interface ContractSignatureRecord, readonly required property storageHash: string
 ./contract/types: interface ContractSignatureRecord, readonly required property updatedAt: Date
@@ -4022,11 +4016,7 @@
 ./contract: interface ContractModelBase, readonly required property storage: TModelStorage
 ./contract: interface ContractModelBase<TModelStorage extends ModelStorageBase = ModelStorageBase>
 ./contract: interface ContractSignatureRecord
-./contract: interface ContractSignatureRecord, readonly required property appTag: null | string
-./contract: interface ContractSignatureRecord, readonly required property canonicalVersion: null | number
-./contract: interface ContractSignatureRecord, readonly required property contractJson: null | unknown
 ./contract: interface ContractSignatureRecord, readonly required property invariants: readonly string[]
-./contract: interface ContractSignatureRecord, readonly required property meta: Record<string, unknown>
 ./contract: interface ContractSignatureRecord, readonly required property profileHash: string
 ./contract: interface ContractSignatureRecord, readonly required property storageHash: string
 ./contract: interface ContractSignatureRecord, readonly required property updatedAt: Date

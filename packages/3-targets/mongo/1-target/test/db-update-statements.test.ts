@@ -53,11 +53,7 @@ const destination = contractWithModel(DESTINATION_HASH, 'User');
 const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
-  contractJson: null,
-  canonicalVersion: null,
   updatedAt: new Date(0),
-  appTag: null,
-  meta: {},
   invariants: [],
 };
 

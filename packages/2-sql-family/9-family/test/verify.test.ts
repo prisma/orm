@@ -7,11 +7,7 @@ describe('signature parser', () => {
     const row = {
       core_hash: 'abc123',
       profile_hash: 'def456',
-      contract_json: { target: 'postgres' },
-      canonical_version: 1,
       updated_at: new Date('2024-01-01T00:00:00Z'),
-      app_tag: 'my-app',
-      meta: { key: 'value' },
       invariants: ['alpha', 'beta'],
     };
 
@@ -20,12 +16,28 @@ describe('signature parser', () => {
     expect(result).toEqual({
       storageHash: 'abc123',
       profileHash: 'def456',
-      contractJson: { target: 'postgres' },
-      canonicalVersion: 1,
       updatedAt: new Date('2024-01-01T00:00:00Z'),
-      appTag: 'my-app',
-      meta: { key: 'value' },
       invariants: ['alpha', 'beta'],
+    });
+  });
+
+  it('keeps only the signature fields of a row carrying other columns', () => {
+    const row = {
+      core_hash: 'abc123',
+      profile_hash: 'def456',
+      updated_at: new Date('2024-01-01T00:00:00Z'),
+      contract_json: { target: 'postgres' },
+      canonical_version: 1,
+      app_tag: 'my-app',
+      meta: { key: 'value' },
+      invariants: [],
+    };
+
+    expect(parseContractSignatureRow(row)).toEqual({
+      storageHash: 'abc123',
+      profileHash: 'def456',
+      updatedAt: new Date('2024-01-01T00:00:00Z'),
+      invariants: [],
     });
   });
 
@@ -41,11 +53,7 @@ describe('signature parser', () => {
     expect(result).toEqual({
       storageHash: 'abc123',
       profileHash: 'def456',
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: expect.any(Date),
-      appTag: null,
-      meta: {},
       invariants: [],
     });
   });
@@ -61,101 +69,6 @@ describe('signature parser', () => {
     const result = parseContractSignatureRow(row);
 
     expect(result.updatedAt).toEqual(new Date('2024-01-01T00:00:00Z'));
-  });
-
-  it('parses meta as JSON string', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: '{"key":"value"}',
-      invariants: [],
-    };
-
-    const result = parseContractSignatureRow(row);
-
-    expect(result.meta).toEqual({ key: 'value' });
-  });
-
-  it('parses meta as object', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: { key: 'value' },
-      invariants: [],
-    };
-
-    const result = parseContractSignatureRow(row);
-
-    expect(result.meta).toEqual({ key: 'value' });
-  });
-
-  it('handles null meta', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: null,
-      invariants: [],
-    };
-
-    const result = parseContractSignatureRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles undefined meta', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      invariants: [],
-    };
-
-    const result = parseContractSignatureRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles invalid JSON string in meta', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: 'invalid json',
-      invariants: [],
-    };
-
-    const result = parseContractSignatureRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles invalid meta object structure', () => {
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: 'not an object',
-      invariants: [],
-    };
-
-    const result = parseContractSignatureRow(row);
-
-    expect(result.meta).toEqual({});
-  });
-
-  it('handles meta that fails Arktype validation', () => {
-    // Provide a number as meta (after JSON parsing), which should fail MetaSchema validation
-    // MetaSchema expects an object with string keys, not a primitive
-    const row = {
-      core_hash: 'abc123',
-      profile_hash: 'def456',
-      meta: '123', // JSON string that parses to a number
-      invariants: [],
-    };
-
-    // This tests the branch where MetaSchema validation fails (line 33)
-    // The number will be parsed from JSON, but MetaSchema expects an object
-    const result = parseContractSignatureRow(row);
-
-    // Validation should fail and return empty object
-    expect(result.meta).toEqual({});
   });
 
   it('raises CONTRACT.SIGNATURE_ROW_CORRUPT for an invalid row', () => {

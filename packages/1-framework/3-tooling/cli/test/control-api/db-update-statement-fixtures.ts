@@ -22,7 +22,7 @@ import {
   type StatementText,
 } from '../../src/control-api/statements/statement-text';
 import type { CliInvocation } from '../../src/utils/printed-command';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 export const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -55,11 +55,7 @@ export function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -78,8 +74,7 @@ export function familyWithSignature(
     familyId: 'sql',
     readAllSignatures: async () =>
       signature === undefined ? new Map() : new Map([['app', signature]]),
-    readDatabaseConfig: async () =>
-      configOfAppSignature(signature === undefined ? new Map() : new Map([['app', signature]])),
+    readDatabaseConfig: async () => databaseConfig(),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => {
       if (options.unreadableOrigin && (json as Contract).storage.storageHash === ORIGIN_HASH) {

@@ -62,12 +62,12 @@ export interface SqlControlAdapter<TTarget extends string = string>
   readonly databaseConfigLocation: string;
 
   /**
-   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. A target that keeps its policies in the application space's signature builds the record from that signature. See `ControlFamilyInstance.readDatabaseConfig`.
+   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. See `ControlFamilyInstance.readDatabaseConfig`.
    */
   readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>;
 
   /**
-   * Records the database's policies in its config without signing any space, as a run that changes only the policies does. A target that keeps the policies in the application space's signature sets them there, keeping the rest of that signature, and refuses when the database has no application signature.
+   * Records the database's policies in its config without signing any space, as a run that changes only the policies does.
    */
   recordDatabasePolicies(
     driver: SqlControlDriverInstance<TTarget>,

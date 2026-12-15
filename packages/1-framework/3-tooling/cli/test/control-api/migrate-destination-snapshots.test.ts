@@ -24,7 +24,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const APP_CONTRACT: Contract = createSqlContract();
@@ -121,7 +121,7 @@ function strictFamily(
       );
     },
     readAllSignatures: async () => signatures,
-    readDatabaseConfig: async () => configOfAppSignature(signatures),
+    readDatabaseConfig: async () => databaseConfig(),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -203,11 +203,7 @@ describe('executeMigrate records the snapshots of the migrations it applies as t
             {
               storageHash: MIDDLE,
               profileHash: '',
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             },
           ],
@@ -229,11 +225,7 @@ function signatureAt(storageHash: string): ReadonlyMap<string, ContractSignature
       {
         storageHash,
         profileHash: '',
-        contractJson: null,
-        canonicalVersion: null,
         updatedAt: new Date(0),
-        appTag: null,
-        meta: {},
         invariants: [],
       },
     ],

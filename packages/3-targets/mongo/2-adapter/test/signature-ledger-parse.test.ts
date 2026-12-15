@@ -10,10 +10,10 @@ describe('parseMongoSignatureDoc', () => {
       profileHash: 'sha256:def',
       invariants: ['inv'],
     });
-    expect(record).toMatchObject({
+    expect(record).toEqual({
       storageHash: 'sha256:abc',
       profileHash: 'sha256:def',
-      contractJson: null,
+      updatedAt: expect.any(Date),
       invariants: ['inv'],
     });
   });

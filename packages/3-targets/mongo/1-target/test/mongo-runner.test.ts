@@ -336,11 +336,7 @@ describe('MongoMigrationRunner schema verification', () => {
       readSignature: async () => ({
         storageHash: 'dest',
         profileHash: 'dest',
-        contractJson: null,
-        canonicalVersion: null,
         updatedAt: new Date(),
-        appTag: null,
-        meta: {},
         invariants: [],
       }),
     };
