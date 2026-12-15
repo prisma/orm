@@ -79,18 +79,21 @@ export function report(input: ReportInput): string {
     lines.push(
       '### Grows with the schema',
       '',
-      'A query should cost about the same on a large schema as on a small one. These cases exceed the growth allowed by `maxGrowthWithSchema` in `budgets.json`.',
+      'A query must cost the same number of instantiations on every schema size. Only the cases listed in `growsWithSchema` in `budgets.json` may grow, and only by `maxGrowthWithSchema`.',
       '',
       ...table(
-        ['Case', 'TypeScript', 'Small schema', 'Large schema', 'Limit'],
+        ['Case', 'TypeScript', 'Small schema', 'Large schema', 'Limit', 'Rule'],
         input.scaling.map((s) => [
           s.caseName,
           s.compiler,
           formatted(s.small),
           formatted(s.large),
           formatted(s.limit),
+          s.allowedToGrow ? 'listed in growsWithSchema' : 'must cost the same',
         ]),
       ),
+      '',
+      'Look for a type that walks every model, relation or default of the contract for each query, and make the query read only what belongs to its own model. Never add a case to `growsWithSchema`; only a person edits that list.',
       '',
       `Run \`pnpm type-perf:explain ${input.scaling[0]?.caseName} --models ${input.scaling[0]?.largeModels}\` to see which types depend on the size of the schema.`,
       '',

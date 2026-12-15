@@ -24,8 +24,11 @@ function measurement(
 
 const policy = { margin: 0.15, minimumHeadroom: 1000, maxGrowthWithSchema: 1.5 };
 
-function budgets(anchors: BudgetsFile['anchors']): BudgetsFile {
-  return { ...policy, anchors };
+function budgets(
+  anchors: BudgetsFile['anchors'],
+  growsWithSchema: readonly string[] = [],
+): BudgetsFile {
+  return { ...policy, growsWithSchema: [...growsWithSchema], anchors };
 }
 
 describe('caseCosts', () => {
@@ -208,38 +211,60 @@ describe('overBudget', () => {
 });
 
 describe('scalingFailures', () => {
-  it('reports a case whose cost on the largest schema exceeds its allowed growth over the smallest', () => {
+  it('requires a case to cost the same on every schema size', () => {
     const costs = [
-      { caseName: 'orm/first', models: 10, compiler: '5.9' as const, cost: 9_000 },
-      { caseName: 'orm/first', models: 500, compiler: '5.9' as const, cost: 183_000 },
       { caseName: 'orm/all', models: 10, compiler: '5.9' as const, cost: 9_000 },
-      { caseName: 'orm/all', models: 500, compiler: '5.9' as const, cost: 13_500 },
+      { caseName: 'orm/all', models: 500, compiler: '5.9' as const, cost: 9_001 },
+      { caseName: 'orm/first', models: 10, compiler: '5.9' as const, cost: 9_000 },
+      { caseName: 'orm/first', models: 500, compiler: '5.9' as const, cost: 9_000 },
     ];
     expect(scalingFailures(costs, policy)).toEqual([
       {
-        caseName: 'orm/first',
+        caseName: 'orm/all',
         compiler: '5.9',
         smallModels: 10,
         largeModels: 500,
         small: 9_000,
-        large: 183_000,
-        limit: 13_500,
+        large: 9_001,
+        limit: 9_000,
+        allowedToGrow: false,
       },
     ]);
+  });
+
+  it('lets a case listed in growsWithSchema grow by maxGrowthWithSchema and no more', () => {
+    const costs = [
+      { caseName: 'orm/create', models: 10, compiler: '5.9' as const, cost: 9_000 },
+      { caseName: 'orm/create', models: 500, compiler: '5.9' as const, cost: 13_500 },
+      { caseName: 'orm/create', models: 10, compiler: '7.0' as const, cost: 9_000 },
+      { caseName: 'orm/create', models: 500, compiler: '7.0' as const, cost: 13_501 },
+    ];
+    expect(scalingFailures(costs, { ...policy, growsWithSchema: ['orm/create'] })).toEqual([
+      {
+        caseName: 'orm/create',
+        compiler: '7.0',
+        smallModels: 10,
+        largeModels: 500,
+        small: 9_000,
+        large: 13_501,
+        limit: 13_500,
+        allowedToGrow: true,
+      },
+    ]);
+  });
+
+  it('lets a small listed case grow by the minimum headroom', () => {
+    const costs = [
+      { caseName: 'orm/create', models: 10, compiler: '7.0' as const, cost: 500 },
+      { caseName: 'orm/create', models: 500, compiler: '7.0' as const, cost: 1_500 },
+    ];
+    expect(scalingFailures(costs, { ...policy, growsWithSchema: ['orm/create'] })).toEqual([]);
   });
 
   it('leaves the client program out, because it carries the work done once per contract', () => {
     const costs = [
       { caseName: 'client', models: 10, compiler: '5.9' as const, cost: 27_000 },
       { caseName: 'client', models: 500, compiler: '5.9' as const, cost: 87_000 },
-    ];
-    expect(scalingFailures(costs, policy)).toEqual([]);
-  });
-
-  it('allows a small case to grow by the minimum headroom', () => {
-    const costs = [
-      { caseName: 'orm/first', models: 10, compiler: '7.0' as const, cost: 500 },
-      { caseName: 'orm/first', models: 500, compiler: '7.0' as const, cost: 1_500 },
     ];
     expect(scalingFailures(costs, policy)).toEqual([]);
   });
@@ -262,7 +287,35 @@ describe('lowerAnchors', () => {
   });
 
   it('keeps the policy numbers as they are', () => {
-    const custom = { margin: 0.3, minimumHeadroom: 5, maxGrowthWithSchema: 2, anchors: {} };
+    const custom = {
+      margin: 0.3,
+      minimumHeadroom: 5,
+      maxGrowthWithSchema: 2,
+      growsWithSchema: [],
+      anchors: {},
+    };
     expect(lowerAnchors(custom, [])).toEqual(custom);
+  });
+
+  it('starts growsWithSchema from the cases that grow, when the file has no list yet', () => {
+    const result = lowerAnchors({ ...policy, anchors: {} }, [
+      { caseName: 'orm/create', models: 10, compiler: '5.9', cost: 100 },
+      { caseName: 'orm/create', models: 500, compiler: '5.9', cost: 150 },
+      { caseName: 'orm/read', models: 10, compiler: '5.9', cost: 100 },
+      { caseName: 'orm/read', models: 500, compiler: '5.9', cost: 100 },
+    ]);
+    expect(result.growsWithSchema).toEqual(['orm/create']);
+  });
+
+  it('removes a case from growsWithSchema once it costs the same on every size, and never adds one', () => {
+    const result = lowerAnchors(budgets({}, ['orm/fixed', 'orm/create', 'orm/removed']), [
+      { caseName: 'orm/fixed', models: 10, compiler: '5.9', cost: 100 },
+      { caseName: 'orm/fixed', models: 500, compiler: '5.9', cost: 100 },
+      { caseName: 'orm/create', models: 10, compiler: '7.0', cost: 100 },
+      { caseName: 'orm/create', models: 500, compiler: '7.0', cost: 150 },
+      { caseName: 'orm/new', models: 10, compiler: '5.9', cost: 100 },
+      { caseName: 'orm/new', models: 500, compiler: '5.9', cost: 150 },
+    ]);
+    expect(result.growsWithSchema).toEqual(['orm/create']);
   });
 });

@@ -14,9 +14,10 @@ This package measures how much work TypeScript does to check Prisma 8 queries, a
 - **`counts.json`** holds the exact instantiation and type counts of every program, and the compiler versions they were measured with. CI fails when any count differs. Run `pnpm type-perf:update` and commit the file. Its history then records which change moved each count.
 - **`budgets.json`** holds an anchor for every case, schema size and compiler, and the policy numbers:
   - `margin` and `minimumHeadroom`: a case's budget is its anchor plus 15% or 1,000 instantiations, whichever is larger.
-  - `maxGrowthWithSchema`: a query case may cost at most 1.5 times as much on the 500-model schema as on the 10-model one, or 1,000 instantiations more if that is larger.
+  - A query case must cost exactly the same on the 500-model schema as on the 10-model one.
+  - `growsWithSchema` lists the cases that still grow with the schema: today a create and an insert, because the contract lists generated defaults for all tables in one tuple. These cases may cost up to `maxGrowthWithSchema` (1.5) times as much on the larger schema, or 1,000 instantiations more if that is larger.
 
-  `pnpm type-perf:update` lowers an anchor when a case gets cheaper, adds anchors for new cases and removes those of deleted cases. It never raises an anchor. Only a person raises one, by editing the file. A Claude Code hook (`.claude/scripts/protect-type-perf-budgets.mjs`) stops agents from editing it.
+  `pnpm type-perf:update` lowers an anchor when a case gets cheaper, adds anchors for new cases and removes those of deleted cases. It never raises an anchor. It removes a case from `growsWithSchema` once the case costs the same on both schemas, and never adds one. Only a person raises an anchor or adds a case to the list, by editing the file. A Claude Code hook (`.claude/scripts/protect-type-perf-budgets.mjs`) stops agents from editing it.
 
 ## Commands
 

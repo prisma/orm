@@ -92,6 +92,28 @@
         }
       }
     },
+    "orm/deleteTaskComments": {
+      "10": {
+        "5.9": {
+          "instantiations": 31011,
+          "types": 12043
+        },
+        "7.0": {
+          "instantiations": 28994,
+          "types": 11528
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 90500,
+          "types": 112845
+        },
+        "7.0": {
+          "instantiations": 88483,
+          "types": 112330
+        }
+      }
+    },
     "orm/invoicesWithLines": {
       "10": {
         "5.9": {
@@ -111,6 +133,28 @@
         "7.0": {
           "instantiations": 106125,
           "types": 114937
+        }
+      }
+    },
+    "orm/invoiceTotals": {
+      "10": {
+        "5.9": {
+          "instantiations": 30404,
+          "types": 11986
+        },
+        "7.0": {
+          "instantiations": 28387,
+          "types": 11469
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 89893,
+          "types": 112788
+        },
+        "7.0": {
+          "instantiations": 87876,
+          "types": 112271
         }
       }
     },
@@ -136,6 +180,50 @@
         }
       }
     },
+    "orm/projectsWithOpenTasks": {
+      "10": {
+        "5.9": {
+          "instantiations": 35059,
+          "types": 12530
+        },
+        "7.0": {
+          "instantiations": 33042,
+          "types": 11994
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 94548,
+          "types": 113332
+        },
+        "7.0": {
+          "instantiations": 92531,
+          "types": 112796
+        }
+      }
+    },
+    "orm/projectTaskCount": {
+      "10": {
+        "5.9": {
+          "instantiations": 39056,
+          "types": 12976
+        },
+        "7.0": {
+          "instantiations": 37036,
+          "types": 12447
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 98545,
+          "types": 113778
+        },
+        "7.0": {
+          "instantiations": 96525,
+          "types": 113249
+        }
+      }
+    },
     "orm/renameProject": {
       "10": {
         "5.9": {
@@ -155,6 +243,50 @@
         "7.0": {
           "instantiations": 88638,
           "types": 112424
+        }
+      }
+    },
+    "orm/renameProjectAndLinkTask": {
+      "10": {
+        "5.9": {
+          "instantiations": 37133,
+          "types": 12661
+        },
+        "7.0": {
+          "instantiations": 33145,
+          "types": 12078
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 96622,
+          "types": 113463
+        },
+        "7.0": {
+          "instantiations": 92634,
+          "types": 112880
+        }
+      }
+    },
+    "orm/reprioritizeTasks": {
+      "10": {
+        "5.9": {
+          "instantiations": 35022,
+          "types": 12287
+        },
+        "7.0": {
+          "instantiations": 33005,
+          "types": 11772
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 94511,
+          "types": 113089
+        },
+        "7.0": {
+          "instantiations": 92494,
+          "types": 112574
         }
       }
     },
@@ -199,6 +331,28 @@
         "7.0": {
           "instantiations": 87015,
           "types": 112174
+        }
+      }
+    },
+    "orm/taskPage": {
+      "10": {
+        "5.9": {
+          "instantiations": 35316,
+          "types": 12333
+        },
+        "7.0": {
+          "instantiations": 33303,
+          "types": 11797
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 94805,
+          "types": 113135
+        },
+        "7.0": {
+          "instantiations": 92792,
+          "types": 112599
         }
       }
     },
@@ -331,6 +485,28 @@
         "7.0": {
           "instantiations": 107636,
           "types": 119051
+        }
+      }
+    },
+    "sql/tasksWithOptionalAssignee": {
+      "10": {
+        "5.9": {
+          "instantiations": 49434,
+          "types": 18688
+        },
+        "7.0": {
+          "instantiations": 47430,
+          "types": 18193
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 108923,
+          "types": 119490
+        },
+        "7.0": {
+          "instantiations": 106919,
+          "types": 118995
         }
       }
     }

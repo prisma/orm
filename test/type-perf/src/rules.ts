@@ -32,6 +32,7 @@ export const BudgetsFile = type({
   margin: 'number >= 0',
   minimumHeadroom: 'number.integer >= 0',
   maxGrowthWithSchema: 'number >= 1',
+  'growsWithSchema?': 'string[]',
   anchors: type.Record(
     'string',
     type.Record('string', { '5.9?': 'number.integer >= 0', '7.0?': 'number.integer >= 0' }),
@@ -180,29 +181,52 @@ export interface ScalingFailure {
   readonly small: number;
   readonly large: number;
   readonly limit: number;
+  readonly allowedToGrow: boolean;
 }
 
-export function scalingFailures(costs: readonly Cost[], policy: BudgetPolicy): ScalingFailure[] {
-  const failures: ScalingFailure[] = [];
+interface SchemaSizeSpan {
+  readonly smallest: Cost;
+  readonly largest: Cost;
+}
+
+function schemaSizeSpans(costs: readonly Cost[]): SchemaSizeSpan[] {
   const groups = new Map<string, Cost[]>();
   for (const cost of costs) {
     if (cost.caseName === CLIENT_CASE) continue;
     const key = `${cost.caseName}\0${cost.compiler}`;
     groups.set(key, [...(groups.get(key) ?? []), cost]);
   }
-  for (const group of groups.values()) {
+  return [...groups.values()].flatMap((group) => {
     const sorted = [...group].sort((a, b) => a.models - b.models);
     const smallest = sorted[0];
     const largest = sorted[sorted.length - 1];
-    if (smallest === undefined || largest === undefined || smallest === largest) continue;
-    const limit =
-      smallest.cost +
-      Math.max(
-        Math.round(smallest.cost * (policy.maxGrowthWithSchema - 1)),
-        policy.minimumHeadroom,
-      );
-    if (largest.cost > limit) {
-      failures.push({
+    if (smallest === undefined || largest === undefined || smallest === largest) return [];
+    return [{ smallest, largest }];
+  });
+}
+
+function growingCases(costs: readonly Cost[]): Set<string> {
+  return new Set(
+    schemaSizeSpans(costs)
+      .filter(({ smallest, largest }) => largest.cost !== smallest.cost)
+      .map(({ smallest }) => smallest.caseName),
+  );
+}
+
+export function scalingFailures(costs: readonly Cost[], policy: BudgetPolicy): ScalingFailure[] {
+  const allowed = new Set(policy.growsWithSchema ?? []);
+  return schemaSizeSpans(costs).flatMap(({ smallest, largest }) => {
+    const allowedToGrow = allowed.has(smallest.caseName);
+    const limit = allowedToGrow
+      ? smallest.cost +
+        Math.max(
+          Math.round(smallest.cost * (policy.maxGrowthWithSchema - 1)),
+          policy.minimumHeadroom,
+        )
+      : smallest.cost;
+    if (largest.cost <= limit) return [];
+    return [
+      {
         caseName: smallest.caseName,
         compiler: smallest.compiler,
         smallModels: smallest.models,
@@ -210,14 +234,15 @@ export function scalingFailures(costs: readonly Cost[], policy: BudgetPolicy): S
         small: smallest.cost,
         large: largest.cost,
         limit,
-      });
-    }
-  }
-  return failures;
+        allowedToGrow,
+      },
+    ];
+  });
 }
 
 export function lowerAnchors(budgets: BudgetsFile, costs: readonly Cost[]): BudgetsFile {
   const anchors: BudgetsFile['anchors'] = {};
+  const growing = [...growingCases(costs)].sort();
   const sorted = [...costs].sort(
     (a, b) =>
       a.caseName.localeCompare(b.caseName) ||
@@ -237,6 +262,10 @@ export function lowerAnchors(budgets: BudgetsFile, costs: readonly Cost[]): Budg
     margin: budgets.margin,
     minimumHeadroom: budgets.minimumHeadroom,
     maxGrowthWithSchema: budgets.maxGrowthWithSchema,
+    growsWithSchema: [...growing].filter(
+      (caseName) =>
+        budgets.growsWithSchema === undefined || budgets.growsWithSchema.includes(caseName),
+    ),
     anchors,
   };
 }

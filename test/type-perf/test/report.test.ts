@@ -50,11 +50,32 @@ describe('report', () => {
           small: 12_910,
           large: 87_636,
           limit: 19_365,
+          allowedToGrow: true,
         },
       ],
     });
     expect(text).toContain('| orm/createTask | 5.9 | 12,910 | 87,636 | 19,365 |');
     expect(text).toContain('pnpm type-perf:explain orm/createTask --models 500');
+  });
+
+  it('says that a case not listed in growsWithSchema must cost the same on every schema size', () => {
+    const text = report({
+      ...clean,
+      scaling: [
+        {
+          caseName: 'orm/userById',
+          compiler: '5.9',
+          smallModels: 10,
+          largeModels: 500,
+          small: 1_090,
+          large: 1_200,
+          limit: 1_090,
+          allowedToGrow: false,
+        },
+      ],
+    });
+    expect(text).toContain('| orm/userById | 5.9 | 1,090 | 1,200 | 1,090 | must cost the same |');
+    expect(text).toContain('Never add a case to `growsWithSchema`');
   });
 
   it('lists the counts that differ from counts.json and how to record them', () => {
