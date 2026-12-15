@@ -27,12 +27,12 @@ Then return to the step that sent you here and retry it against this database. I
 
 ## Before you deploy or share the app
 
-A database from `create-db` is deleted at its `deletionDate` unless the user claims it, and an app that uses it stops working at that time. A `CLAIM_URL` entry in the project's `.env` means `DATABASE_URL` came from `create-db`.
+A database from `create-db` is deleted at its `deletionDate` unless the user claims it, and an app that uses it stops working at that time. A `CLAIM_URL` entry in the project's `.env` suggests `DATABASE_URL` came from `create-db`, but it can be left over from an earlier database: if the two were not written together, ask the user before treating that claim URL as the current database's.
 
 Before you deploy the app, or put it online to share:
 
-1. Tell the user the app uses an unclaimed database, and show them the claim URL and the deletion time. Claiming is free and needs a Prisma account, so the user does it, not the agent. Keep the database they built on; do not create a new one for the deploy.
+1. Ask the user whether they have claimed the database. You cannot check this yourself. If they have not, tell them the app uses an unclaimed database, and show them the claim URL and the deletion time. Claiming is free and needs a Prisma account, so the user does it, not the agent. Keep the database they built on; do not create a new one for the deploy.
 2. Set the same connection string as `DATABASE_URL` on the host that runs the app, in its environment or secret settings, not in committed files.
-3. If the database was already deleted, tell the user, then create a new one as described above and set it on the host.
+3. If the database was already deleted, tell the user that its data is gone. Create a new one as described above, apply the app's schema to it as described in [`migrations.md`](migrations.md), and set it on the host.
 
 The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db#deploy-or-share-your-app-with-a-create-db-database) covers deploying with a claimed database.
