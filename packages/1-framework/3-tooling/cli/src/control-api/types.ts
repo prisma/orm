@@ -216,7 +216,7 @@ export interface UnrecordedSnapshot {
 
 /** Receives the migrations a run is about to apply without recording their contract. */
 export interface UnrecordedSnapshotListener {
-  /** Called before a run that stores contracts applies anything, once for each migration it applies whose contract snapshot is present but cannot be read: the database records no contract for that migration. Not called when the run stores no contracts, under `storeContracts: false` or where the family keeps no contract store; under `storeContracts: true` such a migration stops the run instead. */
+  /** Called before a run that stores contracts applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, once for each migration it applies whose contract snapshot is present but malformed (not JSON, the JSON `null`, or content that does not match its hash): the database records no contract for that migration. Not called when the run stores no contracts, under `storeContracts: false` or where the family keeps no contract store; under `storeContracts: true` such a migration stops the run instead. */
   readonly onUnrecordedSnapshot?: (unrecorded: UnrecordedSnapshot) => void;
 }
 
@@ -229,7 +229,7 @@ export type ReadContractResult =
 /** Whether a run stores each migration's destination contract in the database. */
 export interface ContractStoringOption {
   /**
-   * Whether the run stores each migration's destination contract in the database's contract store, as `db.storeContracts` in `prisma.config.ts` says. Unset, contracts are stored where the family keeps a contract store. `false`: none are stored. `true`: every one is stored, and the run refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it changes the database where the family keeps none, and with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` before it applies any migration when a migration's contract snapshot is missing or unreadable. The Prisma contract space's own migrations never store a contract.
+   * Whether the run stores each migration's destination contract in the database's contract store, as `db.storeContracts` in `prisma.config.ts` says. Unset, contracts are stored where the family keeps a contract store. `false`: none are stored. `true`: every one is stored, and the run refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it changes the database where the family keeps none, and with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` before it applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, when a migration's contract snapshot is missing or malformed. The Prisma contract space's own migrations never store a contract.
    */
   readonly storeContracts?: boolean;
 }

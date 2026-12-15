@@ -8,7 +8,7 @@ import {
   type SnapshotContentVerifier,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { join, relative } from 'pathe';
+import { dirname, join, relative } from 'pathe';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
 import type { UnrecordedSnapshot } from '../types';
 import type { OrderedResolution } from './run-migration';
@@ -93,6 +93,21 @@ export async function checkContractsToStore(args: {
   return ok(undefined);
 }
 
+function fixForContractNotStorable(
+  spaceId: string,
+  unreadable: UnrecordedSnapshot | undefined,
+  turnOff: string,
+): string {
+  if (spaceId === APP_SPACE_ID) {
+    return `Restore the snapshot from version control and run the command again. Or ${turnOff}`;
+  }
+  const extension = `The migration belongs to the extension "${spaceId}".`;
+  if (unreadable === undefined) {
+    return `${extension} Run \`{bin} contract emit\`, which writes the snapshot of each migration the installed extension ships a contract for. If the extension ships none for this migration, ${turnOff}`;
+  }
+  return `${extension} Restore the snapshot from version control, or delete its folder, ${relative(process.cwd(), dirname(unreadable.path))}, and run \`{bin} contract emit\`, which writes it again if the installed extension ships a contract for this migration. Then run the command again. Or ${turnOff}`;
+}
+
 function errorContractNotStorable(args: {
   readonly spaceId: string;
   readonly dirName: string;
@@ -111,10 +126,7 @@ function errorContractNotStorable(args: {
     "A migration's contract cannot be stored",
     {
       why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
-      fix:
-        spaceId !== APP_SPACE_ID && unreadable === undefined
-          ? `The migration belongs to the extension "${spaceId}". Run \`{bin} contract emit\`, which writes the snapshot of each migration the installed extension ships a contract for. If the extension ships none for this migration, ${turnOff}`
-          : `Restore the snapshot from version control and run the command again. Or ${turnOff}`,
+      fix: fixForContractNotStorable(spaceId, unreadable, turnOff),
       meta: {
         spaceId,
         dirName,

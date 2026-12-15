@@ -7,7 +7,7 @@
 
 ## At a glance
 
-On PostgreSQL, when `db migrate` applies a migration, it writes a row to the ledger, `prisma.ledger`, Prisma's record of the migrations applied to the database. Just before that row, it stores the migration's destination contract (the contract the database is at once the migration has run) in `prisma.contract`, under the contract's storage hash. A contract already stored under that hash is not stored again. Prisma Studio and the Console read the stored contracts to show what each migration changed.
+On PostgreSQL, when `db migrate` applies a migration, it writes a row to the ledger, `prisma.ledger`, Prisma's record of the migrations applied to the database. Just before that row, it stores the migration's destination contract (the contract the database is at once the migration has run) in `prisma.contract`, under the contract's storage hash. A contract already stored under that hash is not stored again. Prisma Studio and the Console read the table `prisma.contract` directly, with SQL, to show what each migration changed.
 
 A project that does not want them turns storing off in `prisma.config.ts`:
 
@@ -76,7 +76,7 @@ A family that has the capability promises this:
 - When the migration runner hands the family's ledger write a migration's destination contract, the family stores it first, on the runner's driver, and only then writes the ledger row.
 - If storing fails, no ledger row is written. So a reader that finds a ledger row written while contracts were stored also finds its contract. The order, not the transaction around the two writes, is what guarantees this, so it holds on a target whose transaction does not cover everything, such as MySQL, where each DDL statement commits as it runs.
 
-The runner receives each contract in its options, as `migrationEdges[].destinationContractJson`, as before.
+The runner receives each contract in its options, as `migrationEdges[].destinationContractJson`.
 
 ### The SQL family: the adapter descriptor declares the store
 
@@ -114,9 +114,9 @@ What each value does:
 
 - **`true` refuses at the start.** Where the family has no contract store, each of those refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it brings the Prisma contract space up to date, and before anything else reads or changes the database. It refuses in every mode, including dry runs, `db migrate --show` and runs with nothing to apply. So a project learns at its first command, not at the first deploy that happens to apply a migration.
 - **Which contract is stored.** `db init` and `db update` store the contract they apply. `db migrate` takes each migration's contract from its snapshot.
-- **`true` also refuses a contract it cannot store.** A migration whose snapshot is missing or cannot be read has no contract to store, so the run refuses with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE`, naming the migration. It refuses before it applies any of the project's migrations, though it may already have brought the Prisma contract space up to date. `db init` and `db update` refuse the same way for a migration of an extension's contract space, which they apply from the repository, whose snapshot is missing or cannot be read.
-- **Unset applies such a migration without storing its contract.** When the snapshot is present but cannot be read, the run warns that the database records no contract for that migration. When the snapshot is missing, it does not warn: a missing snapshot is a state the apply already accepts, since the runner needs only `migration.json` and `ops.json`, whereas an unreadable one is a damaged file.
-- **`false` hands the runner no contracts**, so none are stored, and nothing warns about an unreadable snapshot: nobody expects a contract in the database, so none is lost.
+- **`true` also refuses a contract it cannot store.** A migration whose snapshot is missing, or present but malformed (not JSON, the JSON `null`, or content that does not match its hash), has no contract to store, so the run refuses with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE`, naming the migration. It refuses before it applies any of the project's migrations, though it may already have brought the Prisma contract space up to date. `db init` and `db update` refuse the same way for a migration of an extension's contract space, which they apply from the repository, whose snapshot is missing or malformed.
+- **Unset applies such a migration without storing its contract.** When the snapshot is malformed, the run warns that the database records no contract for that migration. When the snapshot is missing, it does not warn: a missing snapshot is a state the apply already accepts, since the runner needs only `migration.json` and `ops.json`, whereas a malformed one is a damaged file. A snapshot that exists but that the command cannot read from disk, for example because of a permission error, is neither: the migration cannot be loaded, so the command fails whatever the setting.
+- **`false` hands the runner no contracts**, so none are stored, and nothing warns about a malformed snapshot: nobody expects a contract in the database, so none is lost.
 - **A target without a contract store** stores nothing and warns about nothing, unless the setting is `true`.
 - **The Prisma contract space never stores a contract**, whatever the setting: the contracts of its migrations belong to the release, not to the project.
 - **The table stays.** `prisma.contract` is part of PostgreSQL's Prisma contract space whatever the setting.
@@ -136,7 +136,7 @@ type ReadContractResult =
 
 ## Why
 
-**Some projects do not want stored contracts.** A stored contract is a whole contract, about 2 to 3.5 KB for each model in it, one for each storage hash a migration reaches, and nothing deletes them. A project with many models and many migrations stores megabytes it may never read. Before this decision the table was filled as a side effect of PostgreSQL's ledger write, and nothing turned it off.
+**Some projects do not want stored contracts.** A stored contract is a whole contract, about 2 to 3.5 KB for each model in it, one for each storage hash a migration reaches, and nothing deletes them. A project with many models and many migrations stores megabytes it may never read. Storing them with no way to turn it off gives such a project no way to limit what is kept.
 
 **Not every target can store contracts.** Only PostgreSQL does. ADR 207 keeps the family interface free of features some families cannot provide, so storing is a capability, not a required method.
 
@@ -158,7 +158,7 @@ Five things are new for an ADR 207 capability:
 - **Its presence depends on the target's adapter, not only on the family.** The SQL family has the capability on PostgreSQL and not on SQLite. The adapter descriptor's declaration decides it, because the family must answer `hasContractStore` before the adapter exists.
 - **It is absent where unsupported, not present and throwing.** The SQL family instance's methods for PSL contracts (inferring and building one) exist on every SQL target and throw where the target cannot serve them. `readContract` exists only where a store is declared, so the type guard gives the true answer.
 - **The client's method says "unsupported" in its result.** ADR 207's client methods return `undefined` when the capability is absent. From the family, `undefined` already means "nothing stored under this hash", so the client returns `{ kind: 'unsupported' }` instead.
-- **The operations call the type guard themselves.** ADR 207 has commands go through the client. The operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` call `hasContractStore` directly, so each applies the setting wherever it is called from; `db migrate --show` calls `executeMigrateShowPlan` without the client.
+- **The operations call the type guard themselves.** ADR 207 has commands go through the client. The operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` call `hasContractStore` through their shared helper `contractStoringOf`, not through the client, so each applies the setting wherever it is called from; `db migrate --show` calls `executeMigrateShowPlan` without the client.
 
 ## Consequences
 

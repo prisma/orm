@@ -4,7 +4,7 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { blindCast } from '@internal/utils/casts';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   type ContractStoring,
@@ -184,6 +184,27 @@ describe('the refusal of a contract that cannot be stored', () => {
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
       fix: expect.stringMatching(/^The migration belongs to the extension "pgvector"/),
+      meta: { spaceId: 'pgvector', dirName: '20261029T0000_index' },
+    });
+  });
+
+  it("tells the user to restore an extension's malformed snapshot, or delete its folder and emit it again", async () => {
+    const migrationsDir = await migrationsDirWithSnapshotNotJson();
+    const result = await checkContractsToStore({
+      storing: 'every',
+      resolutions: [
+        { spaceId: 'pgvector', entry: planWith(edge('20261029T0000_index', NOT_JSON)) },
+      ],
+      migrationsDir,
+      verifySnapshotContent: undefined,
+      onUnrecordedSnapshot: undefined,
+    });
+
+    expect(result.ok ? undefined : result.failure).toMatchObject({
+      code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
+      fix: expect.stringContaining(
+        `Restore the snapshot from version control, or delete its folder, ${relative(process.cwd(), contractSnapshotDir(migrationsDir, NOT_JSON))}, and run \`{bin} contract emit\``,
+      ),
       meta: { spaceId: 'pgvector', dirName: '20261029T0000_index' },
     });
   });
