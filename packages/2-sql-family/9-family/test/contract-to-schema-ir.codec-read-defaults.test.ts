@@ -1,4 +1,9 @@
-import { type Contract, profileHash, type StorageHashBase } from '@internal/contract/types';
+import {
+  type Contract,
+  profileHash,
+  type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   AnyCodecDescriptor,
   CodecLookupWithDescriptors,
@@ -10,7 +15,6 @@ import {
   decimalTextEqualityKey,
   emptyCodecLookup,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import { SqlStorage, type StorageColumn, type StorageTable } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';

@@ -28,6 +28,5 @@ export {
   type PslSpan,
   type PslTypeConstructorCall,
   type PslTypesBlock,
-  UNBOUND_PSL_NAMESPACE_NAME,
   UNSPECIFIED_PSL_NAMESPACE_ID,
 } from '../control/psl-ast';

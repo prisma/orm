@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { orm } from '@internal/sql-orm-client';
 import type { SqlTransactionOptions } from '@internal/sql-relational-core/ast';
 import { timeouts } from '@repo/test-utils';

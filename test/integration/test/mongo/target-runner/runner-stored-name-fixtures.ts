@@ -33,7 +33,7 @@ export interface Spec {
 
 export const STATUS_REF = {
   plane: 'domain',
-  namespaceId: '__unbound__',
+  namespaceId: 'unbound',
   entityKind: 'enum',
   entityName: 'Status',
 };
@@ -63,7 +63,7 @@ export function contract(
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           enum: {
             Status: {
               codecId,
@@ -90,7 +90,7 @@ export function contract(
                 relations: Object.fromEntries(
                   Object.entries(spec.embeds ?? {}).map(([relation, embed]) => [
                     relation,
-                    { to: { model: embed.model, namespace: '__unbound__' }, cardinality: '1:N' },
+                    { to: { model: embed.model, namespace: 'unbound' }, cardinality: '1:N' },
                   ]),
                 ),
                 storage: {
@@ -122,8 +122,8 @@ export function contract(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: Object.fromEntries(

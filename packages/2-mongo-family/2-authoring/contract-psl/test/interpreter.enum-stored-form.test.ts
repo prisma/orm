@@ -1,5 +1,5 @@
 import { buildEnumsMapForNamespace } from '@internal/contract/test';
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { type EnumTypeHandle, enumType } from '@internal/contract-authoring';
 import {
   type AnyCodecDescriptor,
@@ -7,7 +7,6 @@ import {
   type CodecLookupWithDescriptors,
   createDataTypeLookup,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import { mapBlock } from '@internal/psl-parser';

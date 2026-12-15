@@ -69,7 +69,7 @@ const mongoTargetPackBase = {
   familyId: 'mongo',
   targetId: 'mongo',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   dataTypes: mongoTestDataTypes,
   types: { codecTypes: { codecDescriptors: mongoTestCodecDescriptors } },
   authoring: {

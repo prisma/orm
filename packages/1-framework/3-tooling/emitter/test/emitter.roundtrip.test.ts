@@ -1,6 +1,5 @@
-import type { CrossReference } from '@internal/contract/types';
+import { type CrossReference, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { EmitStackInput } from '../src/exports';

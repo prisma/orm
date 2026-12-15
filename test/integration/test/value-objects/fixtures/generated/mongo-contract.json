@@ -6,13 +6,13 @@
   "roots": {
     "shop": {
       "model": "Shop",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-namespace",
         "entries": {
           "collection": {
@@ -60,7 +60,7 @@
   "meta": {},
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Shop": {
             "fields": {
@@ -85,7 +85,7 @@
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Location"
                 },
@@ -96,7 +96,7 @@
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "Location"
                 },

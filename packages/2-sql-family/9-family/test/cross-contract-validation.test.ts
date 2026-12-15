@@ -1,5 +1,10 @@
 import { computeStorageHash } from '@internal/contract/hashing';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ContractSpace,
   ControlFamilyDescriptor,
@@ -7,7 +12,6 @@ import type {
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { isStructuredError } from '@internal/utils/structured-error';

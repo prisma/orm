@@ -3,9 +3,9 @@ import {
   type Contract,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import { readContractValue } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageColumnInput } from '@internal/sql-contract/types';
 import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';

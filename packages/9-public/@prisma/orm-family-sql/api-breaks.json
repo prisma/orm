@@ -8934,7 +8934,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. Import it from @prisma/orm-framework/contract/types, which exports the same declaration."
+    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract/types takes its place, holding the late-binding namespace's id on both planes; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {
     "path": "./family/runtime",

@@ -11,7 +11,7 @@ import type {
   CrossReference,
   JsonValue,
 } from '@internal/contract/types';
-import { crossRef } from '@internal/contract/types';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import type {
   AuthoringContributions,
@@ -47,8 +47,7 @@ import type {
   ControlMutationDefaultRegistry,
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
-import { elementCoordinates, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
+import { elementCoordinates } from '@internal/framework-components/ir';
 import type { Binder, ParsedWrittenScalar } from '@internal/psl-parser';
 import {
   type AttributeSpecContext,
@@ -270,17 +269,12 @@ function validateNamespaceBlocksForSqlTarget(input: {
       input.diagnostics.push({
         code: 'PSL_RESERVED_NAMESPACE_NAME',
         message:
-          'Namespace "unbound" is reserved for the late-binding sentinel mapping; a `namespace unbound { … }` containing models cannot appear alongside other named namespace blocks. ' +
-          'Use `namespace unbound { … }` alone (no sibling named namespaces) for late-binding multi-tenant contracts.',
+          `Namespace "${UNBOUND_NAMESPACE_ID}" is the late-binding namespace; a \`namespace ${UNBOUND_NAMESPACE_ID} { … }\` containing models cannot appear alongside other named namespace blocks. ` +
+          `Use \`namespace ${UNBOUND_NAMESPACE_ID} { … }\` alone (no sibling named namespaces) for late-binding multi-tenant contracts.`,
         ...diagnosticSource(input.sources, node.syntax).at(span),
       });
     }
   }
-}
-
-/** How PSL writes a namespace: the unbound namespace is `unbound`. */
-function pslNamespaceName(namespaceId: string): string {
-  return namespaceId === UNBOUND_NAMESPACE_ID ? UNBOUND_PSL_NAMESPACE_NAME : namespaceId;
 }
 
 /**
@@ -1249,7 +1243,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         ? normalizeReferentialAction(parsedRelation.onUpdate)
         : undefined;
 
-      // Target namespace: use the colon-prefix namespace qualifier, or `__unbound__` when the
+      // Target namespace: use the colon-prefix namespace qualifier, or `unbound` when the
       // no-namespace form is used (e.g. `supabase:User` → AC3).
       const crossTargetNamespaceId = fieldTypeNamespaceId ?? UNBOUND_NAMESPACE_ID;
 
@@ -2714,8 +2708,6 @@ export function interpretPslDocumentToSqlContract(
       diagnostics.pushUnlocated({
         code: 'PSL_ENTITY_DECLARED_IN_MANY_NAMESPACES',
         message: `${descriptor.discriminator} "${name}" is declared in namespaces ${sorted
-          .map(pslNamespaceName)
-          .sort()
           .map((namespaceName) => `"${namespaceName}"`)
           .join(' and ')}; declare it in one namespace only.`,
         ...diagnosticSource(input.sources, block.node.syntax).at(),
@@ -2727,7 +2719,7 @@ export function interpretPslDocumentToSqlContract(
         for (const namespaceId of namespacesByName.get(coordinate.entityName) ?? []) {
           diagnostics.pushUnlocated({
             code: 'PSL_ENTITY_DECLARED_BY_PACK',
-            message: `${descriptor.discriminator} "${coordinate.entityName}" is declared in namespace "${pslNamespaceName(namespaceId)}", and extension pack "${spaceId}" declares it in namespace "${pslNamespaceName(coordinate.namespaceId)}". Remove this declaration; the pack installs the ${descriptor.discriminator}.`,
+            message: `${descriptor.discriminator} "${coordinate.entityName}" is declared in namespace "${namespaceId}", and extension pack "${spaceId}" declares it in namespace "${coordinate.namespaceId}". Remove this declaration; the pack installs the ${descriptor.discriminator}.`,
             ...diagnosticSource(
               input.sources,
               blockDeclaring(coordinate.entityName, namespaceId).node.syntax,

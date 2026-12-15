@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'cdf0b1fa5ac0505bba958c19f3c8e98a8e0fbecdfb6dad7e56b74e016c875953'>;
+  StorageHashBase<'b2e92b884726422541af1762cccb72baf4e34f9b2f0a368027d88036f3d0322d'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -40,8 +40,8 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
   FieldTypeOverrides,
   'input'
 >;
-export type NavItemOutput = ValueObjectOutputTypes['__unbound__']['NavItem'];
-export type NavItemInput = ValueObjectInputTypes['__unbound__']['NavItem'];
+export type NavItemOutput = ValueObjectOutputTypes['unbound']['NavItem'];
+export type NavItemInput = ValueObjectInputTypes['unbound']['NavItem'];
 type FieldTypeOverrides = {};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
@@ -62,15 +62,15 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Menu = {
-    id: FieldOutputTypes['__unbound__']['Menu']['id'];
-    items: FieldOutputTypes['__unbound__']['Menu']['items'];
-    name: FieldOutputTypes['__unbound__']['Menu']['name'];
+    id: FieldOutputTypes['unbound']['Menu']['id'];
+    items: FieldOutputTypes['unbound']['Menu']['items'];
+    name: FieldOutputTypes['unbound']['Menu']['name'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Menu: Models.unbound_Menu;
   };
 };
@@ -80,8 +80,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -126,7 +126,7 @@ type ContractBase = Omit<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'NavItem';
                   };
@@ -149,11 +149,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly menus: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Menu' };
+    readonly menus: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Menu' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Menu: {
             readonly fields: {
@@ -166,7 +166,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'NavItem';
                 };

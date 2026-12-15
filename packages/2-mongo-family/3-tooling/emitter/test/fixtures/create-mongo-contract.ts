@@ -3,9 +3,8 @@ import {
   type ContractModelBase,
   type ContractValueObject,
   coreHash,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { applicationDomainOf } from '@repo/test-utils';
 
 export function namespacedMongoStorageFromCollections(
@@ -57,7 +56,7 @@ export function createMongoContract(
       domain ??
       applicationDomainOf({
         models: models ?? {},
-        namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+        namespaceId: UNBOUND_NAMESPACE_ID,
       }),
     storage: valueObjects === undefined ? baseStorage : withValueObjects(baseStorage, valueObjects),
     extensions: {},

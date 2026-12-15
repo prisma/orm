@@ -1,4 +1,4 @@
-import type { ContractWithDomain } from '@internal/contract/types';
+import { type ContractWithDomain, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   EnumValueCoordinate,
   MigrationAccessChange,
@@ -10,7 +10,6 @@ import type {
   ModelCoordinate,
   ValueObjectFieldCoordinate,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import { fieldOfColumn } from './field-of-column';
 import { handWrittenMigrationSteps } from './hand-written-migration';

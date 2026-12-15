@@ -106,7 +106,7 @@ describe('the MySQL planner', () => {
       dataLoss: [
         {
           operationIndex: 0,
-          subject: { kind: 'field', namespaceId: '__unbound__', model: 'User', field: 'nickname' },
+          subject: { kind: 'field', namespaceId: 'unbound', model: 'User', field: 'nickname' },
           loss: 'drop',
           label: 'Drop column nickname on User',
         },

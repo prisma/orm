@@ -9,7 +9,7 @@ import {
 import { contextOf } from './fixtures/test-context';
 import { testContract } from './fixtures/test-contract';
 
-function valueObjectRef(entityName: string, namespaceId = '__unbound__') {
+function valueObjectRef(entityName: string, namespaceId = 'unbound') {
   return {
     kind: 'valueObject',
     plane: 'storage',
@@ -21,7 +21,7 @@ function valueObjectRef(entityName: string, namespaceId = '__unbound__') {
 
 function storageWith(
   valueObjects: Readonly<Record<string, ContractValueObject>>,
-  namespaceId = '__unbound__',
+  namespaceId = 'unbound',
 ) {
   return {
     namespaces: { [namespaceId]: { id: namespaceId, entries: { valueObject: valueObjects } } },
@@ -38,7 +38,7 @@ describe('contractModelToMongoResultShape', () => {
     ).toEqual({ kind: 'leaf', codecId: 'mongo/string@1', nullable: false });
   });
   it('maps full Order model scalars to leaf shapes', () => {
-    const model = testContract.domain.namespaces.__unbound__!.models['Order'];
+    const model = testContract.domain.namespaces.unbound!.models['Order'];
     const shape = contractModelToMongoResultShape(model);
     expect(shape.kind).toBe('document');
     if (shape.kind !== 'document') return;
@@ -56,7 +56,7 @@ describe('contractModelToMongoResultShape', () => {
 
   it('maps a value-object field to a document of its own fields, nested value objects too', () => {
     const shape = contractModelToMongoResultShape(
-      testContract.domain.namespaces.__unbound__!.models['Customer'],
+      testContract.domain.namespaces.unbound!.models['Customer'],
       { storage: testContract.storage },
     );
     if (shape.kind !== 'document') throw new Error('expected document');
@@ -156,14 +156,14 @@ describe('contractModelToMongoResultShape', () => {
   });
 
   it('maps a value-object field to unknown when no storage is given', () => {
-    const model = testContract.domain.namespaces.__unbound__!.models['Customer'];
+    const model = testContract.domain.namespaces.unbound!.models['Customer'];
     const shape = contractModelToMongoResultShape(model);
     if (shape.kind !== 'document') throw new Error('expected document');
     expect(shape.fields['address']?.kind).toBe('unknown');
   });
 
   it('describes an included relation with the shape it is given', () => {
-    const model = testContract.domain.namespaces.__unbound__!.models['Order'];
+    const model = testContract.domain.namespaces.unbound!.models['Order'];
     const included = { kind: 'leaf', codecId: 'mongo/string@1', nullable: true } as const;
     const shape = contractModelToMongoResultShape(model, { includes: { customer: included } });
     if (shape.kind !== 'document') throw new Error('expected document');
@@ -201,7 +201,7 @@ describe('contractModelToMongoResultShape', () => {
   });
 
   it('restricts fields with selection', () => {
-    const model = testContract.domain.namespaces.__unbound__!.models['Order'];
+    const model = testContract.domain.namespaces.unbound!.models['Order'];
     const shape = contractModelToMongoResultShape(model, { selection: ['status', 'amount'] });
     if (shape.kind !== 'document') throw new Error('expected document');
     expect(Object.keys(shape.fields).sort()).toEqual(['amount', 'status']);

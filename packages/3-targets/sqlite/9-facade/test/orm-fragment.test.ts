@@ -39,7 +39,7 @@ describe('the static entry', () => {
 describe('db.orm and tx.orm', () => {
   it('enumerate as the namespace does', async () => {
     const db = sqlite({ contract: contractFromJson<Contract>(contractJson), path: ':memory:' });
-    const namespace = orm({ runtime: db.runtime(), context: db.context }).__unbound__;
+    const namespace = orm({ runtime: db.runtime(), context: db.context }).unbound;
     const txKeys = await db.transaction(async (tx) => Object.keys(tx.orm));
     await db.close();
 

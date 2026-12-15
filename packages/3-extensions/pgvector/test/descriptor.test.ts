@@ -32,7 +32,7 @@ function migration(dirName: string) {
 
 describe('pgvector extension descriptor', () => {
   it('declares the vector extension and the parameterised vector type', () => {
-    const unboundNamespace = space.contractJson.storage.namespaces['__unbound__'] as {
+    const unboundNamespace = space.contractJson.storage.namespaces['unbound'] as {
       readonly entries: Record<string, Record<string, unknown>>;
     };
     expect(unboundNamespace.entries).toEqual({

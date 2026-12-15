@@ -31,7 +31,7 @@ describe('namespace envelope with entries.valueSet', () => {
 
   it('accepts a namespace carrying a valueSet slot alongside collection', () => {
     const result = envelope({
-      id: '__unbound__',
+      id: 'unbound',
       entries: {
         collection: { accounts: { kind: 'mongo-collection' } },
         valueSet: { Role: { kind: 'valueSet', values: ['admin', 'author', 'reader'] } },
@@ -42,7 +42,7 @@ describe('namespace envelope with entries.valueSet', () => {
 
   it('accepts a namespace with only a valueSet slot', () => {
     const result = envelope({
-      id: '__unbound__',
+      id: 'unbound',
       entries: { valueSet: { Role: { kind: 'valueSet', values: ['admin'] } } },
     });
     expect(result).not.toBeInstanceOf(type.errors);
@@ -50,7 +50,7 @@ describe('namespace envelope with entries.valueSet', () => {
 
   it('rejects a malformed valueSet entry (missing values)', () => {
     const result = envelope({
-      id: '__unbound__',
+      id: 'unbound',
       entries: { valueSet: { Role: { kind: 'valueSet' } } },
     });
     expect(result).toBeInstanceOf(type.errors);
@@ -58,7 +58,7 @@ describe('namespace envelope with entries.valueSet', () => {
 
   it('rejects a valueSet entry with the wrong kind', () => {
     const result = envelope({
-      id: '__unbound__',
+      id: 'unbound',
       entries: { valueSet: { Role: { kind: 'collection', values: ['a'] } } },
     });
     expect(result).toBeInstanceOf(type.errors);

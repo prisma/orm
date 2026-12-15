@@ -731,7 +731,7 @@ model Post {
         target: 'mongo',
         domain: {
           namespaces: {
-            __unbound__: {
+            unbound: {
               models: {
                 User: expect.objectContaining({
                   fields: expect.objectContaining({
@@ -756,7 +756,7 @@ model Post {
                 Post: expect.objectContaining({
                   relations: expect.objectContaining({
                     author: expect.objectContaining({
-                      to: { namespace: '__unbound__', model: 'User' },
+                      to: { namespace: 'unbound', model: 'User' },
                       cardinality: 'N:1',
                     }),
                   }),
@@ -808,7 +808,7 @@ model Post {
         target: 'mongo',
         storage: {
           namespaces: {
-            __unbound__: {
+            unbound: {
               entries: {
                 collection: {
                   users: {
@@ -824,7 +824,7 @@ model Post {
         },
         domain: {
           namespaces: {
-            __unbound__: {
+            unbound: {
               models: {
                 Task: expect.objectContaining({
                   storage: expect.objectContaining({
@@ -835,11 +835,11 @@ model Post {
                   }),
                   discriminator: { field: 'type' },
                   variants: {
-                    bug: { namespace: '__unbound__', model: 'Bug' },
+                    bug: { namespace: 'unbound', model: 'Bug' },
                   },
                 }),
                 Bug: expect.objectContaining({
-                  base: { namespace: '__unbound__', model: 'Task' },
+                  base: { namespace: 'unbound', model: 'Task' },
                 }),
                 Comment: expect.objectContaining({
                   owner: 'Task',

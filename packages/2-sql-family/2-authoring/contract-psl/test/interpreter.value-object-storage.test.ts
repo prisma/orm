@@ -111,7 +111,7 @@ describe('interpretPslDocumentToSqlContract value-object storage', () => {
             type: { kind: 'scalar', codecId: 'sqlite/integer@1' },
             many: false,
           },
-          ...addressFields('__unbound__'),
+          ...addressFields('unbound'),
         },
         columns: {
           id: {

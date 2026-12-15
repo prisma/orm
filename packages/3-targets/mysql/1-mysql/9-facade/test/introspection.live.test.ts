@@ -299,7 +299,7 @@ describe('introspecting a MySQL database made by hand', {
 
   it('verifies a unique constraint and a unique index the contract declares without drift', async () => {
     const contract = contractWithBothKindsOfUniqueness();
-    const account = contract.storage.namespaces['__unbound__']?.entries.table?.['Account'];
+    const account = contract.storage.namespaces['unbound']?.entries.table?.['Account'];
     const uniqueIndexName = account?.indexes[0]?.name ?? '';
     const accountDdl = `CREATE TABLE \`Account\` (
       \`id\` int NOT NULL,

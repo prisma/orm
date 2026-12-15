@@ -28,13 +28,13 @@ describe('SQL contract hashes', () => {
           {
             name: 'mysql',
             contract: savedContract('mysql'),
-            storageHash: 'ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415',
+            storageHash: 'b934e681037260855f5095254766a06b068b5c5a608d68ba82393e5fc4143e08',
             profileHash: '3a8231013646194c3910ee1157d6e6926718ba174954abea45b57a333c236279',
           },
           {
             name: 'sqlite',
             contract: savedContract('sqlite'),
-            storageHash: 'b5c947ff219d931f9e91bbbfd44041504a45599f730f7038d14767273d06ff39',
+            storageHash: 'bdfbf47f61d21698783c2c8551e13ca0849e0b5d7706f4c2bb5f8424d4d2c26f',
             profileHash: '8b5fafacb970ddee2dc15db783e417a1db2d6ce48eb5a5de8138cce640879dbe',
           },
           {
@@ -62,7 +62,7 @@ describe('SQL contract hashes', () => {
           {
             name: 'mysql, loaded as mariadb',
             contract: { ...savedContract('mysql'), target: 'mariadb' },
-            storageHash: 'ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415',
+            storageHash: 'b934e681037260855f5095254766a06b068b5c5a608d68ba82393e5fc4143e08',
             profileHash: '3a8231013646194c3910ee1157d6e6926718ba174954abea45b57a333c236279',
           },
         ],

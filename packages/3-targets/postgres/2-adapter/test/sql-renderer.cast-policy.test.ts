@@ -106,8 +106,8 @@ const baseContract = new SqlContractSerializer().deserializeContract({
   storage: {
     storageHash: 'sha256:cast-policy',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             user: {
@@ -265,7 +265,7 @@ describe('renderLoweredSql cast policy', () => {
   });
 
   it('uses descriptor native type rather than the storage column spelling', () => {
-    const ref = codecRefForStorageColumn(baseContract.storage, '__unbound__', 'user', 'score');
+    const ref = codecRefForStorageColumn(baseContract.storage, 'unbound', 'user', 'score');
     expect(ref).toEqual({ codecId: 'pg/int4@1' });
     if (ref === undefined) return;
     const ast = SelectAst.from(TableSource.named('user'))

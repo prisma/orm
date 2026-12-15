@@ -6,12 +6,12 @@
   "roots": {
     "readings": {
       "model": "Reading",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "BigLevel": {
             "codecId": "sqlite/bigint@1",
@@ -78,7 +78,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "BigLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -98,7 +98,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "RealLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -111,7 +111,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "TextLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               },
@@ -124,7 +124,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "WhenLevel",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -148,7 +148,7 @@
                   "column": "when"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "readings"
             }
           }
@@ -158,7 +158,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "readings": {
@@ -170,7 +170,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "BigLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -186,7 +186,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "RealLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -197,7 +197,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "TextLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -208,7 +208,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "WhenLevel",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -254,10 +254,10 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "cd9a1aac05962691c094debe6f156e8607b6bab6ec579633728c55bb65e62a92"
+    "storageHash": "c97b34427e9b593a4d0adb047848ca4b763db5367e4ebbacdf5f3c19c7616b86"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

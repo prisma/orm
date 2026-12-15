@@ -40,8 +40,8 @@ const contract = new SqlContractSerializer().deserializeContract({
   storage: {
     storageHash: 'sha256:list-membership',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             item: {

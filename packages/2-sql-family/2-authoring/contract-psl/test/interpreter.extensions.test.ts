@@ -431,60 +431,16 @@ namespace auth {
       expect(result.ok).toBe(true);
       if (!result.ok) return;
 
-      expect(capturedEntries['__unbound__']).toMatchObject({
+      expect(capturedEntries['unbound']).toMatchObject({
         'top-thing': {
           my_entry: expect.objectContaining({ kind: 'top-thing', name: 'my_entry' }),
         },
       });
-      expect(result.value.storage.namespaces['__unbound__']).toBeDefined();
-    });
-
-    it('the raw sentinel spelling `namespace __unbound__ { … }` lowers blocks into the unbound bucket like the `unbound` spelling', () => {
-      const capturedEntries: Record<string, Record<string, Record<string, unknown>>> = {};
-      const createNamespace = (input: SqlNamespaceInput): SqlNamespaceBase => {
-        capturedEntries[input.id] = {
-          ...(capturedEntries[input.id] ?? {}),
-          ...input.entries,
-        };
-        return createTestSqlNamespace(input);
-      };
-
-      const result = interpretSqlContract(
-        `
-namespace __unbound__ {
-  top_thing my_entry {
-  }
-}
-
-namespace auth {
-  model Foo {
-    id Int @id
-  }
-}
-`,
-        {
-          ...fixtureInterpreterTypes,
-          target: postgresTarget,
-          scalarColumnDescriptors: postgresScalarTypeDescriptors,
-          composedExtensionContracts: new Map(),
-          authoringContributions: topThingAuthoringContributions,
-          createNamespace,
-          requiredCapabilities: ['db.scalarList'],
-        },
-      );
-
-      expect(result.ok).toBe(true);
-      if (!result.ok) return;
-
-      expect(capturedEntries['__unbound__']).toMatchObject({
-        'top-thing': {
-          my_entry: expect.objectContaining({ kind: 'top-thing', name: 'my_entry' }),
-        },
-      });
+      expect(result.value.storage.namespaces['unbound']).toBeDefined();
     });
   });
 
-  describe('extension entity merge collisions across reopened namespace spellings', () => {
+  describe('extension entity merge collisions across reopened unbound blocks', () => {
     const thingPslBlockDescriptors = {
       thing: {
         kind: 'pslBlock' as const,
@@ -505,14 +461,14 @@ namespace auth {
       pslBlockDescriptors: thingPslBlockDescriptors,
     };
 
-    it('rejects two unbound spellings declaring the same named block as a duplicate declaration', () => {
+    it('rejects two `namespace unbound` blocks declaring the same named block as a duplicate declaration', () => {
       const result = interpretSqlContract(
         `namespace unbound {
   thing shared {
   }
 }
 
-namespace __unbound__ {
+namespace unbound {
   thing shared {
   }
 }
@@ -535,7 +491,7 @@ namespace __unbound__ {
       );
     });
 
-    it('allows disjoint entity names across the two unbound spellings and unions them into the unbound bucket', () => {
+    it('allows disjoint entity names across two `namespace unbound` blocks and unions them into the unbound bucket', () => {
       const capturedEntries: Record<string, Record<string, Record<string, unknown>>> = {};
       const createNamespace = (input: SqlNamespaceInput): SqlNamespaceBase => {
         capturedEntries[input.id] = {
@@ -551,7 +507,7 @@ namespace __unbound__ {
   }
 }
 
-namespace __unbound__ {
+namespace unbound {
   thing entry_b {
   }
 }
@@ -565,7 +521,7 @@ namespace __unbound__ {
 
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect(capturedEntries['__unbound__']).toMatchObject({
+      expect(capturedEntries['unbound']).toMatchObject({
         thing: {
           entry_a: expect.objectContaining({ name: 'entry_a' }),
           entry_b: expect.objectContaining({ name: 'entry_b' }),

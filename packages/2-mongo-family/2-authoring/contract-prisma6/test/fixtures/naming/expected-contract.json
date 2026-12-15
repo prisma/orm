@@ -4,17 +4,17 @@
   "targetFamily": "mongo",
   "roots": {
     "posts": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "Post"
     },
     "BlogTag": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "BlogTag"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -85,10 +85,10 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "92c17a74a2e1b7bb2836cbb5cf82e0146aeb4dae645b7a855020db50dd45ae48",
+    "storageHash": "120f274b76cdf9dea61284ae6c28721c32bede7cdc07fe320989699174325f69",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {

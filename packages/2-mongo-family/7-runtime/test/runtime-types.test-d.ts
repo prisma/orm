@@ -44,8 +44,8 @@ type TestModels = {
 type TestStorage = {
   readonly storageHash: StorageHashBase<'test-hash'>;
   readonly namespaces: {
-    readonly __unbound__: {
-      readonly id: '__unbound__';
+    readonly unbound: {
+      readonly id: 'unbound';
       readonly kind: 'mongo-namespace';
       readonly entries: {
         readonly collection: { readonly orders: { readonly kind: 'mongo-collection' } };
@@ -58,7 +58,7 @@ type TestContract = Omit<MongoContract<TestStorage>, 'domain'> & {
   readonly roots: { readonly orders: CrossReference & { readonly model: 'Order' } };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: TestModels };
+      readonly unbound: { readonly models: TestModels };
     };
   };
 };
@@ -70,7 +70,7 @@ type TestCodecTypes = {
 };
 
 type TestFieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Order: {
       readonly _id: string;
       readonly status: string;

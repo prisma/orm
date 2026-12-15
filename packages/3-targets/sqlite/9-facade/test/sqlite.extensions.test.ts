@@ -11,7 +11,7 @@ function unboundSqlStorage(): SqlStorage {
   return new SqlStorage({
     storageHash: coreHash('sqlite-extensions-test'),
     namespaces: {
-      __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   });
 }

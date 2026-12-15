@@ -70,7 +70,7 @@ describe('MongoMigrationRunner, --backfill advice in a collection several root m
         advice: true,
         rowsWithoutValue: [
           {
-            field: { kind: 'field', namespaceId: '__unbound__', model: 'Bug', field: 'severity' },
+            field: { kind: 'field', namespaceId: 'unbound', model: 'Bug', field: 'severity' },
             reason: 'newField',
             rows: 1,
             operationIndex: 0,
@@ -205,7 +205,7 @@ describe("MongoMigrationRunner, --backfill advice for a model's first discrimina
         ].join(' '),
         rowsWithoutValue: [
           {
-            field: { kind: 'field', namespaceId: '__unbound__', model: 'Task', field: 'type' },
+            field: { kind: 'field', namespaceId: 'unbound', model: 'Task', field: 'type' },
             reason: 'newField',
             rows: 1,
             operationIndex: 0,

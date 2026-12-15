@@ -303,7 +303,7 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     'packages/3-targets/postgres/1-target/test/fixtures/snapshot-read-shapes/codec-instance.json',
     {
       reason: 'has no model stored in it',
-      meta: { namespaceId: '__unbound__', table: 'embeddings' },
+      meta: { namespaceId: 'unbound', table: 'embeddings' },
     },
   ],
   [

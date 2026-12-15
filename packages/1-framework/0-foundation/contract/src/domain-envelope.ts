@@ -1,8 +1,6 @@
 import type { ContractEnum, ContractModelBase } from './domain-types';
 import type { StorageBase } from './types';
 
-export { UNBOUND_DOMAIN_NAMESPACE_ID } from './default-namespace';
-
 /**
  * One namespace's application-domain entities — models and optional enums
  * keyed by entity name within that namespace coordinate. Value objects are

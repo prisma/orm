@@ -6,40 +6,40 @@
   "roots": {
     "assets": {
       "model": "Asset",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "authors": {
       "model": "Author",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "books": {
       "model": "Book",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "posts": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "purses": {
       "model": "Purse",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "readings": {
       "model": "Reading",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "series": {
       "model": "Series",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "tallies": {
       "model": "Tally",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "enum": {
           "Role": {
             "codecId": "mongo/string@1",
@@ -91,7 +91,7 @@
             "variants": {
               "photo": {
                 "model": "Photo",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               }
             }
           },
@@ -103,7 +103,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Address",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -144,7 +144,7 @@
                 "valueSet": {
                   "entityKind": "enum",
                   "entityName": "Role",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "domain"
                 }
               }
@@ -162,7 +162,7 @@
                 },
                 "to": {
                   "model": "Book",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -228,7 +228,7 @@
                 },
                 "to": {
                   "model": "Author",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -250,7 +250,7 @@
           "Photo": {
             "base": {
               "model": "Asset",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "exif": {
@@ -276,7 +276,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Stamp",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               }
@@ -416,7 +416,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Limit",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -591,7 +591,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Point",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -702,7 +702,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "assets": {
@@ -1258,11 +1258,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "ea7794b8c9992bcfbec4054b69721e91273f541ab07b329276ef90aa544cb673"
+    "storageHash": "c4b4cdb853ef2c1565648ebe5e2daeb36bf8a7b51f5b51e21ca7737e15129eee"
   },
   "requiredCapabilities": [],
   "extensions": {},

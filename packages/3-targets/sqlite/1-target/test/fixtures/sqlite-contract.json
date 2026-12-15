@@ -6,32 +6,32 @@
   "roots": {
     "comments": {
       "model": "Comment",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "items": {
       "model": "Item",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "posts": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "profiles": {
       "model": "Profile",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "typed_rows": {
       "model": "TypedRow",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "users": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Comment": {
             "fields": {
@@ -73,7 +73,7 @@
                   "column": "post_id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "comments"
             }
           },
@@ -117,7 +117,7 @@
                   "column": "name"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "items"
             }
           },
@@ -166,7 +166,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "comments": {
@@ -177,7 +177,7 @@
                 },
                 "to": {
                   "model": "Comment",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -196,7 +196,7 @@
                   "column": "views"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "posts"
             }
           },
@@ -240,7 +240,7 @@
                   "column": "user_id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "profiles"
             }
           },
@@ -306,7 +306,7 @@
                   "column": "metadata"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "typed_rows"
             }
           },
@@ -354,7 +354,7 @@
                 },
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "profile": {
@@ -366,7 +366,7 @@
                 },
                 "to": {
                   "model": "Profile",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -385,7 +385,7 @@
                   "column": "name"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "users"
             }
           }
@@ -395,7 +395,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "comments": {
@@ -574,7 +574,7 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
     "storageHash": "de648b48ee2b3effab60699b3accb6b5613b421c6d9b77b9e8081ef1b0d50974"

@@ -16,9 +16,9 @@ type EnumCodecTypes = {
 };
 
 // Field-type maps are nested by namespace coordinate; this fixture's models
-// live under the `__unbound__` storage namespace.
+// live under the `unbound` storage namespace.
 type EnumFieldOutputTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       role: 'user' | 'admin';
       status: 'active' | 'inactive' | null;
@@ -27,7 +27,7 @@ type EnumFieldOutputTypes = {
 };
 
 type EnumFieldInputTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       role: 'user' | 'admin';
       status: 'active' | 'inactive' | null;
@@ -36,7 +36,7 @@ type EnumFieldInputTypes = {
 };
 
 type EnumStorageColumnTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       role: 'user' | 'admin';
       status: 'active' | 'inactive' | null;
@@ -45,7 +45,7 @@ type EnumStorageColumnTypes = {
 };
 
 type EnumStorageColumnInputTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       role: 'user' | 'admin';
       status: 'active' | 'inactive' | null;
@@ -65,8 +65,8 @@ type EnumTypeMaps = TypeMaps<
 type EnumStorage = {
   storageHash: StorageHashBase<string>;
   namespaces: {
-    readonly __unbound__: {
-      id: '__unbound__';
+    readonly unbound: {
+      id: 'unbound';
       kind: 'test-sql-namespace';
       entries: {
         readonly table: {
@@ -124,7 +124,7 @@ type EnumModels = {
 type EnumContractBase = Omit<Contract<EnumStorage>, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: EnumModels };
+      readonly unbound: { readonly models: EnumModels };
     };
   };
 };
@@ -137,7 +137,7 @@ type EnumContract = ContractWithTypeMaps<EnumContractBase, EnumTypeMaps> & {
 type EnumDb = Db<EnumContract>;
 
 test('sql-builder: column output types for enum fields come from StorageColumnTypes', () => {
-  type QC = import('../src/types/table-proxy').ContractToQC<EnumContract, '__unbound__', 'User'>;
+  type QC = import('../src/types/table-proxy').ContractToQC<EnumContract, 'unbound', 'User'>;
   type RoleOutput = QC['resolvedColumnOutputTypes']['role'];
   type StatusOutput = QC['resolvedColumnOutputTypes']['status'];
 
@@ -152,7 +152,7 @@ test('sql-builder: column output types for enum fields come from StorageColumnTy
 test('sql-builder insert: non-nullable enum field rejects out-of-union literal', () => {
   const db = null as unknown as EnumDb;
 
-  db.__unbound__.User.insert([
+  db.unbound.User.insert([
     {
       // @ts-expect-error 'nope' is not in the 'user' | 'admin' union
       role: 'nope',
@@ -163,10 +163,10 @@ test('sql-builder insert: non-nullable enum field rejects out-of-union literal',
 test('sql-builder insert: in-union literal is accepted', () => {
   const db = null as unknown as EnumDb;
 
-  db.__unbound__.User.insert([{ role: 'user' }]);
-  db.__unbound__.User.insert([{ role: 'admin' }]);
-  db.__unbound__.User.insert([{ role: 'user', status: 'active' }]);
-  db.__unbound__.User.insert([{ role: 'user', status: null }]);
+  db.unbound.User.insert([{ role: 'user' }]);
+  db.unbound.User.insert([{ role: 'admin' }]);
+  db.unbound.User.insert([{ role: 'user', status: 'active' }]);
+  db.unbound.User.insert([{ role: 'user', status: null }]);
 });
 
 // ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ test('sql-builder insert: in-union literal is accepted', () => {
 
 test('sql-builder where: eq and ne reject an out-of-union literal on either side', () => {
   const db = null as unknown as EnumDb;
-  const users = db.__unbound__.User.select('role');
+  const users = db.unbound.User.select('role');
 
   // @ts-expect-error 'nope' is not in the 'user' | 'admin' union
   users.where((f, fns) => fns.eq(f.role, 'nope'));
@@ -189,7 +189,7 @@ test('sql-builder where: eq and ne reject an out-of-union literal on either side
 
 test('sql-builder where: in and notIn reject an out-of-union literal', () => {
   const db = null as unknown as EnumDb;
-  const users = db.__unbound__.User.select('role');
+  const users = db.unbound.User.select('role');
 
   // @ts-expect-error 'nope' is not in the 'user' | 'admin' union
   users.where((f, fns) => fns.in(f.role, ['user', 'nope']));
@@ -199,7 +199,7 @@ test('sql-builder where: in and notIn reject an out-of-union literal', () => {
 
 test('sql-builder where: in-union literals, null and column operands are accepted', () => {
   const db = null as unknown as EnumDb;
-  const users = db.__unbound__.User.select('role');
+  const users = db.unbound.User.select('role');
 
   users.where((f, fns) => fns.eq(f.role, 'admin'));
   users.where((f, fns) => fns.eq('admin', f.role));
@@ -212,14 +212,14 @@ test('sql-builder where: in-union literals, null and column operands are accepte
 
 test('sql-builder where: a raw SQL operand keeps the codec input type', () => {
   const db = null as unknown as EnumDb;
-  const users = db.__unbound__.User.select('role');
+  const users = db.unbound.User.select('role');
 
   users.where((_f, fns) => fns.eq(fns.raw`lower(role)`.returns('pg/text@1'), 'nope'));
 });
 
 test('sql-builder where: a column in an in-list does not widen the tested column’s values', () => {
   const db = null as unknown as EnumDb;
-  const users = db.__unbound__.User.select('role');
+  const users = db.unbound.User.select('role');
 
   // @ts-expect-error 'inactive' is a status member, not a role member
   users.where((f, fns) => fns.in(f.role, [f.status, 'inactive']));
@@ -228,8 +228,8 @@ test('sql-builder where: a column in an in-list does not widen the tested column
 
 test('sql-builder where: an enum column of a left-joined table keeps its values', () => {
   const db = null as unknown as EnumDb;
-  const joined = db.__unbound__.User.as('a')
-    .outerLeftJoin(db.__unbound__.User.as('b'), (f, fns) => fns.eq(f.a.role, f.b.role))
+  const joined = db.unbound.User.as('a')
+    .outerLeftJoin(db.unbound.User.as('b'), (f, fns) => fns.eq(f.a.role, f.b.role))
     .select('r', (f) => f.a.role);
 
   // @ts-expect-error 'nope' is not in the 'user' | 'admin' union

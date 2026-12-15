@@ -64,7 +64,7 @@ describe('extension() in the Postgres contract builder', () => {
 
   it('stores the unbound namespace id, not the symbol, on the handle', () => {
     const handle = extension('vector', { namespace: unbound });
-    expect(handle).toEqual({ entityKind: 'extension', name: 'vector', namespace: '__unbound__' });
+    expect(handle).toEqual({ entityKind: 'extension', name: 'vector', namespace: 'unbound' });
     expect(Object.getOwnPropertySymbols(handle)).toEqual([]);
   });
 
@@ -74,13 +74,13 @@ describe('extension() in the Postgres contract builder', () => {
       models: { User },
       entities: [extension('vector', { namespace: unbound })],
     });
-    expect(extensionsIn(contract, '__unbound__')).toEqual({
+    expect(extensionsIn(contract, 'unbound')).toEqual({
       vector: new PostgresExtension({ name: 'vector' }),
     });
     expect(extensionsIn(contract, 'public')).toEqual({});
   });
 
-  it('writes an unbound extension under __unbound__ in contract JSON', () => {
+  it('writes an unbound extension under unbound in contract JSON', () => {
     const contract = defineContract({
       requiredCapabilities: [...postgres18, ...postgresDriver],
       models: { User },
@@ -89,15 +89,15 @@ describe('extension() in the Postgres contract builder', () => {
     const json = JSON.parse(
       JSON.stringify(new PostgresContractSerializer().serializeContract(contract)),
     );
-    expect(json.storage.namespaces.__unbound__.entries.extension).toEqual({
+    expect(json.storage.namespaces.unbound.entries.extension).toEqual({
       vector: { kind: 'extension', name: 'vector' },
     });
     expect(json.storage.namespaces.public.entries.extension).toBeUndefined();
   });
 
-  it.each(['unbound', '__unbound__'])('refuses the reserved namespace string "%s"', (namespace) => {
-    expect(() => extension('vector', { namespace })).toThrow(
-      `extension("vector"): namespace "${namespace}" is reserved; pass the unbound symbol to declare the extension in the unbound namespace.`,
+  it('refuses the reserved namespace string "unbound"', () => {
+    expect(() => extension('vector', { namespace: 'unbound' })).toThrow(
+      'extension("vector"): namespace "unbound" is reserved; pass the unbound symbol to declare the extension in the unbound namespace.',
     );
   });
 

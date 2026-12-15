@@ -86,7 +86,7 @@ test('a contract written with the type helpers types its fields as the removed h
       },
     }),
   );
-  type Fields = (typeof contract)['domain']['namespaces']['__unbound__']['models']['Doc']['fields'];
+  type Fields = (typeof contract)['domain']['namespaces']['unbound']['models']['Doc']['fields'];
   expectTypeOf<Fields['embedding']['type']>().toEqualTypeOf<{
     readonly kind: 'scalar';
     readonly codecId: 'mongo/vector@1';

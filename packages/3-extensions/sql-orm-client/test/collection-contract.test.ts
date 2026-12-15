@@ -112,7 +112,7 @@ describe('collection-contract capability detection', () => {
         ...(models['User'] as Record<string, unknown>),
         relations: {
           posts: {
-            to: { model: 'Post', namespace: '__unbound__' },
+            to: { model: 'Post', namespace: 'unbound' },
             on: { localFields: 'id', targetFields: ['userId'] },
           },
         },
@@ -131,7 +131,7 @@ describe('collection-contract capability detection', () => {
         ...(models['User'] as Record<string, unknown>),
         relations: {
           posts: {
-            to: { model: 'Post', namespace: '__unbound__' },
+            to: { model: 'Post', namespace: 'unbound' },
             cardinality: 'unsupported',
             on: {
               localFields: [],
@@ -243,8 +243,8 @@ describe('collection-contract capability detection', () => {
       ({
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 table: {
                   t: {
@@ -262,7 +262,7 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ primaryKey: { columns: ['id'] } }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['id']);
@@ -272,7 +272,7 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ primaryKey: { columns: ['a', 'b'] } }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['a', 'b']);
@@ -282,7 +282,7 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ uniques: [{ columns: ['email'] }, { columns: ['handle'] }] }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['email']);
@@ -292,21 +292,21 @@ describe('collection-contract capability detection', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ uniques: [{ columns: ['tenant_id', 'slug'] }] }),
-          '__unbound__',
+          'unbound',
           't',
         ),
       ).toEqual(['tenant_id', 'slug']);
     });
 
     it('returns empty array when neither primary key nor uniques are defined', () => {
-      expect(resolveRowIdentityColumns(buildContract({}), '__unbound__', 't')).toEqual([]);
+      expect(resolveRowIdentityColumns(buildContract({}), 'unbound', 't')).toEqual([]);
     });
 
     it('returns empty array for unknown tables', () => {
       expect(
         resolveRowIdentityColumns(
           buildContract({ primaryKey: { columns: ['id'] } }),
-          '__unbound__',
+          'unbound',
           'missing',
         ),
       ).toEqual([]);

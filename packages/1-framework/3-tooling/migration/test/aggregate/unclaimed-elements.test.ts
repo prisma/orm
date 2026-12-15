@@ -1,3 +1,4 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type DiffableNode,
   type DiffSubjectGranularity,
@@ -5,7 +6,6 @@ import {
   VERIFY_CODE_SCHEMA_FAILURE,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import type {

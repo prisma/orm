@@ -1,5 +1,5 @@
 import mysqlAdapter from '@internal/adapter-mysql/runtime';
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   MysqlBinding,
   MysqlDriverCreateOptions,
@@ -8,7 +8,6 @@ import type {
 } from '@internal/driver-mysql/runtime';
 import mysqlDriver from '@internal/driver-mysql/runtime';
 import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createRawLane, sql as sqlBuilder } from '@internal/sql-builder/runtime';
 import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';

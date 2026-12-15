@@ -1,9 +1,4 @@
 import type { PslSpan } from '@internal/framework-components/psl-ast';
-import {
-  namespaceIdOfPslName,
-  pslNameOfNamespaceId,
-  pslNamesOfNamespaceId,
-} from './namespace-names';
 import type { ParseDiagnostic } from './parse';
 import {
   nodePslSpan,
@@ -164,11 +159,11 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
   const models: Record<string, ModelSymbol> = Object.create(null);
   const compositeTypes: Record<string, CompositeTypeSymbol> = Object.create(null);
   const mixins: Record<string, MixinSymbol> = Object.create(null);
-  const topLevelNames = new Set<string>(pslNamesOfNamespaceId(defaultNamespaceId));
+  const topLevelNames = new Set<string>([defaultNamespaceId]);
   const defaultNamespace: MutableNamespaceSymbol = {
     kind: 'namespace',
     id: defaultNamespaceId,
-    name: pslNameOfNamespaceId(defaultNamespaceId),
+    name: defaultNamespaceId,
     declarations: [],
     models,
     compositeTypes,
@@ -218,21 +213,15 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
           mixins[name] = buildMixin(name, declaration, sources, diagnostics);
         }
       } else if (declaration instanceof NamespaceDeclarationAst) {
-        const declaredName = declaration.name()?.name();
-        if (declaredName === undefined) continue;
-        const id = namespaceIdOfPslName(declaredName);
+        const id = declaration.name()?.name();
+        if (id === undefined) continue;
         let namespace = namespaces[id];
         if (namespace === undefined) {
-          const names = pslNamesOfNamespaceId(id);
-          const taken = names.some((name) => topLevelNames.has(name))
-            ? new Set(names)
-            : topLevelNames;
-          if (claim(taken, declaration.name()) === undefined) continue;
-          for (const name of names) topLevelNames.add(name);
+          if (claim(topLevelNames, declaration.name()) === undefined) continue;
           namespace = {
             kind: 'namespace',
             id,
-            name: pslNameOfNamespaceId(id),
+            name: id,
             declarations: [{ node: declaration, span: nodePslSpan(declaration.syntax, sources) }],
             models: Object.create(null),
             compositeTypes: Object.create(null),

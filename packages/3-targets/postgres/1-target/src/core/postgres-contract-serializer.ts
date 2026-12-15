@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { SqlContractSerializerBase, type SqlEntityHydrationFactory } from '@internal/family-sql/ir';
 import {
   type AuthoringEntityContext,
@@ -6,11 +6,7 @@ import {
   type AuthoringEntityTypeNamespace,
   isAuthoringEntityTypeDescriptor,
 } from '@internal/framework-components/authoring';
-import {
-  type AnyEntityKindDescriptor,
-  type Namespace,
-  UNBOUND_NAMESPACE_ID,
-} from '@internal/framework-components/ir';
+import type { AnyEntityKindDescriptor, Namespace } from '@internal/framework-components/ir';
 import type { SqlNamespaceInput, SqlStorage } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import type { JsonObject } from '@internal/utils/json';

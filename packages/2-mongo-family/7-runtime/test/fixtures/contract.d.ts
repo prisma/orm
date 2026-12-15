@@ -36,7 +36,7 @@ type UserModel = {
   };
   readonly relations: {
     readonly posts: {
-      readonly to: { readonly namespace: '__unbound__'; readonly model: 'Post' };
+      readonly to: { readonly namespace: 'unbound'; readonly model: 'Post' };
       readonly cardinality: '1:N';
       readonly on: {
         readonly localFields: readonly ['_id'];
@@ -97,7 +97,7 @@ type PostModel = {
   };
   readonly relations: {
     readonly author: {
-      readonly to: { readonly namespace: '__unbound__'; readonly model: 'User' };
+      readonly to: { readonly namespace: 'unbound'; readonly model: 'User' };
       readonly cardinality: 'N:1';
       readonly nullable: false;
       readonly on: {
@@ -133,7 +133,7 @@ type BlogCodecTypes = {
 };
 
 type BlogFieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly User: {
       readonly _id: string;
       readonly name: string;

@@ -95,7 +95,7 @@ const enumBlockDescriptor = {
 function createMongoTestContext(overrides?: Partial<ContractSourceContext>): ContractSourceContext {
   return {
     composedExtensions: [],
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     composedExtensionContracts: new Map(),
     dataTypes: mongoDataTypeSupport,
     authoringContributions: {
@@ -188,7 +188,7 @@ model User {
       target: 'mongo',
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               User: expect.any(Object),
             },
@@ -455,7 +455,7 @@ model User {
 
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      const models = result.value.domain.namespaces['__unbound__']?.models ?? {};
+      const models = result.value.domain.namespaces['unbound']?.models ?? {};
       expect(Object.keys(models).sort()).toEqual(['Post', 'User']);
     });
 

@@ -11,9 +11,13 @@
  * keeps a mixed-case name in the live matrix so the quoting stays covered.
  */
 
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import postgresRuntimeDriverDescriptor from '@internal/driver-postgres/runtime';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {

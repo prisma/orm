@@ -42,7 +42,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import { createControlClient } from '@internal/cli/control-api';
-import { coreHash, UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
@@ -870,7 +870,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
           role: {
             missing_app_role: new PostgresRole({
               name: 'missing_app_role',
-              namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+              namespaceId: UNBOUND_NAMESPACE_ID,
             }),
           },
         },

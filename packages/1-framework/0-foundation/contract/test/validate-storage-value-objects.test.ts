@@ -4,7 +4,7 @@ import type { StorageNamespace } from '../src/types';
 import { validateContractDomain } from '../src/validate-domain';
 import { validateStorageValueObjects } from '../src/validate-storage-value-objects';
 
-const NAMESPACE = '__unbound__';
+const NAMESPACE = 'unbound';
 const text = { nullable: false, type: { kind: 'scalar', codecId: 'pg/text@1' } };
 
 function valueObjectType(name: string) {
@@ -48,7 +48,7 @@ describe('validateStorageValueObjects', () => {
         },
       }),
     ).toThrow(
-      'Contract storage validation failed:\n- Value object "__unbound__:Wrapper" field "inner" refers to value object "Nonexistent" in storage namespace "__unbound__", which storage.namespaces.__unbound__.entries.valueObject does not have',
+      'Contract storage validation failed:\n- Value object "unbound:Wrapper" field "inner" refers to value object "Nonexistent" in storage namespace "unbound", which storage.namespaces.unbound.entries.valueObject does not have',
     );
   });
 
@@ -63,14 +63,14 @@ describe('validateStorageValueObjects', () => {
         valueSet: { Role: { kind: 'valueSet', values: ['a'] } },
       }),
     ).toThrow(
-      'Contract storage validation failed:\n- Value object "__unbound__:Tagged" field "kind" refers to value set "Kind" in storage namespace "__unbound__", which storage.namespaces.__unbound__.entries.valueSet does not have',
+      'Contract storage validation failed:\n- Value object "unbound:Tagged" field "kind" refers to value set "Kind" in storage namespace "unbound", which storage.namespaces.unbound.entries.valueSet does not have',
     );
   });
 
   it('refuses the old many: true on a value object field', () => {
     expect(
       validating({ valueObject: { Address: { fields: { tags: { ...text, many: true } } } } }),
-    ).toThrow(/Value object "__unbound__:Address" field "tags" has invalid "many"/);
+    ).toThrow(/Value object "unbound:Address" field "tags" has invalid "many"/);
   });
 
   it('throws a storage validation error', () => {

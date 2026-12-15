@@ -1,8 +1,7 @@
 import { computeStorageHash } from '@internal/contract/hashing';
-import { coreHash, profileHash } from '@internal/contract/types';
+import { coreHash, profileHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ContractSpace, ControlStack } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { buildMongoNamespace, type MongoContract, MongoStorage } from '@internal/mongo-contract';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
