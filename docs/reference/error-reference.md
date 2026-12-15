@@ -766,6 +766,10 @@ A CLI or control operation could not read the contract signature, because of con
 
 The contract signature row exists but its column values fail schema validation: the row is corrupt or written by an incompatible version. The fix puts the condition first: where the database's change policy permits `reconcile`, delete the row and run `prisma db sign` to write a fresh signature; where it does not, report the row to whoever owns the database, because `db sign` is then refused (`MIGRATION.CHANGE_POLICY_FORBIDS`). The error carries no runnable next action, because `db sign` fails the same way until the row is deleted, so the plain output prints the fix. It offers neither `--force` nor `--permit-policy-change`. Policies the database records that are not valid are `CONTRACT.DATABASE_POLICIES_CORRUPT`, not this code. Payload: `space`. The SQL runtime never raises it: when the row it reads before its first use of the database cannot be decoded, it logs this code as a warning, with the same payload as the runtime's `CONTRACT.SIGNATURE_READ_FAILED` warning, and the call proceeds. Renamed from `CONTRACT.MARKER_ROW_CORRUPT`.
 
+### CONTRACT.SOURCE_IMPORT_DISALLOWED
+
+The TypeScript contract module imports something outside the contract-source import allowlist; contract sources must stay pure so they can be bundled and evaluated deterministically. Only `loadContractFromTs` raises it, and from release 8.0 no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `allowlist`, `disallowed`.
+
 ### CONTRACT.SOURCE_DIAGNOSTIC
 
 One finding a contract source reported with a code that is not yet dotted, such as the Prisma 8 PSL interpreter's `PSL_UNSUPPORTED_FIELD_TYPE` or a parser's `PSL_PARSE_ERROR`. This is its only producer case: it exists until those codes convert to dotted ones, and a source code that is already dotted, such as `PSL.PRISMA7_VIEW_UNSUPPORTED`, is reported under its own code instead. Never raised on its own; carried, one per such source diagnostic, in the `diagnostics` list of a `CONTRACT.SOURCE_LOAD_FAILED` error during `contract emit` or `contract print`, printed under it in the terminal and serialized as the envelope's `diagnostics` in JSON. `summary` is `<file>:<line>:<column> <source code>: <message>` (the location is omitted when the source gave none; a file the source names by its absolute path is shown relative to the working directory). `where` carries `path` and `line`. Payload: `code` (the source's own diagnostic code). A contract source's warnings, such as `PSL_DEPRECATED_SCALAR_NAME`, are reported the same way with severity `warn`, in the `diagnostics` of a successful `contract emit` or `contract print`; their `meta` also carries the source's `span`, whose `start` gives the line and column. Fix: edit the schema at each location the findings name, then run the command again. One such source code is `PSL_UNKNOWN_DEFAULT_FUNCTION`, reported by the Prisma 8 PSL interpreter for a `@default` function the composed stack does not register; its message lists the supported functions, and for the removed `dbgenerated(...)` it is `` Default function "dbgenerated" was removed. Write the SQL as a tagged literal: @default(sql`<expression>`). Supported functions: <list>. ``
@@ -2021,6 +2025,10 @@ A row at an unknown contract whose invariants the installed migrations all provi
 ### MIGRATION.INVALID_DEFAULT_EXPORT
 
 The `migration.ts` in a package directory does not default-export a valid migration: it must export a `Migration` subclass or a factory function returning a plan-shaped object (`operations` array plus `targetId` and `destination`). Payload: `dir`, `actualExport` (when known).
+
+### MIGRATION.INVALID_DEST_NAME
+
+A copy-destination name in a migration package's copy list is not a single path segment (contains `..` or directory separators). Only `copyFilesWithRename` raises it, and from release 8.0 no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `destName`.
 
 ### MIGRATION.INVALID_INVARIANT_ID
 
