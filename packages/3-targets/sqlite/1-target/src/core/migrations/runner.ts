@@ -158,11 +158,11 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const policyCheck = this.enforcePolicyCompatibility(options.policy, planOps);
     if (!policyCheck.ok) return policyCheck;
 
+    const existingSignature = await this.family.readSignature({ driver, space });
     if (!isPrismaSpace(space)) {
       const tablesCheck = await this.ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
-    const existingSignature = await this.family.readSignature({ driver, space });
 
     const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
     if (!signatureCheck.ok) return signatureCheck;

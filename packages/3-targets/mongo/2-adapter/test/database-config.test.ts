@@ -271,16 +271,16 @@ describe("a release candidate's _prisma_migrations", {
     await releaseCandidateOnly();
 
     await expect(controlAdapter.readDatabaseConfig(driver)).rejects.toMatchObject(
-      behind('the collection _prisma_migrations'),
+      behind('the collection `_prisma_migrations`'),
     );
     await expect(controlAdapter.readSignature(driver, 'app')).rejects.toMatchObject(
-      behind('the collection _prisma_migrations'),
+      behind('the collection `_prisma_migrations`'),
     );
     await expect(controlAdapter.readAllSignatures(driver)).rejects.toMatchObject(
-      behind('the collection _prisma_migrations'),
+      behind('the collection `_prisma_migrations`'),
     );
     await expect(controlAdapter.readLedger(driver, 'app')).rejects.toMatchObject(
-      behind('the collection _prisma_migrations'),
+      behind('the collection `_prisma_migrations`'),
     );
   });
 

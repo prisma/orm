@@ -58,7 +58,7 @@ import type {
   LedgerDocShape,
   SignatureDocShape,
 } from '../prisma-collection-documents';
-import { ensureRecordsMoved } from '../prisma-collections-state';
+import { ensurePrismaContractSpaceNotBehind } from '../prisma-collections-state';
 import {
   MONGO_DATABASE_CONFIG_LOCATION,
   MONGO_LEDGER_COLLECTION,
@@ -248,7 +248,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   ): Promise<ContractSignatureRecord | null> {
     const docs = await withSignatureReadErrorHandling(
       async () => {
-        await ensureRecordsMoved(extractDb(driver), space);
+        await ensurePrismaContractSpaceNotBehind(extractDb(driver), space);
         return this.#execute(
           driver,
           this.#signatures
@@ -269,7 +269,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     driver: ControlDriverInstance<'mongo', 'mongo'>,
   ): Promise<DatabaseConfigRecord> {
     try {
-      await ensureRecordsMoved(extractDb(driver), undefined);
+      await ensurePrismaContractSpaceNotBehind(extractDb(driver), undefined);
       const [doc] = await this.#readConfig(driver);
       return { policies: doc?.['policies'] };
     } catch (error) {
@@ -298,7 +298,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const docs = await withSignatureReadErrorHandling(
       async () => {
-        await ensureRecordsMoved(extractDb(driver), undefined);
+        await ensurePrismaContractSpaceNotBehind(extractDb(driver), undefined);
         return this.#execute(
           driver,
           this.#signatures
@@ -495,7 +495,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
             .build();
     const docs = await withSignatureReadErrorHandling(
       async () => {
-        await ensureRecordsMoved(extractDb(driver), space);
+        await ensurePrismaContractSpaceNotBehind(extractDb(driver), space);
         return this.#execute(driver, command);
       },
       { space: space ?? '*', signatureLocation: MONGO_LEDGER_COLLECTION },

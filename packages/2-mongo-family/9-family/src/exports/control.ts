@@ -12,6 +12,7 @@ export {
   mongoOperationsToPreview,
 } from '../core/operation-preview';
 export {
+  errorPrismaCollectionsFromEarlierRelease,
   errorPrismaCollectionsMissing,
   type PrismaCollectionsLocations,
   prismaCollectionsMissingSummary,

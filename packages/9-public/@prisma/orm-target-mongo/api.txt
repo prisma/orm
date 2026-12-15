@@ -407,7 +407,6 @@
 ./target/prisma-collections: const PRISMA_COLLECTIONS_LOCATIONS: PrismaCollectionsLocations
 ./target/prisma-collections: const PRISMA_COLLECTION_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target/prisma-collections: const PRISMA_CONFIG_DOCUMENT_ID = 1
-./target/prisma-collections: const PRISMA_SPACE_SIGNATURE_FIELDS: readonly ["_id", "storageHash", "profileHash", "invariants"]
 ./target/prisma-collections: const RELEASE_CANDIDATE_COLLECTION_NAME = "_prisma_migrations"
 ./target/prisma-collections: function isReservedCollectionName(collection: string): boolean
 ./target/prisma6-binding: const prisma6MongoBinding: { readonly target: TargetPackRef<"mongo", "mongo">; readonly providers: readonly ["mongodb"]; readonly scalarCodecIds: { readonly String: "mongo/string@1"; readonly Int: "mongo/int64Number@1"; readonly Float: "mongo/double@1"; readonly Boolean: "mongo/bool@1"; readonly DateTime: "mongo/date@1"; readonly BigInt: "mongo/int64@1"; readonly Decimal: "mongo/decimal128-bignumber@1"; readonly Bytes: "mongo/binary@1"; readonly Json: "mongo/json@1"; }; readonly nativeTypeCodecIds: { readonly String: { readonly 'db.String': "mongo/string@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Boolean: { readonly 'db.Bool': "mongo/bool@1"; }; readonly Int: { readonly 'db.Int': "mongo/int32@1"; readonly 'db.Long': "mongo/int64Number@1"; }; readonly BigInt: { readonly 'db.Long': "mongo/int64@1"; }; readonly Float: { readonly 'db.Double': "mongo/double@1"; }; readonly DateTime: { readonly 'db.Date': "mongo/date@1"; }; readonly Bytes: { readonly 'db.BinData': "mongo/binary@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Json: { readonly 'db.Json': "mongo/json@1"; }; }; readonly objectIdCodecId: "mongo/objectId@1"; }
@@ -556,7 +555,6 @@
 ./target: const PRISMA_COLLECTIONS_LOCATIONS: PrismaCollectionsLocations
 ./target: const PRISMA_COLLECTION_NAMES: { readonly signatures: "prisma_signatures"; readonly config: "prisma_config"; readonly ledger: "prisma_ledger"; }
 ./target: const PRISMA_CONFIG_DOCUMENT_ID = 1
-./target: const PRISMA_SPACE_SIGNATURE_FIELDS: readonly ["_id", "storageHash", "profileHash", "invariants"]
 ./target: const RELEASE_CANDIDATE_COLLECTION_NAME = "_prisma_migrations"
 ./target: const mongoBinary: MongoDataType
 ./target: const mongoBool: MongoDataType

@@ -1,7 +1,8 @@
-import { type CliStructuredError, errorPrismaContractSpaceBehind } from '@internal/errors/control';
+import { errorPrismaCollectionsFromEarlierRelease } from '@internal/family-mongo/control';
 import { isPrismaSpace, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 import {
   PRISMA_COLLECTION_NAMES,
+  PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '@internal/target-mongo/prisma-collections';
 import type { Db } from 'mongodb';
@@ -25,18 +26,13 @@ export async function releaseCandidateCollectionLeft(db: Db): Promise<boolean> {
   return prismaSpaceSigned === 0;
 }
 
-const PRISMA_COLLECTIONS = `${PRISMA_COLLECTION_NAMES.signatures}, ${PRISMA_COLLECTION_NAMES.config} and ${PRISMA_COLLECTION_NAMES.ledger}`;
-
-/** `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` for the release candidates' `_prisma_migrations` still there while the Prisma contract space has not reached this release's contract. */
-export function errorReleaseCandidateCollectionLeft(): CliStructuredError {
-  return errorPrismaContractSpaceBehind({
-    why: `They are in the collection ${RELEASE_CANDIDATE_COLLECTION_NAME}, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in the collections ${PRISMA_COLLECTIONS}. Until it has, this release cannot read which contract the database matches.`,
-    meta: { spaceId: PRISMA_SPACE_ID },
-  });
-}
-
 /** Throws `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when the release candidates' `_prisma_migrations` is still there and the Prisma contract space has not reached this release's contract, unless the read is of that space, whose own document and ledger its migration reads to find it has not run. */
-export async function ensureRecordsMoved(db: Db, space: string | undefined): Promise<void> {
+export async function ensurePrismaContractSpaceNotBehind(
+  db: Db,
+  space: string | undefined,
+): Promise<void> {
   if (space !== undefined && isPrismaSpace(space)) return;
-  if (await releaseCandidateCollectionLeft(db)) throw errorReleaseCandidateCollectionLeft();
+  if (await releaseCandidateCollectionLeft(db)) {
+    throw errorPrismaCollectionsFromEarlierRelease(PRISMA_COLLECTIONS_LOCATIONS);
+  }
 }

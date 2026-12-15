@@ -1107,6 +1107,7 @@
 ./family/control: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
 ./family/control: function createMongoFamilyInstance(controlStack: ControlStack): MongoControlFamilyInstance
 ./family/control: function diffMongoSchemas(live: MongoSchemaIR, expected: MongoSchemaIR, strict: boolean, collectionControlPolicy: (collectionName: string) => ControlPolicy): MongoSchemaDiff
+./family/control: function errorPrismaCollectionsFromEarlierRelease(locations: PrismaCollectionsLocations): CliStructuredError
 ./family/control: function errorPrismaCollectionsMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaCollectionsLocations; readonly signatureLocation: string; }): CliStructuredError
 ./family/control: function fieldRewriteOf(operation: MigrationPlanOperation): FieldRewrite | undefined
 ./family/control: function formatMongoOperations(operations: readonly MigrationPlanOperation[]): string[]
@@ -1213,6 +1214,7 @@
 ./family: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
 ./family: function createMongoFamilyInstance(controlStack: ControlStack): MongoControlFamilyInstance
 ./family: function diffMongoSchemas(live: MongoSchemaIR, expected: MongoSchemaIR, strict: boolean, collectionControlPolicy: (collectionName: string) => ControlPolicy): MongoSchemaDiff
+./family: function errorPrismaCollectionsFromEarlierRelease(locations: PrismaCollectionsLocations): CliStructuredError
 ./family: function errorPrismaCollectionsMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaCollectionsLocations; readonly signatureLocation: string; }): CliStructuredError
 ./family: function fieldRewriteOf(operation: MigrationPlanOperation): FieldRewrite | undefined
 ./family: function formatMongoOperations(operations: readonly MigrationPlanOperation[]): string[]

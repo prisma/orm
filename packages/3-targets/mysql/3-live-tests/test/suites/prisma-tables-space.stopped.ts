@@ -21,20 +21,30 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
   }, () => {
     describe('on a release candidate database whose first run stopped part way', () => {
       it.each([
-        ['after creating the new tables', CREATE_TABLES],
-        ['after copying the ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 1]]],
-        ['after dropping _prisma_ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 3]]],
+        ['after creating the new tables', CREATE_TABLES, ['_prisma_marker', '_prisma_ledger']],
+        [
+          'after copying the ledger',
+          [...CREATE_TABLES, ['_prisma.move-ledger', 1]],
+          ['_prisma_marker', '_prisma_ledger'],
+        ],
+        [
+          'after dropping _prisma_ledger',
+          [...CREATE_TABLES, ['_prisma.move-ledger', 3]],
+          ['_prisma_marker'],
+        ],
         [
           'after copying the signatures and the policies',
           [...CREATE_TABLES, ['_prisma.move-ledger', 3], ['_prisma.move-marker', 2]],
+          ['_prisma_marker'],
         ],
         [
           'with _prisma_ledger left after _prisma_marker is gone',
           [...CREATE_TABLES, ['_prisma.move-marker', 3]],
+          ['_prisma_ledger'],
         ],
       ] as const)(
-        '%s, says the space is behind on every read but those of the _prisma space, and the next run finishes the migration, copying no row twice',
-        async (_name, stops) => {
+        "%s, says the space is behind on every read but those of the _prisma space, naming the release candidates' tables still there, and the next run finishes the migration, copying no row twice",
+        async (_name, stops, left) => {
           await withDatabase(server, async (driver) => {
             await createReleaseCandidateTables(driver);
             await runFirstMigrationUntil(server, driver, stops);
@@ -45,12 +55,18 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
                 (error: { code?: string }) => error.code,
               );
 
-            const meta = await adapter.readSignature(driver, 'app').then(
-              () => undefined,
-              (error: { meta?: unknown }) => error.meta,
+            const behindError = await adapter.readSignature(driver, 'app').then(
+              () => ({ why: '', meta: undefined }),
+              (error: { why?: string; meta?: unknown }) => ({
+                why: error.why ?? '',
+                meta: error.meta,
+              }),
             );
             const reads = {
-              meta,
+              named: ['_prisma_marker', '_prisma_ledger'].filter((table) =>
+                behindError.why.includes(`\`${table}\``),
+              ),
+              meta: behindError.meta,
               signature: await behind(() => adapter.readSignature(driver, 'app')),
               signatures: await behind(() => adapter.readAllSignatures(driver)),
               ledger: await behind(() => adapter.readLedger(driver, 'app')),
@@ -70,6 +86,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
               ledger: after.ledger?.map((row) => [row['id'], row['space']]),
             }).toEqual({
               reads: {
+                named: left,
                 meta: { spaceId: '_prisma' },
                 signature: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
                 signatures: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
@@ -157,7 +174,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
           );
 
         expect(why).toBe(
-          'They are in the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
+          'The database still has the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
         );
       });
     });

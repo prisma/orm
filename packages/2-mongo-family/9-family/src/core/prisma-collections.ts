@@ -1,4 +1,5 @@
-import { CliStructuredError } from '@internal/errors/control';
+import { CliStructuredError, errorPrismaContractSpaceBehind } from '@internal/errors/control';
+import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
 
 /** Where a MongoDB target keeps Prisma's own collections, and where the release candidates of Prisma 8 kept them, each as messages name it, such as ``the collection `_prisma_migrations` ``. */
 export interface PrismaCollectionsLocations {
@@ -35,4 +36,14 @@ export function errorPrismaCollectionsMissing(options: {
       meta: { signatureLocation: options.signatureLocation },
     },
   );
+}
+
+/** The records are still where the Prisma contract space's earlier contract, the release candidates', kept them, which `locations.releaseCandidateLocation` names. */
+export function errorPrismaCollectionsFromEarlierRelease(
+  locations: PrismaCollectionsLocations,
+): CliStructuredError {
+  return errorPrismaContractSpaceBehind({
+    why: `The database still has ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in the collections ${locations.location}. Until it has, this release cannot read which contract the database matches.`,
+    meta: { spaceId: PRISMA_SPACE_ID },
+  });
 }

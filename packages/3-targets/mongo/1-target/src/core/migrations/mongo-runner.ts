@@ -2147,6 +2147,7 @@ export class MongoMigrationRunner {
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
     if (policyCheck) return policyCheck;
 
+    const existingSignature = await signatureOps.readSignature(space);
     if (!isPrismaSpace(space)) {
       const missing = await signatureOps.missingPrismaCollections();
       if (missing.length > 0) {
@@ -2160,7 +2161,6 @@ export class MongoMigrationRunner {
         );
       }
     }
-    const existingSignature = await signatureOps.readSignature(space);
 
     const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
     if (signatureCheck) return signatureCheck;

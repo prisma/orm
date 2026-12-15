@@ -289,11 +289,11 @@ describe('the MySQL migration runner, refusing an apply', () => {
     },
   );
 
-  it("refuses to apply the application's space with the error its signature read throws, before any operation runs, so a Prisma contract space the read finds behind is never taken as up to date", async () => {
+  it("refuses to apply the application's space with the error its signature read throws, before it looks for missing tables or runs any operation, so a Prisma contract space the read finds behind is reported as behind whichever of its tables exist", async () => {
     const behind = Object.assign(new Error('The records are not up to date'), {
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
     });
-    const applied = run({ signatureReadError: behind });
+    const applied = run({ signatureReadError: behind, prismaTables: ['prisma_signatures'] });
     const error = await applied.execute().catch((thrown: unknown) => thrown);
     expect({ error, ran: applied.events.includes('EXEC') }).toEqual({
       error: expect.objectContaining({

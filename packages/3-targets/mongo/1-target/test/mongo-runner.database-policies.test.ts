@@ -645,6 +645,38 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
     expect({ commands, signature: store.signature }).toEqual({ commands: [], signature: null });
   });
 
+  it('reports the error its signature read throws before it looks for missing collections, so a Prisma contract space at its earlier contract reads as behind whichever collections exist', async () => {
+    const store = new PrismaCollectionsStore();
+    store.missing = ['prisma_config', 'prisma_ledger'];
+    const behind = Object.assign(new Error('The records are not up to date'), {
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+    });
+    const dependencies = makeDependencies(store);
+    const commands: unknown[] = [];
+
+    const error = await run(
+      new MongoMigrationRunner({
+        ...dependencies,
+        executeDdl: async (command) => {
+          commands.push(command);
+        },
+        signatureOps: {
+          ...dependencies.signatureOps,
+          readSignature: async () => {
+            throw behind;
+          },
+        },
+      }),
+      makePlan([createCollection('orders')], null),
+      [edge(EMPTY_CONTRACT_HASH, DEST, '001_orders')],
+    ).catch((thrown: unknown) => thrown);
+
+    expect({ code: Object(error).code, commands }).toEqual({
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+      commands: [],
+    });
+  });
+
   it('applies the Prisma space while its own collections are missing, since its first migration creates them, and checks its schema no further', async () => {
     const store = new PrismaCollectionsStore();
     store.missing = ['prisma_signatures', 'prisma_config', 'prisma_ledger'];

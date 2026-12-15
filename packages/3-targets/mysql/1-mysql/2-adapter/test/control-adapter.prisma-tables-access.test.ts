@@ -118,7 +118,7 @@ describe("MysqlControlAdapter's reads of the Prisma contract space's tables, bes
     expect({ error, markerAsked }).toEqual({
       error: expect.objectContaining({
         code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
-        why: expect.stringMatching(/^They are in the table `_prisma_marker`,/),
+        why: expect.stringMatching(/^The database still has the table `_prisma_marker`,/),
       }),
       markerAsked: 1,
     });
@@ -195,7 +195,7 @@ describe("MysqlControlAdapter's reads of the Prisma contract space's tables, bes
     const behind = {
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       why: expect.stringMatching(
-        /^They are in the table `_prisma_marker`, where the release candidates of Prisma 8 kept them, and the Prisma contract space/,
+        /^The database still has the table `_prisma_marker`, where the release candidates of Prisma 8 kept them, and the Prisma contract space/,
       ),
     };
     await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(behind);

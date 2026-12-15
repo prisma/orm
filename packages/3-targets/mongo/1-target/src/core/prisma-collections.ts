@@ -7,17 +7,7 @@ export const PRISMA_COLLECTION_NAMES = {
   ledger: 'prisma_ledger',
 } as const;
 
-/**
- * The fields of a `prisma_signatures` document every release of Prisma 8 reads the Prisma space's own document through. Within Prisma 8 a later release changes Prisma's own collections only by adding indexes, and optional properties to a validator, which no document must hold since earlier releases still write without them; these fields never change, so each release recognises the document whatever release brought the database further.
- */
-export const PRISMA_SPACE_SIGNATURE_FIELDS = [
-  '_id',
-  'storageHash',
-  'profileHash',
-  'invariants',
-] as const;
-
-/** The collection the release candidates of Prisma 8 kept every record in, which the first migration of the `_prisma` contract space moves into {@link PRISMA_COLLECTION_NAMES} and drops. */
+/** The collection the release candidates of Prisma 8 kept every record in, at the `_prisma` contract space's earlier contract; the space's first migration copies its documents into {@link PRISMA_COLLECTION_NAMES} and drops it. */
 export const RELEASE_CANDIDATE_COLLECTION_NAME = '_prisma_migrations';
 
 /** The key of the one document of `prisma_config`. */
