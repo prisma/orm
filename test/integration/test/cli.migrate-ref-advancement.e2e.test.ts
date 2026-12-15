@@ -509,14 +509,16 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'reports advancedRef as null with --no-advance-ref',
+      'leaves advancedRef out with --no-advance-ref',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = await seedPlannedMigration(createTempDir, connectionString);
 
           const run = await runMigrate(project, ['--no-advance-ref', '--json']);
 
-          expect(run.presented?.data).toMatchObject({ advancedRef: null });
+          expect(run.exitCode).toBe(0);
+          expect(run.presented?.data).toMatchObject({ mode: 'apply' });
+          expect(run.presented?.data).not.toHaveProperty('advancedRef');
         });
       },
       timeouts.spinUpPpgDev,

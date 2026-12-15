@@ -73,8 +73,9 @@ export function resultEnvelope(output: string): {
 export async function verifyHasNoFindings(cwd: string, databaseUrl: string): Promise<void> {
   const output = await run(cwd, databaseUrl, 'prisma', ['db', 'verify', '--json']);
   const envelope = resultEnvelope(output);
-  expect(envelope).toMatchObject({ ok: true, diagnostics: [] });
-  expect(envelope.result['schema']).toMatchObject({ warnings: [] });
+  expect(envelope).toMatchObject({ ok: true, diagnostics: [], result: { outcome: 'match' } });
+  const spaces = envelope.result['spaces'] as readonly { readonly warnings: readonly unknown[] }[];
+  expect(spaces.flatMap((space) => space.warnings)).toEqual([]);
 }
 
 /**

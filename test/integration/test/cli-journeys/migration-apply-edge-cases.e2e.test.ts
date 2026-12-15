@@ -88,10 +88,11 @@ withTempDir(({ createTempDir }) => {
         const apply0 = await runMigrate(ctx, ['--json']);
         expect(apply0.exitCode, 'apply initial').toBe(0);
 
-        const firstResult = parseJsonOutput<{ migrationsApplied: number; signatureHash: string }>(
-          apply0,
-        );
-        expect(firstResult.migrationsApplied, 'applied 1').toBe(1);
+        const firstResult = parseJsonOutput<{
+          migrations: readonly unknown[];
+          signatureHash: string;
+        }>(apply0);
+        expect(firstResult.migrations, 'applied 1').toHaveLength(1);
 
         // Insert rows with duplicate emails
         await sql(
@@ -135,10 +136,11 @@ withTempDir(({ createTempDir }) => {
         const applyResume = await runMigrate(ctx, ['--json']);
         expect(applyResume.exitCode, 'resume succeeds').toBe(0);
 
-        const resumeResult = parseJsonOutput<{ migrationsApplied: number; signatureHash: string }>(
-          applyResume,
-        );
-        expect(resumeResult.migrationsApplied, 'applied 1 on resume').toBe(1);
+        const resumeResult = parseJsonOutput<{
+          migrations: readonly unknown[];
+          signatureHash: string;
+        }>(applyResume);
+        expect(resumeResult.migrations, 'applied 1 on resume').toHaveLength(1);
         expect(resumeResult.signatureHash, 'signature advanced').not.toBe(
           firstResult.signatureHash,
         );
@@ -196,12 +198,12 @@ withTempDir(({ createTempDir }) => {
         expect(apply1.exitCode, 'apply destructive').toBe(0);
 
         const result = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
+          mode: string;
+          migrations: readonly unknown[];
           signatureHash: string;
         }>(apply1);
-        expect(result.ok, 'ok flag').toBe(true);
-        expect(result.migrationsApplied, 'applied 1').toBe(1);
+        expect(result.mode, 'applied, not planned').toBe('apply');
+        expect(result.migrations, 'applied 1').toHaveLength(1);
 
         // Verify email column no longer exists
         const colsAfter = await sql(
@@ -282,13 +284,15 @@ withTempDir(({ createTempDir }) => {
         expect(apply.exitCode, 'batch apply').toBe(0);
 
         const result = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          applied: readonly { dirName: string; operationsExecuted: number }[];
+          mode: string;
+          migrations: readonly { dirName: string; operationsExecuted?: number }[];
         }>(apply);
-        expect(result.ok, 'ok flag').toBe(true);
-        expect(result.migrationsApplied, 'applied 3').toBe(3);
-        expect(result.applied, '3 entries').toHaveLength(3);
+        expect(result.mode, 'applied, not planned').toBe('apply');
+        expect(result.migrations, 'applied 3').toHaveLength(3);
+        expect(
+          result.migrations.every((migration) => migration.operationsExecuted !== undefined),
+          'each entry reports the operations it executed',
+        ).toBe(true);
 
         // Verify final schema: user table has id only (email dropped, name was never in destructive)
         const cols = await sql(

@@ -73,7 +73,8 @@ interface PlannedOperation {
 }
 
 interface AppliedStatementReport {
-  readonly description: string;
+  readonly verb: string;
+  readonly statement: unknown;
   readonly operationIndexes: readonly number[];
 }
 
@@ -140,9 +141,28 @@ function expectAppliedStatements(
   label: string,
 ): void {
   expect(
-    applied.map((entry) => entry.description),
+    applied.map(({ verb, statement }) => ({ verb, statement })),
     `${label}: both statements applied, in order`,
-  ).toEqual(['rename model "Profile" to "User"', 'rename field "User.name" to "User.fullName"']);
+  ).toMatchObject([
+    {
+      verb: 'rename',
+      statement: {
+        kind: 'rename',
+        entity: 'model',
+        from: { model: 'Profile' },
+        to: { model: 'User' },
+      },
+    },
+    {
+      verb: 'rename',
+      statement: {
+        kind: 'rename',
+        entity: 'field',
+        from: { model: 'Profile', field: 'name' },
+        to: { model: 'User', field: 'fullName' },
+      },
+    },
+  ]);
   expect(
     applied.map((entry) => entry.operationIndexes.length),
     `${label}: the model rename and the field rename with their companions`,
@@ -232,11 +252,9 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(plan.exitCode, `S1.05: plan with statements: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
-          ok: boolean;
           operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(plan);
-        expect(planned.ok, 'S1.05: plan succeeds').toBe(true);
         expectOnlyRenames(planned.operations, 'S1.05');
         expectAppliedStatements(planned.appliedStatements, planned.operations, 'S1.05');
 
@@ -284,11 +302,11 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx, [...RENAMES, '--json']);
         expect(update.exitCode, `S2.04: db update with statements: ${update.stderr}`).toBe(0);
         const updated = parseJsonOutput<{
-          ok: boolean;
+          mode: string;
           plan: { operations: readonly PlannedOperation[]; destination: { storageHash: string } };
           appliedStatements: readonly AppliedStatementReport[];
         }>(update);
-        expect(updated.ok, 'S2.04: db update succeeds without consent').toBe(true);
+        expect(updated.mode, 'S2.04: db update applies without consent').toBe('apply');
         expectOnlyRenames(updated.plan.operations, 'S2.04');
         expectAppliedStatements(updated.appliedStatements, updated.plan.operations, 'S2.04');
         await expectRenamedState(ctx, 'S2.05');

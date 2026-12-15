@@ -46,10 +46,10 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'failed', storageHash: appHash, previous: undefined },
+            { spaceId: 'app', outcome: 'failed', storageHash: appHash, previous: undefined },
             {
-              space: TEST_SPACE_ID,
-              status: 'missing-invariants',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'missing-invariants',
               storageHash: extHash,
               previous: undefined,
             },

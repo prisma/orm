@@ -30,8 +30,14 @@ import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 const FIXTURES_DIR = join(fixtureAppDir, 'fixtures/mongo-cli-journeys');
 
 interface AppliedStatementReport {
-  readonly description: string;
+  readonly verb: string;
+  readonly statement: unknown;
 }
+
+const DELETE_EVENT = {
+  verb: 'delete',
+  statement: { kind: 'delete', subject: { kind: 'model', model: 'Event' } },
+};
 
 function withDatabase(baseUri: string, dbName: string): string {
   const url = new URL(baseUri);
@@ -171,11 +177,10 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     ]);
     expect(plan.exitCode, `S1.06: plan with --delete: ${plan.stderr}`).toBe(0);
     expect(
-      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(
-        plan,
-      ).appliedStatements.map((entry) => entry.description),
+      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(plan)
+        .appliedStatements,
       'S1.06: the delete is applied',
-    ).toEqual(['delete model "Event"']);
+    ).toMatchObject([DELETE_EVENT]);
 
     const apply = await runMigrate(ctx);
     expect(apply.exitCode, `S1.07: migrate: ${apply.stderr}`).toBe(0);
@@ -206,11 +211,10 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     const deleted = await runDbUpdate(ctx, ['--no-interactive', '--delete', 'Event', '--json']);
     expect(deleted.exitCode, `S2.05: db update --delete Event: ${deleted.stderr}`).toBe(0);
     expect(
-      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(
-        deleted,
-      ).appliedStatements.map((entry) => entry.description),
+      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(deleted)
+        .appliedStatements,
       'S2.05: the delete is applied',
-    ).toEqual(['delete model "Event"']);
+    ).toMatchObject([DELETE_EVENT]);
     expect(await collections(dbName), 'S2.05: the collection is gone').toEqual(['users']);
   });
 

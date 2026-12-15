@@ -118,7 +118,6 @@ async function upgradeAfterHandover(
       expect(dbRefHash(dir)).toBe(upgradedHash);
       await verifyHasNoFindings(dir, connectionString);
       expect(await v8('migration', 'plan', '--name', 'after-upgrade')).toMatchObject({
-        ok: true,
         noOp: true,
         from: upgradedHash,
         to: upgradedHash,
@@ -141,11 +140,11 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
         );
         expect(await v8('db', 'sign')).toMatchObject({
           spaces: [
-            { space: 'app', status: 'updated', contract: { storageHash: hashes.upgraded } },
-            { space: 'citext', status: 'unchanged' },
+            { spaceId: 'app', outcome: 'updated', contract: { storageHash: hashes.upgraded } },
+            { spaceId: 'citext', outcome: 'unchanged' },
           ],
         });
-        expect(await v8('db', 'migrate')).toMatchObject({ ok: true, migrationsApplied: 0 });
+        expect(await v8('db', 'migrate')).toMatchObject({ mode: 'apply', migrations: [] });
       }),
     timeouts.spinUpPpgDev * 2,
   );
@@ -159,7 +158,7 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
           hashes,
         );
         expect(await v8('db', 'migrate', '--advance-ref', 'db')).toMatchObject({
-          ok: true,
+          mode: 'apply',
           signatureHash: hashes.upgraded,
           advancedRef: { name: 'db', hash: hashes.upgraded },
         });
@@ -176,7 +175,7 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
           hashes,
         );
         expect(await v8('db', 'migrate', '--no-advance-ref')).toMatchObject({
-          ok: true,
+          mode: 'apply',
           signatureHash: hashes.upgraded,
         });
         expect(dbRef()).toBe(hashes.earlier);

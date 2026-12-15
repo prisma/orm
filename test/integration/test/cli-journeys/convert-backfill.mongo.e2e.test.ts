@@ -13,6 +13,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  type EngineCommandResult,
   engineError,
   expectMigrationTsReproducesOps,
   type JourneyContext,
@@ -26,6 +27,13 @@ import {
   selfEmitMigration,
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
+
+/** The planner's warnings a run reported among its findings: what each says, why, and its kind. */
+function plannerWarnings(run: EngineCommandResult) {
+  return (run.presented?.diagnostics ?? [])
+    .filter((diagnostic) => diagnostic.code === 'MIGRATION.PLANNER_WARNING')
+    .map(({ summary, why, meta }) => ({ kind: meta?.['kind'], summary, why }));
+}
 
 function usersPsl(fields: string): string {
   return `// use prisma-8
@@ -185,7 +193,11 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
       const further = await runMigrationPlan(ctx, ['--from', changed, '--json']);
       return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
-    return { documents: after, planned: parseJsonOutput(planned) };
+    return {
+      documents: after,
+      planned: parseJsonOutput(planned),
+      plannerWarnings: plannerWarnings(planned),
+    };
   }
 
   /** Applies the change with `db update` and returns the documents and the output. */
@@ -209,7 +221,11 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
       return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
     });
-    return { documents: after, updated: parseJsonOutput(updated) };
+    return {
+      documents: after,
+      updated: parseJsonOutput(updated),
+      plannerWarnings: plannerWarnings(updated),
+    };
   }
 
   it('C1: --convert writes a data transform, and the filled update converts the values', async () => {
@@ -417,7 +433,7 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
 
     expect({
       documents: result.documents,
-      plannerWarnings: Reflect.get(result.planned, 'plannerWarnings'),
+      plannerWarnings: result.plannerWarnings,
     }).toEqual({
       documents: [{ email: 'a@example.com', status: 'active' }],
       plannerWarnings: [
@@ -443,10 +459,10 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
 
     expect({
       documents: result.documents,
-      warnings: JSON.stringify(Reflect.get(result.updated, 'plannerWarnings') ?? result.updated),
-    }).toMatchObject({
+      warnings: result.plannerWarnings.map(({ summary }) => summary),
+    }).toEqual({
       documents: [{ email: 'a@example.com', status: 'active' }],
-      warnings: expect.stringContaining('Field \\"User.status\\" gains enum \\"Status\\"'),
+      warnings: ['Field "User.status" gains enum "Status"'],
     });
   });
 });

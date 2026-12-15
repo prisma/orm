@@ -102,7 +102,11 @@ withTempDir(({ createTempDir }) => {
         expect(plan.exitCode, `E1.04: plan: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
           operations: readonly PlannedOperation[];
-          appliedStatements: readonly { description: string; operationIndexes: number[] }[];
+          appliedStatements: readonly {
+            verb: string;
+            statement: unknown;
+            operationIndexes: number[];
+          }[];
         }>(plan);
         expect(planned.operations.map(({ label }) => label)).toEqual([
           expect.stringMatching(/^Drop check constraint "task_status_check_/),
@@ -114,7 +118,13 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(planned.appliedStatements).toMatchObject([
           {
-            description: 'rename enum value "Status.ARCHIVED" to "Status.RETIRED"',
+            verb: 'rename',
+            statement: {
+              kind: 'rename',
+              entity: 'enumValue',
+              from: { enum: 'Status', member: 'ARCHIVED' },
+              to: { enum: 'Status', member: 'RETIRED' },
+            },
             operationIndexes: [2, 3],
           },
         ]);

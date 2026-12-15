@@ -133,12 +133,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: 'Database signed',
             spaces: [
               {
-                space: 'app',
-                status: 'created',
+                spaceId: 'app',
+                outcome: 'created',
                 contract: {
                   storageHash: expect.any(String),
                   profileHash: expect.any(String),
@@ -299,10 +297,14 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(4);
 
           expect(run.presented?.data).toMatchObject({
-            ok: false,
-            summary: expect.stringContaining('does not satisfy contract'),
-            spaces: [{ space: 'app', status: 'failed', schema: expect.anything() }],
+            spaces: [{ spaceId: 'app', outcome: 'failed', issues: expect.any(Array) }],
           });
+          expect(run.presented?.diagnostics).toEqual([
+            expect.objectContaining({
+              code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+              severity: 'error',
+            }),
+          ]);
         });
       },
       timeouts.spinUpPpgDev,

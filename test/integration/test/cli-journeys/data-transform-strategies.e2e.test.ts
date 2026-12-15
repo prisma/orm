@@ -369,7 +369,12 @@ withTempDir(({ createTempDir }) => {
         expect(planResult.exitCode, `plan: ${planResult.stderr}`).toBe(0);
         expect(parseJsonOutput(planResult)).toMatchObject({
           pendingPlaceholders: true,
-          appliedStatements: [{ verb: 'convert', description: 'convert field "User.score"' }],
+          appliedStatements: [
+            {
+              verb: 'convert',
+              statement: { kind: 'convert', field: { model: 'User', field: 'score' } },
+            },
+          ],
         });
 
         const migrationsDir = join(ctx.testDir, 'migrations', 'app');

@@ -111,10 +111,9 @@ withTempDir(({ createTempDir }) => {
           const payload = run.document as Record<string, unknown>;
 
           expect(payload).toMatchObject({
-            ok: true,
             mode: 'plan',
+            target: { familyId: 'sql', id: 'postgres' },
             plan: {
-              targetId: expect.any(String),
               destination: { storageHash: expect.any(String) },
               operations: expect.any(Array),
               preview: { statements: expect.any(Array) },
@@ -487,16 +486,11 @@ withTempDir(({ createTempDir }) => {
           const payload = run.document as Record<string, unknown>;
 
           expect(payload).toMatchObject({
-            ok: true,
             mode: 'plan',
+            target: { familyId: 'sql', id: 'postgres' },
             plan: {
-              targetId: expect.any(String),
               destination: { storageHash: expect.any(String) },
               operations: expect.any(Array),
-            },
-            summary: expect.any(String),
-            timings: {
-              total: expect.any(Number),
             },
           });
           expect(payload).not.toHaveProperty('origin');

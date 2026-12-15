@@ -42,7 +42,7 @@ describe('ports/prisma/functional/relationMode-gh-m-to-n › emit @map', () => {
       async () => {
         const run = await emitVariant(variant);
         expect(run.exitCode).toBe(0);
-        expect(run.presented?.data).toMatchObject({ ok: true });
+        expect(run.presented?.data).toMatchObject({ storageHash: expect.any(String) });
       },
       timeouts.typeScriptCompilation,
     );

@@ -254,7 +254,7 @@ withTempDir(({ createTempDir }) => {
           expect(parsed['plannedAdvanceRef']).toEqual(
             expect.objectContaining({ name: 'db', hash: expect.any(String) }),
           );
-          expect(parsed['advancedRef']).toBeNull();
+          expect(parsed).not.toHaveProperty('advancedRef');
           expect(noRefFilesUnder(refsDir)).toBe(true);
         });
       },
@@ -276,7 +276,7 @@ withTempDir(({ createTempDir }) => {
           expect(parsed['advancedRef']).toEqual(
             expect.objectContaining({ name: 'db', hash: expect.any(String) }),
           );
-          expect(parsed['plannedAdvanceRef']).toBeNull();
+          expect(parsed).not.toHaveProperty('plannedAdvanceRef');
         });
       },
       timeouts.spinUpPpgDev,
@@ -561,7 +561,7 @@ withTempDir(({ createTempDir }) => {
           expect(parsed['plannedAdvanceRef']).toEqual(
             expect.objectContaining({ name: 'db', hash: expect.any(String) }),
           );
-          expect(parsed['advancedRef']).toBeNull();
+          expect(parsed).not.toHaveProperty('advancedRef');
           expect(noRefFilesUnder(refsDir)).toBe(true);
         });
       },
@@ -590,7 +590,7 @@ withTempDir(({ createTempDir }) => {
           expect(parsed['advancedRef']).toEqual(
             expect.objectContaining({ name: 'db', hash: expect.any(String) }),
           );
-          expect(parsed['plannedAdvanceRef']).toBeNull();
+          expect(parsed).not.toHaveProperty('plannedAdvanceRef');
         });
       },
       timeouts.spinUpPpgDev,

@@ -78,7 +78,9 @@ withTempDir(({ createTempDir }) => {
 
         const signJson = await runDbSign(ctx, ['--json']);
         expect(signJson.exitCode, 'F.08: db sign json').toBe(0);
-        expect(engineDocument(signJson), 'F.08: json ok').toMatchObject({ ok: true });
+        expect(engineDocument(signJson), 'F.08: the app space is signed').toMatchObject({
+          spaces: [{ spaceId: 'app', outcome: 'unchanged' }],
+        });
       },
       timeouts.spinUpPpgDev,
     );
@@ -123,12 +125,11 @@ withTempDir(({ createTempDir }) => {
           engineDocument(signJsonFail),
           'G.05: the app space is reported with its verify result',
         ).toMatchObject({
-          ok: false,
           spaces: [
             {
-              space: 'app',
-              status: 'failed',
-              schema: { ok: false, code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED' },
+              spaceId: 'app',
+              outcome: 'failed',
+              issues: expect.arrayContaining([expect.anything()]),
             },
           ],
         });

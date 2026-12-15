@@ -536,11 +536,16 @@ withTempDir(({ createTempDir }) => {
           const plan = await runMigrationPlan(ctx, [...fromLatest(ctx), '--name', 'zip', '--json']);
           expect(plan.exitCode, `V5.04: plan: ${plan.stderr}`).toBe(0);
           expect(
-            parseJsonOutput<{ operations: readonly unknown[]; summary: string }>(plan),
+            parseJsonOutput<{
+              operations: readonly unknown[];
+              changedStorageEntities: readonly unknown[];
+            }>(plan),
             'V5.04: no operations',
           ).toMatchObject({
             operations: [],
-            summary: expect.stringContaining('What changed: value object "public.Home".'),
+            changedStorageEntities: [
+              { namespaceId: 'public', entityKind: 'valueObject', entityName: 'Home' },
+            ],
           });
           const migrate = await runMigrate(ctx);
           expect(migrate.exitCode, `V5.05: migrate: ${migrate.stderr}`).toBe(0);

@@ -70,9 +70,9 @@ async function pendingRefWithPolicies(project: PolicyProject) {
 }
 
 interface MigrateJson {
-  readonly migrationsApplied: number;
-  readonly signatureHash: string;
-  readonly summary: string;
+  readonly mode: 'plan' | 'apply';
+  readonly migrations: readonly unknown[];
+  readonly signatureHash?: string;
   readonly databasePoliciesUpdated?: readonly unknown[];
 }
 
@@ -200,14 +200,12 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
 
         expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
         const document = parseJsonOutput<MigrateJson>(applied);
-        expect(document).toMatchObject({
-          migrationsApplied: 1,
+        expect({ ...document, migrations: document.migrations.length }).toMatchObject({
+          mode: 'apply',
+          migrations: 1,
           signatureHash: next,
           databasePoliciesUpdated: [CHANGE_DIFFERENCE],
         });
-        expect(document.summary).toMatch(
-          /^Applied 1 migration\(s\) \(\d+ operation\(s\)\) across 1 contract space\(s\); policies updated: change: migrate$/,
-        );
         expect({
           storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
@@ -236,8 +234,8 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
 
         expect(recorded.exitCode, `db migrate: ${recorded.stdout}\n${recorded.stderr}`).toBe(0);
         expect(parseJsonOutput<MigrateJson>(recorded)).toMatchObject({
-          migrationsApplied: 0,
-          summary: 'Policies updated: change: migrate',
+          mode: 'apply',
+          migrations: [],
           databasePoliciesUpdated: [CHANGE_DIFFERENCE],
         });
         expect({
@@ -268,11 +266,11 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
         const document = parseJsonOutput<MigrateJson>(applied);
         expect({
-          migrationsApplied: document.migrationsApplied,
+          migrations: document.migrations.length,
           signatureHash: document.signatureHash,
           databasePoliciesUpdated: document.databasePoliciesUpdated,
         }).toStrictEqual({
-          migrationsApplied: 1,
+          migrations: 1,
           signatureHash: next,
           databasePoliciesUpdated: undefined,
         });

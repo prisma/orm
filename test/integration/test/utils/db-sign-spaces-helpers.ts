@@ -25,8 +25,8 @@ export interface Project {
 }
 
 interface SignedSpaceJson {
-  readonly space: string;
-  readonly status: string;
+  readonly spaceId: string;
+  readonly outcome: string;
   readonly contract: { readonly storageHash: string };
   readonly previous?: { readonly storageHash: string };
 }
@@ -67,8 +67,8 @@ function emittedStorageHash(project: Project): string {
 export function signedSpaces(run: { readonly presented: { readonly data: unknown } | undefined }) {
   const data = run.presented?.data as { readonly spaces: readonly SignedSpaceJson[] } | undefined;
   return (data?.spaces ?? []).map((space) => ({
-    space: space.space,
-    status: space.status,
+    spaceId: space.spaceId,
+    outcome: space.outcome,
     storageHash: space.contract.storageHash,
     previous: space.previous?.storageHash,
   }));
@@ -140,10 +140,10 @@ export async function signRefusingTestSpace(
 
   expect(first.exitCode, `first sign: ${first.stderr}`).toBe(4);
   expect(signedSpaces(first)).toEqual([
-    { space: 'app', status: 'created', storageHash: hashes.appHash, previous: undefined },
+    { spaceId: 'app', outcome: 'created', storageHash: hashes.appHash, previous: undefined },
     {
-      space: TEST_SPACE_ID,
-      status: 'missing-invariants',
+      spaceId: TEST_SPACE_ID,
+      outcome: 'missing-invariants',
       storageHash: hashes.extHash,
       previous: undefined,
     },

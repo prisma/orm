@@ -45,10 +45,13 @@ withTempDir(({ createTempDir }) => {
         expect(listed.exitCode).toBe(0);
         expect(terminal).toMatchObject({ ok: true, exitCode: 0 });
         const list = listed.presented?.data as {
-          spaces: ReadonlyArray<{ space: string; migrations: ReadonlyArray<{ name: string }> }>;
+          spaces: ReadonlyArray<{
+            spaceId: string;
+            migrations: ReadonlyArray<{ dirName: string }>;
+          }>;
         };
-        expect(list.spaces.map((space) => space.space)).toEqual(['app']);
-        const names = list.spaces[0]?.migrations.map((migration) => migration.name) ?? [];
+        expect(list.spaces.map((space) => space.spaceId)).toEqual(['app']);
+        const names = list.spaces[0]?.migrations.map((migration) => migration.dirName) ?? [];
         expect(names).toHaveLength(2);
         expect(names.some((name) => name.includes('initial'))).toBe(true);
         expect(names.some((name) => name.includes('add_name'))).toBe(true);
@@ -81,10 +84,10 @@ withTempDir(({ createTempDir }) => {
         const ctx = await projectWithTwoMigrations();
 
         const listed = await runMigrationList(ctx, ['--space', 'app', '--json']);
-        const list = listed.presented?.data as { spaces: ReadonlyArray<{ space: string }> };
+        const list = listed.presented?.data as { spaces: ReadonlyArray<{ spaceId: string }> };
 
         expect(listed.exitCode).toBe(0);
-        expect(list.spaces.map((space) => space.space)).toEqual(['app']);
+        expect(list.spaces.map((space) => space.spaceId)).toEqual(['app']);
       },
       timeouts.coldTransformImport,
     );
@@ -118,7 +121,7 @@ withTempDir(({ createTempDir }) => {
         const listed = await runMigrationList(ctx, ['--json']);
 
         expect(listed.exitCode).toBe(0);
-        expect(listed.presented?.data).toMatchObject({ ok: true });
+        expect(listed.presented?.data).toEqual({ spaces: [{ spaceId: 'app', migrations: [] }] });
       },
       timeouts.typeScriptCompilation,
     );

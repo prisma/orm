@@ -118,11 +118,11 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           const migrate = async () => {
             const result = await v8('db', 'migrate', '--advance-ref', 'db');
             expect(result).toMatchObject({
-              ok: true,
-              migrationsApplied: 1,
+              mode: 'apply',
               signatureHash: storageHash(dir),
               advancedRef: { name: 'db', hash: storageHash(dir) },
             });
+            expect(result['migrations']).toHaveLength(1);
             expect(dbRefHash(dir)).toBe(storageHash(dir));
           };
 
@@ -134,7 +134,10 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
               '--json',
             ]);
             expect(strict.status, strict.output).toBe(0);
-            expect(resultEnvelope(strict.output).result).toMatchObject({ ok: true, unclaimed: [] });
+            expect(resultEnvelope(strict.output).result).toMatchObject({
+              outcome: 'match',
+              unclaimed: [],
+            });
             await verifyHasNoFindings(dir, connectionString);
             expect(
               await v7(
@@ -329,7 +332,6 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             await v8('contract', 'emit');
             expect(storageHash(dir)).toBe(sequenceHash);
             expect(await v8('migration', 'plan', '--name', name)).toMatchObject({
-              ok: true,
               noOp: true,
               from: sequenceHash,
               to: sequenceHash,
@@ -360,11 +362,8 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             const replayed = resultEnvelope(
               await run(dir, freshUrl, 'prisma', ['db', 'migrate', '--json']),
             ).result;
-            expect(replayed).toMatchObject({
-              ok: true,
-              migrationsApplied: 6,
-              signatureHash: keyHash,
-            });
+            expect(replayed).toMatchObject({ mode: 'apply', signatureHash: keyHash });
+            expect(replayed['migrations']).toHaveLength(6);
             expect(await constraintNames(freshUrl)).toEqual(
               await constraintNames(connectionString),
             );
@@ -375,7 +374,10 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
               '--json',
             ]);
             expect(strict.status, strict.output).toBe(0);
-            expect(resultEnvelope(strict.output).result).toMatchObject({ ok: true, unclaimed: [] });
+            expect(resultEnvelope(strict.output).result).toMatchObject({
+              outcome: 'match',
+              unclaimed: [],
+            });
           });
           expect(dbRefHash(dir)).toBe(keyHash);
         });

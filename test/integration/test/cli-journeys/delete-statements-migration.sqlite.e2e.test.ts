@@ -82,7 +82,8 @@ const TO_REQUIRED_FIELD_PSL = TO_PSL.replace(
 const RENAMES = ['--rename', 'Profile:User', '--rename', 'User.name:User.fullName'] as const;
 
 interface AppliedStatementReport {
-  readonly description: string;
+  readonly verb: string;
+  readonly statement: unknown;
 }
 
 type SqliteJourney = JourneyContext & { readonly dbPath: string };
@@ -167,10 +168,26 @@ async function expectRenamedWithoutLegacy(ctx: SqliteJourney, label: string): Pr
   expect(verify.exitCode, `${label}: db verify --schema-only: ${verify.stderr}`).toBe(0);
 }
 
-const STATEMENT_DESCRIPTIONS = [
-  'rename model "Profile" to "User"',
-  'rename field "User.name" to "User.fullName"',
-  'delete model "Legacy"',
+const APPLIED_STATEMENTS = [
+  {
+    verb: 'rename',
+    statement: {
+      kind: 'rename',
+      entity: 'model',
+      from: { model: 'Profile' },
+      to: { model: 'User' },
+    },
+  },
+  {
+    verb: 'rename',
+    statement: {
+      kind: 'rename',
+      entity: 'field',
+      from: { model: 'Profile', field: 'name' },
+      to: { model: 'User', field: 'fullName' },
+    },
+  },
+  { verb: 'delete', statement: { kind: 'delete', subject: { kind: 'model', model: 'Legacy' } } },
 ];
 
 withTempDir(({ createTempDir }) => {
@@ -208,11 +225,10 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(plan.exitCode, `S1.06: plan with --delete: ${plan.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(
-            plan,
-          ).appliedStatements.map((entry) => entry.description),
+          parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(plan)
+            .appliedStatements,
           'S1.06: the renames, then the delete',
-        ).toEqual(STATEMENT_DESCRIPTIONS);
+        ).toMatchObject(APPLIED_STATEMENTS);
 
         const apply = await runMigrate(ctx);
         expect(apply.exitCode, `S1.07: migrate: ${apply.stderr}`).toBe(0);
@@ -259,11 +275,10 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx, [...RENAMES, '--delete', 'Legacy', '--json']);
         expect(update.exitCode, `S2.05: db update with --delete: ${update.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(
-            update,
-          ).appliedStatements.map((entry) => entry.description),
+          parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(update)
+            .appliedStatements,
           'S2.05: the renames, then the delete',
-        ).toEqual(STATEMENT_DESCRIPTIONS);
+        ).toMatchObject(APPLIED_STATEMENTS);
         await expectRenamedWithoutLegacy(ctx, 'S2.06');
 
         const again = await runDbUpdate(ctx, [...RENAMES, '--delete', 'Legacy', '--json']);

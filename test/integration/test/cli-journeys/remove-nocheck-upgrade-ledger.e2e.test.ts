@@ -153,7 +153,7 @@ withTempDir(({ createTempDir }) => {
 
         const migrate = await runMigrate(ctx, ['--json']);
         expect(migrate.exitCode, `db migrate\n${output(migrate)}`).toBe(0);
-        expect(migrate.presented?.data).toMatchObject({ summary: 'Already up to date' });
+        expect(migrate.presented?.data).toMatchObject({ mode: 'apply', migrations: [] });
 
         const verify = await runDbVerify(ctx);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
@@ -161,19 +161,19 @@ withTempDir(({ createTempDir }) => {
         const status = await runMigrationStatus(ctx, ['--json']);
         expect(status.exitCode, `migration status\n${output(status)}`).toBe(0);
         const report = status.presented?.data as {
-          readonly summary: string;
           readonly spaces: readonly {
-            readonly migrations: readonly { readonly name: string; readonly status: unknown }[];
+            readonly state: string;
+            readonly migrations: readonly { readonly dirName: string; readonly status?: unknown }[];
           }[];
         };
         expect({
-          summary: report.summary,
+          state: report.spaces[0]?.state,
           migrations: report.spaces[0]?.migrations
-            .map(({ name, status }) => ({ name, status }))
-            .sort((x, y) => (x.name < y.name ? -1 : 1)),
+            .map(({ dirName, status }) => ({ dirName, status }))
+            .sort((x, y) => (x.dirName < y.dirName ? -1 : 1)),
         }).toEqual({
-          summary: 'Up to date',
-          migrations: migrations.map(({ name }) => ({ name, status: null })),
+          state: 'up-to-date',
+          migrations: migrations.map(({ name }) => ({ dirName: name, status: undefined })),
         });
       },
       timeouts.spinUpPpgDev,

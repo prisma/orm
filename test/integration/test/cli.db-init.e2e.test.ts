@@ -73,10 +73,9 @@ withTempDir(({ createTempDir }) => {
 
             // Verify structure
             expect(jsonOutput).toMatchObject({
-              ok: true,
               mode: 'apply',
+              target: { familyId: 'sql', id: 'postgres' },
               plan: {
-                targetId: expect.any(String),
                 destination: {
                   storageHash: expect.any(String),
                 },
@@ -88,10 +87,6 @@ withTempDir(({ createTempDir }) => {
               },
               signature: {
                 storageHash: expect.any(String),
-              },
-              summary: expect.any(String),
-              timings: {
-                total: expect.any(Number),
               },
             });
           });
@@ -168,18 +163,13 @@ withTempDir(({ createTempDir }) => {
 
             // Verify structure
             expect(jsonOutput).toMatchObject({
-              ok: true,
               mode: 'plan',
+              target: { familyId: 'sql', id: 'postgres' },
               plan: {
-                targetId: expect.any(String),
                 destination: {
                   storageHash: expect.any(String),
                 },
                 operations: expect.any(Array),
-              },
-              summary: expect.any(String),
-              timings: {
-                total: expect.any(Number),
               },
             });
 
@@ -273,13 +263,11 @@ withTempDir(({ createTempDir }) => {
 
             // Verify structure - should be noop with existing signature.
             // The noop case routes through `execute` with an
-            // empty plan; the summary reflects the across-spaces envelope
-            // rather than a bare "already at target" string.
+            // empty plan.
             expect(jsonOutput).toMatchObject({
-              ok: true,
               mode: 'apply',
+              target: { familyId: 'sql', id: 'postgres' },
               plan: {
-                targetId: expect.any(String),
                 destination: {
                   storageHash: expect.any(String),
                 },
@@ -292,7 +280,6 @@ withTempDir(({ createTempDir }) => {
               signature: {
                 storageHash: expect.any(String),
               },
-              summary: expect.stringContaining('Applied 0 operation'),
             });
           });
         },

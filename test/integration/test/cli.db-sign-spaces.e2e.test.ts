@@ -60,10 +60,10 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
+            { spaceId: 'app', outcome: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
             {
-              space: PGVECTOR_SPACE_ID,
-              status: 'updated',
+              spaceId: PGVECTOR_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },
@@ -107,15 +107,20 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
-            { space: TEST_SPACE_ID, status: 'failed', storageHash: extHash, previous: undefined },
+            { spaceId: 'app', outcome: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
+            {
+              spaceId: TEST_SPACE_ID,
+              outcome: 'failed',
+              storageHash: extHash,
+              previous: undefined,
+            },
           ]);
           expect(sign.presented?.diagnostics).toEqual([
             expect.objectContaining({
               code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
               severity: 'error',
               meta: expect.objectContaining({
-                space: TEST_SPACE_ID,
+                spaceId: TEST_SPACE_ID,
                 schemaIssues: expect.arrayContaining([
                   expect.objectContaining({ path: expect.arrayContaining(['test_box']) }),
                 ]),
@@ -163,10 +168,10 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
+            { spaceId: 'app', outcome: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
             {
-              space: TEST_SPACE_ID,
-              status: 'updated',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },
@@ -203,7 +208,7 @@ withTempDir(({ createTempDir }) => {
           summary: 'Contract signature of space "app" changed while db sign ran',
           meta: {
             reason: 'storageHash',
-            space: 'app',
+            spaceId: 'app',
             expectedStorageHash: OLD_APP_HASH,
             foundStorageHash: MOVED_APP_HASH,
             destinationStorageHash: appHash,
@@ -238,10 +243,10 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'conflict', storageHash: appHash, previous: undefined },
+            { spaceId: 'app', outcome: 'conflict', storageHash: appHash, previous: undefined },
             {
-              space: TEST_SPACE_ID,
-              status: 'updated',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },
@@ -289,10 +294,10 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'conflict', storageHash: appHash, previous: undefined },
+            { spaceId: 'app', outcome: 'conflict', storageHash: appHash, previous: undefined },
             {
-              space: TEST_SPACE_ID,
-              status: 'updated',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },

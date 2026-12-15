@@ -38,7 +38,6 @@ interface PlannedOperation {
 }
 
 interface AppliedStatementReport {
-  readonly description: string;
   readonly operationIndexes: readonly number[];
 }
 
@@ -162,7 +161,6 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(plan.exitCode, `M1.05: plan with the move: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
-          ok: boolean;
           operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(plan);
@@ -223,7 +221,6 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx, [...MOVE, '--no-interactive', '--json']);
         expect(update.exitCode, `M2.05: db update with the move: ${update.stderr}`).toBe(0);
         const updated = parseJsonOutput<{
-          ok: boolean;
           plan: { operations: readonly PlannedOperation[] };
           appliedStatements: readonly AppliedStatementReport[];
         }>(update);

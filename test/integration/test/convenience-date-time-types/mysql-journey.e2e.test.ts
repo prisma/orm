@@ -12,10 +12,10 @@ import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  dbVerifyIssues,
   type JourneyContext,
   latestMigrationDirName,
   mysqlPslConfigFixture,
-  parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
   runDbVerify,
@@ -216,9 +216,7 @@ withTempDir(({ createTempDir }) => {
 
           const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
           expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
-          expect(
-            parseJsonOutput<{ schema: { issues: readonly unknown[] } }>(verify).schema.issues,
-          ).toEqual([]);
+          expect(dbVerifyIssues(verify)).toEqual([]);
 
           const db = client(ctx, url);
           try {

@@ -101,8 +101,8 @@ withTempDir(({ createTempDir }) => {
         );
         const apply2 = await runMigrate(ctx, ['--to', rollbackTarget, '-y', '--json']);
         expect(apply2.exitCode, 'apply rollback').toBe(0);
-        const applied2 = parseJsonOutput<{ ok: boolean; signatureHash: string }>(apply2);
-        expect(applied2.ok, 'rollback applied ok').toBe(true);
+        const applied2 = parseJsonOutput<{ mode: string; signatureHash: string }>(apply2);
+        expect(applied2.mode, 'rollback applied').toBe('apply');
         expect(applied2.signatureHash, 'signature moved back to C1').toBe(c1Hash);
 
         // Graph has cycle (C1→C2→C1); planning from the rollback tip
@@ -140,9 +140,11 @@ withTempDir(({ createTempDir }) => {
         // J.06: apply and verify status
         const apply3 = await runMigrate(ctx, ['--json']);
         expect(apply3.exitCode, 'J.06: apply add-bio').toBe(0);
-        const applyResult = parseJsonOutput<{ ok: boolean; migrationsApplied: number }>(apply3);
-        expect(applyResult.ok, 'J.06: ok').toBe(true);
-        expect(applyResult.migrationsApplied, 'J.06: applied 1').toBe(1);
+        const applyResult = parseJsonOutput<{ mode: string; migrations: readonly unknown[] }>(
+          apply3,
+        );
+        expect(applyResult.mode, 'J.06: applied, not planned').toBe('apply');
+        expect(applyResult.migrations, 'J.06: applied 1').toHaveLength(1);
 
         const status = await runMigrationStatus(ctx, ['--json']);
         expect(status.exitCode, 'J.06: status').toBe(0);

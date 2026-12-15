@@ -68,6 +68,22 @@ interface SourceDiagnostic {
   readonly span?: { readonly start: { readonly line: number } };
 }
 
+/** What a `db verify --json` run found: its outcome and mode, whether it was strict, and the schema warnings of every space. */
+function verifyFindings(run: { readonly presented?: { readonly data: unknown } | undefined }) {
+  const data = run.presented?.data as {
+    readonly outcome: string;
+    readonly mode: string;
+    readonly strict?: boolean;
+    readonly spaces?: readonly { readonly warnings: readonly unknown[] }[];
+  };
+  return {
+    outcome: data.outcome,
+    mode: data.mode,
+    strict: data.strict,
+    warnings: data.spaces?.flatMap((space) => space.warnings),
+  };
+}
+
 function output(run: { readonly stdout: string; readonly stderr: string }): string {
   return `${stripAnsi(run.stderr)}\n${stripAnsi(run.stdout)}`;
 }
@@ -95,7 +111,6 @@ withTempDir(({ createTempDir }) => {
         expect(contractDts).toContain("['public']['Post']['title']");
         expect(contractDts).not.toContain("['public']['Post']['search']");
         expect(emit.presented?.data).toMatchObject({
-          ok: true,
           storageHash: expect.any(String),
           files: { json: expect.any(String), dts: expect.any(String) },
         });
@@ -198,18 +213,20 @@ withTempDir(({ createTempDir }) => {
 
         const verify = await runDbVerify(ctx, ['--json']);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
-        expect(verify.presented?.data).toMatchObject({
-          ok: true,
+        expect(verifyFindings(verify)).toEqual({
+          outcome: 'match',
           mode: 'full',
-          schema: { strict: false, warnings: [] },
+          strict: false,
+          warnings: [],
         });
 
         const strictVerify = await runDbVerify(ctx, ['--json', '--strict']);
         expect(strictVerify.exitCode, `db verify --strict\n${output(strictVerify)}`).toBe(0);
-        expect(strictVerify.presented?.data).toMatchObject({
-          ok: true,
+        expect(verifyFindings(strictVerify)).toEqual({
+          outcome: 'match',
           mode: 'full',
-          schema: { strict: true, warnings: [] },
+          strict: true,
+          warnings: [],
         });
       },
       timeouts.spinUpPpgDev,

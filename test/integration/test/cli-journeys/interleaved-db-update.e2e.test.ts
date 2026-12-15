@@ -109,11 +109,10 @@ withTempDir(({ createTempDir }) => {
         const apply2 = await runMigrate(ctx, ['--json']);
         expect(apply2.exitCode, '5: apply noop').toBe(0);
         const apply2Result = parseJsonOutput<{
-          migrationsApplied: number;
+          migrations: readonly unknown[];
           signatureHash: string;
-          summary: string;
         }>(apply2);
-        expect(apply2Result.migrationsApplied, '5: 0 applied (already there)').toBe(0);
+        expect(apply2Result.migrations, '5: 0 applied (already there)').toHaveLength(0);
         expect(apply2Result.signatureHash, '5: signature still at C3').toBe(c3Hash);
 
         // 6. Future migrations resume normally: C3 → C4 (add avatar)
@@ -135,12 +134,12 @@ withTempDir(({ createTempDir }) => {
         const apply3 = await runMigrate(ctx, ['--json']);
         expect(apply3.exitCode, '6: apply C3→C4').toBe(0);
         const apply3Result = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
+          mode: string;
+          migrations: readonly unknown[];
           signatureHash: string;
         }>(apply3);
-        expect(apply3Result.ok, '6: ok').toBe(true);
-        expect(apply3Result.migrationsApplied, '6: applied 1').toBe(1);
+        expect(apply3Result.mode, '6: applied, not planned').toBe('apply');
+        expect(apply3Result.migrations, '6: applied 1').toHaveLength(1);
         expect(apply3Result.signatureHash, '6: signature at C4').toBe(c4Hash);
 
         // 7. Status clean

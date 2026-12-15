@@ -143,14 +143,19 @@ withTempDir(({ createTempDir }) => {
         expect(plan.exitCode, `S1.04: plan: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
           operations: readonly { label: string }[];
-          appliedStatements: readonly { description: string; operationIndexes: number[] }[];
+          appliedStatements: readonly { statement: object; operationIndexes: number[] }[];
         }>(plan);
         expect(planned.operations.map(({ label }) => label)[0]).toBe(
           'Replace value "archived" with "retired" in column "status" of "task"',
         );
         expect(planned.appliedStatements).toMatchObject([
           {
-            description: 'rename enum value "Status.ARCHIVED" to "Status.RETIRED"',
+            statement: {
+              kind: 'rename',
+              entity: 'enumValue',
+              from: { enum: 'Status', member: 'ARCHIVED' },
+              to: { enum: 'Status', member: 'RETIRED' },
+            },
             operationIndexes: [0],
           },
         ]);

@@ -21,10 +21,10 @@ import {
 } from '../utils/journey-test-helpers';
 
 interface LedgerRecordJson {
-  readonly space: string;
-  readonly name: string;
-  readonly fromContract: string | null;
-  readonly toContract: string;
+  readonly spaceId: string;
+  readonly dirName: string;
+  readonly from?: string;
+  readonly to: string;
   readonly operationCount: number;
 }
 
@@ -62,23 +62,17 @@ withTempDir(({ createTempDir }) => {
         expect((await runMigrate(ctx)).exitCode, 'apply v2').toBe(0);
 
         const log = await runMigrationLog(ctx, ['--json']);
-        const document = log.presented?.data as {
-          ok: boolean;
-          summary: string;
-          records: readonly LedgerRecordJson[];
-        };
+        const document = log.presented?.data as { records: readonly LedgerRecordJson[] };
 
         expect(log.exitCode).toBe(0);
         expect(log.envelope).toMatchObject({ ok: true, exitCode: 0 });
-        expect(document.ok).toBe(true);
-        expect(document.summary).toBe('2 migration(s) applied');
-        expect(document.records.map((record) => record.name)).toEqual([
+        expect(document.records.map((record) => record.dirName)).toEqual([
           expect.stringContaining('initial'),
           expect.stringContaining('add_name_column'),
         ]);
-        expect(document.records.every((record) => record.space === 'app')).toBe(true);
+        expect(document.records.every((record) => record.spaceId === 'app')).toBe(true);
         // The ledger records the chain, so each edge starts where the last ended.
-        expect(document.records[1]?.fromContract).toBe(document.records[0]?.toContract);
+        expect(document.records[1]?.from).toBe(document.records[0]?.to);
 
         // Human mode draws the table for the reader on stderr; stdout carries
         // the frame stream alone, in either mode.

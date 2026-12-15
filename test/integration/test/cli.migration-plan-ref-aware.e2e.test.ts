@@ -31,8 +31,7 @@ interface MigrationManifest {
 }
 
 interface PlanJsonResult {
-  readonly ok?: boolean;
-  readonly from: string | null;
+  readonly from?: string;
   readonly to: string;
   readonly dir?: string;
   readonly baselineDir?: string;
@@ -204,13 +203,11 @@ withTempDir(({ createTempDir }) => {
             const apply = await runMigrate(ctx, ['--advance-ref', 'db', '--json']);
             expect(apply.exitCode).toBe(0);
             const applyJson = parseJsonOutput<{
-              ok: boolean;
-              migrationsApplied: number;
+              migrations: readonly unknown[];
               signatureHash: string;
-              advancedRef: { name: string; hash: string } | null;
+              advancedRef?: { name: string; hash: string };
             }>(apply);
-            expect(applyJson.ok).toBe(true);
-            expect(applyJson.migrationsApplied).toBeGreaterThanOrEqual(1);
+            expect(applyJson.migrations.length).toBeGreaterThanOrEqual(1);
             expect(applyJson.signatureHash).toBe(planJson.to);
             expect(applyJson.advancedRef).toEqual({
               name: 'db',
@@ -461,13 +458,11 @@ withTempDir(({ createTempDir }) => {
             const apply = await runMigrate(ctx, ['--advance-ref', 'db', '--json']);
             expect(apply.exitCode).toBe(0);
             const applyJson = parseJsonOutput<{
-              ok: boolean;
-              migrationsApplied: number;
+              migrations: readonly unknown[];
               signatureHash: string;
-              advancedRef: { name: string; hash: string } | null;
+              advancedRef?: { name: string; hash: string };
             }>(apply);
-            expect(applyJson.ok).toBe(true);
-            expect(applyJson.migrationsApplied).toBe(0);
+            expect(applyJson.migrations.length).toBe(0);
             expect(applyJson.signatureHash).toBe(dbRefHash);
             expect(applyJson.advancedRef).toEqual({ name: 'db', hash: dbRefHash });
             expect(readDbRefHash(ctx)).toBe(dbRefHash);

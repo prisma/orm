@@ -75,7 +75,7 @@ withTempDir(({ createTempDir }) => {
 
         const plan = await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json']);
         expect(plan.exitCode, 'plan').toBe(0);
-        const planFrom = parseJsonOutput<{ from: string | null }>(plan).from;
+        const planFrom = parseJsonOutput<{ from?: string }>(plan).from;
 
         const statusMigrations = await runMigrationStatus(ctx, [
           '--from',
@@ -381,13 +381,17 @@ withTempDir(({ createTempDir }) => {
           const status = await runMigrationStatus(ctx, ['--json']);
 
           expect(status.exitCode).toBe(0);
-          const statusJson = parseMigrationStatusJson(status);
-          expect(statusJson.summary).toContain('not in the on-disk migration graph');
-          const hints =
-            statusJson.diagnostics?.flatMap((diagnostic) => [
-              diagnostic.message,
-              ...(diagnostic.hints ?? []),
-            ]) ?? [];
+          expect(migrationStatusAppSpace(parseMigrationStatusJson(status)).state).toBe(
+            'signature-not-in-graph',
+          );
+          const diagnostics = status.presented?.diagnostics ?? [];
+          expect(diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+            'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+          );
+          const hints = diagnostics.flatMap((diagnostic) => [
+            diagnostic.summary,
+            ...diagnostic.nextActions.flatMap((action) => [action.label, action.command ?? '']),
+          ]);
           expect(hints.join('\n')).toMatch(/db sign/i);
           expect(hints.join('\n')).toMatch(/db update/i);
         },
@@ -428,9 +432,8 @@ withTempDir(({ createTempDir }) => {
           const json = parseMigrationStatusJson(status);
           const appSpace = migrationStatusAppSpace(json);
 
-          expect(json.ok).toBe(true);
-          expect(json.summary).toBeTruthy();
-          expect(appSpace.space).toBe('app');
+          expect(appSpace.state).toBe('up-to-date');
+          expect(appSpace.spaceId).toBe('app');
           expect(appSpace.targetContract).toBeTruthy();
           expect(appSpace.migrations.length).toBeGreaterThan(0);
           expect(appSpace.migrations[0]?.status).toBe('applied');
@@ -506,10 +509,13 @@ withTempDir(({ createTempDir }) => {
 
           const status = await runMigrationStatus(ctx, ['--json']);
           expect(status.exitCode).toBe(0);
-          const json = parseMigrationStatusJson(status);
-          expect(json.summary).toContain("to the application's contract");
-          expect(json.summary).toContain(
-            `Run \`{bin} migration plan --from <contract> --name <name>\` to author one. The migration history that continues from where the database is has more than one end, so replace <contract> with one of ${ends
+          expect(migrationStatusAppSpace(parseMigrationStatusJson(status)).state).toBe('no-path');
+          const human = await runMigrationStatus(ctx);
+          expect(human.exitCode).toBe(0);
+          const out = stripAnsi(human.stderr);
+          expect(out).toContain("to the application's contract");
+          expect(out).toContain(
+            `Run \`prisma-test migration plan --from <contract> --name <name>\` to author one. The migration history that continues from where the database is has more than one end, so replace <contract> with one of ${ends
               .sort()
               .map((end) => `\`${end}\``)
               .join(', ')}.`,

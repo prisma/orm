@@ -291,8 +291,7 @@ withTempDir(({ createTempDir }) => {
             expect((await runMigrate(ctx, ['--json'])).exitCode).toBe(0);
             const second = await runMigrate(ctx, ['--json']);
             expect(second.exitCode).toBe(0);
-            const json = parseJsonOutput<{ ok: boolean }>(second);
-            expect(json.ok).toBe(true);
+            expect(parseJsonOutput(second)).toMatchObject({ mode: 'apply', migrations: [] });
           });
         });
       },
@@ -428,7 +427,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints no migration plan for a --show from a contract no migration records',
+      'prints no migration plan for a --dry-run from a contract no migration records',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -438,8 +437,8 @@ withTempDir(({ createTempDir }) => {
             swapContract(ctx, 'contract-additive');
             expect((await runContractEmit(ctx)).exitCode).toBe(0);
 
-            const show = ['--show', '--from', '@contract', '--to', initialHash, '--json'];
-            const err = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, show));
+            const dryRun = ['--dry-run', '--from', '@contract', '--to', initialHash, '--json'];
+            const err = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, dryRun));
             expect(err.code).toBe('MIGRATION.PATH_UNREACHABLE');
             await expectOnlyRunnableCommands(
               ctx,

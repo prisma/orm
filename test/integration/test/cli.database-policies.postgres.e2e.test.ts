@@ -12,9 +12,9 @@ import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import { errorOf, MIGRATE_ONLY_DECLARED } from './utils/database-policies-journey';
 import {
+  engineDiagnostics,
   getLatestMigrationDir,
   type JourneyContext,
-  parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
   runMigrate,
@@ -89,16 +89,18 @@ withTempDir(({ createTempDir }) => {
               missingMigrations: [deleted],
             },
           });
-          expect(parseJsonOutput(status)).toMatchObject({
-            diagnostics: [
-              {
-                code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-                hints: [
-                  "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again",
-                ],
-              },
-            ],
-          });
+          expect(engineDiagnostics(status)).toMatchObject([
+            {
+              code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+              nextActions: [
+                {
+                  kind: 'user-choice',
+                  label:
+                    "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again",
+                },
+              ],
+            },
+          ]);
         });
       },
       timeouts.spinUpPpgDev,

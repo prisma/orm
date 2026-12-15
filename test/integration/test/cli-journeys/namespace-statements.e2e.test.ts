@@ -47,7 +47,10 @@ interface PlannedOperation {
 }
 
 interface AppliedStatementReport {
-  readonly description: string;
+  readonly verb: string;
+  readonly statement: {
+    readonly subject?: { readonly namespaceId?: string; readonly model?: string };
+  };
   readonly operationIndexes: readonly number[];
 }
 
@@ -253,9 +256,25 @@ withTempDir(({ createTempDir }) => {
           planned.operations.filter(({ operationClass }) => operationClass !== 'widening'),
           'N1.04: renames only',
         ).toEqual([]);
-        expect(planned.appliedStatements.map(({ description }) => description)).toEqual([
-          'rename namespace "billing" to "finance"',
-          'rename model "billing.Invoice" to "finance.Bill"',
+        expect(planned.appliedStatements).toMatchObject([
+          {
+            verb: 'rename',
+            statement: {
+              kind: 'rename',
+              entity: 'namespace',
+              from: { namespaceId: 'billing' },
+              to: { namespaceId: 'finance' },
+            },
+          },
+          {
+            verb: 'rename',
+            statement: {
+              kind: 'rename',
+              entity: 'model',
+              from: { namespaceId: 'billing', model: 'Invoice' },
+              to: { namespaceId: 'finance', model: 'Bill' },
+            },
+          },
         ]);
         expect(planned.source).toContain("this.renameSchema({ schema: 'billing', to: 'finance' })");
 
@@ -325,10 +344,14 @@ withTempDir(({ createTempDir }) => {
         expect(updated.plan.operations.map(({ label }) => label).at(-1)).toBe(
           'Drop schema "billing"',
         );
-        expect(updated.appliedStatements.map(({ description }) => description).sort()).toEqual([
-          'delete model "billing.Invoice"',
-          'delete model "billing.Receipt"',
-        ]);
+        expect(
+          updated.appliedStatements
+            .map(
+              ({ verb, statement }) =>
+                `${verb} ${statement.subject?.namespaceId}.${statement.subject?.model}`,
+            )
+            .sort(),
+        ).toEqual(['delete billing.Invoice', 'delete billing.Receipt']);
         expect(await schemas(db.connectionString), 'N3.06: the schema is gone').toEqual([]);
         await expectSettled(ctx, 'db update', undefined, 'N3.07');
       },
