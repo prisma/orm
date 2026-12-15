@@ -782,6 +782,16 @@ export class MongoCollectionImpl<
     return stats.affectedRows;
   }
 
+  /**
+   * Inserts a document when no document matches the filter, or updates the first matching document.
+   *
+   * When `create` sets a field that has an update default, `upsert()` runs as one aggregation-pipeline
+   * `findOneAndUpdate` command that distinguishes an insert from an update by checking whether the
+   * document holds only the filter's fields (`isInsert`). If an existing document (for example written
+   * outside the ORM) contains only the filter's equality fields—such as `{ _id }` when filtering by
+   * `_id`—MongoDB passes the same seed shape into the pipeline, so `upsert()` treats it as an insert:
+   * `create` values are applied and update defaults are skipped.
+   */
   async upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update:

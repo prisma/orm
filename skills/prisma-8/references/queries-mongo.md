@@ -121,6 +121,8 @@ await db.orm.users.where({ email: 'alice@example.com' }).upsert({
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
+**Upsert + update defaults.** When `create` sets a field that also has an update default, `upsert()` runs as one pipeline command that tells an insert from an update by checking whether the document holds only the filter's fields. An existing document written outside the ORM whose only fields are the filter's equality fields (such as `{ _id }` when filtering by `_id`) is treated as an insert: `create` values are written and the update default is skipped.
+
 ## Workflow — Aggregates
 
 The Mongo ORM does not expose `.aggregate(...)` / `.groupBy(...)`. Express aggregations through **`db.query`** — the pipeline builder — with `.group(...)` and accumulator helpers:
