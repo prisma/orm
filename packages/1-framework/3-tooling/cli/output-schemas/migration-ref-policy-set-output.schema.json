@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration ref policy set --json",
+  "type": "object",
+  "properties": {
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "effect": {
+            "anyOf": [
+              {
+                "const": "loosens",
+                "description": "What the change does to the policy in effect"
+              },
+              {
+                "const": "tightens",
+                "description": "What the change does to the policy in effect"
+              },
+              {
+                "const": "unchanged",
+                "description": "What the change does to the policy in effect"
+              }
+            ],
+            "description": "What the change does to the policy in effect"
+          },
+          "setting": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: change, dataProtection.dataLoss, dataProtection.accessWidening"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "required": ["effect", "setting"]
+      }
+    },
+    "policies": {
+      "type": "object",
+      "properties": {
+        "change": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: migrate, reconcile"
+          }
+        },
+        "dataProtection": {
+          "type": "object",
+          "properties": {
+            "accessWidening": {
+              "type": "string",
+              "description": "An open set: a later release may add values. Known values: access-widening-forbidden, access-widening-with-consent, access-widening-permitted"
+            },
+            "dataLoss": {
+              "type": "string",
+              "description": "An open set: a later release may add values. Known values: data-loss-forbidden, data-loss-with-consent, data-loss-permitted"
+            }
+          }
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["name"]
+    }
+  },
+  "required": ["changes", "policies", "ref"]
+}

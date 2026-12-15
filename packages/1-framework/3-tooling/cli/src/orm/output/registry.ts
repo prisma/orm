@@ -17,7 +17,13 @@ import {
   migrationShowOutput,
   migrationStatusOutput,
 } from './migration';
-import { migrationRefListOutput } from './ref';
+import {
+  migrationRefDeleteOutput,
+  migrationRefListOutput,
+  migrationRefPolicyEditOutput,
+  migrationRefPolicyShowOutput,
+  migrationRefSetOutput,
+} from './ref';
 
 /** Every result command's result type, by the command's path. The schema files are written from these. */
 export const ormOutputTypes: Readonly<Record<string, Type>> = {
@@ -37,7 +43,12 @@ export const ormOutputTypes: Readonly<Record<string, Type>> = {
   'migration log': migrationLogOutput,
   'migration new': migrationNewOutput,
   'migration plan': migrationPlanOutput,
+  'migration ref delete': migrationRefDeleteOutput,
   'migration ref list': migrationRefListOutput,
+  'migration ref policy delete': migrationRefPolicyEditOutput,
+  'migration ref policy set': migrationRefPolicyEditOutput,
+  'migration ref policy show': migrationRefPolicyShowOutput,
+  'migration ref set': migrationRefSetOutput,
   'migration show': migrationShowOutput,
   'migration status': migrationStatusOutput,
 };

@@ -1,4 +1,5 @@
 import { ormConfigSection } from '@internal/config-loader';
+import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { positional } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -7,8 +8,11 @@ import { executeRefSetCommand } from '../../control-api/operations/ref';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import type { MigrationRefSetOutput } from '../output/ref';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { refOf } from '../output/shapes';
 
-function setPresentations(document: RefSetResult): Presentations {
+function setPresentations(document: RefSetResult, output: MigrationRefSetOutput): Presentations {
   return {
     stdout: () => [[document.hash]],
     next: () => [],
@@ -24,7 +28,7 @@ function setPresentations(document: RefSetResult): Presentations {
         ],
       },
     ],
-    json: () => document,
+    json: () => output,
   };
 }
 
@@ -45,6 +49,7 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
         'migration ref set staging production --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration ref set'),
     args: {
       positionals: {
         name: positional.string({
@@ -66,7 +71,11 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
       if (!result.ok) {
         return notOk(normalizeError(result.failure));
       }
-      return ok(ctx.present({ data: result.value }, setPresentations(result.value)));
+      const { ref, hash, invariants, policies } = result.value;
+      const output: MigrationRefSetOutput = {
+        ref: refOf({ name: ref, hash, invariants, ...ifDefined('policies', policies) }),
+      };
+      return ok(ctx.present({ data: output }, setPresentations(result.value, output)));
     },
   });
 }

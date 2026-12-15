@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   cleanupRefProjects,
   emptyProject,
@@ -29,10 +30,9 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.envelope).toMatchObject({
-      ok: true,
-      exitCode: 0,
-      result: { ok: true, ref: 'staging', hash: HASH_A, invariants: [] },
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('migration ref set', run.envelope)).toEqual({
+      ref: { name: 'staging', hash: HASH_A, invariants: [] },
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'staging'), 'utf-8'))).toEqual({
       formatVersion: 1,
@@ -58,14 +58,8 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.envelope).toMatchObject({
-      result: {
-        ok: true,
-        ref: 'production',
-        hash: HASH_A,
-        invariants: ['split-user-name'],
-        policies,
-      },
+    expect(resultMatchingOutputSchema('migration ref set', run.envelope)).toEqual({
+      ref: { name: 'production', hash: HASH_A, invariants: ['split-user-name'], policies },
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'))).toEqual({
       formatVersion: 1,
@@ -121,10 +115,7 @@ describe('ref set', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toEqual({
-      ok: true,
-      ref: 'staging',
-      hash: HASH_B,
-      invariants: [],
+      ref: { name: 'staging', hash: HASH_B, invariants: [] },
     });
   });
 
@@ -139,7 +130,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('resolves <dir>^ to the source contract of that migration', async () => {
@@ -153,7 +144,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('resolves a path to a migration directory, as migration plan prints it', async () => {
@@ -165,7 +156,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('resolves <path>^ to the source contract of that migration', async () => {
@@ -177,7 +168,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('refuses a path that is not a migration directory of the app space', async () => {

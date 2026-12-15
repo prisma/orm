@@ -12,6 +12,7 @@ import {
   type PolicySetting,
   type PolicySettingValue,
 } from '../../../utils/policy-settings';
+import type { MigrationRefPolicyEditOutput, MigrationRefPolicyShowOutput } from '../../output/ref';
 
 const EFFECT_TONE: Readonly<Record<RefPolicyChange['effect'], Tone>> = {
   tightens: 'ok',
@@ -50,18 +51,26 @@ function refHeading(text: string, outcome: RefPoliciesOutcome, cwd: string): Tex
   ];
 }
 
-function presentations(outcome: RefPoliciesOutcome, human: () => readonly Block[]): Presentations {
+function presentations(
+  outcome: RefPoliciesOutcome,
+  output: unknown,
+  human: () => readonly Block[],
+): Presentations {
   return {
     stdout: () => dataLines(outcome),
     next: () => [],
     human,
-    json: () => outcome.result,
+    json: () => output,
   };
 }
 
-export function showPresentations(outcome: RefPoliciesOutcome, cwd: string): Presentations {
+export function showPresentations(
+  outcome: RefPoliciesOutcome,
+  output: MigrationRefPolicyShowOutput,
+  cwd: string,
+): Presentations {
   const { ref } = outcome.result;
-  return presentations(outcome, () => [
+  return presentations(outcome, output, () => [
     { kind: 'summary', status: 'info', text: refHeading('Policies ref ', outcome, cwd) },
     {
       kind: 'fields',
@@ -104,6 +113,7 @@ function changesCard(changes: readonly RefPolicyChange[]): Block {
 /** What a `set` or `delete` did to the ref file, and what it did not do to any database. */
 export function editPresentations(
   outcome: RefPoliciesOutcome,
+  output: MigrationRefPolicyEditOutput,
   cwd: string,
   wording: {
     /** Why nothing changed, after "ref <name>". */
@@ -112,7 +122,7 @@ export function editPresentations(
   },
 ): Presentations {
   const { ref, changes } = outcome.result;
-  return presentations(outcome, () =>
+  return presentations(outcome, output, () =>
     changes.length === 0
       ? [
           {

@@ -7,6 +7,8 @@ import {
 } from '../../../control-api/operations/ref-policies';
 import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
+import { refPolicyEditOutputOf } from '../../output/ref';
+import { outputSchemaSpecifier } from '../../output/schema-files';
 import { editPresentations } from './presentation';
 import { andList, NOT_A_REASON_TO_CHANGE, planCheckSentence, refPositional } from './text';
 
@@ -33,6 +35,7 @@ export function createRefPolicyDeleteCommand(
         'migration ref policy delete staging data-loss access-widening --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration ref policy delete'),
     args: {
       positionals: {
         ref: positional.string(refPositional),
@@ -47,10 +50,11 @@ export function createRefPolicyDeleteCommand(
         cwd: ctx.cwd,
       });
       if (!result.ok) return notOk(normalizeError(result.failure));
+      const output = refPolicyEditOutputOf(result.value.result);
       return ok(
         ctx.present(
-          { data: result.value.result },
-          editPresentations(result.value, ctx.cwd, {
+          { data: output },
+          editPresentations(result.value, output, ctx.cwd, {
             nothingChanged: 'declares none of these settings',
             closing: (changes) => closing(ref, changes),
           }),

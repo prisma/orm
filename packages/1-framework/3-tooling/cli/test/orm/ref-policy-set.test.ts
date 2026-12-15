@@ -1,5 +1,6 @@
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { cleanupRefProjects, HASH_A, harness } from './ref-fixtures';
 import {
   PLAIN_REF,
@@ -61,21 +62,12 @@ describe('ref policy set', () => {
     ]);
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      ref: 'production',
-      policies: {
-        change: ['migrate'],
-        dataProtection: { dataLoss: 'data-loss-forbidden', accessWidening: null },
-      },
+    expect(resultMatchingOutputSchema('migration ref policy set', run.envelope)).toEqual({
+      ref: { name: 'production' },
+      policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
       changes: [
-        { setting: 'change', before: null, after: ['migrate'], effect: 'tightens' },
-        {
-          setting: 'dataProtection.dataLoss',
-          before: null,
-          after: 'data-loss-forbidden',
-          effect: 'tightens',
-        },
+        { setting: 'change', after: ['migrate'], effect: 'tightens' },
+        { setting: 'dataProtection.dataLoss', after: 'data-loss-forbidden', effect: 'tightens' },
       ],
     });
   });
