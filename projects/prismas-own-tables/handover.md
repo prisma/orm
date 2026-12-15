@@ -28,13 +28,14 @@ Each is open to challenge on evidence, like the rest of the design.
 | 4. Rename "marker" to "signature" in error codes and messages | Merged in prisma/orm#31297 on 2026-11-30. The client option is `verifyContractSignature`. Prisma CLI, Composer and Console still need a search for the old flag, JSON fields and codes before the release that ships it |
 | 5. SQLite, MySQL, MariaDB, MongoDB get the same tables and names | SQLite merged in [prisma/orm#31317](https://github.com/prisma/orm/pull/31317); MySQL and MariaDB merged in [prisma/orm#31321](https://github.com/prisma/orm/pull/31321); MongoDB merged in [prisma/orm#31429](https://github.com/prisma/orm/pull/31429), which also renames `CONTRACT.PRISMA_SPACE_BEHIND` to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload |
 | 6. Prisma Studio reads `prisma` | Done: prisma/studio#1615, released in Studio 0.37.0. Console still has to move to 0.37.0 |
-| 7. Decide whether PostgreSQL's `contract` table becomes a documented feature | Not started |
+| 7. Storing contracts becomes a feature every target can provide, with a setting | Designing with the operator |
 | 8. Where an extension pack's extension is installed | Not started; see below |
 | 9. Remove the contract signature fields no target uses | Merged in [prisma/orm#31434](https://github.com/prisma/orm/pull/31434). `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
+| 10. Studio and the Console explain a database that stores no contracts | Not started |
 
 ### Next work
 
-Slice 7, then slice 8, in the plan's order. Slice 9 removed the contract signature fields no target used. Slice 5 is done on every target: each keeps the database's policies in a config table or collection of its own, so deleting the application's signature no longer resets them, and `situation` is gone from the behind error's payload.
+Slice 7 (being designed with the operator: storing contracts as a feature every target can provide, with a setting), then slice 10 (Studio and the Console), then slice 8. Slice 9 removed the contract signature fields no target used. Slice 5 is done on every target: each keeps the database's policies in a config table or collection of its own, so deleting the application's signature no longer resets them, and `situation` is gone from the behind error's payload.
 
 ### Slice 8, extension placement
 
