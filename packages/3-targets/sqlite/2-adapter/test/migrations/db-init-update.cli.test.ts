@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { executeDbInit, executeDbUpdate } from '@internal/cli/control-api';
+import { executeDbInit, executeDbUpdate } from '@internal/cli/test';
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import type {
   CodecControlHooks,
@@ -10,8 +10,8 @@ import type { TargetBoundComponentDescriptor } from '@internal/framework-compone
 import type { MigrationPlanOperation, OpFactoryCall } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { SqliteContractSerializer } from '@internal/target-sqlite/runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';

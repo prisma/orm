@@ -6,7 +6,7 @@ import {
   createControlStack,
   type MigrationOperationPolicy,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import mariadb from '@internal/target-mariadb/control';

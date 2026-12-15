@@ -1,4 +1,4 @@
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { expectTypeOf, test } from 'vitest';
 import { orm } from '../src/orm';
 import type { RelationPredicate, ShorthandWhereFilter } from '../src/types';

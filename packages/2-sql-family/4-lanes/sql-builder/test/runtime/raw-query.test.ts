@@ -12,7 +12,7 @@ import {
   SelectAst,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../../1-core/contract/test/test-type-lookups';

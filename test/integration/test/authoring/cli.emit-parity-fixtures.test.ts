@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { ContractSourceContext, PrismaConfig } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
-import type { ContractSourceDiagnostic } from '@internal/config/config-types';
+import { enrichContract } from '@internal/cli/test';
+import type {
+  ContractSourceContext,
+  ContractSourceDiagnostic,
+  PrismaConfig,
+} from '@internal/config/config-types';
 import { loadConfig } from '@internal/config-loader';
 import { createControlStack } from '@internal/framework-components/control';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';

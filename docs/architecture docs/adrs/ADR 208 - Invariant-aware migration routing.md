@@ -132,7 +132,7 @@ Self-edges (data-only migrations against the same contract hash) are covered in 
 
 The signature and the ledger answer different categories of question, and that distinction governs which one stores the applied-invariants set.
 
-The **signature** is the database's own statement of what the framework has confirmed about it — a framework-issued *guarantee record*. `storageHash` and `profileHash` already record "this database is at contract C with capability profile P"; `invariants` extends the same record with "…and these named data-transform invariants have been applied." The runner is the only writer; the rest of the framework reads the signature to decide whether a plan is applicable, whether a ref is satisfied, and what work routing still has to do.
+The **signature** is the database's own statement of what the framework has confirmed about it — a framework-issued *guarantee record*. `storageHash` and `profileHash` already record "this database is at contract C, signed for the capabilities it requires"; `invariants` extends the same record with "…and these named data-transform invariants have been applied." The migration runner and `prisma db sign` are the only writers; the rest of the framework reads the signature to decide whether a plan is applicable, whether a ref is satisfied, and what work routing still has to do.
 
 The **ledger** is an *audit artifact* — an append-only log of what happened, when, and by whom. Its lifecycle belongs to the user (compliance retention, log compaction, manual cleanup); the framework never assumes a particular row is still there.
 

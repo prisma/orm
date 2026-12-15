@@ -10,7 +10,7 @@ import {
   type MigrationOperationPolicy,
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import type {
   AnyMongoTypeMaps,

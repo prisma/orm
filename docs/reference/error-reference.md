@@ -768,7 +768,7 @@ The contract signature row exists but its column values fail schema validation: 
 
 ### CONTRACT.SOURCE_IMPORT_DISALLOWED
 
-The TypeScript contract module imports something outside the contract-source import allowlist; contract sources must stay pure so they can be bundled and evaluated deterministically. Raised by the CLI while loading a TS contract source. Payload: `allowlist`, `disallowed`.
+The TypeScript contract module imports something outside the contract-source import allowlist; contract sources must stay pure so they can be bundled and evaluated deterministically. Only `loadContractFromTs` raises it, and from release 8.0 no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `allowlist`, `disallowed`.
 
 ### CONTRACT.SOURCE_DIAGNOSTIC
 
@@ -1855,7 +1855,7 @@ A warning from `prisma contract emit`, which still exits 0: the contract it emit
 - `other-target`: it is a contract for another target. Restore it from version control.
 - `no-profile`: it has no list of required capabilities or no profile hash. Bring it to this release's form, or restore it from version control.
 
-The warning also says what commands that read the snapshot, such as `prisma db migrate --to <ref>`, do with it. They refuse an `unreadable` or `content-mismatch` snapshot. For `fails-validation`, `other-target` and `no-profile`, emit checks whether this release reads the snapshot as it is stored: if it does not, they refuse it; if it does, they read it as it is, and `db migrate --to <ref>` signs a new database with the snapshot's profile, not the emitted one, so `db verify` can then refuse that database. After the repair, run `prisma contract emit` again. Payload: `snapshot`, the snapshot's directory relative to where the command ran; `kind`; `reason`, which includes the validation message where there is one. The control API's `executeContractEmit` returns it as `snapshotLeftAlone`, with `refusedByReaders` saying whether those commands refuse the snapshot.
+The warning also says what commands that read the snapshot, such as `prisma db migrate --to <ref>`, do with it. They refuse an `unreadable` or `content-mismatch` snapshot. For `fails-validation`, `other-target` and `no-profile`, emit checks whether this release reads the snapshot as it is stored: if it does not, they refuse it; if it does, they read it as it is, and `db migrate --to <ref>` signs a new database with the snapshot's profile, not the emitted one, so `db verify` can then refuse that database. After the repair, run `prisma contract emit` again. Payload: `snapshot`, the snapshot's directory relative to where the command ran; `kind`; `reason`, which includes the validation message where there is one. `prisma contract emit` raises it, because it writes the contract and reads its snapshot; the control client's `emit` returns the contract as text and reads no snapshot, so it does not.
 
 ### MIGRATION.CONTRACT_SNAPSHOT_REPLACE_FAILED
 
@@ -2036,7 +2036,7 @@ The `migration.ts` in a package directory does not default-export a valid migrat
 
 ### MIGRATION.INVALID_DEST_NAME
 
-A copy-destination name in a migration package's copy list is not a single path segment (contains `..` or directory separators). Use a simple file name such as `contract.json`. Payload: `destName`.
+A copy-destination name in a migration package's copy list is not a single path segment (contains `..` or directory separators). Only `copyFilesWithRename` raises it, and from release 8.0 no command calls that function and no published package exports it, so a user cannot meet this code; `packages/9-public/removed-error-codes.json` records it as removed. Payload: `destName`.
 
 ### MIGRATION.INVALID_INVARIANT_ID
 
@@ -2201,7 +2201,7 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 
-A program called the control API's `dbUpdate` or `executeMigrationPlanCommand` with an `answerQuestions` callback, and the answers it returned do not fit the questions it was asked: it gave more or fewer answers than questions, left a question unanswered without an answer that plans again (a `rename` or `convert`), answered with a verb the question does not list in its `verbs`, or gave text the question's `validate` rejects. Nothing is applied. Return one answer per question, in order, each with a verb from the question's `verbs` and text its `validate` accepts, or throw from the callback to refuse. Payload: `questions` (the subjects asked about) and `answers` when the count or an open answer is wrong; otherwise `question` (the subject), `verbs` and `answer`.
+A program called the control client's `dbUpdate` with an `answerQuestions` callback, or `prisma migration plan` passed on the answers it was given, and the answers do not fit the questions asked: it gave more or fewer answers than questions, left a question unanswered without an answer that plans again (a `rename` or `convert`), answered with a verb the question does not list in its `verbs`, or gave text the question's `validate` rejects. Nothing is applied. Return one answer per question, in order, each with a verb from the question's `verbs` and text its `validate` accepts, or throw from the callback to refuse. Payload: `questions` (the subjects asked about) and `answers` when the count or an open answer is wrong; otherwise `question` (the subject), `verbs` and `answer`.
 
 ### MIGRATION.PLAN_NOT_ARRAY
 
@@ -2511,7 +2511,7 @@ A `migration.ts` writes SQL into a statement, and the text holds something that 
 
 ### MIGRATION.STATEMENT_ANSWERS_NO_QUESTION
 
-It is the control API's form of `CLI.CONSENT_UNUSED`: the same condition, met where the engine does not check the flags. A program called the control API's `dbUpdate` or `executeMigrationPlanCommand` with `delete` or `allow` statements in `statements`, and some of them name no subject the plan asks about: no operation would lose that subject's data or, for `db update`, change who can read or write its data. `migration plan` asks no access questions, so an `allow` given to it always fails. Such a statement would consent to nothing, so the call fails before anything is written or applied, in plan mode as in apply mode. `db update --dry-run` raises it too, because a dry run asks nothing and hands its `--delete` and `--allow` values to the control API to check; an apply's unused flag is the engine's `CLI.CONSENT_UNUSED`. Leave the statements out, or name a subject the plan asks about. Payload: `statements` (each `{ verb, text }` that answered nothing), `subjects` (the subjects the plan asks about).
+It is the control API's form of `CLI.CONSENT_UNUSED`: the same condition, met where the engine does not check the flags. A program called the control client's `dbUpdate`, or ran `prisma migration plan`, with `delete` or `allow` statements, and some of them name no subject the plan asks about: no operation would lose that subject's data or, for `db update`, change who can read or write its data. `migration plan` asks no access questions, so an `allow` given to it always fails. Such a statement would consent to nothing, so the call fails before anything is written or applied, in plan mode as in apply mode. `db update --dry-run` raises it too, because a dry run asks nothing and hands its `--delete` and `--allow` values to the control API to check; an apply's unused flag is the engine's `CLI.CONSENT_UNUSED`. Leave the statements out, or name a subject the plan asks about. Payload: `statements` (each `{ verb, text }` that answered nothing), `subjects` (the subjects the plan asks about).
 
 ### MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS
 

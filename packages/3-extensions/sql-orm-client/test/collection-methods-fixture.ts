@@ -5,7 +5,7 @@ import type {
   CollectionMethodModel,
   CollectionMethodModelType,
 } from '@internal/sql-relational-core/collection-methods';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { SqlRuntimeExtensionDescriptor } from '@internal/sql-runtime';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import type { Contract as NotesContract } from './fixtures/collection-methods/generated/contract';

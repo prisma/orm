@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { readContractSpaceHeadRef } from '@internal/migration-tools/space-directories';
 import {
   emitContractSpaceArtifacts,
-  readContractSpaceHeadRef,
   spaceMigrationDirectory,
 } from '@internal/migration-tools/spaces';
 import { join } from 'pathe';

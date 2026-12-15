@@ -40,12 +40,10 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
-import type {
-  CodecDescriptorRegistry,
-  ExecutionContext,
-} from '@internal/sql-relational-core/query-lane-context';
+import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
 

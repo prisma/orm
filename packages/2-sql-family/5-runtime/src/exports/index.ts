@@ -13,8 +13,6 @@ export type {
   RuntimeLog as Log,
   RuntimeMode,
   StartActivity,
-  StatementActivity,
-  StatementEnded,
 } from '@internal/framework-components/runtime';
 export {
   type ActivityExecuteOptions,

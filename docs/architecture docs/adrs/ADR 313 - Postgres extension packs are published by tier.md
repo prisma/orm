@@ -10,12 +10,15 @@ A project that uses `citext` installs the package that holds every pack for a tr
 ```ts
 // prisma.config.ts
 import { definePrismaConfig } from 'prisma/config';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
 import citext from '@prisma/orm-postgres-contrib/citext/control';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: './prisma/schema.prisma',
+    contract: {
+      path: './prisma/schema.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    },
     extensions: [citext],
   }),
 });

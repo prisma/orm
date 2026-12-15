@@ -7,14 +7,16 @@ import {
 } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
-import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   createSnapshotContentVerifier,
   readContractSnapshotJson,
 } from '@internal/migration-tools/contract-snapshot-store';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
-import { readMigrationPackage } from '@internal/migration-tools/io';
-import { readRefs } from '@internal/migration-tools/refs';
+import {
+  readMigrationPackage,
+  verifyMigrationHash,
+} from '@internal/migration-tools/migration-reading';
+import { readRefs } from '@internal/migration-tools/ref-files';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';

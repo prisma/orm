@@ -503,6 +503,8 @@ import type { PrismaConfig } from '@prisma/orm-toolchain/cli/config-types';
 const config: PrismaConfig<'sql', 'postgres'> = defineConfig({ /* ... */ });
 ```
 
+Prisma 8.0 no longer publishes `PrismaConfig` on `@prisma/orm-toolchain/cli/config-types`. Drop the annotation: the facade's `defineConfig` already returns the config's type.
+
 
 ## Generated files import from the module the facade names
 

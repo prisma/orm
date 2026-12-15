@@ -43,9 +43,15 @@ function withSingleQueryCapabilities(contract: TestContract) {
   ]);
 }
 
-/** A contract with the capabilities an emitted contract lists for the one-query include's database half. */
+/** A contract that lists only these five capabilities, as an emitted contract can, including the three the one-query include needs: `db.jsonAgg`, `db.jsonAggWithoutTruncation` and `db.outerReferencesInDerivedTables`. */
 function withEmittedSqlCapabilities(contract: TestContract) {
-  return withCapabilities(contract, ['db.jsonAgg', 'db.lateral', 'db.returning']);
+  return withCapabilities(contract, [
+    'db.jsonAgg',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+    'db.outerReferencesInDerivedTables',
+    'db.returning',
+  ]);
 }
 
 function addConnection(
@@ -228,7 +234,7 @@ describe('collection-dispatch', () => {
     // Regression guard for the TML-2594 fix: depth-2 includes used to
     // unconditionally fall back to a multi-query path, regardless of the
     // contract's declared capabilities. On an emitted-shape contract
-    // that advertises `postgres.lateral` + `postgres.jsonAgg`, a
+    // that requires the one-query include's capabilities, a
     // `users -> posts -> comments` tree should resolve in one SQL
     // execution, not three (parent + posts + comments).
     const contract = withEmittedSqlCapabilities(getTestContract());

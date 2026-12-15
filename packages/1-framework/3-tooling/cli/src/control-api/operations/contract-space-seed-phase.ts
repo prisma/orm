@@ -2,11 +2,10 @@ import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { materialiseExtensionMigrationPackageIfMissing } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import type { MigrationOps } from '@internal/migration-tools/package';
+import { readContractSpaceHeadRef } from '@internal/migration-tools/space-directories';
+import { planAllSpaces, type SpacePlanOutput } from '@internal/migration-tools/space-planning';
 import {
   emitContractSpaceArtifacts,
-  planAllSpaces,
-  readContractSpaceHeadRef,
-  type SpacePlanOutput,
   spaceMigrationDirectory,
 } from '@internal/migration-tools/spaces';
 import type { NonExhaustive } from '@internal/utils/types';
