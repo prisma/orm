@@ -95,7 +95,7 @@ The SQL runtime has one verification mode, `onFirstUse`, set by `verifyContractS
 
 - Once per runtime, before its first use of the database, the SQL runtime reads the contract signature and compares the signature's hashes with the contract's storage hash and profile hash. It keeps the result for the life of the runtime
 - On a mismatch of the storage hash, or of the profile hash when the contract has one, it warns with `CONTRACT.SIGNATURE_MISMATCH` and goes on
-- A read that cannot reach the database fails the call with the driver's connection error, and the next use reads again. A read that fails in any other way is a warning, `CONTRACT.SIGNATURE_READ_FAILED`
+- A read that cannot reach the database fails the call with the driver's connection error, and the next use reads again. A read that fails in any other way is a warning, `CONTRACT.SIGNATURE_READ_FAILED`, or `CONTRACT.SIGNATURE_ROW_CORRUPT` when the row cannot be decoded
 - `false` turns the check off
 - Modes that check at startup or for every plan are not built; a check that must fail is `prisma db verify`
 
