@@ -217,7 +217,7 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-      meta: { spaceId: 'pgvector', signatureHash: EXT_DELETED, targetHash: EXT_HEAD },
+      meta: { spaceId: 'pgvector', signature: { storageHash: EXT_DELETED }, targetHash: EXT_HEAD },
     });
   });
 
@@ -232,7 +232,7 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      signatureHash: APP_DELETED,
+      signature: { storageHash: APP_DELETED },
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       missingMigrations: [],
@@ -261,7 +261,7 @@ describe('planEverySpace', () => {
     expect(readLedger).toHaveBeenCalledWith('app');
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      signatureHash: APP_DELETED,
+      signature: { storageHash: APP_DELETED },
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       lastGraphHash: APP_A,
@@ -280,7 +280,7 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      signatureHash: APP_DELETED,
+      signature: { storageHash: APP_DELETED },
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
     });

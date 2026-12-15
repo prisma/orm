@@ -505,9 +505,7 @@ describe('migration plan --convert and --backfill', () => {
     );
 
     expect(run.presented?.data).toMatchObject({
-      appliedStatements: [
-        { verb: 'delete', statement: expect.objectContaining({ kind: 'delete' }) },
-      ],
+      appliedStatements: [{ statement: expect.objectContaining({ kind: 'delete' }) }],
     });
   });
 });

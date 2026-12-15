@@ -371,7 +371,6 @@ withTempDir(({ createTempDir }) => {
           placeholderPaths: [expect.any(String)],
           appliedStatements: [
             {
-              verb: 'convert',
               statement: { kind: 'convert', coordinate: { model: 'User', field: 'score' } },
             },
           ],

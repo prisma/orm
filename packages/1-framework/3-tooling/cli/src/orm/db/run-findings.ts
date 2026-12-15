@@ -4,10 +4,15 @@ import {
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import { CliStructuredError, type Diagnostic } from '@prisma/cli-engine/protocol';
+import { migrationStatementOf } from '../output/db';
+
+const statementOf = (statement: Parameters<typeof migrationStatementJson>[0]) =>
+  migrationStatementOf(migrationStatementJson(statement));
 
 /**
  * What the planner flagged without refusing to plan it, as a `warn` diagnostic. Its `meta` carries the warning's
- * data: `kind`, and when set `refusedOperationClass`, `refusedStatement` and `leaveOut`.
+ * data: `kind`, and when set `refusedOperationClass`, `refusedStatement` and `leaveOut`, each statement written as
+ * `appliedStatements` writes it.
  */
 export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Diagnostic {
   return {
@@ -21,11 +26,9 @@ export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Dia
       ...ifDefined('refusedOperationClass', warning.refusedOperationClass),
       ...ifDefined(
         'refusedStatement',
-        warning.refusedStatement === undefined
-          ? undefined
-          : migrationStatementJson(warning.refusedStatement),
+        warning.refusedStatement === undefined ? undefined : statementOf(warning.refusedStatement),
       ),
-      ...ifDefined('leaveOut', warning.leaveOut?.map(migrationStatementJson)),
+      ...ifDefined('leaveOut', warning.leaveOut?.map(statementOf)),
     },
   };
 }

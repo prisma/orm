@@ -667,7 +667,6 @@ describe('migration plan', () => {
       expect(run.presented?.data).toMatchObject({
         appliedStatements: [
           {
-            verb: 'delete',
             statement: {
               kind: 'delete',
               subject: { kind: 'model', namespaceId: 'app', model: 'Legacy' },
@@ -737,7 +736,7 @@ describe('migration plan', () => {
       expect(run.exitCode).toBe(0);
       expect(statementsReceived.map((statements) => statements.length)).toEqual([0, 1]);
       expect(run.presented?.data).toMatchObject({
-        appliedStatements: [{ verb: 'rename' }],
+        appliedStatements: [{ statement: { kind: 'rename' } }],
       });
       expect((await plannedDirs(project)).length).toBe(2);
     });
@@ -778,7 +777,7 @@ describe('migration plan', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        appliedStatements: [{ verb: 'delete' }],
+        appliedStatements: [{ statement: { kind: 'delete' } }],
       });
     });
 
@@ -963,7 +962,10 @@ describe('migration plan', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        appliedStatements: [{ verb: 'rename' }, { verb: 'delete', operationIndexes: [2] }],
+        appliedStatements: [
+          { statement: { kind: 'rename' } },
+          { statement: { kind: 'delete' }, operationIndexes: [2] },
+        ],
       });
     });
 
@@ -1011,7 +1013,7 @@ describe('migration plan', () => {
         { cwd: project.dir },
       );
       expect(deleted.presented?.data).toMatchObject({
-        appliedStatements: [{ verb: 'rename' }, { verb: 'delete' }],
+        appliedStatements: [{ statement: { kind: 'rename' } }, { statement: { kind: 'delete' } }],
       });
       for (const dir of await plannedDirs(project)) {
         if (dir !== '20260101T0000_initial') {

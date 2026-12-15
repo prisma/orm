@@ -30,12 +30,10 @@ import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 const FIXTURES_DIR = join(fixtureAppDir, 'fixtures/mongo-cli-journeys');
 
 interface AppliedStatementReport {
-  readonly verb: string;
   readonly statement: unknown;
 }
 
 const DELETE_EVENT = {
-  verb: 'delete',
   statement: { kind: 'delete', subject: { kind: 'model', model: 'Event' } },
 };
 

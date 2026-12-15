@@ -272,7 +272,12 @@ describe('migrate --dry-run', () => {
         ok: false,
         error: {
           code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-          meta: { spaceId: 'app', signatureHash: C2, targetHash: C2, missingMigrations: [] },
+          meta: {
+            spaceId: 'app',
+            signature: { storageHash: C2 },
+            targetHash: C2,
+            missingMigrations: [],
+          },
         },
       });
     });

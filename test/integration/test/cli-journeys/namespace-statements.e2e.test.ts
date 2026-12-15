@@ -47,8 +47,8 @@ interface PlannedOperation {
 }
 
 interface AppliedStatementReport {
-  readonly verb: string;
   readonly statement: {
+    readonly kind: string;
     readonly subject?: { readonly namespaceId?: string; readonly model?: string };
   };
   readonly operationIndexes: readonly number[];
@@ -258,7 +258,6 @@ withTempDir(({ createTempDir }) => {
         ).toEqual([]);
         expect(planned.appliedStatements).toMatchObject([
           {
-            verb: 'rename',
             statement: {
               kind: 'rename',
               entity: 'namespace',
@@ -267,7 +266,6 @@ withTempDir(({ createTempDir }) => {
             },
           },
           {
-            verb: 'rename',
             statement: {
               kind: 'rename',
               entity: 'model',
@@ -345,8 +343,8 @@ withTempDir(({ createTempDir }) => {
         expect(
           updated.appliedStatements
             .map(
-              ({ verb, statement }) =>
-                `${verb} ${statement.subject?.namespaceId}.${statement.subject?.model}`,
+              ({ statement }) =>
+                `${statement.kind} ${statement.subject?.namespaceId}.${statement.subject?.model}`,
             )
             .sort(),
         ).toEqual(['delete billing.Invoice', 'delete billing.Receipt']);

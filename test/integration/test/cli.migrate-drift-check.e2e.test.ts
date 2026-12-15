@@ -63,7 +63,7 @@ interface MigrateErrorJson {
   readonly ok?: boolean;
   readonly code?: string;
   readonly meta?: {
-    readonly signatureHash?: string;
+    readonly signature?: { readonly storageHash: string };
     readonly lastGraphHash?: string;
     readonly missingMigrations?: readonly string[];
     readonly fromHash?: string;
@@ -168,7 +168,7 @@ withTempDir(({ createTempDir }) => {
             const err = parseJsonOutput<MigrateErrorJson>(drift);
             expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
             expect(err.meta).toMatchObject({
-              signatureHash: staleSignature,
+              signature: { storageHash: staleSignature },
               missingMigrations: [],
             });
             expect(err.meta?.lastGraphHash).toBeUndefined();
@@ -212,7 +212,7 @@ withTempDir(({ createTempDir }) => {
               ],
               meta: {
                 spaceId: 'app',
-                signatureHash,
+                signature: { storageHash: signatureHash },
                 targetHash,
                 change: ['migrate', 'reconcile'],
                 lastGraphHash: initialHash,
@@ -326,7 +326,7 @@ withTempDir(({ createTempDir }) => {
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
             expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
-            expect(err.meta?.signatureHash).toMatch(/^[a-f0-9]{64}$/);
+            expect(err.meta?.signature?.storageHash).toMatch(/^[a-f0-9]{64}$/);
             expect(err.meta?.missingMigrations).toEqual([]);
           });
         });

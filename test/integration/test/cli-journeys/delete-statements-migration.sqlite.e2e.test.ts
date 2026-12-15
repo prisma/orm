@@ -82,7 +82,6 @@ const TO_REQUIRED_FIELD_PSL = TO_PSL.replace(
 const RENAMES = ['--rename', 'Profile:User', '--rename', 'User.name:User.fullName'] as const;
 
 interface AppliedStatementReport {
-  readonly verb: string;
   readonly statement: unknown;
 }
 
@@ -170,7 +169,6 @@ async function expectRenamedWithoutLegacy(ctx: SqliteJourney, label: string): Pr
 
 const APPLIED_STATEMENTS = [
   {
-    verb: 'rename',
     statement: {
       kind: 'rename',
       entity: 'model',
@@ -179,7 +177,6 @@ const APPLIED_STATEMENTS = [
     },
   },
   {
-    verb: 'rename',
     statement: {
       kind: 'rename',
       entity: 'field',
@@ -187,7 +184,7 @@ const APPLIED_STATEMENTS = [
       toCoordinate: { model: 'User', field: 'fullName' },
     },
   },
-  { verb: 'delete', statement: { kind: 'delete', subject: { kind: 'model', model: 'Legacy' } } },
+  { statement: { kind: 'delete', subject: { kind: 'model', model: 'Legacy' } } },
 ];
 
 withTempDir(({ createTempDir }) => {

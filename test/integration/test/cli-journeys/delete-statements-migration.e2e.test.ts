@@ -111,14 +111,12 @@ ${USERS}}
 const RENAMES = ['--rename', 'Profile:User', '--rename', 'User.name:User.fullName'] as const;
 
 interface AppliedStatementReport {
-  readonly verb: string;
   readonly statement: object;
 }
 
 /** The statements `RENAMES` and `--delete Legacy` apply: the renames, then the delete. */
 const RENAMES_THEN_DELETE = [
   {
-    verb: 'rename',
     statement: {
       kind: 'rename',
       entity: 'model',
@@ -127,7 +125,6 @@ const RENAMES_THEN_DELETE = [
     },
   },
   {
-    verb: 'rename',
     statement: {
       kind: 'rename',
       entity: 'field',
@@ -135,7 +132,7 @@ const RENAMES_THEN_DELETE = [
       toCoordinate: { model: 'User', field: 'fullName' },
     },
   },
-  { verb: 'delete', statement: { kind: 'delete', subject: { kind: 'model', model: 'Legacy' } } },
+  { statement: { kind: 'delete', subject: { kind: 'model', model: 'Legacy' } } },
 ];
 
 async function createAppUserRole(connectionString: string): Promise<void> {

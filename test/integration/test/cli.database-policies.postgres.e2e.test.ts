@@ -82,7 +82,7 @@ withTempDir(({ createTempDir }) => {
             nextActions: [{ kind: 'user-choice', label: recovery }],
             meta: {
               spaceId: 'app',
-              signatureHash,
+              signature: { storageHash: signatureHash },
               targetHash,
               change: ['migrate'],
               lastGraphHash: initialHash,

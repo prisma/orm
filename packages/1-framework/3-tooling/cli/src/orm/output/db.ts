@@ -80,17 +80,14 @@ type CoordinateJson =
 type KeysOf<T> = T extends unknown ? keyof T : never;
 
 /**
- * Every key a coordinate may have. The mappers copy coordinates and subjects whole, so these lists exist for
- * typecheck: a key the framework adds fails here until the output type lists it.
+ * A record of every key in `Source` when `Source` and `Output` are the same set of keys. When they differ it
+ * demands the keys only one side has, so the record's literal fails typecheck and names them.
  */
-export const COORDINATE_KEYS: Record<KeysOf<CoordinateJson>, true> = {
-  namespaceId: true,
-  model: true,
-  field: true,
-  enum: true,
-  member: true,
-  valueObject: true,
-};
+type KeysOfBoth<Source extends PropertyKey, Output extends PropertyKey> = [Source] extends [Output]
+  ? [Output] extends [Source]
+    ? Record<Source, true>
+    : { readonly onlyInOutput: Exclude<Output, Source> }
+  : { readonly onlyInSource: Exclude<Source, Output> };
 
 /** Where a contract names something: every key optional, since each kind of coordinate has its own. */
 const coordinateOutput = type({
@@ -103,6 +100,19 @@ const coordinateOutput = type({
 });
 type CoordinateOutput = typeof coordinateOutput.infer;
 
+/**
+ * The keys of a coordinate. Typed on both the framework's keys and the output's, so a key added to either side
+ * fails typecheck until both list it and `coordinateOf` copies it.
+ */
+export const COORDINATE_KEYS: KeysOfBoth<KeysOf<CoordinateJson>, keyof CoordinateOutput> = {
+  namespaceId: true,
+  model: true,
+  field: true,
+  enum: true,
+  member: true,
+  valueObject: true,
+};
+
 const SUBJECT_KINDS = everyValueOf<KnownCases<MigrationSubjectJson['kind']>>()([
   'model',
   'field',
@@ -111,17 +121,18 @@ const SUBJECT_KINDS = everyValueOf<KnownCases<MigrationSubjectJson['kind']>>()([
   'storage',
 ]);
 
-export const SUBJECT_KEYS: Record<KeysOf<MigrationSubjectJson>, true> = {
-  ...COORDINATE_KEYS,
-  kind: true,
-  name: true,
-};
-
 const subjectOutput = coordinateOutput.and({
   kind: openSet(SUBJECT_KINDS),
   'name?': type('string').describe('The name the database knows a `storage` subject by'),
 });
 type SubjectOutput = typeof subjectOutput.infer;
+
+/** The keys of a subject, typed on both sides as {@link COORDINATE_KEYS} is; `subjectOf` copies each. */
+export const SUBJECT_KEYS: KeysOfBoth<KeysOf<MigrationSubjectJson>, keyof SubjectOutput> = {
+  ...COORDINATE_KEYS,
+  kind: true,
+  name: true,
+};
 
 const STATEMENT_KINDS = everyValueOf<
   KnownCases<MigrationStatementJson['kind'] | ConsentStatementJson['kind']>
@@ -135,17 +146,6 @@ const STATEMENT_ENTITIES = everyValueOf<KnownCases<MigrationStatementJson['entit
   'valueObjectField',
 ]);
 
-/** Every key a statement may have: a key the framework adds fails typecheck here until `statementOf` maps it. */
-export const STATEMENT_KEYS: Record<KeysOf<MigrationStatementJson | ConsentStatementJson>, true> = {
-  kind: true,
-  entity: true,
-  from: true,
-  to: true,
-  field: true,
-  model: true,
-  subject: true,
-};
-
 const statementOutput = type({
   kind: openSet(STATEMENT_KINDS),
   'entity?': openSet(STATEMENT_ENTITIES),
@@ -155,6 +155,37 @@ const statementOutput = type({
   'subject?': subjectOutput.describe('What a delete or allow statement consents to'),
 });
 type StatementOutput = typeof statementOutput.infer;
+
+/**
+ * Which output key carries each key a framework statement may have. A key the framework adds fails typecheck
+ * here until it is mapped, and so does an output key no framework key fills; the mappers below then need a
+ * branch that writes it.
+ */
+export const STATEMENT_KEYS = {
+  kind: 'kind',
+  entity: 'entity',
+  from: 'fromCoordinate',
+  to: 'toCoordinate',
+  field: 'coordinate',
+  model: 'coordinate',
+  subject: 'subject',
+} as const satisfies Record<
+  KeysOf<MigrationStatementJson | ConsentStatementJson>,
+  keyof StatementOutput
+>;
+
+/** Every output key of a statement, each the target of some framework key in {@link STATEMENT_KEYS}. */
+export const STATEMENT_OUTPUT_KEYS: KeysOfBoth<
+  keyof StatementOutput,
+  (typeof STATEMENT_KEYS)[keyof typeof STATEMENT_KEYS]
+> = {
+  kind: true,
+  entity: true,
+  fromCoordinate: true,
+  toCoordinate: true,
+  coordinate: true,
+  subject: true,
+};
 
 const CONSENT_VERBS = everyValueOf<NonNullable<PlannedSubjectJson['answeredBy']>['verb']>()([
   'delete',
@@ -209,7 +240,6 @@ export const changedStorageEntityOutput = type({
 
 /** A statement a plan applied, and the positions of its operations in the result's `operations`. */
 export const appliedStatementOutput = type({
-  verb: openSet(STATEMENT_KINDS),
   statement: statementOutput,
   operationIndexes: 'number[]',
 });
@@ -341,21 +371,13 @@ export function appliedStatementOf(
     case 'rename':
     case 'convert':
     case 'backfill':
-      return {
-        verb: applied.verb,
-        statement: migrationStatementOf(applied.statement),
-        operationIndexes,
-      };
+      return { statement: migrationStatementOf(applied.statement), operationIndexes };
     case 'delete':
     case 'allow':
-      return {
-        verb: applied.verb,
-        statement: consentStatementOf(applied.statement),
-        operationIndexes,
-      };
+      return { statement: consentStatementOf(applied.statement), operationIndexes };
     default: {
       const later: FutureCase = applied.verb;
-      return { verb: later, statement: { kind: later }, operationIndexes };
+      return { statement: { kind: later }, operationIndexes };
     }
   }
 }
@@ -387,18 +409,34 @@ export function perSpaceOf(entry: PerSpaceExecutionEntry): PerSpaceOutput {
 function coordinateOf(
   coordinate: CoordinateJson | { readonly namespaceId: string },
 ): CoordinateOutput {
-  return { ...coordinate };
+  return {
+    ...ifDefined('namespaceId', coordinate.namespaceId),
+    ...ifDefined('model', 'model' in coordinate ? coordinate.model : undefined),
+    ...ifDefined('field', 'field' in coordinate ? coordinate.field : undefined),
+    ...ifDefined('enum', 'enum' in coordinate ? coordinate.enum : undefined),
+    ...ifDefined('member', 'member' in coordinate ? coordinate.member : undefined),
+    ...ifDefined('valueObject', 'valueObject' in coordinate ? coordinate.valueObject : undefined),
+  };
 }
 
 function subjectOf(subject: MigrationSubjectJson): SubjectOutput {
-  return { ...subject };
+  return {
+    kind: subject.kind,
+    ...ifDefined('namespaceId', 'namespaceId' in subject ? subject.namespaceId : undefined),
+    ...ifDefined('model', 'model' in subject ? subject.model : undefined),
+    ...ifDefined('field', 'field' in subject ? subject.field : undefined),
+    ...ifDefined('enum', 'enum' in subject ? subject.enum : undefined),
+    ...ifDefined('member', 'member' in subject ? subject.member : undefined),
+    ...ifDefined('valueObject', 'valueObject' in subject ? subject.valueObject : undefined),
+    ...ifDefined('name', 'name' in subject ? subject.name : undefined),
+  };
 }
 
 /**
  * A statement as the result writes it. Coordinates get names of their own (`fromCoordinate`, `coordinate`),
  * since `from`, `to`, `field` and `model` name strings elsewhere in the same result.
  */
-function migrationStatementOf(statement: MigrationStatementJson): StatementOutput {
+export function migrationStatementOf(statement: MigrationStatementJson): StatementOutput {
   switch (statement.kind) {
     case 'rename':
       switch (statement.entity) {

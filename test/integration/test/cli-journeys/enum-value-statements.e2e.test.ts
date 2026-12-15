@@ -118,7 +118,6 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(planned.appliedStatements).toMatchObject([
           {
-            verb: 'rename',
             statement: {
               kind: 'rename',
               entity: 'enumValue',

@@ -140,7 +140,6 @@ withTempDir(({ createTempDir }) => {
           mode: 'apply',
           appliedStatements: [
             {
-              verb: 'delete',
               statement: {
                 kind: 'delete',
                 subject: { kind: 'field', model: 'User', field: 'email' },

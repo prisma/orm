@@ -48,7 +48,9 @@ Throughout:
 - A path is named as a path (`path`, `baselinePath`, `placeholderPaths`, `sourcePaths`), never `dir`.
 - Each preview statement is `{ body, language }`: `text` is `body`.
 - Warnings that were fields of the result (`warnings`, `warning`, `plannerWarnings`) or message lines are diagnostics in the envelope's `diagnostics`, each with a `code`. A planner warning is `MIGRATION.PLANNER_WARNING`, with its `kind`, `refusedOperationClass`, `refusedStatement` and `leaveOut` in `meta`.
-- The text of each applied statement (`appliedStatements[].description`) and of each schema issue explanation (`explanation.text`) is gone; the data beside it stays.
+- The text of each applied statement (`appliedStatements[].description`) and of each schema issue explanation (`explanation.text`) is gone; the data beside it stays. `appliedStatements[].verb` is gone too: it always equalled `statement.kind`, so read that.
+- A planner warning's `meta.refusedStatement` and `meta.leaveOut` write statements as `appliedStatements` does: `fromCoordinate`, `toCoordinate` and `coordinate` in place of `from`, `to`, `field` and `model`.
+- `MIGRATION.SIGNATURE_NOT_IN_GRAPH`'s `meta.signatureHash` is `meta.signature.storageHash`.
 
 Per command:
 

@@ -262,13 +262,9 @@
               }
             },
             "required": ["kind"]
-          },
-          "verb": {
-            "type": "string",
-            "description": "An open set: a later release may add values. Known values: rename, convert, backfill, delete, allow"
           }
         },
-        "required": ["operationIndexes", "statement", "verb"]
+        "required": ["operationIndexes", "statement"]
       }
     },
     "changedStorageEntities": {

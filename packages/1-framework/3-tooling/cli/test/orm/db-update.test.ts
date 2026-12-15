@@ -187,7 +187,6 @@ const PROFILE_TO_USER = {
 
 /** The statement as the result reports it, without the description for people. */
 const PROFILE_TO_USER_REPORTED = {
-  verb: 'rename',
   statement: {
     kind: 'rename',
     entity: 'model',

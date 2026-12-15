@@ -73,7 +73,6 @@ interface PlannedOperation {
 }
 
 interface AppliedStatementReport {
-  readonly verb: string;
   readonly statement: unknown;
   readonly operationIndexes: readonly number[];
 }
@@ -141,11 +140,10 @@ function expectAppliedStatements(
   label: string,
 ): void {
   expect(
-    applied.map(({ verb, statement }) => ({ verb, statement })),
+    applied.map(({ statement }) => ({ statement })),
     `${label}: both statements applied, in order`,
   ).toMatchObject([
     {
-      verb: 'rename',
       statement: {
         kind: 'rename',
         entity: 'model',
@@ -154,7 +152,6 @@ function expectAppliedStatements(
       },
     },
     {
-      verb: 'rename',
       statement: {
         kind: 'rename',
         entity: 'field',

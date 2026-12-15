@@ -109,7 +109,7 @@ describe('a contract space whose signature is outside its migration graph', () =
         ],
         meta: {
           spaceId: 'pgvector',
-          signatureHash: UNKNOWN,
+          signature: { storageHash: UNKNOWN },
           targetHash: EXT_C1,
           lastGraphHash: EXT_C1,
           missingMigrations: ['20260102_100000_dddddd'],
@@ -201,7 +201,12 @@ describe('a contract space whose signature is outside its migration graph', () =
     expect(errorOf(run)).toMatchObject({
       error: {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-        meta: { spaceId: 'app', signatureHash: UNKNOWN, targetHash: C2, missingMigrations: [] },
+        meta: {
+          spaceId: 'app',
+          signature: { storageHash: UNKNOWN },
+          targetHash: C2,
+          missingMigrations: [],
+        },
       },
     });
   });
@@ -245,7 +250,7 @@ describe('a contract space whose signature is outside its migration graph', () =
             label: `The database is already at the target, but no migration ends there: author a migration from the nearest contract in the migration graph to ${UNKNOWN}, commit it, and deploy again.`,
           },
         ],
-        meta: { spaceId: 'app', signatureHash: UNKNOWN, targetHash: UNKNOWN },
+        meta: { spaceId: 'app', signature: { storageHash: UNKNOWN }, targetHash: UNKNOWN },
       },
     });
   });
