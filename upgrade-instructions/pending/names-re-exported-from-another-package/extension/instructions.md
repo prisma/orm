@@ -79,7 +79,7 @@ Every name a GA Prisma 8 package publishes is promised until Prisma 9 (see [Vers
 A few re-exports stay, each for a stated reason:
 
 - Files Prisma generated, or our other products, import them at the old path.
-- The docs site tells applications to import `Scalars` and `Shape` from a facade's `family-contract` path. This repository's docs move to the owner's path in the same change, but the docs site cannot, so these names stay until it does.
+- The docs site tells applications to import `Scalars` and `Shape` from a facade's `family-contract` path. That facade path forwards the family's path whole, so the family keeps these two re-exports until the docs site changes.
 - The MariaDB target passes on the MySQL target's operation types, so a package built on MariaDB needs only one target.
 - `@prisma/orm-toolchain/cli/config-types` keeps the generic `defineConfig` and `ContractConfig` for configs that name their own family, target, adapter and driver.
 
