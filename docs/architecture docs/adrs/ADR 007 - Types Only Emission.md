@@ -57,7 +57,7 @@ const rows = await runtime.execute(plan)
 
 ### Tooling
 
-- A plugin for the developer's build tool, such as Vite, emits `contract.json` and `.d.ts` whenever the contract's source changes (ADR 008, ADR 032)
+- A plugin for the developer's build tool, such as Vite, Next.js or esbuild, emits `contract.json` and `.d.ts` whenever the contract's source changes (ADR 008, ADR 032)
 - CI treats emission as explicit and reproducible
 - Agents and CLIs consume `contract.json` directly
  - When JSON import isn’t available, a `contract.ts` file may be emitted that `export default` the canonical JSON (identical content to `contract.json`, no code). This preserves determinism and avoids embedding logic in artifacts.
