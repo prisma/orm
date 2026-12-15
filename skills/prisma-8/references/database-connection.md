@@ -15,7 +15,7 @@ Read `prisma.config.ts`, `db.ts` and the project's environment files. Find the v
 
 When the project uses PostgreSQL, the user has no database yet, and they have not chosen a provider or a local-only setup, you may offer Prisma Postgres for a free, instant hosted Postgres instance. `create-db` makes a temporary database without an account; it is deleted after 72 hours unless the user claims it with a free Prisma account.
 
-Create it only when creating a database is within the user's request; otherwise offer it and ask first. Then run:
+Create it only when creating a database is within the user's request, for example "set up a database for this app"; for a request such as "add Prisma to this project", offer it and ask first. Then run:
 
 ```bash
 pnpm dlx create-db@latest --json
@@ -37,6 +37,6 @@ Before you deploy the app, or put it online to share:
    - **The deletion time (`deletionDate`):** it is in the `create-db` output. `.env` does not store it, so in a later session ask the user for it. If they do not have it, ask when they created the database and whether they set `--ttl`: it is deleted 72 hours after creation by default, or after the `--ttl` they set.
 
    With the claim URL, ask them to claim it before you deploy. Claiming is free and needs a Prisma account, so the user does it, not the agent. If they choose to deploy first, deploy, and remind them that the app stops working at the deletion time. Do not swap in another `create-db` database: the one they built on holds their data, and the claim URL applies only to it. A new one would start empty and unclaimed.
-3. Set the same connection string on the host that runs the app, in the variable the app reads (usually `DATABASE_URL`), in its environment or secret settings, not in committed files.
+3. Set the same connection string on the host that runs the app, in the variable the app reads (usually `DATABASE_URL`), in its environment or secret settings, not in committed files. If the host already sets that variable to another database, do not replace it: ask the user which database the deployed app should use.
 
 The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db#deploy-or-share-your-app-with-a-create-db-database) covers deploying with a claimed database.
