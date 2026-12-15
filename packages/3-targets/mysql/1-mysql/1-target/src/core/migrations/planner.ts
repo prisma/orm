@@ -48,7 +48,12 @@ import {
   TypeScriptRenderableMysqlMigration,
 } from './planner-produced-mysql-migration';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
-import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
+import {
+  reservedTableMappedBy,
+  reservedTableSummary,
+  reservedTableUses,
+  reservedTableWhy,
+} from './reserved-tables';
 
 export type MysqlPlanResult<TargetId extends string = 'mysql'> =
   | {
@@ -168,7 +173,10 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
           (table): SqlPlannerConflict => ({
             kind: 'unsupportedOperation',
             summary: reservedTableSummary(table),
-            why: RESERVED_TABLE_WHY,
+            why: reservedTableWhy(
+              table,
+              reservedTableMappedBy(options.spaceId, table, options.fromContract),
+            ),
             location: { entityKind: 'table', entityName: table },
           }),
         ),

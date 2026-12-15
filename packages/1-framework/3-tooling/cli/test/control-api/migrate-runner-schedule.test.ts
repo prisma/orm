@@ -203,7 +203,7 @@ function migrateOptions(args: {
   >;
   readonly extensions?: ReadonlyArray<ControlExtensionDescriptor<'sql', 'postgres'>>;
   readonly refHash?: string;
-  readonly prismaSpaceApplied?: boolean;
+  readonly prismaContractSpaceApplied?: boolean;
 }) {
   return {
     driver: fakeDriver(),
@@ -218,9 +218,9 @@ function migrateOptions(args: {
     ...(args.refHash === undefined
       ? {}
       : { target: { kind: 'hash' as const, hash: args.refHash } }),
-    ...(args.prismaSpaceApplied === undefined
+    ...(args.prismaContractSpaceApplied === undefined
       ? {}
-      : { prismaSpaceApplied: args.prismaSpaceApplied }),
+      : { prismaContractSpaceApplied: args.prismaContractSpaceApplied }),
   };
 }
 
@@ -406,7 +406,7 @@ describe('executeMigrate runner schedule', () => {
         migrationsDir,
         signatures: new Map(),
         migrations: schemaCheckFailingMigrations([issue]),
-        prismaSpaceApplied: true,
+        prismaContractSpaceApplied: true,
       }),
     );
 

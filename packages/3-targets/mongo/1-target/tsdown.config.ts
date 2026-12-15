@@ -4,6 +4,7 @@ export default defineConfig({
   entry: [
     'src/exports/pack.ts',
     'src/exports/prisma6-binding.ts',
+    'src/exports/prisma-collections.ts',
     'src/exports/codec-ids.ts',
     'src/exports/codec-types.ts',
     'src/exports/codecs.ts',

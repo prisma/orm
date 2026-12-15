@@ -26,12 +26,12 @@ describe('runnerFailureError', () => {
     ]);
   });
 
-  describe('after the command brought the Prisma space up to date', () => {
+  describe('after the command brought the Prisma contract space up to date', () => {
     const SENTENCE =
       'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.';
 
     it('says so last, after the space the apply stopped in, and records it in the meta', () => {
-      const error = runnerFailureError(failed('audit'), [], { prismaSpaceApplied: true });
+      const error = runnerFailureError(failed('audit'), [], { prismaContractSpaceApplied: true });
 
       expect({
         code: error.code,
@@ -42,20 +42,20 @@ describe('runnerFailureError', () => {
         code: 'MIGRATION.EXECUTION_FAILED',
         message: 'Operation table.audit failed',
         why: `Table already exists. The operations that ran before the failure stay applied. The apply stopped in contract space "audit". ${SENTENCE}`,
-        meta: { failingSpace: 'audit', prismaSpaceApplied: true },
+        meta: { failingSpace: 'audit', prismaContractSpaceApplied: true },
       });
     });
 
     it("db init's failure says so too", () => {
       const error = dbInitRunnerFailureError(
         failed('app'),
-        { prismaSpaceApplied: true },
+        { prismaContractSpaceApplied: true },
         { cwd: '/work/app', configPath: undefined, dbGiven: false },
       );
 
       expect({ why: error.why, meta: error.meta }).toEqual({
         why: `Table already exists. The operations that ran before the failure stay applied. ${SENTENCE}`,
-        meta: { failingSpace: 'app', prismaSpaceApplied: true },
+        meta: { failingSpace: 'app', prismaContractSpaceApplied: true },
       });
     });
 
@@ -69,8 +69,8 @@ describe('runnerFailureError', () => {
       });
 
       expect([
-        runnerFailureError(unpunctuated, [], { prismaSpaceApplied: true }).why,
-        runnerFailureError(withoutWhy, [], { prismaSpaceApplied: true }).why,
+        runnerFailureError(unpunctuated, [], { prismaContractSpaceApplied: true }).why,
+        runnerFailureError(withoutWhy, [], { prismaContractSpaceApplied: true }).why,
       ]).toEqual([`The failed apply changed nothing. ${SENTENCE}`, SENTENCE]);
     });
   });

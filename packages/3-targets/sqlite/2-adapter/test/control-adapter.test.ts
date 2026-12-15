@@ -380,7 +380,7 @@ describe('SqliteControlAdapter on a database whose tables a release candidate of
     }
   }
 
-  const behind = { code: 'CONTRACT.PRISMA_SPACE_BEHIND' };
+  const behind = { code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND' };
 
   it('reports the records behind from every read of the signatures, the ledger and the config', async () => {
     await withReleaseCandidateTables(async (driver) => {
@@ -394,7 +394,7 @@ describe('SqliteControlAdapter on a database whose tables a release candidate of
   it("tells the runtime client's read apart from a database with no signature", async () => {
     await withReleaseCandidateTables(async (driver) => {
       await expect(adapter.readSignatureDiscriminated(driver, 'app')).resolves.toEqual({
-        kind: 'earlier-release',
+        kind: 'earlier-contract',
       });
     });
   });

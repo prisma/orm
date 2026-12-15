@@ -74,6 +74,7 @@ function planOf(
   fromContract: MongoContract | null = null,
 ): { readonly commands: readonly string[]; readonly warnings: readonly unknown[] } {
   const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema,
     policy: ALL_CLASSES_POLICY,

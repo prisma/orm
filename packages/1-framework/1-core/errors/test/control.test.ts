@@ -22,7 +22,7 @@ import {
   errorMigrationCliUnknownFlag,
   errorMigrationPlanningFailed,
   errorOutputFormatMutex,
-  errorPrismaSpaceBehind,
+  errorPrismaContractSpaceBehind,
   errorQueryRunnerFactoryRequired,
   errorTargetMigrationNotSupported,
   errorUnexpected,
@@ -615,11 +615,11 @@ describe('Generic Error', () => {
   });
 });
 
-describe('errorPrismaSpaceBehind', () => {
-  it('says the records are not up to date, keeps the explanation and situation it is given, and names the command for each way a project changes its database', () => {
-    const error = errorPrismaSpaceBehind({
+describe('errorPrismaContractSpaceBehind', () => {
+  it('says the records are not up to date, keeps the explanation it is given, and names the command for each way a project changes its database', () => {
+    const error = errorPrismaContractSpaceBehind({
       why: 'The row records an earlier contract.',
-      meta: { spaceId: '_prisma', situation: 'olderContract' },
+      meta: { spaceId: '_prisma' },
     });
 
     expect({
@@ -630,7 +630,7 @@ describe('errorPrismaSpaceBehind', () => {
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
         'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
       why: 'The row records an earlier contract.',
@@ -653,7 +653,7 @@ describe('errorPrismaSpaceBehind', () => {
           command: '{bin} db sign',
         },
       ],
-      meta: { spaceId: '_prisma', situation: 'olderContract' },
+      meta: { spaceId: '_prisma' },
     });
   });
 });

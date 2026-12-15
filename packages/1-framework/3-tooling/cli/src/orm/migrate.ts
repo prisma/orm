@@ -96,7 +96,7 @@ import {
 } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
-import { reportPrismaSpaceApplied } from './prisma-space-report';
+import { reportPrismaContractSpaceApplied } from './prisma-contract-space-report';
 import { controlProgressReporter } from './progress';
 
 /** What `migrate --show` reports. Read-only; no writes performed. */
@@ -489,8 +489,9 @@ export function createMigrateCommand(
       const diagnostics: Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
-        const prismaSpace = await client.bringPrismaSpaceUpToDate();
-        if (prismaSpace?.outcome === 'applied') reportPrismaSpaceApplied(ctx.report);
+        const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate();
+        if (prismaContractSpace?.outcome === 'applied')
+          reportPrismaContractSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
         const signatures = await client.readAllSignatures();
         const appSignature = signatures.get(aggregate.app.spaceId) ?? null;

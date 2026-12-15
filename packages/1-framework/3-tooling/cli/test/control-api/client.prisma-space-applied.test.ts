@@ -6,7 +6,7 @@ import type {
   ControlTargetDescriptor,
   MigrationPackage,
 } from '@internal/framework-components/control';
-import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { ok } from '@internal/utils/result';
 import { createContract } from '@repo/test-utils';
@@ -14,24 +14,33 @@ import { describe, expect, it, vi } from 'vitest';
 import { createControlClient } from '../../src/control-api/client';
 import { createMockComponents } from './client-fixtures';
 
-const handed = vi.hoisted(() => [] as { operation: string; prismaSpaceApplied: unknown }[]);
+const handed = vi.hoisted(() => [] as { operation: string; prismaContractSpaceApplied: unknown }[]);
 
 vi.mock('../../src/control-api/operations/db-init', () => ({
-  executeDbInit: async (options: { readonly prismaSpaceApplied?: boolean }) => {
-    handed.push({ operation: 'dbInit', prismaSpaceApplied: options.prismaSpaceApplied });
+  executeDbInit: async (options: { readonly prismaContractSpaceApplied?: boolean }) => {
+    handed.push({
+      operation: 'dbInit',
+      prismaContractSpaceApplied: options.prismaContractSpaceApplied,
+    });
     return { ok: true, value: {} };
   },
 }));
 vi.mock('../../src/control-api/operations/db-update', () => ({
-  executeDbUpdate: async (options: { readonly prismaSpaceApplied?: boolean }) => {
-    handed.push({ operation: 'dbUpdate', prismaSpaceApplied: options.prismaSpaceApplied });
+  executeDbUpdate: async (options: { readonly prismaContractSpaceApplied?: boolean }) => {
+    handed.push({
+      operation: 'dbUpdate',
+      prismaContractSpaceApplied: options.prismaContractSpaceApplied,
+    });
     return { ok: true, value: {} };
   },
 }));
 vi.mock('../../src/control-api/operations/migrate', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  executeMigrate: async (options: { readonly prismaSpaceApplied?: boolean }) => {
-    handed.push({ operation: 'migrate', prismaSpaceApplied: options.prismaSpaceApplied });
+  executeMigrate: async (options: { readonly prismaContractSpaceApplied?: boolean }) => {
+    handed.push({
+      operation: 'migrate',
+      prismaContractSpaceApplied: options.prismaContractSpaceApplied,
+    });
     return { ok: true, value: {} };
   },
 }));
@@ -70,13 +79,13 @@ const atHead: ContractSignatureRecord = {
   invariants: [],
 };
 
-/** A client whose Prisma space is behind on a new database, or at its head. */
+/** A client whose Prisma contract space is behind on a new database, or at its head. */
 function clientWhosePrismaSpaceIs(state: 'behind' | 'atHead') {
   const { mockFamilyInstance, mockAdapter, mockDriverDescriptor } = createMockComponents();
   const familyInstance = {
     ...mockFamilyInstance,
     readSignature: async ({ space }: { readonly space: string }) =>
-      space === PRISMA_SPACE_ID && state === 'atHead' ? atHead : null,
+      space === PRISMA_CONTRACT_SPACE_ID && state === 'atHead' ? atHead : null,
     readLedger: async () => [],
     storageNameOf: () => 'object',
     accessChangesOf: () => [],
@@ -92,7 +101,11 @@ function clientWhosePrismaSpaceIs(state: 'behind' | 'atHead') {
     migrations: {
       createRunner: () => ({
         execute: async () =>
-          ok({ perSpaceResults: [{ space: PRISMA_SPACE_ID, value: { operationsExecuted: 1 } }] }),
+          ok({
+            perSpaceResults: [
+              { space: PRISMA_CONTRACT_SPACE_ID, value: { operationsExecuted: 1 } },
+            ],
+          }),
       }),
     },
     contractSpace: prismaSpace,
@@ -124,20 +137,20 @@ async function runEach(state: 'behind' | 'atHead') {
   return [...handed];
 }
 
-describe('the control client tells each operation whether it brought the Prisma space up to date', () => {
+describe('the control client tells each operation whether it brought the Prisma contract space up to date', () => {
   it('true when it applied a migration of the space', async () => {
     expect(await runEach('behind')).toEqual([
-      { operation: 'dbInit', prismaSpaceApplied: true },
-      { operation: 'dbUpdate', prismaSpaceApplied: true },
-      { operation: 'migrate', prismaSpaceApplied: true },
+      { operation: 'dbInit', prismaContractSpaceApplied: true },
+      { operation: 'dbUpdate', prismaContractSpaceApplied: true },
+      { operation: 'migrate', prismaContractSpaceApplied: true },
     ]);
   });
 
   it('false when the space was already at its head', async () => {
     expect(await runEach('atHead')).toEqual([
-      { operation: 'dbInit', prismaSpaceApplied: false },
-      { operation: 'dbUpdate', prismaSpaceApplied: false },
-      { operation: 'migrate', prismaSpaceApplied: false },
+      { operation: 'dbInit', prismaContractSpaceApplied: false },
+      { operation: 'dbUpdate', prismaContractSpaceApplied: false },
+      { operation: 'migrate', prismaContractSpaceApplied: false },
     ]);
   });
 
@@ -151,8 +164,8 @@ describe('the control client tells each operation whether it brought the Prisma 
     });
 
     expect(handed).toEqual([
-      { operation: 'dbInit', prismaSpaceApplied: false },
-      { operation: 'dbUpdate', prismaSpaceApplied: false },
+      { operation: 'dbInit', prismaContractSpaceApplied: false },
+      { operation: 'dbUpdate', prismaContractSpaceApplied: false },
     ]);
   });
 });
