@@ -30,7 +30,7 @@ Each is open to challenge on evidence, like the rest of the design.
 | 6. Prisma Studio reads `prisma` | Done: prisma/studio#1615, released in Studio 0.37.0. Console still has to move to 0.37.0 |
 | 7. Decide whether PostgreSQL's `contract` table becomes a documented feature | Not started |
 | 8. Where an extension pack's extension is installed | Not started; see below |
-| 9. Remove the contract signature fields no target uses | Merged. `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
+| 9. Remove the contract signature fields no target uses | Merged in [prisma/orm#31434](https://github.com/prisma/orm/pull/31434). `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
 
 ### Next work
 

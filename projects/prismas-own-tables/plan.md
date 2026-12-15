@@ -18,7 +18,7 @@ Nine slices, one pull request each, in this order. PostgreSQL comes first becaus
 | 6. Prisma Studio reads the new names | Done: [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`, released in Studio 0.37.0. Console (`prisma/pdp-control-plane`) still moves to that release |
 | 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
 | 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
-| 9. Remove the contract signature fields no target uses | Merged. `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
+| 9. Remove the contract signature fields no target uses | Merged in [prisma/orm#31434](https://github.com/prisma/orm/pull/31434). `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename
 
