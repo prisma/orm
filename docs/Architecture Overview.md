@@ -21,7 +21,7 @@ The contract is the center of gravity. A single canonical `contract.json` define
 We don’t execute intent directly; we compile it into immutable Plans. Every query plan lowers to one statement for predictability and guardrails, and every migration is a contract→contract edge with verifiable pre and post conditions. Plans are hashable, auditable, and portable across environments (ADR 002, ADR 003, ADR 001, ADR 011)
 
 ### Thin core, fat targets
-Keep the core small and stable—contracts, plan model, runtime lifecycle, and policy surfaces—while targets, adapters and extension packs carry dialect logic. A contract lists the capabilities it requires: signing checks that the database's version provides its `db.` capabilities, and the client checks its connection against its `conn.` capabilities. So behavior that differs by database is explicit and swappable without touching core (ADR 005, ADR 112, [ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
+Keep the core small and stable—contracts, plan model, runtime lifecycle, and policy surfaces—while targets, adapters and extension packs carry dialect logic. A contract lists the capabilities it requires: signing checks that the database's version provides the contract's `db.` capabilities, and the client checks its connection against the contract's `conn.` capabilities. So behavior that differs by database is explicit and swappable without touching core (ADR 005, ADR 112, [ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
 ### The framework provides affordances; targets implement specifics
 The framework's job is to encode behaviour as *affordances* — interfaces, abstract base classes, shape constraints, SPI contracts (`IRNode`, `Namespace`, `Storage`, `ContractSerializer`, `SchemaVerifier`, `AuthoringContributions.entities`). Targets fill in *specifics* — rendering, dialect quirks, native types, target-only kinds. A target author who reaches for an affordance falls into the framework's intended shape by construction; the framework never branches on target identity, never carries target-shape fields on framework types, and never implements behaviour the target should implement. The three-layer polymorphic IR (framework interface → family abstract base → target concrete classes) and the entities contribution mechanism are the structural reifications of this principle. See [Three-layer polymorphic IR](architecture%20docs/patterns/three-layer-polymorphic-ir.md) and [SPI at the lowest consuming layer](architecture%20docs/patterns/spi-at-lowest-consuming-layer.md).
@@ -33,10 +33,10 @@ Because every target consumes the same framework affordances, a developer fluent
 User-facing APIs speak in application-domain terms — models, fields, relations, identity — not in storage terms. Database-specific details (table names, column types, index configurations, FK constraint names) are available but secondary: they appear in explicit overlay stages or target-specific packs rather than being interleaved with domain intent. This keeps contracts readable as domain documentation and portable across targets (ADR 178, ADR 172)
 
 ### Explicit over implicit
-No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. The ORM client's own calls may run several statements, such as a write that touches several tables, or one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Outside the ORM client's own calls, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018, ADR 022)
+No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. The ORM client's own calls may run several statements, such as a write that touches several tables, or one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Outside the ORM client's own calls, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018, ADR 022)
 
 ### Compose, don’t configure
-Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does, orchestrating several statements where one call needs them (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 112)
+Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 112)
 
 ### Modular, composable packages
 All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.
@@ -134,7 +134,8 @@ Quick links to detailed subsystem specifications:
 **Verification**
 
 - `migration check` verifies artifact and graph integrity offline; diffing runs against on-disk contract snapshots, never a shadow database
-- Pre- and post-checks, the check that the database's version provides the contract's `db.` capabilities, and policy checks run at apply time
+- Pre- and post-checks and policy checks run at apply time
+- Before applying anything, the runner checks that the database's version provides the contract's `db.` capabilities
 
 **Execution**
 
@@ -250,7 +251,7 @@ sequenceDiagram
 
 Prisma 7 required touching multiple layers of a monolithic Rust/TypeScript codebase to add features. Prisma 8 treats the core as a stable execution kernel and exposes extension hooks instead.
 
-- **Extension packs** supply operations, codecs and policies, and an extension that owns storage ships migrations in its own contract space; they declare no capabilities
+- **Extension packs** supply operations, codecs and policies, and an extension that owns storage ships migrations in its own contract space; packs declare no capabilities
 - **Adapters** implement database-specific behavior behind the adapter interface
 - **Plugins** compose runtime guardrails (budgets, telemetry, policy enforcement) without altering the executor
 - **Capabilities** make behavior that differs by database opt-in: a contract lists the capabilities it requires, and a feature whose capability it does not list is unavailable

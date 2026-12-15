@@ -13,8 +13,8 @@
 Adopt a thin core, fat targets architecture:
 
 - **Core** provides stable types, lifecycle, and verification primitives, but no database-specific behavior
-- **Targets** implement dialect or engine specifics behind well-defined adapter interfaces. For each database, the target describes the database: its types, its storage and the table of capabilities each version provides. The adapter renders queries for it and declares no capabilities
-- **Capabilities** say what a database or a connection can do. A target declares the capabilities each database version provides and a driver those of its connection, a contract lists the capabilities it requires, and query code checks the contract's list instead of branching on which database it runs on
+- **Targets and adapters** carry dialect and engine specifics behind well-defined interfaces. For each database, the target describes the database: its types, its storage and the table of capabilities each version provides. The adapter renders queries for it and declares no capabilities
+- **Capabilities** say what a database or a connection can do. A target declares the capabilities each database version provides and a driver those of its connection. A contract lists the capabilities it requires, and query code checks the contract's list instead of branching on which database it runs on
 - **Extensions** are namespaced to the target to avoid polluting the core schema
 
 ## Details
@@ -120,5 +120,5 @@ Adopt a thin core, fat targets architecture:
 ## Decision record
 
 - Keep the core minimal and stable, focused on contracts, plans, runtime lifecycle, and verification
-- Move dialect and engine specifics into fat target adapters with extension points, and make behavior that differs by database depend on the capabilities a contract requires
+- Move dialect and engine specifics into fat targets and adapters with extension points, and make behavior that differs by database depend on the capabilities a contract requires
 - Enforce this boundary in code ownership, package layout, and conformance tests

@@ -30,12 +30,11 @@ How the ORM runs a call, including that one call may run several statements, suc
 ORM features that leak into the core query builder make it larger and harder to keep portable across databases. Keeping the ORM a separate layer has three results:
 
 - The builder stays small.
-- Every lane produces the same AST, so verification, guardrails and middleware treat ORM and builder statements alike.
+- Both produce the same AST, so verification, guardrails and middleware treat ORM and builder statements alike.
 - A team can adopt only the layer it needs.
 
 ## Consequences
 
-- A statement from the ORM goes through the same middleware, guardrails and contract signature check as one from the SQL builder.
 - An ORM feature that needs a new kind of AST node adds it to the shared relational AST, where the builder can use it too, rather than to the ORM alone.
 - The ORM is bundled by the database packages, so an application installs it whether or not it uses `db.orm`.
 

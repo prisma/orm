@@ -17,7 +17,7 @@ git diff --exit-code
 ## Decision
 
 - **Development:** the emitted files follow the contract's source without a manual step. A plugin for the developer's build tool emits them when the dev server starts and whenever the config file or a file the contract is built from changes, waiting briefly so that a burst of changes emits once, and shows an emit error in the dev server's error display.
-- **CI:** emitting is an explicit step. CI does not trust the committed copies: it emits again from the contract source over them, then fails the build if the working tree changed. `prisma contract emit` has no compare mode of its own.
+- **CI:** emitting is an explicit step. CI does not trust the committed copies before checking them: it emits again from the contract source over them, then fails the build if the working tree changed. `prisma contract emit` has no compare mode of its own.
 - **No mismatched pair:** a plugin never leaves a `contract.json` and a `contract.d.ts` from different sources on disk, because the application imports both.
 - **Authority:** the committed files that CI has checked are the authority. What a plugin writes in development is never trusted on its own.
 
