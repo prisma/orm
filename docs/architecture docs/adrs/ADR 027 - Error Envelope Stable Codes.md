@@ -120,16 +120,14 @@ NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, BUDGET, LINT, MI
 - **MIGRATION.INVALID_NAME**: migration name/slug empty after sanitization
 - **MIGRATION.SAME_SOURCE_AND_TARGET**: migration edge has from === to (graph invariant violation)
 
-#### PN-MIG (Migration Authoring)
+#### Migration authoring
 
-The migration authoring subsystem uses a separate error construction (`CliStructuredError` with `domain: 'MIG'`) and a numeric code range `2000–2999`. The envelope format is `PN-MIG-{code}` (e.g. `PN-MIG-2001`). These codes cover authoring, planning, and emit-level errors, complementing the runner-level `MIGRATION.*` codes above.
+Errors raised while a migration is authored or emitted use the same `MIGRATION.` namespace as the runner:
 
-- **PN-MIG-2001**: unfilled placeholder thrown at emit time when scaffolded `placeholder(slot)` was not replaced (see [ADR 200](ADR%20200%20-%20Placeholder%20utility%20for%20scaffolded%20migration%20slots.md))
-- **PN-MIG-2002**: `migration.ts` not found in the migration package directory (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
-- **PN-MIG-2003**: invalid default export — `migration.ts` does not default-export a `Migration` subclass or a factory function returning `{ plan() }` (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
-- **PN-MIG-2004**: `plan()` returned a non-array value (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
-- **PN-MIG-2010**: plan does not support TypeScript authoring surface (see [ADR 194](ADR%20194%20-%20Plans%20carry%20their%20own%20authoring%20surface.md))
-- **PN-MIG-2011**: target registers a migrations capability but implements neither `resolveDescriptors` nor `emit` (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
+- **MIGRATION.UNFILLED_PLACEHOLDER**: thrown at emit time when a scaffolded `placeholder(slot)` was not replaced (see [ADR 200](ADR%20200%20-%20Placeholder%20utility%20for%20scaffolded%20migration%20slots.md))
+- **MIGRATION.FILE_MISSING**: `migration.ts` not found in the migration package directory (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
+- **MIGRATION.INVALID_DEFAULT_EXPORT**: `migration.ts` does not default-export a `Migration` subclass or a factory function returning `{ plan() }` (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
+- **MIGRATION.PLAN_NOT_ARRAY**: `plan()` returned a non-array value (see [ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md))
 
 #### PREFLIGHT
 - **PREFLIGHT.SHADOW_FAILED**: shadow DB provision or migrate failed
