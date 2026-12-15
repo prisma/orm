@@ -7,7 +7,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import type { MountedTree, PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
+import type {
+  Envelope,
+  MountedTree,
+  PackageManagerId,
+  PackageManagerRunner,
+} from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
@@ -169,11 +174,8 @@ function prisma7Argv(...extra: string[]): string[] {
   ];
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
+function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope;
 }
 
 function expectProjectUnchangedApartFromTheCheckInstall(): void {

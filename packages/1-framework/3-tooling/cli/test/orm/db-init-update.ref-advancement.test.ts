@@ -7,7 +7,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { ok } from '@internal/utils/result';
-import { defineCommandFamily, type StreamEvent } from '@prisma/cli-engine';
+import { defineCommandFamily, type Envelope } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -123,9 +123,8 @@ function run(argv: readonly string[], env: Record<string, string> = {}) {
   );
 }
 
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
+function envelopeOf(run: { readonly envelope: Envelope | undefined }): unknown {
+  return run.envelope;
 }
 
 function refsDir(): string {
@@ -185,8 +184,8 @@ function noticeLines(stderr: string): readonly string[] {
 }
 
 /** Runs the first command the settled result's first diagnostic suggests, as printed. */
-function runSuggestedCommand(json: readonly StreamEvent[]) {
-  const envelope = envelopeOf(json) as {
+function runSuggestedCommand(settled: { readonly envelope: Envelope | undefined }) {
+  const envelope = envelopeOf(settled) as {
     diagnostics: { nextActions: { kind: string; command?: string }[] }[];
   };
   const command = envelope.diagnostics[0]?.nextActions.find(
@@ -211,7 +210,7 @@ describe.each([
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
       plannedAdvanceRef: null,
     });
-    expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
+    expect(envelopeOf(settled)).toMatchObject({ ok: true, diagnostics: [] });
     expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
 
@@ -227,7 +226,7 @@ describe.each([
     expect(settled.exitCode).toBe(0);
     expect(settled.presented?.data).toMatchObject({ advancedRef: null });
     expect(existsSync(refsDir())).toBe(false);
-    expect(envelopeOf(settled.json)).toMatchObject({
+    expect(envelopeOf(settled)).toMatchObject({
       ok: true,
       diagnostics: [
         {
@@ -239,7 +238,7 @@ describe.each([
         },
       ],
     });
-    expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('"why"');
+    expect(JSON.stringify(envelopeOf(settled))).not.toContain('"why"');
   });
 
   it('plans a dry run, and warns after an apply, when the snapshot store cannot be read', async () => {
@@ -256,7 +255,7 @@ describe.each([
       plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
     });
     expect(applied.exitCode).toBe(0);
-    expect(envelopeOf(applied.json)).toMatchObject({
+    expect(envelopeOf(applied)).toMatchObject({
       ok: true,
       diagnostics: [
         {
@@ -272,7 +271,7 @@ describe.each([
     const settled = await run(db, { BUILD_NUMBER: '17' });
 
     expect(settled.presented?.data).toMatchObject({ advancedRef: null });
-    expect(envelopeOf(settled.json)).toMatchObject({
+    expect(envelopeOf(settled)).toMatchObject({
       diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }],
     });
   });
@@ -313,7 +312,7 @@ describe.each([
     const settled = await run([...db, '--db', OTHER_DATABASE], { CI: 'true' });
 
     expect(settled.presented?.data).toMatchObject({ advancedRef: null });
-    expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
+    expect(envelopeOf(settled)).toMatchObject({ ok: true, diagnostics: [] });
     expect(mocks.renderContractDts).not.toHaveBeenCalled();
   });
 
@@ -323,7 +322,7 @@ describe.each([
     expect(settled.presented?.data).toMatchObject({
       advancedRef: { name: 'staging', hash: SIGNATURE_HASH },
     });
-    expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
+    expect(envelopeOf(settled)).toMatchObject({ ok: true, diagnostics: [] });
     expect(await refHash('staging')).toBe(SIGNATURE_HASH);
   });
 
@@ -340,7 +339,7 @@ describe.each([
 
     expect(settled.exitCode).toBe(0);
     expect(settled.presented?.data).toMatchObject({ advancedRef: null });
-    expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
+    expect(envelopeOf(settled)).toMatchObject({ ok: true, diagnostics: [] });
     expect(existsSync(refsDir())).toBe(false);
     expect(mocks.renderContractDts).not.toHaveBeenCalled();
   });
@@ -349,7 +348,7 @@ describe.each([
     const settled = await run([...db, '--advance-ref', 'staging', '--no-advance-ref']);
 
     expect(settled.exitCode).toBe(2);
-    expect(envelopeOf(settled.json)).toMatchObject({
+    expect(envelopeOf(settled)).toMatchObject({
       ok: false,
       error: { code: 'CLI.ADVANCE_REF_ARG_CONFLICT' },
     });
@@ -360,7 +359,7 @@ describe.each([
     const settled = await run([...db, '--advance-ref', 'bad ref name']);
 
     expect(settled.exitCode).toBe(2);
-    expect(envelopeOf(settled.json)).toMatchObject({
+    expect(envelopeOf(settled)).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.INVALID_REF_NAME' },
     });
@@ -376,7 +375,7 @@ describe.each([
 
     expect(settled.exitCode).toBe(0);
     expect(settled.presented?.data).toMatchObject({ ok: true, advancedRef: null });
-    expect(envelopeOf(settled.json)).toMatchObject({
+    expect(envelopeOf(settled)).toMatchObject({
       ok: true,
       diagnostics: [
         {
@@ -401,7 +400,7 @@ describe.each([
     });
     expect(await refHash('db')).toBeUndefined();
 
-    const suggested = await runSuggestedCommand(settled.json);
+    const suggested = await runSuggestedCommand(settled);
     expect(suggested.exitCode).toBe(0);
     expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
@@ -414,7 +413,7 @@ describe.each([
     const settled = await run(db).finally(() => chmod(refsDir(), 0o755));
 
     expect(settled.exitCode).toBe(0);
-    expect(envelopeOf(settled.json)).toMatchObject({
+    expect(envelopeOf(settled)).toMatchObject({
       diagnostics: [
         {
           code: 'MIGRATION.REF_NOT_WRITTEN',
@@ -427,7 +426,7 @@ describe.each([
         },
       ],
     });
-    const suggested = await runSuggestedCommand(settled.json);
+    const suggested = await runSuggestedCommand(settled);
     expect(suggested.exitCode).toBe(0);
     expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
@@ -441,7 +440,7 @@ describe.each([
     const settled = await run(db).finally(() => chmod(refsDir(), 0o755));
 
     expect(settled.exitCode).toBe(0);
-    expect(envelopeOf(settled.json)).toMatchObject({
+    expect(envelopeOf(settled)).toMatchObject({
       diagnostics: [
         {
           code: 'MIGRATION.REF_NOT_WRITTEN',
@@ -455,7 +454,7 @@ describe.each([
       ],
     });
     apply.mockClear();
-    const suggested = await runSuggestedCommand(settled.json);
+    const suggested = await runSuggestedCommand(settled);
     expect(suggested.exitCode).toBe(0);
     expect(apply).not.toHaveBeenCalled();
     expect(await refHash('db')).toBe(SIGNATURE_HASH);
@@ -476,7 +475,7 @@ describe.each([
       const settled = await run([...db, '--dry-run'], { CI: 'true' });
 
       expect(settled.presented?.data).toMatchObject({ plannedAdvanceRef: null });
-      expect(envelopeOf(settled.json)).toMatchObject({
+      expect(envelopeOf(settled)).toMatchObject({
         ok: true,
         diagnostics: [
           {
@@ -506,7 +505,7 @@ describe.each([
     it('says nothing about CI on a dry run with --no-advance-ref', async () => {
       const settled = await run([...db, '--dry-run', '--no-advance-ref'], { CI: 'true' });
 
-      expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
+      expect(envelopeOf(settled)).toMatchObject({ ok: true, diagnostics: [] });
     });
 
     it('reports the ref --advance-ref names in CI', async () => {

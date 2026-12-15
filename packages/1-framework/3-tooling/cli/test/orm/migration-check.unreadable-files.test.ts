@@ -367,14 +367,11 @@ describe('migration check on a file it cannot read', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONTRACT.VALIDATION_FAILED',
-          why: expect.stringContaining(join(dir, 'output', 'contract.json')),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONTRACT.VALIDATION_FAILED',
+        why: expect.stringContaining(join(dir, 'output', 'contract.json')),
       },
     });
   });

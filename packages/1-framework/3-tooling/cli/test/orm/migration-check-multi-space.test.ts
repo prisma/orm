@@ -275,7 +275,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+    expect(run.envelope).toMatchObject({ ok: false });
   });
 
   it('errors on a dirName that resolves in two spaces, telling the user to qualify with --space', async () => {
@@ -290,9 +290,8 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.AMBIGUOUS_MIGRATION_REF' },
@@ -313,7 +312,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+    expect(run.envelope).toMatchObject({ ok: false });
   });
 
   it('reports the wrong-grammar failure over an earlier space answering not-found', async () => {
@@ -326,9 +325,8 @@ describe('migration check with a single target across spaces', () => {
     const run = await harness(project).run(['migration', 'check', 'dbref', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
     const meta = envelope !== undefined && envelope.ok === false ? (envelope.error.meta ?? {}) : {};
 
     expect(run.exitCode).toBe(2);
@@ -359,7 +357,7 @@ describe('migration check with a path target', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+    expect(run.envelope).toMatchObject({ ok: false });
   });
 });
 

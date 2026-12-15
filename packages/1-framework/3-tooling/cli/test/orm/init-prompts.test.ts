@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { Envelope } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
@@ -27,11 +28,8 @@ function harness() {
   return createTestCli({ commands: BIN_COMMANDS, groups: BIN_GROUPS });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
+function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope;
 }
 
 describe('init prompts', () => {

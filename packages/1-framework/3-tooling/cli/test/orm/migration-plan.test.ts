@@ -6,6 +6,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeRef } from '@internal/migration-tools/refs';
 import { notOk } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
+import type { Envelope } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -496,11 +497,8 @@ describe('migration plan', () => {
       return project;
     }
 
-    function envelopeOf(run: { readonly json: readonly unknown[] }) {
-      const terminal = run.json.at(-1) as
-        | { readonly kind: string; readonly envelope?: unknown }
-        | undefined;
-      return terminal?.kind === 'result' ? terminal.envelope : undefined;
+    function envelopeOf(run: { readonly envelope: Envelope | undefined }): unknown {
+      return run.envelope;
     }
 
     function planThroughControlApi(
@@ -1225,10 +1223,7 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
   });
 
   it('repeats --config in the contract emit it advises when the contract has not been emitted', async () => {
@@ -1266,10 +1261,7 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } });
   });
 
   it('reports a contract default the planner refuses as CONTRACT.DEFAULT_INVALID', async () => {
@@ -1286,15 +1278,12 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONTRACT.DEFAULT_INVALID',
-          summary: refusal,
-          meta: { reason: 'default-not-canonical', column: 'at' },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONTRACT.DEFAULT_INVALID',
+        summary: refusal,
+        meta: { reason: 'default-not-canonical', column: 'at' },
       },
     });
   });
@@ -1311,9 +1300,8 @@ describe('migration plan', () => {
     const run = await harness(project).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.PLAN_ORIGIN_UNKNOWN' },
@@ -1349,9 +1337,8 @@ describe('migration plan', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
     expect(envelope).toMatchObject({ ok: false });
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
     expect(envelope?.ok).toBe(false);
@@ -1444,9 +1431,9 @@ describe('migration plan destination snapshot', () => {
     const run = await harness(project).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.TYPES_RENDER_FAILED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
     });
     expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     expect(existsSync(contractSnapshotDir(project.migrationsDir, HASH_TO))).toBe(false);

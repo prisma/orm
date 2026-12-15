@@ -1,6 +1,6 @@
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { CliStructuredError } from '@internal/errors/control';
-import type { ErroredEnvelope, MountedTree, StreamEvent } from '@prisma/cli-engine';
+import type { Envelope, ErroredEnvelope, MountedTree } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,12 +94,12 @@ function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+function erroredEnvelope(run: { readonly envelope: Envelope | undefined }): ErroredEnvelope {
+  const terminal = run.envelope;
+  if (terminal === undefined || terminal.ok) {
     throw new Error('the run did not settle as an errored envelope');
   }
-  return terminal.envelope;
+  return terminal;
 }
 
 describe('contract infer', () => {
@@ -111,7 +111,7 @@ describe('contract infer', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
     expect(run.presented?.data).toEqual({
       ok: true,
       summary: 'Contract inferred successfully',
@@ -247,9 +247,8 @@ describe('contract infer', () => {
       ['contract', 'infer', '--json'],
       { cwd: dir },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' } });
@@ -267,10 +266,7 @@ describe('contract infer', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } });
   });
 
   it('errors when the family cannot infer a PSL contract', async () => {
@@ -282,9 +278,9 @@ describe('contract infer', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.INFER_UNSUPPORTED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.INFER_UNSUPPORTED' },
     });
     expect(mocks.close).toHaveBeenCalled();
   });
@@ -296,9 +292,8 @@ describe('contract infer', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
       cwd: dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
 
     expect(run.exitCode).toBe(2);
     expect(mocks.close).toHaveBeenCalled();

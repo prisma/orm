@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
+import type { Envelope, MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
@@ -73,11 +73,8 @@ function harness() {
   return createTestCli({ commands, groups: BIN_GROUPS, packageManagerRunner: runner });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
+function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope;
 }
 
 function writeProjectFile(relative: string, content: string): void {
@@ -126,17 +123,12 @@ function runCli(args: readonly string[], connectionString: string): Promise<Chil
     });
     child.on('error', reject);
     child.on('close', (exitCode) => {
-      const result = stdout
-        .split('\n')
-        .map((line) => {
-          try {
-            return JSON.parse(line) as Record<string, unknown>;
-          } catch {
-            return undefined;
-          }
-        })
-        .findLast((event) => event?.['kind'] === 'result');
-      const envelope = result?.['envelope'];
+      let envelope: unknown;
+      try {
+        envelope = JSON.parse(stdout);
+      } catch {
+        envelope = undefined;
+      }
       if (envelope === undefined && exitCode !== 0) {
         reject(
           new Error(`\`prisma ${args.join(' ')}\` exited ${exitCode} without a result: ${stderr}`),

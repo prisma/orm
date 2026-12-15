@@ -6,7 +6,7 @@ import type {
 } from '@internal/framework-components/control';
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok } from '@internal/utils/result';
-import type { MountedTree, PresentedResult } from '@prisma/cli-engine';
+import type { Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -162,11 +162,11 @@ function diagnosticsOf(run: {
   return run.presented?.diagnostics ?? [];
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
+function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
+  const terminal = run.envelope;
+  return terminal !== undefined
     ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        Reflect.get(terminal, 'envelope'),
+        terminal,
       )
     : undefined;
 }
@@ -986,7 +986,7 @@ describe('db verify', () => {
       mocks.verify.mockRejectedValue(new Error(`connect ECONNREFUSED for ${CONNECTION}`));
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
@@ -1003,7 +1003,7 @@ describe('db verify', () => {
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).not.toContain('secret');
@@ -1020,7 +1020,7 @@ describe('db verify', () => {
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
     });
 
     it('strips the connection string from the error meta and next actions', async () => {
@@ -1040,7 +1040,7 @@ describe('db verify', () => {
       );
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(settled).not.toContain('secret');
       expect(settled).toContain(MASKED_CONNECTION);
@@ -1067,7 +1067,7 @@ describe('db verify', () => {
         error: { code: 'DRIVER.CONNECTION_FAILED' },
         diagnostics: reportedDiagnostics,
       });
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
     });
 
     it('keeps the connection string out of a structured driver error too', async () => {
@@ -1084,7 +1084,7 @@ describe('db verify', () => {
         ok: false,
         error: { code: 'CONTRACT.SIGNATURE_READ_FAILED' },
       });
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
     });
   });
 

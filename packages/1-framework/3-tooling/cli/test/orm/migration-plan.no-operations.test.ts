@@ -39,10 +39,9 @@ async function run(
   options: { readonly storageAsClassInstance?: boolean } = {},
 ) {
   const result = await cli(project, options).run([...args, '--json'], { cwd: project.dir });
-  const terminal = result.json.at(-1);
   return {
     exitCode: result.exitCode,
-    envelope: terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined,
+    envelope: result.envelope,
     data: result.presented?.data,
   };
 }

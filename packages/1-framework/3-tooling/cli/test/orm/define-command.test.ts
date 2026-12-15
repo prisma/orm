@@ -1,7 +1,7 @@
 import { CliStructuredError } from '@internal/errors/control';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import type { ErroredEnvelope, StreamEvent } from '@prisma/cli-engine';
+import type { Envelope, ErroredEnvelope } from '@prisma/cli-engine';
 import { ok } from '@prisma/cli-engine/protocol';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { describe, expect, it } from 'vitest';
@@ -20,12 +20,12 @@ function cliThatThrows(thrown: unknown) {
   });
 }
 
-function terminalEnvelope(run: { readonly json: readonly StreamEvent[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+function terminalEnvelope(run: { readonly envelope: Envelope | undefined }) {
+  const terminal = run.envelope;
+  return terminal;
 }
 
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
+function erroredEnvelope(run: { readonly envelope: Envelope | undefined }): ErroredEnvelope {
   const envelope = terminalEnvelope(run);
   if (envelope === undefined || envelope.ok) {
     throw new Error('the run did not settle as an errored envelope');

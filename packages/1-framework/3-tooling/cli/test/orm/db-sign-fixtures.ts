@@ -7,7 +7,7 @@ import type {
 import { readRef } from '@internal/migration-tools/refs';
 import { blindCast } from '@internal/utils/casts';
 import { ok } from '@internal/utils/result';
-import type { MountedTree, PresentedResult } from '@prisma/cli-engine';
+import type { Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
@@ -244,11 +244,11 @@ export function diagnosticsOf(run: {
   return run.presented?.diagnostics ?? [];
 }
 
-export function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
+export function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
+  const terminal = run.envelope;
+  return terminal !== undefined
     ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        Reflect.get(terminal, 'envelope'),
+        terminal,
       )
     : undefined;
 }

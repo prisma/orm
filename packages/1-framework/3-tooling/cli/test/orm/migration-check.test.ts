@@ -158,10 +158,7 @@ describe('migration check', () => {
 
       expect(run.exitCode).toBe(0);
       expect(diagnosticsOf(run)).toEqual([]);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: true, exitCode: 0, diagnostics: [] },
-      });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 0, diagnostics: [] });
     });
 
     it('carries the unchanged check document', async () => {
@@ -217,10 +214,7 @@ describe('migration check', () => {
         { code: 'MIGRATION.CHECK_FILE_MISSING', severity: 'error' },
         { code: 'MIGRATION.CHECK_FILE_MISSING', severity: 'error' },
       ]);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: true, exitCode: 4 },
-      });
+      expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
     });
 
     it('prints one data line per failure: space, code and the file it is about', async () => {
@@ -468,9 +462,9 @@ describe('migration check', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.PACKAGE_NOT_FOUND' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.PACKAGE_NOT_FOUND' },
       });
     });
 
@@ -483,14 +477,11 @@ describe('migration check', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.REF_NOT_FOUND',
-            meta: { input: 'nope', grammar: 'migration' },
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.REF_NOT_FOUND',
+          meta: { input: 'nope', grammar: 'migration' },
         },
       });
     });
@@ -521,12 +512,9 @@ describe('migration check', () => {
       const run = await harness(config).run(['migration', 'check', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: { code: 'CONTRACT.VALIDATION_FAILED', meta: { refusedDefaults } },
-        },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CONTRACT.VALIDATION_FAILED', meta: { refusedDefaults } },
       });
     });
 
@@ -540,9 +528,9 @@ describe('migration check', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.SPACE_NOT_FOUND' },
       });
       expect(diagnosticsOf(run)).toEqual([]);
     });
@@ -557,9 +545,9 @@ describe('migration check', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.INVALID_SPACE_ID' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.INVALID_SPACE_ID' },
       });
     });
 
@@ -571,9 +559,8 @@ describe('migration check', () => {
         ['migration', 'check', '--space', 'nope', '--json'],
         { cwd: dir },
       );
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const terminal = run.envelope;
+      const envelope = terminal;
 
       expect(envelope?.nextActions.length).toBeGreaterThan(0);
       expect(envelope?.ok).toBe(false);

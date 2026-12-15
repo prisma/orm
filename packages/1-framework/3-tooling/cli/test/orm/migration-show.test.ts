@@ -114,10 +114,7 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: true, exitCode: 0 },
-    });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
     expect(run.presented?.data).toEqual({
       ok: true,
       summary: `Migration ${MIGRATION_DIR} in app: 1 operation(s)`,
@@ -313,9 +310,9 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.TARGET_NOT_APP_SPACE' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.TARGET_NOT_APP_SPACE' },
     });
   });
 
@@ -327,9 +324,8 @@ describe('migration show', () => {
       ['migration', 'show', 'nonexistent123', '--json'],
       { cwd: dir },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } });
@@ -357,10 +353,7 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.NO_MIGRATIONS' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.NO_MIGRATIONS' } });
   });
 
   it('errors when the emitted contract is missing', async () => {
@@ -372,10 +365,7 @@ describe('migration show', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
   });
 
   it('requires a target', async () => {

@@ -1,6 +1,7 @@
 import { chmod, mkdir } from 'node:fs/promises';
 import { writeRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
+import type { Envelope } from '@prisma/cli-engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DbSignSpaceOutcome } from '../../src/control-api/operations/db-sign';
 import {
@@ -36,12 +37,12 @@ async function withReadOnlyAppRefs<T>(dir: string, run: () => Promise<T>): Promi
   }
 }
 
-function settledError(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result') {
+function settledError(run: { readonly envelope: Envelope | undefined }) {
+  const terminal = run.envelope;
+  if (terminal === undefined) {
     throw new Error('the run did not settle');
   }
-  const envelope = Reflect.get(terminal, 'envelope');
+  const envelope = terminal;
   return Reflect.get(Object(envelope), 'error');
 }
 

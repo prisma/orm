@@ -670,7 +670,7 @@ describe('db sign', () => {
         error: { code: 'DRIVER.CONNECTION_FAILED' },
         diagnostics: reportedDiagnostics,
       });
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
     });
 
     it('errors at exit 2 when the driver throws, without leaking the connection string', async () => {
@@ -681,7 +681,7 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(2);
       expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
-      expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+      expect(JSON.stringify(run.envelope)).not.toContain('secret');
       expect(mocks.close).toHaveBeenCalled();
     });
   });

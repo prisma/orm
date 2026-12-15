@@ -78,13 +78,10 @@ async function plan(project: OfflineProject, script: FakePlannerScript, args: re
     groups: BIN_GROUPS,
     orm: offlineConfig({ project, script }),
   }).run(['migration', 'plan', ...args, '--json'], { cwd: project.dir });
-  const terminal = run.json.at(-1);
+  const terminal = run.envelope;
   return {
     exitCode: run.exitCode,
-    error:
-      terminal !== undefined && terminal.kind === 'result' && !terminal.envelope.ok
-        ? terminal.envelope.error
-        : undefined,
+    error: terminal !== undefined && !terminal.ok ? terminal.error : undefined,
     migrations: (await readdir(project.appMigrationsDir)).filter((entry) => entry !== 'refs'),
   };
 }

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type { MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
+import type { Envelope, MountedTree, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
@@ -13,6 +13,7 @@ import {
   type RegistryLookup,
   lookUpRegistryKeywords as realRegistryLookup,
 } from '../../src/orm/registry-keywords';
+import { erroredEnvelope } from '../helpers/envelope';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -95,11 +96,8 @@ function harness(
   });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
+function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope;
 }
 
 function writeProjectFile(relative: string, content: string): void {
@@ -703,7 +701,7 @@ describe('which copy of an unlisted package init checks', () => {
           meta: { reason: 'keyword-missing', packageName: 'acmedb', keyword: KEYWORD },
         },
       });
-      expect(Reflect.get(envelopeOf(run).error.meta, 'registry')).toBeUndefined();
+      expect(erroredEnvelope(run).error.meta?.['registry']).toBeUndefined();
     },
     timeouts.coldTransformImport,
   );
@@ -754,7 +752,7 @@ describe('which copy of an unlisted package init checks', () => {
           meta: { reason: 'lookup-failed', packageName: 'acmedb' },
         },
       });
-      expect(Reflect.get(envelopeOf(run).error.meta, 'registry')).toBeUndefined();
+      expect(erroredEnvelope(run).error.meta?.['registry']).toBeUndefined();
     },
     timeouts.coldTransformImport,
   );

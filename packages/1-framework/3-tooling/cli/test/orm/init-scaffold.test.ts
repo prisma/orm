@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type { PackageManagerRunner } from '@prisma/cli-engine';
+import type { Envelope, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
@@ -58,11 +58,8 @@ function installFakeProjectLocalCli(dir: string): void {
   writeFileSync(join(packageDir, 'bin/prisma.mjs'), '');
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
+function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope;
 }
 
 describe('init scaffold', () => {

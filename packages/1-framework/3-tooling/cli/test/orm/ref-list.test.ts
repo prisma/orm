@@ -20,13 +20,10 @@ describe('ref list', () => {
     const run = await harness().run(['migration', 'ref', 'list', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: true,
-        exitCode: 0,
-        result: { ok: true, refs: { staging: { hash: HASH_A, invariants: [] } } },
-      },
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      exitCode: 0,
+      result: { ok: true, refs: { staging: { hash: HASH_A, invariants: [] } } },
     });
   });
 

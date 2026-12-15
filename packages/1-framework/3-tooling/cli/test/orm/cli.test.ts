@@ -189,22 +189,19 @@ describe('a retired invocation', () => {
     const run = await harness(loader.loadConfig).run(['migration', 'apply', '--json']);
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.COMMAND_MOVED',
-          summary: '`migration apply` has been replaced',
-          why: 'Applying a migration is a move to a target contract, not a verb of its own.',
-          nextActions: [
-            {
-              kind: 'run-command',
-              label: 'Use the replacement',
-              command: 'prisma-test db migrate --to <contract>',
-            },
-          ],
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.COMMAND_MOVED',
+        summary: '`migration apply` has been replaced',
+        why: 'Applying a migration is a move to a target contract, not a verb of its own.',
+        nextActions: [
+          {
+            kind: 'run-command',
+            label: 'Use the replacement',
+            command: 'prisma-test db migrate --to <contract>',
+          },
+        ],
       },
     });
     expect(JSON.stringify(run.json)).not.toContain('Did you mean');
@@ -276,22 +273,17 @@ describe('a retired invocation', () => {
       const run = await harness(recordingLoader().loadConfig).run([...path.split(' '), '--json']);
 
       expect(run.exitCode).toBe(2);
-      const result = run.json.at(-1);
+      const result = run.envelope;
       expect(result).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CLI.V7_COMMAND',
-            summary: `\`prisma-test ${path}\` is a Prisma 7 command and is not available in Prisma 8`,
-            why,
-          },
+        ok: false,
+        error: {
+          code: 'CLI.V7_COMMAND',
+          summary: `\`prisma-test ${path}\` is a Prisma 7 command and is not available in Prisma 8`,
+          why,
         },
       });
-      expect(
-        result?.kind === 'result' && !result.envelope.ok && result.envelope.error.nextActions,
-      ).toEqual(nextActions);
-      expect(result?.kind === 'result' && result.envelope.nextActions).toEqual(nextActions);
+      expect(result !== undefined && !result.ok && result.error.nextActions).toEqual(nextActions);
+      expect(result?.nextActions).toEqual(nextActions);
     },
   );
 
@@ -332,19 +324,16 @@ describe('a retired invocation', () => {
     const run = await harness(loader.loadConfig).run(['migration', 'status', '--graph', '--json']);
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: { code: 'CLI.COMMAND_MOVED' },
-        nextActions: [
-          {
-            kind: 'run-command',
-            label: 'Use the replacement',
-            command: 'prisma-test migration graph',
-          },
-        ],
-      },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.COMMAND_MOVED' },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Use the replacement',
+          command: 'prisma-test migration graph',
+        },
+      ],
     });
   });
 });

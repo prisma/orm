@@ -215,18 +215,15 @@ describe('cross-consumer contract-space integrity matrix', () => {
     const run = await harness(driverConfig(project)).run(['db', 'migrate', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.json.at(-1) as
-      | {
-          kind: string;
-          envelope?: { ok: boolean; error?: { code: string; meta?: Record<string, unknown> } };
-        }
+    const terminal = run.envelope as
+      | { ok: boolean; error?: { code: string; meta?: Record<string, unknown> } }
       | undefined;
-    const violations = (terminal?.envelope?.error?.meta?.['violations'] ?? []) as ReadonlyArray<
+    const violations = (terminal?.error?.meta?.['violations'] ?? []) as ReadonlyArray<
       Record<string, unknown>
     >;
 
     expect(run.exitCode).not.toBe(0);
-    expect(terminal?.envelope?.error?.code).toBe('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION');
+    expect(terminal?.error?.code).toBe('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION');
     expect(violations.some((violation) => violation['kind'] === 'orphanSpaceDir')).toBe(true);
   });
 
@@ -238,7 +235,7 @@ describe('cross-consumer contract-space integrity matrix', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
   });
 
   it('migration show renders the self-edge package at exit 0', async () => {

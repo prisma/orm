@@ -109,7 +109,7 @@ describe('migration graph', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
     expect(run.presented?.data).toMatchObject({
       ok: true,
       summary: '1 space(s), 2 contract(s), 1 migration(s)',
@@ -240,9 +240,8 @@ describe('migration graph', () => {
         cwd: dir,
       },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const terminal = run.envelope;
+    const envelope = terminal;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({
@@ -275,10 +274,7 @@ describe('migration graph', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } });
   });
 
   it('names the narrowed space in the human header', async () => {

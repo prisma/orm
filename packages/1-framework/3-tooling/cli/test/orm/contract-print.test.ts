@@ -288,8 +288,8 @@ describe('contract print', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'print', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    const terminal = run.json.at(-1);
-    expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+    const terminal = run.envelope;
+    expect(terminal).toMatchObject({
       ok: true,
       diagnostics: [
         expect.objectContaining({
