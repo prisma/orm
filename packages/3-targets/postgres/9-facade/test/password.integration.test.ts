@@ -1,13 +1,15 @@
-import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
+import {
+  createDevDatabase,
+  type DevDatabase,
+  type PasswordCheckingProxy,
+  startPasswordCheckingProxy,
+  timeouts,
+} from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import postgres from '../src/exports/runtime';
 import { contractFromJson } from '../src/exports/static';
 import type { Contract } from './fixtures/generated/contract';
 import contractJson from './fixtures/generated/contract.json' with { type: 'json' };
-import {
-  type PasswordCheckingProxy,
-  startPasswordCheckingProxy,
-} from './support/password-checking-proxy';
 
 const contract = contractFromJson<Contract>(contractJson);
 const options = { contract, verifyContractSignature: false as const };
