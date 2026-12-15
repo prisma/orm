@@ -12236,7 +12236,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "dcfcc7d0db18c557",
+    "fingerprint": "560639cb30e19e6b",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
@@ -12326,7 +12326,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "dfc03f37d6addfdc",
+    "fingerprint": "40e56dc5e5cbfca7",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
@@ -12515,7 +12515,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "94deda5af1275ec6",
+    "fingerprint": "4245083073a3536d",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
@@ -12524,7 +12524,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "94deda5af1275ec6",
+    "fingerprint": "4245083073a3536d",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
@@ -12533,7 +12533,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "94deda5af1275ec6",
+    "fingerprint": "4245083073a3536d",
     "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'."
   },
   {
