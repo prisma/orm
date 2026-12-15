@@ -413,12 +413,15 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
+    let prismaSpaceApplied = false;
     if (options.mode === 'apply') {
       const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
       if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+      prismaSpaceApplied = prismaSpace.value?.outcome === 'applied';
     }
     return executeDbInit({
       driver,
+      prismaSpaceApplied,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
@@ -462,12 +465,15 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
+    let prismaSpaceApplied = false;
     if (options.mode === 'apply') {
       const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
       if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+      prismaSpaceApplied = prismaSpace.value?.outcome === 'applied';
     }
     return executeDbUpdate({
       driver,
+      prismaSpaceApplied,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
@@ -630,6 +636,7 @@ class ControlClientImpl implements ControlClient {
     if (!prismaSpace.ok) return notOk(prismaSpace.failure);
     return executeMigrate({
       driver,
+      prismaSpaceApplied: prismaSpace.value?.outcome === 'applied',
       invocation: options.invocation,
       familyInstance,
       contract,

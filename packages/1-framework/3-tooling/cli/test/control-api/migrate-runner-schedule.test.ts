@@ -203,6 +203,7 @@ function migrateOptions(args: {
   >;
   readonly extensions?: ReadonlyArray<ControlExtensionDescriptor<'sql', 'postgres'>>;
   readonly refHash?: string;
+  readonly prismaSpaceApplied?: boolean;
 }) {
   return {
     driver: fakeDriver(),
@@ -217,6 +218,9 @@ function migrateOptions(args: {
     ...(args.refHash === undefined
       ? {}
       : { target: { kind: 'hash' as const, hash: args.refHash } }),
+    ...(args.prismaSpaceApplied === undefined
+      ? {}
+      : { prismaSpaceApplied: args.prismaSpaceApplied }),
   };
 }
 
@@ -388,5 +392,26 @@ describe('executeMigrate runner schedule', () => {
       meta: { schemaIssues: [issue], failingSpace: 'app' },
       replans: true,
     });
+  });
+
+  it("says a failed apply came after Prisma's records were brought up to date, when this command did that", async () => {
+    const migrationsDir = await migrationsDirWithOneAppEdge();
+    const issue: SchemaDiffIssue = {
+      path: ['public', 'event', 'id'],
+      expected: { id: 'id', nodeKind: 'sql-column', isEqualTo: () => false, children: () => [] },
+    };
+
+    const result = await executeMigrate(
+      migrateOptions({
+        migrationsDir,
+        signatures: new Map(),
+        migrations: schemaCheckFailingMigrations([issue]),
+        prismaSpaceApplied: true,
+      }),
+    );
+
+    expect(result.ok ? undefined : result.failure.why).toBe(
+      'The schema check after apply found: missing: public/event/id. Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.',
+    );
   });
 });

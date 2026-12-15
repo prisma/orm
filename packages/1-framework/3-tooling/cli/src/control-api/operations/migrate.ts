@@ -57,6 +57,7 @@ import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import { withPrismaSpaceBroughtUpToDate } from '../../utils/prisma-space-failure';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
@@ -131,6 +132,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
   readonly target?: MigrateTarget;
   /** See {@link MigrateOptions.permitPolicyChange}. */
   readonly permitPolicyChange?: boolean;
+  /** This command brought the Prisma space up to date before it planned, so a failed apply says so. */
+  readonly prismaSpaceApplied?: boolean;
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
   readonly onProgress?: OnControlProgress;
@@ -418,12 +421,16 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   });
 
   if (!applied.ok) {
+    const failure =
+      options.prismaSpaceApplied === true
+        ? withPrismaSpaceBroughtUpToDate(applied.failure)
+        : applied.failure;
     const facts = await withEditsAsWritten(
-      runnerFailureFacts(applied.failure, collectOrdered(applyOrder, perSpacePlans)),
+      runnerFailureFacts(failure, collectOrdered(applyOrder, perSpacePlans)),
     );
     return notOk(
       migrateRunnerFailureError(
-        applied.failure,
+        failure,
         facts,
         facts.failedMigration === undefined
           ? undefined
@@ -584,10 +591,14 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     ...ifDefined('onProgress', args.onProgress),
   });
   if (!applied.ok) {
-    const facts = runnerFailureFacts(applied.failure, collectOrdered([appSpaceId], perSpacePlans));
+    const failure =
+      args.prismaSpaceApplied === true
+        ? withPrismaSpaceBroughtUpToDate(applied.failure)
+        : applied.failure;
+    const facts = runnerFailureFacts(failure, collectOrdered([appSpaceId], perSpacePlans));
     return notOk(
       migrateRunnerFailureError(
-        applied.failure,
+        failure,
         facts,
         undefined,
         args.invocation,

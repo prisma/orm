@@ -56,6 +56,7 @@ import {
 } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import { withPrismaSpaceBroughtUpToDate } from '../../utils/prisma-space-failure';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
@@ -166,6 +167,8 @@ export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId ext
   readonly invocation: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** This command brought the Prisma space up to date before it planned, so a failed apply says so. */
+  readonly prismaSpaceApplied?: boolean;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -649,11 +652,15 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     ...ifDefined('onProgress', onProgress),
   });
   if (!applied.ok) {
-    const facts = await withEditsAsWritten(runnerFailureFacts(applied.failure, orderedResolutions));
+    const failure =
+      options.prismaSpaceApplied === true
+        ? withPrismaSpaceBroughtUpToDate(applied.failure)
+        : applied.failure;
+    const facts = await withEditsAsWritten(runnerFailureFacts(failure, orderedResolutions));
     return notOk(
       action === 'dbInit'
-        ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
-        : dbUpdateRunnerFailureError(applied.failure, facts, {
+        ? dbInitRunnerFailureError(failure, facts, options.invocation)
+        : dbUpdateRunnerFailureError(failure, facts, {
             migrationPlan,
             invocation: options.invocation,
           }),

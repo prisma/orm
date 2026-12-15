@@ -191,6 +191,7 @@ async function runToProduction(options: {
   readonly signature?: ContractSignatureRecord;
   readonly emittedContractHash?: string;
   readonly migrateOnly?: boolean;
+  readonly prismaSpaceApplied?: boolean;
 }) {
   const dir = createTestProjectDir('db-update-advice-target');
   tempDirs.push(dir);
@@ -244,6 +245,9 @@ async function runToProduction(options: {
       ...(options.migrateOnly === true ? { policies: { change: ['migrate' as const] } } : {}),
     },
     permitPolicyChange: true,
+    ...(options.prismaSpaceApplied === undefined
+      ? {}
+      : { prismaSpaceApplied: options.prismaSpaceApplied }),
   }).catch((error: unknown) => notOk(error as { readonly fix?: string }));
   return { result, asked };
 }
@@ -467,4 +471,28 @@ describe('db update --to <ref> refused on a database at the ref contract that la
       );
     },
   );
+});
+
+describe("db update's failed apply after Prisma's records were brought up to date", () => {
+  it("says so after the runner's outcome, and only when this command brought them up to date", async () => {
+    const runs = await Promise.all(
+      [true, false].map((prismaSpaceApplied) =>
+        runToProduction({
+          mode: 'apply',
+          migrationToRef: false,
+          runner: RUNNER_FAILED,
+          prismaSpaceApplied,
+        }),
+      ),
+    );
+
+    expect(
+      runs.map(({ result }) =>
+        result.ok ? undefined : (result.failure as { readonly why?: string }).why,
+      ),
+    ).toEqual([
+      'Before the apply, Prisma brought the records it keeps for itself in this database up to date, and that change stays.',
+      undefined,
+    ]);
+  });
 });
