@@ -72,7 +72,7 @@ This slice joins two rules about how one published package refers to another. Ea
 - The PostgreSQL facade lists `@internal/psl-parser` as a development dependency, so its build bundles its own copy of psl-parser's `interpret` module: one module published from two packages. That copy imports `unknownTypeChoiceArgumentMessage` from `@prisma/orm-framework/components/authoring`, which is why slice 5 keeps that name published although nothing outside the framework uses it. Make psl-parser a normal dependency of the facade, so the facade imports psl-parser's published module, then stop publishing the name. This must land before 8.0; otherwise the name is promised until Prisma 9 with no user.
 - To decide while building: the facades also re-export about 20 names into their own wiring paths, such as `runtime`, that a forwarded path like `family-runtime` already carries. Check what the `prisma orm init` template imports before removing them.
 - Comes after slices 2 and 3, which remove many of these paths. Must land before 8.0.
-- Status: proposed.
+- Status: in progress; the spike on one family package comes first.
 
 ## Other work nearby
 
