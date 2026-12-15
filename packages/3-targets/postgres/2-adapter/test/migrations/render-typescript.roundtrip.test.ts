@@ -191,6 +191,9 @@ describe('TypeScriptRenderablePostgresMigration round-trip', () => {
         'additive',
       ),
       new CreateIndexCall('public', 'user', 'user_email_idx', { columns: ['email'] }),
+      new CreateIndexCall('public', 'user', 'user_nickname_ordered', {
+        columns: ['email', { name: 'nickname', direction: 'desc', nulls: 'last' }],
+      }),
       new CreateIndexCall('public', 'user', 'user_email_lower', { expression: '  lower(email)' }),
       new CreateIndexCall(
         'public',
@@ -271,6 +274,9 @@ describe('TypeScriptRenderablePostgresMigration round-trip', () => {
     expect(tsSource).toContain('checkExpression("user_email_check", sql`"email" <> \'\'`)');
     expect(tsSource).toContain('checkExpression("user_email_length", sql`\n');
     expect(tsSource).toContain('expression: "  lower(email)"');
+    expect(tsSource).toContain(
+      'columns: ["email", { name: "nickname", direction: "desc", nulls: "last" }]',
+    );
     expect(tsSource).toContain('where: sql`"nickname" <> \'anonymous\'`');
     expect(tsSource).toContain('using: sql`("id" = auth.uid() AND "email" <> \'\')`');
     expect(tsSource).toContain('withCheck: sql`("userId" = auth.uid())`');
