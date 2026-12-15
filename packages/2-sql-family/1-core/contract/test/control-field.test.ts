@@ -140,6 +140,7 @@ describe('SQL contract schema defaultControlPolicy', () => {
   });
 
   it('rejects a contract carrying a non-ControlPolicy defaultControlPolicy', () => {
-    expect(schema(minimalContract('bogus')) instanceof type.errors).toBe(true);
+    const result = schema(minimalContract('bogus'));
+    expect(result instanceof type.errors ? result.summary : 'accepted').toMatch(/bogus/);
   });
 });
