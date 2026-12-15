@@ -41,6 +41,7 @@ import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../../utils/framework-components';
 import { cliCommand, cliInvocation } from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
+import { shellQuoted } from '../statements/statement-flag';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import {
@@ -163,6 +164,10 @@ export async function executeMigrationNewCommand(
   const packages = aggregate.app.packages;
 
   let fromHash: string | null = null;
+  const rerun = {
+    command: 'migration new',
+    flags: options.name === undefined ? [] : ['--name', shellQuoted(options.name)],
+  } as const;
 
   if (options.from !== undefined) {
     const from = options.from;
@@ -195,6 +200,7 @@ export async function executeMigrationNewCommand(
         return errorContractNotInGraph(hash, refName, planSpaceOf(aggregate.app), {
           invocation,
           meta: { input: from },
+          rerun,
         });
       },
     });
@@ -203,7 +209,7 @@ export async function executeMigrationNewCommand(
     }
     fromHash = origin.value.kind === 'empty' ? null : origin.value.ref.hash;
   } else {
-    const origin = resolveDefaultOriginHash(aggregate.app, invocation);
+    const origin = resolveDefaultOriginHash(aggregate.app, invocation, rerun);
     if (!origin.ok) {
       return notOk(origin.failure);
     }

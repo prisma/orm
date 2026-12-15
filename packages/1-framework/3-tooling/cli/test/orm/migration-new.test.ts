@@ -329,7 +329,7 @@ describe('migration new', () => {
     });
     await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_OTHER });
 
-    const run = await harness(project).run(['migration', 'new', '--json'], {
+    const run = await harness(project).run(['migration', 'new', '--name', 'catch_up', '--json'], {
       cwd: project.dir,
     });
 
@@ -350,13 +350,13 @@ describe('migration new', () => {
         nextActions: [
           {
             kind: 'run-command',
-            label: 'Plan a migration to the emitted contract',
-            command: 'prisma-test migration plan --from 20260101T0000_initial',
+            label: 'Write a migration to the emitted contract',
+            command: 'prisma-test migration new --from 20260101T0000_initial --name catch_up',
           },
           {
             kind: 'run-command',
             label: 'Then bring the development database and the db ref to the emitted contract',
-            command: 'prisma-test db update --db <url>',
+            command: 'prisma-test db update --advance-ref db --db <url>',
           },
         ],
       },

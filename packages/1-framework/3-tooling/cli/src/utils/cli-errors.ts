@@ -37,6 +37,7 @@ import {
   type MigrationPlanArguments,
   migrationPlanChoice,
   migrationPlansFromHistoryEnds,
+  type PlanEnd,
   type PlanSpace,
   refsInGraph,
 } from '../control-api/operations/plan-arguments';
@@ -44,6 +45,7 @@ import { shellQuoted, statementFlag } from '../control-api/statements/statement-
 import type { StatementText } from '../control-api/statements/statement-text';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import {
+  advisesDbFlag,
   type CliInvocation,
   CONTRACT_PLACEHOLDER,
   cliCommand,
@@ -555,10 +557,17 @@ function planFromCommand(invocation: CliInvocation | undefined, from: string): s
   return cliCommand(invocation, 'migration plan', ['--from', shellQuoted(from)]);
 }
 
+/** The command a refusal of its origin came from, and the flags of it a printed rerun repeats. */
+export interface OriginRerun {
+  readonly command: 'migration plan' | 'migration new';
+  readonly flags: readonly string[];
+}
+
 /**
  * A new migration would start at `hash`, which no migration ends at: the contract the ref
- * `refName` points at, or a contract the user named directly. `meta` adds to the payload what the
- * command's own refusals carry, such as the `--from` it was given.
+ * `refName` points at, or a contract the user named directly. `rerun` is the command that refused
+ * and the flags its advice repeats; `meta` adds to the payload what the command's own refusals
+ * carry, such as the `--from` it was given.
  */
 export function errorContractNotInGraph(
   hash: string,
@@ -568,15 +577,19 @@ export function errorContractNotInGraph(
     readonly cause?: unknown;
     readonly invocation?: CliInvocation | undefined;
     readonly meta?: Readonly<Record<string, unknown>>;
+    readonly rerun?: OriginRerun | undefined;
   },
 ): ActionableCliError {
   const invocation = options?.invocation;
+  const rerun = options?.rerun ?? { command: 'migration plan', flags: [] };
   const reachableRefs = refsInGraph(space).map(({ name }) => name);
   const ends = historyEndDirectories(space.graph);
   const advice =
     refName === undefined
-      ? contractNotInGraphAdvice(reachableRefs, ends, invocation)
-      : refNotInGraphAdvice(space, hash, refName, invocation);
+      ? contractNotInGraphAdvice(reachableRefs, ends, invocation, rerun.flags)
+      : refName === 'db'
+        ? dbRefNotInGraphAdvice(space, hash, invocation, rerun)
+        : refNotInGraphAdvice(space, refName, invocation, rerun);
   return new ActionableCliError(
     'MIGRATION.HASH_NOT_IN_GRAPH',
     refName === undefined
@@ -600,54 +613,121 @@ export function errorContractNotInGraph(
   );
 }
 
-function refNotInGraphAdvice(
+interface PrintedStart {
+  readonly end: string;
+  readonly command: string;
+}
+
+/** Each plan from an end of the history to `to`, as `migration plan` prints it with `flags`. */
+function printedPlansFromEnds(
   space: PlanSpace,
-  hash: string,
-  refName: string,
+  to: PlanEnd,
   invocation: CliInvocation | undefined,
-): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
-  const plans = migrationPlansFromHistoryEnds(space).map(({ end, plan }) => {
-    const printed = printedPlan(invocation, plan, []);
-    if (printed.kind === 'none') {
+  flags: readonly string[],
+): readonly PrintedStart[] {
+  return migrationPlansFromHistoryEnds(space, to).map(({ end, plan }) => {
+    const printed = printedPlan(invocation, plan, flags);
+    if (printed.kind !== 'runs') {
       throw new InvariantError(
-        `A plan to the emitted contract cannot be printed: ${printed.reason}`,
+        `A plan from an end of the history does not run as printed: ${printed.kind}`,
       );
     }
-    return { end, printed };
+    return { end, command: printed.command };
   });
-  const dbUpdate = cliCommand(invocation, 'db update');
-  const updateAfter = refName === 'db' && space.emittedHash !== hash;
-  const then = updateAfter
-    ? ` Once it is planned, run \`${dbUpdate}\`, so the development database and the \`db\` ref reach the emitted contract.`
-    : '';
-  const thenAction = updateAfter
-    ? [
+}
+
+/** The commands as a sentence names them: one, or a choice by the end this branch builds on. */
+function endsText(starts: readonly PrintedStart[]): string {
+  const [only] = starts;
+  return starts.length === 1 && only !== undefined
+    ? `from the end of your migration graph with \`${only.command}\``
+    : `from the end this branch builds on, one of the ${starts.length} ends of your migration graph, with one of ${starts.map(({ command }) => `\`${command}\``).join(', ')}`;
+}
+
+function endActions(starts: readonly PrintedStart[], label: string): readonly NextAction[] {
+  const [only] = starts;
+  return starts.length === 1 && only !== undefined
+    ? [runCommandAction(label, only.command)]
+    : starts.map(({ end, command }) =>
         runCommandAction(
-          'Then bring the development database and the db ref to the emitted contract',
-          dbUpdate,
+          `If this branch builds on ${end}: ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
+          command,
         ),
-      ]
-    : [];
-  const [only] = plans;
-  if (plans.length === 1 && only !== undefined) {
-    return {
-      fix: `Plan a migration from the end of your migration graph to the emitted contract with ${quotedPlan(only.printed)}.${then}`,
-      nextActions: [
-        planAction('Plan a migration to the emitted contract', only.printed),
-        ...thenAction,
-      ],
-    };
-  }
+      );
+}
+
+/**
+ * The `db` ref outside the graph: a migration from an end of the history to the emitted contract,
+ * written by the command that refused, then, when the ref is at another contract, `db update`, so
+ * the development database and the ref reach it. With no connection in the config, `db update`
+ * runs with `--db`, which advances no ref unless `--advance-ref` names it.
+ */
+function dbRefNotInGraphAdvice(
+  space: PlanSpace,
+  hash: string,
+  invocation: CliInvocation | undefined,
+  rerun: OriginRerun,
+): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+  const starts =
+    rerun.command === 'migration plan'
+      ? printedPlansFromEnds(space, { kind: 'emitted' }, invocation, rerun.flags)
+      : historyEndDirectories(space.graph).map((end) => ({
+          end,
+          command: cliCommand(invocation, 'migration new', [
+            '--from',
+            shellQuoted(end),
+            ...rerun.flags,
+          ]),
+        }));
+  const verb = rerun.command === 'migration plan' ? 'Plan' : 'Write';
+  const dbUpdate = cliCommand(
+    invocation,
+    'db update',
+    advisesDbFlag(invocation) ? ['--advance-ref', 'db'] : [],
+  );
+  const updateAfter = space.emittedHash !== hash;
   return {
-    fix: `Your migration graph has ${plans.length} ends. Plan a migration to the emitted contract from the end this branch builds on, with one of ${plans.map(({ printed }) => quotedPlan(printed)).join(', ')}.${then}`,
+    fix: `${verb} a migration to the emitted contract ${endsText(starts)}.${
+      updateAfter
+        ? ` Once it is written, run \`${dbUpdate}\`, so the development database and the \`db\` ref reach the emitted contract.`
+        : ''
+    }`,
     nextActions: [
-      ...plans.map(({ end, printed }) =>
-        planAction(
-          `If this branch builds on ${end}, plan a migration from it to the emitted contract`,
-          printed,
-        ),
-      ),
-      ...thenAction,
+      ...endActions(starts, `${verb} a migration to the emitted contract`),
+      ...(updateAfter
+        ? [
+            runCommandAction(
+              'Then bring the development database and the db ref to the emitted contract',
+              dbUpdate,
+            ),
+          ]
+        : []),
+    ],
+  };
+}
+
+/**
+ * A ref other than `db` outside the graph stands for a database at its contract, so the migration
+ * that reaches it is what that database needs: a plan from an end of the history to the ref, then
+ * the command that refused, run again.
+ */
+function refNotInGraphAdvice(
+  space: PlanSpace,
+  refName: string,
+  invocation: CliInvocation | undefined,
+  rerun: OriginRerun,
+): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+  const starts = printedPlansFromEnds(space, { kind: 'ref', name: refName }, invocation, []);
+  const again = cliCommand(invocation, rerun.command, [
+    '--from',
+    shellQuoted(refName),
+    ...rerun.flags,
+  ]);
+  return {
+    fix: `Plan the migration that reaches the contract the \`${refName}\` ref points at ${endsText(starts)}, which adds it to the migration graph. Then run \`${again}\` again.`,
+    nextActions: [
+      ...endActions(starts, `Plan a migration to the contract the ${refName} ref points at`),
+      runCommandAction('Then run the command again', again),
     ],
   };
 }
@@ -656,11 +736,12 @@ function contractNotInGraphAdvice(
   reachableRefs: readonly string[],
   ends: readonly string[],
   invocation: CliInvocation | undefined,
+  flags: readonly string[],
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
   const starts = reachableRefs.length > 0 ? reachableRefs : ends;
   const plans = starts.map((start) => ({
     start,
-    command: planFromCommand(invocation, start),
+    command: cliCommand(invocation, 'migration plan', ['--from', shellQuoted(start), ...flags]),
   }));
   return {
     fix: `Pass --from a contract a migration ends at, such as ${plans.map(({ command }) => `\`${command}\``).join(' or ')}; \`${cliCommand(invocation, 'migration list')}\` shows them.`,

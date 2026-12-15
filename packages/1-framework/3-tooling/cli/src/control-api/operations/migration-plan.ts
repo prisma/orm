@@ -81,7 +81,7 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
-import { statementFlag } from '../statements/statement-flag';
+import { shellQuoted, statementFlag } from '../statements/statement-flag';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
@@ -697,6 +697,11 @@ async function executeMigrationPlanCommandInner(
     space: resolutionSpace,
     migrationDirResolution,
     invocation: invocationOf(options),
+    rerunFlags: [
+      ...(options.to === undefined ? [] : ['--to', shellQuoted(options.to)]),
+      ...(options.statementArgs ?? (options.statements ?? []).map(statementFlag)),
+      ...(options.name === undefined ? [] : ['--name', shellQuoted(options.name)]),
+    ],
   });
 
   if (!resolutionResult.ok) {

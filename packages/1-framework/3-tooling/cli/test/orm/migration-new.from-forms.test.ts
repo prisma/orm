@@ -144,8 +144,9 @@ describe('migration new --from takes every recorded contract reference form', ()
         nextActions: [
           {
             kind: 'run-command',
-            command: `prisma-test migration plan --from ${NEXT}`,
+            command: `prisma-test migration plan --from ${NEXT} --to staging`,
           },
+          { kind: 'run-command', command: 'prisma-test migration new --from staging' },
         ],
       },
     });

@@ -364,7 +364,12 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m1`');
+      expectRefuse(
+        result.failure,
+        'MIGRATION.HASH_NOT_IN_GRAPH',
+        '`{bin} migration plan --from m1 --to staging`',
+      );
+      expect(result.failure.fix).toContain('Then run `{bin} migration plan --from staging` again.');
       expect(result.failure.fix).not.toContain('ref set');
     }
   });

@@ -21,6 +21,7 @@ import {
   errorPlanOriginUnknown,
   errorSnapshotMissing,
   mapRefResolutionError,
+  type OriginRerun,
 } from '../../utils/cli-errors';
 import {
   RECORDED_CONTRACT_REF_FORMS,
@@ -73,6 +74,12 @@ export interface ResolveFromForPlanInput {
   readonly migrationDirResolution: MigrationDirResolution;
   /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
   readonly invocation?: CliInvocation;
+  /** The flags of the command other than `--from`, which the commands its errors print repeat. */
+  readonly rerunFlags?: readonly string[];
+}
+
+function planRerun(input: ResolveFromForPlanInput): OriginRerun {
+  return { command: 'migration plan', flags: input.rerunFlags ?? [] };
 }
 
 function graphIsEmpty(space: AggregateContractSpace): boolean {
@@ -88,12 +95,13 @@ export function assertFromIsGraphNode(
   refName: string | undefined,
   space: PlanSpace,
   invocation?: CliInvocation,
+  rerun?: OriginRerun,
 ): void {
   try {
     assertHashIsGraphNode(fromHash, space.graph);
   } catch (error) {
     if (MigrationToolsError.is(error) && error.code === 'MIGRATION.HASH_NOT_IN_GRAPH') {
-      throw errorContractNotInGraph(fromHash, refName, space, { cause: error, invocation });
+      throw errorContractNotInGraph(fromHash, refName, space, { cause: error, invocation, rerun });
     }
     throw error;
   }
@@ -125,6 +133,7 @@ export type DefaultOriginHash =
 export function resolveDefaultOriginHash(
   space: AggregateContractSpace,
   invocation?: CliInvocation,
+  rerun?: OriginRerun,
 ): Result<DefaultOriginHash, CliStructuredError> {
   const refs = space.refs;
   const dbRef = refs['db'];
@@ -140,7 +149,7 @@ export function resolveDefaultOriginHash(
     return notOk(errorPlanOriginUnknown(refsInGraph({ graph, refs }), { graph, refs }, invocation));
   }
   try {
-    assertFromIsGraphNode(dbRef.hash, 'db', planSpaceOf(space), invocation);
+    assertFromIsGraphNode(dbRef.hash, 'db', planSpaceOf(space), invocation, rerun);
   } catch (error) {
     if (CliStructuredError.is(error)) {
       return notOk(error);
@@ -232,6 +241,7 @@ async function resolveFromPolicy(
       parsed.provenance.kind === 'ref' ? parsed.provenance.refName : undefined,
       planSpaceOf(input.space),
       input.invocation,
+      planRerun(input),
     );
   } catch (error) {
     if (CliStructuredError.is(error)) {
@@ -353,7 +363,10 @@ export async function resolveFromForPlan(
     notInGraph: (hash, refName) =>
       graphIsEmpty(space)
         ? errorSnapshotMissing(hash, { viaRef: false, invocation: input.invocation })
-        : errorContractNotInGraph(hash, refName, { graph, refs }, { invocation: input.invocation }),
+        : errorContractNotInGraph(hash, refName, planSpaceOf(space), {
+            invocation: input.invocation,
+            rerun: planRerun(input),
+          }),
   });
   if (!origin.ok) {
     return origin;

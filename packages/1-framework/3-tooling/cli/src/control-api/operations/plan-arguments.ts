@@ -169,21 +169,22 @@ export function refsInGraph(
 }
 
 /**
- * The plans to the emitted contract from each end of the history (see
- * {@link historyEndDirectories}), with the end each starts at. A ref outside the migration graph
- * gets back into it through one of them: the plan's end is the contract `db update` then brings the
- * database and the `db` ref to, so a contract the ref passed through on the way never enters the
- * history.
+ * The plans from each end of the history (see {@link historyEndDirectories}) to `end`, by default
+ * the emitted contract, with the end each starts at. They bring a ref outside the migration graph
+ * back into it. For the `db` ref they go to the emitted contract, which `db update` then brings the
+ * database and the ref to, so a contract the ref passed through in development never enters the
+ * history. Another ref stands for a database that is at its contract, so they go to that ref.
  */
 export function migrationPlansFromHistoryEnds(
   space: PlanSpace,
+  end: PlanEnd = { kind: 'emitted' },
 ): ReadonlyArray<{ readonly end: string; readonly plan: MigrationPlanArguments }> {
   const ends = historyEndDirectories(space.graph);
   if (ends.length === 0) {
     throw new InvariantError('A migration history has no end, not even the empty contract.');
   }
-  const to = migrationPlanTo(space, { kind: 'emitted' });
-  return ends.map((end) => ({ end, plan: { from: reference(end), to } }));
+  const to = migrationPlanTo(space, end);
+  return ends.map((start) => ({ end: start, plan: { from: reference(start), to } }));
 }
 
 /**
