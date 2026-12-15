@@ -106,8 +106,8 @@ describe('executeMigrate, data protection', () => {
       level: 'data-loss-permitted',
       ...forbidding({ dataProtection: { dataLoss: 'data-loss-permitted' } }),
     },
-  ])('runs a migration that loses data under $level', async ({ signatures }) => {
-    const { result, runnerCalls } = await migrate({ appOps: [DROP_COLUMN], signatures });
+  ])('runs a migration that loses data under $level', async ({ level: _level, ...database }) => {
+    const { result, runnerCalls } = await migrate({ appOps: [DROP_COLUMN], ...database });
 
     expect({ ok: result.ok, spaces: runnerCalls.map((call) => call.map((o) => o.space)) }).toEqual({
       ok: true,
