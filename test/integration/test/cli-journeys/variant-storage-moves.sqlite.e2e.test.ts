@@ -90,7 +90,7 @@ const BUG_RENAME_REFUSED: Diagnostic = {
       },
     ],
   },
-  docsUrl: 'https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
 };
 
 async function task(journey: StoredNameJourney) {
@@ -130,7 +130,7 @@ withTempDir(({ createTempDir }) => {
               ],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
           });
           const away = await planAndApply(journey, ['--delete', 'Bug.severity'], 'J1.04');
           expect(away, 'J1.04: no rename').toEqual([
@@ -176,7 +176,7 @@ withTempDir(({ createTempDir }) => {
               ],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
           });
           const back = await planAndApply(journey, ['--delete', 'Bug'], 'J1.08');
           expect(back, 'J1.08: no rename').toEqual([
@@ -244,7 +244,7 @@ withTempDir(({ createTempDir }) => {
               ],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
           });
           const planned = await planAndApply(journey, ['--delete', 'Bug'], 'J2.05');
           expect(planned, 'J2.05: no rename').toEqual([

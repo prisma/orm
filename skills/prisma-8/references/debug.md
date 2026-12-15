@@ -37,7 +37,7 @@ Prisma 8 emits **two distinct envelopes** depending on which seam threw. Read wh
   "nextActions": [],
   "where": { "path": "...", "line": 42 },
   "meta": { "slot": "..." },
-  "docsUrl": "https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.UNFILLED_PLACEHOLDER"
+  "docsUrl": "https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.UNFILLED_PLACEHOLDER"
 }
 ```
 

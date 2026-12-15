@@ -293,7 +293,6 @@ export function planningFailure(conflict: ExpectedConflict): Diagnostic {
     why: conflict.summary,
     nextActions: [{ kind: 'user-choice', label: conflict.why }],
     meta: { conflicts: [{ kind: 'unsupportedOperation', ...conflict }] },
-    docsUrl:
-      'https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.PLANNING_FAILED',
+    docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
   };
 }

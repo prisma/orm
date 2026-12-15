@@ -5289,7 +5289,7 @@
 ./utils/result: interface Ok<T>
 ./utils/result: type Result<T, F> = NotOk<F> | Ok<T>
 ./utils/simplify-deep: type SimplifyDeep<T> = T extends readonly (infer Element)[] ? T extends unknown[] ? SimplifyDeep<Element>[] : readonly SimplifyDeep<Element>[] : T extends ((...args: never[]) => unknown) | Date | RegExp | Uint8Array | bigint | boolean | number | string | symbol ? T : T extends object ? { [K in keyof T]: T[K]; } extends T ? { [K in keyof T]: SimplifyDeep<T[K]>; } : T : T
-./utils/structured-error: const DOCS_BASE = "https://docs.prisma.io/docs/orm/v8/reference/error-reference"
+./utils/structured-error: const DOCS_BASE = "https://www.prisma.io/docs/orm/reference/error-reference"
 ./utils/structured-error: function docsUrlFor(code: string): string
 ./utils/structured-error: function isStructuredError(e: unknown): e is StructuredError
 ./utils/structured-error: function isStructuredErrorCode(code: string): code is StructuredError['code']

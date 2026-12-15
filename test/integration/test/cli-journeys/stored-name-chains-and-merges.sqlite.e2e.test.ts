@@ -186,7 +186,7 @@ withTempDir(({ createTempDir }) => {
               ],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference#MIGRATION.PLANNING_FAILED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
           });
 
           expect(
@@ -206,7 +206,7 @@ withTempDir(({ createTempDir }) => {
               unanswered: [{ subject: 'Bug', verbs: ['rename', 'delete'] }],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
           });
 
           expect(await planAndApply(journey, ['--delete', 'Bug'], 'G1.05'), 'G1.05').toEqual([
@@ -254,7 +254,7 @@ withTempDir(({ createTempDir }) => {
               ],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
           });
 
           expect(
