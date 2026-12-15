@@ -52,6 +52,7 @@ Rules below are listed by bare filename; the canonical file is `.agents/rules/<n
 - `fix-the-class-not-the-instance.mdc` — A review comment names a class of defect; sweep the whole diff for the class, fix every instance in one round
 
 ## Testing
+- `type-perf-budgets.mdc` — What to do when the Type Performance check fails: record counts, fix the largest contributor, never edit `budgets.json`
 - `non-vacuous-verification.mdc` — Make every verification able to fail: regression tests red pre-fix, verifiers fail on empty input, `not.toBeAny()` sentinels
 - `test-import-patterns.mdc` — Test import patterns (source files, relative paths, don't export for tests)
 - `test-file-organization.mdc` — Test file organization (max 500 lines, split by functionality)

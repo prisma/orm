@@ -1,0 +1,338 @@
+{
+  "compilers": {
+    "5.9": "5.9.3",
+    "7.0": "7.0.2"
+  },
+  "cases": {
+    "client": {
+      "10": {
+        "5.9": {
+          "instantiations": 27620,
+          "types": 11268
+        },
+        "7.0": {
+          "instantiations": 25603,
+          "types": 10721
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 87109,
+          "types": 112070
+        },
+        "7.0": {
+          "instantiations": 85092,
+          "types": 111523
+        }
+      }
+    },
+    "orm/busyUsers": {
+      "10": {
+        "5.9": {
+          "instantiations": 41454,
+          "types": 15666
+        },
+        "7.0": {
+          "instantiations": 39441,
+          "types": 15161
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 100943,
+          "types": 116468
+        },
+        "7.0": {
+          "instantiations": 98930,
+          "types": 115963
+        }
+      }
+    },
+    "orm/createTask": {
+      "10": {
+        "5.9": {
+          "instantiations": 31150,
+          "types": 11592
+        },
+        "7.0": {
+          "instantiations": 29133,
+          "types": 11042
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 91521,
+          "types": 112394
+        },
+        "7.0": {
+          "instantiations": 89504,
+          "types": 111844
+        }
+      }
+    },
+    "orm/deleteComment": {
+      "10": {
+        "5.9": {
+          "instantiations": 31000,
+          "types": 12025
+        },
+        "7.0": {
+          "instantiations": 28983,
+          "types": 11510
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 90489,
+          "types": 112827
+        },
+        "7.0": {
+          "instantiations": 88472,
+          "types": 112312
+        }
+      }
+    },
+    "orm/invoicesWithLines": {
+      "10": {
+        "5.9": {
+          "instantiations": 48655,
+          "types": 14631
+        },
+        "7.0": {
+          "instantiations": 46636,
+          "types": 14135
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 108144,
+          "types": 115433
+        },
+        "7.0": {
+          "instantiations": 106125,
+          "types": 114937
+        }
+      }
+    },
+    "orm/projectBoard": {
+      "10": {
+        "5.9": {
+          "instantiations": 61478,
+          "types": 15557
+        },
+        "7.0": {
+          "instantiations": 59463,
+          "types": 15129
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 120967,
+          "types": 116359
+        },
+        "7.0": {
+          "instantiations": 118952,
+          "types": 115931
+        }
+      }
+    },
+    "orm/renameProject": {
+      "10": {
+        "5.9": {
+          "instantiations": 33616,
+          "types": 12319
+        },
+        "7.0": {
+          "instantiations": 29149,
+          "types": 11622
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 93105,
+          "types": 113121
+        },
+        "7.0": {
+          "instantiations": 88638,
+          "types": 112424
+        }
+      }
+    },
+    "orm/searchUsers": {
+      "10": {
+        "5.9": {
+          "instantiations": 36140,
+          "types": 12603
+        },
+        "7.0": {
+          "instantiations": 34123,
+          "types": 12072
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 95629,
+          "types": 113405
+        },
+        "7.0": {
+          "instantiations": 93612,
+          "types": 112874
+        }
+      }
+    },
+    "orm/taskCounts": {
+      "10": {
+        "5.9": {
+          "instantiations": 29543,
+          "types": 11914
+        },
+        "7.0": {
+          "instantiations": 27526,
+          "types": 11372
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 89032,
+          "types": 112716
+        },
+        "7.0": {
+          "instantiations": 87015,
+          "types": 112174
+        }
+      }
+    },
+    "orm/userById": {
+      "10": {
+        "5.9": {
+          "instantiations": 28710,
+          "types": 11450
+        },
+        "7.0": {
+          "instantiations": 26693,
+          "types": 10906
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 88199,
+          "types": 112252
+        },
+        "7.0": {
+          "instantiations": 86182,
+          "types": 111708
+        }
+      }
+    },
+    "orm/userWithManager": {
+      "10": {
+        "5.9": {
+          "instantiations": 34955,
+          "types": 12749
+        },
+        "7.0": {
+          "instantiations": 32935,
+          "types": 12234
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 94444,
+          "types": 113551
+        },
+        "7.0": {
+          "instantiations": 92424,
+          "types": 113036
+        }
+      }
+    },
+    "sql/archiveProject": {
+      "10": {
+        "5.9": {
+          "instantiations": 31932,
+          "types": 12088
+        },
+        "7.0": {
+          "instantiations": 29915,
+          "types": 11548
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 91421,
+          "types": 112890
+        },
+        "7.0": {
+          "instantiations": 89404,
+          "types": 112350
+        }
+      }
+    },
+    "sql/insertComment": {
+      "10": {
+        "5.9": {
+          "instantiations": 29116,
+          "types": 11469
+        },
+        "7.0": {
+          "instantiations": 27099,
+          "types": 10922
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 89487,
+          "types": 112271
+        },
+        "7.0": {
+          "instantiations": 87470,
+          "types": 111724
+        }
+      }
+    },
+    "sql/invoiceTotals": {
+      "10": {
+        "5.9": {
+          "instantiations": 33445,
+          "types": 12337
+        },
+        "7.0": {
+          "instantiations": 31432,
+          "types": 11808
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 92934,
+          "types": 113139
+        },
+        "7.0": {
+          "instantiations": 90921,
+          "types": 112610
+        }
+      }
+    },
+    "sql/openTasksWithAssignee": {
+      "10": {
+        "5.9": {
+          "instantiations": 50164,
+          "types": 18744
+        },
+        "7.0": {
+          "instantiations": 48147,
+          "types": 18249
+        }
+      },
+      "500": {
+        "5.9": {
+          "instantiations": 109653,
+          "types": 119546
+        },
+        "7.0": {
+          "instantiations": 107636,
+          "types": 119051
+        }
+      }
+    }
+  }
+}

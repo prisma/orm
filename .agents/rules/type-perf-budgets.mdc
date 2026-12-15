@@ -1,0 +1,15 @@
+---
+description: When the Type Performance check fails, follow its report; never edit test/type-perf/budgets.json
+globs:
+  - "test/type-perf/**"
+  - "packages/2-sql-family/**/src/**/*.ts"
+  - "packages/3-extensions/sql-orm-client/src/**/*.ts"
+alwaysApply: false
+---
+
+# Type-check performance budgets
+
+When the `Type Performance` CI job (`pnpm type-perf`) fails, its report names the cases and the next steps; [`test/type-perf/README.md`](../../test/type-perf/README.md) has the details. Fix the largest contributor to a case over budget, even when an earlier change added it.
+
+- Don't edit `test/type-perf/budgets.json`. Only a person raises an anchor.
+- Don't change or delete a case to make the check pass.
