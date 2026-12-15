@@ -85,6 +85,11 @@ export type PostgresOptions<
  * validated once, however many clients are built from it. The static query surfaces are available
  * at once; the pool is created on the first query or `connect()`.
  *
+ * With `url`, or `binding: { kind: 'url', url }`, a `password` can log in where the url has none:
+ * a string, or a function that returns the password or a promise of it, such as a short-lived IAM
+ * token, which pg calls each time the pool opens a new connection and the server asks for a
+ * password.
+ *
  * @example
  * ```ts
  * import { contractFromJson } from '@prisma/orm-postgres/static';

@@ -11,7 +11,7 @@ Both entries also accept callback `timeout` defaults and overrides. Local `undef
 Two runtime entry points create three kinds of object:
 
 - `@internal/postgres/runtime` — `postgres()` returns a **client** for a long-lived Node process, with closure-cached `runtime()`, `orm`, `query()`, `execute()`, `toSql()` and `transaction()`.
-- `@internal/postgres/serverless` — for serverless / edge runtimes (Cloudflare Workers + Hyperdrive, AWS Lambda, Vercel, Bun edge). `postgresServerless()` returns a **serverless client**, which holds no database connection. Each `connect({ url })` on it opens a fresh database connection and returns a **connection** with the members of a `postgres()` client except `connect`.
+- `@internal/postgres/serverless` — for serverless / edge runtimes (Cloudflare Workers + Hyperdrive, AWS Lambda, Vercel, Bun edge). `postgresServerless()` returns a **serverless client**, which holds no database connection. Each `connect({ url, password? })` on it opens a fresh database connection and returns a **connection** with the members of a `postgres()` client except `connect`.
 
 Pick the entry point that matches your deployment lifecycle. A database connection kept at module scope fails across `fetch` invocations in the four ways ADR 263 lists, so on the serverless side everything bound to a database connection lives on the connection. Inside a request, `db` does everything the `db` from `postgres()` does. See [ADR 263](../../../../docs/architecture%20docs/adrs/ADR%20263%20-%20A%20serverless%20Postgres%20connection%20has%20the%20same%20query%20interface%20as%20a%20postgres%20client.md) and the [Serverless Deployment Guide](../../../../docs/Serverless%20Deployment%20Guide.md) for the rationale.
 
@@ -78,7 +78,7 @@ export default {
 };
 ```
 
-Inside a request, `db` does everything the `db` from `postgres()` does: `db.orm`, `db.sql`, `db.raw`, `db.transaction(...)`, `db.prepare(...)` and `db.query(...)` work unchanged. Await every query before the `await using` scope ends. The connection's `close()` waits until the runtime has been idle for one turn of the event loop (a `setTimeout(0)`), then refuses new work. A lazy ORM read such as `db.orm.public.User.all()`, or `db.query(plan)`, returned from the scope without `await` starts only when the caller awaits it, after the scope has closed, so it rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"), whose `fix` names the missing `await`. Work that keeps the runtime busy from the close onward completes: a `first()`, `execute()` or `transaction()`, an ORM write and its reload, including `include(...).create()` and a nested `create()`, and an async helper whose steps go through `db.orm`, `db.transaction()` or `db.prepare()`; a transaction commits. Such work is never refused because of the close; if it fails for its own reason, it rejects like any unawaited promise. A helper that calls `db.runtime()` after the scope has ended throws "Postgres connection is closed" at that call. Work that starts after the runtime was idle for a turn is refused. Whether a query sent after waiting on something other than the database counts as idle depends on when that callback runs relative to the timer, so do not rely on it. An unawaited promise that fails then, or fails for its own reason, rejects like any unawaited promise, and Node reports it as unhandled. Write `return await db.orm...`, not `return db.orm...`. `connect` connects to the database before it returns and rejects with `DRIVER.CONNECTION_FAILED` when the database refuses the connection, rejects the credentials, or does not answer within 20 seconds. `db` is not a `Runtime`; anything that takes a runtime gets `db.runtime()`. Never call `connect` at module scope.
+Inside a request, `db` does everything the `db` from `postgres()` does: `db.orm`, `db.sql`, `db.raw`, `db.transaction(...)`, `db.prepare(...)` and `db.query(...)` work unchanged. Await every query before the `await using` scope ends. The connection's `close()` waits until the runtime has been idle for one turn of the event loop (a `setTimeout(0)`), then refuses new work. A lazy ORM read such as `db.orm.public.User.all()`, or `db.query(plan)`, returned from the scope without `await` starts only when the caller awaits it, after the scope has closed, so it rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"), whose `fix` names the missing `await`. Work that keeps the runtime busy from the close onward completes: a `first()`, `execute()` or `transaction()`, an ORM write and its reload, including `include(...).create()` and a nested `create()`, and an async helper whose steps go through `db.orm`, `db.transaction()` or `db.prepare()`; a transaction commits. Such work is never refused because of the close; if it fails for its own reason, it rejects like any unawaited promise. A helper that calls `db.runtime()` after the scope has ended throws "Postgres connection is closed" at that call. Work that starts after the runtime was idle for a turn is refused. Whether a query sent after waiting on something other than the database counts as idle depends on when that callback runs relative to the timer, so do not rely on it. An unawaited promise that fails then, or fails for its own reason, rejects like any unawaited promise, and Node reports it as unhandled. Write `return await db.orm...`, not `return db.orm...`. `connect` connects to the database before it returns and rejects with `DRIVER.CONNECTION_FAILED` when the database refuses the connection, rejects the credentials, does not answer within 20 seconds, or a `password` function throws or rejects. `db` is not a `Runtime`; anything that takes a runtime gets `db.runtime()`. Never call `connect` at module scope.
 
 ## Exports
 
@@ -214,8 +214,54 @@ These changes are not specific to a Prisma 7 schema. They apply to any Postgres 
 - `db.stack`
 
 Creating a client opens no connection; its only side effect is the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning, logged once when the client's connection does not provide a capability the contract requires, unless `verifyContractSignature: false` is passed, which also turns off the contract signature check (see `log` below). The pool is created on the first query, `db.runtime()` or `db.connect(...)`.
-Connection binding can be provided up front (`url`, `pg`, `binding`) or deferred via `db.connect(...)`.
-`postgres()` checks the database input when it is called and fails with `RUNTIME.BINDING_INVALID` if it is wrong: `null` or a value of the wrong type as `url`, `pg` or `binding`; more than one of them; a `url` that is empty, cannot be parsed or is not `postgres://` or `postgresql://`; a `binding` whose `kind` is not `'url'`, `'pgPool'` or `'pgClient'`; and a `binding` whose `url` is not such a string, or whose `pool` or `client` is not an object. The error never contains the value, so a connection string passed by mistake never puts its password in an error.
+
+The database input is one of `url` (a connection string), `pg` (a `pg.Pool` or `pg.Client`) or `binding` (`{ kind: 'url', url }`, `{ kind: 'pgPool', pool }` or `{ kind: 'pgClient', client }`). Give it to `postgres()`, or leave it out and give it later to `db.connect(...)`, which takes the same input and resolves to the runtime. A `url` can come with a `password` (see [Logging in with a password or a token](#logging-in-with-a-password-or-a-token)).
+
+If the input is wrong, `postgres()` throws `RUNTIME.BINDING_INVALID`, and `db.connect(...)` rejects with it on a client that is not yet connecting or connected:
+
+- `null` or a value of the wrong type as `url`, `pg` or `binding`;
+- more than one of `url`, `pg` and `binding`;
+- a `url` that is empty, cannot be parsed or is not `postgres://` or `postgresql://`, whether given as `url` or inside `binding: { kind: 'url' }`;
+- a `binding` whose `kind` is not `'url'`, `'pgPool'` or `'pgClient'`, whose `url` is not a string, or whose `pool` or `client` is not an object;
+- a `password` that is neither a string nor a function, as an option or inside `binding: { kind: 'url' }`;
+- a `password` option without `url`: next to `pg`, next to any `binding` (put it inside `binding: { kind: 'url', url, password }` instead), or with no database input at all (to give the url later, pass both to `db.connect({ url, password })`);
+- a `password` inside a `pgPool` or `pgClient` binding, because a `pg.Pool` or `pg.Client` logs in with the password it was created with;
+- a `password` with a url that already has one, in its user info (`postgres://app:secret@host/db`) or as a `password` query parameter. A url with an empty password, such as `postgres://app:@host/db`, has none.
+
+The error never contains the value, so a connection string or password passed by mistake never ends up in an error.
+
+#### Logging in with a password or a token
+
+Pass `password` next to `url` when the url has no password: a string, or a function that returns the password or a promise of it. A function suits a database that takes short-lived tokens in place of a password, such as AWS RDS with IAM authentication, Azure Database for PostgreSQL with Microsoft Entra ID, or Google Cloud SQL with IAM database authentication:
+
+```ts
+import { Signer } from '@aws-sdk/rds-signer';
+import postgres from '@internal/postgres/runtime';
+import { contract } from './contract';
+
+const signer = new Signer({
+  hostname: 'app.abc123.eu-west-1.rds.amazonaws.com',
+  port: 5432,
+  username: 'app',
+  region: 'eu-west-1',
+});
+
+export const db = postgres({
+  contract,
+  url: 'postgres://app@app.abc123.eu-west-1.rds.amazonaws.com:5432/app?sslmode=verify-full&sslrootcert=/etc/ssl/rds-global-bundle.pem',
+  password: () => signer.getAuthToken(),
+});
+```
+
+Token authentication usually needs TLS, as in this url: `sslrootcert` names the certificate bundle your provider publishes. On `postgres()`, the option has the same form in the other two places a url goes: `binding: { kind: 'url', url, password }` and `db.connect({ url, password })`.
+
+- **When the function is called.** `pg` calls it each time the pool opens a new connection and the server asks for a password, and sends what it returns as that connection's password. Nothing is cached: every new connection gets a fresh call. If getting a token is slow, cache it inside the function and fetch a new one before the cached one expires.
+- **When a token expires.** A connection that is already open stays logged in. The pool closes a connection once it has been idle for `poolOptions.idleTimeoutMillis` (see below); a connection in steady use stays open and is never logged in again with a fresh token.
+- **When the function fails.** If it throws or its promise rejects, opening that connection fails, and the query that needed it fails with a `SqlConnectionError` whose `cause` is the function's error.
+
+Without `password`, the url is used as it is.
+
+#### Other options
 
 Pass `collections` to give models custom collection classes: `postgres({ contract, url, collections: { Post: PostCollection } })`, where `PostCollection` extends `Collection<Contract, 'Post'>` from `@prisma/orm-postgres/orm-client`. `db.orm.public.Post` and `tx.orm.public.Post` inside `db.transaction(...)` are then a `PostCollection`. The client's type carries the classes as its second type parameter, `PostgresClient<Contract, { Post: typeof PostCollection }>`, which defaults to no classes; a parameter typed `PostgresClient<Contract>` accepts a client with classes. `postgresServerless()` accepts the same option, and every connection it opens uses the classes.
 
@@ -240,7 +286,7 @@ The [driver's README](../3-driver/README.md#liveness-check-of-a-pooled-connectio
 
 Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ batchSize?: number | undefined }`) to read through a server-side cursor (`pg-cursor`): `{ batchSize: 50 }` streams in batches of 50; `{}` or `{ batchSize: undefined }` in batches of 100; a `batchSize` that is not a positive integer fails the factory call. There is no flag that turns cursors off; leaving the option out does that. A `cursor` value with any other key, or a `batchSize` that is not a positive integer, fails the factory call with `RUNTIME.ARGUMENT_INVALID`. `postgresServerless()` accepts the same option.
 
-`supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `pg` and `binding` inputs except a `pg.Client`.
+`supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `password`, `pg` and `binding` inputs except a `pg.Client`.
 
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-postgres/family-runtime`. It receives:
 
@@ -384,11 +430,16 @@ Re-exports the Postgres target pack (the value passed as `target:` to `defineCon
 
 - `postgres.sql`, `postgres.raw`, `postgres.enums`, `postgres.nativeEnums`, `postgres.toSql(plan)`
 - `postgres.context`, `postgres.contract`, `postgres.stack`
-- `postgres.connect({ url })` — returns `Promise<PostgresServerlessConnection<Contract>>`
+- `postgres.connect({ url, password? })` — returns `Promise<PostgresServerlessConnection<Contract>>`
 
 `PostgresServerlessConnection<Contract>` is `PostgresClient<Contract>` without `connect`: `sql`, `raw`, `enums`, `nativeEnums`, `toSql`, `context`, `contract` and `stack` (the same objects as on the serverless client), plus `orm`, `query(plan)`, `execute(plan)`, `runtime()`, `transaction(fn)`, `prepare(...)`, `close()` and `[Symbol.asyncDispose]`.
 
-Each `connect()` call creates a fresh `pg.Client`, connects it to the database, and wraps it in a fresh runtime. When the database refuses the connection, rejects the credentials, or does not answer within 20 seconds, `connect()` rejects with `DRIVER.CONNECTION_FAILED` and ends the `pg.Client`. No `pg.Pool` is allocated. `close()` and `[Symbol.asyncDispose]` close the runtime once, which ends its `pg.Client`. After that, `db.runtime()` throws `DRIVER.NOT_CONNECTED` ("Postgres connection is closed"). ORM queries, `db.transaction(...)` and `db.prepare(...)` go through the runtime: `close()` waits until the runtime has been idle for one turn of the event loop, then ends the `pg.Client`, and work that starts after that rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"). A connection has one database connection, a `pg.Client`, so inside `db.transaction(async (tx) => ...)` run every query through `tx`. Reads are buffered by default. To stream on some paths only, create a second serverless client with `cursor: { batchSize }` and open connections from it only on those paths; they read through `pg-cursor` in batches. On such a connection, finish or `break` a `for await` over a read before sending another query through `db`: the cursor holds the only database connection until the loop ends, so a query inside the loop waits forever. For the same reason, an iterator started by hand with `next()` and never finished or returned holds the client query lock, and `close()` waits for it for ever, as it does for a `db.runtime().connection()` that is never released. Behind Cloudflare Hyperdrive, reads with cursors on hang, so those paths hang there and the paths whose connections come from the serverless client without the option do not.
+Each `connect()` call creates a fresh `pg.Client`, connects it to the database, and wraps it in a fresh runtime. `password` is optional and works as on `postgres()` (see [Logging in with a password or a token](#logging-in-with-a-password-or-a-token)): pg calls a `password` function on every `connect()` when the server asks for a password. `connect()` rejects with:
+
+- `RUNTIME.BINDING_INVALID`, before any `pg.Client` exists, for a url that is empty, cannot be parsed or is not `postgres://` or `postgresql://`, for a `password` that is neither a string nor a function, and for a `password` with a url that already has one;
+- `DRIVER.CONNECTION_FAILED` when the database refuses the connection, rejects the credentials or does not answer within 20 seconds, or the `password` function throws or rejects. `connect()` ends the `pg.Client` before it rejects. For a failing `password` function, the function's error is in the `cause` chain of the `DRIVER.CONNECTION_FAILED` error; on `postgres()` the same failure gives the failing query a `SqlConnectionError` whose `cause` is the function's error.
+
+No `pg.Pool` is allocated. `close()` and `[Symbol.asyncDispose]` close the runtime once, which ends its `pg.Client`. After that, `db.runtime()` throws `DRIVER.NOT_CONNECTED` ("Postgres connection is closed"). ORM queries, `db.transaction(...)` and `db.prepare(...)` go through the runtime: `close()` waits until the runtime has been idle for one turn of the event loop, then ends the `pg.Client`, and work that starts after that rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"). A connection has one database connection, a `pg.Client`, so inside `db.transaction(async (tx) => ...)` run every query through `tx`. Reads are buffered by default. To stream on some paths only, create a second serverless client with `cursor: { batchSize }` and open connections from it only on those paths; they read through `pg-cursor` in batches. On such a connection, finish or `break` a `for await` over a read before sending another query through `db`: the cursor holds the only database connection until the loop ends, so a query inside the loop waits forever. For the same reason, an iterator started by hand with `next()` and never finished or returned holds the client query lock, and `close()` waits for it for ever, as it does for a `db.runtime().connection()` that is never released. Behind Cloudflare Hyperdrive, reads with cursors on hang, so those paths hang there and the paths whose connections come from the serverless client without the option do not.
 
 ### `@internal/postgres/init`
 

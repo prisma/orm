@@ -89,9 +89,12 @@ function connectionFailedError(url: string, cause: unknown) {
  *
  * The serverless client holds no database connection and has the static members. Each
  * `connect({ url })` opens one database connection, a fresh `pg.Client`, and returns a connection
- * with the members of a `postgres()` client except `connect`. It rejects with
- * `DRIVER.CONNECTION_FAILED` when the database refuses the connection, rejects the credentials,
- * or does not answer within 20 seconds. Close the connection with `await using` or `close()`.
+ * with the members of a `postgres()` client except `connect`. `connect({ url, password })` logs in
+ * with `password` where the url has none: a string, or a function that returns the password or a
+ * promise of it, which pg calls on every `connect()` when the server asks for a password.
+ * `connect()` rejects with `DRIVER.CONNECTION_FAILED`
+ * when the database refuses the connection, rejects the credentials, does not answer within
+ * 20 seconds, or the password function throws or rejects. Close the connection with `await using` or `close()`.
  *
  * The client infers its contract type from `contract` and validates it once, when the client is
  * created; connections reuse it. Each connection has its own runtime, so the signature check and the warning for a connection capability the driver lacks (`CONTRACT.CAPABILITIES_NOT_PROVIDED`) come once per connection.
