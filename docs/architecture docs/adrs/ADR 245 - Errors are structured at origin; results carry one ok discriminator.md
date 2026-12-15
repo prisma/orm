@@ -1,6 +1,6 @@
 # ADR 245 — Errors are structured at origin; results carry one ok discriminator
 
-Status: **Accepted**
+Status: **Accepted**. Amended 2026-12-15 to say how rule 3 meets prisma/prisma-cli's [ADR 0008 — What a script may depend on](https://github.com/prisma/prisma-cli/blob/main/docs/architecture/adrs/0008-what-scripts-may-depend-on.md); see [Amendment: a check's `outcome` is a finding](#amendment-a-checks-outcome-is-a-finding).
 
 Related: [ADR 239 — Errors are structural envelopes with dotted namespace codes](<./ADR 239 - Errors are structural envelopes with dotted namespace codes.md>) defines the envelope itself — the `CliStructuredError` shape, dotted `NAMESPACE.SUBCODE` codes, structural recognition, exit codes, and the typed `nextActions` remediation field this ADR's examples use. This ADR governs how envelopes are **constructed and carried**: who creates them, where, and what shape they travel in. The Composer repository records the same rules for its own tree in its ADR-0043/ADR-0044; the two codebases' duplicated foundation types interoperate because recognition is structural.
 
@@ -80,3 +80,9 @@ Structuring at origin also puts the `why` and the `nextActions` where the knowle
 - **Parallel error hierarchies bridged by boundary mappers** — rejected: mappers drop fidelity by omission and multiply with boundaries; a subclass of the one base needs no mapping at all.
 - **Per-operation outcome enums** — rejected: a second discriminator vocabulary per operation, duplicating what `ok` and the success payload type state, and opaque to shared tooling.
 - **A structured "unknown failure" code for errors that escape unnamed** — rejected: it converts bugs into expected-looking failures, hiding exactly the defects the exit-1 path is meant to surface.
+
+## Amendment: a check's `outcome` is a finding
+
+prisma-cli's ADR 0008 requires a command whose job is a check to report what it found in a field named `outcome`, with named values: `db verify` reports `match`, `signature-mismatch` or `schema-drift`, `migration check` reports `passed` or `failed`, and `db sign` reports each space's `outcome`. This clarifies rule 3; it does not reverse it.
+
+Rule 3 bans an outcome field that restates whether the operation succeeded, a second success-or-failure discriminator beside `ok`. A check's `outcome` is not that. The run succeeded: the envelope's `ok` is `true` and its result holds the answer, and `outcome` is part of that answer, what the check found, as ADR 239 already treats a finding on a completed run. A failure to run the check, such as a database that cannot be reached, is still `ok: false` with its error, and no result. So results keep one discriminator, `ok`, and no result carries an `ok` of its own.

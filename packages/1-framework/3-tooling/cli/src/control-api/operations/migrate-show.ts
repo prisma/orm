@@ -1,5 +1,5 @@
 /**
- * Read-only preview core for `migrate --show`: computes the migration path through the same planSpacePath seam the real apply uses, stopping before any write boundary.
+ * Read-only preview core for `migrate --dry-run`: computes the migration path through the same planSpacePath seam the real apply uses, stopping before any write boundary.
  */
 
 import type { PrismaConfig } from '@internal/config/config-types';
@@ -46,7 +46,7 @@ import {
 } from './ref-resolution';
 
 /**
- * One migration that will run in a `migrate --show` preview, in execution order.
+ * One migration that will run in a `migrate --dry-run` preview, in execution order.
  */
 export interface MigrateShowMigration {
   readonly spaceId: string;
@@ -123,7 +123,7 @@ export async function executeMigrateShowPlan(
     to: options.to,
     dbConnection,
     hasDriver: driver !== undefined,
-    commandName: 'db migrate --show',
+    commandName: 'db migrate --dry-run',
   });
   if (missingDb) {
     return notOk(missingDb);

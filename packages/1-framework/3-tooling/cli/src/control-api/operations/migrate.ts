@@ -523,7 +523,7 @@ function recordedOperations(
 
 /**
  * Refuses a run whose pending migrations, in any space, lose data or change who can read or write
- * data where the run's data protection policy forbids it. `db migrate`, `db migrate --show` and the
+ * data where the run's data protection policy forbids it. `db migrate`, `db migrate --dry-run` and the
  * control API's `migrate` all decide it here.
  */
 export function refuseForbiddenMigrations(args: {
@@ -883,7 +883,7 @@ export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePat
 /**
  * Plans every contract space from the database's signatures and refuses with
  * `MIGRATION.SIGNATURE_NOT_IN_GRAPH` for the first space, the application space first, whose signature is
- * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --show`
+ * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --dry-run`
  * and the control API's `migrate` all decide it here, so they refuse the same database with the
  * same envelope.
  */

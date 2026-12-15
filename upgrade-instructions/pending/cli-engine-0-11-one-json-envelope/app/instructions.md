@@ -42,7 +42,7 @@ Before, `--json` printed one JSON value per line: events as the command ran, the
 - `formatVersion` (now `1`) and `exitCode` (the process's exit code) are new, and are in every envelope.
 - `ok: true` carries `result`; `ok: false` carries `error`, one diagnostic with `code`, `summary` and the rest.
 - `--quiet` and `--verbose` no longer change what `--json` prints.
-- Messages and warnings that came as event lines are no longer printed under `--json`. A warning the command reports in its result, such as `plannerWarnings`, is still there.
+- Messages and warnings that came as event lines are no longer printed under `--json`; the ones a script needs are diagnostics in the envelope (see `orm-command-results`).
 
 For every file matched by `detection`, read the envelope from the whole of stdout instead of from the last line or a `result` event:
 

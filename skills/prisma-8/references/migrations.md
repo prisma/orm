@@ -221,17 +221,17 @@ pnpm prisma migration show <dirName-or-migrationHash-prefix>
 pnpm prisma migration show migrations/app/20260515T1200_add_user_email
 ```
 
-`migration show` displays a single migration package. To see the ordered list of migrations that would run — across all contract spaces — use `db migrate --show`:
+`migration show` displays a single migration package. To see the ordered list of migrations that would run — across all contract spaces — use `db migrate --dry-run`:
 
 ```bash
 # Online: reads the database's contract signature as the origin.
-pnpm prisma db migrate --show --db $DATABASE_URL
+pnpm prisma db migrate --dry-run --db $DATABASE_URL
 
 # Offline: hypothetical path from any ref or hash.
-pnpm prisma db migrate --show --from <hash-or-ref> --to <hash-or-ref>
+pnpm prisma db migrate --dry-run --from <hash-or-ref> --to <hash-or-ref>
 ```
 
-`db migrate --show` is read-only and never writes to the DB or the migration graph. Use it before applying to confirm the execution order.
+`db migrate --dry-run` is read-only and never writes to the DB or the migration graph. Use it before applying to confirm the execution order.
 
 Fill in any data transforms (see *Fill a placeholder*), self-emit if you edited `migration.ts`, then:
 
@@ -582,7 +582,7 @@ Write the field by hand, or with the `migration ref policy` commands, which chan
 | `prisma migration ref policy set <ref> --change <strategy> --data-loss <level> --access-widening <level>` | Writes the settings named and leaves the rest. `--change` is repeatable and replaces the declared list. A level is `forbidden`, `with-consent` or `permitted`. An invalid value is refused before the file is touched. |
 | `prisma migration ref policy delete <ref> <setting>...` | Removes settings (`change`, `dataProtection.dataLoss`, `dataProtection.accessWidening`, or `data-loss`, `access-widening`), so the ref declares nothing about them. |
 
-`set` and `delete` print each changed setting before and after, labelled `tightens`, `loosens` or `unchanged`, and `--json` returns `{ ok, ref, policies, changes }`. A ref's policies record what the team decided about how that database may change, and a change to them is reviewed like code.
+`set` and `delete` print each changed setting before and after, labelled `tightens`, `loosens` or `unchanged`, and `--json` returns `{ ref: { name }, policies, changes }`, leaving out every setting the ref does not declare. A ref's policies record what the team decided about how that database may change, and a change to them is reviewed like code.
 
 No other command changes a ref's policies. Commands that rewrite a ref (`migration ref set`, `db update`, `db sign`, `db migrate`, and the `migration ref policy` commands) keep the `hash`, `invariants` and `policies` they do not change, and write `formatVersion` themselves. A ref file with any other field is refused with `MIGRATION.INVALID_REF_FILE`, and the file is left as it was: remove the field by hand.
 
