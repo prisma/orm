@@ -107,13 +107,16 @@ Adding a value is a change to the framework: its meaning for the verifier and fo
 
 ## Resolving an object's effective policy
 
-Most objects never name a policy. An object's effective policy is resolved by a three-level fallback: its own value, else the contract's default, else `managed`.
+Most objects never name a policy. An object's effective policy is resolved by a three-level fallback: its own value, else the contract's default, else `managed`. A contract default this release does not know comes first, so no object's own policy can turn it into a known one.
 
 ```ts
 export function effectiveControlPolicy(
   nodeControl: ControlPolicy | undefined,
   defaultControlPolicy: ControlPolicy | undefined,
 ): ControlPolicy {
+  if (defaultControlPolicy !== undefined && !knownControlPolicies.has(defaultControlPolicy)) {
+    return defaultControlPolicy;
+  }
   return nodeControl ?? defaultControlPolicy ?? 'managed';
 }
 ```
