@@ -250,6 +250,7 @@ testMatrix.setupTestSuite(
     // https://github.com/prisma/prisma/issues/25501
     test('itx client of an extended client can list its keys', async () => {
       const xprisma = prisma.$extends({})
+      expect(Object.keys(xprisma)).not.toContain('$on')
 
       await xprisma.$transaction((tx) => {
         expect(() => Reflect.ownKeys(tx)).not.toThrow()

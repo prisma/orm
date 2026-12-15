@@ -48,6 +48,12 @@ function rootLayer(client: Client): CompositeProxyLayer {
     getPropertyValue(prop) {
       return client[prop]
     },
+
+    getPropertyDescriptor(key) {
+      // `$extends` shadows `$on` with a non-enumerable own `undefined`. Report it as such, so that
+      // `Object.keys` and spreads of an extended client still leave it out.
+      return Object.getOwnPropertyDescriptor(client, key)?.enumerable === false ? { enumerable: false } : undefined
+    },
   }
 }
 
