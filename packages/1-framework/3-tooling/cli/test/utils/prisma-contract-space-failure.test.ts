@@ -41,10 +41,9 @@ describe('prismaContractSpaceRunnerFailureError', () => {
       meta: error.meta,
     }).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
-      message:
-        'The records Prisma keeps for itself in this database could not be brought up to date',
+      message: 'The Prisma contract space could not be updated',
       why: ownershipCheck,
-      fix: `The database is unchanged. Prisma brings the records it keeps for itself up to date before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`,
+      fix: `The database is unchanged. Prisma updates its contract space before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`,
       nextActions: [
         { kind: 'open-url', label: 'Follow the upgrade instructions', url: APP_UPGRADE_GUIDES_URL },
       ],
@@ -54,7 +53,7 @@ describe('prismaContractSpaceRunnerFailureError', () => {
 
   it('says what stays applied when the target could not roll the failure back', () => {
     expect(prismaContractSpaceRunnerFailureError(failedPrecheck(false)).fix).toBe(
-      `The operations that ran before the failure stay applied. Prisma brings the records it keeps for itself up to date before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`,
+      `The operations that ran before the failure stay applied. Prisma updates its contract space before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`,
     );
   });
 
@@ -116,7 +115,7 @@ describe('prismaContractSpaceRunnerFailureError', () => {
     }).toEqual({
       message: 'Schema "prisma" holds table prisma.widgets, which Prisma did not create.',
       why: `${holdsOnlyCheck} In this database, those objects are table prisma.widgets.`,
-      fix: `The database is unchanged. Prisma sets up the records it keeps for itself, or brings them up to date, before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
+      fix: `The database is unchanged. Prisma updates its contract space before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
       nextActions: [
         { kind: 'open-url', label: 'Follow the upgrade instructions', url: APP_UPGRADE_GUIDES_URL },
       ],
@@ -132,10 +131,9 @@ describe('prismaContractSpaceRunnerFailureError', () => {
 
     expect(prismaContractSpaceRunnerFailureError(failure)).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      message:
-        'The records Prisma keeps for itself in this database could not be brought up to date',
+      message: 'The Prisma contract space could not be updated',
       why: 'permission denied for database',
-      fix: 'The database is unchanged. Prisma brings the records it keeps for itself up to date before anything else, and stopped there; correct the cause above and run the command again.',
+      fix: 'The database is unchanged. Prisma updates its contract space before anything else, and stopped there; correct the cause above and run the command again.',
     });
   });
 });

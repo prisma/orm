@@ -64,6 +64,8 @@ export interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId exte
   readonly extensions?: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   /**
    * The statements as the user wrote them, in the order given. A `rename` and a convert of a
    * variant are planned; a `delete` or `allow` answers the question about the subject it names.
@@ -125,6 +127,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     permitPolicyChange: options.permitPolicyChange ?? false,
     ...ifDefined('emittedContractHash', options.emittedContractHash),
     ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
+    ...ifDefined('prismaContractSpaceApplied', options.prismaContractSpaceApplied),
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
     ...ifDefined('onUnreadableOrigin', options.onUnreadableOrigin),

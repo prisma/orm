@@ -180,14 +180,16 @@ function failedPrecheckOf(
   };
 }
 
-/** The facts the advice for `failure` names, found in the plans of `resolutions`. */
+/** The facts the advice for `failure` names, found in the plans of `resolutions`, and whether the command brought the Prisma contract space up to date before the apply. */
 export function runnerFailureFacts(
   failure: MigrationRunnerFailure,
   resolutions: readonly OrderedResolution[],
+  prismaContractSpaceApplied?: boolean,
 ): RunnerFailureFacts {
   return {
     ...failureReports(failure, resolutions),
     ...ifDefined('failedPrecheck', failedPrecheckOf(failure, resolutions)),
+    ...(prismaContractSpaceApplied === true ? { prismaContractSpaceApplied } : {}),
   };
 }
 
