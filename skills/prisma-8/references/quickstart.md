@@ -53,7 +53,7 @@ Every application that consumes Prisma 8 uses the same shape:
 │       ├── contract.d.ts             ← emitted by `contract emit` — do not edit
 │       └── db.ts                     ← runtime entry; the rest of `src/` imports from here
 └── migrations/
-    ├── snapshots/                    ← content-addressed contract store, shared across spaces
+    ├── snapshots/                    ← content-addressed snapshot store, shared across spaces
     │   └── <hex>/
     │       ├── contract.json
     │       └── contract.d.ts

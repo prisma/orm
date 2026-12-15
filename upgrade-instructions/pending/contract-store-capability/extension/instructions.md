@@ -7,6 +7,13 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\b(writeLedgerEntry|destinationContractJson)\b'
+  - id: extension-migrations-ship-end-contracts
+    summary: |
+      An extension's contract space can give each migration the contract it ends at, as `endContractJson`; `prisma contract emit` then writes it into the project, so a project that stores contracts in the database stores one for every migration of the extension. Without it, a project with `db.storeContracts: true` is refused on a path through the extension's earlier migrations.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\bcontractSpaceFromJson\b'
   - id: control-client-read-contract
     summary: |
       `ControlClient`, from `@prisma/orm-toolchain/cli/control-api`, has a new required method `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes an optional `{ storeContracts }`.
@@ -53,6 +60,23 @@ Search extension code, outside `node_modules` and build output, for implementati
   `storeContract` keeps one copy per storage hash: storing a hash again changes nothing. `readContract` resolves the stored JSON, or `undefined` when nothing is stored under the hash.
 - If the implementation ignores `destinationContractJson`, remove it from the entry's parameter type.
 - A test that called `writeLedgerEntry` with `destinationContractJson` and expected the contract to be stored calls the descriptor's `contractStore.storeContract` instead.
+
+## `extension-migrations-ship-end-contracts`
+
+Search extension code for the contract space your control descriptor builds with `contractSpaceFromJson`, from `@prisma/orm-toolchain/migration-tools/spaces`. For each migration in its `migrations` list, add `endContractJson`: the JSON of the contract that migration ends at, which is the snapshot `migrations/snapshots/<to>/contract.json` in your package's source, where `<to>` is the migration's `to` hash. Import it as JSON beside the migration's `migration.json` and `ops.json`:
+
+```ts
+import installEndContract from '../../migrations/snapshots/<to>/contract.json' with { type: 'json' };
+
+contractSpaceFromJson({
+  // ...
+  migrations: [
+    { dirName: '20260601T0000_install', metadata: installMetadata, ops: installOps, endContractJson: installEndContract },
+  ],
+});
+```
+
+`contractSpaceFromJson` refuses an `endContractJson` whose `storage.storageHash` is not the migration's `to` hash. If your package does not ship its `migrations/snapshots/` folder's files, the import bundles them into your build.
 
 ## `control-client-read-contract`
 
