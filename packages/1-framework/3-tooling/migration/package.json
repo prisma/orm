@@ -125,13 +125,13 @@
       "types": "./dist/exports/test.d.mts",
       "import": "./dist/exports/test.mjs"
     },
-    "./migration-dirs": {
-      "types": "./dist/exports/migration-dirs.d.mts",
-      "import": "./dist/exports/migration-dirs.mjs"
+    "./migration-reading": {
+      "types": "./dist/exports/migration-reading.d.mts",
+      "import": "./dist/exports/migration-reading.mjs"
     },
-    "./migration-files": {
-      "types": "./dist/exports/migration-files.d.mts",
-      "import": "./dist/exports/migration-files.mjs"
+    "./migration-writing": {
+      "types": "./dist/exports/migration-writing.d.mts",
+      "import": "./dist/exports/migration-writing.mjs"
     },
     "./ref-files": {
       "types": "./dist/exports/ref-files.d.mts",

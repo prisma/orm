@@ -1042,7 +1042,7 @@ The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm
 | `withMarkerLock` | `withSignatureLock` |
 | `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
 
-Prisma 8.0 no longer publishes `ContractSignatureRow`, so the script leaves an import of `ContractMarkerRow` and lists it. Delete the import, and pass the row you read to `parseContractSignatureRow`, which takes `unknown`, so the row needs no type.
+Prisma 8.0 no longer publishes nine of these new names: `buildSignBootstrapQueries`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureOperations`, `ContractSignatureReader`, `ContractSignatureRecordLike`, `ContractSignatureRow` and `SpaceSignatureRecord`. The script leaves an import of the old name as it is and lists it under `Not renamed:`. Remove that import and what uses it: these are steps of Prisma's own migration commands and signature checks, which the `prisma` command and the control client's `dbVerify` run. A row you read passes to `parseContractSignatureRow`, which takes `unknown`, so it needs no type.
 
 The client option `verifyMarker` is now `verifyContractSignature`, and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`. The option turns on or off the check the client makes, on its first use of the database, of the database's contract signature against the contract the application carries. It is not named `verifySignature`, because beside options such as `jwtSecret` on `supabase()` that would read as checking a cryptographic signature.
 
@@ -1726,6 +1726,7 @@ These changes reach code that uses the platform packages, or a facade's paths th
 - **`ContractSignatureReadResult` has a new kind, `earlier-release`.** A contract signature read returns it when Prisma's own tables are still in a release candidate's schema. Code that switches over the kinds exhaustively handles it, for example by reporting that the database needs `prisma db migrate`.
 - **`SqlMigrationRunnerErrorCode` includes `MIGRATION.PRISMA_TABLES_MISSING`.** The runner returns it when asked to apply a space before Prisma's own tables exist. Code that switches over the codes exhaustively handles it.
 - **`ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.** Code that only calls a control client is not affected. Code that implements `ControlClient` itself, such as a test double or a `createClient` factory passed to `executeMigrateShowPlan`, adds the method; it may return `undefined` when the target carries no Prisma contract space.
+  Prisma 8.0 no longer publishes `executeMigrateShowPlan`; `prisma db migrate --show` previews a migration route.
 
 ## Prisma's own tables on SQLite have new names
 

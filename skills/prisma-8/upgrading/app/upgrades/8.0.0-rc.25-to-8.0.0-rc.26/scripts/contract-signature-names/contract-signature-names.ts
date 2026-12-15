@@ -13,6 +13,8 @@
  * - in a code file that imports from an `@prisma/orm-*` package, a renamed member of a published interface where the file reads it (`.readMarker`), writes it as a key (`{ verifyMarker: false }`) or declares it in a class or interface (`readMarker(…) {`);
  * - in a code file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, the fields it reads from that output, `marker` and `markerHash`, as properties, as keys of an object, and in destructuring, where the project's own name is kept (`{ signature: marker }`); and the mode `'marker-only'`.
  *
+ * Nine renamed exports have new names Prisma 8.0 does not publish (`UNPUBLISHED`): the script leaves an import of one as it is and lists it under `Not renamed:`, as `file:line: old -> new`, for you to remove.
+ *
  * It changes no Markdown file (`.md`, `.mdx`), since Markdown can quote what an earlier release printed and its sentences name the marker in other words too. After the files it changed, it lists under `Not changed:` each line of Markdown that names the old flag, an old error code or, on a line that runs a command with `--json`, an old field, as `file:line: old -> new`, for you to change by hand where the text describes this release.
  *
  * A name of the project's own, declared, exported or passed as a parameter, is never renamed, nor a name inside a longer one. It works out every file's new text before it writes any, so a run that stops before writing changes no file. If a write fails, it stops, names the file it failed on, which may be partly written, and names the files it did not write. It prints each file it changed, and a second run changes nothing.
@@ -91,6 +93,19 @@ export const EXPORTS: Readonly<Record<string, string>> = {
   withMarkerLock: 'withSignatureLock',
   withMarkerReadErrorHandling: 'withSignatureReadErrorHandling',
 };
+
+/** The renamed exports whose new names Prisma 8.0 does not publish: the script leaves an import of one, and lists it for you to remove. */
+export const UNPUBLISHED: ReadonlySet<string> = new Set([
+  'buildSignMarkerBootstrapQueries',
+  'contractHashAtMarker',
+  'ContractMarkerRecordLike',
+  'ContractMarkerRow',
+  'MarkerCheckResult',
+  'MarkerCheckSection',
+  'MarkerOperations',
+  'MarkerReader',
+  'SpaceMarkerRecord',
+]);
 
 /** Each member of a published interface or options object that was renamed: a method, a property or a client option. */
 export const MEMBERS: Readonly<Record<string, string>> = {
@@ -394,7 +409,7 @@ function renamedImports(
     for (const entry of (match[3] ?? '').matchAll(specifier)) {
       const name = entry[1] ?? '';
       const now = EXPORTS[name];
-      if (now === undefined) continue;
+      if (now === undefined || UNPUBLISHED.has(name)) continue;
       const at =
         listAt +
         (entry.index ?? 0) +
@@ -423,6 +438,7 @@ function renamedImports(
     for (const match of matches) {
       if (shadowed.has(match.index ?? 0)) continue;
       const name = match[1] ?? '';
+      if (UNPUBLISHED.has(name)) continue;
       edits.push({
         at: (match.index ?? 0) + match[0].length - name.length,
         length: name.length,
@@ -573,6 +589,25 @@ export function rewriteCode(ts: () => TypeScript, fileName: string, source: stri
   return applyEdits(text, edits);
 }
 
+/** Each line of a code file that imports, from an `@prisma/orm-*` package, a name whose new name Prisma 8.0 does not publish. */
+export function unpublishedImports(
+  source: string,
+): Array<{ readonly line: number; readonly name: string }> {
+  const statement =
+    /\b(?:import|export)(?:\s+type)?\s+(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*(['"])([^'"]+)\2/g;
+  const found: Array<{ readonly line: number; readonly name: string }> = [];
+  for (const match of source.matchAll(statement)) {
+    if (!PRISMA_MODULE.test(match[3] ?? '')) continue;
+    for (const entry of (match[1] ?? '').matchAll(/(?<![\w$])(?:type\s+)?([A-Za-z_$][\w$]*)/g)) {
+      const name = entry[1] ?? '';
+      if (!UNPUBLISHED.has(name)) continue;
+      const at = (match.index ?? 0) + match[0].indexOf('{') + 1 + (entry.index ?? 0);
+      found.push({ line: source.slice(0, at).split('\n').length, name });
+    }
+  }
+  return found;
+}
+
 const JSON_FIELD = /\.marker(Hash)?(?![\w$])/g;
 
 const runsDbWithJson = (line: string): boolean =>
@@ -706,6 +741,7 @@ function main(): void {
   };
   const changes: Array<readonly [string, string]> = [];
   const markdown: string[] = [];
+  const unpublished: string[] = [];
   try {
     for (const file of files(root, gitIgnores(root))) {
       const source = readFileSync(file, 'utf8');
@@ -714,6 +750,9 @@ function main(): void {
           markdown.push(`${relative(root, file)}:${line}: ${renames.join(', ')}`);
         continue;
       }
+      if (CODE_FILE.test(file))
+        for (const { line, name } of unpublishedImports(source))
+          unpublished.push(`${relative(root, file)}:${line}: ${name} -> ${EXPORTS[name]}`);
       const rewritten = CODE_FILE.test(file)
         ? rewriteCode(ts, file, source)
         : rewriteScript(source);
@@ -743,6 +782,12 @@ function main(): void {
     );
     process.exitCode = 1;
     return;
+  }
+  if (unpublished.length > 0) {
+    console.log(
+      'Not renamed: these lines import a name whose new name Prisma 8.0 does not publish. Remove the import and what uses it, as the guide says:',
+    );
+    for (const entry of unpublished) console.log(`  ${entry}`);
   }
   if (markdown.length === 0) return;
   console.log(

@@ -8,7 +8,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import type { ControlStack } from '@internal/framework-components/control';
-import { buildMigrationArtifacts } from '@internal/migration-tools/migration-files';
+import { buildMigrationArtifacts } from '@internal/migration-tools/migration-writing';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import type { PostgresPlanTargetDetails } from '../../src/core/migrations/planner-target-details';

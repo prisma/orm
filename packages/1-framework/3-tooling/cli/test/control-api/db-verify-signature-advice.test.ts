@@ -48,7 +48,7 @@ function verifyOptions(
 describe('executeDbVerify signature advice', () => {
   afterAll(() => {
     vi.doUnmock('../../src/control-api/operations/contract-space-aggregate-loader');
-    vi.doUnmock('@internal/migration-tools/aggregate');
+    vi.doUnmock('@internal/migration-tools/aggregate-verification');
     vi.resetModules();
   });
 

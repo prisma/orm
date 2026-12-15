@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { APP_SPACE_ID, storageHashHex } from '@internal/framework-components/control';
-import { formatMigrationTs } from '@internal/migration-tools/migration-files';
+import { formatMigrationTs } from '@internal/migration-tools/migration-writing';
 import { col, fn, primaryKey } from '@internal/sql-relational-core/contract-free';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import {

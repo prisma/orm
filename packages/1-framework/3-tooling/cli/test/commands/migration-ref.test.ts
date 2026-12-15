@@ -6,11 +6,11 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { findPath, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import {
   formatMigrationDirName,
   readMigrationsDir,
-} from '@internal/migration-tools/migration-dirs';
-import { findPath, reconstructGraph } from '@internal/migration-tools/migration-graph';
+} from '@internal/migration-tools/migration-reading';
 import type { RefEntry } from '@internal/migration-tools/refs';
 import { readRef, writeRef } from '@internal/migration-tools/refs';
 import { timeouts } from '@repo/test-utils';

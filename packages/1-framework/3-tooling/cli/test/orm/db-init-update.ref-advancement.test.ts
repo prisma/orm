@@ -6,7 +6,7 @@ import { writeContractSnapshot } from '@internal/migration-tools/contract-snapsh
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { formatMigrationDirName } from '@internal/migration-tools/migration-dirs';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
 import { ok } from '@internal/utils/result';
 import { defineCommandFamily, type StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';

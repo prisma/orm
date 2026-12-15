@@ -8,7 +8,7 @@ The census read this repository at `b157b8791eaa4e47522a6b47451fbdd5284cfe61` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1290, ea 0, remove 137.
+Totals, without those paths: keep 1290, ea 0, remove 134.
 
 ### `components` (keep 658, ea 0, remove 55)
 
@@ -344,7 +344,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `TargetPackRef` | keep | 3 | upgrade guides and release notes (1); our packages: family-mongo (ea), family-sql, target-mongo (ea), mysql (ea) and 1 more |
 | `ValueInputAggregateDescriptor` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 
-### `components/control` (keep 220, ea 0, remove 18)
+### `components/control` (keep 220, ea 0, remove 16)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -453,8 +453,8 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `HelperCodecInvariantInput` | remove | nothing imports it | nobody |
 | `ImportRequirement` | keep | 3 | our packages: family-mongo (ea), family-sql |
 | `IntrospectSchemaResult` | remove | nothing imports it | nobody |
-| `isPrismaContractSpace` | keep | kept as `isPrismaSpace` was: prisma/orm#31429 renamed `isPrismaSpace` to `isPrismaContractSpace` | nobody |
-| `isPrismaSpace` | remove | renamed: prisma/orm#31429 renamed it `isPrismaContractSpace`, which keeps its decision; nothing imports it | our packages: toolchain, target-postgres, target-sqlite (ea) |
+| `isPrismaContractSpace` | keep | renamed by prisma/orm#31429 from `isPrismaSpace`, which this table kept | nobody |
+| `isPrismaSpace` | renamed | renamed by prisma/orm#31429 to `isPrismaContractSpace` | our packages: toolchain, target-postgres, target-sqlite (ea) |
 | `isRenameStatement` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `isStorageHashHex` | keep | 3 | our packages: toolchain |
 | `issueLabel` | keep | 3 | our packages: toolchain |
@@ -516,8 +516,8 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `parseDeclaredDatabasePolicies` | keep | 3 | our packages: toolchain |
 | `PlanOrigin` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-sql, target-mongo (ea), target-mysql (ea) and 2 more |
 | `planOriginOf` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain |
-| `PRISMA_CONTRACT_SPACE_ID` | keep | kept as `PRISMA_SPACE_ID` was: prisma/orm#31429 renamed `PRISMA_SPACE_ID` to `PRISMA_CONTRACT_SPACE_ID` | nobody |
-| `PRISMA_SPACE_ID` | remove | renamed: prisma/orm#31429 renamed it `PRISMA_CONTRACT_SPACE_ID`, which keeps its decision; nothing imports it | our packages: toolchain, target-postgres, target-sqlite (ea); other packages' tests (26) |
+| `PRISMA_CONTRACT_SPACE_ID` | keep | renamed by prisma/orm#31429 from `PRISMA_SPACE_ID`, which this table kept | nobody |
+| `PRISMA_SPACE_ID` | renamed | renamed by prisma/orm#31429 to `PRISMA_CONTRACT_SPACE_ID` | our packages: toolchain, target-postgres, target-sqlite (ea); other packages' tests (26) |
 | `PslContractBuildCapable` | keep | 3 | our packages: family-sql |
 | `PslContractDocument` | keep | 3 | our packages: family-sql |
 | `PslContractInferCapable` | keep | 3 | our packages: family-sql |
@@ -1083,7 +1083,7 @@ This path re-exports `contract/types`, `contract/apply-specifier-default-control
 
 This path re-exports `errors/control`, `errors/execution`, `errors/migration` whole, so each of those names follows its module's row. Removed: `errorEnumCodecNotInPackStack`, `errorJsonFormatNotSupported`, `errorPrismaSpaceBehind`.
 
-### `errors/control` (keep 24, ea 0, remove 3)
+### `errors/control` (keep 24, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -1109,8 +1109,8 @@ This path re-exports `errors/control`, `errors/execution`, `errors/migration` wh
 | `errorMigrationCliUnknownFlag` | keep | 3 | our packages: toolchain |
 | `errorMigrationPlanningFailed` | keep | 3 | our packages: toolchain |
 | `errorOutputFormatMutex` | keep | 3 | our packages: toolchain |
-| `errorPrismaContractSpaceBehind` | keep | kept as `errorPrismaSpaceBehind` was: prisma/orm#31429 renamed `errorPrismaSpaceBehind` to `errorPrismaContractSpaceBehind` | nobody |
-| `errorPrismaSpaceBehind` | remove | renamed: prisma/orm#31429 renamed it `errorPrismaContractSpaceBehind`, which keeps its decision; nothing imports it | our packages: toolchain, target-postgres, target-sqlite (ea) |
+| `errorPrismaContractSpaceBehind` | keep | renamed by prisma/orm#31429 from `errorPrismaSpaceBehind`, which this table kept | nobody |
+| `errorPrismaSpaceBehind` | renamed | renamed by prisma/orm#31429 to `errorPrismaContractSpaceBehind` | our packages: toolchain, target-postgres, target-sqlite (ea) |
 | `errorQueryRunnerFactoryRequired` | keep | 3 | our packages: toolchain |
 | `errorTargetMigrationNotSupported` | keep | 3 | our packages: toolchain |
 | `errorUnexpected` | keep | 3 | our packages: toolchain |

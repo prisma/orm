@@ -283,7 +283,7 @@ If your database commits a transaction when it runs DDL, as MySQL does, give you
 
 A call to `verifyContractSpaces` (from `@prisma/orm-toolchain/migration-tools/spaces`) passes the marker location of the target it verifies, such as `markerLocation: 'prisma_contract.marker'` for Postgres or `'_prisma_marker'` for SQLite.
 
-Prisma 8.0 no longer publishes `verifyContractSpaces`: the control client's `verify` and `dbVerify` check the contract spaces.
+Prisma 8.0 no longer publishes `verifyContractSpaces`: the control client's `dbVerify` checks every contract space; its `verify` checks only the application's contract signature.
 
 ## A SQL operation's schema is optional
 
@@ -321,6 +321,8 @@ const result = await loadContractSource(config);
 const { warnings } = result.ok ? result.value : result.failure;
 if (result.ok) use(result.value.contract);
 ```
+
+Prisma 8.0 no longer publishes `loadContractSource`: only the toolchain's own commands use it. The control client's `emit` loads the contract source and reports its warnings. If your code loads contract sources directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 ## MongoDB contract sources share one builder
 

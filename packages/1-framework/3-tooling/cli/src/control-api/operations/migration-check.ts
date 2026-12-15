@@ -19,7 +19,7 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { verifyMigrationHash } from '@internal/migration-tools/migration-dirs';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import {
   looksLikePath,

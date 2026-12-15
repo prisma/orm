@@ -617,6 +617,8 @@ This applies to code that calls the emitter directly, from `@prisma/orm-toolchai
 - In `EmitOptions`, pass `typesModule` and remove `resolveImportSpecifier`.
 - `generateImportLines`, which returned lines of import text, is replaced by `typesImportRequirements`, which returns import requirements. Render them with the helper in `@prisma/orm-framework/ts-render`.
 
+Prisma 8.0 no longer publishes `typesImportRequirements`: only the emitter uses it, when it writes `contract.d.ts`. The control client's `emit` writes the file.
+
 ### `mysql-config-components-carry-family-and-modules`
 
 This applies to a package that builds its `defineConfig` with `createMysqlDefineConfig`, as a target that speaks the MySQL protocol does.
@@ -652,7 +654,7 @@ Take the value from the config: `defineConfig(...).contract.typesModule`.
 
 Code that calls the control API's operations directly, from `@prisma/orm-toolchain/cli/control-api`, removes the `projectDir` option from contract emit, `migration new` and `migration plan`, and passes the config to `preflightRefAdvancement` where it passed `projectDir`.
 
-Prisma 8.0 no longer publishes `preflightRefAdvancement`, or the operations behind `migration new` and `migration plan`: only the toolchain's own commands use them. Run the `prisma` command for those steps, or call the control client's methods.
+Prisma 8.0 no longer publishes `preflightRefAdvancement`, or the operations behind `migration new` and `migration plan`: only the toolchain's own commands use them. Run the `prisma` command for those steps: `prisma migration new` and `prisma migration plan`.
 
 ### `component-type-import-module-is-not-a-literal-type`
 
@@ -1478,6 +1480,8 @@ A target with operations that change who can read or write rows, such as disabli
 ### `aggregate-planner-access-changes-of`
 
 Pass `accessChangesOf` to each `planMigration({ ... })` and `resolveRecordedPath({ ... })` call, beside `storageNameOf`:
+
+Prisma 8.0 no longer publishes `planMigration` or `resolveRecordedPath`: planning runs inside the `prisma` command. If your code plans migrations directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 ```ts
 // Before

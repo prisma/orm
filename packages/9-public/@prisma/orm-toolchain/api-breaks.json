@@ -3219,7 +3219,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-toolchain/cli/config-types no longer publishes it: nothing outside the toolchain imported it from here. Import it from @prisma/orm-toolchain/config-loader, which exports the same declaration."
+    "reason": "@prisma/orm-toolchain/cli/config-types no longer publishes it: nothing outside the toolchain imported it from here. Import it from @prisma/orm-framework/config/config-types, which exports the same declaration."
   },
   {
     "path": "./cli",

@@ -15,7 +15,7 @@ import {
 import {
   readMigrationPackage,
   verifyMigrationHash,
-} from '@internal/migration-tools/migration-dirs';
+} from '@internal/migration-tools/migration-reading';
 import { readRefs } from '@internal/migration-tools/ref-files';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';

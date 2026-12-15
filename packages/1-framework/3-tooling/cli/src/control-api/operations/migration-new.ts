@@ -15,8 +15,8 @@ import {
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { formatMigrationDirName } from '@internal/migration-tools/migration-dirs';
-import { writeMigrationTs } from '@internal/migration-tools/migration-files';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
+import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import {
   EMPTY_CONTRACT_REF,
   isReservedContractRef,

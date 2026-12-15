@@ -3,7 +3,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import {
   readMigrationPackage,
   verifyMigrationHash,
-} from '@internal/migration-tools/migration-dirs';
+} from '@internal/migration-tools/migration-reading';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { readSqliteOperations } from '../../src/core/migrations/read-operations';

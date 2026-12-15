@@ -312,7 +312,7 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `computeMigrationHash` | keep | 2 | applications (examples/prisma-8-demo); Composer |
-| `verifyMigrationHash` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (7) |
+| `verifyMigrationHash` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (7) |
 | `VerifyResult` | remove | nothing imports it | nobody |
 
 ### `migration-tools/invariants` (keep 1, ea 0, remove 1)
@@ -327,12 +327,12 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `copyFilesWithRename` | remove | nothing imports it | nobody |
-| `formatMigrationDirName` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (8) |
+| `formatMigrationDirName` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (8) |
 | `materialiseExtensionMigrationPackageIfMissing` | keep | 4 | Composer |
 | `materialiseMigrationPackage` | keep | 2 | applications (examples/multi-extension-monorepo, examples/prisma-8-demo) |
 | `PackageLoadProblem` | remove | only its own workspace package uses it | its own workspace package |
-| `readMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (6) |
-| `readMigrationsDir` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-dirs` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
+| `readMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (6) |
+| `readMigrationsDir` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
 | `ReadMigrationsDirResult` | remove | nothing imports it | nobody |
 | `writeMigrationMetadata` | remove | nothing imports it | nobody |
 | `writeMigrationOps` | remove | nothing imports it | nobody |
@@ -348,7 +348,7 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `buildMigrationArtifacts` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
+| `buildMigrationArtifacts` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-writing` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (3) |
 | `isDirectEntrypoint` | remove | nothing imports it | nobody |
 | `Migration` | keep | 3 | our packages: family-mongo (ea), family-sql, target-mongo (ea) |
 | `MigrationArtifacts` | remove | nothing imports it | nobody |
@@ -360,11 +360,11 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `detectScaffoldRuntime` | keep | 2 | docs (1); the docs site (1); our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `formatMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
+| `formatMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-writing` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (2) |
 | `hasMigrationTs` | remove | nothing imports it | nobody |
 | `ScaffoldRuntime` | keep | 5: `detectScaffoldRuntime` names it | nobody |
 | `shebangLineFor` | keep | 2 | docs (1); the docs site (1); our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
-| `writeMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-files` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
+| `writeMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-writing` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
 
 ### `migration-tools/package` (keep 3, ea 0, remove 0)
 

@@ -194,6 +194,42 @@ it('leaves every name a file imports from another file of the project exported b
   expect(checked).toBeGreaterThan(0);
 });
 
+it('leaves, and lists, each import of a name whose new name Prisma 8.0 no longer publishes', async () => {
+  const { EXPORTS, UNPUBLISHED } = await import(join(repoRoot, SCRIPT_PATHS.app));
+  const current = readdirSync(join(repoRoot, 'packages/9-public/@prisma'))
+    .map((name) => join(repoRoot, 'packages/9-public/@prisma', name, 'api.txt'))
+    .filter((file) => statSync(file, { throwIfNoEntry: false }) !== undefined)
+    .flatMap((file) => readFileSync(file, 'utf8').split('\n'));
+  expect(
+    [...(UNPUBLISHED as ReadonlySet<string>)].filter((old) =>
+      current.some((line) =>
+        new RegExp(
+          `^\\./[^:]*: (?:export (?:type )?|(?:declare )?(?:abstract )?(?:class|interface|type|const|function|enum) )${EXPORTS[old]}\\b`,
+        ).test(line),
+      ),
+    ),
+  ).toEqual([]);
+
+  const root = mkdtempSync(join(tmpdir(), 'contract-signature-unpublished-'));
+  workDirs.push(root);
+  mkdirSync(join(root, 'src'));
+  const aggregatePath = ['@prisma', 'orm-toolchain', 'migration-tools', 'aggregate'].join('/');
+  const source = [
+    `import { contractHashAtMarker, ContractMarkerRecord } from '${aggregatePath}';`,
+    '',
+    'export const hash = (record: ContractMarkerRecord) => contractHashAtMarker(record);',
+    '',
+  ].join('\n');
+  writeFileSync(join(root, 'src/hash.ts'), source);
+
+  const output = runScript(SCRIPT_PATHS.extension, root);
+
+  expect(readFileSync(join(root, 'src/hash.ts'), 'utf8')).toBe(
+    source.replaceAll('ContractMarkerRecord', 'ContractSignatureRecord'),
+  );
+  expect(output).toContain('  src/hash.ts:1: contractHashAtMarker -> contractHashAtSignature\n');
+});
+
 describe('beside platform-paths-an-extension-uses', () => {
   const PLATFORM_PATHS =
     'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';

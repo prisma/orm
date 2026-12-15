@@ -1031,6 +1031,8 @@ Each renamed name the script renames, in a file that imports it or uses it as a 
 | `withMarkerLock` | `withSignatureLock` |
 | `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
 
+Prisma 8.0 no longer publishes nine of these new names: `buildSignBootstrapQueries`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureOperations`, `ContractSignatureReader`, `ContractSignatureRecordLike`, `ContractSignatureRow` and `SpaceSignatureRecord`. The script leaves an import of the old name as it is and lists it under `Not renamed:`. Remove that import and what uses it: these are steps of Prisma's own migration commands and signature checks, which the `prisma` command and the control client's `dbVerify` run. A row you read passes to `parseContractSignatureRow`, which takes `unknown`, so it needs no type.
+
 #### Run the script
 
 Commit your work first, so the script's changes can be reviewed and undone with git. Then run the script that sits beside this guide in the `prisma-8` skill, from the folder that holds the skills copy, usually the project root, and give it the folder to work on; `.` is the working directory, which is also the default. With the copy in `.agents/`:
@@ -2476,6 +2478,8 @@ Sets of values that a later 8.x release may grow now say so in their types. Each
 - the `format` of a contract source (`ContractSourceProvider`, as `loadConfig()`, `loadConfigForFile()` and `loadConfigForSections()` return it in `contract.source`), which gains a member whose `format` is a `FutureCase`;
 - the `setting` and `subject` of the MongoDB contract builder's refusals (`BuildRefusal`, in a `BuildFailure`);
 - what the SQL contract DSL hands back: the state `RelationBuilder.build()` returns (its `kind`, and the `kind` and `source` of its `toModel` and `through`) and the `source` of a `TargetFieldRef` from `constraints.ref()`.
+
+Prisma 8.0 no longer publishes `classifyInstalledSpaceRow`: only the toolchain's own commands use it, and `db migrate`, `db init` and `db update` classify each installed contract space themselves.
 
 What to do:
 

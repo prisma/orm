@@ -8,7 +8,7 @@ The census read this repository at `7d974720e5200c64aef2bdb935e2f1592d81b6f4` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1047, ea 0, remove 236.
+Totals, without those paths: keep 1047, ea 0, remove 234.
 
 ### `builder/runtime` (keep 5, ea 0, remove 2)
 
@@ -552,7 +552,7 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `typescriptContractEntryWithCapabilities` | keep | 3 | upgrade guides and release notes (1); our packages: mysql (ea), postgres, sqlite (ea) |
 | `typescriptContractNotTs` | keep | 3 (below-GA packages only) | our packages: mysql (ea), sqlite (ea) |
 
-### `family/control` (keep 191, ea 0, remove 32)
+### `family/control` (keep 191, ea 0, remove 30)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -597,8 +597,8 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `detectTableNameCaseChanges` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `DocumentPlace` | keep | 5: `SQL_OPERATIONS_OPEN_PLACES` names it | nobody |
 | `encodeStoredValue` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
-| `errorPrismaTablesAtEarlierContract` | keep | kept as `errorPrismaTablesFromEarlierRelease` was: prisma/orm#31429 renamed `errorPrismaTablesFromEarlierRelease` to `errorPrismaTablesAtEarlierContract` | nobody |
-| `errorPrismaTablesFromEarlierRelease` | remove | renamed: prisma/orm#31429 renamed it `errorPrismaTablesAtEarlierContract`, which keeps its decision; nothing imports it | upgrade guides and release notes (1); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
+| `errorPrismaTablesAtEarlierContract` | keep | renamed by prisma/orm#31429 from `errorPrismaTablesFromEarlierRelease`, which this table kept | nobody |
+| `errorPrismaTablesFromEarlierRelease` | renamed | renamed by prisma/orm#31429 to `errorPrismaTablesAtEarlierContract` | upgrade guides and release notes (1); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `errorPrismaTablesMissing` | keep | 3 | upgrade guides and release notes (1); our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `exactName` | keep | 3 | upgrade guides and release notes (2); our packages: target-mysql (ea), target-postgres |
 | `extractCodecControlHooks` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
@@ -770,8 +770,8 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `UnfilledValue` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `unknownCallNames` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `UnknownKeyProbe` | keep | 5: `probeUnknownKeys` names it | nobody |
-| `unlessPrismaContractSpace` | keep | kept as `unlessPrismaSpace` was: prisma/orm#31429 renamed `unlessPrismaSpace` to `unlessPrismaContractSpace` | nobody |
-| `unlessPrismaSpace` | remove | renamed: prisma/orm#31429 renamed it `unlessPrismaContractSpace`, which keeps its decision; nothing imports it | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
+| `unlessPrismaContractSpace` | keep | renamed by prisma/orm#31429 from `unlessPrismaSpace`, which this table kept | nobody |
+| `unlessPrismaSpace` | renamed | renamed by prisma/orm#31429 to `unlessPrismaContractSpace` | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `unmatchedColumnRename` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `unmatchedTableRename` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `UnnamedFieldFill` | remove | nothing imports it | nobody |
@@ -1431,7 +1431,7 @@ Its other names come from a module the package does not publish:
 | `CloseRefusal` | keep | 5: `RuntimeOptions` names it | nobody |
 | `ConnectionProvider` | keep | 5: `withTransaction` names it | nobody |
 | `ContractSignatureReader` | remove | only its own workspace package uses it | its own workspace package |
-| `ContractSignatureReadResult` | remove | kept declarations name it, and `relational-core/ast` publishes the same declaration, so this path need not: the SQL family stopped publishing it here; nothing imports it | upgrade guides and release notes (2) |
+| `ContractSignatureReadResult` | remove | kept declarations name it, and `relational-core/ast` publishes it; the same declaration stays published on another path, so this path need not publish it | upgrade guides and release notes (2) |
 | `createAstCodecRegistry` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `createExecutionContext` | keep | 3 | upgrade guides and release notes (2); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |
 | `createSqlExecutionStack` | keep | 2 | docs (1); upgrade guides and release notes (2); our packages: extension-supabase (ea), mysql (ea), postgres, sqlite (ea) |

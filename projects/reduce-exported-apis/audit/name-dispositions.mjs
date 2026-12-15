@@ -6,64 +6,54 @@ export const nameOverrides = {
   // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
   '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {
     decision: 'keep',
-    reason:
-      'kept as `PRISMA_SPACE_ID` was: prisma/orm#31429 renamed `PRISMA_SPACE_ID` to `PRISMA_CONTRACT_SPACE_ID`',
+    reason: 'renamed by prisma/orm#31429 from `PRISMA_SPACE_ID`, which this table kept',
   },
   '@prisma/orm-framework/components/control#PRISMA_SPACE_ID': {
     decision: 'remove',
-    mechanism: 'nothing',
-    reason:
-      'renamed: prisma/orm#31429 renamed it `PRISMA_CONTRACT_SPACE_ID`, which keeps its decision',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `PRISMA_CONTRACT_SPACE_ID`',
   },
   '@prisma/orm-framework/components/control#isPrismaContractSpace': {
     decision: 'keep',
-    reason:
-      'kept as `isPrismaSpace` was: prisma/orm#31429 renamed `isPrismaSpace` to `isPrismaContractSpace`',
+    reason: 'renamed by prisma/orm#31429 from `isPrismaSpace`, which this table kept',
   },
   '@prisma/orm-framework/components/control#isPrismaSpace': {
     decision: 'remove',
-    mechanism: 'nothing',
-    reason:
-      'renamed: prisma/orm#31429 renamed it `isPrismaContractSpace`, which keeps its decision',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `isPrismaContractSpace`',
   },
   '@prisma/orm-framework/errors/control#errorPrismaContractSpaceBehind': {
     decision: 'keep',
-    reason:
-      'kept as `errorPrismaSpaceBehind` was: prisma/orm#31429 renamed `errorPrismaSpaceBehind` to `errorPrismaContractSpaceBehind`',
+    reason: 'renamed by prisma/orm#31429 from `errorPrismaSpaceBehind`, which this table kept',
   },
   '@prisma/orm-framework/errors/control#errorPrismaSpaceBehind': {
     decision: 'remove',
-    mechanism: 'nothing',
-    reason:
-      'renamed: prisma/orm#31429 renamed it `errorPrismaContractSpaceBehind`, which keeps its decision',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `errorPrismaContractSpaceBehind`',
   },
   '@prisma/orm-family-sql/family/control#errorPrismaTablesAtEarlierContract': {
     decision: 'keep',
     reason:
-      'kept as `errorPrismaTablesFromEarlierRelease` was: prisma/orm#31429 renamed `errorPrismaTablesFromEarlierRelease` to `errorPrismaTablesAtEarlierContract`',
+      'renamed by prisma/orm#31429 from `errorPrismaTablesFromEarlierRelease`, which this table kept',
   },
   '@prisma/orm-family-sql/family/control#errorPrismaTablesFromEarlierRelease': {
     decision: 'remove',
-    mechanism: 'nothing',
-    reason:
-      'renamed: prisma/orm#31429 renamed it `errorPrismaTablesAtEarlierContract`, which keeps its decision',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `errorPrismaTablesAtEarlierContract`',
   },
   '@prisma/orm-family-sql/family/control#unlessPrismaContractSpace': {
     decision: 'keep',
-    reason:
-      'kept as `unlessPrismaSpace` was: prisma/orm#31429 renamed `unlessPrismaSpace` to `unlessPrismaContractSpace`',
+    reason: 'renamed by prisma/orm#31429 from `unlessPrismaSpace`, which this table kept',
   },
   '@prisma/orm-family-sql/family/control#unlessPrismaSpace': {
     decision: 'remove',
-    mechanism: 'nothing',
-    reason:
-      'renamed: prisma/orm#31429 renamed it `unlessPrismaContractSpace`, which keeps its decision',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31429 to `unlessPrismaContractSpace`',
   },
   '@prisma/orm-family-sql/runtime#ContractSignatureReadResult': {
     decision: 'remove',
-    mechanism: 'nothing',
-    reason:
-      'kept declarations name it, and `relational-core/ast` publishes the same declaration, so this path need not: the SQL family stopped publishing it here',
+    mechanism: 'published-elsewhere',
+    reason: 'kept declarations name it, and `relational-core/ast` publishes it',
   },
 
   '@prisma/orm-target-postgres/target/types#PostgresDatabaseSchemaNode': {
@@ -624,13 +614,13 @@ export const siblingSubpathOfName = {
   '@prisma/orm-toolchain/migration-tools/aggregate#resolveRecordedPath': 'aggregate-planning',
   '@prisma/orm-toolchain/migration-tools/aggregate#spacesInApplyOrder': 'aggregate-planning',
   '@prisma/orm-toolchain/migration-tools/aggregate#verifyMigration': 'aggregate-verification',
-  '@prisma/orm-toolchain/migration-tools/hash#verifyMigrationHash': 'migration-dirs',
-  '@prisma/orm-toolchain/migration-tools/io#formatMigrationDirName': 'migration-dirs',
-  '@prisma/orm-toolchain/migration-tools/io#readMigrationPackage': 'migration-dirs',
-  '@prisma/orm-toolchain/migration-tools/io#readMigrationsDir': 'migration-dirs',
-  '@prisma/orm-toolchain/migration-tools/migration#buildMigrationArtifacts': 'migration-files',
-  '@prisma/orm-toolchain/migration-tools/migration-ts#formatMigrationTs': 'migration-files',
-  '@prisma/orm-toolchain/migration-tools/migration-ts#writeMigrationTs': 'migration-files',
+  '@prisma/orm-toolchain/migration-tools/hash#verifyMigrationHash': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/io#formatMigrationDirName': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/io#readMigrationPackage': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/io#readMigrationsDir': 'migration-reading',
+  '@prisma/orm-toolchain/migration-tools/migration#buildMigrationArtifacts': 'migration-writing',
+  '@prisma/orm-toolchain/migration-tools/migration-ts#formatMigrationTs': 'migration-writing',
+  '@prisma/orm-toolchain/migration-tools/migration-ts#writeMigrationTs': 'migration-writing',
   '@prisma/orm-toolchain/migration-tools/refs#HEAD_REF_NAME': 'ref-files',
   '@prisma/orm-toolchain/migration-tools/refs#advanceRef': 'ref-files',
   '@prisma/orm-toolchain/migration-tools/refs#deleteRef': 'ref-files',

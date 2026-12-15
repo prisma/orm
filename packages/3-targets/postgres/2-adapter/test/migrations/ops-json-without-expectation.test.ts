@@ -4,7 +4,7 @@ import { APP_SPACE_ID } from '@internal/framework-components/control';
 import {
   readMigrationPackage,
   verifyMigrationHash,
-} from '@internal/migration-tools/migration-dirs';
+} from '@internal/migration-tools/migration-reading';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';

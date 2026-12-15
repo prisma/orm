@@ -51,7 +51,7 @@ Each of these names stays published on another path, with the same declaration. 
 
 ### Names that are no longer published
 
-These names are not published anywhere. Most are steps of the toolchain's own commands: planning, verifying and applying migrations, and reading and writing the files under `migrations/`. Run the `prisma` command, or use the control API of `@prisma/orm-toolchain/cli/control-api`, which runs the same steps. If your code calls one of these names directly, tell us what you use it for in an issue at https://github.com/prisma/prisma, so that we can publish what you need under a name we keep stable.
+These names are not published anywhere. Most are steps of the toolchain's own commands: planning, verifying and applying migrations, and reading and writing the files under `migrations/`. The control client of `@prisma/orm-toolchain/cli/control-api` (`createControlClient`) runs `db init`, `db sign`, `db update`, `db verify`, contract emit and `db migrate`; planning and scaffolding migrations, and reading and writing refs, are done with the `prisma` command (`prisma migration plan`, `prisma migration new`, `prisma migration ref set` and the other `migration ref` commands). If your code calls one of these names directly, tell us what you use it for in an issue at https://github.com/prisma/prisma, so that we can publish what you need under a name we keep stable.
 
 | Path | Names |
 | --- | --- |

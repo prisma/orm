@@ -1,5 +1,5 @@
 import type { KeepDataEdit } from '@internal/framework-components/control';
-import { formatMigrationTs } from '@internal/migration-tools/migration-files';
+import { formatMigrationTs } from '@internal/migration-tools/migration-writing';
 import type { RunnerFailureFacts } from '../control-api/types';
 
 const OPEN = '    return [\n      ';
