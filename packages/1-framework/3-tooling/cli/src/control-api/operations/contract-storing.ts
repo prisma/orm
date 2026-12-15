@@ -113,7 +113,7 @@ function errorContractNotStorable(args: {
       why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
       fix:
         spaceId !== APP_SPACE_ID && unreadable === undefined
-          ? `The migration belongs to the extension "${spaceId}", whose package provides no snapshot for it. To apply it, ${turnOff}`
+          ? `The migration belongs to the extension "${spaceId}". Run \`{bin} contract emit\`, which writes the snapshot of each migration the installed extension ships a contract for. If the extension ships none for this migration, ${turnOff}`
           : `Restore the snapshot from version control and run the command again. Or ${turnOff}`,
       meta: {
         spaceId,

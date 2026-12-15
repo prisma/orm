@@ -50,6 +50,7 @@ applications) uses the **same** on-disk shape:
 - **No `src/contract/` subdirectory.** The contract source and the
   emitted `contract.json` / `contract.d.ts` sit *directly* in `src/`.
 - **`prisma.config.ts` lives at the package root**, not under `src/`.
+- **Each migration in the descriptor carries `endContractJson`**, the JSON import of `migrations/snapshots/<to hash>/contract.json`. A project's `contract emit` writes it into the project's snapshot store, so the database can store the contract of every migration the extension applies, not only the head's.
 
 ## Contrast with the consuming app layout
 

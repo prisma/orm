@@ -41,6 +41,7 @@
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property showAppliedOverlay: boolean
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property targetHash: string
 (not exported) interface DescriptorMigrationPackage
+(not exported) interface DescriptorMigrationPackage, readonly optional property endContractJson?: unknown
 (not exported) interface DescriptorMigrationPackage, readonly required property dirName: string
 (not exported) interface DescriptorMigrationPackage, readonly required property metadata: MigrationMetadata
 (not exported) interface DescriptorMigrationPackage, readonly required property ops: MigrationOps
@@ -1092,7 +1093,7 @@
 ./migration-tools/spaces: function classificationNeedsLedger(contractSpace: ContractSpace, row: ContractSignatureRecordLike | null): boolean
 ./migration-tools/spaces: function classifyInstalledSpaceRow(inputs: ClassifyInstalledSpaceRowInputs): InstalledSpacePosition
 ./migration-tools/spaces: function computeExtensionSpaceApplyPath(inputs: ComputeExtensionSpaceApplyPathInputs): Promise<ExtensionSpaceApplyPathOutcome>
-./migration-tools/spaces: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
+./migration-tools/spaces: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; readonly endContractJson?: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
 ./migration-tools/spaces: function emitContractSpaceArtifacts(projectMigrationsDir: string, spaceId: string, inputs: ContractSpaceArtifactInputs): Promise<{ readonly writtenPaths: readonly string[]; }>
 ./migration-tools/spaces: function gatherDiskContractSpaceState(args: { readonly projectMigrationsDir: string; readonly loadedSpaceIds: ReadonlySet<string>; }): Promise<DiskContractSpaceState>
 ./migration-tools/spaces: function isValidSpaceId(spaceId: string): spaceId is ValidSpaceId
@@ -1199,7 +1200,7 @@
 ./migration-tools: function computeIntegrityViolations(input: IntegrityComputationInput, opts?: IntegrityQueryOptions): readonly IntegrityViolation[]
 ./migration-tools: function computeMigrationHash(metadata: Omit<MigrationMetadata, 'migrationHash'> & { readonly migrationHash?: string; readonly formatVersion?: number; }, ops: MigrationOps): string
 ./migration-tools: function contractHashAtSignature(signature: Pick<ContractSignatureRecordLike, 'storageHash'> | null | undefined): string
-./migration-tools: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
+./migration-tools: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; readonly endContractJson?: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
 ./migration-tools: function copyFilesWithRename(destDir: string, files: readonly { readonly sourcePath: string; readonly destName: string; }[]): Promise<void>
 ./migration-tools: function createAggregateContractSpace(args: { readonly spaceId: string; readonly packages: readonly OnDiskMigrationPackage[]; readonly refs: Refs; readonly headRef: ContractSpaceHeadRecord | null; readonly refsDir: string; readonly migrationsDir: string; readonly resolveContract: () => Contract; readonly deserializeContract: (raw: unknown) => Contract; readonly verifySnapshotContent?: SnapshotContentVerifier; }): AggregateContractSpace
 ./migration-tools: function createContractSpaceAggregate(args: { readonly targetId: string; readonly app: AggregateContractSpace; readonly extensions: readonly AggregateContractSpace[]; readonly checkIntegrity: (opts?: IntegrityQueryOptions) => readonly IntegrityViolation[]; }): ContractSpaceAggregate

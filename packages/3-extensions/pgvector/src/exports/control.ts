@@ -63,6 +63,15 @@ import searchPathInstallOps from '../../migrations/20261106T1401_install_vector_
   type: 'json',
 };
 import headRef from '../../migrations/refs/head.json' with { type: 'json' };
+import endContract9b6222c7 from '../../migrations/snapshots/9b6222c72679e44d63da5530c9f7bf673a409bc08bfa8033374c6d0ae3c55086/contract.json' with {
+  type: 'json',
+};
+import endContract06be3fca from '../../migrations/snapshots/06be3fca5f7ad79098916786c57933769d0171b83b6bad2643341ef35f02ffea/contract.json' with {
+  type: 'json',
+};
+import endContractef0dfdfe from '../../migrations/snapshots/ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd/contract.json' with {
+  type: 'json',
+};
 import contractJson from '../contract.json' with { type: 'json' };
 import {
   PGVECTOR_BASELINE_MIGRATION_NAME,
@@ -94,18 +103,35 @@ const pgvectorContractSpace = contractSpaceFromJson<Contract<SqlStorage>>({
   spaceId: PGVECTOR_SPACE_ID,
   contractJson,
   migrations: [
-    { dirName: PGVECTOR_BASELINE_MIGRATION_NAME, metadata: baselineMetadata, ops: baselineOps },
-    { dirName: PGVECTOR_UPGRADE_MIGRATION_NAME, metadata: upgradeMetadata, ops: upgradeOps },
-    { dirName: PGVECTOR_INSTALL_MIGRATION_NAME, metadata: installMetadata, ops: installOps },
+    {
+      dirName: PGVECTOR_BASELINE_MIGRATION_NAME,
+      metadata: baselineMetadata,
+      ops: baselineOps,
+      endContractJson: endContract9b6222c7,
+    },
+    {
+      dirName: PGVECTOR_UPGRADE_MIGRATION_NAME,
+      metadata: upgradeMetadata,
+      ops: upgradeOps,
+      endContractJson: endContract06be3fca,
+    },
+    {
+      dirName: PGVECTOR_INSTALL_MIGRATION_NAME,
+      metadata: installMetadata,
+      ops: installOps,
+      endContractJson: endContract06be3fca,
+    },
     {
       dirName: PGVECTOR_SEARCH_PATH_MIGRATION_NAME,
       metadata: searchPathMetadata,
       ops: searchPathOps,
+      endContractJson: endContractef0dfdfe,
     },
     {
       dirName: PGVECTOR_SEARCH_PATH_INSTALL_MIGRATION_NAME,
       metadata: searchPathInstallMetadata,
       ops: searchPathInstallOps,
+      endContractJson: endContractef0dfdfe,
     },
   ],
   headRef,

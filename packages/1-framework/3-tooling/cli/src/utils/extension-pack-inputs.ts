@@ -28,6 +28,7 @@ export interface DescriptorMigrationPackage {
   readonly dirName: string;
   readonly metadata: MigrationMetadata;
   readonly ops: MigrationOps;
+  readonly endContractJson?: unknown;
 }
 
 /**

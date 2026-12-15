@@ -1,6 +1,8 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { computeMigrationHash } from '@internal/migration-tools/hash';
+import { readMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import {
   emitContractSpaceArtifacts,
@@ -445,5 +447,98 @@ describe('runContractSpaceSeedPhase', () => {
     });
 
     expect(out.seeded.map((r) => r.spaceId)).toEqual(['alpha', 'zeta']);
+  });
+
+  describe('the contracts the migrations end at', () => {
+    const HASH_C = 'c'.repeat(64);
+
+    function shippedPkg(
+      dirName: string,
+      fromTo: { from: string | null; to: string },
+      endContractJson: unknown,
+    ): DescriptorMigrationPackage {
+      const metadata = { ...makeMetadata(fromTo), migrationHash: '' };
+      return {
+        dirName,
+        metadata: { ...metadata, migrationHash: computeMigrationHash(metadata, []) },
+        ops: [],
+        endContractJson,
+      };
+    }
+
+    const vectors = {
+      id: 'vectors',
+      contractSpace: {
+        contractJson: makeContract(HASH_C, { v: 3 }),
+        headRef: { hash: HASH_C, invariants: [] },
+        migrations: [
+          shippedPkg('20260101T0000_baseline', { from: null, to: HASH_A }, makeContract(HASH_A)),
+          shippedPkg('20260102T0000_upgrade', { from: HASH_A, to: HASH_B }, makeContract(HASH_B)),
+          shippedPkg('20260103T0000_head', { from: HASH_B, to: HASH_C }, makeContract(HASH_C)),
+        ],
+      },
+    };
+
+    it('writes the snapshot of each contract a migration ends at, and lists each', async () => {
+      const out = await runContractSpaceSeedPhase({ migrationsDir, extensions: [vectors] });
+
+      const spaceDir = spaceMigrationDirectory(migrationsDir, 'vectors');
+      expect(out.seeded).toEqual([
+        {
+          spaceId: 'vectors',
+          action: 'updated',
+          priorHash: null,
+          newHash: HASH_C,
+          newMigrationDirs: [
+            '20260101T0000_baseline',
+            '20260102T0000_upgrade',
+            '20260103T0000_head',
+          ],
+          writtenPaths: [
+            contractSnapshotDir(migrationsDir, HASH_C),
+            join(spaceDir, 'refs', 'head.json'),
+            contractSnapshotDir(migrationsDir, HASH_A),
+            contractSnapshotDir(migrationsDir, HASH_B),
+            join(spaceDir, '20260101T0000_baseline'),
+            join(spaceDir, '20260102T0000_upgrade'),
+            join(spaceDir, '20260103T0000_head'),
+          ],
+        },
+      ]);
+    });
+
+    it('gives each migration read back from the project the contract it ends at', async () => {
+      await runContractSpaceSeedPhase({ migrationsDir, extensions: [vectors] });
+
+      const spaceDir = spaceMigrationDirectory(migrationsDir, 'vectors');
+      const read = await Promise.all(
+        vectors.contractSpace.migrations.map((pkg) =>
+          readMigrationPackage(join(spaceDir, pkg.dirName), { migrationsDir }),
+        ),
+      );
+      expect(read.map((pkg) => [pkg.dirName, pkg.endContractJson])).toEqual([
+        ['20260101T0000_baseline', makeContract(HASH_A)],
+        ['20260102T0000_upgrade', makeContract(HASH_B)],
+        ['20260103T0000_head', makeContract(HASH_C, { v: 3 })],
+      ]);
+    });
+
+    it('writes a missing snapshot into a project that already holds the migrations, and keeps one present', async () => {
+      await runContractSpaceSeedPhase({ migrationsDir, extensions: [vectors] });
+      await rm(contractSnapshotDir(migrationsDir, HASH_A), { recursive: true });
+      await writeFile(
+        join(contractSnapshotDir(migrationsDir, HASH_B), 'contract.d.ts'),
+        '/* kept */\n',
+      );
+
+      const out = await runContractSpaceSeedPhase({ migrationsDir, extensions: [vectors] });
+
+      expect(out.seeded).toMatchObject([
+        { action: 'updated', writtenPaths: [contractSnapshotDir(migrationsDir, HASH_A)] },
+      ]);
+      expect(
+        await readFile(join(contractSnapshotDir(migrationsDir, HASH_B), 'contract.d.ts'), 'utf-8'),
+      ).toBe('/* kept */\n');
+    });
   });
 });
