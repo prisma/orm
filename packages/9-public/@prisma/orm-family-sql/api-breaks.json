@@ -12706,5 +12706,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f14e59ae93f691d2",
     "reason": "The `kind` `'earlier-release'` of `ContractSignatureReadResult`, for a database whose Prisma contract space is at its earlier contract, the release candidates', is renamed `'earlier-contract'` after that state."
+  },
+  {
+    "path": "./family/verify",
+    "export": "parseContractSignatureRow",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "052ad1ed7e0a7e67",
+    "reason": "It returns `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`, and it no longer reads the columns `contract_json`, `canonical_version`, `app_tag` and `meta`: no target has them. The database's policies are read with the control adapter's `readDatabaseConfig`."
   }
 ]

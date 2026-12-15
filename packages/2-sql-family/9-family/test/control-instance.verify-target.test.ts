@@ -16,8 +16,6 @@ function instanceWithSignatureAtContract() {
       return {
         storageHash: FIXTURE_HASH,
         profileHash: PROFILE_HASH,
-        meta: {},
-        contractJson: null,
         updatedAt: new Date(),
         invariants: [],
       };

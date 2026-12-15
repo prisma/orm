@@ -24,7 +24,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const EXTERNAL_SPACE = 'external';
@@ -108,11 +108,7 @@ function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -139,7 +135,7 @@ function fakeFamily(
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => signatures,
-    readDatabaseConfig: async () => configOfAppSignature(signatures),
+    readDatabaseConfig: async () => databaseConfig(),
     accessChangesOf: () => [],
   };
   return blindCast<

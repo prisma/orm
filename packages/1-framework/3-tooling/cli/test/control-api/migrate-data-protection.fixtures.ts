@@ -24,7 +24,7 @@ import { ok } from '@internal/utils/result';
 import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const APP_CONTRACT: Contract = createSqlContract();
@@ -153,24 +153,18 @@ const auditExtension: ControlExtensionDescriptor<'sql', 'postgres'> = {
   create: () => ({ familyId: 'sql', targetId: 'postgres' }),
 };
 
-export function signatureAt(
-  storageHash: string,
-  policies?: DeclaredDatabasePolicies,
-): ContractSignatureRecord {
+export function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: policies === undefined ? {} : { policies },
     invariants: [],
   };
 }
 
 function fakeFamily(
   signatures: ReadonlyMap<string, ContractSignatureRecord>,
+  policies: DeclaredDatabasePolicies | undefined,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
@@ -187,7 +181,7 @@ function fakeFamily(
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => signatures,
-    readDatabaseConfig: async () => configOfAppSignature(signatures),
+    readDatabaseConfig: async () => databaseConfig(policies),
     storageNameOf: (operation) => `stored ${operation.id}`,
     accessChangesOf: (operations) =>
       operations.flatMap((operation, operationIndex): MigrationAccessChange[] =>
@@ -228,6 +222,7 @@ function recordingMigrations() {
 export async function migrate(args: {
   readonly appOps: readonly MigrationPlanOperation[];
   readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly policies?: DeclaredDatabasePolicies;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
   readonly withAuditSpace?: boolean;
@@ -243,7 +238,7 @@ export async function migrate(args: {
       'the family and runner fakes never touch the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
-    familyInstance: fakeFamily(args.signatures),
+    familyInstance: fakeFamily(args.signatures, args.policies),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
@@ -258,10 +253,11 @@ export async function migrate(args: {
   return { result, runnerCalls };
 }
 
-export function forbidding(
-  policies: DeclaredDatabasePolicies,
-): ReadonlyMap<string, ContractSignatureRecord> {
-  return new Map([['app', signatureAt(EMPTY_CONTRACT_HASH, policies)]]);
+export function forbidding(policies: DeclaredDatabasePolicies): {
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
+  readonly policies: DeclaredDatabasePolicies;
+} {
+  return { signatures: new Map([['app', signatureAt(EMPTY_CONTRACT_HASH)]]), policies };
 }
 
 export const DATA_LOSS_FORBIDDEN = { dataProtection: { dataLoss: 'data-loss-forbidden' } } as const;

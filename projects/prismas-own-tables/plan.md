@@ -6,7 +6,7 @@ The design is in [design.md](design.md), with what building it has changed in [a
 
 **Done means.** A database created by the last release candidate is brought to the new tables with no manual step, shown by a test against a real PostgreSQL database. A fresh database gets the new names. No "marker" remains where a user or a tool can see it. Each other target is done or has a ticket that stands alone. Prisma Studio reads the new names.
 
-Eight slices, one pull request each, in this order. PostgreSQL comes first because it is the only target that is generally available at `8.0.0`.
+Nine slices, one pull request each, in this order. PostgreSQL comes first because it is the only target that is generally available at `8.0.0`.
 
 | Slice | State |
 | --- | --- |
@@ -18,7 +18,7 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 | 6. Prisma Studio reads the new names | Done: [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`, released in Studio 0.37.0. Console (`prisma/pdp-control-plane`) still moves to that release |
 | 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
 | 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
-| 9. Remove the contract signature fields no target uses | Not started. Starts once slice 5's MongoDB pull request has merged |
+| 9. Remove the contract signature fields no target uses | Merged. `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename
 
@@ -79,7 +79,7 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 - Resolved in [prisma/orm#31429](https://github.com/prisma/orm/pull/31429): the `--json` payload of `CONTRACT.PRISMA_SPACE_BEHIND` had `situation: 'releaseCandidateSchema'`, a word for PostgreSQL's schema rename. The code is renamed `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` and its payload carries only `spaceId`, with no `situation`: every case is handled by running the project's usual command. MySQL and MongoDB no longer tell a migration of the Prisma contract space that stopped part way from one not yet run, as no other contract space does, and on MySQL a role that may not read `prisma_signatures` gets `CONTRACT.SIGNATURE_READ_FAILED`.
 - On MySQL and MariaDB, a later release that adds a column to `prisma_config` or `prisma_ledger` must first make the runner write the Prisma space's row after each migration of that space. Otherwise a run that stops after the new column is added cannot be rerun: the first migration runs again and refuses Prisma's own table, since only `prisma_signatures` may have columns it does not know. ADR 339 states this under "No table vouches for another", and a test of the MySQL target's space (`prisma-tables-space.test.ts`) fails while any migration after the first names either table. When that change is made, remove that test and add a live test that adds a column to `prisma_ledger`, deletes the `_prisma` row and applies the space again.
 - The check that refuses a contract declaring one of Prisma's table names now exists three times: PostgreSQL's `reserved-schemas.ts`, and `reserved-tables.ts` with the runner's `ensureNoSpaceDeclaresReservedTable` on SQLite and on MySQL. Move it into the SQL family, with each target passing its names.
-- With MongoDB moved, no target writes or reads the fields `contractJson`, `canonicalVersion`, `appTag` and `meta` of the framework's `ContractSignatureRecord`, MongoDB's adapter fills them with empty values, and the framework's `DATABASE_POLICIES_META_KEY` is used only by the CLI test helper `packages/1-framework/3-tooling/cli/test/helpers/database-config.ts`, which still models policies kept on the application signature, a storage no target has. These are published framework types, fixed at `8.0.0`, so they are removed before it, in slice 9.
+- Resolved in slice 9: with MongoDB moved, no target writes or reads the fields `contractJson`, `canonicalVersion`, `appTag` and `meta` of the framework's `ContractSignatureRecord`, MongoDB's adapter fills them with empty values, and the framework's `DATABASE_POLICIES_META_KEY` is used only by the CLI test helper `packages/1-framework/3-tooling/cli/test/helpers/database-config.ts`, which still models policies kept on the application signature, a storage no target has. These are published framework types, fixed at `8.0.0`, so they are removed before it, in slice 9.
 
 ## Slice 6. Prisma Studio reads the new names
 

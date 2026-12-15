@@ -25,7 +25,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { contractOf } from './statements/statement-fixtures';
 
@@ -75,11 +75,7 @@ const destination = contractAt(DESTINATION_HASH, ['latitude', 'lng'], ['NEW']);
 const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
-  contractJson: null,
-  canonicalVersion: null,
   updatedAt: new Date(0),
-  appTag: null,
-  meta: {},
   invariants: [],
 };
 
@@ -88,7 +84,7 @@ function familyAt(signatureRecord: ContractSignatureRecord) {
     familyId: 'sql',
     signatureLocation: 'prisma.signatures',
     readAllSignatures: async () => new Map([['app', signatureRecord]]),
-    readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signatureRecord]])),
+    readDatabaseConfig: async () => databaseConfig(),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     toOperationPreview: () => ({ statements: [] }),

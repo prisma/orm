@@ -30,11 +30,11 @@ Each is open to challenge on evidence, like the rest of the design.
 | 6. Prisma Studio reads `prisma` | Done: prisma/studio#1615, released in Studio 0.37.0. Console still has to move to 0.37.0 |
 | 7. Decide whether PostgreSQL's `contract` table becomes a documented feature | Not started |
 | 8. Where an extension pack's extension is installed | Not started; see below |
-| 9. Remove the contract signature fields no target uses | Not started; see the plan's slice 9 |
+| 9. Remove the contract signature fields no target uses | Merged. `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
 
 ### Next work
 
-Slice 9: remove the contract signature fields no target uses, as the plan's slice 9 says. Slice 5 is done on every target: each keeps the database's policies in a config table or collection of its own, so deleting the application's signature no longer resets them, and `situation` is gone from the behind error's payload.
+Slice 7, then slice 8, in the plan's order. Slice 9 removed the contract signature fields no target used. Slice 5 is done on every target: each keeps the database's policies in a config table or collection of its own, so deleting the application's signature no longer resets them, and `situation` is gone from the behind error's payload.
 
 ### Slice 8, extension placement
 

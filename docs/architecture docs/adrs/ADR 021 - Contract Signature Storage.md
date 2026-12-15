@@ -57,6 +57,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - profile_hash mirrors the contract-pinned capability profile and is used to enforce equality at verification time
 - invariants is the set-semantic, monotonic record of `invariantId`s that have been applied to this database at least once in its history. Populated by server-side union on every successful `migrate`; never shrinks. The reading is "applied-at-least-once," not "currently true of the data" — the data transform's `check` is the authority for the latter. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the full semantics.
 - signed_at is when the row was last written
+- On every target a signature reads as the framework's `ContractSignatureRecord`, which has only these fields: `storageHash`, `profileHash`, `invariants`, and `updatedAt` from `signed_at`. It carries no policies; a family reads them with `readDatabaseConfig`.
 - A contract is never stored in these tables. On PostgreSQL the ledger's contracts are kept in `prisma.contract`, keyed by hash.
 
 ### Other targets
@@ -174,7 +175,7 @@ createRunner({
 ## Alternatives considered
 - **Storing the hash in database comments or extension metadata**: rejected due to portability and permission variability across vendors
 - **Storing the hash outside the database in an app config store**: rejected because it breaks the invariant that the database can self-describe its contract
-- **The policies under the application row's `meta`, in the contract signature**, as the release candidates did. Rejected on PostgreSQL: the policies govern every space in the database, so a row that belongs to one space is the wrong place for them, and a reader had to know which space's row held them.
+- **The policies under the application row's `meta`, in the contract signature**, as the release candidates did. Rejected on every target: the policies govern every space in the database, so a row that belongs to one space is the wrong place for them, and a reader had to know which space's row held them.
 - **The contract's JSON in the signature**, for drift analysis. Rejected: nothing read it, every writer wrote `NULL`, and a contract is large. Where contracts are kept, PostgreSQL's `prisma.contract` keeps them once per hash.
 - **Recording a full migration history as the source of truth**: retained as an optional ledger for audit, but the signature remains the authoritative state
 
