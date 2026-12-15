@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 6 (67%) | `███████░░░` | 1 | 1 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| Work found along the way | 6 of 17 (35%) | `████░░░░░░` | 3 | 8 |
+| Work found along the way | 6 of 18 (33%) | `███░░░░░░░` | 3 | 9 |
 | Compatibility policy | 4 of 8 (50%) | `█████░░░░░` | 4 | 0 |
-| **All streams** | **48 of 66 (73%)** | `███████░░░` | **9** | **9** |
+| **All streams** | **48 of 67 (72%)** | `███████░░░` | **9** | **10** |
 
 The totals grew on 2026-12-01 without anything going backwards. Two projects started and so became Must: stream 4 row 4 (expressions in updates) and stream 5 row 10 (tool defects the docs work around). Stream 6's line had missed rows 16 and 18, both Must since 2026-11-27 and 2026-11-29. Later the same day two benchmark checks were added to stream 6 as Must (rows 20 and 21), taking the total to 63. On 2026-12-14 the total became 64 because stream 6 row 9 (decimals and dates read as values) started, so it is Must; nothing went backwards.
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 6 of 17 Must projects done (35%). 3 in progress (rows 9, 10, 18), 8 not started (rows 8, 13, 14, 16, 20, 21, 22, 23).
+**GA readiness:** 6 of 18 Must projects done (33%). 3 in progress (rows 9, 10, 18), 9 not started (rows 8, 13, 14, 16, 20, 21, 22, 23, 24).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -156,7 +156,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 21 | ⏳ | Re-run the database benchmark against the current release candidate before GA. prisma/prisma-orm-benchmarks (Prisma 8, Prisma 7, Drizzle and raw `pg` over 13 HTTP endpoints under k6) is pinned to `@prisma/orm-postgres` `8.0.0-rc.8` and was last run on 2026-08-31; it runs by hand and has no CI. A runtime slowdown can be fixed in any 8.x, so GA needs only a check that nothing has slowed since August | Must | Will | Not started. |  |
 | 22 | ⏳ | Indexes keep their sort order (`DESC`, `NULLS FIRST`/`LAST`). An index in the SQL contract is only a list of columns, so `contract infer` drops `DESC`, `db sign` accepts a database whose index order differs, and recreating the index from the contract makes it ascending with no warning. Needs sort order in the contract, PSL (`@@index([createdAt(sort: Desc)])`), TypeScript authoring, PostgreSQL and MySQL introspection, comparison and DDL, and the storage hash | Must | Serhii | Not started, no ticket. Adding it after 8.0 would make `db verify` start rejecting databases it accepts today | Serhii designs it and files the ticket |
 | 23 | ⏳ | Audit and clean up old Drive projects, `gotchas.md`, `deferred.md` and similar files across the repository: close or delete finished projects, and turn open items into tickets or drop them | Must | Will | Not started. On main: 50 folders under `projects/`, 6 `gotchas` or `deferred` files | Inventory every such file and folder, then decide each one |
-| 24 | ⏳ | A value for the database's current time, such as `fns.now()`, usable wherever a value is written (client, query builder, migration backfills); each adapter writes its own SQL. Today a PostgreSQL backfill that touches an `@onUpdate(now())` field stamps rows with the time the migration was compiled, and each recompile changes the migration's hash. `@onUpdate(now())` keeps using the application's clock | Not decided | Will | Not started, no ticket. Found by hypnos-20's tool-defects project; four docs pages work around it. Adding the value is additive, so it can land after 8.0 | Decide whether it is needed for GA, and who owns it |
+| 24 | ⏳ | A value for the database's current time, such as `fns.now()`, usable wherever a value is written (client, query builder, migration backfills); each adapter writes its own SQL. Today a PostgreSQL backfill that touches an `@onUpdate(now())` field stamps rows with the time the migration was compiled, and each recompile changes the migration's hash. `@onUpdate(now())` keeps using the application's clock | Must | Serhii | Not started, no ticket. Four docs pages work around it | Serhii designs it and files the ticket |
 
 ## Stream 7: Compatibility policy
 

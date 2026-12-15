@@ -91,6 +91,7 @@ Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgen
 ## Changes of 2026-12-15
 
 - Indexes keep their sort order (stream 6, row 22) is Must for GA, owned by Serhii. Reason: adding sort order to the contract after 8.0 would make `db verify` reject databases it accepts today, which is a breaking change inside 8.x.
+- A value for the database's current time (stream 6, row 24) is Must for GA, owned by Serhii. It is additive, but until it exists a PostgreSQL backfill stamps rows with the time the migration was compiled, and the docs work around that.
 - Auditing and cleaning up old Drive projects, `gotchas.md`, `deferred.md` and similar files is Must for GA (stream 6, row 23), so the repository doesn't ship at 8.0 with stale project records and lost follow-ups.
 
 ## Changes of 2026-12-14
