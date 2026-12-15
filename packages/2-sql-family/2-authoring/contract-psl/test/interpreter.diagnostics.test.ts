@@ -1362,7 +1362,10 @@ namespace auth {
         (d) => d.code === 'PSL_RESERVED_NAMESPACE_NAME',
       );
       expect(reserved).toBeDefined();
-      expect(reserved?.message).toContain('unbound');
+      expect(reserved?.message).toBe(
+        'Namespace "unbound" is the late-binding namespace; a `namespace unbound { … }` containing models cannot appear alongside other named namespace blocks. ' +
+          'Use `namespace unbound { … }` alone (no sibling named namespaces) for late-binding multi-tenant contracts.',
+      );
       // Span must be populated so editor tooling can locate the offending
       // `namespace unbound { … }` block. A future refactor that drops the
       // `ifDefined('span', unboundBlock?.span)` shape would silently

@@ -1,11 +1,15 @@
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import { APP_SPACE_ID, type MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';

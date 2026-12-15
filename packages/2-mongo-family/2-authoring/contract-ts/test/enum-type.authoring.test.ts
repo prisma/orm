@@ -1,4 +1,4 @@
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   AnyCodecDescriptor,
   Codec,
@@ -7,7 +7,6 @@ import type {
 } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import type { TargetPackRef } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { MongoContractSchema } from '@internal/mongo-contract';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import { mongoTestCodecDescriptors } from '@internal/mongo-contract/test';

@@ -1,4 +1,8 @@
-import type { Contract, ContractWithDomain } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractWithDomain,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   type AppliedMigrationStatement,
   describeMigrationStatement,
@@ -15,7 +19,6 @@ import {
   type ResolvedRenameStatement,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';

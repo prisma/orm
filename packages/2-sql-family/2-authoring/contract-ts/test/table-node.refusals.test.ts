@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import type { ColumnNode, ModelNode, TableNode } from '../src/contract-definition';
 import { build, columnIndex, definitionOf, field, targetPack } from './table-node-helpers';

@@ -14,10 +14,9 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
  *     slot to `PostgresSchema.unbound`.
  */
 
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { assembleAuthoringContributions } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { buildSymbolTable } from '@internal/psl-parser';
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import { parse } from '@internal/psl-parser/syntax';

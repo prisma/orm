@@ -1,8 +1,5 @@
-import {
-  freezeNode,
-  hydrateNamespaceEntities,
-  UNBOUND_NAMESPACE_ID,
-} from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { freezeNode, hydrateNamespaceEntities } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { composeSqlEntityKinds } from '../src/entity-kinds';
 import {

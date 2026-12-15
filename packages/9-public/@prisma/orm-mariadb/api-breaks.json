@@ -465,7 +465,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module. That module no longer exports `UNBOUND_DOMAIN_NAMESPACE_ID`; it exports `UNBOUND_NAMESPACE_ID`, which holds the same id, in its place (see upgrade-instructions/pending/unbound-namespace-id)."
   },
   {
     "path": "./family/verify",

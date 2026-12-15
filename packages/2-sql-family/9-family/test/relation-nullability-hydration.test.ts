@@ -2,9 +2,8 @@ import {
   type ContractRelation,
   crossRef,
   domainModelsAtDefaultNamespace,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -34,7 +33,7 @@ function toOne(input: {
     ...(input.nullable === undefined ? {} : { nullable: input.nullable }),
   });
 }
-const user = crossRef('User', UNBOUND_DOMAIN_NAMESPACE_ID);
+const user = crossRef('User', UNBOUND_NAMESPACE_ID);
 
 function contractJson(input: {
   readonly relation: ContractRelation;
@@ -62,7 +61,7 @@ function contractJson(input: {
         ]
       : [];
   const contract = createSqlContract({
-    roots: { posts: crossRef('Post', UNBOUND_DOMAIN_NAMESPACE_ID) },
+    roots: { posts: crossRef('Post', UNBOUND_NAMESPACE_ID) },
     models: {
       Post: {
         fields: input.authorIdColumn === 'missing' ? { id: int } : { id: int, authorId: int },

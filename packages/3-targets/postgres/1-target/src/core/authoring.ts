@@ -1,3 +1,4 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { sqlTargetTypeConstructors } from '@internal/family-sql/pack';
 import type {
   AuthoringEntityContext,
@@ -10,7 +11,6 @@ import type {
   ParsedPslExtensionBlock,
 } from '@internal/framework-components/authoring';
 import { temporalTypeAliases } from '@internal/framework-components/authoring';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import type {
   AttributeSpecContext,

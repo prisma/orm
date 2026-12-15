@@ -1,5 +1,5 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import mongoControlDriver from '@internal/driver-mongo/control';
 import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import {
@@ -14,7 +14,6 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { planOriginOf } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { MongoContract } from '@internal/mongo-contract';
 import {
   describeUnsupportedMongoAttribute,

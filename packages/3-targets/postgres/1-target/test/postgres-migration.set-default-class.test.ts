@@ -1,7 +1,7 @@
 /**
  * `this.setDefault` derives its operation class from the migration's start contract, after the renames made earlier in the same migration: widening when the column has a default there, additive otherwise. It carries no postcheck.
  */
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { col, lit } from '@internal/sql-relational-core/contract-free';
 import { describe, expect, it } from 'vitest';
 import { PostgresMigration } from '../src/core/migrations/postgres-migration';

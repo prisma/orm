@@ -11871,5 +11871,15 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (upgrade-instructions/pending/unbound-namespace-id/app/instructions.md)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/app/ContractView.test.tsx",
+    "line": 3,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-framework/components/ir\"' has no exported member 'UNBOUND_NAMESPACE_ID'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see upgrade-instructions/pending/unbound-namespace-id."
   }
 ]

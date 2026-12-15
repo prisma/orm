@@ -1,7 +1,11 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import { type ContractModel, type ContractRelation, crossRef } from '@internal/contract/types';
+import {
+  type ContractModel,
+  type ContractRelation,
+  crossRef,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeCheckContentHash } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';

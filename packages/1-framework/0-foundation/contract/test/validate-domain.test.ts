@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '../src/domain-envelope';
+import { UNBOUND_NAMESPACE_ID } from '../src/default-namespace';
 import { asNamespaceId } from '../src/namespace-id';
 
-function crossRef(model: string, namespace: string = UNBOUND_DOMAIN_NAMESPACE_ID) {
+function crossRef(model: string, namespace: string = UNBOUND_NAMESPACE_ID) {
   return { namespace: asNamespaceId(namespace), model };
 }
 
@@ -47,8 +47,8 @@ function makeValidContract(overrides: Record<string, unknown> = {}): DomainContr
         : applicationDomainOf({ models }),
     storage: {
       namespaces: {
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: {
-          id: UNBOUND_DOMAIN_NAMESPACE_ID,
+        [UNBOUND_NAMESPACE_ID]: {
+          id: UNBOUND_NAMESPACE_ID,
           entries: valueObjects !== undefined ? { valueObject: valueObjects } : {},
         },
       },
@@ -58,7 +58,7 @@ function makeValidContract(overrides: Record<string, unknown> = {}): DomainContr
 }
 
 /** A field type that refers to the value object `name` in the storage namespace `namespaceId`. */
-function valueObjectType(name: string, namespaceId: string = UNBOUND_DOMAIN_NAMESPACE_ID) {
+function valueObjectType(name: string, namespaceId: string = UNBOUND_NAMESPACE_ID) {
   return {
     kind: 'valueObject',
     plane: 'storage',

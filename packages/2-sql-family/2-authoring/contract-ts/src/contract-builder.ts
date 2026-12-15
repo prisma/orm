@@ -1,4 +1,4 @@
-import type { ControlPolicy } from '@internal/contract/types';
+import { type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
 import type {
   CodecLookupWithDescriptors,
@@ -9,7 +9,6 @@ import type {
   FamilyPackRef,
   TargetPackRef,
 } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { UNSPECIFIED_PSL_NAMESPACE_ID } from '@internal/framework-components/psl-ast';
 import type { PackEntityHandle } from '@internal/sql-contract/entity-handle-lowering-hook';
 import type {

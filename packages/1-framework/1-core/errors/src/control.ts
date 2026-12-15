@@ -1,8 +1,8 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   migrationStatementJson,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction, StructuredError } from '@internal/utils/structured-error';
 import { docsUrlFor } from '@internal/utils/structured-error';

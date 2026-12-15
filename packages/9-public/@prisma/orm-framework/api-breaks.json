@@ -10202,8 +10202,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5d2a08c2a3c98961",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: one constant, `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {
     "path": "./components",
@@ -10220,8 +10220,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5d2a08c2a3c98961",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: one constant, `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {
     "path": "./components/psl-ast",
@@ -10238,8 +10238,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d8d7f71035ad9eac",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: one constant, `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {
     "path": "./contract/default-namespace",
@@ -10247,8 +10247,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d8d7f71035ad9eac",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: one constant, `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {
     "path": "./contract/types",
@@ -10256,7 +10256,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d8d7f71035ad9eac",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: one constant, `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
   }
 ]

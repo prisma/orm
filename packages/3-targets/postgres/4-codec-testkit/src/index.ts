@@ -29,8 +29,7 @@ import { renderLoweredSql } from '@internal/adapter-postgres/sql-renderer';
 import type { PostgresContract } from '@internal/adapter-postgres/types';
 import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
 import { isPlainRecord } from '@internal/contract/is-plain-record';
-import type { JsonValue } from '@internal/contract/types';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { CodecRef } from '@internal/framework-components/codec';
 import {
   createDataTypeLookup,
@@ -203,7 +202,7 @@ function buildConformanceContract(): PostgresContract {
     target,
     targetFamily,
     roots: {},
-    domain: { namespaces: { [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: {} } } },
+    domain: { namespaces: { [UNBOUND_NAMESPACE_ID]: { models: {} } } },
     storage,
     requiredCapabilities: [],
     extensions: {},

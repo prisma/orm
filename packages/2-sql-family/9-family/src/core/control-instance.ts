@@ -1,8 +1,9 @@
 import { isContractBuiltInMemory } from '@internal/contract/stored-format';
-import type {
-  Contract,
-  ContractSignatureRecord,
-  LedgerEntryRecord,
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  type LedgerEntryRecord,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
@@ -45,7 +46,6 @@ import {
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';

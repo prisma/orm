@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { enumType, member } from '@internal/contract-authoring';
 import {
   type AuthoringContributions,
@@ -8,7 +8,6 @@ import {
   assembleGeneratorFunctions,
   singleGeneratorBinding,
 } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import { mapBlock } from '@internal/psl-parser';
 import { jsonValue } from '@internal/psl-parser/test';

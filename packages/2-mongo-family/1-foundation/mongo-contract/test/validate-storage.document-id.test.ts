@@ -3,9 +3,8 @@ import {
   type ContractModel,
   coreHash,
   profileHash,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { MongoContract, MongoModelStorage } from '../src/contract-types';
@@ -15,7 +14,7 @@ import { MongoCollection } from '../src/ir/mongo-collection';
 import { MongoStorage } from '../src/ir/mongo-storage';
 import { validateMongoStorage } from '../src/validate-storage';
 
-const ref = (model: string) => ({ namespace: asNamespaceId(UNBOUND_DOMAIN_NAMESPACE_ID), model });
+const ref = (model: string) => ({ namespace: asNamespaceId(UNBOUND_NAMESPACE_ID), model });
 
 const objectIdSchema = {
   bsonType: 'object',

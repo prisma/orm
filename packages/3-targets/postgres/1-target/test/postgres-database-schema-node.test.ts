@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { diffSchemas } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { describe, expect, it } from 'vitest';
 import {

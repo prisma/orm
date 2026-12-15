@@ -1,4 +1,9 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   createMigrationPlan,
   INIT_ADDITIVE_POLICY,
@@ -8,7 +13,6 @@ import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { type SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

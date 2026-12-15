@@ -1,7 +1,13 @@
 import postgresAdapterDescriptor, {
   createPostgresBuiltinCodecLookup,
 } from '@internal/adapter-postgres/control';
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   CodecControlHooks,
   SqlMigrationPlanOperation,
@@ -15,7 +21,6 @@ import {
 import type { AnyCodecDescriptor } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID, type SchemaOwnership } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   SqlStorage,
   type SqlStorageInput,

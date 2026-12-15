@@ -1,6 +1,9 @@
-import type { Contract, LedgerEntryRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type LedgerEntryRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';

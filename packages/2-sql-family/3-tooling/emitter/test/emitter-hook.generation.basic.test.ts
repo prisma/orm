@@ -1,11 +1,10 @@
-import type { ExecutionHashBase } from '@internal/contract/types';
+import { type ExecutionHashBase, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import type {
   ControlAdapterDescriptor,
   ControlExtensionDescriptor,
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { extractCodecTypeImports } from '@internal/framework-components/test/control';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';

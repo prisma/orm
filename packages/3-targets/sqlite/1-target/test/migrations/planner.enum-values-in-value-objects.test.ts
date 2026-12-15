@@ -5,6 +5,7 @@ import {
   type ContractValueObjectField,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
@@ -12,7 +13,6 @@ import {
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

@@ -1,7 +1,7 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ContractToSchemaIROptions } from '@internal/family-sql/control';
 import { contractNamespaceToSchemaIR } from '@internal/family-sql/control';
 import type { SchemaNodeRef } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { namingOf } from '@internal/sql-schema-ir/naming';
 import {
   PrimaryKey,

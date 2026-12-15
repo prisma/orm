@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import { extractCodecLookup } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { MongoContract } from '@internal/mongo-contract';
 import { describe, expect, it } from 'vitest';
 import { buildMongoContractFromDefinition } from '../src/build-contract';

@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { CodecTypes } from '../exports/codec-types';
 import type { QueryOperationTypesForCodecs } from '../types/operation-types';
 import { sqliteAuthoringTypes } from './authoring';

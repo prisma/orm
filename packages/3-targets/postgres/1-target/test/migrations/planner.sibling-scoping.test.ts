@@ -7,7 +7,12 @@
  * No sibling-name list, no keep-predicate: ownership lives in the aggregate.
  */
 
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type {
@@ -15,7 +20,7 @@ import type {
   SchemaOwnership,
 } from '@internal/framework-components/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { coordinateKey, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { coordinateKey } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

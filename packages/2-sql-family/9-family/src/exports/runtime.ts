@@ -5,7 +5,7 @@ export {
   type ResolvedStorageTable,
   resolveDomainModel,
   resolveStorageTable,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '../core/default-namespace';
 export { timestampNowRuntimeGenerator } from '../core/timestamp-now-runtime-generator';
 

@@ -15,6 +15,8 @@ import {
 const contractSpace = sqliteTargetDescriptor.contractSpace!;
 const headHash = contractSpace.headRef.hash;
 const firstMigration = contractSpace.migrations[0]!;
+const releaseCandidateContractHash =
+  '9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507';
 const migrationNames = contractSpace.migrations.map((migration) => migration.dirName);
 
 const migrateOnly = {
@@ -126,12 +128,12 @@ describe("applying the SQLite target's _prisma contract space", {
     });
   });
 
-  it('brings a database at the contract of its first migration, as 8.0.0-rc.27 and rc.28 left it, to its head', async () => {
+  it('brings a database at the contract 8.0.0-rc.27 and rc.28 left it at to its head', async () => {
     const driver = await emptyDatabase();
     (await apply(driver)).assertOk();
     driver.db
       .prepare("UPDATE prisma_signatures SET core_hash = ? WHERE space = '_prisma'")
-      .run(firstMigration.metadata.to);
+      .run(releaseCandidateContractHash);
     driver.db
       .prepare("DELETE FROM prisma_ledger WHERE space = '_prisma' AND migration_name <> ?")
       .run(firstMigration.dirName);

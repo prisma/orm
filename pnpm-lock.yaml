@@ -1438,6 +1438,9 @@ importers:
 
   packages/1-framework/1-core/errors:
     dependencies:
+      '@internal/contract':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-foundation/contract
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.28
         version: link:../framework-components
@@ -1996,6 +1999,9 @@ importers:
       '@internal/config-loader':
         specifier: workspace:8.0.0-rc.28
         version: link:../config-loader
+      '@internal/contract':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../0-foundation/contract
       '@internal/errors':
         specifier: workspace:8.0.0-rc.28
         version: link:../../1-core/errors

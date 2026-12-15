@@ -8,9 +8,17 @@ changes:
       matches:
         - '__unbound__'
     script: ./scripts/unbound-namespace-id.ts
+  - id: unbound-namespace-id-constant
+    summary: |
+      One constant, `UNBOUND_NAMESPACE_ID`, holds the late-binding namespace's id on both the storage and the domain plane, and it moved to `@prisma/orm-framework/contract`. `UNBOUND_DOMAIN_NAMESPACE_ID`, which held the same id for the domain plane, is removed, and `@prisma/orm-framework/components/ir` and `@prisma/orm-framework/components` no longer export `UNBOUND_NAMESPACE_ID`. Import `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract` instead of from either of those entry points, and use it in place of `UNBOUND_DOMAIN_NAMESPACE_ID`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\bUNBOUND_DOMAIN_NAMESPACE_ID\b'
+        - "(?:import|export)\\s*(type\\s*)?\\{[^}]*\\bUNBOUND_NAMESPACE_ID\\b[^}]*\\}\\s*from\\s*['\"]@prisma/orm-framework/components(/ir)?['\"]"
   - id: unbound-psl-namespace-name-removed
     summary: |
-      `UNBOUND_PSL_NAMESPACE_NAME` is removed from `@prisma/orm-framework/components/psl-ast` and `@prisma/orm-framework/components`. PSL writes the late-binding namespace under its id, so use `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/components/ir`, whose value is `'unbound'`, and drop any mapping between the two names.
+      `UNBOUND_PSL_NAMESPACE_NAME` is removed from `@prisma/orm-framework/components/psl-ast` and `@prisma/orm-framework/components`. PSL writes the late-binding namespace under its id, so use `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, whose value is `'unbound'`, and drop any mapping between the two names.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -21,12 +29,7 @@ changes:
 
 ## `extension-unbound-namespace-id`
 
-Some declarations name no database schema. They are in the late-binding namespace, whose database or schema comes from the connection. PSL writes it as `namespace unbound { … }`, but every file Prisma writes called it `__unbound__`. Now every file calls it `unbound`, and the constants that hold the id have the new value:
-
-| Constant | Import from | Value |
-| --- | --- | --- |
-| `UNBOUND_NAMESPACE_ID` | `@prisma/orm-framework/components/ir` | `'unbound'`, was `'__unbound__'` |
-| `UNBOUND_DOMAIN_NAMESPACE_ID` | `@prisma/orm-framework/contract` | `'unbound'`, was `'__unbound__'` |
+Some declarations name no database schema. They are in the late-binding namespace, whose database or schema comes from the connection. PSL writes it as `namespace unbound { … }`, but every file Prisma writes called it `__unbound__`. Now every file calls it `unbound`, and the constant that holds the id, `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, is `'unbound'` where it was `'__unbound__'` (see [`unbound-namespace-id-constant`](#unbound-namespace-id-constant)).
 
 An extension's contract has the namespace when the extension declares something in it. pgvector, PostGIS and citext do: each declares the PostgreSQL extension it installs there, so that the connection's search path finds it:
 
@@ -65,10 +68,23 @@ If your extension's contract has no `__unbound__`, the script changes nothing in
    +const namespace = contract.storage.namespaces[UNBOUND_NAMESPACE_ID];
    ```
 
-   with `import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';`. In PSL, write `namespace unbound { … }` where it says `namespace __unbound__ { … }`, and `unbound.Name` where a type is written `__unbound__.Name`: PSL now reads `__unbound__` as an ordinary namespace of that name. Do this before step 5 emits the contract.
+   with `import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract';`. In PSL, write `namespace unbound { … }` where it says `namespace __unbound__ { … }`, and `unbound.Name` where a type is written `__unbound__.Name`: PSL now reads `__unbound__` as an ordinary namespace of that name. Do this before step 5 emits the contract.
 5. Emit the extension's contract again with `prisma contract emit`, run its tests, and publish a new version for this Prisma release. Put no other change to its contract or migrations in that version: an application's upgrade script rewrites its copy of your migrations by the same rule, and the copy matches what you publish only if this rename is all that changed. If the next version also needs another contract or migration change, publish the rename on its own first, then the other change in a later version.
 
 The rewritten migrations change no operation except the name of the namespace, so a database that already applied them needs no new migration. Each application signs its databases again when it upgrades.
+
+## `unbound-namespace-id-constant`
+
+The late-binding namespace had two constants with the same value: `UNBOUND_NAMESPACE_ID` for the storage plane, exported from `@prisma/orm-framework/components/ir` and `@prisma/orm-framework/components`, and `UNBOUND_DOMAIN_NAMESPACE_ID` for the domain plane, exported from `@prisma/orm-framework/contract` and `@prisma/orm-family-sql/family/runtime`. Now one constant, `UNBOUND_NAMESPACE_ID`, is exported from `@prisma/orm-framework/contract` and serves both planes; `@prisma/orm-family-sql/family/runtime` exports it in place of `UNBOUND_DOMAIN_NAMESPACE_ID`. Change the import, and rename `UNBOUND_DOMAIN_NAMESPACE_ID` where the code uses it:
+
+```diff
+-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@prisma/orm-framework/contract';
++import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract';
+
+-const domain = contract.domain.namespaces[UNBOUND_DOMAIN_NAMESPACE_ID];
++const domain = contract.domain.namespaces[UNBOUND_NAMESPACE_ID];
+```
 
 ## `unbound-psl-namespace-name-removed`
 

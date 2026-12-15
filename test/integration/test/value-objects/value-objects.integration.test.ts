@@ -3,7 +3,7 @@ import {
   type ContractField,
   type ContractValueObject,
   domainModelsAtDefaultNamespace,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
@@ -218,7 +218,7 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     if (!result.ok) throw new Error(`Interpretation failed: ${result.failure.summary}`);
 
     const contract = result.value;
-    const unboundDomain = contract.domain.namespaces[UNBOUND_DOMAIN_NAMESPACE_ID]!;
+    const unboundDomain = contract.domain.namespaces[UNBOUND_NAMESPACE_ID]!;
     expect(valueObjectsAtDefaultNamespace(contract)['Address']).toBeDefined();
 
     const userFields = unboundDomain.models['User']!.fields as Record<string, ContractField>;

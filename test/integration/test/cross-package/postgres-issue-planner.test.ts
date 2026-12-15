@@ -1,10 +1,15 @@
 import postgresAdapterControl, {
   createPostgresBuiltinCodecLookup,
 } from '@internal/adapter-postgres/control';
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { type FieldStatementColumns, sqlTypeLookupsOf } from '@internal/family-sql/control';
 import type { DataType } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   SqlStorage,
   type SqlStorageInput,

@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { unbound } from '@internal/sql-contract-ts/contract-builder';
 import { postgresError } from '../errors';
 

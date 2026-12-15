@@ -2,8 +2,8 @@ import { ifDefined } from '@internal/utils/defined';
 import type { NormalizeStorage } from '../../src/canonicalization';
 import type { Contract } from '../../src/contract-types';
 import type { CrossReference } from '../../src/cross-reference';
+import { UNBOUND_NAMESPACE_ID } from '../../src/default-namespace';
 import type { ApplicationDomainNamespace } from '../../src/domain-envelope';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '../../src/domain-envelope';
 import type { ContractModel, ContractValueObject } from '../../src/domain-types';
 import { computeExecutionHash, computeProfileHash, computeStorageHash } from '../../src/hashing';
 import type { ExecutionSection, ProfileHashBase, StorageBase } from '../../src/types';
@@ -29,8 +29,6 @@ type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
 const DUMMY_HASH = coreHash('test');
 
 const DEFAULT_FRAMEWORK_STORAGE = { namespaces: {} } as const;
-
-const UNBOUND_NAMESPACE_ID = 'unbound' as const;
 
 const DEFAULT_SQL_STORAGE = {
   namespaces: {
@@ -74,7 +72,7 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
     roots: overrides.roots ?? {},
     domain: {
       namespaces: overrides.namespaces ?? {
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: {
+        [UNBOUND_NAMESPACE_ID]: {
           models: overrides.models ?? {},
           ...ifDefined('valueObjects', overrides.valueObjects),
         },

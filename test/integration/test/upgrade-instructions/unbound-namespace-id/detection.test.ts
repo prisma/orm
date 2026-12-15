@@ -43,7 +43,7 @@ describe('the extension unbound-psl-namespace-name-removed detection', () => {
       matches(
         "import { UNBOUND_PSL_NAMESPACE_NAME } from '@prisma/orm-framework/components/psl-ast';",
       ),
-      matches("import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';"),
+      matches("import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';"),
     ]).toEqual([true, false]);
   });
 });

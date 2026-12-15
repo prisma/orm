@@ -1,14 +1,20 @@
 import { contractError } from './contract-errors';
 
 /**
- * Reserved sentinel domain namespace id for the late-bound application-domain
- * slot — the namespace a model lands in when it is authored without an explicit
- * namespace. This is target-agnostic: targets that allow un-namespaced
- * authoring (e.g. Mongo, SQLite) declare this id as their default on the target
- * descriptor; the framework names the sentinel, never a target. Mirrors
- * storage's `UNBOUND_NAMESPACE_ID` on the domain plane.
+ * Reserved namespace id of the late-binding namespace, on both the storage and the domain plane:
+ * the namespace whose binding the target resolves at connection time rather than at authoring
+ * time, and the one a model lands in when it is authored without a namespace. Postgres uses it for
+ * `search_path` late binding; SQLite uses it for the trivial singleton; Mongo uses it for the
+ * connection's `db` binding.
+ *
+ * Materialised target-side as a singleton subclass of the target's `NamespaceBase` concretion that
+ * overrides the namespace's qualifier-emission methods to elide the prefix entirely. Call sites stay
+ * polymorphic and never branch on `id === UNBOUND_NAMESPACE_ID`.
+ *
+ * PSL writes the same name, `namespace unbound { … }`, so authoring, emitted contracts and the
+ * runtime all use one name.
  */
-export const UNBOUND_DOMAIN_NAMESPACE_ID = 'unbound' as const;
+export const UNBOUND_NAMESPACE_ID = 'unbound' as const;
 
 /**
  * Resolve the single domain namespace of a single-namespace contract.

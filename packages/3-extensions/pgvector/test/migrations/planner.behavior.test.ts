@@ -7,13 +7,13 @@ import {
   type Contract,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import { type CodecControlHooks, INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
 import type { AnyCodecDescriptor, DataType } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import { SqlStorage, type SqlStorageInput, type StorageTable } from '@internal/sql-contract/types';
 import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';

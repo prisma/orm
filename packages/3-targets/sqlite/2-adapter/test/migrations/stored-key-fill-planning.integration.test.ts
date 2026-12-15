@@ -4,7 +4,7 @@
  * value, in single objects, lists of them and nested value objects.
  */
 import type { Contract } from '@internal/contract/types';
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   createMigrationPlan,
   INIT_ADDITIVE_POLICY,
@@ -17,7 +17,6 @@ import {
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   buildSqlContractFromDefinition,

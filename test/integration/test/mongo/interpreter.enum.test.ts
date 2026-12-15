@@ -1,5 +1,5 @@
 import mongoAdapter from '@internal/adapter-mongo/control';
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import {
   mongoFamilyEntityTypes,
@@ -14,7 +14,6 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   describeUnsupportedMongoAttribute,
   interpretPslDocumentToMongoContract,

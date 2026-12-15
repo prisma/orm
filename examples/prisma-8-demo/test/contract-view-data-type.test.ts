@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { blindCast } from '@prisma/orm-framework/utils/casts';
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';

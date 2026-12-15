@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

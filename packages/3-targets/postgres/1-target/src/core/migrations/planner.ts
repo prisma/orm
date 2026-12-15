@@ -1,4 +1,8 @@
-import { type Contract, governingControlPolicy } from '@internal/contract/types';
+import {
+  type Contract,
+  governingControlPolicy,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   appliedStatementsInOrder,
   backfillOfDefaultedField,
@@ -42,7 +46,6 @@ import type {
   SchemaOwnership,
 } from '@internal/framework-components/control';
 import { isRenameStatement, issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';

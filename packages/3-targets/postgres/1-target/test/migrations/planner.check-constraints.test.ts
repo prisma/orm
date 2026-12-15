@@ -1,6 +1,10 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { CheckConstraint, SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { computeCheckContentHash, formatWireName } from '@internal/sql-schema-ir/naming';
 import { SqlCheckConstraintIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';

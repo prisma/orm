@@ -1,4 +1,8 @@
-import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
@@ -8,7 +12,6 @@ import type {
   SpaceToSign,
 } from '@internal/framework-components/control';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   createAggregateContractSpace,
   createContractSpaceAggregate,

@@ -127,26 +127,3 @@ describe('buildSymbolTable() — the default namespace', () => {
     ]);
   });
 });
-
-describe('buildSymbolTable() — the late-bound namespace under another default', () => {
-  it('reads "namespace unbound" as the late-bound namespace and "namespace __unbound__" as another', () => {
-    const { symbolTable, diagnostics } = build(
-      'public',
-      'namespace unbound {\n  model A { id Int }\n}\nnamespace __unbound__ {\n  model B { id Int }\n  model A { other Int }\n}',
-    );
-
-    expect(diagnostics).toEqual([]);
-    expect(Object.keys(symbolTable.namespaces)).toEqual(['public', 'unbound', '__unbound__']);
-    expect(symbolTable.namespaces['unbound']).toMatchObject({ id: 'unbound', name: 'unbound' });
-    expect(Object.keys(symbolTable.namespaces['unbound']?.models ?? {})).toEqual(['A']);
-    expect(Object.keys(symbolTable.namespaces['__unbound__']?.models ?? {})).toEqual(['B', 'A']);
-  });
-
-  it.each([
-    ['namespace unbound {}\nmodel unbound {}', [duplicate('unbound')]],
-    ['model unbound {}\nnamespace unbound {}', [duplicate('unbound')]],
-    ['namespace unbound {}\nmodel __unbound__ {}', []],
-  ])('takes the name unbound at document level once: %j', (source, expected) => {
-    expect(build('public', source).diagnostics.map(({ message }) => message)).toEqual(expected);
-  });
-});

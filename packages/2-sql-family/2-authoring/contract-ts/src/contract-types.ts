@@ -1246,15 +1246,6 @@ type BuiltDocumentScopedTypes<Definition> = {
     : never]: DefinitionTypes<Definition>[K] & { readonly dataType: string };
 };
 
-type BuiltDomain<Definition> =
-  BuiltDocumentScopedTypes<Definition> extends Record<never, never>
-    ? Record<never, never>
-    : {
-        readonly unbound: {
-          readonly types: BuiltDocumentScopedTypes<Definition>;
-        };
-      };
-
 type HandleName<Handle> = Handle extends EnumTypeHandle<infer Name> ? Name : never;
 
 // A member is stored in its codec's JSON form, which is the authored literal only when that literal is JSON; a bigint or Date member is stored as text.
@@ -1534,7 +1525,7 @@ export type SqlContractResult<Definition> = ContractWithTypeMaps<
     } & {
       readonly domain: {
         readonly namespaces: BuiltDomainNamespaces<Definition>;
-      } & BuiltDomain<Definition>;
+      };
     } & {
       readonly extensions: DefinitionExtensions<Definition>;
       readonly requiredCapabilities: DerivedCapabilities<Definition>;

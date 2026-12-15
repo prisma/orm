@@ -1,8 +1,7 @@
 import { computeExecutionHash } from '@internal/contract/test';
-import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
+import { domainModelsAtDefaultNamespace, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import { singleGeneratorBinding } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { defineContract } from '../src/contract-builder';
 import type { FieldBuilder } from '../src/contract-dsl';

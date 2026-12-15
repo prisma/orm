@@ -11,7 +11,7 @@ import type {
   CrossReference,
   JsonValue,
 } from '@internal/contract/types';
-import { crossRef } from '@internal/contract/types';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import type {
   AuthoringContributions,
@@ -47,7 +47,7 @@ import type {
   ControlMutationDefaultRegistry,
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
-import { elementCoordinates, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { elementCoordinates } from '@internal/framework-components/ir';
 import type { Binder, ParsedWrittenScalar } from '@internal/psl-parser';
 import {
   type AttributeSpecContext,
@@ -265,8 +265,8 @@ function validateNamespaceBlocksForSqlTarget(input: {
       input.diagnostics.push({
         code: 'PSL_RESERVED_NAMESPACE_NAME',
         message:
-          'Namespace "unbound" is reserved for the late-binding sentinel mapping; a `namespace unbound { … }` containing models cannot appear alongside other named namespace blocks. ' +
-          'Use `namespace unbound { … }` alone (no sibling named namespaces) for late-binding multi-tenant contracts.',
+          `Namespace "${UNBOUND_NAMESPACE_ID}" is the late-binding namespace; a \`namespace ${UNBOUND_NAMESPACE_ID} { … }\` containing models cannot appear alongside other named namespace blocks. ` +
+          `Use \`namespace ${UNBOUND_NAMESPACE_ID} { … }\` alone (no sibling named namespaces) for late-binding multi-tenant contracts.`,
         ...diagnosticSource(input.sources, node.syntax).at(span),
       });
     }

@@ -1,5 +1,4 @@
-import { coreHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { SqlStorage, type StorageTable } from '@internal/sql-contract/types';
 import { ColumnRef } from '@internal/sql-relational-core/ast';
 import { codecOf, ExpressionImpl } from '@internal/sql-relational-core/expression';

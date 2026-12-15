@@ -10,7 +10,7 @@
  * A parameterized codec is built with its column's parameters of its data type, and the data type, not the codec, refuses a value those parameters exclude (ADR 254).
  */
 
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CodecCallContext,
   CodecImpl,
@@ -28,7 +28,6 @@ import {
   readJsonIntegerText,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlRawDataType } from '@internal/sql-contract/data-type';
 import {
   CaseExpr,

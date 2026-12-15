@@ -4,9 +4,9 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { EmitStackInput } from '@internal/emitter';
 import { createTestContract, emit } from '@internal/emitter/test/utils';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   extractCodecTypeImports,
   extractComponentIds,

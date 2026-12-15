@@ -1,10 +1,14 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   createMigrationPlan,
   INIT_ADDITIVE_POLICY,
   type SqlControlFamilyInstance,
 } from '@internal/family-sql/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import { type SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';

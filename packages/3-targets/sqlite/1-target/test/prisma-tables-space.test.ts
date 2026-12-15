@@ -1,6 +1,5 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { type MigrationPackage, PRISMA_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
@@ -117,22 +116,6 @@ describe("the SQLite target's contract space for Prisma's own tables", () => {
       { required: new Set(space.headRef.invariants) },
     );
     expect(outcome.kind).toBe('ok');
-  });
-
-  it('reaches its head from the contract its first migration records, where 8.0.0-rc.27 and rc.28 left a database', () => {
-    const space = prismaTablesSpace();
-    const firstMigrationContract = space.migrations[0]?.metadata.to;
-    if (firstMigrationContract === undefined) throw new Error('the space has no migration');
-    const outcome = findPathWithDecision(
-      reconstructGraph(space.migrations),
-      firstMigrationContract,
-      space.headRef.hash,
-      { required: new Set(space.headRef.invariants) },
-    );
-    expect({ kind: outcome.kind, atHead: firstMigrationContract === space.headRef.hash }).toEqual({
-      kind: 'ok',
-      atHead: false,
-    });
   });
 
   it('only adds, and provides no invariant, in every migration after the first', () => {

@@ -1,5 +1,5 @@
-import { coreHash } from '@internal/contract/types';
-import { elementCoordinates, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { elementCoordinates } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { SqlStorage } from '../src/exports/types';
 import { StorageTable } from '../src/ir/storage-table';

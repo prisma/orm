@@ -2,6 +2,7 @@ import { ContractValidationError } from '@internal/contract/contract-validation-
 import {
   type Contract,
   type JsonValue,
+  UNBOUND_NAMESPACE_ID,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
 import { collectScalarTypeConstructors } from '@internal/framework-components/authoring';
@@ -13,7 +14,6 @@ import {
   validateCodecTypeParams,
 } from '@internal/framework-components/codec';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   isStorageTypeInstance,
   nonEmptyTypeParams,

@@ -1,5 +1,5 @@
-import type { ContractModel } from '@internal/contract/types';
-import { hydrateNamespaceEntities, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type ContractModel, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { hydrateNamespaceEntities } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { type } from 'arktype';

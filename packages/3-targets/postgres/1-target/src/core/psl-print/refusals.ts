@@ -7,16 +7,16 @@ import type { AuthoringTypeConstructorCall } from '@internal/framework-component
  * printer found the case.
  */
 
-import type {
-  Contract,
-  ContractEnum,
-  ContractField,
-  ExecutionMutationDefaultValue,
-  ScalarFieldType,
-  ValueObjectReference,
+import {
+  type Contract,
+  type ContractEnum,
+  type ContractField,
+  type ExecutionMutationDefaultValue,
+  type ScalarFieldType,
+  UNBOUND_NAMESPACE_ID,
+  type ValueObjectReference,
 } from '@internal/contract/types';
 import type { GeneratorPhase } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { isPslIdentifier, NAME_THE_PSL_SOURCE_LOSES } from '@internal/psl-parser';
 import { sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
