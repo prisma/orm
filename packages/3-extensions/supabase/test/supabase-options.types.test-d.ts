@@ -3,6 +3,7 @@ import type {
   PostgresBindingOptions,
   PostgresCursorOptions,
   PostgresOptionsBase,
+  PostgresPassword,
 } from '@internal/postgres/runtime';
 import type { Pool } from 'pg';
 import { expectTypeOf, test } from 'vitest';
@@ -32,4 +33,21 @@ test('every other database input is the postgres() input of the same name', () =
   type Shared = Exclude<keyof PostgresBindingOptions, 'binding' | 'pg'>;
   expectTypeOf<Pick<Options, Shared>>().toEqualTypeOf<Pick<PostgresBindingOptions, Shared>>();
   expectTypeOf<Options['pg']>().toEqualTypeOf<Pool | undefined>();
+});
+
+test('a password goes only with a url', () => {
+  const password = async () => 'token';
+  type Base = { readonly contract: Contract; readonly jwtSecret: string };
+  expectTypeOf<
+    Base & { readonly url: string; readonly password: typeof password }
+  >().toExtend<Options>();
+  expectTypeOf<
+    Base & { readonly binding: { kind: 'url'; url: string; password: string } }
+  >().toExtend<Options>();
+  expectTypeOf<Base & { readonly pg: Pool; readonly password: string }>().not.toExtend<Options>();
+  expectTypeOf<
+    Base & { readonly binding: { kind: 'pgPool'; pool: Pool }; readonly password: string }
+  >().not.toExtend<Options>();
+  expectTypeOf<Base & { readonly password: string }>().not.toExtend<Options>();
+  expectTypeOf<PostgresPassword>().toEqualTypeOf<Options['password'] & {}>();
 });
