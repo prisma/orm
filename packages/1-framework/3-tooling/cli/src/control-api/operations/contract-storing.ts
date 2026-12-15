@@ -3,8 +3,12 @@ import {
   type ControlFamilyInstance,
   hasContractStore,
 } from '@internal/framework-components/control';
-import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
+import {
+  contractSnapshotDir,
+  type SnapshotContentVerifier,
+} from '@internal/migration-tools/contract-snapshot-store';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import { join, relative } from 'pathe';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
 import type { UnrecordedSnapshot } from '../types';
 import type { OrderedResolution } from './run-migration';
@@ -34,9 +38,9 @@ export function contractStoringOf(
 function errorContractStoreUnsupported(targetId: string): CliStructuredError {
   return errorRuntime(
     'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
-    'This database cannot store contracts',
+    'This target cannot store contracts in the database',
     {
-      why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the target "${targetId}" cannot store contracts. The database was not changed.`,
+      why: `The project asks for contracts to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the target "${targetId}" cannot store them. The database was not changed.`,
       fix: 'Remove `db.storeContracts` from prisma.config.ts, or set it to `false`.',
       meta: { targetId },
     },
@@ -68,6 +72,7 @@ export async function checkContractsToStore(args: {
           errorContractNotStorable({
             spaceId,
             dirName: edge.dirName,
+            expectedPath: join(contractSnapshotDir(migrationsDir, edge.to), 'contract.json'),
             unreadable: unreadable.find(
               (snapshot) => snapshot.spaceId === spaceId && snapshot.dirName === edge.dirName,
             ),
@@ -91,28 +96,30 @@ export async function checkContractsToStore(args: {
 function errorContractNotStorable(args: {
   readonly spaceId: string;
   readonly dirName: string;
+  readonly expectedPath: string;
   readonly unreadable: UnrecordedSnapshot | undefined;
 }): CliStructuredError {
-  const { spaceId, dirName, unreadable } = args;
+  const { spaceId, dirName, expectedPath, unreadable } = args;
   const snapshot =
     unreadable === undefined
-      ? 'its contract snapshot is missing'
-      : `its contract snapshot at "${unreadable.path}" cannot be read: ${unreadable.reason}`;
+      ? `its contract snapshot, ${relative(process.cwd(), expectedPath)}, is missing`
+      : `its contract snapshot cannot be read: ${unreadable.reason}`;
   const turnOff =
-    'set `db.storeContracts` to `false` in prisma.config.ts, or remove it, for this run: the migration is then applied without its contract.';
+    'run the command once with `db.storeContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema.';
   return errorRuntime(
     'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
     "A migration's contract cannot be stored",
     {
-      why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
+      why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
       fix:
         spaceId !== APP_SPACE_ID && unreadable === undefined
           ? `The migration belongs to the extension "${spaceId}", whose package provides no snapshot for it. To apply it, ${turnOff}`
-          : `Restore the snapshot from version control. Or ${turnOff}`,
+          : `Restore the snapshot from version control and run the command again. Or ${turnOff}`,
       meta: {
         spaceId,
         dirName,
-        ...(unreadable === undefined ? {} : { path: unreadable.path, reason: unreadable.reason }),
+        path: unreadable?.path ?? expectedPath,
+        ...(unreadable === undefined ? {} : { reason: unreadable.reason }),
       },
     },
   );

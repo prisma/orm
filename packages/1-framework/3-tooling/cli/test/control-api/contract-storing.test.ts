@@ -84,7 +84,7 @@ describe('contractStoringOf', () => {
 
     expect(settled.ok ? undefined : settled.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
-      why: expect.stringContaining('the target "sqlite" cannot store contracts'),
+      why: expect.stringContaining('the target "sqlite" cannot store them'),
       fix: 'Remove `db.storeContracts` from prisma.config.ts, or set it to `false`.',
       meta: { targetId: 'sqlite' },
     });
@@ -154,7 +154,7 @@ describe('checkContractsToStore', () => {
 
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
-      why: expect.stringContaining('its contract snapshot is missing'),
+      why: expect.stringMatching(/its contract snapshot, .*contract\.json, is missing/),
       meta: { spaceId: 'app', dirName: '20260102T0000_next' },
     });
   });

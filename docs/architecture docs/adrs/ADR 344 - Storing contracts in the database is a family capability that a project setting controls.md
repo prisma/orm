@@ -43,8 +43,8 @@ With `true` on SQLite, which cannot store contracts, `db init`, `db update` and 
 
 ```text
 $ prisma db migrate
-✘ [MIGRATION.CONTRACT_STORE_UNSUPPORTED] This database cannot store contracts
-  why: The project asks for each migration's contract to be stored in the database (`db.storeContracts: true` in prisma.config.ts), and the target "sqlite" cannot store contracts. The database was not changed.
+✘ [MIGRATION.CONTRACT_STORE_UNSUPPORTED] This target cannot store contracts in the database
+  why: The project asks for contracts to be stored in the database (`db.storeContracts: true` in prisma.config.ts), and the target "sqlite" cannot store them. The database was not changed.
 → Remove `db.storeContracts` from prisma.config.ts, or set it to `false`.
 ```
 

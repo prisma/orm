@@ -20,7 +20,7 @@ changes:
 
 ## `sql-ledger-write-takes-no-contract`
 
-Search extension code, outside `node_modules` and build output, for implementations of `writeLedgerEntry` on a SQL control adapter that read `destinationContractJson`.
+Search extension code, outside `node_modules` and build output, for implementations of `writeLedgerEntry` on a SQL control adapter that read `destinationContractJson`. A migration runner that passes `destinationContractJson` to the family's `writeLedgerEntry` is right: keep it, and if your runner does not pass it, add it (set it to the edge's `destinationContractJson`); the family stores the contract only when the runner hands it over.
 
 - If the implementation stores the contract (for example into a table of contracts keyed by storage hash), move that code out of `writeLedgerEntry` into a contract store on the adapter's descriptor, and remove `destinationContractJson` from the entry's parameter type. Without this, the target compiles but silently stops storing contracts.
 
@@ -38,7 +38,7 @@ Search extension code, outside `node_modules` and build output, for implementati
     await insertLedgerRow(driver, space, entry);
   }
 
-  // after: the adapter descriptor
+  // after: the adapter descriptor; SqlControlAdapterDescriptor is from @prisma/orm-family-sql/family/control
   const descriptor: SqlControlAdapterDescriptor<'my-target'> = {
     // ...
     contractStore: {
