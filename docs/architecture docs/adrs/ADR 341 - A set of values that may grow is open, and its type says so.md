@@ -34,6 +34,8 @@ From 8.0.0 an application upgrades to any later 8.x with no code changes. A plai
 
 There are two ways out. We could never add a value within a major, which would stop us reporting a new kind of failure until 9.0. Or the type could say from the first release that it may grow. Rust marks such enums `#[non_exhaustive]`, Kubernetes asks that an enumerated field say in its first release how clients treat an unknown value, Stripe marks each enum open or closed, Relay adds `'%future added value'` to every generated enum, and the AWS SDK adds `$UnknownMember` to every union. They all reach the same conclusion: it has to be decided when the set is first published, because adding the catch-all later breaks the same code the catch-all protects.
 
+This covers the framework domain's own sets too, such as its error codes and migration statements. They reach users as much as a target's sets do, so the promise holds only if they are declared as well.
+
 ## What decides a set's kind
 
 The direction its values flow.
