@@ -16,5 +16,5 @@ changes:
 Search the project, outside `node_modules` and build output, for code that reads `contractJson`, `canonicalVersion`, `appTag` or `meta` of a contract signature returned by a control client's `readSignature()` or `readAllSignatures()`, or of a value typed `ContractSignatureRecord`.
 
 - Remove a read of `contractJson`, `canonicalVersion` or `appTag`: no target fills it.
-- Where code reads the database's policies from `meta`, read them with the control client's `readDatabaseConfig()`, which returns `{ policies }`.
+- Where code reads the database's policies from `meta`, read them with the control client's `readDatabaseConfig()`, which returns `{ policies }` as the database stores them. To read them as `DatabasePolicies`, with every setting filled, pass that record to `databasePoliciesOf(config)` from `@prisma/orm-framework/components/control`; it returns a result that is not ok when the stored policies cannot be read.
 - Remove any other read of `meta`: no target fills it.

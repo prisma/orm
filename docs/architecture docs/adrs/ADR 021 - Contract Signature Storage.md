@@ -41,6 +41,8 @@ A row of `signatures` says which contract one contract space was signed with. `c
 
 The release candidates kept one table, `prisma_contract.marker`, with the columns `contract_json`, `canonical_version`, `app_tag` and `meta` as well. Nothing read the first three, and `meta` held only the policies. The Prisma contract space's first migration moves each of its rows into `signatures`, moves the application row's `meta.policies` into `config`, and drops it.
 
+On every target a contract space's signature reads as the framework's `ContractSignatureRecord`, which has only `storageHash`, `profileHash`, `invariants` and `updatedAt`, the time the signature was last written. It carries no policies; a family reads them with `readDatabaseConfig`.
+
 ### Schema evolution (TML-2397)
 
 The contract signature was originally a singleton — one row keyed by `id smallint primary key default 1`. [ADR 212 — Contract spaces](./ADR%20212%20-%20Contract%20spaces.md) made each contract space (the application plus every loaded schema-contributing extension) own its own signature row, so the schema gained a `space text not null` column and re-keyed by `(space)`:
@@ -57,7 +59,6 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - profile_hash mirrors the contract-pinned capability profile and is used to enforce equality at verification time
 - invariants is the set-semantic, monotonic record of `invariantId`s that have been applied to this database at least once in its history. Populated by server-side union on every successful `migrate`; never shrinks. The reading is "applied-at-least-once," not "currently true of the data" — the data transform's `check` is the authority for the latter. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the full semantics.
 - signed_at is when the row was last written
-- On every target a signature reads as the framework's `ContractSignatureRecord`, which has only these fields: `storageHash`, `profileHash`, `invariants`, and `updatedAt` from `signed_at`. It carries no policies; a family reads them with `readDatabaseConfig`.
 - A contract is never stored in these tables. On PostgreSQL the ledger's contracts are kept in `prisma.contract`, keyed by hash.
 
 ### Other targets

@@ -2886,7 +2886,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
     "path": "./adapter/control",
@@ -2895,7 +2895,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
     "path": "./adapter/control",
@@ -2904,7 +2904,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+    "reason": "@prisma/orm-target-postgres/adapter/control no longer publishes it, and no other path does: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
     "path": "./adapter/control",
