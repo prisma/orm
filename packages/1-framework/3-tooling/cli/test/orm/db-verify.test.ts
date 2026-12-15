@@ -240,6 +240,17 @@ describe('db verify', () => {
         expect.objectContaining({ connection: 'postgres://other/db' }),
       );
     });
+
+    it('hands the driver a connection object from the config as it is', async () => {
+      const dir = await projectDir();
+      const connection = { url: 'postgres://app@db/app', password: async () => 'token' };
+
+      await harness(ormConfig({ db: { connection } })).run(['db', 'verify', '--json'], {
+        cwd: dir,
+      });
+
+      expect(mocks.verify).toHaveBeenCalledWith(expect.objectContaining({ connection }));
+    });
   });
 
   describe('signature findings', () => {
