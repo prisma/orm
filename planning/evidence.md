@@ -110,7 +110,7 @@ States were last checked against GitHub and Linear on 2026-11-17, 12:00 UTC.
 
 ## Stream 6: Work found along the way
 
-**Row 1, the `unbound` namespace alias.** Serhii's proposal, in prisma/orm#30751, a docs change to `projects/prisma-8-rc1/plan.md` and `feature-surface.md`, opened 2026-10-16 and not merged. (`StevenMcClankerton` is Serhii's bot account.) Which name stays is not decided. No ticket. Moved from stream 1, row 9, on 2026-10-21.
+**Row 1, the `unbound` namespace alias.** Serhii's proposal, in prisma/orm#30751, a docs change to `projects/prisma-8-rc1/plan.md` and `feature-surface.md`, opened 2026-10-16 and not merged. (`StevenMcClankerton` is Serhii's bot account.) Moved from stream 1, row 9, on 2026-10-21. No ticket. Done in prisma/orm#31427, merged 2026-12-15 (`fd2180c`): the name `unbound`, which PSL already used, stays, and `contract.json`, `contract.d.ts` and migration operations use it in place of `__unbound__`. `UNBOUND_DOMAIN_NAMESPACE_ID` and `UNBOUND_PSL_NAMESPACE_NAME` are removed. A second migration moves Prisma's own SQLite tables from the rc.27 hash, and the upgrade script in `upgrade-instructions/pending/unbound-namespace-id/` rewrites a project's stored files. Started, so Must.
 
 **Row 1b, `contract print` issues.** TML-3323 and TML-3326, High, backlog. Moved here from stream 2 row 1 on 2026-10-29. TML-3326 is hit by a contract written against the Supabase pack, not by a Prisma 7 schema.
 
