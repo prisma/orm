@@ -59,7 +59,7 @@ describe('verifyContractSignature', () => {
 
     expect(log.warn).toHaveBeenCalledOnce();
     expect(log.warn).toHaveBeenCalledWith({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       scope: 'contract-signature-verification',
       expected: { storageHash: 'test', profileHash: 'test-profile' },
       actual: null,

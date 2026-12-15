@@ -2403,7 +2403,7 @@ describe('PostgresControlAdapter', () => {
       const { driver } = configDriver({ policiesColumn: false, earlierRelease: true });
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
-        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       });
     });
 

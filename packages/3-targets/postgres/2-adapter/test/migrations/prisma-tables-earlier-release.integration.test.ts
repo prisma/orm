@@ -14,12 +14,12 @@ import {
 } from './fixtures/runner-fixtures';
 
 const earlierRelease = expect.objectContaining({
-  code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+  code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
   message:
     'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
   why: expect.stringContaining('`prisma_contract`'),
   fix: expect.stringContaining('`{bin} db update`'),
-  meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+  meta: { spaceId: PRISMA_SPACE_ID },
 });
 
 describe('reading Prisma tables an earlier release wrote', { concurrent: false }, () => {

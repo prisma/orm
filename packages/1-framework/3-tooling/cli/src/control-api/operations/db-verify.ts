@@ -1,5 +1,5 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
-import { errorPrismaSpaceBehind } from '@internal/errors/control';
+import { errorPrismaContractSpaceBehind } from '@internal/errors/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ContractSpace,
@@ -186,7 +186,7 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
 }
 
 /**
- * What the commands that change the database would do with the Prisma space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
+ * What the commands that change the database would do with the Prisma space's row, as a finding: nothing at or ahead of the head, `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when there is no row or it is behind the head, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use it. The application's own signature finding, such as a database with no signature at all, is reported in its place.
  */
 async function prismaSpaceFinding<TFamilyId extends string, TTargetId extends string>(
   options: ExecuteDbVerifyOptions<TFamilyId, TTargetId>,
@@ -204,15 +204,12 @@ async function prismaSpaceFinding<TFamilyId extends string, TTargetId extends st
     case 'ahead':
       return null;
     case 'behind':
-      return errorPrismaSpaceBehind({
+      return errorPrismaContractSpaceBehind({
         why:
           row === undefined
             ? `The database has no row of the \`${PRISMA_SPACE_ID}\` space, and the newest contract of that space the installed release knows is ${headRefHash}.`
             : `The row of the \`${PRISMA_SPACE_ID}\` space records contract ${row.storageHash}, and the newest the installed release knows is ${headRefHash}.`,
-        meta: {
-          spaceId: PRISMA_SPACE_ID,
-          situation: row === undefined ? 'missingRow' : 'olderContract',
-        },
+        meta: { spaceId: PRISMA_SPACE_ID },
       });
     case 'unreachable':
       return errorInstalledSpaceUnreachable({

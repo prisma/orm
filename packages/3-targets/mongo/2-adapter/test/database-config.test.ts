@@ -262,12 +262,12 @@ describe("a release candidate's _prisma_migrations", {
   }
 
   const behind = (why: string) => ({
-    code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+    code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
     why: expect.stringContaining(why),
-    meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+    meta: { spaceId: PRISMA_SPACE_ID },
   });
 
-  it('makes every read outside the Prisma space report the records as behind', async () => {
+  it('makes every read outside the Prisma contract space report the space as behind', async () => {
     await releaseCandidateOnly();
 
     await expect(controlAdapter.readDatabaseConfig(driver)).rejects.toMatchObject(
@@ -284,14 +284,14 @@ describe("a release candidate's _prisma_migrations", {
     );
   });
 
-  it('leaves the reads of the Prisma space itself alone', async () => {
+  it('leaves the reads of the Prisma contract space itself alone', async () => {
     await releaseCandidateOnly();
 
     expect(await controlAdapter.readSignature(driver, PRISMA_SPACE_ID)).toBeNull();
     expect(await controlAdapter.readLedger(driver, PRISMA_SPACE_ID)).toEqual([]);
   });
 
-  it('says the move stopped part way once Prisma created its collections', async () => {
+  it('says the space is behind, with only its id, once its migration created prisma_signatures without writing the space its document, as a run that stopped part way leaves it', async () => {
     await db.collection('_prisma_migrations').insertOne({
       _id: 'app',
       space: 'app',
@@ -299,12 +299,14 @@ describe("a release candidate's _prisma_migrations", {
       profileHash: 'p',
     } as Document);
 
-    await expect(controlAdapter.readAllSignatures(driver)).rejects.toMatchObject(
-      behind('stopped part way'),
-    );
+    const error = await controlAdapter.readAllSignatures(driver).catch((thrown: unknown) => thrown);
+    expect({ code: Object(error).code, meta: Object(error).meta }).toEqual({
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+      meta: { spaceId: PRISMA_SPACE_ID },
+    });
   });
 
-  it('is ignored once the Prisma space has its signature', async () => {
+  it('is ignored once the Prisma contract space has its signature', async () => {
     await controlAdapter.initSignature(driver, PRISMA_SPACE_ID, {
       storageHash: 'prisma',
       profileHash: 'p',

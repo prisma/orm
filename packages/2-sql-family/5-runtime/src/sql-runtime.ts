@@ -1641,7 +1641,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     if (readResult.kind === 'earlier-release') {
       this.sqlCtx.log.warn({
-        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
         scope: 'contract-signature-verification',
         expected,
         actual: null,

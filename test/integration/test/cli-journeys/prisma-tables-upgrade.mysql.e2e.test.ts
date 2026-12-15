@@ -251,7 +251,7 @@ withTempDir(({ createTempDir }) => {
 
           for (const [name, run] of Object.entries(runs)) {
             expect(engineError(run), name).toMatchObject({
-              code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+              code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
               why: expect.stringContaining('`_prisma_marker`'),
               meta: { spaceId: PRISMA_SPACE_ID },
             });

@@ -13,7 +13,7 @@ import {
 } from './prisma-tables-space-helpers';
 
 /**
- * The move out of the release candidates' tables, which MySQL and MariaDB commit statement by statement, after a run that stopped part way: every read outside the `_prisma` space says the records are behind until a later run finishes it.
+ * The Prisma contract space's migration from its earlier contract, the release candidates', which MySQL and MariaDB commit statement by statement, after a run that stopped part way: every read outside the `_prisma` space says the space is behind until a later run finishes the migration.
  */
 export function describePrismaTablesStoppedMove(server: LiveServer): void {
   describe(`the _prisma contract space's first migration after a run that stopped part way on ${server.displayName}`, {
@@ -21,30 +21,20 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
   }, () => {
     describe('on a release candidate database whose first run stopped part way', () => {
       it.each([
-        ['after creating the new tables', CREATE_TABLES, ['_prisma_marker', '_prisma_ledger']],
-        [
-          'after copying the ledger',
-          [...CREATE_TABLES, ['_prisma.move-ledger', 1]],
-          ['_prisma_marker', '_prisma_ledger'],
-        ],
-        [
-          'after dropping _prisma_ledger',
-          [...CREATE_TABLES, ['_prisma.move-ledger', 3]],
-          ['_prisma_marker'],
-        ],
+        ['after creating the new tables', CREATE_TABLES],
+        ['after copying the ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 1]]],
+        ['after dropping _prisma_ledger', [...CREATE_TABLES, ['_prisma.move-ledger', 3]]],
         [
           'after copying the signatures and the policies',
           [...CREATE_TABLES, ['_prisma.move-ledger', 3], ['_prisma.move-marker', 2]],
-          ['_prisma_marker'],
         ],
         [
           'with _prisma_ledger left after _prisma_marker is gone',
           [...CREATE_TABLES, ['_prisma.move-marker', 3]],
-          ['_prisma_ledger'],
         ],
       ] as const)(
-        '%s, says the records are behind on every read but those of the _prisma space, naming the tables left, and the next run finishes the move, copying no row twice',
-        async (_name, stops, left) => {
+        '%s, says the space is behind on every read but those of the _prisma space, and the next run finishes the migration, copying no row twice',
+        async (_name, stops) => {
           await withDatabase(server, async (driver) => {
             await createReleaseCandidateTables(driver);
             await runFirstMigrationUntil(server, driver, stops);
@@ -55,15 +45,12 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
                 (error: { code?: string }) => error.code,
               );
 
-            const why = await adapter.readSignature(driver, 'app').then(
-              () => '',
-              (error: { why?: string }) => error.why ?? '',
+            const meta = await adapter.readSignature(driver, 'app').then(
+              () => undefined,
+              (error: { meta?: unknown }) => error.meta,
             );
             const reads = {
-              named: ['_prisma_marker', '_prisma_ledger'].filter((table) =>
-                why.includes(`\`${table}\``),
-              ),
-              stoppedPartWay: why.includes('the move stopped part way'),
+              meta,
               signature: await behind(() => adapter.readSignature(driver, 'app')),
               signatures: await behind(() => adapter.readAllSignatures(driver)),
               ledger: await behind(() => adapter.readLedger(driver, 'app')),
@@ -83,12 +70,11 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
               ledger: after.ledger?.map((row) => [row['id'], row['space']]),
             }).toEqual({
               reads: {
-                named: left,
-                stoppedPartWay: true,
-                signature: 'CONTRACT.PRISMA_SPACE_BEHIND',
-                signatures: 'CONTRACT.PRISMA_SPACE_BEHIND',
-                ledger: 'CONTRACT.PRISMA_SPACE_BEHIND',
-                config: 'CONTRACT.PRISMA_SPACE_BEHIND',
+                meta: { spaceId: '_prisma' },
+                signature: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+                signatures: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+                ledger: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+                config: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
                 prismaSignature: null,
                 prismaLedger: [],
               },
@@ -114,7 +100,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
         [['_prisma.move-ledger', 2]],
       ],
     ] as const)(
-      "finishes a move a release candidate's tool wrote to after it stopped, replacing the stale copies and copying its new ledger row once, after the earlier ones, %s",
+      "finishes a migration of the space whose earlier contract's tables a release candidate's tool wrote to after it stopped, replacing the stale copies and copying its new ledger row once, after the earlier ones, %s",
       async (_name, secondStops) => {
         await withDatabase(server, async (driver) => {
           await createReleaseCandidateTables(driver);
@@ -158,7 +144,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
       },
     );
 
-    it("says a release candidate's records are in its tables, not that a move stopped, while nothing has moved them", async () => {
+    it("says where a release candidate's records are while the space's migration has not run", async () => {
       await withDatabase(server, async (driver) => {
         await createReleaseCandidateTables(driver);
 
@@ -171,7 +157,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
           );
 
         expect(why).toBe(
-          'They are in the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them. This release keeps them in `prisma_signatures`, `prisma_config` and `prisma_ledger`, so it cannot read which contract the database matches until they are brought up to date.',
+          'They are in the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
         );
       });
     });
@@ -205,14 +191,14 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
             ?.filter((row) => row['space'] === '_prisma')
             .map((row) => row['core_hash']),
         }).toEqual({
-          read: 'CONTRACT.PRISMA_SPACE_BEHIND',
+          read: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
           outcome: 'applied',
           prismaRow: [server.prismaSpace.headRef.hash],
         });
       });
     });
 
-    it('after dropping _prisma_marker and before writing its own row, reads the moved records, and the next run writes its row', async () => {
+    it('after dropping _prisma_marker and before writing its own row, reads the copied records, and the next run writes its row', async () => {
       await withDatabase(server, async (driver) => {
         await createReleaseCandidateTables(driver);
         await runFirstMigrationUntil(server, driver, [

@@ -256,7 +256,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   }
 
   /**
-   * Reads the signature of `space` from `prisma_signatures`. Probes `sqlite_master` first so a fresh database (no signatures table) returns `null` instead of a "no such table" error, and a database whose tables a release candidate of Prisma 8 left raises `CONTRACT.PRISMA_SPACE_BEHIND`.
+   * Reads the signature of `space` from `prisma_signatures`. Probes `sqlite_master` first so a fresh database (no signatures table) returns `null` instead of a "no such table" error, and a database whose tables a release candidate of Prisma 8 left raises `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`.
    */
   async readSignature(
     driver: SqlControlDriverInstance<'sqlite'>,

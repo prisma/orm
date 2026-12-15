@@ -1,4 +1,4 @@
-import { CliStructuredError, errorPrismaSpaceBehind } from '@internal/errors/control';
+import { CliStructuredError, errorPrismaContractSpaceBehind } from '@internal/errors/control';
 import { isPrismaSpace, PRISMA_SPACE_ID } from '@internal/framework-components/control';
 
 /** Where a SQL target keeps Prisma's own tables, and where the release candidates of Prisma 8 kept them, each as messages name it, such as ``the schema `prisma` ``. */
@@ -32,13 +32,13 @@ export async function unlessPrismaSpace<Found>(
   return read();
 }
 
-/** The records are in a release candidate's tables, which `locations.releaseCandidateLocation` names. */
+/** The records are still where the Prisma contract space's earlier contract, the release candidates', kept them, which `locations.releaseCandidateLocation` names. */
 export function errorPrismaTablesFromEarlierRelease(
   locations: PrismaTablesLocations,
 ): CliStructuredError {
-  return errorPrismaSpaceBehind({
-    why: `They are in ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them. This release keeps them in ${locations.location}, so it cannot read which contract the database matches until they are brought up to date.`,
-    meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+  return errorPrismaContractSpaceBehind({
+    why: `They are in ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in ${locations.location}. Until it has, this release cannot read which contract the database matches.`,
+    meta: { spaceId: PRISMA_SPACE_ID },
   });
 }
 

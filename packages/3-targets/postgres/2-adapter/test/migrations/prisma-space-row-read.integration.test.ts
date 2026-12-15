@@ -214,7 +214,7 @@ describe("reading the signature as a role with no privilege on a release candida
     timeout: testTimeout,
   }, async () => {
     expect(await outcome(() => controlAdapter.readSignature(driver, APP_SPACE_ID))).toEqual({
-      failed: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      failed: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       fix: expect.any(String),
     });
   });

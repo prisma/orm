@@ -194,7 +194,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     appliedAt: expect.any(Date),
   };
 
-  /** What a release candidate's database made by `createReleaseCandidateCollection` holds once the move has finished. */
+  /** What a release candidate's database made by `createReleaseCandidateCollection` holds once the Prisma contract space's migration has finished. */
   const upgraded = () => ({
     prisma_config: [{ _id: 1, policies: migrateOnly }],
     prisma_ledger: [...movedLedger, prismaSpaceLedgerEntry],
@@ -297,7 +297,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     expect(await contents()).toEqual(before);
   });
 
-  it("moves a release candidate's signatures, policies and ledger into Prisma's collections and drops _prisma_migrations", async () => {
+  it("copies a release candidate's signatures, policies and ledger into the collections of the Prisma contract space's current contract and drops _prisma_migrations", async () => {
     await createReleaseCandidateCollection();
 
     const result = await apply();
@@ -338,7 +338,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     expect(await familyInstance.readDatabaseConfig({ driver })).toEqual({ policies: undefined });
   });
 
-  it('moves policies stored as null as they are, so they read as unreadable instead of as the defaults', async () => {
+  it('copies policies stored as null as they are, so they read as unreadable instead of as the defaults', async () => {
     await createReleaseCandidateCollection({ policies: null });
 
     await apply();
@@ -353,17 +353,15 @@ describe("applying the MongoDB target's _prisma contract space", {
   });
 
   it.each(Array.from({ length: 8 }, (_, index) => index + 2))(
-    'finishes a move stopped after its first %i operations, copying nothing twice',
+    "finishes the space's migration after a run that stopped after its first %i operations, copying nothing twice",
     async (count) => {
       await createReleaseCandidateCollection();
       await applyFirst(count);
 
       if (count < firstMigrationOps.length) {
         await expect(familyInstance.readAllSignatures({ driver })).rejects.toMatchObject({
-          code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-          why: expect.stringContaining(
-            count < 3 ? 'They are in the collection' : 'stopped part way',
-          ),
+          code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+          meta: { spaceId: PRISMA_SPACE_ID },
         });
       } else {
         expect(
@@ -378,7 +376,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     },
   );
 
-  it("takes the signatures and policies a release candidate's tool wrote between two attempts at the move", async () => {
+  it("takes the signatures and policies a release candidate's tool wrote between two runs of the space's migration", async () => {
     await createReleaseCandidateCollection();
     await applyFirst(firstMigrationOps.findIndex(({ id }) => id === '_prisma.move-policies') + 1);
     await db.collection(RELEASE_CANDIDATE).updateOne({ _id: 'app' } as Document, {
@@ -444,7 +442,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     expect(result.ok && result.value.outcome).toBe('applied');
   });
 
-  it('ignores a _prisma_migrations a release candidate created again after the move', async () => {
+  it("ignores a _prisma_migrations a release candidate created again after the space's migration finished", async () => {
     await createReleaseCandidateCollection();
     await apply();
     await db.collection(RELEASE_CANDIDATE).insertOne({
@@ -462,7 +460,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     );
   });
 
-  describe('a move that stopped part way', () => {
+  describe('a migration of the Prisma contract space that stopped part way', () => {
     /** The state a run leaves when it stops after copying the ledger, before it copies the signatures and drops _prisma_migrations. */
     async function stopAfterLedgerCopy(): Promise<void> {
       await apply();
@@ -472,7 +470,7 @@ describe("applying the MongoDB target's _prisma contract space", {
       await db.collection('prisma_ledger').insertMany(movedLedger.map((entry) => ({ ...entry })));
     }
 
-    it('reads as behind for every read outside the Prisma space, saying the move stopped', async () => {
+    it("reads as behind, with only the space's id, for every read outside the Prisma contract space", async () => {
       await stopAfterLedgerCopy();
 
       const reads = [
@@ -483,9 +481,8 @@ describe("applying the MongoDB target's _prisma contract space", {
       ];
       for (const read of reads) {
         await expect(read()).rejects.toMatchObject({
-          code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-          why: expect.stringContaining('stopped part way'),
-          meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+          code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+          meta: { spaceId: PRISMA_SPACE_ID },
         });
       }
       expect(await familyInstance.readSignature({ driver, space: PRISMA_SPACE_ID })).toBeNull();
@@ -506,7 +503,7 @@ describe("applying the MongoDB target's _prisma contract space", {
       ]);
     });
 
-    it('reads the moved records once _prisma_migrations is dropped, before the Prisma space has its document', async () => {
+    it('reads the copied records once _prisma_migrations is dropped, before the Prisma contract space has its document', async () => {
       await createReleaseCandidateCollection();
       await apply();
       await db.collection('prisma_signatures').deleteOne({ _id: PRISMA_SPACE_ID } as Document);
@@ -520,13 +517,13 @@ describe("applying the MongoDB target's _prisma contract space", {
     });
   });
 
-  it("reads a release candidate's database as behind, saying the move has not started", async () => {
+  it("reads a release candidate's database as behind, naming the collection the release candidates kept the records in", async () => {
     await createReleaseCandidateCollection();
 
     await expect(familyInstance.readAllSignatures({ driver })).rejects.toMatchObject({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       why: expect.stringContaining('_prisma_migrations'),
-      meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+      meta: { spaceId: PRISMA_SPACE_ID },
     });
     expect(await contents()).toEqual({
       [RELEASE_CANDIDATE]: expect.any(Array),

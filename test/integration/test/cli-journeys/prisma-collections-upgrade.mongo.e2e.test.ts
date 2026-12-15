@@ -173,9 +173,9 @@ describe("Journeys (MongoDB): Prisma's own collections on a database a release c
 
     for (const [name, run] of Object.entries(runs)) {
       expect(engineError(run), name).toMatchObject({
-        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
         why: expect.stringContaining('_prisma_migrations'),
-        meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+        meta: { spaceId: PRISMA_SPACE_ID },
       });
     }
     expect(await prismaCollections(db)).toEqual(['_prisma_migrations']);

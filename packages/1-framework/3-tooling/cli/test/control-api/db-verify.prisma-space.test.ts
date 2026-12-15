@@ -79,11 +79,11 @@ describe('db verify and the Prisma space', () => {
       fix: drift?.fix,
       meta: drift?.meta,
     }).toEqual({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
         'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
       fix: expect.stringContaining('`{bin} db update`'),
-      meta: { spaceId: PRISMA_SPACE_ID, situation: 'olderContract' },
+      meta: { spaceId: PRISMA_SPACE_ID },
     });
   });
 
@@ -91,8 +91,8 @@ describe('db verify and the Prisma space', () => {
     const drift = (await verifyWithPrismaRowAt(null)).assertOk().signatureDrift;
 
     expect({ code: drift?.code, meta: drift?.meta }).toEqual({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-      meta: { spaceId: PRISMA_SPACE_ID, situation: 'missingRow' },
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+      meta: { spaceId: PRISMA_SPACE_ID },
     });
   });
 

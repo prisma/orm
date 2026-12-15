@@ -44,7 +44,7 @@ import {
 const PRISMA_TABLES_HEAD = postgresTargetDescriptor.contractSpace!.headRef.hash;
 const FIRST_PRISMA_TABLES_MIGRATION =
   postgresTargetDescriptor.contractSpace!.migrations[0]!.dirName;
-const PRISMA_SPACE_BEHIND = 'CONTRACT.PRISMA_SPACE_BEHIND';
+const PRISMA_CONTRACT_SPACE_BEHIND = 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND';
 const UPGRADE_INSTRUCTIONS =
   'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
 const BROUGHT_UP_TO_DATE =
@@ -464,7 +464,7 @@ withTempDir(({ createTempDir }) => {
           migrateShow,
         })) {
           expect(engineError(run), name).toMatchObject({
-            code: PRISMA_SPACE_BEHIND,
+            code: PRISMA_CONTRACT_SPACE_BEHIND,
             nextActions: [
               expect.objectContaining({
                 kind: 'run-command',
@@ -479,7 +479,7 @@ withTempDir(({ createTempDir }) => {
                 command: expect.stringContaining('db sign'),
               }),
             ],
-            meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+            meta: { spaceId: PRISMA_SPACE_ID },
           });
         }
         const humanOutput = `${verifyHuman.stdout}${verifyHuman.stderr}`;
