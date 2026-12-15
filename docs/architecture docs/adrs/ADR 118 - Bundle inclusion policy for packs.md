@@ -2,7 +2,7 @@
 
 ## Context
 
-Preflight-as-a-service (PPg) validates migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These extensions live on the database, not in the application bundle. The preflight service must know which packs are required, ensure the matching extensions are present, and execute deterministically without cloning user repos or fetching packages.
+Preflight-as-a-service (PPg), which is not built, would validate migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These extensions live on the database, not in the application bundle. The preflight service would need to know which packs are required, ensure the matching extensions are present, and execute deterministically without cloning user repos or fetching packages.
 
 ## Problem
 
@@ -13,7 +13,7 @@ Preflight-as-a-service (PPg) validates migrations and query Plans using a hosted
 
 ## Decision
 
-Define a strict bundle inclusion policy for packs that is declaration-only. Bundles enumerate required packs and carry the contract, but never include server-side binaries. PPg maintains a curated catalog of available packs per region, and checks the contract's `requiredCapabilities` against its database's version as `prisma db sign` does ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
+Define a strict bundle inclusion policy for packs that is declaration-only. Bundles enumerate required packs and carry the contract, but never include server-side binaries. PPg would maintain a curated catalog of available packs per region, and would check the contract's `requiredCapabilities` against its database's version as `prisma db sign` does ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 ## Bundle structure updates
 
@@ -89,7 +89,7 @@ On bundle ingestion PPg performs:
 ## Determinism and hashing
 
 - `packs/manifest.json` is canonicalized per ADR 106
-- The `profileHash` is the contract's, computed from its `requiredCapabilities` alone ([ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md)); PPg does not compute one from its environment
+- The `profileHash` is the contract's, computed from its `requiredCapabilities` alone ([ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md)); PPg would not compute one from its environment
 
 ## Preflight behavior matrix
 
@@ -106,7 +106,7 @@ On bundle ingestion PPg performs:
 ## Local parity
 
 - The same `packs/manifest.json` is produced locally by the CLI when building a bundle
-- Local preflight checks the developer database's version against the same `db.` capabilities, so local and PPg results agree
+- A local preflight would check the developer database's version against the same `db.` capabilities, so local and PPg results agree
 
 ## Alternatives considered
 

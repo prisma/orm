@@ -33,7 +33,7 @@ Because every target consumes the same framework affordances, a developer fluent
 User-facing APIs speak in application-domain terms — models, fields, relations, identity — not in storage terms. Database-specific details (table names, column types, index configurations, FK constraint names) are available but secondary: they appear in explicit overlay stages or target-specific packs rather than being interleaved with domain intent. This keeps contracts readable as domain documentation and portable across targets (ADR 178, ADR 172)
 
 ### Explicit over implicit
-No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. The ORM client may run several statements for one call, such as one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Outside the ORM client's own reads, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018, ADR 022)
+No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. The ORM client's own calls may run several statements, such as a write that touches several tables, or one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Outside the ORM client's own calls, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018, ADR 022)
 
 ### Compose, don’t configure
 Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does, orchestrating several statements where one call needs them (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 112)
@@ -250,7 +250,7 @@ sequenceDiagram
 
 Prisma 7 required touching multiple layers of a monolithic Rust/TypeScript codebase to add features. Prisma 8 treats the core as a stable execution kernel and exposes extension hooks instead.
 
-- **Extension packs** supply operations, migration operations, codecs, and policies in manifest-driven bundles; they declare no capabilities
+- **Extension packs** supply operations, codecs and policies, and an extension that owns storage ships migrations in its own contract space; they declare no capabilities
 - **Adapters** implement database-specific behavior behind the adapter interface
 - **Plugins** compose runtime guardrails (budgets, telemetry, policy enforcement) without altering the executor
 - **Capabilities** make behavior that differs by database opt-in: a contract lists the capabilities it requires, and a feature whose capability it does not list is unavailable

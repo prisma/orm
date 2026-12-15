@@ -75,7 +75,7 @@ This ensures all runners derive identical keys without sharing configuration
 - Default promotion backoff: max wait 90 s total
 - While waiting, runners query lock introspection where available
 - PostgreSQL: join pg_locks to pg_stat_activity to include blocking PID and application name in diagnostics
-- If the ceiling is reached, fail with a stable dotted `MIGRATION.` error code
+- If the ceiling is reached, fail with a stable dotted `MIGRATION.` error code. Today only MySQL has a ceiling: it waits 60 seconds for the signature lock and then fails with `MIGRATION.SIGNATURE_LOCK_TIMEOUT`. PostgreSQL waits without limit
 
 ## Stale lock mitigation
 

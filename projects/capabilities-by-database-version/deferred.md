@@ -24,7 +24,7 @@ Verification reports a database that lacks capabilities as one more issue in its
 
 ## "Capability" also names an optional family feature
 
-ADR 207 calls an optional method on a family instance a capability (`SchemaViewCapable`, `PslContractInferCapable`), a different concept from the capabilities a contract requires. One user-facing message carries it: `contract infer`'s refusal says "The configured family does not implement the PslContractInferCapable capability". Found in [terminology-review.md](terminology-review.md); outside this project, which is about what a contract requires.
+ADR 207 calls an optional method on a family instance a capability (`SchemaViewCapable`, `PslContractInferCapable`), a different concept from the capabilities a contract requires. One user-facing message carries it: `contract infer`'s refusal says "The configured family does not implement the PslContractInferCapable capability". The type guards for them are in `packages/1-framework/1-core/framework-components/src/control/control-capabilities.ts` (`hasMigrations`, `hasSchemaView`, `hasPslContractInfer`); the capability gating pattern doc no longer lists that file as an example of contract capabilities. Found in [terminology-review.md](terminology-review.md); outside this project, which is about what a contract requires.
 
 ## A driver instance that does not declare its capabilities
 
@@ -86,19 +86,23 @@ An audit of the docs this project touched found records that describe something 
 - ADR 178 (Value objects in the contract): value objects are real; the contract shape it shows is gone, and nothing else says what a value object is.
 - ADR 182 (Unified contract representation): one canonical `Contract` type is real; every type shape it shows is wrong.
 - `docs/architecture docs/subsystems/3. Query Lanes.md`: the subject is real; most APIs it names (`makeT`, `from(t.user)`, `includeMany`, the ORM lane, TypedSQL) never existed, and nothing else explains the three SQL query surfaces. Its operations paragraph also describes manifests binding a `typeId`, and says only a pack registers an operation; the execution context registers the target's, the adapter's and every extension's `queryOperations`.
-- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, registration API, decorations and bundles were never built.
+- `docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md`: extensions and four of its sections are current; the pack manifest, `registerPack` registration API, decorations, bundles and hosted preflight were never built.
 - `docs/design/10-domains/migration/README.md`: the reasoning behind the CLI vocabulary is current; most command names it uses are wrong (`migrate --to`, `ref <verb>`, `migration compile`, `contract show`).
 
 Done is each rewritten to the code, keeping what is true.
 
-Later reviews found six more of the same kind. Each is to be rewritten to the code, or removed where nothing in it is true:
+Later reviews found more of the same kind. Each is to be rewritten to the code, or removed where nothing in it is true:
 
 - ADR 220 (Plan execution identity for middleware correlation): its subject, `planExecutionId`, has no hits in `packages/**/src`, and ADR 271 replaced it.
 - ADR 101 (Advisors Framework): no advisors framework exists in the code.
 - ADR 043 (Advisory lock domain & key strategy): its diagnostics list fields such as `dbUuid` and `tenantId` that appear nowhere in the code; the only lock error built is MySQL's `MIGRATION.SIGNATURE_LOCK_TIMEOUT`.
-- `docs/reference/framework-integration-analysis.md`: it names an adapter `openCursor()` and capability flags `canServerCursor` and `canExplain`, none of which exist.
 - ADR 039 (Migration graph path resolution & integrity), its section on a committed graph index: no `graph.index.json` exists in the code.
 - The comment on the `codecs` key in `packages/1-framework/1-core/framework-components/src/annotations.ts` says the SQL runtime's `decodeRow` reads `meta.annotations.codecs`; nothing in `packages/2-sql-family/5-runtime/src/codecs` reads it.
+- ADR 007 (Types Only Emission): the decision is true; its example, `makeT`, its package names and its hook list are stale.
+
+## The namespace diagnostic wording has no rule now
+
+This project deleted the agent rule `namespace-diagnostic-wording.mdc`, because no code produces the diagnostics it governed. One message still follows its wording: `Unsupported(...)` in `packages/2-sql-family/2-authoring/contract-psl/src/unresolved-type.ts` tells the user to add the pack to `extensions` in `prisma.config.ts`. Done is that wording kept by a test or a rule, if a diagnostic about an unavailable namespace is built again.
 
 ## Thirteen decision record numbers are used more than once
 

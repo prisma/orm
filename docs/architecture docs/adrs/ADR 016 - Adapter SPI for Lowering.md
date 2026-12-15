@@ -99,7 +99,7 @@ When the contract does not require a capability a traversal needs, the query cli
 
 ## Interaction with ORM
 - ORM produces higher-level nodes that the adapter profile lowers into relational nodes or directly into SQL fragments as needed
-- The one Plan → one statement rule from ADR 015 binds the lanes and this lowering; the ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) may run several statements for one call, choosing by the contract's capabilities
+- Each plan a lane builds lowers to exactly one statement ([ADR 003](ADR%20003%20-%20One%20Query%20One%20Statement.md)). The ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) may still run several plans for one call, choosing by the contract's capabilities
 - If an ORM feature needs a capability the contract does not require, it is refused as a type error or with `ORM.CAPABILITY_MISSING`, or the ORM client picks another strategy, such as loading includes with one query per relation
 
 ## Interaction with runtime and plans

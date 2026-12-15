@@ -193,7 +193,7 @@ The honest framing is that SQL's `meta.annotations.codecs` was a pragmatic seam,
 
 The structural carrier could just as well live on `SqlQueryPlan`. Migrating SQL to it would unify both runtimes on the same model.
 
-We didn't then, deliberately: SQL's `meta.annotations.codecs` worked for every shape SQL plans produced. SQL has since moved to codecs on the AST instead, so the question no longer arises. The recursion problem that motivates the structural carrier on Mongo doesn't exist on SQL: SQL runs decode against flat aliases. A SQL migration would be a behaviour-preserving refactor with no immediate correctness payoff, while doubling the change's blast radius. Defer until SQL grows a recursion problem of its own (e.g. typed nested JSON aggregates, or cross-family parity becomes load-bearing for some other reason).
+Rejected for this change: SQL's `meta.annotations.codecs` worked for every shape SQL plans produced, and SQL decodes against flat aliases, so it had no recursion problem for the carrier to solve. SQL plans now carry codecs on the AST, so a SQL plan needs no separate carrier.
 
 ### Have the user thread a `MongoCodecRegistry` through the runtime
 

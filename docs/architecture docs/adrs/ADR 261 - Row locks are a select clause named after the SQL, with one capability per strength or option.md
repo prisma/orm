@@ -157,9 +157,9 @@ The capabilities must fit every database Prisma supports or may support. This su
 | SQL Server | approximated by the table hints `UPDLOCK, ROWLOCK` | approximated by `HOLDLOCK` | no | per table, through hints | `NOWAIT` hint | approximated by `READPAST` |
 | SQLite, Cloudflare D1 | no | no | no | no | no | no |
 
-`FOR UPDATE`, `FOR SHARE`, `OF`, `NOWAIT` and `SKIP LOCKED` each vary independently across these databases. Any coarser set of capabilities would have to be split as soon as Prisma supported one of them. `FOR NO KEY UPDATE` and `FOR KEY SHARE` always appear together, but they are two capabilities because each is needed by its own method. SQLite and D1 have no row locks, because a writer locks the whole database.
+`FOR UPDATE`, `FOR SHARE`, `OF`, `NOWAIT` and `SKIP LOCKED` each vary independently across these databases. Any coarser set of capabilities would have to be split as soon as Prisma rendered row locks on one of them. `FOR NO KEY UPDATE` and `FOR KEY SHARE` always appear together, but they are two capabilities because each is needed by its own method. SQLite and D1 have no row locks, because a writer locks the whole database.
 
-With these capabilities, each database would provide:
+Prisma supports MySQL and MariaDB but does not render their row locks yet: their renderer refuses a locking clause, so their lists leave out all seven keys. With these capabilities, each database would provide, once Prisma renders its row locks:
 
 | Database | Capabilities |
 |---|---|

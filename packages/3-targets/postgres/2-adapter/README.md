@@ -30,7 +30,7 @@ Provide the PostgreSQL-specific adapter implementation and codecs. Enable Postgr
 - **Storage Type Control Hooks**: Provide control-plane hooks for contract-defined storage types (e.g., enums)
 - **Control-plane Array Reads**: Parse raw Postgres array text for contract signature invariants, enum-member aggregation, policy roles, and index reloptions before shared validation or IR construction; native JS arrays are not accepted as a second framing representation.
 - **Codec Types**: Export TypeScript types for PostgreSQL codecs
-- **Descriptors**: Provide adapter descriptors declaring codec type imports (and an empty capability list)
+- **Descriptors**: Provide adapter descriptors declaring codec type imports; only the runtime descriptor has a capability list, and it is empty
 
 **Non-goals:**
 

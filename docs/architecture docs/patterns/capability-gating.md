@@ -13,13 +13,13 @@ The pattern: declare optional or target-varying features as **capabilities**, ea
 
 - A feature is target-optional (some targets implement it, others do not — `RETURNING`, `LATERAL`, `jsonAgg`).
 - A feature is target-varying (the same target supports it differently across versions — prepared statements, JSON ops, partial indexes).
-- A feature depends on the database version (on PostgreSQL, the target's table says what each version provides, the author lists what the contract requires from the lists built from it, and signing checks the server).
+- A feature depends on the database version (on every SQL target, the target's table says what each version provides, the author lists what the contract requires from the lists built from it, and signing checks the server).
 
 ## When NOT to use
 
 - **Universally supported features.** A capability that every target the framework currently models supports adds noise without signal — gating it is performative. Surface as debt and remove the gate.
 - **Features whose absence is a build error, not a runtime degradation.** If "no capability X" means the contract is broken rather than "X is unavailable", model it in the contract type instead of as a runtime capability.
-- **Implementation toggles disguised as capabilities.** A key that gates an internal implementation choice with no fact about the database or connection behind it (cursor vs full-fetch) belongs on the adapter as a configuration option. A choice that follows from such a fact is a capability: the one-query include needs `db.jsonAgg`, and leaving it out is how an author turns that strategy off.
+- **Implementation toggles disguised as capabilities.** A key that gates an internal implementation choice with no fact about the database or connection behind it (cursor vs full-fetch) belongs on the adapter as a configuration option. A choice that follows from such a fact is a capability: the one-query include needs `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`, and leaving any of them out of `requiredCapabilities` turns that strategy off.
 
 ## Structure
 
@@ -49,7 +49,6 @@ The capability is **a key, not a code path** — gates are explicit, prefixed by
 
 | Implementation | Path | Demonstrates |
 |---|---|---|
-| Framework capability surfaces | [`packages/1-framework/1-core/framework-components/src/control/control-capabilities.ts`](../../../packages/1-framework/1-core/framework-components/src/control/control-capabilities.ts) | The framework-side capability discriminators (`hasMigrations`, `hasSchemaView`, `hasPslContractInfer`) — capability checks as type guards on the family / target descriptor. |
 | PostgreSQL table of versions | [`packages/3-targets/postgres/1-target/src/core/server-version.ts`](../../../packages/3-targets/postgres/1-target/src/core/server-version.ts) (`postgresCapabilitiesByVersion`) | The database's capabilities, declared by the target per version, all `db.` keys. |
 | PostgreSQL driver capabilities | [`packages/3-targets/postgres/3-driver/src/core/capabilities.ts`](../../../packages/3-targets/postgres/3-driver/src/core/capabilities.ts) | What the connection provides: `conn.interactiveTransactions`. |
 | PostgreSQL contract capabilities | [`packages/3-targets/postgres/9-facade/src/contract/contract-capabilities.ts`](../../../packages/3-targets/postgres/9-facade/src/contract/contract-capabilities.ts) | The lists of keys a version and the driver provide (`postgres15` to `postgres18`, `postgresDriver`), and the refusal of a list that is missing, empty, not a list, or holds an entry that is not a capability key. |

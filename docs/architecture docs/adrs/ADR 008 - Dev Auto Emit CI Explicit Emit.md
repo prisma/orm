@@ -5,12 +5,12 @@
 | Where | Who emits `contract.json` and `contract.d.ts` | Which copy is trusted |
 | --- | --- | --- |
 | Development | A build-tool plugin, automatically, whenever the contract's source changes | None: what the plugin writes is a convenience for the inner loop |
-| CI | An explicit `prisma contract emit` step, which fails when its output differs from the committed files | The committed files, once CI has checked them |
+| CI | An explicit `prisma contract emit` step, followed by a check that fails when the emitted files differ from the committed ones, such as `git diff --exit-code` | The committed files, once CI has checked them |
 
 ## Decision
 
-- **Development:** the emitted files follow the contract's source without a manual step. A plugin for the developer's build tool emits them when the dev server starts and whenever a file the contract is built from changes, and shows an emit error in the dev server's error display.
-- **CI:** emitting is an explicit step. CI does not trust the committed copies: it emits again from the contract source and fails the build on any difference.
+- **Development:** the emitted files follow the contract's source without a manual step. A plugin for the developer's build tool emits them when the dev server starts and whenever the config file or a file the contract is built from changes, waiting briefly so that a burst of changes emits once, and shows an emit error in the dev server's error display.
+- **CI:** emitting is an explicit step. CI does not trust the committed copies: it emits again from the contract source over them, then fails the build if the working tree changed. `prisma contract emit` has no compare mode of its own.
 - **Authority:** the committed files that CI has checked are the authority. What a plugin writes in development is never trusted on its own.
 
 ## Why
@@ -31,5 +31,5 @@ A TypeScript contract can also be passed straight to the client without emitting
 ## Alternatives considered
 
 - **Always emit explicitly, also in development.** Consistent, but it brings back the forgotten manual step that Prisma 7 users suffered from.
-- **Emit automatically in CI too.** CI would then check its own output against itself, and a stale committed file would never be caught.
+- **Emit automatically in CI too, and use that output.** CI would build from what it emitted without comparing it to the committed files, so a stale committed file would never be caught.
 - **A long-running emitter daemon instead of build-tool plugins.** One more process to start and keep alive, for no gain over a plugin that the dev server already runs.

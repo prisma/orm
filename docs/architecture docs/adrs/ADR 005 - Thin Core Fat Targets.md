@@ -33,7 +33,7 @@ Adopt a thin core, fat targets architecture:
 
 - Scalar codecs and type mappings (e.g., int4 → number, jsonb → unknown)
 - Storage constructs and constraints (tables, indexes, FK for SQL; collections, indexes for Mongo)
-- Capabilities (e.g., lateral joins, JSON aggregation, concurrent index builds)
+- The capabilities each database version provides (e.g., `db.lateral`, `db.jsonAgg`, `db.distinctOn`)
 - Lowerers from lane ASTs to executable statements or opsets
 - Migration operation executors and phased strategies per engine
 - Preflight analyzers and advisors tailored to the target
@@ -53,13 +53,13 @@ Adopt a thin core, fat targets architecture:
 ### Contract extension shape
 
 - Core contract defines models, mappings, and a neutral storage description
-- A contract lists the capabilities it requires in `requiredCapabilities`, keyed by provider (`db.`, `conn.`); targets extend storage under `storage.extensions.<target>`
+- A contract lists the capabilities it requires in `requiredCapabilities`: a sorted list of keys, each prefixed by who provides it (`db.` the database, `conn.` the connection)
 - Adapters register validators for their extension fields
 - The storage hash covers the `storage` section; the profile hash covers only `requiredCapabilities` ([ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md))
 
 ### Runtime integration
 
-- Adapters register with the runtime: codecs, lowerers, executors, analyzers, and capability flags
+- Adapters register with the runtime: codecs, lowerers, executors and analyzers. They declare no capabilities
 - Plugins can declare target affinity and receive adapter metadata for conditional checks
 - No adapter code is imported by core packages directly, only through interfaces
 
@@ -95,9 +95,9 @@ Adopt a thin core, fat targets architecture:
 
 ### In scope for MVP
 
-- Postgres adapter with capabilities and lowerers
+- Postgres adapter with lowerers
 - Adapter interfaces for codecs, lowering, migration executors, and preflight analyzers
-- Conformance tests and capability flags honored by core
+- Conformance tests, and core reading the capabilities the contract requires
 
 ### Out of scope for MVP
 
@@ -120,5 +120,5 @@ Adopt a thin core, fat targets architecture:
 ## Decision record
 
 - Keep the core minimal and stable, focused on contracts, plans, runtime lifecycle, and verification
-- Move dialect and engine specifics into fat target adapters with explicit capability flags and extension points
+- Move dialect and engine specifics into fat target adapters with extension points, and make behavior that differs by database depend on the capabilities a contract requires
 - Enforce this boundary in code ownership, package layout, and conformance tests

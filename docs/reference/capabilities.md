@@ -23,7 +23,12 @@ On every SQL database, each capability is declared by the component that knows t
 
 No adapter declares a capability, and extension packs declare none. Nothing a component declares is added to a contract: the contract holds the list its author writes. MongoDB's components declare none (see [MongoDB](#mongodb)).
 
-A key's prefix says who must provide it: `db.` the database, `conn.` the connection. Signing checks the `db.` keys and the client checks the `conn.` keys. Every SQL target uses the same two prefixes. They only select what each check compares: any string is a capability key, and a key with another prefix is stored like any other and no check selects it.
+A key's prefix says who must provide it. Every SQL target uses the same two prefixes:
+
+- `db.`: the database. Signing checks these keys.
+- `conn.`: the connection. The client checks these keys.
+
+The prefixes only select what each check compares. Any string is a capability key: a key with another prefix is stored like any other, and no check reads it.
 
 ## PostgreSQL
 
@@ -53,7 +58,7 @@ The PostgreSQL target holds the table of which version provides which capability
 | `db.outerReferencesInDerivedTables` | yes | yes | yes | yes | The one-query include |
 | `db.jsonAggWithoutTruncation` | yes | yes | yes | yes | The one-query include |
 
-A supported version's row does not change within a major version, and a test pins each row. A feature that needs a newer database arrives with a new row.
+A supported version's row does not change within a major version, and a test pins each row (see [Maturity and versioning of keys](#maturity-and-versioning-of-keys)).
 
 The PostgreSQL adapter declares no capabilities. The PostgreSQL driver declares `conn.interactiveTransactions`.
 
@@ -61,7 +66,7 @@ A PostgreSQL contract that requires a `db.` key no row of the table names, such 
 
 ### How a contract gets its list
 
-The author writes the list of every capability the contract requires, where the contract is written. Nothing is added to it. The facade exports what each supported version provides, `postgres15` to `postgres18`, built from the table above, and what the driver's connection provides, `postgresDriver`, from `@prisma/orm-postgres/contract-builder` and `@prisma/orm-postgres/config`. Each is a list of capability keys as messages print them.
+The author writes the list of every capability the contract requires, where the contract is written. Nothing is added to a list the author writes; until 8.0, a contract that writes none gets a default (see below). The facade exports what each supported version provides, `postgres15` to `postgres18`, built from the table above, and what the driver's connection provides, `postgresDriver`, from `@prisma/orm-postgres/contract-builder` and `@prisma/orm-postgres/config`. Each is a list of capability keys, such as `db.returning`, the same strings error messages print.
 
 - A TypeScript contract lists them in `defineContract`: `defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }, …)`.
 - A Prisma schema lists them in the config's contract entry: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`. A `.ts` path with `requiredCapabilities` beside it is refused.
@@ -70,7 +75,14 @@ The author writes the list of every capability the contract requires, where the 
 
 The list must be a list, not empty, and each entry a string; otherwise `CONTRACT.ARGUMENT_INVALID` says which of the three it is.
 
-Until Prisma 8.0, the list may be left out, as a contract written for a release candidate leaves it out: in `defineContract`, in the config's contract entry (or a bare `.prisma` path), in `prisma7Schema`, and in a contract source the config builds itself and passes to the PostgreSQL `defineConfig`, such as `prismaContract(...)` without `requiredCapabilities` or `typescriptContract(contract)`. Such a contract requires the newest version's list and the driver's, `[...postgres18, ...postgresDriver]`, the list `prisma orm init` writes, and its type knows those keys. The commands that load the contract source, `prisma contract emit` and `prisma contract print` among them, report the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` with what to write and its import, and emit's exit code does not change. A Prisma schema source given no `requiredCapabilities` is read with the default, so a scalar list (`String[]`) or `@@check` works. Building a TypeScript contract anywhere else prints nothing. Prisma 8.0 removes the default and requires the list.
+The current releases are release candidates of 8.0. So that a contract written for an earlier release candidate keeps working, a PostgreSQL contract may still leave the list out, until 8.0 removes this default. That holds in these places:
+
+- `defineContract`
+- the config's contract entry, or a bare `.prisma` path
+- `prisma7Schema`
+- a contract source the config builds itself and passes to the PostgreSQL `defineConfig`, such as `prismaContract(...)` without `requiredCapabilities`, or `typescriptContract(contract)`
+
+Such a contract requires the newest version's list and the driver's, `[...postgres18, ...postgresDriver]`, which is the list `prisma orm init` writes. Its type knows those keys, and a Prisma schema read this way can use a scalar list (`String[]`) or `@@check`. The commands that load the contract source, such as `prisma contract emit` and `prisma contract print`, report the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` with the line to write and its import; emit's exit code does not change. A TypeScript contract built anywhere else prints no warning.
 
 To leave a capability out, filter it out or write the keys yourself:
 
@@ -81,7 +93,7 @@ requiredCapabilities: [
 ]
 ```
 
-A config built with the core `defineConfig`, which names the target, adapter and driver itself, gets no default and no warning: only the PostgreSQL `defineConfig` knows it. After the next `prisma contract emit`, a source given no `requiredCapabilities` writes a contract that lists no capabilities. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes and prepared reads with includes are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its source, imported from `@prisma/orm-postgres/config`, before emitting.
+The default comes from the PostgreSQL `defineConfig`. A config built with the core `defineConfig` instead, which names the target, adapter and driver itself, gets no default and no warning. In such a config, a contract source given no `requiredCapabilities` emits a contract that lists no capabilities. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes and prepared reads with includes are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Add `requiredCapabilities: [...postgres18, ...postgresDriver]` to its source, imported from `@prisma/orm-postgres/config`, before emitting.
 
 A list without `postgresDriver` does not require `conn.interactiveTransactions`, so `transaction()` is unavailable to it. Spreads of these lists, a filter by comparison and keys written out all stay literal in the contract's type, so the type-level checks below see each key. A list typed as `RequiredCapabilities` names no key in the type.
 
@@ -97,7 +109,7 @@ A release candidate stored the list as `capabilities`, with `sql.` and `postgres
 | --- | --- | --- |
 | Authoring a Prisma schema | A feature that needs a key, such as `@@check` or a scalar list | A diagnostic, such as `PSL_CHECK_UNSUPPORTED_TARGET` or `PSL_SCALAR_LIST_UNSUPPORTED_TARGET` |
 | Type-checking a query | A method that needs a key, such as `forUpdate()` or `distinctOn()` | The method is not offered |
-| Running a query | The same methods, for a contract whose type does not say | `ORM.CAPABILITY_MISSING`; a locking clause the adapter cannot render fails with `RUNTIME.AST_UNSUPPORTED` |
+| Running a query | The same methods, for a contract whose type does not name its keys, such as a list typed as `RequiredCapabilities` | `ORM.CAPABILITY_MISSING`; a locking clause the adapter cannot render fails with `RUNTIME.AST_UNSUPPORTED` |
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the key |
 | Calling `transaction()` | `conn.interactiveTransactions` | `ORM.CAPABILITY_MISSING` |
 | Calling `prepare` with a list parameter (`many`) | `db.scalarList` | `ORM.CAPABILITY_MISSING`, before the callback runs |
@@ -105,7 +117,13 @@ A release candidate stored the list as `capabilities`, with `sql.` and `postgres
 | `db verify`, `db sign` | The `db.` keys against the server's version (`server_version_num`) | `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is signed |
 | `db migrate`, `db update`, `db init` | The same, for every contract space, before anything runs | `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is changed |
 
-Every `db.` key the contract requires is checked against the database. A server older than PostgreSQL 15 is always refused. A server newer than the last row is treated as the last row. The refusal is a list: it names the first version that provides each missing capability, and separately the capabilities no known version provides:
+Every `db.` key the contract requires is checked against the database:
+
+- A server older than PostgreSQL 15 is always refused.
+- A server newer than the last row is treated as the last row.
+- The refusal names the first version that provides each missing capability, and separately the capabilities no known version provides.
+
+No row today has either key in this example. The first line supposes a capability that a later release adds for PostgreSQL 17; the second is how this release reports any key no row has:
 
 ```text
 Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
@@ -139,11 +157,11 @@ Each package exports the row and the driver's list from `/contract-builder` and 
 | `@prisma/orm-mariadb` | `mariadb10_11` | `mariadbDriver` |
 | `@prisma/orm-sqlite` | `sqlite3_38` | `sqliteDriver` |
 
-The list is required, with no default:
+In `defineContract` and the config's contract entry the list is required, with no default:
 
 - A TypeScript contract lists them in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, …)`.
 - A Prisma schema lists them in the config's contract entry: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`. A bare `.prisma` path is refused with the entry to write, and a `.ts` path with `requiredCapabilities` beside it is refused.
-- A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it. A source given no list is not refused: it emits a contract that requires nothing (`[]`), so each feature that needs a capability is refused when it is used. This is a [known gap](../../projects/capabilities-by-database-version/deferred.md#a-contract-source-given-no-capabilities-is-not-refused).
+- A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it. A source given no list is not refused: it emits a contract that requires nothing (`[]`), so each feature that needs a capability is refused when it is used.
 
 `prisma7Schema` is PostgreSQL's only; these targets have no Prisma 7 schema source.
 
@@ -169,7 +187,7 @@ A MySQL-compatible server is judged by the version it reports. These setups are 
 - Aurora MySQL 3, which reports a MySQL 8.0 version: move to Aurora MySQL 8.4.
 - TiDB, which reports `8.0.11-TiDB-…` by default: set its `server-version` setting to 8.4 or later.
 - Vitess before 23, which reports an older version by default: set `mysql_server_version`, or move to Vitess 23, whose default is 8.4.
-- A server behind ProxySQL when ProxySQL answers `SELECT VERSION()` itself, which it does when `mysql-select_version_forwarding` is 0, or 2 and it cannot forward: set it to 1, which always forwards the statement to the server, or to its default, 3, which forwards it whenever it can and otherwise still forwards it.
+- A server behind ProxySQL, when ProxySQL answers `SELECT VERSION()` itself instead of forwarding it to the server. It does so when `mysql-select_version_forwarding` is 0, or is 2 and it cannot forward. Set the variable to 1 or to its default, 3, so that the server's own version is reported.
 
 SQLite's version is that of the SQLite library in the process that runs the command, for Node usually the SQLite it bundles. The client's compile-time and start-up checks of the `conn.` keys run on every SQL client.
 
@@ -188,9 +206,10 @@ Extensions declare no capabilities, and the extension descriptor has no field fo
 ## Maturity and versioning of keys
 
 - A capability has no maturity level of its own. It has the level of the package that publishes it ([ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)).
-- There are no feature flags. A capability that is not ready ships in a package below Generally Available, or under a name that starts with its level, such as `preview_`.
-- A capability key is immutable once published. A new capability can be added in any release, as a new version's list. Changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
+- There are no feature flags. A feature that is not ready ships in a package below Generally Available, or as a function whose name starts with its level, such as `preview_`. A capability key always starts with the provider's prefix, `db.` or `conn.`, never with a level.
+- A capability key is immutable once published: changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
 - A published list, whether a database version's or a driver's, does not change within a major version. A change would alter what every contract built from that list requires, and with it each contract's profile hash.
+- So a feature that needs a newer database arrives in a minor release only with a new version's list. A contract that requires a `db.` key added in a later minor release cannot be signed by an earlier release, which refuses the key as unrecognized ([ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 ## References
 

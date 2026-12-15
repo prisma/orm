@@ -30,7 +30,7 @@ Provide the SQLite-specific adapter implementation and codecs. Enable SQLite dia
   - JavaScript type to wire format encoding
 - **Codec Types**: Export TypeScript types for SQLite codecs
 - **Column Types**: Export column type descriptors with `as const` literal `codecId` types for contract authoring
-- **Descriptors**: Provide adapter descriptors declaring codec type imports (and an empty capability list)
+- **Descriptors**: Provide adapter descriptors declaring codec type imports; only the runtime descriptor has a capability list, and it is empty
 
 **Non-goals:**
 - Transport/pooling management (drivers)
@@ -95,7 +95,7 @@ flowchart TD
 - Renders DML operations (INSERT, UPDATE, DELETE) with RETURNING clauses
 - Renders ON CONFLICT (DO NOTHING / DO UPDATE SET) for upserts
 - Uses `CAST(expr AS type)` instead of Postgres `::type` syntax
-- Reads the capabilities the contract requires; declares none of its own
+- Declares no capabilities
 
 **Codecs (`codecs.ts`)**
 - SQLite codec definitions

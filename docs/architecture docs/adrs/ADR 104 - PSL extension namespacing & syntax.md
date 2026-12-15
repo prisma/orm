@@ -124,7 +124,7 @@ model Place {
 - Versions are pinned in `prisma.config.ts` where packs are composed (e.g. `extensions: [pgvector]`)
 - Attributes omit version for readability and are validated against the composed/pinned pack version
 - The emitter records the resolved version under `contract.extensions.<namespace>.version`
-- Version changes are reflected in the contract hash
+- No hash covers `extensions`, so a version change does not change the contract's hashes ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md))
 
 ### Determinism and canonicalization
 

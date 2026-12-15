@@ -10,7 +10,7 @@ Data types in the system are identified by codec IDs (e.g., `pg/int4@1`, `pg/tex
 
 Meanwhile, the ORM aggregate layer has already been forced to work around the absence of type-level semantic information. `NumericNativeType` in `sql-orm-client/src/types.ts` enumerates 14 Postgres-specific native type strings to decide which fields support `sum` and `avg`. This is brittle, target-specific, and violates the adapter boundary.
 
-Extension operations (e.g., pgvector's `cosineDistance`) exist only on a contract whose extension registers them, but that does not describe the *intrinsic semantic capabilities* of a data type. We need a layer between individual codec identity and individual operation signatures: a vocabulary of **traits** that codecs declare and that DSL surfaces can require.
+Extension operations (e.g., pgvector's `cosineDistance`) exist only on a client or query builder whose extensions register them, but that does not describe the *intrinsic semantic capabilities* of a data type. We need a layer between individual codec identity and individual operation signatures: a vocabulary of **traits** that codecs declare and that DSL surfaces can require.
 
 ## Problem
 

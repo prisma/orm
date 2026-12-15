@@ -30,7 +30,7 @@
 - Contract signature stores both hashes (plus optional diagnostic JSON and metadata)
   - Note: the Postgres signature table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
-- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads the contract signature's `profile_hash`, compares it with the contract's `profileHash` and warns when they differ
+- Runtime embeds `storageHash` into each Plan's meta. Once per runtime, on its first execute, it reads the contract signature, compares the signature's hashes with the contract's and warns when they differ (`verifyContractSignature: 'onFirstUse'`, the default; `false` turns it off)
 - Preflight surfaces differences in both hashes with actionable guidance
 
 ### Behavior on mismatch
@@ -41,7 +41,7 @@
 
 #### profileHash mismatch
 - **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH`. Run `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash.
-- **Advisors**: suggest upgrading the database, or removing the capability from the contract's required capabilities
+- **Advisors**: for a profile mismatch alone, `prisma db verify` advises `prisma db sign`. If signing then refuses because the database's version lacks a required capability, the advice is to upgrade the database or remove the capability from the contract's required capabilities
 - **PPg**: can surface remediation instructions
 
 ### Example changes and their effects

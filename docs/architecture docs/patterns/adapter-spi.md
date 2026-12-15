@@ -5,7 +5,7 @@
 
 ## Intent
 
-Suppose Postgres needs to emit a `RETURNING` clause and MySQL doesn't, and the framework code that builds an `INSERT` plan needs to know which to do. That code can't ask `if (target === 'postgres')` — the framework is target-agnostic by design. The decision has to live somewhere target-specific, and the **adapter** is where it lives: each target ships an object the framework calls into for anything dialect-shaped — lowering, error mapping, contract signature reading.
+Suppose Postgres writes a cast as `expr::type` and SQLite as `CAST(expr AS type)`, and the framework code that renders a statement needs to know which to write. That code can't ask `if (target === 'postgres')` — the framework is target-agnostic by design. The decision has to live somewhere target-specific, and the **adapter** is where it lives: each target ships an object the framework calls into for anything dialect-shaped — lowering, error mapping, contract signature reading.
 
 The pattern: declare an `Adapter` interface that the framework consumes uniformly, ship one implementation per target, and route every target-specific call through that interface. The framework never asks which target it is talking to.
 

@@ -55,7 +55,7 @@ These affect the contract signature — the source of truth for database state.
 
 **profile/mismatch**
 - **Description:** The contract signature's `profile_hash` differs from the contract's `profileHash`: the database was signed for another list of required capabilities
-- **Detection:** At startup the runtime compares the contract signature's profile hash with the contract's and warns (`CONTRACT.SIGNATURE_MISMATCH`); `prisma db verify` reports it
+- **Detection:** Once per runtime, before its first use of the database, the runtime compares the contract signature's profile hash with the contract's and warns (`CONTRACT.SIGNATURE_MISMATCH`); `prisma db verify` reports it
 - **Cause:** The contract's required capabilities changed since the database was signed
 - **Recoverability:** Recoverable
 - **Implications:** The database has not been checked against the contract's current list

@@ -1,6 +1,6 @@
 # ADR 051 — PPg preflight-as-a-service contract
 
-**Status:** Superseded as a core-CLI contract. Diffing is fully offline against on-disk contract snapshots, the CLI never provisions a shadow database, and there is no core sandbox-execution verb. Preflight returns as a database-extension hook: an extension may execute the attested `ops.json` against a fork of a target database and report timing and errors, and Prisma Postgres will provide such a hook. See [CI Integration § No shadow database](../subsystems/8.%20CI%20Integration.md#no-shadow-database). The content below is preserved as a historical record of the superseded design.
+**Status:** Superseded as a core-CLI contract. Diffing is fully offline against on-disk contract snapshots, the CLI never provisions a shadow database, and there is no core sandbox-execution verb. Preflight is not built. If it is, it would be a database-extension hook: an extension would execute the attested `ops.json` against a fork of a target database and report timing and errors. See [CI Integration § No shadow database](../subsystems/8.%20CI%20Integration.md#no-shadow-database). The content below is preserved as a historical record of the superseded design.
 
 ## Context
 
@@ -22,7 +22,7 @@ PPg accepts only a deterministic migration bundle artifact, optionally signed, a
 - **Shadow apply**
   Apply the migration path in an isolated branch database with pre and post checks, then tear down
 
-Parity with local tools is guaranteed via shared schemas, hashing, and stable error envelopes
+Parity with local tools would be guaranteed via shared schemas, hashing, and stable error envelopes
 
 ## Inputs: Bundle format and signature
 
@@ -149,7 +149,7 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
 - **Errors**
   Same error envelope and codes per ADR 027
 - **Capabilities**
-  The same check of the database's version against the contract's `db.` capabilities as `prisma db sign`, per [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
+  It would make the same check of the database's version against the contract's `db.` capabilities as `prisma db sign`, per [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - **Hashing**
   Same contract hashing and lane-agnostic Plan hashing per ADR 004 and ADR 013
 - **Determinism**

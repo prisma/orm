@@ -127,7 +127,7 @@ A category of databases that share fundamental characteristics. SQL is a family 
 
 ### Framework Component
 
-The umbrella term for the five kinds of building blocks that make up a Prisma 8 configuration: **family**, **target**, **adapter**, **driver**, and **extension**. Each framework component follows the same structural pattern: a `ComponentDescriptor` (declarative metadata — identity, version, capabilities, type imports) plus plane-specific descriptor and instance types (see [Descriptor](#descriptor), [Instance](#instance) in the Architecture section).
+The umbrella term for the five kinds of building blocks that make up a Prisma 8 configuration: **family**, **target**, **adapter**, **driver**, and **extension**. Each framework component follows the same structural pattern: a `ComponentDescriptor` (declarative metadata — identity, version, type imports) plus plane-specific descriptor and instance types (see [Descriptor](#descriptor), [Instance](#instance) in the Architecture section).
 
 Framework components are composed into stacks via `create*Stack()` functions. The framework-components package (`@internal/framework-components`) owns the base types and assembly logic that operate on framework components generically, without knowing which family or target they belong to.
 
@@ -222,7 +222,7 @@ The control plane produces artifacts (contract JSON, `.d.ts`, migrations); the e
 
 ### Descriptor
 
-A declarative, immutable object that describes *what* something is and *what it provides*, without carrying mutable state. Descriptors are configuration inputs — they declare identity, capabilities, and contributions so that the framework can compose them without executing anything.
+A declarative, immutable object that describes *what* something is and *what it provides*, without carrying mutable state. Descriptors are configuration inputs — they declare identity and contributions so that the framework can compose them without executing anything. Only runtime driver and runtime adapter descriptors have a `capabilities` member, and every adapter's list is empty ([Capability](#capability)).
 
 The pattern is used throughout Prisma 8, not only for [framework components](#framework-component). For example, codec descriptors declare type mappings and encoding/decoding behavior. The most prominent use is in framework components, where each component kind has a base descriptor (`FamilyDescriptor`, `TargetDescriptor`, `AdapterDescriptor`, `DriverDescriptor`, `ExtensionDescriptor`) plus plane-specific extensions (`ControlFamilyDescriptor`, `RuntimeTargetDescriptor`, etc.) that add factory methods for creating instances.
 
@@ -236,7 +236,7 @@ Instances are created during stack assembly or instantiation, not imported direc
 
 ### Stack
 
-A composition of [framework components](#framework-component) for a given plane. A stack carries pre-computed aggregations of the contributions from all its components (type imports, renderers, capabilities, authoring contributions, etc.), so downstream code can consume the combined result without knowing which component contributed what.
+A composition of [framework components](#framework-component) for a given plane. A stack carries pre-computed aggregations of the contributions from all its components (type imports, renderers, authoring contributions, etc.), so downstream code can consume the combined result without knowing which component contributed what.
 
 Each plane has its own stack type:
 

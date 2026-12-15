@@ -10,7 +10,7 @@ The runtime and the migration runner must know which data contract a database cu
 
 Store the current contract identity in a small, reserved table, `prisma.signatures` on PostgreSQL, in each database:
 - The contract signature records the core hash of the data contract and the profile hash of the capabilities the contract requires
-- The runtime implements three verification modes: startup, onFirstUse, and always
+- The runtime checks the signature once per runtime, before its first use of the database, and warns on a difference (see Verification)
 - Cross-environment drift is reported with structured errors and remediation guidance, never auto-patched
 
 ## Contract signature schema
@@ -89,24 +89,14 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - Policy is defined by deployment, not by Plans
 - Plans must not embed tenant identifiers beyond normal table qualification
 
-## Verification modes
+## Verification
 
-### startup
-- Verify once when the runtime starts
-- Read the contract signature, compare contract coreHash/profileHash to signature values, cache the result
-- On a mismatch of the storage hash, or of the profile hash when the contract has one, warn with `CONTRACT.SIGNATURE_MISMATCH` and go on
-- Intended for stable production processes and long-lived workers
+The runtime has one verification mode, `onFirstUse`, set by `verifyContractSignature: 'onFirstUse' | false` (the default is `'onFirstUse'`):
 
-### onFirstUse
-- Verify lazily the first time a table from a schema is referenced
-- Uses Plan meta.refs.tables if present, else a configured default schema
-- Caches per schema in memory for the process lifetime
-- Good balance for modern serverless or frequently recycled workers
-
-### always
-- Verify for every Plan
-- Highest safety, highest cost
-- Recommended for CI, preflight, and debug sessions
+- Once per runtime, before its first use of the database, the runtime reads the contract signature and compares the signature's hashes with the contract's storage hash and profile hash. It caches the result for the life of the runtime
+- On a mismatch of the storage hash, or of the profile hash when the contract has one, it warns with `CONTRACT.SIGNATURE_MISMATCH` and goes on
+- `false` turns the check off
+- Modes that check at startup or for every plan are not built; a check that must fail is `prisma db verify`
 
 ## Drift handling
 
@@ -115,7 +105,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - `CONTRACT.SIGNATURE_MISMATCH` when DB core_hash and the contract's storage hash differ, or the contract has a profileHash and DB profile_hash differs from it (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
-- A missing or mismatched contract signature makes the runtime warn, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)). `prisma db verify` fails on either
+- A missing or mismatched contract signature makes the runtime warn ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)). `prisma db verify` fails on either
 - `prisma db verify`'s failures say what to run: `prisma db sign`, or a migration when the database differs from the contract
 
 ### Minor drift tolerances
@@ -140,8 +130,7 @@ createRuntime({
   contract,
   adapter,
   driver,
-  verify: 'startup' | 'onFirstUse' | 'always',
-  verifyCacheTtlMs?: number,
+  verifyContractSignature: 'onFirstUse' | false,
   signatureLocator?: { schema?: string, centralized?: { schema: string, key: string } },
 })
 ```
@@ -157,8 +146,7 @@ createRunner({
 ```
 
 ## Performance
-- Contract signature read is O(1) and amortized in startup and onFirstUse modes
-- In always, the extra read adds sub-millisecond overhead on pooled connections on Postgres
+- Contract signature read is O(1), and the runtime reads it once
 - Cache TTL is configurable to trade freshness for fewer reads in high-throughput services
 
 ## Security
@@ -177,13 +165,12 @@ createRunner({
 ## Consequences
 
 ### Positive
-- Simple, fast verification with clear modes and minimal reads
+- Simple, fast verification with minimal reads
 - Unambiguous drift detection that agents and humans can reason about
 - Works across environments and supports squashed baselines without special cases
 
 ### Trade-offs
 - Requires creating a reserved schema/table in each target schema or a centralized control schema
-- always mode adds a small per-query overhead and should be limited to CI and debug
 
 ### Runtime read-side behaviour (TML-2680)
 
@@ -193,7 +180,7 @@ Amended 2026-11-20: the read runs before the runtime's first use of the database
 
 ## Testing
 - Migration runner tests that contract signature is updated atomically with edge apply
-- Runtime tests for each verification mode with and without cache
+- Runtime tests for the check, on and off
 - Drift scenarios across schemas and tenants
 - Adapter conformance tests for signature DDL and read APIs
 
