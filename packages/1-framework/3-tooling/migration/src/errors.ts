@@ -94,8 +94,8 @@ export function errorScaffoldRuntimeUnknown(runtime: string): MigrationToolsErro
     'MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN',
     `No shebang for the runtime "${runtime}"`,
     {
-      why: `A migration file can start with a shebang for node, bun or deno, and "${runtime}" is none of them.`,
-      fix: 'Pass "node", "bun" or "deno", or the runtime detectScaffoldRuntime() returns.',
+      why: `A migration file can start with a shebang for node or bun, and "${runtime}" is none of them.`,
+      fix: 'Pass "node" or "bun", or the runtime detectScaffoldRuntime() returns.',
       meta: { runtime },
     },
   );

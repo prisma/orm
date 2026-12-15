@@ -106,7 +106,7 @@ export function installCommand(
   packageManager: PackageManager,
   packages: readonly string[],
 ): string {
-  return [packageManager, ...formatAddArgs(packageManager, [...packages])].join(' ');
+  return [packageManager, ...formatAddArgs([...packages])].join(' ');
 }
 
 /** The facade and the contribution it exports, with what installing it changed. */
