@@ -12,6 +12,7 @@ import { databasePoliciesMovedFailure } from '@internal/framework-components/con
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = {
   cwd: '/work/app',
@@ -96,6 +97,7 @@ function init(args: {
     mode: args.mode,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: '/tmp/__test-db-init-migrations',
     targetId: 'postgres',
   });

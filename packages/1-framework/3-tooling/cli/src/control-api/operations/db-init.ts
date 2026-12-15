@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -51,6 +52,8 @@ export interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extend
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   /**
    * On-disk migrations directory the aggregate loader reads on-disk
    * artefacts from. Required.
@@ -95,6 +98,7 @@ export async function executeDbInit<TFamilyId extends string, TTargetId extends 
     mode: options.mode,
     migrations: options.migrations,
     frameworkComponents: options.frameworkComponents,
+    contractSerializer: options.contractSerializer,
     migrationsDir: options.migrationsDir,
     targetId: options.targetId,
     extensions: options.extensions ?? [],

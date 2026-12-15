@@ -28,6 +28,7 @@ import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 import { contractOf } from './statements/statement-fixtures';
 
 /**
@@ -225,6 +226,7 @@ async function runToProduction(options: {
     mode: options.mode,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     answerQuestions: async (questions) => {
       asked.push(...questions);

@@ -6,6 +6,7 @@ import type { Contract, LedgerEntryRecord } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ChangeStrategy,
+  ContractSerializer,
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
@@ -128,6 +129,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   readonly migrationsDir: string;
   readonly extensions: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   readonly targetId: TTargetId;
@@ -428,6 +431,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     expectedDatabasePolicies: inForce,
     action: 'migrate',
     contractStoring,
+    contractSerializer: options.contractSerializer,
     ...ifDefined('onProgress', onProgress),
   });
 
@@ -600,6 +604,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     expectedDatabasePolicies: args.inForce,
     action: 'migrate',
     contractStoring: 'none',
+    contractSerializer: args.contractSerializer,
     ...ifDefined('onProgress', args.onProgress),
   });
   if (!applied.ok) {

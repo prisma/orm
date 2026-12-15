@@ -26,6 +26,7 @@ import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const AUDIT_SPACE = 'audit';
 const AUDIT_MIGRATION = '20260101T0000_audit';
@@ -169,6 +170,7 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     mode: 'apply',
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: [auditExtension],
     targetId: 'postgres',

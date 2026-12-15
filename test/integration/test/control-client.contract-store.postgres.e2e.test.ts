@@ -5,6 +5,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { createPostgresControlClient } from '@internal/postgres/control';
+import postgresTargetDescriptor from '@internal/target-postgres/control';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -78,6 +79,27 @@ async function ledgerHashes(connectionString: string, space: string): Promise<re
   return rows.map((row) => row['destination_core_hash']);
 }
 
+/** Each stored contract as a contract document: its format version, and whether the target's serializer reads it. */
+async function storedDocuments(
+  connectionString: string,
+): Promise<readonly { readonly formatVersion: unknown; readonly reads: boolean }[]> {
+  const { rows } = await sql(connectionString, 'select contract_json from prisma.contract');
+  return rows.map((row) => {
+    const document = row['contract_json'] as Record<string, unknown>;
+    let reads = true;
+    try {
+      postgresTargetDescriptor.contractSerializer.deserializeContract(document);
+    } catch {
+      reads = false;
+    }
+    return { formatVersion: document['formatVersion'], reads };
+  });
+}
+
+function emittedContract(ctx: JourneyContext): unknown {
+  return JSON.parse(readFileSync(join(ctx.testDir, 'output', 'contract.json'), 'utf-8'));
+}
+
 withTempDir(({ createTempDir }) => {
   describe('the control client storing contracts on PostgreSQL', () => {
     it.each([
@@ -115,6 +137,47 @@ withTempDir(({ createTempDir }) => {
             appLedger: [appHash],
             stored: storesTheMigrations ? [appHash] : [],
           });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'db init and db update store each contract as a contract document',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const ctx = setupJourney({ connectionString, createTempDir });
+          expect((await runContractEmit(ctx)).exitCode).toBe(0);
+          const invocation = { cwd: ctx.testDir, configPath: undefined, dbGiven: false };
+          const migrationsDir = join(ctx.testDir, 'migrations');
+
+          const client = createPostgresControlClient({ connection: connectionString });
+          try {
+            const initialised = await client.dbInit({
+              contract: emittedContract(ctx),
+              mode: 'apply',
+              migrationsDir,
+              invocation,
+            });
+            expect(initialised.ok).toBe(true);
+            swapContract(ctx, 'contract-additive');
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            const updated = await client.dbUpdate({
+              contract: emittedContract(ctx),
+              mode: 'apply',
+              migrationsDir,
+              invocation,
+              answerQuestions: async () => [],
+            });
+            expect(updated.ok).toBe(true);
+          } finally {
+            await client.close();
+          }
+
+          expect(await storedDocuments(connectionString)).toEqual([
+            { formatVersion: 1, reads: true },
+            { formatVersion: 1, reads: true },
+          ]);
         });
       },
       timeouts.spinUpPpgDev,

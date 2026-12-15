@@ -1109,6 +1109,8 @@ export interface ControlClient {
   /**
    * Reads the contract the database's contract store holds under `storageHash`, as it was stored: `unsupported` where the family keeps no contract store, `missing` where it holds none under that hash, as for a migration applied without storing its contract.
    *
+   * Every contract this release stores is a contract document, with its `formatVersion`. A contract an earlier release stored may lack `formatVersion`, because it was stored from the contract Prisma built in memory, so a reader should accept a document without one.
+   *
    * @throws `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when an earlier release left Prisma's own tables in another form and no command has brought them up to date, as the other reads of the database do
    */
   readContract(storageHash: string): Promise<ReadContractResult>;

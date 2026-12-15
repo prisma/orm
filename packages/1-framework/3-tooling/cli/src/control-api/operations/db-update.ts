@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -51,6 +52,8 @@ export interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId exte
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   /** Consents to every operation that would lose data, without asking. */
   readonly acceptDataLoss?: boolean;
   /** Consents to every operation that would change who can read or write data, without asking. */
@@ -114,6 +117,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     contract: options.contract,
     migrations: options.migrations,
     frameworkComponents: options.frameworkComponents,
+    contractSerializer: options.contractSerializer,
     migrationsDir: options.migrationsDir,
     targetId: options.targetId,
     extensions: options.extensions ?? [],

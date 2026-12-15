@@ -26,6 +26,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const EXTERNAL_SPACE = 'external';
 
@@ -208,6 +209,7 @@ function migrateOptions(args: {
     contract: APP_CONTRACT,
     migrations: args.migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: args.migrationsDir,
     extensions: args.extensions ?? [],
     targetId: 'postgres' as const,

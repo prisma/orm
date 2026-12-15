@@ -24,6 +24,7 @@ import {
 import type { CliInvocation } from '../../src/utils/printed-command';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 export const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -200,6 +201,7 @@ export function update(options: {
     mode: options.mode ?? 'plan',
     migrations: options.migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: options.migrationsDir,
     answerQuestions: async () => [],
     targetId: 'postgres',

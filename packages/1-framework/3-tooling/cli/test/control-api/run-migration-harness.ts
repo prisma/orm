@@ -8,6 +8,7 @@ import type {
   MigrationRunnerResult,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
@@ -18,11 +19,13 @@ import { createContractSpaceAggregate } from '@internal/migration-tools/test';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok } from '@internal/utils/result';
 import { vi } from 'vitest';
+import type { ContractStoring } from '../../src/control-api/operations/contract-storing';
 import {
   collectOrdered,
   runMigration,
   runnerFailureFacts,
 } from '../../src/control-api/operations/run-migration';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 export const APP_HASH = `${'a'.repeat(64)}`;
 
@@ -104,6 +107,7 @@ export async function runFailure(
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
     action: 'migrate',
     contractStoring: 'where-readable',
+    contractSerializer: stubContractSerializer,
   });
   return result.ok ? undefined : result.failure;
 }
@@ -156,7 +160,44 @@ export async function runnerOptionsFor(
     policy: { allowedOperationClasses: ['additive'] },
     action: 'migrate',
     contractStoring: 'where-readable',
+    contractSerializer: stubContractSerializer,
     ...ifDefined('databasePolicies', databasePolicies),
   });
   return captured;
+}
+
+/** The migration edges `runMigration` hands the runner for the one space, `app`, whose plan has `edges`. */
+export async function runnerEdgesFor(
+  edges: readonly AggregateMigrationEdgeRef[],
+  contractStoring: ContractStoring,
+): Promise<readonly unknown[] | undefined> {
+  let captured: readonly MigrationRunnerPerSpaceOptions[] = [];
+  const migrations = {
+    createRunner: () => ({
+      execute: async (options: {
+        readonly perSpaceOptions: readonly MigrationRunnerPerSpaceOptions[];
+      }) => {
+        captured = options.perSpaceOptions;
+        return ok({ perSpaceResults: [] });
+      },
+    }),
+  } as unknown as TargetMigrationsCapability<
+    'sql',
+    'postgres',
+    ControlFamilyInstance<'sql', unknown>
+  >;
+  await runMigration<'sql', 'postgres'>({
+    aggregate: makeAggregate(),
+    perSpacePlans: new Map([['app', { ...makePerSpacePlan(), migrationEdges: edges }]]),
+    applyOrder: ['app'],
+    driver: {} as ControlDriverInstance<'sql', 'postgres'>,
+    familyInstance: { familyId: 'sql' } as unknown as ControlFamilyInstance<'sql', unknown>,
+    migrations,
+    frameworkComponents: [],
+    policy: { allowedOperationClasses: ['additive'] },
+    action: 'migrate',
+    contractStoring,
+    contractSerializer: stubContractSerializer,
+  });
+  return captured[0]?.migrationEdges;
 }

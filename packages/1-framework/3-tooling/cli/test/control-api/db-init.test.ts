@@ -13,6 +13,7 @@ import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
 import { databaseConfig } from '../helpers/database-config';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -80,6 +81,7 @@ describe('executeDbInit', () => {
         mode: 'apply',
         migrations,
         frameworkComponents: [],
+        contractSerializer: stubContractSerializer,
         migrationsDir: '/tmp/__test-db-init-migrations',
         targetId: 'postgres',
       });
@@ -134,6 +136,7 @@ describe('executeDbInit', () => {
       mode: 'plan',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: '/tmp/__test-db-init-migrations',
       targetId: 'postgres',
     });
@@ -187,6 +190,7 @@ describe('executeDbInit', () => {
       mode: 'apply',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: '/tmp/__test-db-init-migrations',
       targetId: 'postgres',
     });

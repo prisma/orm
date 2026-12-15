@@ -134,6 +134,8 @@ type ReadContractResult =
 
 `unsupported` means the target has no contract store. `missing` means the store holds nothing under that hash, as for a migration applied with storing off. A reader needs to tell these two apart: "this database never stores contracts" and "this migration's contract is missing" call for different messages. The set is closed, because the three cover every case ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)). Like the family's method, it can also throw, for example `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` on PostgreSQL.
 
+Every contract this release stores is a contract document, the form of `contract.json`, with its `formatVersion`: where a run holds the contract Prisma built in memory, as `db init` and `db update` do, the run prints it with the target's serializer before handing it to the runner. A contract that an earlier release stored may lack `formatVersion`, because that release stored the contract built in memory, so a reader of the store should accept a document without one.
+
 ## Why
 
 **Some projects do not want stored contracts.** A stored contract is a whole contract, about 2 to 3.5 KB for each model in it, one for each storage hash a migration reaches, and nothing deletes them. A project with many models and many migrations stores megabytes it may never read. Storing them with no way to turn it off gives such a project no way to limit what is kept.
