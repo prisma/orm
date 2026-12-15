@@ -1753,6 +1753,7 @@ Operations return structured result types:
 The CLI package exports several subpaths for different use cases:
 
 - **`@internal/cli`** (main export): Exports `loadContractFromTs`, and `runOrmBin`, which runs the CLI as the process's `prisma` command; `src/bin.ts` and the workspace bin in `test/prisma-bin` call it
+- **`@internal/cli/config-types`**: Exports `defineConfig` and config types
 - **`@internal/cli/control-api`**: Exports `createControlClient` and control API types
 - **`@internal/cli/init-contribution`**: Exports, as types only, `InitContribution` and the inputs its members take: what a facade's `init` entrypoint default-exports for `prisma orm init`. Published as `@prisma/orm-toolchain/cli/init-contribution`
 - **`@internal/cli/commands/db-init`**: Exports `createDbInitCommand`
