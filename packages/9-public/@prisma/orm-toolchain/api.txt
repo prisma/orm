@@ -408,7 +408,7 @@
 ./migration-tools/ledger-origin: function ledgerOriginFromStored(originCoreHash: null | string): null | string
 ./migration-tools/migration-ts: function detectScaffoldRuntime(): ScaffoldRuntime
 ./migration-tools/migration-ts: function shebangLineFor(runtime: ScaffoldRuntime): string
-./migration-tools/migration-ts: type ScaffoldRuntime = NonExhaustive<'bun' | 'deno' | 'node'>
+./migration-tools/migration-ts: type ScaffoldRuntime = NonExhaustive<'bun' | 'node'>
 ./migration-tools/migration: abstract class Migration<_TOperation extends MigrationPlanOperation = MigrationPlanOperation, TFamilyId extends string = string, TTargetId extends string = string, _Start extends Contract = Contract, _End extends Contract = Contract> implements MigrationPlan
 ./migration-tools/migration: class Migration, abstract readonly required property get operations(): readonly (MigrationPlanOperation | Promise<MigrationPlanOperation>)[]
 ./migration-tools/migration: class Migration, abstract readonly required property targetId: string
@@ -537,7 +537,7 @@
 ./migration-tools: type MigrationOps = readonly MigrationPlanOperation[]
 ./migration-tools: type NamedRef = { readonly name: string; } & RefEntry
 ./migration-tools: type Refs = Readonly<Record<string, RefEntry>>
-./migration-tools: type ScaffoldRuntime = NonExhaustive<'bun' | 'deno' | 'node'>
+./migration-tools: type ScaffoldRuntime = NonExhaustive<'bun' | 'node'>
 ./vite-plugin-contract-emit: function prismaVitePlugin(configPath?: string, options?: PrismaVitePluginOptions): PrismaVitePlugin
 ./vite-plugin-contract-emit: interface PrismaVitePluginOptions
 ./vite-plugin-contract-emit: interface PrismaVitePluginOptions, readonly optional property debounceMs?: number
