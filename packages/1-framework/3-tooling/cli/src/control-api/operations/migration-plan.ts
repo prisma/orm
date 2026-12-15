@@ -717,6 +717,7 @@ async function executeMigrationPlanCommandInner(
     migrationDirResolution,
     invocation: invocationOf(options),
     rerunTo: options.to,
+    rerunName: options.name,
     rerunFlags: [
       ...(options.statementArgs ?? (options.statements ?? []).map(statementFlag)),
       ...(options.name === undefined ? [] : [`--name=${shellQuoted(options.name)}`]),

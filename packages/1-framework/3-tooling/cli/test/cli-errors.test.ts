@@ -650,19 +650,28 @@ describe('errorContractNotInGraph', () => {
     ]);
   });
 
-  it('names the catch-up after the ref, unless the rerun writes a migration of that name', () => {
-    const catchUp = (refName: string, flags: readonly string[]) =>
+  it("names the catch-up after the ref, unless its directory name would match the rerun's", () => {
+    const catchUp = (refName: string, name: string | undefined, command = 'migration plan') =>
       errorContractNotInGraph(OFF_GRAPH, refName, linear, {
-        rerun: { command: 'migration plan', flags },
+        rerun: {
+          command: command === 'migration new' ? 'migration new' : 'migration plan',
+          name,
+          flags: [],
+        },
       }).nextActions?.[0]?.command;
+    const long = 'r'.repeat(70);
     expect([
-      catchUp('staging', []),
-      catchUp('staging', ['--name=staging']),
-      catchUp('migration', []),
+      catchUp('staging', undefined),
+      catchUp('staging', 'Staging'),
+      catchUp('migration', undefined),
+      catchUp('staging', 'staging', 'migration new'),
+      catchUp(long, `${long}x`),
     ]).toEqual([
       '{bin} migration plan --from second --to staging --name=staging',
       '{bin} migration plan --from second --to staging --name=staging_catch_up',
       '{bin} migration plan --from second --to migration --name=migration_catch_up',
+      '{bin} migration plan --from second --to staging --name=staging_catch_up',
+      `{bin} migration plan --from second --to ${long} --name=${'r'.repeat(55)}_catch_up`,
     ]);
   });
 

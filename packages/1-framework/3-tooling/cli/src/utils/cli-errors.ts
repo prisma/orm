@@ -25,6 +25,7 @@ import {
   errorUnexpected,
 } from '@internal/errors/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
 import type {
   RefResolutionError,
   RefResolutionNotFound,
@@ -561,6 +562,8 @@ export interface OriginRerun {
   readonly command: 'migration plan' | 'migration new';
   /** The `--to` it was given, which only a rerun of the same command repeats. */
   readonly to?: string | undefined;
+  /** The `--name` it was given, as written. */
+  readonly name?: string | undefined;
   readonly flags: readonly string[];
 }
 
@@ -747,9 +750,23 @@ function dbRefNotInGraphAdvice(
  * writes a migration of that name (its `--name`, or `migration` when it has none), which in the same
  * minute would get the same directory.
  */
-function catchUpName(refName: string, flags: readonly string[]): string {
-  const given = flags.find((flag) => flag.startsWith('--name='))?.slice('--name='.length);
-  return (given ?? 'migration') === shellQuoted(refName) ? `${refName}_catch_up` : refName;
+function catchUpName(refName: string, rerunName: string | undefined): string {
+  const refSlug = migrationSlug(refName);
+  if (refSlug === undefined || refSlug !== migrationSlug(rerunName ?? 'migration')) return refName;
+  const longest = migrationSlug('x'.repeat(256))?.length ?? refSlug.length;
+  return `${refSlug.slice(0, longest - CATCH_UP_SUFFIX.length)}${CATCH_UP_SUFFIX}`;
+}
+
+const CATCH_UP_SUFFIX = '_catch_up';
+
+/** The part of a migration's directory name `name` gives, or undefined when it gives none. */
+function migrationSlug(name: string): string | undefined {
+  try {
+    const dirName = formatMigrationDirName(new Date(0), name);
+    return dirName.slice(dirName.indexOf('_') + 1);
+  } catch {
+    return undefined;
+  }
 }
 
 /** `--from <ref>` and the rest of the command that refused, `--to` included. */
@@ -779,7 +796,7 @@ function refNotInGraphAdvice(
   rerun: OriginRerun,
 ): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
   const plans = migrationPlansFromHistoryEnds(space, { kind: 'ref', name: refName });
-  const catchUpFlags = [`--name=${shellQuoted(catchUpName(refName, rerun.flags))}`];
+  const catchUpFlags = [`--name=${shellQuoted(catchUpName(refName, rerun.name))}`];
   const { starts, reason } = printedStarts(plans, invocation, catchUpFlags);
   if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, catchUpFlags);
   const again = rerunFrom(invocation, rerun, refName);

@@ -76,12 +76,19 @@ export interface ResolveFromForPlanInput {
   readonly invocation?: CliInvocation;
   /** The `--to` of the command, which only a rerun of it repeats. */
   readonly rerunTo?: string | undefined;
+  /** The `--name` of the command, as written. */
+  readonly rerunName?: string | undefined;
   /** The flags of the command other than `--from` and `--to`, which the commands its errors print repeat. */
   readonly rerunFlags?: readonly string[];
 }
 
 function planRerun(input: ResolveFromForPlanInput): OriginRerun {
-  return { command: 'migration plan', to: input.rerunTo, flags: input.rerunFlags ?? [] };
+  return {
+    command: 'migration plan',
+    to: input.rerunTo,
+    name: input.rerunName,
+    flags: input.rerunFlags ?? [],
+  };
 }
 
 function graphIsEmpty(space: AggregateContractSpace): boolean {
