@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   refusedConnection,
   refusedWithDiagnostics,
@@ -133,17 +134,13 @@ function envelopeOf(run: { readonly envelope: Envelope | undefined }): unknown {
 }
 
 describe('db schema', () => {
-  it('settles as a completed envelope carrying the introspection document', async () => {
+  it('settles as a completed envelope carrying the target and the schema, in a result its published schema describes', async () => {
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Schema read successfully',
+    expect(resultMatchingOutputSchema('db schema', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       schema: SCHEMA_IR,
-      meta: { dbUrl: 'postgres://****:****@localhost:5432/appdb' },
-      timings: { total: expect.any(Number) },
     });
   });
 

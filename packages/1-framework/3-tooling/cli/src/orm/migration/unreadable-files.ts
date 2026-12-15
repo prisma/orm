@@ -29,7 +29,7 @@ export function unreadableFileDiagnostics(
       summary: `${failure.where}: ${leftOutText(file)}`,
       nextActions: failure.nextActions,
       where: { path: failure.where },
-      meta: { space: file.spaceId },
+      meta: { spaceId: file.spaceId },
     };
   });
 }

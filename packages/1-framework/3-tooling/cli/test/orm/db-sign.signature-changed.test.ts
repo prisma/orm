@@ -15,10 +15,13 @@ import {
   harness,
   mocks,
   ormConfig,
+  PROFILE_HASH,
   projectDir,
   refsDirOf,
   resetMocks,
   signedSpace,
+  signedSpaceResult,
+  signSummaryOf,
 } from './db-sign-fixtures';
 
 beforeEach(resetMocks);
@@ -42,11 +45,19 @@ describe('db sign when a signature changes while it runs', () => {
 
     expect(run.exitCode).toBe(4);
     expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+    expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+      'Contract signature of space "app" changed while db sign ran; signed "pgvector"',
+    );
     expect(run.presented?.data).toEqual({
-      ok: false,
-      summary: 'Contract signature of space "app" changed while db sign ran; signed "pgvector"',
-      spaces: [conflictSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
-      advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
+      spaces: [
+        {
+          spaceId: 'app',
+          outcome: 'conflict',
+          contract: { storageHash: HASH_A, profileHash: PROFILE_HASH },
+        },
+        signedSpaceResult('pgvector', HASH_EXT),
+      ],
+      advancedRefs: [{ spaceId: 'pgvector', name: 'db', hash: HASH_EXT }],
     });
   });
 
@@ -62,11 +73,10 @@ describe('db sign when a signature changes while it runs', () => {
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(4);
-    expect(run.presented?.data).toMatchObject({
-      summary:
-        'Database schema does not satisfy contract for space "app"; contract signature of space "pgvector" changed while db sign ran; signed nothing',
-      advancedRefs: [],
-    });
+    expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+      'Database schema does not satisfy contract for space "app"; contract signature of space "pgvector" changed while db sign ran; signed nothing',
+    );
+    expect(run.presented?.data).toMatchObject({ advancedRefs: [] });
   });
 
   it('carries an error diagnostic that says what changed and to sign again', async () => {
@@ -90,7 +100,7 @@ describe('db sign when a signature changes while it runs', () => {
         ],
         meta: {
           reason: 'storageHash',
-          space: 'app',
+          spaceId: 'app',
           expectedStorageHash: HASH_PREVIOUS,
           foundStorageHash: HASH_MOVED,
           destinationStorageHash: HASH_A,

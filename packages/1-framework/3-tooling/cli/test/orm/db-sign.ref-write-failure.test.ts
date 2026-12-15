@@ -84,8 +84,8 @@ describe('db sign when a ref cannot be written after the signatures are written'
         signedSpaces: ['app', 'pgvector'],
         failedSpaces: [],
         conflictSpaces: [],
-        unwrittenRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
-        advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
+        unwrittenRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'pgvector', name: 'db', hash: HASH_EXT }],
       },
     });
     expect(await refHashOf(dir, 'db', 'pgvector')).toBe(HASH_EXT);
@@ -151,7 +151,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
         signedSpaces: ['app'],
         failedSpaces: ['pgvector'],
         conflictSpaces: ['audit'],
-        unwrittenRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+        unwrittenRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
         advancedRefs: [],
       },
     });
@@ -221,7 +221,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
         signedSpaces: ['app'],
         failedSpaces: [],
         conflictSpaces: [],
-        refusedSpaces: [{ space: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
+        refusedSpaces: [{ spaceId: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
       },
     });
     expect(
@@ -262,7 +262,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
         failedSpaces: [],
         lackingSpaces: ['pgvector'],
         conflictSpaces: [],
-        refusedSpaces: [{ space: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
+        refusedSpaces: [{ spaceId: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
       },
     });
     expect(Reflect.get(Object(error), 'nextActions')).toEqual([

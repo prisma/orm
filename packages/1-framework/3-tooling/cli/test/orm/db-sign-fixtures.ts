@@ -7,7 +7,7 @@ import type {
 import { readRef } from '@internal/migration-tools/refs';
 import { blindCast } from '@internal/utils/casts';
 import { ok } from '@internal/utils/result';
-import type { Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
+import type { Block, Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
@@ -251,4 +251,22 @@ export function envelopeOf(run: { readonly envelope: Envelope | undefined }) {
         terminal,
       )
     : undefined;
+}
+
+/** The one-line outcome a human run of `db sign` prints after the spaces. */
+export function signSummaryOf(run: {
+  readonly presented?: { readonly presentation: { readonly human: readonly Block[] } } | undefined;
+}): string | undefined {
+  const block = run.presented?.presentation.human[2];
+  return block?.kind === 'summary' && typeof block.text === 'string' ? block.text : undefined;
+}
+
+/** How the `--json` result reports a space {@link signedSpace} built. */
+export function signedSpaceResult(spaceId: string, storageHash: string) {
+  return {
+    spaceId,
+    outcome: 'updated',
+    contract: { storageHash, profileHash: PROFILE_HASH },
+    previous: { storageHash: HASH_PREVIOUS, profileHash: PROFILE_HASH },
+  };
 }

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db sign --json",
+  "type": "object",
+  "properties": {
+    "advancedRefs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["hash", "name", "spaceId"]
+      }
+    },
+    "spaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          },
+          "outcome": {
+            "type": "string",
+            "description": "An open set: a later release may add values. Known values: created, updated, unchanged, failed, missing-invariants, conflict"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "actual": {
+                  "type": "object",
+                  "description": "The node the database has, in the database family's own shape"
+                },
+                "dependsOn": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "expected": {
+                  "type": "object",
+                  "description": "The node the contract expects, in the database family's own shape"
+                },
+                "explanation": {
+                  "type": "object",
+                  "properties": {
+                    "cause": {
+                      "type": "string",
+                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, database-capabilities-not-provided"
+                    },
+                    "notProvided": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["cause"]
+                }
+              },
+              "required": ["path"]
+            }
+          },
+          "missingInvariants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "previous": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          }
+        },
+        "required": ["contract", "outcome", "spaceId"]
+      }
+    }
+  },
+  "required": ["advancedRefs", "spaces"]
+}

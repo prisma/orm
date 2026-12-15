@@ -66,7 +66,7 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        advancedRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
       });
       expect(await refHashOf(dir, 'db')).toBe(HASH_A);
     });
@@ -81,7 +81,7 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        advancedRefs: [{ space: 'app', name: 'staging', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'app', name: 'staging', hash: HASH_A }],
       });
       expect(await refHashOf(dir, 'staging')).toBe(HASH_A);
       expect(await refHashOf(dir, 'db')).toBeUndefined();
@@ -249,7 +249,7 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        advancedRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
       });
       expect(await refHashOf(dir, 'db')).toBe(HASH_A);
     });

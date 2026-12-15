@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../../src/utils/cli-errors';
 import { errorDatabasePoliciesMovedDuringSign } from '../../src/utils/policy-errors';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   CONNECTION,
   cleanupProjectDirs,
@@ -29,6 +30,8 @@ import {
   refsDirOf,
   resetMocks,
   signedSpace,
+  signedSpaceResult,
+  signSummaryOf,
 } from './db-sign-fixtures';
 import {
   refusedConnection,
@@ -59,11 +62,12 @@ describe('db sign', () => {
       expect(run.exitCode).toBe(0);
       expect(diagnosticsOf(run)).toEqual([]);
       expect(mocks.dbSign).toHaveBeenCalledTimes(1);
-      expect(run.presented?.data).toEqual({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [signedSpace('app', HASH_A)],
-        advancedRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+      expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+        'Database signed',
+      );
+      expect(resultMatchingOutputSchema('db sign', run.envelope)).toEqual({
+        spaces: [signedSpaceResult('app', HASH_A)],
+        advancedRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
       });
     });
 
@@ -210,11 +214,20 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(4);
       expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
-      expect(run.presented?.data).toEqual({
-        ok: false,
-        summary: 'Database schema does not satisfy contract for space "app"; signed "pgvector"',
-        spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
-        advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
+      expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+        'Database schema does not satisfy contract for space "app"; signed "pgvector"',
+      );
+      expect(resultMatchingOutputSchema('db sign', run.envelope)).toEqual({
+        spaces: [
+          {
+            spaceId: 'app',
+            outcome: 'failed',
+            contract: { storageHash: HASH_A, profileHash: PROFILE_HASH },
+            issues: [MISSING_COLUMN],
+          },
+          signedSpaceResult('pgvector', HASH_EXT),
+        ],
+        advancedRefs: [{ spaceId: 'pgvector', name: 'db', hash: HASH_EXT }],
       });
     });
 
@@ -236,10 +249,10 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({
-        summary: 'Database schema does not satisfy contract for space "app"; signed nothing',
-        advancedRefs: [],
-      });
+      expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+        'Database schema does not satisfy contract for space "app"; signed nothing',
+      );
+      expect(run.presented?.data).toMatchObject({ advancedRefs: [] });
     });
 
     it('carries one error diagnostic per failed space', async () => {
@@ -260,7 +273,7 @@ describe('db sign', () => {
           code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
           severity: 'error',
           summary: 'Database schema does not satisfy contract',
-          meta: { space: 'app', schemaIssues: [MISSING_COLUMN] },
+          meta: { spaceId: 'app', schemaIssues: [MISSING_COLUMN] },
         },
       ]);
       expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
@@ -407,7 +420,7 @@ describe('db sign', () => {
           severity: 'error',
           summary: OLDER_THAN_SUPPORTED,
           nextActions: [],
-          meta: { space: 'app', schemaIssues: [DATABASE_NOT_PROVIDED] },
+          meta: { spaceId: 'app', schemaIssues: [DATABASE_NOT_PROVIDED] },
         },
       ]);
     });
@@ -457,12 +470,9 @@ describe('db sign', () => {
         }),
       );
 
-      const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
-
-      expect(run.presented?.data).toMatchObject({
-        summary:
-          'The database does not provide what the contract requires for space "app"; signed nothing',
-      });
+      expect(signSummaryOf(await harness(ormConfig()).run(['db', 'sign'], { cwd: dir }))).toBe(
+        'The database does not provide what the contract requires for space "app"; signed nothing',
+      );
     });
 
     describe('when the schema also differs', () => {
@@ -487,7 +497,7 @@ describe('db sign', () => {
             summary: OLDER_THAN_SUPPORTED,
             why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for this space says. The live schema also differs: missing: public/users/email.',
             nextActions: [],
-            meta: { space: 'app', schemaIssues: [DATABASE_NOT_PROVIDED, MISSING_COLUMN] },
+            meta: { spaceId: 'app', schemaIssues: [DATABASE_NOT_PROVIDED, MISSING_COLUMN] },
           },
         ]);
       });
@@ -545,7 +555,7 @@ describe('db sign', () => {
           severity: 'error',
           summary: OLDER_THAN_SUPPORTED,
           nextActions: [],
-          meta: { space: 'app', schemaIssues: [DATABASE_NOT_PROVIDED] },
+          meta: { spaceId: 'app', schemaIssues: [DATABASE_NOT_PROVIDED] },
         },
         {
           code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
@@ -553,7 +563,7 @@ describe('db sign', () => {
           summary: 'Database schema does not satisfy contract',
           why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract of space "app" is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for that space says. The live schema differs: missing: public/users/email.',
           nextActions: [],
-          meta: { space: 'pgvector', schemaIssues: [MISSING_COLUMN] },
+          meta: { spaceId: 'pgvector', schemaIssues: [MISSING_COLUMN] },
         },
       ]);
     });

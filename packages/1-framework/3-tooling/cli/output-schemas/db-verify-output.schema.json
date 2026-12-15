@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db verify --json",
+  "type": "object",
+  "properties": {
+    "contract": {
+      "type": "object",
+      "properties": {
+        "storageHash": {
+          "type": "string"
+        },
+        "profileHash": {
+          "type": "string"
+        }
+      },
+      "required": ["storageHash"]
+    },
+    "mode": {
+      "enum": ["full", "schema-only", "signature-only"]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "const": "match",
+          "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
+        },
+        {
+          "const": "schema-drift",
+          "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
+        },
+        {
+          "const": "signature-mismatch",
+          "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
+        }
+      ],
+      "description": "What the check found. `signature-mismatch`: the database's contract signature does not match the contract, or is missing; `schema-drift`: the live schema does not satisfy the contract"
+    },
+    "schemaVerification": {
+      "enum": ["performed", "skipped"]
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": ["familyId", "id"]
+    },
+    "codecCoverageSkipped": {
+      "type": "boolean"
+    },
+    "missingCodecs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "signature": {
+      "type": "object",
+      "description": "The database's contract signature; absent under --schema-only and when it has none",
+      "properties": {
+        "profileHash": {
+          "type": "string"
+        },
+        "storageHash": {
+          "type": "string"
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Present when the signature names another target"
+        }
+      }
+    },
+    "spaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "actual": {
+                  "type": "object",
+                  "description": "The node the database has, in the database family's own shape"
+                },
+                "dependsOn": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "expected": {
+                  "type": "object",
+                  "description": "The node the contract expects, in the database family's own shape"
+                },
+                "explanation": {
+                  "type": "object",
+                  "properties": {
+                    "cause": {
+                      "type": "string",
+                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, database-capabilities-not-provided"
+                    },
+                    "notProvided": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["cause"]
+                }
+              },
+              "required": ["path"]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "actual": {
+                  "type": "object",
+                  "description": "The node the database has, in the database family's own shape"
+                },
+                "dependsOn": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "expected": {
+                  "type": "object",
+                  "description": "The node the contract expects, in the database family's own shape"
+                },
+                "explanation": {
+                  "type": "object",
+                  "properties": {
+                    "cause": {
+                      "type": "string",
+                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, database-capabilities-not-provided"
+                    },
+                    "notProvided": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["cause"]
+                }
+              },
+              "required": ["path"]
+            }
+          }
+        },
+        "required": ["issues", "spaceId", "warnings"]
+      }
+    },
+    "strict": {
+      "type": "boolean",
+      "description": "Present when the schema was checked"
+    },
+    "unclaimed": {
+      "type": "array",
+      "description": "Live elements no contract space declares; present when the schema was checked",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": ["contract", "mode", "outcome", "schemaVerification", "target"]
+}

@@ -1,5 +1,6 @@
 import type { Type } from 'arktype';
 import { dbInitOutput, dbMigrateOutput, dbUpdateOutput } from './db';
+import { dbSchemaOutput, dbSignOutput, dbVerifyOutput } from './db-check';
 import {
   migrationCheckOutput,
   migrationGraphOutput,
@@ -14,7 +15,10 @@ import { migrationRefListOutput } from './ref';
 export const ormOutputTypes: Readonly<Record<string, Type>> = {
   'db init': dbInitOutput,
   'db migrate': dbMigrateOutput,
+  'db schema': dbSchemaOutput,
+  'db sign': dbSignOutput,
   'db update': dbUpdateOutput,
+  'db verify': dbVerifyOutput,
   'migration check': migrationCheckOutput,
   'migration graph': migrationGraphOutput,
   'migration list': migrationListOutput,

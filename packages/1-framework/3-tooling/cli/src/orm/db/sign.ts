@@ -51,6 +51,8 @@ import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
+import { type DbSignOutput, schemaIssueOf } from '../output/db-check';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
@@ -323,9 +325,9 @@ function signatureConflictDiagnostic(
     ],
     meta: {
       reason: changedBack ? 'signatureChanged' : 'storageHash',
-      space: outcome.space,
-      expectedStorageHash: expected?.storageHash ?? null,
-      foundStorageHash: found?.storageHash ?? null,
+      spaceId: outcome.space,
+      ...ifDefined('expectedStorageHash', expected?.storageHash),
+      ...ifDefined('foundStorageHash', found?.storageHash),
       destinationStorageHash: outcome.contract.storageHash,
     },
   };
@@ -361,7 +363,7 @@ function missingInvariantsDiagnostic(
             },
           ]
         : [],
-    meta: { space: outcome.space, missingInvariants: outcome.missingInvariants },
+    meta: { spaceId: outcome.space, missingInvariants: outcome.missingInvariants },
   };
 }
 
@@ -375,8 +377,39 @@ function advancedRefSpans(
   return [{ text: subject }, ...hashSpans(advanced.hash, advanced.previousHash)];
 }
 
+/** One space's outcome as the result reports it; a space that failed verification carries its schema issues. */
+function signedSpaceOf(outcome: KnownDbSignSpaceOutcome): DbSignOutput['spaces'][number] {
+  const schema =
+    outcome.status === 'failed' || outcome.status === 'missing-invariants'
+      ? outcome.schema
+      : undefined;
+  return {
+    spaceId: outcome.space,
+    outcome: outcome.status,
+    contract: {
+      storageHash: outcome.contract.storageHash,
+      ...ifDefined('profileHash', outcome.contract.profileHash),
+    },
+    ...ifDefined(
+      'previous',
+      outcome.status === 'updated'
+        ? {
+            storageHash: outcome.previous.storageHash,
+            ...ifDefined('profileHash', outcome.previous.profileHash),
+          }
+        : undefined,
+    ),
+    ...ifDefined(
+      'missingInvariants',
+      outcome.status === 'missing-invariants' ? [...outcome.missingInvariants] : undefined,
+    ),
+    ...ifDefined('issues', schema?.schema.issues.map(schemaIssueOf)),
+  };
+}
+
 function signPresentations(inputs: {
   readonly document: DbSignDocument;
+  readonly output: DbSignOutput;
   readonly advanced:
     | readonly (AdvancedRef & { readonly previousHash: string | undefined })[]
     | null;
@@ -406,7 +439,7 @@ function signPresentations(inputs: {
             text: advancedRefSpans(advanced),
           }))),
     ],
-    json: () => document,
+    json: () => inputs.output,
   };
 }
 
@@ -549,6 +582,7 @@ export function createDbSignCommand(
         'db sign --db $DATABASE_URL --no-advance-ref',
       ],
     },
+    outputSchema: outputSchemaSpecifier('db sign'),
     args: {
       positionals: {
         contract: positional.optionalString({
@@ -831,15 +865,20 @@ export function createDbSignCommand(
           spaces,
           advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
         };
+        const output: DbSignOutput = {
+          spaces: spaces.map(signedSpaceOf),
+          advancedRefs: advanced.map(({ space, name, hash }) => ({ spaceId: space, name, hash })),
+        };
         return ok(
           ctx.present(
             {
-              data: document,
+              data: output,
               exitCode: unsigned.length === 0 ? 0 : FINDINGS_EXIT_CODE,
               ...(diagnostics.length === 0 ? {} : { diagnostics }),
             },
             signPresentations({
               document,
+              output,
               advanced: advancement === null ? null : advanced,
               header,
             }),
