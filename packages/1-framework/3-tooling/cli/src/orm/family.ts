@@ -164,7 +164,7 @@ const redirects: readonly RedirectSpec[] = [
   v7Command('migrate reset', {
     replacement: '{bin} db update',
     reason:
-      'Prisma 8 has no reset: `db update` moves the database to the contract without a reset and asks before losing data, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`.',
+      'Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`.',
     whileMigrationsStayOnPrisma7: true,
     help: 'db update',
   }),

@@ -520,7 +520,7 @@ The SQL family provides this via `@internal/family-sql/control`. The `verify()` 
 
 Inspect the live database schema and display it as a human-readable tree or machine-consumable JSON. This command is read-only and never writes files.
 
-On Postgres it leaves out `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
+On PostgreSQL, SQLite, MySQL and MariaDB it leaves out `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
 
 **Command:**
 ```bash
