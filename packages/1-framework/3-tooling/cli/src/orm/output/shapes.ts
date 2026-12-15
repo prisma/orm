@@ -1,0 +1,105 @@
+import {
+  ACCESS_WIDENING_LEVELS,
+  CHANGE_STRATEGIES,
+  DATA_LOSS_LEVELS,
+  type DeclaredDatabasePolicies,
+} from '@internal/framework-components/control';
+import type { NamedRef } from '@internal/migration-tools/refs';
+import { ifDefined } from '@internal/utils/defined';
+import { type } from 'arktype';
+
+/**
+ * A set a later 8.x release may add to: a string, its known values in the schema's description, so a reader
+ * expects values it does not know.
+ */
+export function openSet(known: readonly string[]) {
+  return type('string').describe(
+    `An open set: a later release may add values. Known values: ${known.join(', ')}`,
+  );
+}
+
+/** The database target: its family and its own id. */
+export const targetOutput = type({ familyId: 'string', id: 'string' });
+export type TargetOutput = typeof targetOutput.infer;
+
+export function targetOf(source: {
+  readonly familyId: string;
+  readonly targetId: string;
+}): TargetOutput {
+  return { familyId: source.familyId, id: source.targetId };
+}
+
+/** What a ref declares: an undeclared setting is left out. */
+export const declaredPoliciesOutput = type({
+  'change?': openSet(CHANGE_STRATEGIES).array(),
+  'dataProtection?': {
+    'dataLoss?': openSet(DATA_LOSS_LEVELS),
+    'accessWidening?': openSet(ACCESS_WIDENING_LEVELS),
+  },
+});
+export type DeclaredPoliciesOutput = typeof declaredPoliciesOutput.infer;
+
+export function declaredPoliciesOf(policies: DeclaredDatabasePolicies): DeclaredPoliciesOutput {
+  return {
+    ...ifDefined('change', policies.change === undefined ? undefined : [...policies.change]),
+    ...ifDefined(
+      'dataProtection',
+      policies.dataProtection === undefined
+        ? undefined
+        : {
+            ...ifDefined('dataLoss', policies.dataProtection.dataLoss),
+            ...ifDefined('accessWidening', policies.dataProtection.accessWidening),
+          },
+    ),
+  };
+}
+
+/** A ref: its name, the storage hash of its contract, the invariants it requires and what it declares. */
+export const refOutput = type({
+  name: 'string',
+  hash: 'string',
+  invariants: 'string[]',
+  'policies?': declaredPoliciesOutput,
+});
+export type RefOutput = typeof refOutput.infer;
+
+export function refOf(ref: NamedRef): RefOutput {
+  return {
+    name: ref.name,
+    hash: ref.hash,
+    invariants: [...ref.invariants],
+    ...ifDefined(
+      'policies',
+      ref.policies === undefined ? undefined : declaredPoliciesOf(ref.policies),
+    ),
+  };
+}
+
+/** A ref named by a command that reports nothing else about it. */
+export const refNameOutput = type({ name: 'string' });
+
+/**
+ * A migration, by the names `migration.json` gives it. `from` is left out for a baseline, which starts from no
+ * contract.
+ */
+export const migrationOutput = type({
+  dirName: 'string',
+  migrationHash: 'string',
+  'from?': 'string',
+  to: 'string',
+});
+export type MigrationOutput = typeof migrationOutput.infer;
+
+export function migrationEndsOf(migration: {
+  readonly dirName: string;
+  readonly migrationHash: string;
+  readonly from: string | null;
+  readonly to: string;
+}): MigrationOutput {
+  return {
+    dirName: migration.dirName,
+    migrationHash: migration.migrationHash,
+    ...ifDefined('from', migration.from ?? undefined),
+    to: migration.to,
+  };
+}

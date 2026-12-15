@@ -52,7 +52,7 @@ export function defineOrmCommand<
     readonly statements?: Readonly<Record<string, StatementSpec>>;
     readonly handler: Handler<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages>;
   } & SpawnDeclarations &
-    Pick<OutputDeclarations, 'printsDocument'>,
+    Pick<OutputDeclarations, 'printsDocument' | 'outputSchema'>,
 ): CommandDefinition<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages> {
   return defineCommand<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages>({
     ...def,

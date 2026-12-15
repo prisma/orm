@@ -78,7 +78,8 @@
     "./migration-tools/refs": "./dist/migration-tools__refs.mjs",
     "./migration-tools/spaces": "./dist/migration-tools__spaces.mjs",
     "./vite-plugin-contract-emit": "./dist/vite-plugin-contract-emit.mjs",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./cli/migration-ref-list-output.schema.json": "./dist/cli/migration-ref-list-output.schema.json"
   },
   "imports": {
     "#cli-telemetry-sender": "./dist/cli-telemetry__sender.mjs"
