@@ -42,7 +42,7 @@ The `contract` section is missing (or incomplete) in `prisma.config.ts` when a c
 
 ### CONFIG.DB_CONNECTION_REQUIRED
 
-A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no usable database connection: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. `migration log`, `migration status` and `db migrate --show` also raise it when a connection is set but the config has no `driver`. The fix text names the exact retry command when known. Payload: `missingFlags` (optional; empty when only the driver is missing).
+A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no usable database connection: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. `migration log`, `migration status` and `db migrate --dry-run` also raise it when a connection is set but the config has no `driver`. The fix text names the exact retry command when known. Payload: `missingFlags` (optional; empty when only the driver is missing).
 
 This error does not mean there is no database. Find out what is missing first:
 
@@ -1915,11 +1915,11 @@ Restore the snapshot from version control. For a migration of an extension whose
 
 ### MIGRATION.CONTRACT_STORE_UNSUPPORTED
 
-The project asks for each migration's contract to be stored in the database (`db.ledgerContracts: true` in `prisma.config.ts`), and the target cannot store contracts: it has no contract store. Of Prisma's targets, only PostgreSQL has one. `db init`, `db update` and `db migrate` refuse with this code at their start, before they read or change the database, including the Prisma contract space. So do the dry runs of `db init` and `db update`, `db migrate --show`, and runs with nothing to apply. `db sign` stores no contract and does not refuse.
+The project asks for each migration's contract to be stored in the database (`db.ledgerContracts: true` in `prisma.config.ts`), and the target cannot store contracts: it has no contract store. Of Prisma's targets, only PostgreSQL has one. `db init`, `db update` and `db migrate` refuse with this code at their start, before they read or change the database, including the Prisma contract space. So do the dry runs of `db init` and `db update`, `db migrate --dry-run`, and runs with nothing to apply. `db sign` stores no contract and does not refuse.
 
 Remove `db.ledgerContracts` from `prisma.config.ts`, so contracts are stored only where the target can store them, or set it to `false`.
 
-A program refuses the same way: the control client's `dbInit`, `dbUpdate` and `migrate` return this failure, and `bringPrismaContractSpaceUpToDate` throws it, when given `ledgerContracts: true`; `db migrate --show` refuses the same way. Payload: `targetId`.
+A program refuses the same way: the control client's `dbInit`, `dbUpdate` and `migrate` return this failure, and `bringPrismaContractSpaceUpToDate` throws it, when given `ledgerContracts: true`; `db migrate --dry-run` refuses the same way. Payload: `targetId`.
 
 ### MIGRATION.CONTRACT_VIEW_MISSING
 
