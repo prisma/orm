@@ -5172,6 +5172,7 @@
 ./schema-ir/types: interface PrimaryKeyInput, readonly optional property name?: string
 ./schema-ir/types: interface PrimaryKeyInput, readonly required property columns: readonly string[]
 ./schema-ir/types: interface ReportedSqlType
+./schema-ir/types: interface ReportedSqlType, readonly optional property qualifiedText?: string
 ./schema-ir/types: interface ReportedSqlType, readonly required property kind: string | undefined
 ./schema-ir/types: interface ReportedSqlType, readonly required property name: string | undefined
 ./schema-ir/types: interface ReportedSqlType, readonly required property schema: string | undefined
