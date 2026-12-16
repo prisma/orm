@@ -132,3 +132,7 @@ The parser accepts a top-level block with no name, such as `enum {}`, and the sy
 ## `contract infer` does not write a `capabilities` block
 
 `contract infer` reads the database's schema, which carries no database version, so it cannot choose `+postgresNN`. Done when infer carries the version it reads and writes `capabilities { +<version> +<driver> }`.
+
+## The `capabilities` block writes only `prefix.name` keys
+
+ADR 335 says any string is a capability key, and a list in TypeScript or in the config may hold one with no dot or two dots. The schema's `capabilities` block can write only `prefix.name`. That gap matters only once the config option is removed at Prisma 9.0: that removal must decide whether such keys stay writable, and how.
