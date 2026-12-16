@@ -11,6 +11,7 @@
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
 ./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
+./config: const capabilityMixins: readonly CapabilityMixin[]
 ./config: const defineConfig: MysqlDefineConfig<'mariadb'>
 ./config: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg"]
 ./config: const mariadbDriver: readonly ["conn.interactiveTransactions"]

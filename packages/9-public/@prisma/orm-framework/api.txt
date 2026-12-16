@@ -101,6 +101,7 @@
 (not exported) interface PrintPslOptions
 (not exported) interface PrintPslOptions, readonly optional property description?: string
 (not exported) interface PrintPslOptions, readonly optional property pslBlockDescriptors?: PslBlockDescriptorsNamespace
+(not exported) interface PrintPslOptions, readonly optional property requiredCapabilities?: readonly string[]
 (not exported) interface ReadPslHelperArgsInput
 (not exported) interface ReadPslHelperArgsInput, readonly required property args: readonly ResolvedAttributeArg[]
 (not exported) interface ReadPslHelperArgsInput, readonly required property dataTypes: DataTypeSupport
@@ -1635,7 +1636,7 @@
 ./components/psl-ast: type ContributedPslDiagnosticCode = `PSL_${string}`
 ./components/psl-ast: type PslAttributeArgument = NonExhaustive<PslAttributeNamedArgument | PslAttributePositionalArgument, 'kind'>
 ./components/psl-ast: type PslAttributeTarget = NonExhaustive<'enum' | 'field' | 'model' | 'namedType'>
-./components/psl-ast: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
+./components/psl-ast: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_CAPABILITIES_MEMBER' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components/psl-ast: type PslFieldAttribute = PslAttribute
 ./components/psl-ast: type PslModelAttribute = PslAttribute
 ./components/psl-ast: type PslNamespaceEntry = PslCompositeType | PslExtensionBlock | PslModel
@@ -3459,7 +3460,7 @@
 ./components: type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never; }
 ./components: type PslAttributeArgument = NonExhaustive<PslAttributeNamedArgument | PslAttributePositionalArgument, 'kind'>
 ./components: type PslAttributeTarget = NonExhaustive<'enum' | 'field' | 'model' | 'namedType'>
-./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
+./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_CAPABILITIES_MEMBER' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components: type PslFieldAttribute = PslAttribute
 ./components: type PslModelAttribute = PslAttribute
 ./components: type PslNamespaceEntry = PslCompositeType | PslExtensionBlock | PslModel
@@ -3497,6 +3498,10 @@
 ./config/config-types: const DEFAULT_CONTRACT_SOURCE_DIR = "src/prisma"
 ./config/config-types: function defaultContractOutputPath(contractPath: string): string
 ./config/config-types: function defineConfig<TFamilyId extends string = string, TTargetId extends string = string>(config: PrismaConfig<TFamilyId, TTargetId>): PrismaConfig<TFamilyId, TTargetId>
+./config/config-types: interface CapabilityMixin
+./config/config-types: interface CapabilityMixin, readonly required property description: string
+./config/config-types: interface CapabilityMixin, readonly required property keys: readonly string[]
+./config/config-types: interface CapabilityMixin, readonly required property name: string
 ./config/config-types: interface ContractConfig
 ./config/config-types: interface ContractConfig, readonly optional property output?: string
 ./config/config-types: interface ContractConfig, readonly optional property typesModule?: string
@@ -3549,6 +3554,7 @@
 ./config/config-types: interface PrismaConfig, readonly required property target: ControlTargetDescriptor<TFamilyId, TTargetId>
 ./config/config-types: interface PrismaConfig<TFamilyId extends string = string, TTargetId extends string = string, TConnection = unknown>
 ./config/config-types: interface PslContractSourceProvider extends ContractSourceProviderBase
+./config/config-types: interface PslContractSourceProvider, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./config/config-types: interface PslContractSourceProvider, readonly optional property parserOptions?: PslParserOptions
 ./config/config-types: interface PslContractSourceProvider, readonly required property format: 'psl'
 ./config/config-types: interface PslParserOptions
@@ -3561,6 +3567,10 @@
 ./config: const DEFAULT_CONTRACT_SOURCE_DIR = "src/prisma"
 ./config: function defaultContractOutputPath(contractPath: string): string
 ./config: function defineConfig<TFamilyId extends string = string, TTargetId extends string = string>(config: PrismaConfig<TFamilyId, TTargetId>): PrismaConfig<TFamilyId, TTargetId>
+./config: interface CapabilityMixin
+./config: interface CapabilityMixin, readonly required property description: string
+./config: interface CapabilityMixin, readonly required property keys: readonly string[]
+./config: interface CapabilityMixin, readonly required property name: string
 ./config: interface ContractConfig
 ./config: interface ContractConfig, readonly optional property output?: string
 ./config: interface ContractConfig, readonly optional property typesModule?: string
@@ -3613,6 +3623,7 @@
 ./config: interface PrismaConfig, readonly required property target: ControlTargetDescriptor<TFamilyId, TTargetId>
 ./config: interface PrismaConfig<TFamilyId extends string = string, TTargetId extends string = string, TConnection = unknown>
 ./config: interface PslContractSourceProvider extends ContractSourceProviderBase
+./config: interface PslContractSourceProvider, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./config: interface PslContractSourceProvider, readonly optional property parserOptions?: PslParserOptions
 ./config: interface PslContractSourceProvider, readonly required property format: 'psl'
 ./config: interface PslParserOptions
@@ -4415,6 +4426,24 @@
 ./psl-parser/syntax: class BooleanLiteralExprAst, required method token(): SyntaxToken | undefined
 ./psl-parser/syntax: class BooleanLiteralExprAst, required method value(): boolean | undefined
 ./psl-parser/syntax: class BooleanLiteralExprAst, static required method cast(node: SyntaxNode): BooleanLiteralExprAst | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst implements BracedBlock
+./psl-parser/syntax: class CapabilitiesBlockAst, constructor(syntax: SyntaxNode)
+./psl-parser/syntax: class CapabilitiesBlockAst, readonly required property syntax: SyntaxNode
+./psl-parser/syntax: class CapabilitiesBlockAst, required method inclusions(): Iterable<MixinInclusionAst>
+./psl-parser/syntax: class CapabilitiesBlockAst, required method keys(): Iterable<CapabilityKeyAst>
+./psl-parser/syntax: class CapabilitiesBlockAst, required method keyword(): SyntaxToken | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, required method lbrace(): SyntaxToken | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, required method members(): Iterable<CapabilitiesMemberAst>
+./psl-parser/syntax: class CapabilitiesBlockAst, required method name(): IdentifierAst | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, required method rbrace(): SyntaxToken | undefined
+./psl-parser/syntax: class CapabilitiesBlockAst, static required method cast(node: SyntaxNode): CapabilitiesBlockAst | undefined
+./psl-parser/syntax: class CapabilityKeyAst implements AstNode
+./psl-parser/syntax: class CapabilityKeyAst, constructor(syntax: SyntaxNode)
+./psl-parser/syntax: class CapabilityKeyAst, readonly required property syntax: SyntaxNode
+./psl-parser/syntax: class CapabilityKeyAst, required method key(): string | undefined
+./psl-parser/syntax: class CapabilityKeyAst, required method name(): IdentifierAst | undefined
+./psl-parser/syntax: class CapabilityKeyAst, required method prefix(): IdentifierAst | undefined
+./psl-parser/syntax: class CapabilityKeyAst, static required method cast(node: SyntaxNode): CapabilityKeyAst | undefined
 ./psl-parser/syntax: class CompositeTypeDeclarationAst implements BracedBlock, HasDocComment
 ./psl-parser/syntax: class CompositeTypeDeclarationAst, constructor(syntax: SyntaxNode)
 ./psl-parser/syntax: class CompositeTypeDeclarationAst, readonly required property syntax: SyntaxNode
@@ -4494,9 +4523,10 @@
 ./psl-parser/syntax: class MixinDeclarationAst, required method entries(): Iterable<KeyValuePairAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method fields(): Iterable<FieldDeclarationAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method inclusions(): Iterable<MixinInclusionAst>
+./psl-parser/syntax: class MixinDeclarationAst, required method keys(): Iterable<CapabilityKeyAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method keyword(): SyntaxToken | undefined
 ./psl-parser/syntax: class MixinDeclarationAst, required method lbrace(): SyntaxToken | undefined
-./psl-parser/syntax: class MixinDeclarationAst, required method members(): Iterable<BlockMemberAst | GenericBlockMemberAst>
+./psl-parser/syntax: class MixinDeclarationAst, required method members(): Iterable<BlockMemberAst | CapabilitiesMemberAst | GenericBlockMemberAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method mixinKeyword(): SyntaxToken | undefined
 ./psl-parser/syntax: class MixinDeclarationAst, required method name(): IdentifierAst | undefined
 ./psl-parser/syntax: class MixinDeclarationAst, required method rbrace(): SyntaxToken | undefined
@@ -4730,7 +4760,8 @@
 ./psl-parser/syntax: interface Range, readonly required property start: Position
 ./psl-parser/syntax: type AttributeAst = FieldAttributeAst | ModelAttributeAst
 ./psl-parser/syntax: type BlockMemberAst = FieldDeclarationAst | MixinInclusionAst | ModelAttributeAst
-./psl-parser/syntax: type DeclarationAst = NamespaceDeclarationAst | NamespaceMemberAst | TypesBlockAst
+./psl-parser/syntax: type CapabilitiesMemberAst = CapabilityKeyAst | MixinInclusionAst
+./psl-parser/syntax: type DeclarationAst = CapabilitiesBlockAst | NamespaceDeclarationAst | NamespaceMemberAst | TypesBlockAst
 ./psl-parser/syntax: type Direction = 'next' | 'prev'
 ./psl-parser/syntax: type ExpressionAst = ArrayLiteralAst | BooleanLiteralExprAst | FunctionCallAst | IdentifierAst | NumberLiteralExprAst | ObjectLiteralExprAst | PathExprAst | StringLiteralExprAst | TaggedLiteralExprAst
 ./psl-parser/syntax: type GenericBlockMemberAst = KeyValuePairAst | MixinInclusionAst | ModelAttributeAst
@@ -4739,9 +4770,9 @@
 ./psl-parser/syntax: type ParseDiagnostic = PslDiagnostic
 ./psl-parser/syntax: type StringLiteralQuote = NonExhaustive<"'" | '"' | '`'>
 ./psl-parser/syntax: type SyntaxElement = SyntaxNode | SyntaxToken
-./psl-parser/syntax: type SyntaxKind = NonExhaustive<'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock'>
+./psl-parser/syntax: type SyntaxKind = NonExhaustive<'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CapabilitiesBlock' | 'CapabilityKey' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock'>
 ./psl-parser: class Scope, abstract protected required method ownNames(): Iterable<string>
-./psl-parser: class Scope, abstract required method lookup(name: string): ScopeResolution | undefined
+./psl-parser: class Scope, abstract required method lookup(name: string, place?: LookupPlace): ScopeResolution | undefined
 ./psl-parser: class Scope, constructor(parent: Scope | undefined)
 ./psl-parser: class Scope, protected readonly required property parent: Scope | undefined
 ./psl-parser: class Scope, required method entries(): Iterable<readonly [string, ScopeResolution]>
@@ -4749,6 +4780,7 @@
 ./psl-parser: const NAME_THE_PSL_SOURCE_LOSES = "__proto__"
 ./psl-parser: export type abstract class Scope
 ./psl-parser: function assembleAttributeSpecs(contributions: AssembledAuthoringContributions): AssembledAttributeSpecs
+./psl-parser: function assertBinderSuppliesCapabilityMixins(binder: Binder, capabilityMixins: readonly CapabilityMixin[] | undefined): void
 ./psl-parser: function blockAttribute<const Pos extends readonly PositionalParam<unknown, BlockAttributeCtx>[] = readonly [], const Named extends Record<string, Param<unknown, BlockAttributeCtx>> = Record<never, never>>(name: string, config: BlockAttributeConfig<Pos, Named>): AttributeSpec<AttributeOut<Pos, Named>, BlockAttributeCtx>
 ./psl-parser: function blockSpecContext(input: { readonly symbols: SymbolTable; readonly dataTypes: DataTypeSupport; }): BlockSpecContext
 ./psl-parser: function blockSpecFactoryOf(descriptor: AuthoringPslBlockDescriptor): BlockSpecFactory
@@ -4850,6 +4882,7 @@
 ./psl-parser: interface AttributeSymbol, readonly required property name: string
 ./psl-parser: interface AttributeSymbol, readonly required property spec: BoundSpec
 ./psl-parser: interface Binder
+./psl-parser: interface Binder, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./psl-parser: interface Binder, required method declaredSymbol(node: SyntaxNode): PslSymbol | undefined
 ./psl-parser: interface Binder, required method scopeAt(node: SyntaxNode): Scope
 ./psl-parser: interface Binder, required method symbolForNode(node: SyntaxNode): Resolution | undefined
@@ -4878,6 +4911,16 @@
 ./psl-parser: interface BuildSymbolTableOptions, readonly required property defaultNamespaceId: string
 ./psl-parser: interface BuildSymbolTableOptions, readonly required property documents: readonly DocumentAst[]
 ./psl-parser: interface BuildSymbolTableOptions, readonly required property sources: PslSources
+./psl-parser: interface CapabilitiesSymbol
+./psl-parser: interface CapabilitiesSymbol, readonly required property kind: 'capabilities'
+./psl-parser: interface CapabilitiesSymbol, readonly required property node: CapabilitiesBlockAst
+./psl-parser: interface CapabilitiesSymbol, readonly required property span: PslSpan
+./psl-parser: interface CapabilitiesSymbol, required property keys: readonly CapabilityKeySymbol[]
+./psl-parser: interface CapabilityKeySymbol
+./psl-parser: interface CapabilityKeySymbol, readonly required property key: string
+./psl-parser: interface CapabilityKeySymbol, readonly required property kind: 'capabilityKey'
+./psl-parser: interface CapabilityKeySymbol, readonly required property node: CapabilityKeyAst | MixinInclusionAst
+./psl-parser: interface CapabilityKeySymbol, readonly required property span: PslSpan
 ./psl-parser: interface CompositeTypeSymbol
 ./psl-parser: interface CompositeTypeSymbol, readonly required property kind: 'compositeType'
 ./psl-parser: interface CompositeTypeSymbol, readonly required property name: string
@@ -4904,6 +4947,7 @@
 ./psl-parser: interface ContributedTypeUse, readonly required property call: ResolvedTypeConstructorCall | undefined
 ./psl-parser: interface ContributedTypeUse, readonly required property symbol: ContributedTypeSymbol
 ./psl-parser: interface CreateBinderInput
+./psl-parser: interface CreateBinderInput, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./psl-parser: interface CreateBinderInput, readonly required property context: BinderContext
 ./psl-parser: interface CreateBinderInput, readonly required property sources: PslSources
 ./psl-parser: interface CreateBinderInput, readonly required property symbolTable: SymbolTable
@@ -4976,6 +5020,7 @@
 ./psl-parser: interface MixinSymbol, readonly required property attributes: readonly ResolvedAttribute<ModelAttributeAst>[]
 ./psl-parser: interface MixinSymbol, readonly required property entries: readonly KeyValuePairAst[]
 ./psl-parser: interface MixinSymbol, readonly required property fields: Record<string, FieldSymbol>
+./psl-parser: interface MixinSymbol, readonly required property keys: readonly CapabilityKeySymbol[]
 ./psl-parser: interface MixinSymbol, readonly required property keyword: string
 ./psl-parser: interface MixinSymbol, readonly required property kind: 'mixin'
 ./psl-parser: interface MixinSymbol, readonly required property name: string
@@ -5097,6 +5142,7 @@
 ./psl-parser: interface StructBlockSpec, readonly required property parameters: Readonly<Record<string, Param<unknown, BlockAttributeCtx>>>
 ./psl-parser: interface StructBlockSpec<Out = unknown>
 ./psl-parser: interface SymbolTable
+./psl-parser: interface SymbolTable, readonly optional property capabilities?: CapabilitiesSymbol
 ./psl-parser: interface SymbolTable, readonly required property defaultNamespace: NamespaceSymbol
 ./psl-parser: interface SymbolTable, readonly required property namedTypes: Record<string, NamedTypeSymbol>
 ./psl-parser: interface SymbolTable, readonly required property namespaces: Record<string, NamespaceSymbol>
@@ -5161,8 +5207,10 @@
 ./psl-parser: type EntitySelector = { readonly kind: 'block'; readonly keyword: string; } | { readonly kind: 'compositeType'; } | { readonly kind: 'model'; } | { readonly kind: 'namedType'; }
 ./psl-parser: type FieldAttributeSpecFactory = (ctx: FieldAttributeSpecContext) => AttributeSpec<never, FieldAttributeCtx>
 ./psl-parser: type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
+./psl-parser: type IncludedMixin = { readonly kind: 'mixin'; readonly symbol: MixinSymbol; } | { readonly kind: 'suppliedMixin'; readonly symbol: CapabilityMixin; }
 ./psl-parser: type InferAttr<S> = S extends AttributeSpec<infer Out, never> ? Out : never
 ./psl-parser: type InferBlock<S> = S extends BlockSpec<infer Out> ? Out : never
+./psl-parser: type LookupPlace = 'inclusion' | 'type'
 ./psl-parser: type ModelAttributeSpecFactory = (ctx: AttributeSpecContext) => AttributeSpec<never, ModelAttributeCtx>
 ./psl-parser: type NamedOut<N extends Record<string, Param<unknown, never>>> = Simplify<{ [K in keyof N as N[K]['type'] extends OptionalMarker ? never : K]: OutOf<N[K]['type']>; } & { [K in keyof N as N[K]['type'] extends OptionalMarker ? K : never]?: OutOf<N[K]['type']>; }>
 ./psl-parser: type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>
@@ -5171,7 +5219,7 @@
 ./psl-parser: type PosOut<Pos extends readonly PositionalParam<unknown, never>[]> = Simplify<UnionToIntersection<{ [I in keyof Pos]: PosEntryObject<Pos[I]>; }[number]>>
 ./psl-parser: type PslSymbol = NonExhaustive<BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol, 'kind'>
 ./psl-parser: type Resolution = ScopeResolution | { readonly kind: 'attribute'; readonly symbol: AttributeSymbol; } | { readonly kind: 'constant'; readonly symbol: ConstantSymbol; } | { readonly kind: 'crossSpace'; } | { readonly kind: 'field'; readonly symbol: FieldSymbol; } | { readonly kind: 'function'; readonly symbol: FunctionSymbol; } | { readonly kind: 'parameter'; readonly symbol: ParameterSymbol; } | { readonly kind: 'unresolved'; readonly name: string; }
-./psl-parser: type ScopeResolution = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; }, 'kind', never>
+./psl-parser: type ScopeResolution = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; } | { readonly kind: 'suppliedMixin'; readonly symbol: CapabilityMixin; }, 'kind', never>
 ./psl-parser: type TypeAliasBase = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; } | { readonly kind: 'typeChoice'; readonly symbol: ContributedTypeChoiceSymbol; readonly call: ResolvedTypeConstructorCall | undefined; } | { readonly kind: 'typeConstructor'; readonly descriptor: AuthoringTypeConstructorDescriptor; readonly call: ResolvedTypeConstructorCall | undefined; }, 'kind'>
 ./psl-printer: function printPsl(ast: PslDocumentAst, options?: PrintPslOptions): string
 ./target-package-config/type-declarations: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor
