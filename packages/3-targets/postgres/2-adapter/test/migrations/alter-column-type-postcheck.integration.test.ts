@@ -22,6 +22,7 @@ import {
   resetDatabase,
   testTimeout,
 } from './fixtures/runner-fixtures';
+import { createVectorTypeInPdb } from './fixtures/vector-type-in-pdb';
 
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 
@@ -66,6 +67,7 @@ describe('the ALTER COLUMN TYPE postcheck', { concurrent: false }, () => {
 
   beforeEach(async () => {
     driver = await createDriver(database.connectionString);
+    await driver.query('RESET search_path');
     await resetDatabase(driver);
     await driver.query('DROP SCHEMA IF EXISTS app CASCADE');
     await driver.query('CREATE SCHEMA app');
@@ -170,6 +172,33 @@ describe('the ALTER COLUMN TYPE postcheck', { concurrent: false }, () => {
   }, async () => {
     await driver!.query('SET search_path TO public, app');
     expect(await changeColumn('text', '"app"."status"')).toEqual({ before: false, after: true });
+  });
+
+  it('recognises an extension type whose texts name its schema, whether or not that schema is on the search path', {
+    timeout: testTimeout,
+  }, async () => {
+    await createVectorTypeInPdb(driver!);
+    await driver!.query('CREATE EXTENSION vector');
+    const pdbVector = sqlDataType('pdb/vector', {
+      read: (json) => json,
+      params: arktype({ length: 'number.integer > 0' }),
+      paramKeys: { length: 'required' },
+      texts: [{ text: 'pdb.vector({length})', written: true, catalog: true }],
+    });
+    const dataTypes = [...postgresDataTypes, pdbVector];
+    const results: Record<string, unknown> = {};
+    for (const searchPath of ['public', 'public, pdb', 'pdb, public']) {
+      await driver!.query(`SET search_path TO ${searchPath}`);
+      results[searchPath] = {
+        fromInt: await changeColumn('int4', 'pdb.vector(3)', dataTypes),
+        length: await changeColumn('pdb.vector(2)', 'pdb.vector(3)', dataTypes),
+        list: await changeColumn('int4[]', 'pdb.vector(3)[]', dataTypes),
+        sameNameInPublic: await changeColumn('public.vector(3)', 'pdb.vector(3)', dataTypes),
+      };
+    }
+    const changed = { before: false, after: true };
+    const all = { fromInt: changed, length: changed, list: changed, sameNameInPublic: changed };
+    expect(results).toEqual({ public: all, 'public, pdb': all, 'pdb, public': all });
   });
 
   it('fails for an enum column whose type is another enum of the same name in another schema', {

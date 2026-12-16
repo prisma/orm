@@ -648,7 +648,8 @@ export function findSqlDataTypeCollision(
 
 /**
  * The data type that claims a reported type, with its parameters in normal form, or undefined when
- * no type in `dataTypes` claims it or its parameters fail the type's schema.
+ * no type in `dataTypes` claims it or its parameters fail the type's schema. A text that names the
+ * type's schema claims it before one that does not, whether or not the database printed the schema.
  */
 export function resolveReportedSqlType(
   reported: ReportedSqlType,
@@ -661,9 +662,25 @@ export function resolveReportedSqlType(
     return resolvedWith(claimant, claimant.sql.fromReported?.(reported) ?? {});
   }
   const text = prepareReportedText(reported.text);
+  const named = namesPlainSchema(reported.schema)
+    ? claimantOf(`${reported.schema}.${text}`, sqlTypes, (candidate) => candidate.includes('.'))
+    : undefined;
+  return named ?? claimantOf(text, sqlTypes);
+}
+
+/** Whether a data type's text can name `schema`: texts are lower case and hold no quotes. */
+function namesPlainSchema(schema: string | undefined): schema is string {
+  return schema !== undefined && /^[a-z0-9_]+$/.test(schema);
+}
+
+function claimantOf(
+  text: string,
+  sqlTypes: readonly SqlDataType[],
+  considers: (candidate: string) => boolean = () => true,
+): ResolvedSqlType | undefined {
   for (const type of sqlTypes) {
     for (const candidate of type.sql.texts) {
-      if (!claims(candidate)) continue;
+      if (!claims(candidate) || !considers(candidate.text)) continue;
       const params = paramsMatching(candidate, text);
       if (params === undefined) continue;
       const resolved = resolvedWith(type, params);

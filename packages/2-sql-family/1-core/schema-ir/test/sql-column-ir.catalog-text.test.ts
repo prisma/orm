@@ -47,6 +47,46 @@ describe('a column whose type is named by its catalog text', () => {
     ]).toEqual([false, false, false]);
   });
 
+  it('matches a type by the schema its text names, whether or not the database reports the schema', () => {
+    const inSchema = (text: string, schema: string, many = false) =>
+      introspectedColumn(text, {
+        many,
+        reportedType: { text, kind: undefined, schema, name: 'vector' },
+      });
+    expect({
+      withoutSchema: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('vector(8)', 'pdb')),
+      reversed: inSchema('vector(8)', 'pdb').isEqualTo(expectedColumn('pdb.vector(8)')),
+      withSchema: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('pdb.vector(8)', 'pdb')),
+      quoted: expectedColumn('"My ""Ext".vector').isEqualTo(inSchema('vector', 'My "Ext')),
+      list: expectedColumn('pdb.vector(8)[]').isEqualTo(inSchema('vector(8)', 'pdb', true)),
+      listFlag: expectedColumn('pdb.vector(8)', { many: true }).isEqualTo(
+        inSchema('vector(8)', 'pdb', true),
+      ),
+      anotherSchema: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('vector(8)', 'public')),
+      anotherLength: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('vector(3)', 'pdb')),
+      bareName: expectedColumn('vector(8)').isEqualTo(inSchema('pdb.vector(8)', 'pdb')),
+    }).toEqual({
+      withoutSchema: true,
+      reversed: true,
+      withSchema: true,
+      quoted: true,
+      list: true,
+      listFlag: true,
+      anotherSchema: false,
+      anotherLength: false,
+      bareName: false,
+    });
+  });
+
+  it('names the schema of the reported type when only the schema differs', () => {
+    const inPublic = introspectedColumn('vector(8)', {
+      reportedType: { text: 'vector(8)', kind: undefined, schema: 'public', name: 'vector' },
+    });
+    expect(expectedColumn('pdb.vector(8)').explainMismatch(inPublic)?.text).toContain(
+      'The column type is "pdb.vector(8)", but the database reports "public.vector(8)".',
+    );
+  });
+
   it('compares a list column with the reported element type and the list flag', () => {
     const tsvectors = introspectedColumn('tsvector', { many: true });
     expect([

@@ -276,6 +276,7 @@ model Category {
 In the TypeScript builder, use ``field.column(type.Raw(sql`tsvector`))`` in the callback overload, or ``field.column(rawColumn(sql`tsvector`))`` with `rawColumn` from the adapter's column types and `sql` from the contract builder. A quoted string, `Raw("tsvector")`, is refused with ``Expected sql`...`; write sql`tsvector` ``.
 
 - Write the type as the database catalog prints it: `integer`, not `int4`; `character varying(10)`, not `varchar(10)`. Another form reports a type mismatch in `db verify`, and the finding names the text to write.
+- Two extensions can each have a type of one name. Name the schema to say which: ``Raw(sql`pdb.vector(8)`)`` is ParadeDB's type, and ``Raw(sql`vector(8)`)`` is pgvector's. A text with a schema matches only the type in that schema, whatever the `search_path`.
 - A raw column's default is a `sql` expression. A literal default is refused at emit (`` Expected sql`...` ``).
 - The text is one type name: words and double-quoted names separated by single spaces, the first optionally after one schema name and a dot, each optionally followed by parentheses of letters, digits, underscores, commas, spaces and a minus sign before a digit, and at most one trailing `[]`. `geometry(Point,4326)`, `double precision` and `app.email` (a domain whose schema is not on the `search_path`) are fine; quotes of other kinds, `$` and operators are refused.
 - A type whose name needs double quotes is written with them inside the literal: ``Raw(sql`"MyType"`)``.

@@ -7,6 +7,7 @@ import {
   cfTable,
   exprSelect,
 } from '@internal/sql-relational-core/contract-free';
+import { splitTypeTextSchema } from '@internal/sql-schema-ir/naming';
 import { PostgresTableSource } from '../core/ast/table-source';
 import { PG_BOOL_CODEC_ID, PG_TEXT_CODEC_ID } from '../core/codec-ids';
 import { postgresCreateNamespace } from '../core/postgres-schema';
@@ -283,6 +284,9 @@ export function sequenceNameAvailableAst(options: {
  * Typed column-type check: EXISTS over `pg_attribute` joined to `pg_class`
  * and `pg_namespace`, comparing `format_type(a.atttypid, a.atttypmod)`
  * against the bound expected display type and excluding dropped columns.
+ * `format_type` prints a type's schema only when that schema is off the
+ * search path, so an expected type that names its schema also matches the
+ * type of that schema printed without it.
  */
 export function columnTypeAst(options: {
   readonly schema: string;
@@ -296,6 +300,16 @@ export function columnTypeAst(options: {
     self: cfExpr.columnRef('a', 'atttypid'),
     args: [cfExpr.columnRef('a', 'atttypmod')],
     returns: { codecId: PG_TEXT_CODEC_ID, nullable: false },
+  });
+  const printedAsExpected = formatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID);
+  const named = splitTypeTextSchema(options.expectedType);
+  const typeSchema = cfExpr.fn({
+    method: 'type_schema',
+    template:
+      '(SELECT "tn"."nspname"::text FROM "pg_catalog"."pg_type" AS "t" JOIN "pg_catalog"."pg_namespace" AS "tn" ON "tn"."oid" = "t"."typnamespace" WHERE "t"."oid" = {{self}})',
+    self: cfExpr.columnRef('a', 'atttypid'),
+    args: [],
+    returns: { codecId: PG_TEXT_CODEC_ID, nullable: true },
   });
   const inner = exprSelect()
     .from(cfTable('pg_attribute', 'a'))
@@ -315,7 +329,14 @@ export function columnTypeAst(options: {
           .eqExpr(checkNamespace(options.schema).schemaFilterExpression()),
         cfExpr.columnRef('c', 'relname').eqParam(options.table, PG_TEXT_CODEC_ID),
         cfExpr.columnRef('a', 'attname').eqParam(options.column, PG_TEXT_CODEC_ID),
-        formatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID),
+        named === undefined
+          ? printedAsExpected
+          : printedAsExpected.or(
+              cfExpr.allOf([
+                formatType.eqParam(named.typeText, PG_TEXT_CODEC_ID),
+                typeSchema.eqParam(named.schema, PG_TEXT_CODEC_ID),
+              ]),
+            ),
         cfExpr.columnRef('a', 'attisdropped').not(),
       ]),
     );

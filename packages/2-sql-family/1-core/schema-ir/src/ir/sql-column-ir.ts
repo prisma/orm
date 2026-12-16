@@ -5,6 +5,7 @@ import { freezeNode } from '@internal/framework-components/ir';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { splitTypeTextSchema } from '../type-text-schema';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import { SqlColumnDefaultIR, type SqlExpressionLiteralFor } from './sql-column-default-ir';
 import type { SqlDefaultValue } from './sql-default-value';
@@ -20,7 +21,7 @@ export type SqlAnnotations = {
 
 /** What introspection hands over about the element type of one column. */
 export interface ReportedSqlType {
-  /** The element type's text as the database reports it: on Postgres its catalog text (`format_type`), on SQLite the declared type from `PRAGMA table_info`. */
+  /** The element type's text as the database reports it: on Postgres its catalog text (`format_type`), with the schema of a base type only when the name alone finds another type, on SQLite the declared type from `PRAGMA table_info`. */
   readonly text: string;
   /** The target's word for the type's kind, such as `enum`; undefined for a base type. */
   readonly kind: string | undefined;
@@ -274,7 +275,7 @@ export type SqlColumnType = Pick<
 /**
  * Whether two columns have the same type: both have a stored type, the two are one data type, their parameters are equal as canonical JSON, and both or neither are lists. A column no data type claims has no stored type and never has the same type as another. ADR 254.
  *
- * When either column carries a {@link SqlColumnIR.catalogText}, the two compare by text instead, exactly, with `[]` for a list: that text against the other column's catalog text or reported text. ADR 273.
+ * When either column carries a {@link SqlColumnIR.catalogText}, the two compare by text instead, exactly, with `[]` for a list: that text against the other column's catalog text or reported text. A catalog text that names a schema matches only a type in that schema. ADR 273.
  */
 export function sqlColumnTypesEqual(a: SqlColumnType, b: SqlColumnType): boolean {
   const texts = catalogTexts(a, b);
@@ -288,10 +289,29 @@ export function sqlColumnTypesEqual(a: SqlColumnType, b: SqlColumnType): boolean
   );
 }
 
-/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, or the text the database reports. */
-function comparedText(column: SqlColumnType): string | undefined {
-  const text = column.catalogText ?? column.reportedType?.text;
-  return text === undefined ? undefined : `${text}${column.many === true ? '[]' : ''}`;
+function withListSuffix(text: string, column: SqlColumnType): string {
+  return `${text}${column.many === true ? '[]' : ''}`;
+}
+
+/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, or the text the database reports, as {@link reportedTextBeside} writes it. */
+function comparedText(column: SqlColumnType, other: SqlColumnType): string | undefined {
+  if (column.catalogText !== undefined) return withListSuffix(column.catalogText, column);
+  if (column.reportedType === undefined) return undefined;
+  const text = withListSuffix(column.reportedType.text, column);
+  return other.catalogText === undefined
+    ? text
+    : reportedTextBeside(
+        withListSuffix(other.catalogText, other),
+        text,
+        column.reportedType.schema,
+      );
+}
+
+/** The reported text `text` of a type in `schema`, with that schema when `catalogText` names one and `text` does not: whether the database prints the schema depends on the connection, and a text that names a schema means the type in that schema. */
+function reportedTextBeside(catalogText: string, text: string, schema: string | undefined): string {
+  const named = splitTypeTextSchema(catalogText);
+  if (schema === undefined || named?.typeText !== text) return text;
+  return named.schema === schema ? catalogText : `${schema}.${text}`;
 }
 
 /** The two texts a pair of columns compares by, when either carries a catalog text. A side with no text to compare gives the empty text, which no catalog text equals. */
@@ -300,7 +320,10 @@ function catalogTexts(
   actual: SqlColumnType,
 ): { readonly expected: string; readonly actual: string } | undefined {
   if (expected.catalogText === undefined && actual.catalogText === undefined) return undefined;
-  return { expected: comparedText(expected) ?? '', actual: comparedText(actual) ?? '' };
+  return {
+    expected: comparedText(expected, actual) ?? '',
+    actual: comparedText(actual, expected) ?? '',
+  };
 }
 
 /** The column's type as the contract writes it, or as introspection gives it, with `[]` for a list, in double quotes unless the text has double quotes of its own, as `"char"` does. */

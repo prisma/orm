@@ -1,0 +1,33 @@
+---
+changes:
+  - id: type-text-names-its-schema
+    summary: |
+      On PostgreSQL, a data type's text that names a schema, such as `pdb.vector({length})`, now claims a column of the type in that schema. Before, the schema was always removed from the reported type, so such a data type also had to claim the text without the schema, which collides with another extension's type of the same name.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,mjs}"
+      matches:
+        - 'text:\s*["''`][a-z0-9_]+\.[a-z0-9_]'
+---
+
+# A data type's text can name its schema
+
+## `type-text-names-its-schema`
+
+Applies to a PostgreSQL extension that declares a type with `sqlDataType` from `@prisma/orm-family-sql/contract/data-type` and writes it with its schema. Mark the text with the schema as the one the catalog prints, and remove the text without the schema if the declaration has it only so that columns are recognised.
+
+Before:
+
+```ts
+texts: [
+  { text: 'pdb.vector({length})', written: true },
+  { text: 'vector({length})', catalog: true },
+],
+```
+
+After:
+
+```ts
+texts: [{ text: 'pdb.vector({length})', written: true, catalog: true }],
+```
+
+The declaration then no longer collides with another extension that claims `vector({length})`, such as `@prisma/orm-extension-pgvector`, and a project can use both. Leaving the old declaration fails `db verify` on a database where `vector` alone finds another type, because the column is then reported as `pdb.vector(8)`.

@@ -8,6 +8,7 @@ import {
   resetDatabase,
   testTimeout,
 } from './fixtures/runner-fixtures';
+import { createVectorTypeInPdb } from './fixtures/vector-type-in-pdb';
 
 /**
  * Every text below is what `format_type` returned for the column's element type on the database
@@ -29,6 +30,8 @@ describe('introspection reports each column type as the database reports it', {
 
   beforeEach(async () => {
     driver = await createDriver(database.connectionString);
+    await driver.query('RESET search_path');
+    await driver.query('DROP SCHEMA IF EXISTS pdb CASCADE');
     await resetDatabase(driver);
     await driver.query('drop schema if exists extensions cascade');
   }, testTimeout);
@@ -137,6 +140,40 @@ describe('introspection reports each column type as the database reports it', {
           schema: 'extensions',
           name: 'pair',
         },
+      },
+    });
+  });
+
+  it('keeps the schema of a type off the search path when its name alone finds another type', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('CREATE EXTENSION vector');
+    await createVectorTypeInPdb(driver!);
+    await driver!.query(
+      'CREATE TABLE t (ours vector(3), theirs pdb.vector(8), list pdb.vector(8)[])',
+    );
+    const textsOf = async () =>
+      Object.fromEntries(
+        Object.entries(await reportedTypesOf('t')).map(([name, { reportedType }]) => [
+          name,
+          [reportedType?.text, reportedType?.schema],
+        ]),
+      );
+
+    const offPath = await textsOf();
+    await driver!.query('SET search_path TO pdb, public');
+    const pdbFirst = await textsOf();
+
+    expect({ offPath, pdbFirst }).toEqual({
+      offPath: {
+        ours: ['vector(3)', 'public'],
+        theirs: ['pdb.vector(8)', 'pdb'],
+        list: ['pdb.vector(8)', 'pdb'],
+      },
+      pdbFirst: {
+        ours: ['public.vector(3)', 'public'],
+        theirs: ['vector(8)', 'pdb'],
+        list: ['vector(8)', 'pdb'],
       },
     });
   });
