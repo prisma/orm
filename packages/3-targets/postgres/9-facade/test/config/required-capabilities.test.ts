@@ -83,7 +83,11 @@ describe('the contract entry of the config', () => {
   it('refuses an empty list', () => {
     expect(() =>
       defineConfig({ contract: { path: './prisma/contract.prisma', requiredCapabilities: [] } }),
-    ).toThrow(expect.objectContaining({ message: `${stateTheList} The list is empty.` }));
+    ).toThrow(
+      expect.objectContaining({
+        message: `${stateTheList} The list is empty. List them in a capabilities block in your schema instead: delete requiredCapabilities beside the contract path './prisma/contract.prisma' in the config, and add this to your schema:\n\ncapabilities {\n  +postgres18\n  +postgresDriver\n}`,
+      }),
+    );
   });
 
   it('refuses a capability set, as the removed capabilities option took, as not a list', () => {
@@ -477,9 +481,26 @@ describe('contract emit for a Prisma schema with a capabilities block', () => {
       },
     });
 
-    const result = await emittedJson(config, dir);
+    const typescriptDir = await scratchDir('postgres-required-capabilities-');
+    tempDirs.push(typescriptDir);
 
-    expect(result.contract.requiredCapabilities).toEqual(listedByPostgres17);
+    const result = await emittedJson(config, dir);
+    const fromTypescript = await emittedJson(
+      defineConfig({
+        contract: typescriptContract(
+          defineContract({ requiredCapabilities: [...postgres17, ...postgresDriver] }),
+        ),
+      }),
+      typescriptDir,
+    );
+
+    expect({
+      requiredCapabilities: result.contract.requiredCapabilities,
+      profileHash: result.contract.profileHash,
+    }).toEqual({
+      requiredCapabilities: listedByPostgres17,
+      profileHash: fromTypescript.contract.profileHash,
+    });
   });
 });
 

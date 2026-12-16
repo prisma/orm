@@ -13,8 +13,7 @@ import type { ControlExtensionDescriptor } from '@internal/framework-components/
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
   capabilitiesBlockMissing,
-  requiredCapabilitiesFix,
-  requiredCapabilitiesFor,
+  requiredCapabilitiesBesideSchemaFor,
 } from '@internal/sql-contract/required-capabilities';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContractFromPath } from '@internal/sql-contract-ts/config-types';
@@ -26,12 +25,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
 import { requiredCapabilityLists } from '../contract/required-capability-lists';
-import {
-  configModule,
-  contractBuilderModule,
-  contractTypesModule,
-  controlComponents,
-} from './components';
+import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { moduleBase } from './module-base';
 
 /**
@@ -65,15 +59,13 @@ interface UntypedEntry {
   readonly requiredCapabilities?: unknown;
 }
 
-const fix = requiredCapabilitiesFix(configModule, requiredCapabilityLists);
-
 function contractEntryOf(contract: unknown): UntypedEntry {
   if (typeof contract === 'string') return { path: contract };
   if (typeof contract === 'object' && contract !== null && Object.hasOwn(contract, 'path')) {
     const entry = blindCast<UntypedEntry, 'an object with a path is a contract entry'>(contract);
     if (typeof entry.path === 'string') return entry;
   }
-  throw contractNeitherPathNorEntry(contract, fix);
+  throw contractNeitherPathNorEntry(contract, requiredCapabilityLists);
 }
 
 /** The SQLite `defineConfig`. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema: a `.prisma` file, a folder of them, or a glob. A schema that lists its capabilities neither in a `capabilities` block nor in its entry is refused when the contract is loaded. */
@@ -103,13 +95,13 @@ export function defineConfig<const Path extends string>(
             'requiredCapabilities',
             entry.requiredCapabilities === undefined
               ? undefined
-              : requiredCapabilitiesFor(
+              : requiredCapabilitiesBesideSchemaFor(
                   blindCast<
                     RequiredCapabilities,
                     'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
                   >(entry.requiredCapabilities),
                   `beside the contract path '${entry.path}' in the config`,
-                  fix,
+                  requiredCapabilityLists,
                 ),
           ),
           capabilityMixins,

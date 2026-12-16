@@ -19,9 +19,7 @@ import type { ControlExtensionDescriptor } from '@internal/framework-components/
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
   capabilitiesBlockMissing,
-  type RequiredCapabilitiesFix,
-  requiredCapabilitiesFix,
-  requiredCapabilitiesFor,
+  requiredCapabilitiesBesideSchemaFor,
 } from '@internal/sql-contract/required-capabilities';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContractFromPath } from '@internal/sql-contract-ts/config-types';
@@ -30,6 +28,7 @@ import mysqlPackRef from '@internal/target-mysql/pack';
 import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
 import { requiredCapabilityLists } from '../contract/required-capability-lists';
@@ -87,8 +86,8 @@ export interface MysqlConfigComponents<TargetId extends string> {
   readonly configModule: string;
   /** The names `configModule` exports the newest version's list and the driver's list under, such as `['mysql8_4', 'mysqlDriver']`, which the refusal of a Prisma schema without its list shows. */
   readonly requiredCapabilityLists: readonly string[];
-  /** The lists `configModule` exports, supplied as mixins a Prisma schema's `capabilities` block includes. Without them a block can still write its keys out. */
-  readonly capabilityMixins?: readonly CapabilityMixin[];
+  /** The lists `configModule` exports, supplied as mixins a Prisma schema's `capabilities` block includes. It supplies every list `requiredCapabilityLists` names. */
+  readonly capabilityMixins: readonly CapabilityMixin[];
 }
 
 /** The `defineConfig` of MySQL, or of a target that extends it. */
@@ -101,13 +100,13 @@ interface UntypedEntry {
   readonly requiredCapabilities?: unknown;
 }
 
-function contractEntryOf(contract: unknown, fix: RequiredCapabilitiesFix): UntypedEntry {
+function contractEntryOf(contract: unknown, lists: readonly string[]): UntypedEntry {
   if (typeof contract === 'string') return { path: contract };
   if (typeof contract === 'object' && contract !== null && Object.hasOwn(contract, 'path')) {
     const entry = blindCast<UntypedEntry, 'an object with a path is a contract entry'>(contract);
     if (typeof entry.path === 'string') return entry;
   }
-  throw contractNeitherPathNorEntry(contract, fix);
+  throw contractNeitherPathNorEntry(contract, lists);
 }
 
 function contractOutput(path: string, output: string | undefined): string {
@@ -139,10 +138,17 @@ function buildConfig<TargetId extends string>(
 export function createMysqlDefineConfig<TargetId extends string>(
   components: MysqlConfigComponents<TargetId>,
 ): MysqlDefineConfig<TargetId> {
-  const fix = requiredCapabilitiesFix(components.configModule, components.requiredCapabilityLists);
+  const lists = components.requiredCapabilityLists;
+  const supplied = new Set(components.capabilityMixins.map(({ name }) => name));
+  const unsupplied = lists.filter((list) => !supplied.has(list));
+  if (unsupplied.length > 0) {
+    throw new InvariantError(
+      `The target "${components.pack.targetId}" names lists it supplies no mixin for, which its refusals would tell an author to include: ${unsupplied.join(', ')}`,
+    );
+  }
   return (options) => {
     const extensions = options.extensions ?? [];
-    const entry = contractEntryOf(options.contract, fix);
+    const entry = contractEntryOf(options.contract, lists);
     const output = contractOutput(entry.path, options.output);
     const extension = extname(entry.path);
     if (extension === '.ts') {
@@ -177,16 +183,16 @@ export function createMysqlDefineConfig<TargetId extends string>(
           'requiredCapabilities',
           listed === undefined
             ? undefined
-            : requiredCapabilitiesFor(
+            : requiredCapabilitiesBesideSchemaFor(
                 blindCast<
                   RequiredCapabilities,
                   'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
                 >(listed),
                 `beside the contract path '${entry.path}' in the config`,
-                fix,
+                lists,
               ),
         ),
-        capabilityMixins: components.capabilityMixins ?? [],
+        capabilityMixins: components.capabilityMixins,
         missingRequiredCapabilities: {
           kind: 'refuse',
           message: capabilitiesBlockMissing(components.requiredCapabilityLists),

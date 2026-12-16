@@ -6,7 +6,7 @@ import {
 import { typescriptContractEntryWithCapabilities } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
+import { requiredCapabilitiesBesideSchemaFor } from '@internal/sql-contract/required-capabilities';
 import {
   prismaContract,
   rebuildOfSourceGivenNoCapabilities,
@@ -22,6 +22,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
 import { hasDefaultRequiredCapabilities } from '../contract/contract-capabilities';
+import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { moduleBase } from './module-base';
 import {
@@ -97,7 +98,11 @@ function contractConfigFromEntry(
       'requiredCapabilities',
       listed === undefined
         ? undefined
-        : requiredCapabilitiesFor(listed, `beside the contract path '${entry.path}' in the config`),
+        : requiredCapabilitiesBesideSchemaFor(
+            listed,
+            `beside the contract path '${entry.path}' in the config`,
+            defaultRequiredCapabilityLists,
+          ),
     ),
     composedExtensionPackRefs: extensions,
     capabilityMixins,
