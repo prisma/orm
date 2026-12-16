@@ -198,7 +198,7 @@ gh api repos/prisma/orm/collaborators/<login>/permission --jq '.permission'
 
 ### 8. Direction fit
 
-Only for features and refactors on `main`. Follow [How to use this page](../../docs/design/00-purpose/vision.md#how-to-use-this-page) on the vision page and open the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list). Search what Prisma 8 already documents, the ADRs and the plans before answering, and cite what you find:
+Only for features and refactors on `main`. Follow [How to use this page](../../docs/design/00-purpose/vision.md#how-to-use-this-page) on the vision page and open the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list). The answer may already exist: the `prisma-8` skill says what Prisma 8 does and what it has declined, the ADRs record decisions, and the plans show work already under way. A verdict that ignores them can contradict a decision or ask for work that has started. Search them before answering, and cite what you find:
 
 ```bash
 grep -rn -i "<feature>" skills/prisma-8/ "docs/architecture docs/adrs/" projects/
