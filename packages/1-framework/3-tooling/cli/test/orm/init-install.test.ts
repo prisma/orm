@@ -327,6 +327,25 @@ describe('init installs', () => {
   );
 
   it(
+    'warns when a GA prisma asked for with a tilde is written exactly, as under save-exact',
+    async () => {
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
+      packageManagerWrites((asked) => (asked === '~8.1.2' ? '8.1.2' : pnpmLine(asked)));
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, line: cliLine(), warnings: cliWarnings(run) }).toEqual({
+        exitCode: 0,
+        line: '8.1.2',
+        warnings: [
+          expect.stringContaining('package.json lists prisma at 8.1.2, but init asked for ~8.1.2'),
+        ],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'reports the prisma line npm writes with its save prefix on an exact version, and says what to write',
     async () => {
       const [wanted, written] = ['8.0.0-rc.37', '^8.0.0-rc.37'];

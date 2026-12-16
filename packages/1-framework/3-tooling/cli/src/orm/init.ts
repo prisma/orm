@@ -78,8 +78,8 @@ function probeWarning(
 }
 
 const LATEST_CLI = 'prisma@latest';
-/** pnpm writes a pre-release exactly where it is given a tilde, as it does for our other lines. */
-function isPnpmPreReleaseLine(written: string | undefined, wanted: string): boolean {
+/** Whether `written` is the pre-release `wanted` names with a tilde, as pnpm writes every pre-release line. */
+function isPreReleaseWrittenExactly(written: string | undefined, wanted: string): boolean {
   return wanted.startsWith('~') && wanted.includes('-') && written === wanted.slice(1);
 }
 
@@ -373,7 +373,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           if (
             cliLine !== undefined &&
             written !== cliLine &&
-            !isPnpmPreReleaseLine(written, cliLine)
+            !isPreReleaseWrittenExactly(written, cliLine)
           ) {
             warn(cliLineNotWritten(written, cliLine));
           }
