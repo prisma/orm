@@ -460,6 +460,42 @@ describe('sql-target-family-hook', () => {
     );
   });
 
+  it('writes only the ordering keys an index column states', () => {
+    const ir = createContract({
+      targetFamily: 'sql',
+      target: 'test-db',
+      storage: {
+        tables: {
+          user: {
+            columns: {
+              id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              email: { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false },
+              score: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            uniques: [],
+            indexes: [
+              {
+                columns: [
+                  { name: 'email', nulls: 'first' },
+                  { name: 'score', direction: 'desc' },
+                ],
+                name: 'idx_email_score',
+                unique: false,
+              },
+            ],
+            foreignKeys: [],
+          },
+        },
+      },
+    });
+
+    const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
+    expect(types).toContain(
+      'readonly columns: readonly [{ readonly name: "email"; readonly nulls: "first" }, { readonly name: "score"; readonly direction: "desc" }]',
+    );
+  });
+
   it('generates contract types with foreignKeys in storage', () => {
     const ir = createContract({
       targetFamily: 'sql',
