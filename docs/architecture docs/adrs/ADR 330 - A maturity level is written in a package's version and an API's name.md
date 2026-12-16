@@ -272,7 +272,7 @@ A PostgreSQL application can add an extension that is still at Early Access. Its
 
 ### A project that already lists a facade
 
-When a project already has a line for the facade, `init` leaves that line as the user wrote it. It then writes each platform package at exactly the range the installed facade accepts, such as `~8.3.0`, whatever the facade's level. That way it never installs a platform package the user's facade does not accept. It gives `prisma` a tilde too, like the platform lines, so an update cannot move `prisma` to a release the platform packages stay behind.
+When a project already has a line for the facade, `init` leaves that line as the user wrote it. It then writes each platform package at exactly the range the installed facade accepts, such as `~8.3.0`, whatever the facade's level. That way it never installs a platform package the user's facade does not accept. `prisma` gets the kind of range of the toolchain and framework lines the project ends up with: a tilde when `init` wrote them from the facade, a caret when the project already listed them with carets. So an update cannot move `prisma` to a release those packages stay behind.
 
 This has a cost when the user's facade line is a caret, `^8.3.0`. The lines are then written two ways, and at release `8.4` an update moves the facade and not the platform packages. The package manager reports the mismatch, and the user changes the platform lines to carets. `init` does not do that for them, because it never rewrites a line the user wrote.
 

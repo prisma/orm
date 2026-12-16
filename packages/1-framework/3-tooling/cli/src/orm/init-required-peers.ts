@@ -2,7 +2,6 @@ import { readFileSync, realpathSync } from 'node:fs';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { dirname } from 'pathe';
 import {
-  cliLineBeside,
   exactVersionOf,
   lineStandsFor,
   requirementAdmits,
@@ -125,13 +124,9 @@ export function installedManifests(
   };
 }
 
-/**
- * The line `init` writes for the `prisma` installed in the project at `cwd`, beside the
- * `@prisma/orm-*` lines it writes; `undefined` when `prisma` is not installed or no line decides.
- */
-export function installedCliLine(cwd: string, ormLines: readonly string[]): string | undefined {
-  const cliVersion = exactVersionOf(readInstalled(cwd, 'prisma')?.version ?? '');
-  return cliVersion === undefined ? undefined : cliLineBeside(ormLines, cliVersion);
+/** The version of the `prisma` installed in the project at `cwd`. */
+export function installedCliVersion(cwd: string): string | undefined {
+  return exactVersionOf(readInstalled(cwd, 'prisma')?.version ?? '');
 }
 
 function besideFacade(cwd: string, facade: string, name: string): ReadManifest | undefined {

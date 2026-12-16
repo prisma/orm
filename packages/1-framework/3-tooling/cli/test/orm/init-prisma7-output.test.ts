@@ -140,7 +140,7 @@ describe('the Prisma 7 result document', () => {
         packagesInstalled: {
           status: 'installed',
           deps: ['@prisma/orm-postgres', 'dotenv', 'pg', '@prisma/client@7'],
-          devDeps: ['prisma@latest', '@types/node', '@prisma/prisma7@7'],
+          devDeps: [expect.stringMatching(/^prisma@/), '@types/node', '@prisma/prisma7@7'],
         },
         contractEmitted: true,
         prisma7: {

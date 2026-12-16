@@ -108,20 +108,21 @@ describe('the lines init writes, read from how the facade names its peers', () =
   });
 });
 
-describe('the prisma line init writes beside the ORM lines', () => {
+describe('the prisma line, from the lines of the packages prisma pins', () => {
   it.each([
-    ['exact ORM lines', ['8.0.0-rc.28', '8.0.0-rc.28'], '8.0.0-rc.37'],
-    ['caret ORM lines', ['^8.1.0', 'workspace:^8.1.0'], '^8.1.3'],
-    ['tilde ORM lines', ['~8.1.0', '~8.1.0-ea.0'], '~8.1.3'],
-    ['caret and tilde ORM lines', ['^8.1.0', '~8.1.0'], '~8.1.3'],
-    ['an exact line among ranges', ['^8.1.0', '8.1.0'], '8.1.3'],
-  ])('takes the strictest kind of range, for %s', (_case, lines, written) => {
+    ['exact lines', ['8.0.0-rc.28', '8.0.0-rc.28'], '8.0.0-rc.37'],
+    ['caret lines', ['^8.1.0', '^8.1.0'], '^8.1.3'],
+    ['tilde lines', ['~8.1.0', '~8.1.0'], '~8.1.3'],
+  ])('takes their kind of range, for %s', (_case, lines, written) => {
     expect(cliLineBeside(lines, written.replace(/^[~^]/, ''))).toBe(written);
   });
 
   it.each([
-    ['no ORM line', []],
-    ['a line of another kind', ['^8.1.0', 'catalog:']],
+    ['a caret and a tilde', ['^8.1.0', '~8.1.0']],
+    ['an exact line and a range', ['8.1.0', '^8.1.0']],
+    ['a catalog line', ['catalog:', '^8.1.0']],
+    ['a workspace line', ['workspace:^8.1.0', '^8.1.0']],
+    ['a missing line', [undefined, '^8.1.0']],
   ])('writes no line for %s', (_case, lines) => {
     expect(cliLineBeside(lines, '8.1.3')).toBeUndefined();
   });

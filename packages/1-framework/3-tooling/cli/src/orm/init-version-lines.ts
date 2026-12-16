@@ -61,20 +61,26 @@ export function versionLines(
 }
 
 /**
- * The line for `prisma` at `version` beside the `@prisma/orm-*` lines init writes, with the
- * strictest kind of range among them, so the update that moves those lines moves `prisma` too and
- * never further: exact beside an exact line, a tilde beside a tilde, and a caret only when every
- * line has one. `undefined` when there is no line, or one is not an exact version, a tilde or a
- * caret.
+ * The line for `prisma` at `version`, with the kind of range of the lines the project lists the
+ * packages `prisma` pins at (`@prisma/orm-toolchain` and `@prisma/orm-framework`), so the update
+ * that moves those lines moves `prisma` with them. `undefined` when a line is missing, is not an
+ * exact version, a tilde or a caret (a `catalog:` or `workspace:` line), or the lines differ in kind.
  */
-export function cliLineBeside(ormLines: readonly string[], version: string): string | undefined {
-  const kinds = ormLines.map((line) => {
-    const bare = withoutWorkspaceProtocol(line);
-    return EXACT_VERSION.test(bare) ? '' : RANGE.exec(bare)?.[1];
-  });
-  if (kinds.length === 0 || kinds.includes(undefined)) return undefined;
-  if (kinds.includes('')) return version;
-  return `${kinds.includes('~') ? '~' : '^'}${version}`;
+export function cliLineBeside(
+  pinnedLines: readonly (string | undefined)[],
+  version: string,
+): string | undefined {
+  const kinds = new Set(
+    pinnedLines.map((line) =>
+      line === undefined
+        ? undefined
+        : EXACT_VERSION.test(line.trim())
+          ? ''
+          : RANGE.exec(line.trim())?.[1],
+    ),
+  );
+  const [kind] = kinds;
+  return kinds.size !== 1 || kind === undefined ? undefined : `${kind}${version}`;
 }
 
 /** Whether `floor` is of `version`'s major and minor and a caret on it admits `version`. */

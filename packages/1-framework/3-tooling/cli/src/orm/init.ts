@@ -27,12 +27,13 @@ import {
 import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
-  installedCliLine,
+  installedCliVersion,
   requiredPeerSpecifier,
   requiredPeersForSetup,
 } from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
+import { cliLineBeside } from './init-version-lines';
 import { normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -77,6 +78,12 @@ function probeWarning(
 }
 
 const LATEST_CLI = 'prisma@latest';
+const PINNED_BY_CLI = ['@prisma/orm-toolchain', '@prisma/orm-framework'] as const;
+
+function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): string {
+  const [toolchain, framework] = pinned.map((line) => line ?? 'no line');
+  return `init left the prisma line as the package manager wrote it. prisma pins @prisma/orm-toolchain and @prisma/orm-framework, so its line takes the kind of range package.json lists those two at, and they are listed at ${toolchain} and ${framework}, which are not both an exact version, both a tilde or both a caret. Give both of them and prisma the same kind of range, on prisma's version ${version}, so that one update moves them together.`;
+}
 
 function cliLineNotWritten(written: string | undefined, wanted: string): string {
   return `${written === undefined ? 'package.json does not list prisma' : `package.json lists prisma at ${written}`}, but init asked for ${wanted}, the same kind of range as the Prisma ORM lines, so that one update moves them together. Set the prisma line in devDependencies to "${wanted}" by hand. A package manager can write a line other than the one it is given, as npm does with its save prefix on an exact version, or with save-exact or save-prefix set in .npmrc.`;
@@ -339,12 +346,14 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (installFailure !== undefined) {
           return notOk(findings.failure(installFailedError(installFailure, scaffold)));
         }
-        const cliLine = installedCliLine(
-          ctx.cwd,
-          ormPeers.map((peer) => peer.line),
-        );
-        if (cliLine !== undefined) {
-          if (declaredPackages(ctx.cwd).get('prisma') !== cliLine) {
+        const cliVersion = installedCliVersion(ctx.cwd);
+        if (cliVersion !== undefined) {
+          const declared = declaredPackages(ctx.cwd);
+          const pinned = PINNED_BY_CLI.map((name) => declared.get(name));
+          const cliLine = cliLineBeside(pinned, cliVersion);
+          if (cliLine === undefined) {
+            warn(cliLineUndecided(pinned, cliVersion));
+          } else if (declared.get('prisma') !== cliLine) {
             const lineFailure = await installProjectDependencies({
               packages: ctx.packages,
               cwd: ctx.cwd,
@@ -356,11 +365,11 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             }
           }
           const written = declaredPackages(ctx.cwd).get('prisma');
-          if (written !== cliLine) {
+          if (cliLine !== undefined && written !== cliLine) {
             warn(cliLineNotWritten(written, cliLine));
           }
-          devDepsWritten = devDeps.map((dep) =>
-            dep === LATEST_CLI ? `prisma@${written ?? cliLine}` : dep,
+          devDepsWritten = devDeps.flatMap((dep) =>
+            dep !== LATEST_CLI ? [dep] : written === undefined ? [] : [`prisma@${written}`],
           );
         }
         if (packageManager === 'pnpm') {
