@@ -43,7 +43,7 @@ export function unrecordedSnapshotsCollector(
         report({
           kind: 'message',
           severity: 'warn',
-          text: `The contract of migration ${unrecorded.spaceId}/${unrecorded.dirName} cannot be stored. ${problem(unrecorded)} If ${command} applied the migration before it failed, it did so without its contract, so ${unseen}.`,
+          text: `The contract of migration ${unrecorded.spaceId}/${unrecorded.dirName} cannot be stored. ${problem(unrecorded)} If ${command} applied the migration before it failed, it did so without its contract, so ${unseen}. Restore the snapshot from version control.`,
         });
       }
     },

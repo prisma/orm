@@ -451,7 +451,7 @@ describe('db update questions', () => {
       expect(run.events).toContainEqual({
         kind: 'message',
         severity: 'warn',
-        text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`,
+        text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to. Restore the snapshot from version control.`,
       });
       expect(run.envelope).toMatchObject({ error: { code: 'MIGRATION.EXECUTION_FAILED' } });
     });
@@ -477,7 +477,7 @@ describe('db update questions', () => {
         {
           kind: 'message',
           severity: 'warn',
-          text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`,
+          text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to. Restore the snapshot from version control.`,
         },
       ]);
       expect(run.exitCode).not.toBe(0);
