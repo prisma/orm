@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { lineStandsFor, requirementAdmits, versionLines } from '../../src/orm/init-version-lines';
+import {
+  cliLineBeside,
+  lineStandsFor,
+  requirementAdmits,
+  versionLines,
+} from '../../src/orm/init-version-lines';
 
 describe('the lines init writes, read from how the facade names its peers', () => {
   it('keeps the versions as they are when every peer is an exact version', () => {
@@ -103,27 +108,22 @@ describe('the lines init writes, read from how the facade names its peers', () =
   });
 });
 
-describe('the prisma line init writes, with the same kind of range as the facade', () => {
-  it('writes the version prisma is at when the facade names its peers at exact versions', () => {
-    expect(
-      versionLines('8.0.0-rc.28', ['8.0.0-rc.28'], { addsFacade: true }).cli('8.0.0-rc.37'),
-    ).toBe('8.0.0-rc.37');
+describe('the prisma line init writes beside the ORM lines', () => {
+  it.each([
+    ['exact ORM lines', ['8.0.0-rc.28', '8.0.0-rc.28'], '8.0.0-rc.37'],
+    ['caret ORM lines', ['^8.1.0', 'workspace:^8.1.0'], '^8.1.3'],
+    ['tilde ORM lines', ['~8.1.0', '~8.1.0-ea.0'], '~8.1.3'],
+    ['caret and tilde ORM lines', ['^8.1.0', '~8.1.0'], '~8.1.3'],
+    ['an exact line among ranges', ['^8.1.0', '8.1.0'], '8.1.3'],
+  ])('takes the strictest kind of range, for %s', (_case, lines, written) => {
+    expect(cliLineBeside(lines, written.replace(/^[~^]/, ''))).toBe(written);
   });
 
   it.each([
-    ['adds', true],
-    ['keeps', false],
-  ])('writes a caret beside a GA facade init %s', (_case, addsFacade) => {
-    expect(versionLines('8.1.2', ['~8.1.0'], { addsFacade }).cli('8.1.3')).toBe('^8.1.3');
-  });
-
-  it.each([
-    ['adds', true],
-    ['keeps', false],
-  ])('writes a tilde beside a facade below GA init %s', (_case, addsFacade) => {
-    expect(versionLines('8.1.0-ea.1', ['~8.1.0', '~8.1.0-ea.0'], { addsFacade }).cli('8.1.3')).toBe(
-      '~8.1.3',
-    );
+    ['no ORM line', []],
+    ['a line of another kind', ['^8.1.0', 'catalog:']],
+  ])('writes no line for %s', (_case, lines) => {
+    expect(cliLineBeside(lines, '8.1.3')).toBeUndefined();
   });
 });
 

@@ -225,7 +225,7 @@ The third row assumes the extension uses only the GA functions of that package. 
 
 ## What goes in an application's package.json
 
-`prisma orm init` writes one line for the facade and one for each platform package. Which range it writes depends on the facade's level. It writes the `prisma` command-line tool's line with the same kind of range, on `prisma`'s own version, so that one update moves the tool with the ORM ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#the-prisma-command-line-tool)).
+`prisma orm init` writes one line for the facade and one for each platform package. Which range it writes depends on the facade's level. It writes the `prisma` command-line tool's line with the same kind of range as these lines, on `prisma`'s own version, so that one update moves the tool with the ORM ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#the-prisma-command-line-tool)).
 
 ### When the facade is GA: a caret on every line
 
@@ -272,7 +272,7 @@ A PostgreSQL application can add an extension that is still at Early Access. Its
 
 ### A project that already lists a facade
 
-When a project already has a line for the facade, `init` leaves that line as the user wrote it. It then writes each platform package at exactly the range the installed facade accepts, such as `~8.3.0`, whatever the facade's level. That way it never installs a platform package the user's facade does not accept.
+When a project already has a line for the facade, `init` leaves that line as the user wrote it. It then writes each platform package at exactly the range the installed facade accepts, such as `~8.3.0`, whatever the facade's level. That way it never installs a platform package the user's facade does not accept. It gives `prisma` a tilde too, like the platform lines, so an update cannot move `prisma` to a release the platform packages stay behind.
 
 This has a cost when the user's facade line is a caret, `^8.3.0`. The lines are then written two ways, and at release `8.4` an update moves the facade and not the platform packages. The package manager reports the mismatch, and the user changes the platform lines to carets. `init` does not do that for them, because it never rewrites a line the user wrote.
 

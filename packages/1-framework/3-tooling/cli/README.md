@@ -146,6 +146,7 @@ These are the facade's required peers. Under a package manager that installs no 
 
   [Versions and support](../../../../docs/oss/versioning.md#what-an-application-writes) explains why.
 - **The facade lists them with ranges, and the project already lists the facade.** Init leaves the facade's line as it is, and writes each peer at the range the installed facade lists. That way it never installs a platform package the facade does not accept.
+- **`prisma`.** Init installs `prisma@latest`, then writes its line on the installed version with the strictest kind of range among the `@prisma/orm-*` lines above: an exact version beside exact lines, a tilde when any line has a tilde, and a caret only when every line has one. An update then moves `prisma` with those lines and never past them. When the package manager wrote another line, init installs `prisma` again at the line it wants, then reads the line actually written and reports that one in the `--json` document. If it still differs, init warns and gives the line to write by hand. That happens under npm, which adds its save prefix to an exact version, and with `save-exact` or `save-prefix` set in `.npmrc`.
 
 Under pnpm, a line for a package below GA ends up exact: pnpm writes `8.1.0-ea.0` even when init gives it `~8.1.0-ea.0`, and `pnpm update` makes such a line exact too. Init does not change that. To take a fix to that package, such as `8.1.0-ea.1`, the user changes the line or adds the package again.
 
@@ -204,7 +205,7 @@ The second question is the consent token; `--confirm <dir>` answers it non-inter
 
 - renames the Prisma 7 config to `prisma7.config.<same extension>` and points its `prisma/config` import at `@prisma/prisma7/config`; a config that does not import `prisma/config` is renamed with its imports unchanged, and init warns that any other import of the Prisma 7 config helper must be pointed at `@prisma/prisma7/config` by hand;
 - rewrites every `package.json` script that invokes `prisma` to invoke `prisma7` (scripts init adds keep `prisma`);
-- installs `@prisma/prisma7@7` as a development dependency alongside `prisma@latest`, and `@prisma/client@7` when the project declares a client below the 7 line.
+- installs `@prisma/prisma7@7` as a development dependency alongside `prisma`, whose line is written as for any other init, and `@prisma/client@7` when the project declares a client below the 7 line.
 
 It then writes `prisma.config.ts` with the package's contract entry for the schema (`prisma7Schema("<schema path>")` when the contribution gives no `contractEntry`; PostgreSQL adds `{ requiredCapabilities: [...postgres18, ...postgresDriver] }`, for its newest version) and `output: "src/prisma"`, `src/prisma/db.ts`, and a `prisma-8.md` that describes the transition loop; no starter schema is written and `prisma/` stays byte-identical. The next steps are the transition routine: set `DATABASE_URL`, `prisma db sign`, move routes one at a time, and re-run `prisma contract emit` then `prisma db sign` after each `prisma7 migrate dev`.
 

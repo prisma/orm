@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { dirname } from 'pathe';
 import {
+  cliLineBeside,
   exactVersionOf,
   lineStandsFor,
   requirementAdmits,
@@ -125,23 +126,12 @@ export function installedManifests(
 }
 
 /**
- * The line `init` writes for the `prisma` installed in the project at `cwd`, from the facade
- * installed there; `undefined` when either is missing or the facade names no `@prisma/orm-*` peer.
+ * The line `init` writes for the `prisma` installed in the project at `cwd`, beside the
+ * `@prisma/orm-*` lines it writes; `undefined` when `prisma` is not installed or no line decides.
  */
-export function installedCliLine(cwd: string, facade: string): string | undefined {
+export function installedCliLine(cwd: string, ormLines: readonly string[]): string | undefined {
   const cliVersion = exactVersionOf(readInstalled(cwd, 'prisma')?.version ?? '');
-  const installedFacade = readInstalled(cwd, facade);
-  const ormPeerRanges = [...(installedFacade?.peers ?? [])]
-    .filter(([name]) => isPrismaOrmPackage(name))
-    .map(([, range]) => range);
-  if (
-    cliVersion === undefined ||
-    installedFacade?.version === undefined ||
-    ormPeerRanges.length === 0
-  ) {
-    return undefined;
-  }
-  return versionLines(installedFacade.version, ormPeerRanges, { addsFacade: true }).cli(cliVersion);
+  return cliVersion === undefined ? undefined : cliLineBeside(ormLines, cliVersion);
 }
 
 function besideFacade(cwd: string, facade: string, name: string): ReadManifest | undefined {

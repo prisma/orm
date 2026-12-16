@@ -78,6 +78,10 @@ function probeWarning(
 
 const LATEST_CLI = 'prisma@latest';
 
+function cliLineNotWritten(written: string | undefined, wanted: string): string {
+  return `${written === undefined ? 'package.json does not list prisma' : `package.json lists prisma at ${written}`}, but init asked for ${wanted}, the same kind of range as the Prisma ORM lines, so that one update moves them together. Set the prisma line in devDependencies to "${wanted}" by hand. A package manager can write a line other than the one it is given, as npm does with its save prefix on an exact version, or with save-exact or save-prefix set in .npmrc.`;
+}
+
 const [FIRST_TARGET, SECOND_TARGET] = KNOWN_TARGET_PACKAGES;
 const PRISMA6_ONLY_LABELS = KNOWN_TARGET_PACKAGES.filter(
   (entry) => entry.provider.writtenBy === 6,
@@ -335,21 +339,29 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (installFailure !== undefined) {
           return notOk(findings.failure(installFailedError(installFailure, scaffold)));
         }
-        const cliLine = installedCliLine(ctx.cwd, inputs.target.packageName);
+        const cliLine = installedCliLine(
+          ctx.cwd,
+          ormPeers.map((peer) => peer.line),
+        );
         if (cliLine !== undefined) {
-          const cliSpecifier = `prisma@${cliLine}`;
           if (declaredPackages(ctx.cwd).get('prisma') !== cliLine) {
             const lineFailure = await installProjectDependencies({
               packages: ctx.packages,
               cwd: ctx.cwd,
               deps: [],
-              devDeps: [cliSpecifier],
+              devDeps: [`prisma@${cliLine}`],
             });
             if (lineFailure !== undefined) {
               return notOk(findings.failure(installFailedError(lineFailure, scaffold)));
             }
           }
-          devDepsWritten = devDeps.map((dep) => (dep === LATEST_CLI ? cliSpecifier : dep));
+          const written = declaredPackages(ctx.cwd).get('prisma');
+          if (written !== cliLine) {
+            warn(cliLineNotWritten(written, cliLine));
+          }
+          devDepsWritten = devDeps.map((dep) =>
+            dep === LATEST_CLI ? `prisma@${written ?? cliLine}` : dep,
+          );
         }
         if (packageManager === 'pnpm') {
           for (const warning of buildCatalogWarnings(ctx.cwd, [...depsToInstall, ...devDeps])) {
@@ -370,7 +382,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             findings.failure(
               emitFailedError(causeMessage(error), {
                 ...scaffold,
-                packagesInstalled: { deps, devDeps },
+                packagesInstalled: { deps, devDeps: devDepsWritten },
               }),
             ),
           );
