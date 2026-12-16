@@ -4233,7 +4233,7 @@
 ./errors/execution: function errorSignatureMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors/execution: function errorSignatureMissing(options?: { readonly why?: string; }): CliStructuredError
 ./errors/execution: function errorSignatureReadFailed(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
-./errors/execution: function errorSignatureRowCorrupt(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly cause?: unknown; }): CliStructuredError
+./errors/execution: function errorSignatureRowCorrupt(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly detail?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorTargetMismatch(expected: string, actual: string, options?: { readonly why?: string; }): CliStructuredError
 ./errors/execution: function parseSignatureRowSafely<T>(row: unknown, parse: (value: unknown) => T, context: { readonly space: string; readonly signatureLocation: string; }): T
 ./errors/execution: function rethrowSignatureReadError(err: unknown, context: { readonly space: string; readonly signatureLocation: string; }): never
@@ -4290,7 +4290,7 @@
 ./errors: function errorSignatureMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors: function errorSignatureMissing(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorSignatureReadFailed(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
-./errors: function errorSignatureRowCorrupt(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorSignatureRowCorrupt(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly detail?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorTargetMigrationNotSupported(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorTargetMismatch(expected: string, actual: string, options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorUnexpected(message: string, options?: { readonly why?: string; readonly fix?: string; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
