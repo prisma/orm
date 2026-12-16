@@ -7,8 +7,13 @@ export type IndexColumn =
   | string
   | {
       readonly name: string;
-      readonly direction?: 'asc' | 'desc';
+      readonly direction: 'asc' | 'desc';
       readonly nulls?: 'first' | 'last';
+    }
+  | {
+      readonly name: string;
+      readonly direction?: 'asc' | 'desc';
+      readonly nulls: 'first' | 'last';
     };
 
 export function indexColumnName(column: IndexColumn): string {

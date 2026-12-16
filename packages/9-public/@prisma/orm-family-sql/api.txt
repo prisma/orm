@@ -1488,7 +1488,7 @@
 ./contract/index-naming: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
 ./contract/index-naming: function indexColumnName(column: IndexColumn): string
 ./contract/index-naming: type AuthoredIndexMethod = { readonly type: string; readonly options: Record<string, unknown> | undefined; } | { readonly type: undefined; readonly options: undefined; }
-./contract/index-naming: type IndexColumn = string | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; }
+./contract/index-naming: type IndexColumn = string | { readonly name: string; readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; } | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last'; }
 ./contract/index-types: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract/index-types: function defineIndexTypes(): IndexTypeBuilder<Record<never, never>>
 ./contract/index-types: interface IndexTypeBuilder, required method add<TLit extends string, TOpts>(typeLiteral: TLit, entry: IndexTypeDeclaration<TOpts>): IndexTypeBuilder<TMap & Record<TLit, { readonly options: TOpts; }>>
@@ -2064,7 +2064,7 @@
 ./contract: type ForeignKeyOptions = { readonly name?: string; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; readonly index?: ForeignKeyIndex; }
 ./contract: type HasCapabilities<Capabilities, Required extends string> = string extends CapabilityKeysIn<Capabilities> ? false : [Required] extends [CapabilityKeysIn<Capabilities>] ? true : false
 ./contract: type HasExecutionCreateDefault<C, NsId extends string, TableName extends string, ColumnName extends string> = string extends TableName ? false : [ExecutionCreateDefaultsByTable<C> extends { readonly [Name in TableName]: infer Entry; } ? Extract<Entry, { readonly ref: { readonly field: ColumnName; } & ([NsId] extends [never] ? unknown : { readonly namespace: NsId; }); }> : never] extends [never] ? false : true
-./contract: type IndexColumn = string | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; }
+./contract: type IndexColumn = string | { readonly name: string; readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; } | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last'; }
 ./contract: type IndexInput = IndexElements & { readonly naming: SqlObjectNaming; readonly where: string | undefined; readonly unique: boolean; readonly type: string | undefined; readonly options: Record<string, unknown> | undefined; }
 ./contract: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
 ./contract: type IsOptionalCreateColumn<C, Column, NsId extends string, TableName extends string, ColumnName extends string> = [Column] extends [{ readonly nullable: false; }] ? [Column] extends [{ readonly default: unknown; }] ? true : HasExecutionCreateDefault<C, NsId, TableName, ColumnName> : true
@@ -5045,7 +5045,7 @@
 ./schema-ir/naming: interface WireName, readonly required property hash: string
 ./schema-ir/naming: interface WireName, readonly required property prefix: string
 ./schema-ir/naming: type CheckKind = 'elementNotNull' | 'membership' | 'shape'
-./schema-ir/naming: type IndexColumn = string | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; }
+./schema-ir/naming: type IndexColumn = string | { readonly name: string; readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; } | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last'; }
 ./schema-ir/naming: type SqlObjectNaming = ({ readonly kind: 'wire'; } & WireName) | { readonly kind: 'exact'; readonly name: string; }
 ./schema-ir/types: abstract class SqlSchemaIRNode extends IRNodeBase
 ./schema-ir/types: class PrimaryKey extends SqlSchemaIRNode implements DiffableNode

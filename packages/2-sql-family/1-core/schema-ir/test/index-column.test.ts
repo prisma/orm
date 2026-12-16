@@ -60,7 +60,7 @@ describe('isIndexColumn', () => {
 
 describe('SqlIndexIR column shape', () => {
   it('refuses an object column with neither direction nor nulls', () => {
-    expect(() => index([{ name: 'a' }])).toThrow(/column/);
+    expect(() => index([{ name: 'a' } as unknown as IndexColumn])).toThrow(/column/);
   });
 
   it('keeps mixed columns as given', () => {

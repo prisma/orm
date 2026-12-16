@@ -1,3 +1,4 @@
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { isAuthoredIndexInput } from '../src/index-naming';
@@ -55,7 +56,11 @@ describe('Index column shape', () => {
   it('refuses an object column with neither direction nor nulls', () => {
     expect(() =>
       Index.from(
-        indexInputFromSerialized({ name: 'item_idx', columns: [{ name: 'a' }], unique: false }),
+        indexInputFromSerialized({
+          name: 'item_idx',
+          columns: [{ name: 'a' } as unknown as IndexColumn],
+          unique: false,
+        }),
       ),
     ).toThrow(/column/);
   });

@@ -9,12 +9,8 @@ export function defaultIndexNulls(direction: IndexDirection | undefined): IndexN
 
 export function withoutDefaultNulls(column: IndexColumn): IndexColumn {
   if (typeof column === 'string') return column;
-  const { name, direction, nulls } = column;
-  const keepNulls = nulls !== undefined && nulls !== defaultIndexNulls(direction);
-  if (direction === undefined && !keepNulls) return name;
-  return {
-    name,
-    ...(direction !== undefined && { direction }),
-    ...(keepNulls && { nulls }),
-  };
+  const { name, direction } = column;
+  const nulls = column.nulls === defaultIndexNulls(direction) ? undefined : column.nulls;
+  if (nulls === undefined) return direction === undefined ? name : { name, direction };
+  return direction === undefined ? { name, nulls } : { name, direction, nulls };
 }
