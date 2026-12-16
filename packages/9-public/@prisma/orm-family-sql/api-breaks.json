@@ -12956,7 +12956,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "4c53e4e804a8a5d2",
+    "fingerprint": "921b31dfdd220b6c",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
   },
   {
@@ -12965,7 +12965,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "66cd7db2e5c16baa",
+    "fingerprint": "5429bfcb3eb2577d",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
   },
   {
@@ -13793,8 +13793,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "847337e80af7dc33",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "fingerprint": "e94d760f19623303",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block. It also reaches the `@@index` attribute spec, whose parsed `fields` are now `(TypedFuncCall | string)[]` where they were `string[]`: an element is a field name or a parsed `sort(field, ...)` call, whose `args.field` holds the field name."
   },
   {
     "path": "./family/pack",
