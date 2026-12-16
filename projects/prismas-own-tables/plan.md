@@ -19,7 +19,7 @@ Ten slices, one pull request each, in this order. PostgreSQL comes first because
 | 7. Storing contracts becomes a feature every target can provide, with a setting | Merged in [prisma/orm#31437](https://github.com/prisma/orm/pull/31437). Spec: [slices/7-contract-store/spec.md](slices/7-contract-store/spec.md). The setting is `db.ledgerContracts`; PostgreSQL provides the contract store, other targets do not yet |
 | 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
 | 9. Remove the contract signature fields no target uses | Merged in [prisma/orm#31434](https://github.com/prisma/orm/pull/31434). `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
-| 10. Studio and the Console explain a database that stores no contracts | Not started. Starts once slice 7 has defined the setting |
+| 10. Studio and the Console show a migration with no stored contract simply and consistently | Being built in prisma/studio and prisma/pdp-control-plane, by two sessions. Spec: [slices/10-studio-console/spec.md](slices/10-studio-console/spec.md). Becomes "Done" once both pull requests have merged |
 | 11. Fix the defects recorded during the project | Merged in [prisma/orm#31450](https://github.com/prisma/orm/pull/31450). Fixes the advice after a failed first migration on a fresh database, the unreadable-snapshot warning, and the three copies of the reserved-name check. The duplicate ledger row from two racing commands is being designed |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename
@@ -130,9 +130,19 @@ Once MongoDB keeps its records in Prisma's collections, no target writes or read
 - Change the CLI test helper `packages/1-framework/3-tooling/cli/test/helpers/database-config.ts`, which models policies kept on the application signature, to model them where every target keeps them: the database's configuration.
 - Record the removals in `api-breaks.json` and in upgrade instructions for extension authors.
 
-## Slice 10. Studio and the Console explain a database that stores no contracts
+## Slice 10. Studio and the Console show a migration with no stored contract simply and consistently
 
-Studio (`prisma/studio`) and the Console (`prisma/pdp-control-plane`) are part of this project's work. Once slice 7's setting exists, a database may have migrations with no stored contract because the project turned storing off. Studio's Migrations view then tells the user to upgrade Prisma, and the Console's recorded-schema page and MCP tool say "Update Prisma 8 and apply a migration to record it". Neither helps. Change both to say that the project does not store contracts and how to turn it on, read contracts through slice 7's interface rather than PostgreSQL's table directly where they can, and remove the remaining "Prisma Next" wording from Studio.
+Since slice 7, a database may have migrations whose contract is not stored, because the project turned storing off, or because a migration's snapshot could not be read. Studio's Migrations view and the Console then show advice that does not help, and Studio draws a migration with a missing contract as if every model were removed or added. The spec is [slices/10-studio-console/spec.md](slices/10-studio-console/spec.md).
+
+**Built** in prisma/studio and prisma/pdp-control-plane, by two sessions. Studio and the Console keep reading the tables directly; `ControlClient.readContract` is for readers that use the ORM. In prisma/orm this slice changes only this plan and the documentation of `readContract`.
+
+**Release steps,** in order:
+
+1. The Studio pull request, then a Studio release.
+2. The Console pull request, with its bump to that Studio release. Its message change alone does not need the release, so it may ship earlier as its own pull request.
+3. A prisma-cli bump to that Studio release, and a prisma-cli release, for `prisma studio`.
+
+Steps 1 to 3 go on the stream lead's rollout checklist, with the list of Studio's other unreleased changes that the release also carries. This slice's row becomes "Done" once the Studio and Console pull requests have merged.
 
 ## Slice 11. Fix the defects recorded during the project
 

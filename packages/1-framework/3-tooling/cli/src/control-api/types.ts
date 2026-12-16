@@ -1109,7 +1109,7 @@ export interface ControlClient {
   readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>;
 
   /**
-   * Reads the contract the database's contract store holds under `storageHash`, as it was stored: `unsupported` where the family keeps no contract store, `missing` where it holds none under that hash, as for a migration applied without storing its contract.
+   * Reads the contract the database's contract store holds under `storageHash`, as it was stored: `unsupported` where the family keeps no contract store, so the target never stores contracts, and `missing` where the store holds none under that hash. A reader can tell those two apart, but not why a contract is missing: on PostgreSQL a migration applied with storing off reads as `missing`, like one whose snapshot was missing or malformed when it was applied, and either reads as `found` when an earlier migration stored a contract under the same hash.
    *
    * Every contract this release stores is a contract document, with its `formatVersion`. A contract an earlier release stored may lack `formatVersion`, because it was stored from the contract Prisma built in memory, so a reader should accept a document without one.
    *
