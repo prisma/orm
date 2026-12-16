@@ -5,6 +5,7 @@ import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BIN_GROUPS as BinGroups } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 
 const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
@@ -92,7 +93,7 @@ function harness(config: Record<string, unknown>) {
 }
 
 describe('migration log', () => {
-  it('settles as a completed envelope carrying the ledger document', async () => {
+  it('settles as a completed envelope carrying the ledger, in a result its published schema describes', async () => {
     mocks.readLedger.mockResolvedValue([ledgerEntry()]);
 
     const run = await harness(ormConfig()).run(['migration', 'log', '--json'], {
@@ -101,16 +102,13 @@ describe('migration log', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: '1 migration(s) applied',
+    expect(resultMatchingOutputSchema('migration log', run.envelope)).toEqual({
       records: [
         {
-          space: 'app',
-          name: '20260601T0800_initial',
-          hash: 'mig-hash',
-          fromContract: null,
-          toContract: 'dest-hash',
+          spaceId: 'app',
+          dirName: '20260601T0800_initial',
+          migrationHash: 'mig-hash',
+          to: 'dest-hash',
           appliedAt: '2026-06-01T08:00:00.000Z',
           operationCount: 3,
         },

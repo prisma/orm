@@ -10,6 +10,7 @@ import type { ContractEmitCommandDeps } from '../../src/orm/contract/emit';
 import { createContractEmitCommand } from '../../src/orm/contract/emit';
 import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 
 /**
  * The command is mounted from the factory with the operation injected, so no
@@ -104,23 +105,22 @@ function countingLoader(config: Record<string, unknown> = ormConfig()): {
 }
 
 describe('contract emit', () => {
-  it('settles as a completed envelope carrying the emit document', async () => {
+  it('settles as a completed envelope carrying the hashes and the files, in a result its published schema describes', async () => {
     const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
     expect(run.exitCode).toBe(0);
     expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      storageHash: 'storage-hash',
-      executionHash: 'execution-hash',
-      profileHash: 'profile-hash',
-      outDir: OUTPUT_DIR,
+    expect(resultMatchingOutputSchema('contract emit', run.envelope)).toEqual({
+      contract: {
+        storageHash: 'storage-hash',
+        executionHash: 'execution-hash',
+        profileHash: 'profile-hash',
+      },
       files: {
         json: join(OUTPUT_DIR, 'contract.json'),
         dts: join(OUTPUT_DIR, 'contract.d.ts'),
       },
       pinnedFiles: [],
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -392,7 +392,13 @@ describe('contract emit', () => {
     it('carries it in the JSON document', async () => {
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
-      expect(run.presented?.data).toMatchObject({ rewrittenSnapshot });
+      expect(run.presented?.data).toMatchObject({
+        rewrittenSnapshot: {
+          path: rewrittenSnapshot.dir,
+          previousProfileHash: rewrittenSnapshot.previousProfileHash,
+          profileHash: rewrittenSnapshot.profileHash,
+        },
+      });
     });
   });
 
@@ -543,19 +549,21 @@ describe('contract emit', () => {
     ]);
   });
 
-  it('reports the emitter dependency warning as a warning event', async () => {
+  it('reports the type packages contract.d.ts needs and that are not installed as a warn diagnostic', async () => {
     executeContractEmit.mockResolvedValue(
-      emitResult({ validationWarning: 'sample dependency warning' }),
+      emitResult({ missingTypePackages: ['@prisma/orm-postgres'] }),
     );
 
     const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'sample dependency warning',
-    });
+    expect(run.envelope?.diagnostics).toMatchObject([
+      {
+        code: 'CONTRACT.TYPE_PACKAGES_MISSING',
+        severity: 'warn',
+        meta: { packages: ['@prisma/orm-postgres'] },
+      },
+    ]);
   });
 
   describe('contract source warnings', () => {

@@ -16,10 +16,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import {
-  issueOutcome,
-  type VerifyDatabaseSchemaResult,
-} from '@internal/framework-components/control';
+import { issueOutcome, type SchemaDiffIssue } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { EngineEvent, Envelope, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
@@ -740,11 +737,50 @@ export function engineDiagnosticCodes(run: EngineCommandResult): readonly string
   return presented.diagnostics.map((diagnostic) => diagnostic.code);
 }
 
+/** The findings an engine-run step carried on its envelope. Throws on a step that never presented a result. */
+export function engineDiagnostics(run: EngineCommandResult): readonly Diagnostic[] {
+  const presented = run.presented;
+  if (presented === undefined) {
+    throw new Error(`Step never presented a result (exit ${run.exitCode}):\n${run.stderr}`);
+  }
+  return presented.diagnostics;
+}
+
 /** A schema issue as the journeys assert it: where it is, what kind of node, and whether it is missing, extra or different. */
 export interface ExpectedVerifyIssue {
   readonly path: readonly string[];
   readonly nodeKind: string;
   readonly outcome: ReturnType<typeof issueOutcome>;
+}
+
+/** A schema issue in a `db verify --json` result. */
+export type DbVerifyIssueJson = Omit<SchemaDiffIssue, 'explanation'>;
+
+/** The `--json` result of `db verify`. */
+export interface DbVerifyJson {
+  readonly mode: 'full' | 'signature-only' | 'schema-only';
+  readonly outcome: 'match' | 'signature-mismatch' | 'schema-drift';
+  readonly contract: { readonly storageHash: string; readonly profileHash?: string };
+  readonly target: { readonly familyId: string; readonly id: string };
+  readonly signature?: {
+    readonly storageHash?: string;
+    readonly profileHash?: string;
+  };
+  readonly schemaVerification: 'performed' | 'skipped';
+  readonly strict?: boolean;
+  readonly spaces?: readonly {
+    readonly spaceId: string;
+    readonly issues: readonly DbVerifyIssueJson[];
+    readonly warnings: readonly DbVerifyIssueJson[];
+  }[];
+  readonly unclaimed?: readonly string[];
+  readonly missingCodecs?: readonly string[];
+  readonly codecCoverageSkipped?: boolean;
+}
+
+/** Every schema issue a `db verify --json` run reported, across its contract spaces. */
+export function dbVerifyIssues(run: EngineCommandResult): readonly DbVerifyIssueJson[] {
+  return (parseJsonOutput<DbVerifyJson>(run).spaces ?? []).flatMap((space) => space.issues);
 }
 
 /**
@@ -756,21 +792,24 @@ export async function expectStrictVerifyIssues(
   expectedIssues: readonly ExpectedVerifyIssue[] = [],
 ): Promise<void> {
   const result = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
-  const document = engineDocument<VerifyDatabaseSchemaResult>(result);
+  const document = engineDocument<DbVerifyJson>(result);
+  const spaces = document.spaces ?? [];
   expect(
     {
-      ok: document.ok,
-      strict: document.meta?.strict,
-      issues: document.schema.issues.map((issue) => ({
-        path: issue.path,
-        nodeKind: (issue.expected ?? issue.actual)?.nodeKind,
-        outcome: issueOutcome(issue),
-      })),
-      warnings: document.schema.warnings?.issues ?? [],
+      outcome: document.outcome,
+      strict: document.strict,
+      issues: spaces.flatMap((space) =>
+        space.issues.map((issue) => ({
+          path: issue.path,
+          nodeKind: (issue.expected ?? issue.actual)?.nodeKind,
+          outcome: issueOutcome(issue),
+        })),
+      ),
+      warnings: spaces.flatMap((space) => space.warnings),
     },
     `${subject}: db verify --schema-only --strict\n${stripAnsi(result.stderr)}`,
   ).toEqual({
-    ok: expectedIssues.length === 0,
+    outcome: expectedIssues.length === 0 ? 'match' : 'schema-drift',
     strict: true,
     issues: expectedIssues,
     warnings: [],
@@ -779,35 +818,45 @@ export async function expectStrictVerifyIssues(
 
 export { EMPTY_CONTRACT_HASH };
 
+/** A migration in a `migration status --json` result. `from` is absent for a baseline; `status` when the migration is on neither side of the path. */
 export interface MigrationStatusMigrationJson {
-  readonly status: 'applied' | 'pending' | null;
-  readonly name: string;
-  readonly hash: string;
-  readonly fromContract: string | null;
-  readonly toContract: string;
+  readonly dirName: string;
+  readonly migrationHash: string;
+  readonly from?: string;
+  readonly to: string;
+  readonly createdAt: string;
+  readonly providedInvariants: readonly string[];
+  readonly operationCount: number;
+  readonly refs: readonly string[];
+  readonly status?: 'applied' | 'pending';
 }
 
+export type MigrationStatusState = 'up-to-date' | 'pending' | 'no-path';
+
+export type MigrationStatusOrigin =
+  | 'signed'
+  | 'unsigned'
+  | 'signature-not-in-graph'
+  | 'given'
+  | 'unknown';
+
 export interface MigrationStatusSpaceJson {
-  readonly space: string;
-  readonly currentContract: string | null;
+  readonly spaceId: string;
+  readonly origin: MigrationStatusOrigin;
+  readonly state?: MigrationStatusState;
+  readonly currentContract?: string;
   readonly targetContract: string;
   readonly migrations: readonly MigrationStatusMigrationJson[];
 }
 
-export interface MigrationStatusDiagnosticJson {
-  readonly code: string;
-  readonly message: string;
-  readonly severity?: string;
-  readonly hints?: readonly string[];
-  readonly ref?: string;
-  readonly invariants?: readonly string[];
-}
-
+/** The `--json` result of `migration status`. Its findings are the envelope's diagnostics: read them with {@link engineDiagnostics}. */
 export interface MigrationStatusJson {
-  readonly ok: true;
   readonly spaces: readonly MigrationStatusSpaceJson[];
-  readonly summary: string;
-  readonly diagnostics?: readonly MigrationStatusDiagnosticJson[];
+  readonly policyDifferences?: readonly {
+    readonly setting: string;
+    readonly declared: string | readonly string[];
+    readonly inForce: string | readonly string[];
+  }[];
 }
 
 export function readEmittedContractStorageHash(ctx: JourneyContext): string {
@@ -838,7 +887,7 @@ export function migrationStatusAppSpace(
   json: MigrationStatusJson,
   spaceId = 'app',
 ): MigrationStatusSpaceJson {
-  const space = json.spaces.find((entry) => entry.space === spaceId);
+  const space = json.spaces.find((entry) => entry.spaceId === spaceId);
   if (space === undefined) {
     throw new Error(`status JSON has no space ${spaceId}`);
   }

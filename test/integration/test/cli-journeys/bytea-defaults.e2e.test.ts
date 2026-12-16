@@ -46,7 +46,7 @@ const STORED_DEFAULTS = {
 };
 
 interface SchemaVerifyResult {
-  readonly schema: { readonly issues: readonly unknown[] };
+  readonly spaces: readonly { readonly issues: readonly unknown[] }[];
 }
 
 function output(result: { stdout: string; stderr: string }): string {
@@ -70,7 +70,7 @@ function storageHash(ctx: JourneyContext): string {
 
 async function schemaIssues(ctx: JourneyContext): Promise<readonly unknown[]> {
   const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
-  return parseJsonOutput<SchemaVerifyResult>(verify).schema.issues;
+  return parseJsonOutput<SchemaVerifyResult>(verify).spaces.flatMap((space) => space.issues);
 }
 
 /** The bytes each default stores, read as UTF-8 text from a row inserted with only its id. */

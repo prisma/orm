@@ -77,7 +77,7 @@ describe('the orm command family', () => {
     expect(error.docsUrl).toBe(docsUrlFor(error.code));
   });
 
-  it('retires the removed verb, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
+  it('retires the removed verb, db migrate --show, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
     expect(
       ormCommandFamily.redirects.map(({ from, flag, replacement }) => ({
         from,
@@ -90,6 +90,7 @@ describe('the orm command family', () => {
         flag: undefined,
         replacement: ['{bin} db migrate --to <contract>'],
       },
+      { from: 'db migrate', flag: 'show', replacement: ['{bin} db migrate --dry-run'] },
       { from: 'migration status', flag: 'graph', replacement: ['{bin} migration graph'] },
       {
         from: 'migration status',
@@ -322,6 +323,25 @@ describe('a retired invocation', () => {
     for (const redirect of ormCommandFamily.redirects) {
       expect(redirect.reason).not.toContain('npx');
     }
+  });
+
+  it('answers db migrate --show with db migrate --dry-run, at exit 2', async () => {
+    const loader = recordingLoader();
+
+    const run = await harness(loader.loadConfig).run(['db', 'migrate', '--show', '--json']);
+
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.COMMAND_MOVED' },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Use the replacement',
+          command: 'prisma-test db migrate --dry-run',
+        },
+      ],
+    });
   });
 
   it('answers a retired status flag with the command that replaced it', async () => {

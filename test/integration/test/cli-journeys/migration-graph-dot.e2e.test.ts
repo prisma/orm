@@ -74,7 +74,9 @@ withTempDir(({ createTempDir }) => {
 
         expect(graph.exitCode, 'graph exit code').toBe(0);
         expect(graph.presented?.data).not.toHaveProperty('dot');
-        expect(graph.presented?.data).toMatchObject({ ok: true });
+        expect(graph.presented?.data).toMatchObject({
+          spaces: expect.arrayContaining([expect.objectContaining({ spaceId: 'app' })]),
+        });
       },
       timeouts.typeScriptCompilation,
     );

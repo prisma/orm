@@ -8,6 +8,7 @@ import { BIN_GROUPS } from '../../src/orm/cli';
 import { createContractInferCommand } from '../../src/orm/contract/infer';
 import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const PSL = 'model User {\n  id Int @id\n}\n';
@@ -105,13 +106,9 @@ describe('contract infer', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Contract inferred successfully',
+    expect(resultMatchingOutputSchema('contract infer', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { path: 'generated/contract.prisma' },
-      meta: { dbUrl: 'postgres://****:****@localhost:5432/appdb' },
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -181,13 +178,17 @@ describe('contract infer', () => {
       { cwd: dir },
     );
 
-    expect(run1.events).not.toContainEqual(expect.objectContaining({ severity: 'warn' }));
+    expect(run1.envelope?.diagnostics).toEqual([]);
     expect(run2.exitCode).toBe(0);
-    expect(run2.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'Overwriting existing file: contract.prisma',
-    });
+    expect(run2.envelope?.diagnostics).toEqual([
+      {
+        code: 'CLI.OUTPUT_FILE_OVERWRITTEN',
+        severity: 'warn',
+        summary: 'Overwrote the existing file contract.prisma',
+        nextActions: [],
+        where: { path: 'contract.prisma' },
+      },
+    ]);
     expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(PSL);
   });
 

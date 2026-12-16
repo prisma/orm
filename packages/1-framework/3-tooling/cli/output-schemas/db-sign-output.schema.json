@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db sign --json",
+  "type": "object",
+  "properties": {
+    "advancedRefs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["hash", "name", "spaceId"]
+      }
+    },
+    "spaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          },
+          "outcome": {
+            "type": "string",
+            "description": "How the space ended. `created`: it had no signature; `updated`: its signature held another contract, now in `previous`; `unchanged`: it was already signed with this contract"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "object",
+            "properties": {
+              "storageHash": {
+                "type": "string"
+              },
+              "profileHash": {
+                "type": "string"
+              }
+            },
+            "required": ["storageHash"]
+          }
+        },
+        "required": ["contract", "outcome", "spaceId"]
+      }
+    }
+  },
+  "required": ["advancedRefs", "spaces"]
+}

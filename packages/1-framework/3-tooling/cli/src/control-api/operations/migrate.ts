@@ -540,7 +540,7 @@ function recordedOperations(
 
 /**
  * Refuses a run whose pending migrations, in any space, lose data or change who can read or write
- * data where the run's data protection policy forbids it. `db migrate`, `db migrate --show` and the
+ * data where the run's data protection policy forbids it. `db migrate`, `db migrate --dry-run` and the
  * control API's `migrate` all decide it here.
  */
 export function refuseForbiddenMigrations(args: {
@@ -902,7 +902,7 @@ export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePat
 /**
  * Plans every contract space from the database's signatures and refuses with
  * `MIGRATION.SIGNATURE_NOT_IN_GRAPH` for the first space, the application space first, whose signature is
- * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --show`
+ * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --dry-run`
  * and the control API's `migrate` all decide it here, so they refuse the same database with the
  * same envelope.
  */
@@ -1017,6 +1017,28 @@ interface BuildSuccessArgs {
   readonly summary: string;
 }
 
+/** How the application space's path was chosen, as `db migrate` reports it; `--dry-run` reports the same. */
+export function migratePathDecisionOf(plan: PerSpacePlan): MigratePathDecision | undefined {
+  const decision = plan.pathDecision;
+  if (decision === undefined) return undefined;
+  return {
+    fromHash: decision.fromHash,
+    toHash: decision.toHash,
+    alternativeCount: decision.alternativeCount,
+    tieBreakReasons: decision.tieBreakReasons,
+    ...(decision.refName !== undefined ? { refName: decision.refName } : {}),
+    requiredInvariants: decision.requiredInvariants ?? [],
+    satisfiedInvariants: decision.satisfiedInvariants ?? [],
+    selectedPath: decision.selectedPath.map((entry) => ({
+      dirName: entry.dirName,
+      migrationHash: entry.migrationHash,
+      from: entry.from,
+      to: entry.to,
+      invariants: entry.invariants,
+    })),
+  };
+}
+
 function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
   // The signature hash surfaced at the top level is the **app space's**
   // post-migrate signature (the top-level `signatureHash` field).
@@ -1027,12 +1049,11 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
   const appSignatureHash =
     appResolution?.entry.plan.destination.storageHash ?? requireHeadRef(args.aggregate.app).hash;
 
-  // Per-migration entries (one per authored edge) preserve the
-  // `migrationsApplied` count semantics for back-compat with existing
-  // JSON-shape consumers (e.g. `parsed.applied.length` in integration
-  // tests). The aggregate per-space breakdown lives on `perSpace[]`.
+  // One entry per migration directory that ran. A space with no migration directory, such as an
+  // all-external one, moves its signature through a fabricated edge with no `dirName`; that is not
+  // a migration, and `perSpace[]` reports it.
   const applied = args.orderedResolutions.flatMap((r) => {
-    const edges = r.entry.migrationEdges;
+    const edges = r.entry.migrationEdges.filter((edge) => edge.dirName !== '');
     return edges.map((edge) => ({
       spaceId: r.spaceId,
       dirName: edge.dirName,
@@ -1043,27 +1064,8 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
     }));
   });
 
-  const appPlan = appResolution?.entry;
-  const pathDecision: MigratePathDecision | undefined = appPlan?.pathDecision
-    ? {
-        fromHash: appPlan.pathDecision.fromHash,
-        toHash: appPlan.pathDecision.toHash,
-        alternativeCount: appPlan.pathDecision.alternativeCount,
-        tieBreakReasons: appPlan.pathDecision.tieBreakReasons,
-        ...(appPlan.pathDecision.refName !== undefined
-          ? { refName: appPlan.pathDecision.refName }
-          : {}),
-        requiredInvariants: appPlan.pathDecision.requiredInvariants ?? [],
-        satisfiedInvariants: appPlan.pathDecision.satisfiedInvariants ?? [],
-        selectedPath: appPlan.pathDecision.selectedPath.map((entry) => ({
-          dirName: entry.dirName,
-          migrationHash: entry.migrationHash,
-          from: entry.from,
-          to: entry.to,
-          invariants: entry.invariants,
-        })),
-      }
-    : undefined;
+  const pathDecision =
+    appResolution === undefined ? undefined : migratePathDecisionOf(appResolution.entry);
 
   return {
     migrationsApplied: applied.length,

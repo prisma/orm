@@ -431,7 +431,7 @@ describe('errorContractNotInGraph', () => {
       ],
       meta: {
         resolvedHash: OFF_GRAPH,
-        refName: 'db',
+        ref: { name: 'db' },
         reachableRefs: [],
         historyEndDirectories: ['second'],
       },

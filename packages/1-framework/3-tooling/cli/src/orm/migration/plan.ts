@@ -2,12 +2,13 @@ import { ormConfigSection } from '@internal/config-loader';
 import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations, Text, TreeNode } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
-import type { NextAction } from '@prisma/cli-engine/protocol';
+import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { join, resolve } from 'pathe';
 import type { ContractSpaceSeedPhaseRecord } from '../../control-api/operations/contract-space-seed-phase';
 import type { MigrationPlanResult } from '../../control-api/operations/migration-plan';
 import { executeMigrationPlanCommand } from '../../control-api/operations/migration-plan';
+import type { DefaultOriginForks } from '../../control-api/operations/plan-resolution';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { shellQuoted, statementFlag } from '../../control-api/statements/statement-flag';
 import { convertAndDelete, isStatementVerb } from '../../control-api/statements/statement-text';
@@ -19,15 +20,17 @@ import {
 } from '../../utils/contract-ref-forms';
 import { previewBlockHeader } from '../../utils/formatters/migrations';
 import { runCommandAction } from '../../utils/next-actions';
-import { plannerWarningText } from '../../utils/planner-warning-text';
 import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
   selfEmitCommand,
 } from '../../utils/printed-command';
+import { plannerWarningDiagnostic } from '../db/run-findings';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import { type MigrationPlanOutput, migrationPlanOutputOf } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { promptPlanQuestions } from '../plan-question-prompt';
 import { appliedStatementBlocks } from '../statement-blocks';
 import { migrationPlanStatementVerbs } from '../statement-verbs';
@@ -162,18 +165,32 @@ function temporaryValueBlocks(result: MigrationPlanResult): readonly Block[] {
   );
 }
 
-function warningBlocks(result: MigrationPlanResult): readonly Block[] {
+function originForksDiagnostic(forks: DefaultOriginForks): Diagnostic {
+  return {
+    code: 'MIGRATION.PLAN_ORIGIN_FORKS',
+    severity: 'warn',
+    summary: `The default origin ref '${forks.refName}' points at ${forks.refHash}, which already has a migration leading to ${forks.outgoingTo.join(', ')}`,
+    why: 'Planning from it forks the migration graph; pass --from to choose the origin explicitly.',
+    nextActions: [],
+    meta: {
+      ref: { name: forks.refName, hash: forks.refHash },
+      outgoingTo: [...forks.outgoingTo],
+    },
+  };
+}
+
+/** The origin caveat and the planner's warnings, as `warn` diagnostics. */
+function planDiagnostics(result: MigrationPlanResult): readonly Diagnostic[] {
   return [
-    ...(result.warnings ?? []),
-    ...(result.plannerWarnings ?? []).map(plannerWarningText),
-  ].map((text): Block => ({ kind: 'summary', status: 'warn', text }));
+    ...(result.originForks === undefined ? [] : [originForksDiagnostic(result.originForks)]),
+    ...(result.plannerWarnings ?? []).map(plannerWarningDiagnostic),
+  ];
 }
 
 function planBlocks(result: MigrationPlanResult, migrationsRelative: string): readonly Block[] {
   const outcome = outcomeFields(result, migrationsRelative);
   if (result.noOp) {
     return [
-      ...warningBlocks(result),
       {
         kind: 'summary',
         status: 'ok',
@@ -185,7 +202,6 @@ function planBlocks(result: MigrationPlanResult, migrationsRelative: string): re
   }
   if (result.pendingPlaceholders === true) {
     return [
-      ...warningBlocks(result),
       { kind: 'summary', status: 'warn', text: result.summary },
       ...originNoticeBlocks(result),
       ...operationBlocks(result),
@@ -195,7 +211,6 @@ function planBlocks(result: MigrationPlanResult, migrationsRelative: string): re
     ];
   }
   return [
-    ...warningBlocks(result),
     {
       kind: 'summary',
       status: result.operations.length === 0 ? 'warn' : 'ok',
@@ -266,6 +281,7 @@ function planNextActions(
 
 function planPresentations(inputs: {
   readonly document: MigrationPlanResult;
+  readonly output: MigrationPlanOutput;
   readonly contractPath: string;
   readonly appMigrationsRelative: string;
   readonly migrationsRelative: string;
@@ -290,7 +306,7 @@ function planPresentations(inputs: {
       },
       ...planBlocks(inputs.document, inputs.migrationsRelative),
     ],
-    json: () => inputs.document,
+    json: () => inputs.output,
     next: () =>
       planNextActions(inputs.document, inputs.migrationsRelative, inputs.invocation, inputs.to),
   };
@@ -317,6 +333,7 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
         'migration plan --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration plan'),
     args: {
       flags: {
         name: flag.string({ brief: 'Name slug for the migration directory', placeholder: 'slug' }),
@@ -400,11 +417,13 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
       });
 
       const contractPath = contractPathFor(ctx.config);
+      const output = migrationPlanOutputOf(planned.value);
       return ok(
         ctx.present(
-          { data: planned.value },
+          { data: output, diagnostics: planDiagnostics(planned.value) },
           planPresentations({
             document: planned.value,
+            output,
             contractPath:
               contractPath === undefined ? '(unset)' : displayPath(contractPath, ctx.cwd),
             appMigrationsRelative: displayPath(appMigrationsDirFor(ctx.config), ctx.cwd),

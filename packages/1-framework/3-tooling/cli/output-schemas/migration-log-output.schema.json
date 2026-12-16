@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration log --json",
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "appliedAt": {
+            "type": "string"
+          },
+          "dirName": {
+            "type": "string"
+          },
+          "migrationHash": {
+            "type": "string"
+          },
+          "operationCount": {
+            "type": "number"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          }
+        },
+        "required": ["appliedAt", "dirName", "migrationHash", "operationCount", "spaceId", "to"]
+      }
+    }
+  },
+  "required": ["records"]
+}

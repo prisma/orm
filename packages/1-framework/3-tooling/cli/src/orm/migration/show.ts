@@ -17,7 +17,6 @@ import { positional } from '@prisma/cli-engine';
 import type { CliStructuredError, Result } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
-import type { MigrationShowResult, ShowMigration } from '../../commands/json/schemas';
 import { createControlClient } from '../../control-api/client';
 import {
   errorFromCaught,
@@ -38,7 +37,13 @@ import { findPackageByDirPath, resolveAppTargetPath } from '../../utils/migratio
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import { previewOf } from '../output/db';
+import type { MigrationShowOutput } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { migrationEndsOf, operationOf } from '../output/shapes';
 import { appMigrationsDirFor, contractPathFor, displayPath, migrationsDirFor } from './paths';
+
+type ShowMigration = MigrationShowOutput['migration'];
 
 /** One node per operation, the destructive ones carrying the warning glyph. */
 function operationNodes(migration: ShowMigration): readonly TreeNode[] {
@@ -84,7 +89,7 @@ function operationBlocks(migration: ShowMigration): readonly Block[] {
  */
 function previewBlocks(migration: ShowMigration): readonly Block[] {
   const statements = migration.preview.statements
-    .map((statement) => renderPreviewStatement(statement.text, statement.language))
+    .map((statement) => renderPreviewStatement(statement.body, statement.language))
     .filter((text): text is string => text !== undefined);
   if (statements.length === 0) {
     return [];
@@ -101,7 +106,7 @@ function previewBlocks(migration: ShowMigration): readonly Block[] {
 }
 
 function showPresentations(inputs: {
-  readonly document: MigrationShowResult;
+  readonly document: MigrationShowOutput;
   readonly contractPath: string;
   readonly appMigrationsRelative: string;
   readonly target: string;
@@ -109,11 +114,11 @@ function showPresentations(inputs: {
   const migration = inputs.document.migration;
   return {
     stdout: () => [
-      ['name', migration.name],
-      ['space', migration.space],
-      ...(migration.fromContract === null ? [] : [['from', migration.fromContract]]),
-      ['to', migration.toContract],
-      ['hash', migration.hash],
+      ['name', migration.dirName],
+      ['space', migration.spaceId],
+      ...(migration.from === undefined ? [] : [['from', migration.from]]),
+      ['to', migration.to],
+      ['hash', migration.migrationHash],
       ['created', migration.createdAt],
       ...migration.operations.map((operation) => [
         'operation',
@@ -133,19 +138,19 @@ function showPresentations(inputs: {
           { label: 'target', value: inputs.target },
         ],
       },
-      { kind: 'summary', status: 'ok', text: [{ text: migration.name, tone: 'emphasis' }] },
+      { kind: 'summary', status: 'ok', text: [{ text: migration.dirName, tone: 'emphasis' }] },
       {
         kind: 'fields',
         rows: [
           {
             label: 'from',
             value:
-              migration.fromContract === null
+              migration.from === undefined
                 ? [{ text: '(baseline)', tone: 'muted' }]
-                : [{ text: migration.fromContract, tone: 'identifier' }],
+                : [{ text: migration.from, tone: 'identifier' }],
           },
-          { label: 'to', value: [{ text: migration.toContract, tone: 'identifier' }] },
-          { label: 'hash', value: [{ text: migration.hash, tone: 'identifier' }] },
+          { label: 'to', value: [{ text: migration.to, tone: 'identifier' }] },
+          { label: 'hash', value: [{ text: migration.migrationHash, tone: 'identifier' }] },
           { label: 'created', value: [{ text: migration.createdAt, tone: 'muted' }] },
         ],
       },
@@ -227,6 +232,7 @@ export const migrationShowCommand = defineOrmCommand({
       'migration show 20260101_100000_add_user --json',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration show'),
   args: {
     positionals: {
       target: positional.string({
@@ -323,24 +329,19 @@ export const migrationShowCommand = defineOrmCommand({
     });
     const ops = castAs<readonly MigrationPlanOperation[]>(pkg.ops);
     const preview = client.toOperationPreview(ops) ?? { statements: [] };
-    const migration: ShowMigration = {
-      space: APP_SPACE_ID,
-      name: pkg.dirName,
-      hash: pkg.metadata.migrationHash,
-      fromContract: pkg.metadata.from,
-      toContract: pkg.metadata.to,
-      createdAt: pkg.metadata.createdAt,
-      operations: ops.map((op) => ({
-        id: op.id,
-        label: op.label,
-        operationClass: op.operationClass,
-      })),
-      preview: { statements: [...preview.statements] },
-    };
-    const document: MigrationShowResult = {
-      ok: true,
-      summary: `Migration ${migration.name} in ${migration.space}: ${migration.operations.length} operation(s)`,
-      migration,
+    const document: MigrationShowOutput = {
+      migration: {
+        spaceId: APP_SPACE_ID,
+        ...migrationEndsOf({
+          dirName: pkg.dirName,
+          migrationHash: pkg.metadata.migrationHash,
+          from: pkg.metadata.from,
+          to: pkg.metadata.to,
+        }),
+        createdAt: pkg.metadata.createdAt,
+        operations: ops.map(operationOf),
+        preview: previewOf(preview),
+      },
     };
 
     return ok(

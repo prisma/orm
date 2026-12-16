@@ -199,7 +199,7 @@ describe('Journeys (MongoDB): a value object change updates the collection valid
     expect(verify.exitCode, `M2.05: db verify: ${verify.stderr}`).toBe(0);
     const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
     expect(
-      parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+      parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
       'M2.06: nothing left to plan',
     ).toEqual([]);
   });

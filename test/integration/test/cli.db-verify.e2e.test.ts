@@ -188,22 +188,17 @@ withTempDir(({ createTempDir }) => {
             expect(run.exitCode).toBe(0);
 
             expect(run.presented?.data).toMatchObject({
-              ok: true,
               mode: 'full',
-              summary: expect.any(String),
+              outcome: 'match',
               contract: {
                 storageHash: contract.storage.storageHash,
               },
               signature: {
                 storageHash: contract.storage.storageHash,
               },
-              target: {
-                expected: expect.any(String),
-              },
-              schema: {
-                summary: expect.any(String),
-                strict: expect.any(Boolean),
-              },
+              target: { familyId: 'sql', id: 'postgres' },
+              schemaVerification: 'performed',
+              strict: expect.any(Boolean),
             });
           },
           // Use random ports to avoid conflicts in CI (no options = random ports)
@@ -234,9 +229,8 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
 
           expect(run.presented?.data).toMatchObject({
-            ok: false,
-            summary: expect.stringContaining('does not satisfy contract'),
-            schema: expect.anything(),
+            outcome: 'schema-drift',
+            spaces: [{ spaceId: 'app', issues: expect.arrayContaining([expect.anything()]) }],
           });
         });
       },
@@ -265,10 +259,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
 
           expect(run.presented?.data).toMatchObject({
-            ok: false,
             mode: 'full',
-            summary: 'Contract signature missing',
+            outcome: 'signature-mismatch',
           });
+          expect(run.presented?.data).not.toHaveProperty('signature');
           expect(run.presented?.diagnostics).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
@@ -318,12 +312,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('satisfies contract'),
-            schema: expect.anything(),
-            meta: {
-              strict: false,
-            },
+            mode: 'schema-only',
+            outcome: 'match',
+            schemaVerification: 'performed',
+            strict: false,
           });
         });
       },
@@ -364,10 +356,7 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, ['db', 'verify', '--schema-only', '--json']);
           expect(run.exitCode).toBe(0);
 
-          expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('satisfies contract'),
-          });
+          expect(run.presented?.data).toMatchObject({ mode: 'schema-only', outcome: 'match' });
         });
       },
       timeouts.spinUpPpgDev,
@@ -451,12 +440,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('satisfies contract'),
-            schema: expect.anything(),
-            meta: {
-              strict: true,
-            },
+            mode: 'schema-only',
+            outcome: 'match',
+            schemaVerification: 'performed',
+            strict: true,
           });
         });
       },
@@ -530,11 +517,8 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
 
           expect(run.presented?.data).toMatchObject({
-            ok: false,
-            summary: expect.stringContaining('does not satisfy contract'),
-            meta: {
-              strict: true,
-            },
+            outcome: 'schema-drift',
+            strict: true,
           });
         });
       },
@@ -563,26 +547,16 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
             mode: 'signature-only',
-            summary: expect.any(String),
+            outcome: 'match',
             contract: {
               storageHash: expect.any(String),
             },
             signature: {
               storageHash: expect.any(String),
             },
-            target: {
-              expected: expect.any(String),
-            },
-            meta: {
-              contractPath: expect.any(String),
-              schemaVerification: 'skipped',
-            },
-            timings: {
-              total: expect.any(Number),
-            },
-            warning: expect.stringContaining('Schema verification skipped'),
+            target: { familyId: 'sql', id: 'postgres' },
+            schemaVerification: 'skipped',
           });
         });
       },

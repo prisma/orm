@@ -8,6 +8,7 @@ import testContractSpaceExtension from './contract-space-fixture/control';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 import {
   dbRefPath,
+  expectSpacesNotSigned,
   JOURNEY_TIMEOUT,
   postgresSignatures,
   prepareProject,
@@ -29,7 +30,7 @@ async function prismaContractSpaceRow(connectionString: string) {
 withTempDir(({ createTempDir }) => {
   describe('db sign when no space can be signed', () => {
     it(
-      "writes no signature of its spaces, no ref and no snapshot, and exits 4, having still brought Prisma's own tables up to date",
+      "writes no signature of its spaces, no ref and no snapshot, and fails, having still brought Prisma's own tables up to date",
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -44,12 +45,12 @@ withTempDir(({ createTempDir }) => {
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
-          expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
+          expectSpacesNotSigned(sign);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'failed', storageHash: appHash, previous: undefined },
+            { spaceId: 'app', outcome: 'failed', storageHash: appHash, previous: undefined },
             {
-              space: TEST_SPACE_ID,
-              status: 'missing-invariants',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'missing-invariants',
               storageHash: extHash,
               previous: undefined,
             },

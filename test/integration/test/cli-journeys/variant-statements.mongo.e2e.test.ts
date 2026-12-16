@@ -264,7 +264,7 @@ describe('Journeys (MongoDB): variant statements', {
     const after = await documents(dbName);
     await verifiedAndSettled(ctx, dbName, label, async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
     return after;
   }
@@ -545,7 +545,7 @@ describe('Journeys (MongoDB): variant statements', {
     expect(applied.exitCode, `V8.04: ${applied.stdout}\n${applied.stderr}`).toBe(0);
     await verifiedAndSettled(empty, 'mongo_v8_empty', 'V8', async () => {
       const further = await runDbUpdate(empty, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
 
     const held = setup('mongo_v8_held');
@@ -669,7 +669,7 @@ describe('Journeys (MongoDB): variant statements', {
     expect(await documents('mongo_v11_update')).toEqual(BUGS);
     await verifiedAndSettled(updated, 'mongo_v11_update', 'V11.06', async () => {
       const further = await runDbUpdate(updated, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
 
     const migrated = setup('mongo_v11_migrate');

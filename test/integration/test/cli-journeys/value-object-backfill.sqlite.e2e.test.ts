@@ -107,7 +107,7 @@ async function expectNothingLeft(ctx: JourneyContext, label: string): Promise<vo
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }
@@ -139,8 +139,8 @@ withTempDir(({ createTempDir }) => {
           '--json',
         ]);
         expect(planned.exitCode, `B1.05: plan --backfill: ${planned.stderr}`).toBe(0);
-        expect(parseJsonOutput<{ pendingPlaceholders?: boolean }>(planned)).toMatchObject({
-          pendingPlaceholders: true,
+        expect(parseJsonOutput<{ placeholderPaths?: readonly string[] }>(planned)).toMatchObject({
+          placeholderPaths: [expect.any(String)],
         });
         expect(
           parseJsonOutput<{ operations: readonly { label: string }[] }>(planned).operations.map(
@@ -343,8 +343,8 @@ withTempDir(({ createTempDir }) => {
           '--json',
         ]);
         expect(planned.exitCode, `B3.06: plan --backfill: ${planned.stderr}`).toBe(0);
-        expect(parseJsonOutput<{ pendingPlaceholders?: boolean }>(planned)).toMatchObject({
-          pendingPlaceholders: true,
+        expect(parseJsonOutput<{ placeholderPaths?: readonly string[] }>(planned)).toMatchObject({
+          placeholderPaths: [expect.any(String)],
         });
         const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
         const written = readFileSync(join(dir, 'migration.ts'), 'utf-8');

@@ -1,5 +1,5 @@
 import { docsUrlFor } from '@internal/utils/structured-error';
-import type { CliStructuredError, Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
+import { CliStructuredError, type NextAction } from '@prisma/cli-engine/protocol';
 import { chooseAction, runCommandAction } from '../utils/next-actions';
 
 /** The invocation that finishes what a failed `init` phase started. */
@@ -8,11 +8,10 @@ export const EMIT_COMMAND = 'prisma contract emit';
 export const DB_SIGN_COMMAND = 'prisma db sign';
 
 /**
- * The command's own record of a phase that failed after the scaffold was
- * written. The scaffold is on disk and the run has a result to report, so each
- * of these rides a completed envelope as a finding rather than replacing it.
+ * A phase of `init` that failed, so the run failed. The files it already wrote stay on disk, and the error's
+ * `meta.filesWritten` lists them.
  */
-function initFinding(
+function initFailure(
   code: `${string}.${string}`,
   summary: string,
   parts: {
@@ -20,16 +19,13 @@ function initFinding(
     readonly nextActions: readonly NextAction[];
     readonly meta: Record<string, unknown>;
   },
-): Diagnostic {
-  return {
-    code,
-    severity: 'error',
-    summary,
+): CliStructuredError {
+  return new CliStructuredError(code, summary, {
     why: parts.why,
     nextActions: parts.nextActions,
     meta: parts.meta,
     docsUrl: docsUrlFor(code),
-  };
+  });
 }
 
 /**
@@ -38,11 +34,33 @@ function initFinding(
  * one that tells the user what to run; `init` adds the emit that was waiting
  * on it.
  */
-export function installFailedFinding(
+/** What a run of `init` changed in the project before it failed. */
+export interface InitFilesChanged {
+  readonly filesWritten: readonly string[];
+  readonly filesDeleted: readonly string[];
+  readonly filesRenamed: readonly { readonly from: string; readonly to: string }[];
+}
+
+export const NO_FILES_CHANGED: InitFilesChanged = {
+  filesWritten: [],
+  filesDeleted: [],
+  filesRenamed: [],
+};
+
+function filesChangedMeta(changed: InitFilesChanged) {
+  return {
+    filesWritten: [...changed.filesWritten],
+    filesDeleted: [...changed.filesDeleted],
+    filesRenamed: changed.filesRenamed.map(({ from, to }) => ({ from, to })),
+  };
+}
+
+export function installFailedError(
   failure: CliStructuredError,
-  filesWritten: readonly string[],
-): Diagnostic {
-  return initFinding('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
+  changed: InitFilesChanged,
+): CliStructuredError {
+  const { filesWritten } = changed;
+  return initFailure('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
     why: failure.why ?? failure.message,
     nextActions: [
       ...failure.nextActions,
@@ -50,7 +68,7 @@ export function installFailedFinding(
         ? chooseAction(RERUN_AFTER_INSTALL)
         : runCommandAction('Emit the contract once the dependencies are installed', EMIT_COMMAND),
     ],
-    meta: { filesWritten, install: failure.meta ?? {} },
+    meta: { ...filesChangedMeta(changed), install: failure.meta ?? {} },
   });
 }
 
@@ -58,8 +76,16 @@ export function installFailedFinding(
 export const RERUN_AFTER_INSTALL = 'Run `prisma orm init` again once the dependencies install';
 
 /** The first emit failed against the freshly written scaffold. */
-export function emitFailedFinding(cause: string, filesWritten: readonly string[]): Diagnostic {
-  return initFinding('CLI.INIT_EMIT_FAILED', 'Failed to emit contract', {
+export function emitFailedError(
+  cause: string,
+  changed: InitFilesChanged & {
+    readonly packagesInstalled: {
+      readonly deps: readonly string[];
+      readonly devDeps: readonly string[];
+    };
+  },
+): CliStructuredError {
+  return initFailure('CLI.INIT_EMIT_FAILED', 'Failed to emit contract', {
     why: `\`${EMIT_COMMAND}\` failed: ${cause}`,
     nextActions: [
       chooseAction(
@@ -67,6 +93,13 @@ export function emitFailedFinding(cause: string, filesWritten: readonly string[]
       ),
       runCommandAction('Emit the contract', EMIT_COMMAND),
     ],
-    meta: { filesWritten, cause },
+    meta: {
+      ...filesChangedMeta(changed),
+      packagesInstalled: {
+        deps: [...changed.packagesInstalled.deps],
+        devDeps: [...changed.packagesInstalled.devDeps],
+      },
+      cause,
+    },
   });
 }

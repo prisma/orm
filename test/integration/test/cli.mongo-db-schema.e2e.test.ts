@@ -55,7 +55,6 @@ describe('mongo db schema command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
         schema: {
           collections: expect.arrayContaining([
             expect.objectContaining({

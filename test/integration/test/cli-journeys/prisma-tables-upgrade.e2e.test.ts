@@ -328,12 +328,12 @@ withTempDir(({ createTempDir }) => {
         const log = await runMigrationLog(ctx, ['--json']);
         expect(log.exitCode, 'migration log').toBe(0);
         expect(
-          parseJsonOutput<{ records: { space: string; name: string }[] }>(log).records.map(
-            ({ space, name }) => ({ space, name }),
+          parseJsonOutput<{ records: { spaceId: string; dirName: string }[] }>(log).records.map(
+            ({ spaceId, dirName }) => ({ spaceId, dirName }),
           ),
         ).toEqual([
-          { space: 'app', name: first.dirName },
-          { space: 'app', name: second.dirName },
+          { spaceId: 'app', dirName: first.dirName },
+          { spaceId: 'app', dirName: second.dirName },
         ]);
       },
       timeouts.spinUpPpgDev,
@@ -452,7 +452,7 @@ withTempDir(({ createTempDir }) => {
         const log = await runMigrationLog(ctx, ['--json']);
         const initDryRun = await runDbInit(ctx, ['--dry-run', '--json']);
         const updateDryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
-        const migrateShow = await runMigrate(ctx, ['--show', '--json']);
+        const migrateDryRun = await runMigrate(ctx, ['--dry-run', '--json']);
 
         for (const [name, run] of Object.entries({
           verify,
@@ -461,7 +461,7 @@ withTempDir(({ createTempDir }) => {
           log,
           initDryRun,
           updateDryRun,
-          migrateShow,
+          migrateDryRun,
         })) {
           expect(engineError(run), name).toMatchObject({
             code: PRISMA_CONTRACT_SPACE_BEHIND,
@@ -805,7 +805,7 @@ withTempDir(({ createTempDir }) => {
           sign: LISTS_PRISMA_CONTRACT_SPACE.test(sign.stdout),
           status: LISTS_PRISMA_CONTRACT_SPACE.test(status.stdout),
         }).toEqual({ migrate: false, sign: false, status: false });
-        expect(sign.stdout).toMatch(/"(space|spaceId)":\s*"app"/);
+        expect(sign.stdout).toMatch(/"spaceId":\s*"app"/);
       },
       timeouts.spinUpPpgDev,
     );

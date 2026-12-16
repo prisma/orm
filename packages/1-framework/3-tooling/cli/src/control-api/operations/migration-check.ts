@@ -40,7 +40,6 @@ import type { FutureCase } from '@internal/utils/types';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { basename, join, relative } from 'pathe';
 import type { CheckFailure, MigrationCheckResult } from '../../commands/json/schemas';
-import { INTEGRITY_FAILED, OK, PRECONDITION } from '../../commands/migration-check/exit-codes';
 import {
   type CliStructuredError,
   errorAmbiguousMigrationRef,
@@ -552,6 +551,15 @@ function unreadableRefNamedIn(
     }
   }
   return undefined;
+}
+
+const OK = 0;
+const PRECONDITION = 2;
+const INTEGRITY_FAILED = 4;
+
+/** The check could not run on its target: the target or the space it names does not exist. */
+export function isPreconditionFailure(outcome: MigrationCheckOutcome): boolean {
+  return outcome.exitCode === PRECONDITION;
 }
 
 export interface MigrationCheckOutcome {

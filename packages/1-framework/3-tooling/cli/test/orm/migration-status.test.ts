@@ -8,6 +8,8 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
+import { statusHeadline } from '../helpers/status-headline';
 import {
   createOfflineProject,
   invariantOp,
@@ -37,7 +39,7 @@ import {
 afterEach(removeOfflineProjects);
 
 describe('migration status', () => {
-  it('settles as a completed envelope carrying the status document', async () => {
+  it('settles as a completed envelope carrying each space, in a result its published schema describes', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({
       signatures: signaturesAt(HASH_HEAD),
@@ -49,17 +51,27 @@ describe('migration status', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
-      summary: 'Up to date',
-      diagnostics: [],
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0, diagnostics: [] });
+    expect(resultMatchingOutputSchema('migration status', run.envelope)).toEqual({
       spaces: [
         {
-          space: 'app',
+          spaceId: 'app',
+          origin: 'signed',
+          state: 'up-to-date',
           currentContract: HASH_HEAD,
           targetContract: HASH_HEAD,
-          migrations: [expect.objectContaining({ status: 'applied' })],
+          migrations: [
+            {
+              dirName: expect.any(String),
+              migrationHash: project.migrationHash,
+              to: HASH_HEAD,
+              createdAt: expect.any(String),
+              providedInvariants: [],
+              operationCount: expect.any(Number),
+              refs: expect.any(Array),
+              status: 'applied',
+            },
+          ],
         },
       ],
     });
@@ -89,7 +101,7 @@ describe('migration status', () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({ signatures: signaturesAt(HASH_UNKNOWN) });
 
-    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
     });
 
@@ -98,9 +110,9 @@ describe('migration status', () => {
       { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
     expect(run.presented?.diagnostics.at(0)).toMatchObject({ meta: { spaceId: 'app' } });
-    expect(run.presented?.data).toMatchObject({
-      summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
-    });
+    expect(statusHeadline(run)).toEqual(
+      `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
+    );
   });
 
   it('warns when the signature equals the emitted contract but no migration ends there', async () => {
@@ -113,7 +125,7 @@ describe('migration status', () => {
     });
     const db = fakeDatabase({ signatures: signaturesAt(HASH_HEAD) });
 
-    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
     });
 
@@ -121,8 +133,10 @@ describe('migration status', () => {
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
       { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
+    expect(statusHeadline(run)).toEqual(
+      `The database's contract signature ${HASH_HEAD.slice(0, 12)} is not in the on-disk migration graph`,
+    );
     expect(run.presented?.data).toMatchObject({
-      summary: `The database's contract signature ${HASH_HEAD.slice(0, 12)} is not in the on-disk migration graph`,
       spaces: [{ currentContract: HASH_HEAD, targetContract: HASH_HEAD }],
     });
   });
@@ -138,7 +152,7 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics ?? []).toEqual([]);
-    expect(run.presented?.data).toMatchObject({ summary: 'No migrations found' });
+    expect(statusHeadline(run)).toEqual('No migrations found');
     expect(run.presented?.presentation.human.at(-1)).toEqual({
       kind: 'summary',
       status: 'ok',
@@ -154,18 +168,18 @@ describe('migration status', () => {
       { cwd: project.dir, isTty: { stdout: true } },
     );
 
-    expect(run.presented?.data).toMatchObject({
-      summary: expect.stringContaining(
-        'record it with `{bin} db sign --db <url>`, then plan from there',
+    expect(statusHeadline(run)).toEqual(
+      expect.stringContaining(
+        'record it with `prisma-test db sign --db <url>`, then plan from there',
       ),
-    });
+    );
   });
 
   it('offers no db sign to adopt a database with no signature whose change policy permits only migrations', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
     const db = fakeDatabase({ config: { policies: { change: ['migrate'] } } });
 
-    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
     });
 
@@ -199,17 +213,17 @@ describe('migration status', () => {
     });
 
     const run = await harness(withAllExternalExtension(driverConfig(project, db))).run(
-      ['migration', 'status', '--json'],
+      ['migration', 'status'],
       { cwd: project.dir },
     );
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toEqual([]);
+    expect(statusHeadline(run)).toEqual('Up to date');
     expect(run.presented?.data).toMatchObject({
-      summary: 'Up to date',
       spaces: expect.arrayContaining([
         expect.objectContaining({
-          space: EXTERNAL_SPACE,
+          spaceId: EXTERNAL_SPACE,
           currentContract: HASH_EXTERNAL_HEAD,
           targetContract: HASH_EXTERNAL_HEAD,
         }),
@@ -226,14 +240,14 @@ describe('migration status', () => {
     });
 
     const run = await harness(withAllExternalExtension(driverConfig(project, db))).run(
-      ['migration', 'status', '--to', HASH_HEAD, '--json'],
+      ['migration', 'status', '--to', HASH_HEAD],
       { cwd: project.dir },
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      summary: `No migration path from the database state to the head of extension space \`${EXTERNAL_SPACE}\` (${HASH_EXTERNAL_HEAD.slice(0, 12)}).`,
-    });
+    expect(statusHeadline(run)).toEqual(
+      `No migration path from the database state to the head of extension space \`${EXTERNAL_SPACE}\` (${HASH_EXTERNAL_HEAD.slice(0, 12)}).`,
+    );
   });
 
   it('records invariants the signature is missing as a warn diagnostic and still exits 0', async () => {
@@ -268,27 +282,23 @@ describe('migration status', () => {
     ]);
     expect(run.presented?.diagnostics.at(0)).toMatchObject({
       summary: 'missing invariant(s): users.email.unique',
-      meta: { invariants: ['users.email.unique'], ref: 'production' },
+      meta: { invariants: ['users.email.unique'], ref: { name: 'production' } },
     });
   });
 
-  it('keeps the findings in the json document as well as on the envelope', async () => {
+  it('reports its findings only on the envelope, and the space as signature-not-in-graph', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({ signatures: signaturesAt(HASH_UNKNOWN) });
 
     const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
     });
-    const document = run.presented?.data as { diagnostics: ReadonlyArray<{ code: string }> };
 
-    expect(document.diagnostics).toEqual([
-      {
-        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-        severity: 'warn',
-        message:
-          'Database was updated outside the migration system (contract signature for space "app" does not match any migration)',
-        hints: [expect.stringContaining('db sign'), expect.stringContaining('db update')],
-      },
+    expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
+      spaces: [{ origin: 'signature-not-in-graph', currentContract: HASH_UNKNOWN }],
+    });
+    expect(run.envelope?.diagnostics.map(({ code }) => code)).toEqual([
+      'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     ]);
   });
 
@@ -361,24 +371,16 @@ describe('migration status', () => {
     const project = await projectWithOneMigration();
 
     const run = await harness(driverConfig(project)).run(
-      ['migration', 'status', '--db', 'postgres://other/db', '--json'],
+      ['migration', 'status', '--db', 'postgres://other/db'],
       { cwd: project.dir },
     );
 
     const adoptFirst =
       'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
-      diagnostics: [
-        {
-          code: 'CONTRACT.SIGNATURE_MISSING',
-          severity: 'info',
-          message: 'Database not signed',
-          hints: [adoptFirst],
-        },
-      ],
-    });
+    expect(statusHeadline(run)).toEqual(
+      `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+    );
     expect(run.presented?.diagnostics).toEqual([
       {
         code: 'CONTRACT.SIGNATURE_MISSING',
@@ -464,14 +466,13 @@ describe('migration status', () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({ signatures: signaturesAt(HASH_BASE) });
 
-    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
     });
 
-    expect(run.presented?.data).toMatchObject({
-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
-      diagnostics: [],
-    });
+    expect(statusHeadline(run)).toEqual(
+      `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+    );
   });
 
   it('closes the ends of the run summary line with the pending count', async () => {

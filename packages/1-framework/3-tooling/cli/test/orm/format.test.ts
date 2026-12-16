@@ -4,6 +4,7 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const MESSY_PSL = 'model    User{id Int @id\nname String}\n';
@@ -92,7 +93,11 @@ describe('format', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0, result: { formatted: true } });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('contract format', run.envelope)).toEqual({
+      formatted: true,
+      paths: [join(dir, 'contract.prisma')],
+    });
     expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(FORMATTED_PSL);
   });
 

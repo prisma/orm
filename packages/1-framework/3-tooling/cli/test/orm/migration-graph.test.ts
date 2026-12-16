@@ -12,6 +12,7 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const HASH_A = `4cb4256${'0'.repeat(57)}`;
@@ -100,7 +101,7 @@ function harness(config: Record<string, unknown>) {
 }
 
 describe('migration graph', () => {
-  it('settles as a completed envelope carrying the graph document', async () => {
+  it('settles as a completed envelope carrying the graph, in a result its published schema describes', async () => {
     const dir = await projectDir();
     await seedMigration(join(dir, 'migrations'));
 
@@ -110,17 +111,15 @@ describe('migration graph', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
-      summary: '1 space(s), 2 contract(s), 1 migration(s)',
+    expect(resultMatchingOutputSchema('migration graph', run.envelope)).toEqual({
       spaces: [
         {
-          space: 'app',
+          spaceId: 'app',
           contracts: [
-            { hash: EMPTY_CONTRACT_HASH, refs: [] },
-            { hash: HASH_A, refs: [] },
+            { storageHash: EMPTY_CONTRACT_HASH, refs: [] },
+            { storageHash: HASH_A, refs: [] },
           ],
-          migrations: [{ name: MIGRATION_DIR, fromContract: null, toContract: HASH_A }],
+          migrations: [{ dirName: MIGRATION_DIR, migrationHash: expect.any(String), to: HASH_A }],
         },
       ],
     });

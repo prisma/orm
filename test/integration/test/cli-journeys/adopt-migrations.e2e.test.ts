@@ -61,13 +61,15 @@ withTempDir(({ createTempDir }) => {
         const applyBaseline = await runMigrate(ctx, ['--json']);
         expect(applyBaseline.exitCode, 'O.04: apply baseline').toBe(0);
         const applyBaselineResult = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          signatureHash: string;
+          mode: string;
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
         }>(applyBaseline);
-        expect(applyBaselineResult.ok, 'O.04: ok').toBe(true);
-        expect(applyBaselineResult.migrationsApplied, 'O.04: baseline is no-op').toBe(0);
-        expect(applyBaselineResult.signatureHash, 'O.04: signature still at C2').toBe(c2Hash);
+        expect(applyBaselineResult.mode, 'O.04: applied').toBe('apply');
+        expect(applyBaselineResult.migrations.length, 'O.04: baseline is no-op').toBe(0);
+        expect(applyBaselineResult.signature.storageHash, 'O.04: signature still at C2').toBe(
+          c2Hash,
+        );
 
         // O.05: swap to contract-phone-bio (C3) → emit → plan incremental C2→C3
         swapContract(ctx, 'contract-phone-bio');
@@ -87,13 +89,13 @@ withTempDir(({ createTempDir }) => {
         const applyIncremental = await runMigrate(ctx, ['--json']);
         expect(applyIncremental.exitCode, 'O.06: apply incremental').toBe(0);
         const applyIncrementalResult = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          signatureHash: string;
+          mode: string;
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
         }>(applyIncremental);
-        expect(applyIncrementalResult.ok, 'O.06: ok').toBe(true);
-        expect(applyIncrementalResult.migrationsApplied, 'O.06: applied 1').toBe(1);
-        expect(applyIncrementalResult.signatureHash, 'O.06: signature at C3').toBe(c3Hash);
+        expect(applyIncrementalResult.mode, 'O.06: applied').toBe('apply');
+        expect(applyIncrementalResult.migrations.length, 'O.06: applied 1').toBe(1);
+        expect(applyIncrementalResult.signature.storageHash, 'O.06: signature at C3').toBe(c3Hash);
 
         // O.07: verify status shows both migrations applied
         const status = await runMigrationStatus(ctx, ['--json']);

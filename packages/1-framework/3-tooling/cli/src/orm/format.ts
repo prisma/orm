@@ -6,6 +6,7 @@ import type { FormatOperationResult } from '../control-api/operations/format';
 import { executeFormat } from '../control-api/operations/format';
 import { defineOrmCommand } from './define-command';
 import { normalizeError } from './normalize-error';
+import { outputSchemaSpecifier } from './output/schema-files';
 
 const NOTHING_TO_FORMAT = 'Nothing to format (contract source is not PSL).';
 
@@ -44,6 +45,7 @@ export function createFormatCommand(execute: typeof executeFormat = executeForma
         'section, defaulting to two spaces and the system newline.',
       examples: ['contract format', 'contract format --json'],
     },
+    outputSchema: outputSchemaSpecifier('contract format'),
     needs: { config: ormConfigSection },
     handler: async (_args, ctx) => {
       const result = await execute({ config: ctx.config, cwd: ctx.cwd });

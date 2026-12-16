@@ -139,7 +139,7 @@ withTempDir(({ createTempDir }) => {
           // contract source available under the new layout.
           const apply = await runMigrate(project, ['--json']);
           expect(apply.exitCode, `migrate failed:\n${apply.stderr}`).toBe(0);
-          expect(apply.presented?.data).toMatchObject({ ok: true });
+          expect(apply.presented?.data).toMatchObject({ mode: 'apply' });
 
           // The external space's signature advanced to its head ref with zero DDL.
           await withClient(connectionString, async (client) => {
@@ -154,10 +154,7 @@ withTempDir(({ createTempDir }) => {
           // Idempotency: a second run reports up to date and succeeds.
           const second = await runMigrate(project, ['--json']);
           expect(second.exitCode).toBe(0);
-          expect(second.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('Already up to date'),
-          });
+          expect(second.presented?.data).toMatchObject({ mode: 'apply', migrations: [] });
         });
       },
       timeouts.spinUpPpgDev * 2,
@@ -211,7 +208,7 @@ withTempDir(({ createTempDir }) => {
             .filter((arg) => arg.length > 0);
           const apply = await runMigrate(project, [...migrateArgs, '--json']);
           expect(apply.exitCode).toBe(0);
-          expect(apply.presented?.data).toMatchObject({ ok: true });
+          expect(apply.presented?.data).toMatchObject({ mode: 'apply' });
         });
       },
       timeouts.spinUpPpgDev * 2,

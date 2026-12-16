@@ -395,17 +395,23 @@ describe('db update questions', () => {
     const run = await harness().run(['db', 'update', '--dry-run', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at: zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
-    });
+    expect(run.envelope?.diagnostics).toEqual([
+      {
+        code: 'MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE',
+        severity: 'warn',
+        summary: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at`,
+        why: 'zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.',
+        nextActions: [],
+        where: { path: `migrations/snapshots/${SIGNATURE_HASH}/contract.json` },
+      },
+    ]);
   });
 
   describe('a migration the run applies whose snapshot it cannot read', () => {
     const snapshotPath = () =>
       join(projectDir, 'migrations', 'snapshots', SIGNATURE_HASH, 'contract.json');
-    const reportUnreadable = () =>
+    const shownPath = `migrations/snapshots/${SIGNATURE_HASH}/contract.json`;
+    const reportUnreadable = (settle: () => Promise<unknown>) =>
       mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
         options.onUnrecordedSnapshot?.({
           spaceId: 'pgvector',
@@ -413,88 +419,57 @@ describe('db update questions', () => {
           path: snapshotPath(),
           reason: `Failed to parse "${snapshotPath()}": Unexpected token`,
         });
-        return ok(applySuccess(options.mode));
+        return settle();
       });
-    const why = `Its contract snapshot cannot be read: Failed to parse "migrations/snapshots/${SIGNATURE_HASH}/contract.json": Unexpected token. db update applied the migration without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`;
+    const warning = {
+      code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+      severity: 'warn',
+      summary: `Could not read the contract snapshot ${shownPath}, where the migration pgvector/20260101T0000_init ends`,
+      why: `Failed to parse "${shownPath}": Unexpected token. When db update applies that migration, the database records no contract for it, so Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.`,
+      nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
+      where: { path: shownPath },
+      meta: { spaceId: 'pgvector', dirName: '20260101T0000_init' },
+    };
 
-    it('is a warning of the result, since the database records no contract for it', async () => {
-      reportUnreadable();
+    it('is a warning of the result of a successful run', async () => {
+      reportUnreadable(async () => ok(applySuccess('apply')));
 
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(0);
-      expect(run.envelope).toMatchObject({
-        diagnostics: [
-          {
-            code: 'MIGRATION.CONTRACT_NOT_STORED',
-            severity: 'warn',
-            summary: 'The contract of migration pgvector/20260101T0000_init was not stored',
-            why,
-          },
-        ],
-      });
+      expect(run.envelope?.diagnostics).toEqual([warning]);
     });
 
-    it('is a message before the error of a failed run, which may not have applied the migration', async () => {
-      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-        options.onUnrecordedSnapshot?.({
-          spaceId: 'pgvector',
-          dirName: '20260101T0000_init',
-          path: snapshotPath(),
-          reason: 'not JSON',
-        });
-        return notOk(structuredError('MIGRATION.EXECUTION_FAILED', 'permission denied'));
-      });
+    it('is a warning of the error of a run whose call returns a failure', async () => {
+      reportUnreadable(async () =>
+        notOk(structuredError('MIGRATION.EXECUTION_FAILED', 'permission denied')),
+      );
 
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
-      expect(run.events).toContainEqual({
-        kind: 'message',
-        severity: 'warn',
-        text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to. Restore the snapshot from version control.`,
-      });
+      expect(JSON.stringify(run.envelope)).toContain('MIGRATION.SNAPSHOT_UNRECORDED');
       expect(run.envelope).toMatchObject({ error: { code: 'MIGRATION.EXECUTION_FAILED' } });
     });
 
-    it('is a message, once, before the error of a run whose call throws', async () => {
-      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-        options.onUnrecordedSnapshot?.({
-          spaceId: 'pgvector',
-          dirName: '20260101T0000_init',
-          path: snapshotPath(),
-          reason: 'not JSON',
-        });
+    it('is a warning of the error, once, of a run whose call throws', async () => {
+      reportUnreadable(async () => {
         throw new Error('COMMIT refused');
       });
 
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
-      expect(
-        run.events.filter(
-          (event) => event.kind === 'message' && event.text.includes('cannot be stored'),
-        ),
-      ).toEqual([
-        {
-          kind: 'message',
-          severity: 'warn',
-          text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to. Restore the snapshot from version control.`,
-        },
-      ]);
       expect(run.exitCode).not.toBe(0);
+      expect(JSON.stringify(run.envelope).split('MIGRATION.SNAPSHOT_UNRECORDED')).toHaveLength(2);
     });
 
     it('is printed with the warning marker and its code', async () => {
-      reportUnreadable();
+      reportUnreadable(async () => ok(applySuccess('apply')));
 
       const run = await harness().run(['db', 'update'], { cwd: projectDir });
 
       const lines = stripAnsi(run.stderr).split('\n');
-      const start = lines.findIndex((line) => line.includes('[MIGRATION.CONTRACT_NOT_STORED]'));
-      expect(lines.slice(start, start + 3)).toEqual([
-        '⚠ [MIGRATION.CONTRACT_NOT_STORED] The contract of migration pgvector/20260101T0000_init was not stored',
-        `  why: ${why}`,
-        '→ Restore the snapshot from version control',
-      ]);
+      const start = lines.findIndex((line) => line.includes('[MIGRATION.SNAPSHOT_UNRECORDED]'));
+      expect(lines[start]).toBe(`⚠ [MIGRATION.SNAPSHOT_UNRECORDED] ${warning.summary}`);
     });
   });
 

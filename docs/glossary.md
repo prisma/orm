@@ -372,7 +372,7 @@ The content-addressed hash over a migration's `(strippedManifest, ops)`. The ide
 
 ### Contract Reference
 
-The argument grammar for "name a contract" across every flag and positional that accepts one (`db migrate --to`, `db migrate --show --from/--to`, `db update --to`, `db sign [<contract>]`, `migration plan --from/--to`, `migration new --from`, `migration status --to/--from`, `migration ref set`'s second argument). All forms resolve to a contract storage hash:
+The argument grammar for "name a contract" across every flag and positional that accepts one (`db migrate --to`, `db migrate --dry-run --from/--to`, `db update --to`, `db sign [<contract>]`, `migration plan --from/--to`, `migration new --from`, `migration status --to/--from`, `migration ref set`'s second argument). All forms resolve to a contract storage hash:
 
 | Form | Meaning |
 | --- | --- |

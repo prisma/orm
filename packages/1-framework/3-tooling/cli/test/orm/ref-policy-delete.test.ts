@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { cleanupRefProjects, HASH_A, harness, refPointerPath } from './ref-fixtures';
 import {
   PLAIN_REF,
@@ -75,22 +76,15 @@ describe('ref policy delete', () => {
       '--json',
     ]);
 
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      ref: 'production',
-      policies: { change: null, dataProtection: { dataLoss: null, accessWidening: null } },
+    expect(resultMatchingOutputSchema('migration ref policy delete', run.envelope)).toEqual({
+      ref: { name: 'production' },
+      policies: {},
       changes: [
-        { setting: 'change', before: ['migrate'], after: null, effect: 'loosens' },
-        {
-          setting: 'dataProtection.dataLoss',
-          before: 'data-loss-forbidden',
-          after: null,
-          effect: 'loosens',
-        },
+        { setting: 'change', before: ['migrate'], effect: 'loosens' },
+        { setting: 'dataProtection.dataLoss', before: 'data-loss-forbidden', effect: 'loosens' },
         {
           setting: 'dataProtection.accessWidening',
           before: 'access-widening-permitted',
-          after: null,
           effect: 'unchanged',
         },
       ],

@@ -315,18 +315,24 @@ describe('serializeLedgerEntriesForJson', () => {
       }),
     ]);
     expect(json).toHaveLength(2);
-    expect(json[0]!.name).toBe('001_first');
+    expect(json[0]!.dirName).toBe('001_first');
     expect(json[0]!.appliedAt).toBe('2026-06-01T08:00:00.000Z');
     expect(json[1]!.appliedAt).toBe('2026-06-02T08:00:00.000Z');
   });
 
-  it('uses name and hash field names (not migrationName/migrationHash)', () => {
+  it('names a record as every migration is named, leaving out from for a baseline', () => {
     const json = serializeLedgerEntriesForJson([
-      entry({ migrationName: '001_init', migrationHash: 'deadbeef' }),
+      entry({ migrationName: '001_init', migrationHash: 'deadbeef', from: null }),
     ]);
-    expect(json[0]).toHaveProperty('name', '001_init');
-    expect(json[0]).toHaveProperty('hash', 'deadbeef');
-    expect(json[0]).not.toHaveProperty('migrationName');
-    expect(json[0]).not.toHaveProperty('migrationHash');
+    expect(json).toEqual([
+      {
+        spaceId: 'app',
+        dirName: '001_init',
+        migrationHash: 'deadbeef',
+        to: 'dest',
+        appliedAt: '2026-06-01T08:00:00.000Z',
+        operationCount: 1,
+      },
+    ]);
   });
 });

@@ -2,8 +2,8 @@ import { writeFile } from 'node:fs/promises';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MigrationCheckResult } from '../../src/commands/json/schemas';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { checkReportOf } from '../helpers/check-findings';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   contractJson,
@@ -151,9 +151,7 @@ async function selfEdgeFixture(): Promise<OfflineProject> {
   return project;
 }
 
-function documentOf(run: { readonly presented: { readonly data: unknown } | undefined }) {
-  return run.presented?.data as MigrationCheckResult;
-}
+const documentOf = checkReportOf;
 
 describe('cross-consumer contract-space integrity matrix', () => {
   it('migration check reports the hash mismatch, self-edge and orphan dir in one run', async () => {

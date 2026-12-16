@@ -19,6 +19,7 @@ import type {
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
@@ -288,13 +289,12 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
+        targetPackage: expect.objectContaining({ shortName: 'postgres' }),
         authoring: 'psl',
         schemaPath: 'src/prisma/contract.prisma',
-        prisma7: null,
       });
-      const warnings = Reflect.get(Object(run.presented?.data), 'warnings');
-      expect(warnings.filter((text: string) => text.includes('cannot read'))).toEqual([
+      expect(run.presented?.data).not.toHaveProperty('prisma7');
+      expect(initWarnings(run).filter((text) => text.includes('cannot read'))).toEqual([
         '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone. It asks before replacing the Prisma 7 prisma.config.ts, and it installs prisma@latest, which replaces the Prisma 7 CLI.',
       ]);
       expect(projectFile('prisma.config.ts')).toContain('definePrismaConfig');
@@ -418,11 +418,10 @@ describe('the Prisma 7 check before init changes the project', () => {
 
       const run = await harness('pnpm').run([...prisma7Argv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(run.envelope).toMatchObject({
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+        error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
-      expect(run.presented?.data).toMatchObject({ filesWritten: [] });
       expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
     },
     timeouts.coldTransformImport,

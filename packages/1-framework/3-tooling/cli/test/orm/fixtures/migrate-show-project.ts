@@ -15,7 +15,7 @@ import { databaseConfig } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import { createTestProjectDir } from '../../utils/test-project-dir';
 
-/** The control-client double every `db migrate --show` test runs against. */
+/** The control-client double every `db migrate --dry-run` test runs against. */
 export const mocks: Readonly<
   Record<
     'connect' | 'readAllSignatures' | 'readDatabaseConfig' | 'readLedger' | 'migrate' | 'close',

@@ -31,6 +31,7 @@ import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
 import { databaseConfig } from '../helpers/database-config';
 import { stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { reference } from '../utils/plan-origins';
 import { onDisk } from '../utils/runner-failure-errors';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
@@ -248,12 +249,10 @@ describe('migrate', () => {
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
-      migrationsApplied: 2,
-      migrationsTotal: 1,
-      signatureHash: C2,
-      summary: 'Applied 2 migration(s)',
+    expect(resultMatchingOutputSchema('db migrate', run.envelope)).toMatchObject({
+      mode: 'apply',
+      migrations: [expect.objectContaining({ to: C1, operationsExecuted: expect.any(Number) })],
+      signature: { storageHash: C2 },
       advancedRef: { name: 'db', hash: C2 },
     });
   });
@@ -275,10 +274,10 @@ describe('migrate', () => {
     expect(run.envelope).toMatchObject({
       diagnostics: [
         expect.objectContaining({
-          code: 'MIGRATION.CONTRACT_NOT_STORED',
+          code: 'MIGRATION.SNAPSHOT_UNRECORDED',
           severity: 'warn',
-          summary: 'The contract of migration app/20260101T0000_init was not stored',
-          why: `Its contract snapshot migrations/snapshots/${C1}/contract.json cannot be read: not JSON. db migrate applied the migration without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`,
+          summary: `Could not read the contract snapshot migrations/snapshots/${C1}/contract.json, where the migration app/20260101T0000_init ends`,
+          why: 'not JSON. When db migrate applies that migration, the database records no contract for it, so Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
         }),
       ],
     });
@@ -312,7 +311,8 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
@@ -326,7 +326,8 @@ describe('migrate', () => {
       });
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(run.envelope).toMatchObject({
         ok: true,
@@ -351,7 +352,8 @@ describe('migrate', () => {
         env: { BUILD_NUMBER: '17' },
       });
 
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(run.envelope).toMatchObject({
         diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }],
       });
@@ -440,7 +442,8 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
@@ -472,7 +475,8 @@ describe('migrate', () => {
         .finally(() => chmod(snapshotsDir, 0o755));
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ ok: true, advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(run.envelope).toMatchObject({
         ok: true,
         diagnostics: [
@@ -667,7 +671,8 @@ describe('migrate', () => {
         );
 
         expect(run.exitCode).toBe(0);
-        expect(run.presented?.data).toMatchObject({ advancedRef: null });
+        expect(run.presented?.data).toBeDefined();
+        expect(run.presented?.data).not.toHaveProperty('advancedRef');
         expect(await dbRefHash(cwd)).toBe(C2);
         expect(run.envelope).toMatchObject({
           diagnostics: [
@@ -807,9 +812,7 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        advancedRef: { name: 'staging', hash: C2 },
-      });
+      expect(run.presented?.data).toMatchObject({ advancedRef: { name: 'staging', hash: C2 } });
       expect(mocks.renderContractDts).toHaveBeenCalledWith({
         contract: expect.objectContaining({ storage: { storageHash: C2, namespaces: {} } }),
         typesModule: '@acme/orm-db/contract-types',

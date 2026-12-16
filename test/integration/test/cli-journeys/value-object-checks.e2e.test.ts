@@ -151,9 +151,9 @@ async function apply(ctx: JourneyContext, via: Via, label: string): Promise<read
   }
   const update = await runDbUpdate(ctx, ['--json']);
   expect(update.exitCode, `${label}: db update: ${JSON.stringify(engineError(update))}`).toBe(0);
-  return parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(
-    update,
-  ).plan.operations.map((operation) => operation.label);
+  return parseJsonOutput<{ operations: readonly PlannedOperation[] }>(update).operations.map(
+    (operation) => operation.label,
+  );
 }
 
 function plannedLabels(ctx: JourneyContext): readonly string[] {
@@ -180,7 +180,7 @@ async function expectSettled(ctx: JourneyContext, via: Via, label: string): Prom
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }
@@ -536,11 +536,16 @@ withTempDir(({ createTempDir }) => {
           const plan = await runMigrationPlan(ctx, [...fromLatest(ctx), '--name', 'zip', '--json']);
           expect(plan.exitCode, `V5.04: plan: ${plan.stderr}`).toBe(0);
           expect(
-            parseJsonOutput<{ operations: readonly unknown[]; summary: string }>(plan),
+            parseJsonOutput<{
+              operations: readonly unknown[];
+              changedStorageEntities: readonly unknown[];
+            }>(plan),
             'V5.04: no operations',
           ).toMatchObject({
             operations: [],
-            summary: expect.stringContaining('What changed: value object "public.Home".'),
+            changedStorageEntities: [
+              { namespaceId: 'public', entityKind: 'valueObject', entityName: 'Home' },
+            ],
           });
           const migrate = await runMigrate(ctx);
           expect(migrate.exitCode, `V5.05: migrate: ${migrate.stderr}`).toBe(0);

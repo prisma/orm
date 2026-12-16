@@ -96,7 +96,7 @@ withTempDir(({ createTempDir }) => {
         const verifyJson = await runDbVerify(ctx, ['--json']);
         expect(verifyJson.exitCode, 'A.09: db verify json').toBe(0);
         expect(engineDocument(verifyJson), 'A.09: json ok').toMatchObject({
-          ok: true,
+          outcome: 'match',
           contract: { storageHash: expect.any(String) },
           signature: { storageHash: expect.any(String) },
         });
@@ -104,7 +104,10 @@ withTempDir(({ createTempDir }) => {
         // A.10: db verify --schema-only --json
         const schemaVerifyJson = await runDbVerify(ctx, ['--schema-only', '--json']);
         expect(schemaVerifyJson.exitCode, 'A.10: db verify schema-only json').toBe(0);
-        expect(engineDocument(schemaVerifyJson), 'A.10: json ok').toMatchObject({ ok: true });
+        expect(engineDocument(schemaVerifyJson), 'A.10: json ok').toMatchObject({
+          mode: 'schema-only',
+          outcome: 'match',
+        });
       },
       timeouts.spinUpPpgDev,
     );

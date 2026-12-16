@@ -1,6 +1,7 @@
 import { writeRef } from '@internal/migration-tools/refs';
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   cleanupRefProjects,
   HASH_A,
@@ -13,7 +14,7 @@ import {
 afterEach(cleanupRefProjects);
 
 describe('ref list', () => {
-  it('settles as a completed envelope carrying every ref', async () => {
+  it('settles as a completed envelope listing every ref', async () => {
     const { dir } = await seedRefProject();
     await writeRef(refsDirIn(dir), 'staging', { hash: HASH_A, invariants: [] });
 
@@ -23,7 +24,29 @@ describe('ref list', () => {
     expect(run.envelope).toMatchObject({
       ok: true,
       exitCode: 0,
-      result: { ok: true, refs: { staging: { hash: HASH_A, invariants: [] } } },
+      result: { refs: [{ name: 'staging', hash: HASH_A, invariants: [] }] },
+    });
+  });
+
+  it('prints a result its published schema describes', async () => {
+    const { dir } = await seedRefProject();
+    await writeRef(refsDirIn(dir), 'production', {
+      hash: HASH_B,
+      invariants: ['users_backfilled'],
+      policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
+    });
+
+    const run = await harness().run(['migration', 'ref', 'list', '--json'], { cwd: dir });
+
+    expect(resultMatchingOutputSchema('migration ref list', run.envelope)).toEqual({
+      refs: [
+        {
+          name: 'production',
+          hash: HASH_B,
+          invariants: ['users_backfilled'],
+          policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
+        },
+      ],
     });
   });
 
@@ -62,16 +85,19 @@ describe('ref list', () => {
     expect(run.stdout).toBe('');
   });
 
-  it('reports every pointer file it finds', async () => {
+  it('lists every pointer file it finds, sorted by name', async () => {
     const { dir } = await seedRefProject();
     await writeRef(refsDirIn(dir), 'staging', { hash: HASH_A, invariants: [] });
     await writeRef(refsDirIn(dir), 'production', { hash: HASH_B, invariants: [] });
 
     const run = await harness().run(['migration', 'ref', 'list', '--json'], { cwd: dir });
-    const document = run.presented?.data as { refs: Record<string, { hash: string }> };
 
-    expect(Object.keys(document.refs).sort()).toEqual(['production', 'staging']);
-    expect(document.refs['production']?.hash).toBe(HASH_B);
+    expect(run.presented?.data).toEqual({
+      refs: [
+        { name: 'production', hash: HASH_B, invariants: [] },
+        { name: 'staging', hash: HASH_A, invariants: [] },
+      ],
+    });
   });
 
   it('adds the invariants column only when a ref carries invariants', async () => {
@@ -127,11 +153,10 @@ describe('ref list', () => {
       },
     ]);
     expect(run.presented?.data).toEqual({
-      ok: true,
-      refs: {
-        production: { hash: HASH_B, invariants: [], policies },
-        staging: { hash: HASH_A, invariants: [] },
-      },
+      refs: [
+        { name: 'production', hash: HASH_B, invariants: [], policies },
+        { name: 'staging', hash: HASH_A, invariants: [] },
+      ],
     });
     expect((await harness().run(['migration', 'ref', 'list'], { cwd: dir })).stdout).toBe(
       `production\t${HASH_B}\t\nstaging\t${HASH_A}\t\n`,
@@ -146,7 +171,7 @@ describe('ref list', () => {
       isTty: { stdout: true },
     });
 
-    expect(run.presented?.data).toEqual({ ok: true, refs: {} });
+    expect(run.presented?.data).toEqual({ refs: [] });
     expect(run.presented?.presentation.human).toEqual([
       { kind: 'summary', status: 'info', text: 'No refs defined' },
     ]);

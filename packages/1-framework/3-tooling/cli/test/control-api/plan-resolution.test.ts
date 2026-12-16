@@ -821,7 +821,10 @@ describe('resolveDefaultOriginHash', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from a`');
-      expect(result.failure.meta).toMatchObject({ refName: 'db', historyEndDirectories: ['a'] });
+      expect(result.failure.meta).toMatchObject({
+        ref: { name: 'db' },
+        historyEndDirectories: ['a'],
+      });
     }
   });
 });

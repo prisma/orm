@@ -422,7 +422,7 @@ function emitMigrationContract(exampleDir, migrationDir, realConfigAbsPath, cont
     );
   }
 
-  const storageHash = parsed?.result?.storageHash;
+  const storageHash = parsed?.result?.contract?.storageHash;
   if (typeof storageHash !== 'string' || !/^(?:[0-9a-f]{64}|empty)$/.test(storageHash)) {
     rmSync(tmpEmitDir, { recursive: true, force: true });
     throw new Error(
