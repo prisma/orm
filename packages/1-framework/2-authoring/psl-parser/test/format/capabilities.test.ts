@@ -50,6 +50,23 @@ describe('format given a capabilities block', () => {
     );
   });
 
+  it('keeps a block comment inside a key on the line of the key', () => {
+    const source =
+      'capabilities {\n  db /* why */ .returning\n  conn./* driver */interactiveTransactions\n}\n';
+
+    formatsTo(
+      source,
+      [
+        'capabilities {',
+        '  db /* why */ .returning',
+        '  conn. /* driver */ interactiveTransactions',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    expect(keysOf(format(source))).toEqual(['db.returning', 'conn.interactiveTransactions']);
+  });
+
   it('parses the formatted block to the same keys', () => {
     const source = 'capabilities{\ndb.checkConstraint\n  db.returning\n}\n';
 

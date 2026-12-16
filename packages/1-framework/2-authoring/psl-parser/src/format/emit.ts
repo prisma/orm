@@ -300,9 +300,24 @@ function entryBodyMembers(writer: LineWriter, block: SyntaxNode): MemberClassifi
 function capabilitiesBodyMembers(writer: LineWriter): MemberClassifier {
   return (node) => {
     const key = CapabilityKeyAst.cast(node);
-    if (key) return leafMember(writer, 'regular', () => streamNode(writer, key.syntax));
+    if (key) return leafMember(writer, 'regular', () => emitCapabilityKey(writer, key));
     return inclusionMember(writer, node);
   };
+}
+
+/** A key ends at a line break, so a comment inside it stays on its line, one space either side. */
+function emitCapabilityKey(writer: LineWriter, key: CapabilityKeyAst): number {
+  let afterComment = false;
+  for (const token of key.syntax.tokens()) {
+    if (token.kind === 'Whitespace' || token.kind === 'Newline') continue;
+    const isComment = token.kind === 'Comment';
+    writer.write(
+      token,
+      isComment || afterComment || spaceBetween(writer.prevKind(), token.kind, true),
+    );
+    afterComment = isComment;
+  }
+  return 0;
 }
 
 function emitModel(
