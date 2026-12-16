@@ -298,23 +298,39 @@ describe('init installs', () => {
     timeouts.coldTransformImport,
   );
 
-  it.each([
-    ['pnpm, which writes a pre-release exactly', '8.2.0-ea.3', '~8.2.0-ea.3', '8.2.0-ea.3'],
-    [
-      'npm, which adds its save prefix to an exact version',
-      '8.0.0-rc.37',
-      '8.0.0-rc.37',
-      '^8.0.0-rc.37',
-    ],
-  ])(
-    'reports the prisma line %s, and says what to write',
-    async (_case, cliVersion, wanted, written) => {
-      const exact = wanted === cliVersion;
-      cliAndFacadeAt(
-        exact ? '8.0.0-rc.28' : '8.1.0-ea.0',
-        exact ? '8.0.0-rc.28' : '~8.1.0',
-        cliVersion,
-      );
+  it(
+    'accepts the exact line pnpm writes for a prisma at a pre-release, as for the other lines',
+    async () => {
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.2.0-ea.3');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        cli: cliCalls().map((call) => call.args),
+        line: cliLine(),
+        devDeps: run.presented?.data,
+        warnings: cliWarnings(run),
+      }).toMatchObject({
+        exitCode: 0,
+        cli: [
+          ['add', '-D', 'prisma@latest', '@types/node'],
+          ['add', '-D', 'prisma@~8.2.0-ea.3'],
+        ],
+        line: '8.2.0-ea.3',
+        devDeps: { packagesInstalled: { devDeps: ['prisma@8.2.0-ea.3', '@types/node'] } },
+        warnings: [],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'reports the prisma line npm writes with its save prefix on an exact version, and says what to write',
+    async () => {
+      const [wanted, written] = ['8.0.0-rc.37', '^8.0.0-rc.37'];
+      cliAndFacadeAt('8.0.0-rc.28', '8.0.0-rc.28', wanted);
       packageManagerWrites((asked) => (asked === wanted ? written : pnpmLine(asked)));
 
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });

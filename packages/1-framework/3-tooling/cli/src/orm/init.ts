@@ -78,6 +78,11 @@ function probeWarning(
 }
 
 const LATEST_CLI = 'prisma@latest';
+/** pnpm writes a pre-release exactly where it is given a tilde, as it does for our other lines. */
+function isPnpmPreReleaseLine(written: string | undefined, wanted: string): boolean {
+  return wanted.startsWith('~') && wanted.includes('-') && written === wanted.slice(1);
+}
+
 const PINNED_BY_CLI = ['@prisma/orm-toolchain', '@prisma/orm-framework'] as const;
 
 function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): string {
@@ -365,7 +370,11 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             }
           }
           const written = declaredPackages(ctx.cwd).get('prisma');
-          if (cliLine !== undefined && written !== cliLine) {
+          if (
+            cliLine !== undefined &&
+            written !== cliLine &&
+            !isPnpmPreReleaseLine(written, cliLine)
+          ) {
             warn(cliLineNotWritten(written, cliLine));
           }
           devDepsWritten = devDeps.flatMap((dep) =>
