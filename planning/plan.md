@@ -24,8 +24,8 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 7 of 8 (88%) | `█████████░` | 1 | 0 |
 | Work found along the way | 7 of 19 (37%) | `████░░░░░░` | 3 | 9 |
-| Compatibility policy | 5 of 8 (62%) | `██████░░░░` | 3 | 0 |
-| **All streams** | **50 of 68 (74%)** | `███████░░░` | **8** | **10** |
+| Compatibility policy | 4 of 8 (50%) | `█████░░░░░` | 4 | 0 |
+| **All streams** | **49 of 68 (72%)** | `███████░░░` | **9** | **10** |
 
 ## Stream 1: Foundations and breaking changes
 
