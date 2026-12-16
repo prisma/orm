@@ -72,14 +72,14 @@ Each kept re-export of another `@prisma/orm-*` package's names is listed, with i
 
 ## Why
 
-From a package's GA release, every import path and every name it publishes is promised until the next major version, apart from names whose level prefix (`ea_`, `preview_`, `rc_`) marks them below GA ([Public API Compatibility, An API that may still change](../../Public%20API%20Compatibility.md#an-api-that-may-still-change)): removing one needs a major, and adding one never does. So what a package publishes is a decision we live with for a whole major, made once for each path and each name. Two things make that decision easy to get wrong:
+From a package's GA release, every import path and every name it publishes is promised until the next major version, apart from names whose level prefix (`ea_`, `preview_`, `rc_`) marks them below GA until they are promoted ([Public API Compatibility, An API that may still change](../../Public%20API%20Compatibility.md#an-api-that-may-still-change)); when one is promoted, its prefixed name stays as a deprecated second name until the next major. Removing a promised name needs a major, and adding one never does. So what a package publishes is a decision we live with for a whole major, made once for each path and each name. Two things make that decision easy to get wrong:
 
 - A name nobody outside the package imports is still a promise. Code written for the package's own use, published only because it sat in an exported module, blocks every later refactor of it.
 - A package that re-exports another package's names promises them a second time, at a second path, and hides which package owns them. One name re-exported by the framework, the SQL family and four SQL facades is six promises for one declaration.
 
 ## Consequences
 
-- Each published package's `api.txt` lists exactly what it publishes, and the API check holds each GA entry, other than one whose prefix marks it below GA, to the promise ([Public API Compatibility](../../Public%20API%20Compatibility.md)). Publishing a new path or name is a decision a reviewer judges against the tests above, because it cannot be taken back within the major.
+- Each published package's `api.txt` lists exactly what it publishes, and the API check holds each GA entry, other than one whose prefix marks it below GA, to the promise ([Public API Compatibility](../../Public%20API%20Compatibility.md)). Publishing a new GA path or name is a decision a reviewer judges against the tests above, because it cannot be taken back within the major; a name published with a level prefix can still change until it is promoted.
 - Removing a published path or name before a GA release records a break: an entry in the package's `api-breaks.json` whose reason says what the user's import changes to, such as "`@prisma/orm-family-sql/runtime` no longer re-exports it … Import it from `@prisma/orm-framework/components/runtime`", and the pending upgrade instructions say the same.
 - A user finds each name at the package that declares it, and an application finds what it uses on its facade.
 - Inside a published package, workspace packages still import each other by workspace name, and the shell build maps those names to published paths. A built declaration that still named an `@internal` package would name a package no user can install.
