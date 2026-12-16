@@ -31,19 +31,20 @@ const runner: PackageManagerRunner = async (request) => {
 };
 
 /**
- * What npm writes for `<name>@<version>`: the version with a caret. A bare name gets the fixed
- * range of the shared fake.
+ * What npm writes for `<name>@<version>`: the version with a caret, and for `<name>@<range>` the
+ * range as given. A bare name gets the fixed range of the shared fake.
  */
 function declareWithCaret(request: Parameters<PackageManagerRunner>[0]): void {
   declareAddedPackages(request);
-  const versioned = request.args.filter((arg) => /^@?[^@]+@\d/.test(arg));
+  const versioned = request.args.filter((arg) => /^@?[^@]+@[~^]?\d/.test(arg));
   if (versioned.length === 0) return;
   const manifestPath = join(request.cwd, 'package.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
   const field = request.args.includes('-D') ? 'devDependencies' : 'dependencies';
   for (const spec of versioned) {
     const at = spec.lastIndexOf('@');
-    manifest[field][spec.slice(0, at)] = `^${spec.slice(at + 1)}`;
+    const asked = spec.slice(at + 1);
+    manifest[field][spec.slice(0, at)] = /^[~^]/.test(asked) ? asked : `^${asked}`;
   }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
 }
@@ -461,7 +462,7 @@ describe('init lists the packages the facade names as peers', () => {
           .filter((arg) => arg.startsWith('@prisma/orm-')),
       ).toEqual([]);
       expect(initWarnings(second)).toEqual(
-        expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
+        expect.not.arrayContaining([expect.stringContaining('package.json lists @prisma/orm-')]),
       );
     },
     timeouts.coldTransformImport,
@@ -491,7 +492,7 @@ describe('init lists the packages the facade names as peers', () => {
         },
       });
       expect(initWarnings(run)).toEqual(
-        expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
+        expect.not.arrayContaining([expect.stringContaining('package.json lists @prisma/orm-')]),
       );
       expect(declared()['@prisma/orm-framework']).toBe(line);
     },

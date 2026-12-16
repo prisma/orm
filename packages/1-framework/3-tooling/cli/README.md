@@ -146,8 +146,14 @@ These are the facade's required peers. Under a package manager that installs no 
 
   [Versions and support](../../../../docs/oss/versioning.md#what-an-application-writes) explains why.
 - **The facade lists them with ranges, and the project already lists the facade.** Init leaves the facade's line as it is, and writes each peer at the range the installed facade lists. That way it never installs a platform package the facade does not accept.
+- **`prisma`.** Init installs `prisma@latest`, then writes its line on the installed version.
+  - *Its range* is the kind of range of the `@prisma/orm-toolchain` and `@prisma/orm-framework` lines in `package.json` after the install, the two packages `prisma` pins: an exact version, a tilde or a caret. An update then moves `prisma` with them. `prisma`'s major and minor are the ORM's, so a tilde reaches the matching release as a caret does.
+  - *When the two lines do not decide it,* because they differ in kind, or either is missing or a `catalog:` or `workspace:` line, init leaves the line the package manager wrote and warns with what to write.
+  - *When the package manager wrote another line,* init installs `prisma` again at the line it wants, then reads the line actually written and reports that one in the `--json` document, or no `prisma` entry when `package.json` lists none. If it still differs, init warns and gives the line to write by hand. That happens under npm, which adds its save prefix to an exact version, and with `save-exact` or `save-prefix` set in `.npmrc`.
+  - *In an application that uses Prisma Composer,* which `package.json` shows by listing `@prisma/composer` or another package whose name starts with `@prisma/composer-`, init writes every Prisma line exactly instead, at the installed versions, in one extra install: the facade, each `@prisma/orm-*` line the facade needs or the project lists (extensions such as `@prisma/orm-extension-pgvector` included), the Composer lines, and `prisma`. A line init reported as left at another version stays as it is.
+  - *After that install,* init reads the lines back and reports them. It warns once with the full list to write by hand if any is not exact, about a listed Prisma package whose installed version it cannot read, and when the installed `prisma` depends on another Composer version than the one `package.json` lists.
 
-Under pnpm, a line for a package below GA ends up exact: pnpm writes `8.1.0-ea.0` even when init gives it `~8.1.0-ea.0`, and `pnpm update` makes such a line exact too. Init does not change that. To take a fix to that package, such as `8.1.0-ea.1`, the user changes the line or adds the package again.
+Under pnpm, a line for a package below GA ends up exact: pnpm writes `8.1.0-ea.0` even when init gives it `~8.1.0-ea.0`, and `pnpm update` makes such a line exact too. The same holds for `prisma` at a pre-release version, whether init asks for it with a tilde or a caret. Init does not change that, and does not warn about it. To take a fix to that package, such as `8.1.0-ea.1`, the user changes the line or adds the package again.
 
 *When the project already lists a required peer.* Init never changes a line the project already has. It decides whether the line counts as listing the peer:
 
@@ -204,7 +210,7 @@ The second question is the consent token; `--confirm <dir>` answers it non-inter
 
 - renames the Prisma 7 config to `prisma7.config.<same extension>` and points its `prisma/config` import at `@prisma/prisma7/config`; a config that does not import `prisma/config` is renamed with its imports unchanged, and init warns that any other import of the Prisma 7 config helper must be pointed at `@prisma/prisma7/config` by hand;
 - rewrites every `package.json` script that invokes `prisma` to invoke `prisma7` (scripts init adds keep `prisma`);
-- installs `@prisma/prisma7@7` as a development dependency alongside `prisma@latest`, and `@prisma/client@7` when the project declares a client below the 7 line.
+- installs `@prisma/prisma7@7` as a development dependency alongside `prisma`, whose line is written as for any other init, and `@prisma/client@7` when the project declares a client below the 7 line.
 
 It then writes `prisma.config.ts` with the package's contract entry for the schema (`prisma7Schema("<schema path>")` when the contribution gives no `contractEntry`; PostgreSQL adds `{ requiredCapabilities: [...postgres18, ...postgresDriver] }`, for its newest version) and `output: "src/prisma"`, `src/prisma/db.ts`, and a `prisma-8.md` that describes the transition loop; no starter schema is written and `prisma/` stays byte-identical. The next steps are the transition routine: set `DATABASE_URL`, `prisma db sign`, move routes one at a time, and re-run `prisma contract emit` then `prisma db sign` after each `prisma7 migrate dev`.
 

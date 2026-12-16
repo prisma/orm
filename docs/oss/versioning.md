@@ -29,7 +29,7 @@ Prisma 8 has not had its first stable release. Today every package is published 
 - **Any release candidate may contain breaking changes.** Nothing on the rest of this page applies yet.
 - **Only the newest one is maintained.** A fix ships in the next one.
 - **Each one comes with an upgrade guide,** linked from its release notes. The `prisma-8` agent skill, which ships inside the Prisma packages, can apply the guide for you.
-- **List every Prisma package at the same exact version** in your `package.json`, such as `"8.0.0-rc.25"`, with nothing in front of the number.
+- **List every Prisma package at the same exact version** in your `package.json`, such as `"8.0.0-rc.25"`, with nothing in front of the number. List the `prisma` command-line tool at an exact version too: the one that carries that release, as [The `prisma` command-line tool](#the-prisma-command-line-tool) describes.
 
 The name says less than it seems to. Every package gets the same `8.0.0-rc.N`, whatever state it is in, so a package published as `8.0.0-rc.25` may be far from finished. Only from release 8.0 is "Release Candidate" a level with a defined meaning, described below.
 
@@ -107,7 +107,7 @@ A later release may still change four kinds of thing: a bug, detail the referenc
 
 ## What an application writes
 
-`prisma orm init` writes the Prisma lines in your `package.json`. You do not have to work them out. It writes one line for the package you import from, and one for each platform package that one is built from. The platform packages are listed so that your application has exactly one copy of each; with two copies, Prisma fails with an error that is hard to trace ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). You never import them.
+`prisma orm init` writes the Prisma lines in your `package.json`. You do not have to work them out. It writes one line for the package you import from, one for each platform package that one is built from, and one for the `prisma` command-line tool. The platform packages are listed so that your application has exactly one copy of each; with two copies, Prisma fails with an error that is hard to trace ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). You never import them.
 
 The number in each line is a range. `^8.3.0`, with a caret, accepts `8.3.0` and any later 8.x version. `~8.3.0`, with a tilde, accepts `8.3.0` and later fixes within 8.3, and nothing from 8.4.
 
@@ -121,10 +121,11 @@ What you do at a new release depends on the level of your database's package.
 "@prisma/orm-framework":       "^8.3.0",
 "@prisma/orm-family-sql":      "^8.3.0",
 "@prisma/orm-target-postgres": "^8.3.0",
-"@prisma/orm-toolchain":       "^8.3.0"
+"@prisma/orm-toolchain":       "^8.3.0",
+"prisma":                      "^8.3.2"   // in devDependencies
 ```
 
-Every line has a caret. When release 8.4 is published, run your package manager's update command. Every line moves to 8.4 together, and you change nothing.
+Every line has a caret. When release 8.4 is published, run your package manager's update command. Every line moves to 8.4 together, `prisma` with them, and you change nothing.
 
 ### A new minor below GA
 
@@ -134,19 +135,21 @@ Every line has a caret. When release 8.4 is published, run your package manager'
 "@prisma/orm-target-sqlite": "~8.3.0-ea.0",
 "@prisma/orm-framework":     "~8.3.0",
 "@prisma/orm-family-sql":    "~8.3.0",
-"@prisma/orm-toolchain":     "~8.3.0"
+"@prisma/orm-toolchain":     "~8.3.0",
+"prisma":                    "~8.3.2"   // in devDependencies
 ```
 
 Every line has a tilde, so the whole application stays on 8.3 until you move it.
 
-To move to release 8.4, edit every line to the new release and install:
+To move to release 8.4, edit every line to the new release, `prisma`'s too, then install:
 
 ```jsonc
 "@prisma/orm-sqlite":        "~8.4.0-ea.0",
 "@prisma/orm-target-sqlite": "~8.4.0-ea.0",
 "@prisma/orm-framework":     "~8.4.0",
 "@prisma/orm-family-sql":    "~8.4.0",
-"@prisma/orm-toolchain":     "~8.4.0"
+"@prisma/orm-toolchain":     "~8.4.0",
+"prisma":                    "~8.4.0"   // in devDependencies
 ```
 
 Then read the release notes, because a package below GA may have changed.
@@ -170,9 +173,27 @@ Your other lines keep their carets, and you update as usual. This works where th
 
 ### The `prisma` command-line tool
 
-The `prisma` tool has version numbers of its own, because it brings together several tools and the ORM is only one of them. `init` installs it, and its line in `package.json` is not one of the lines above.
+The tool depends on the ORM's packages at one exact version, and runs the ORM's commands from them. When you run an ORM command, your application's ORM packages must be that version. Since `prisma` 8.0.0-rc.37, the tool stops before an ORM command when your application has its own, separate copy of the ORM packages, with the error `CLI.SECOND_PACKAGE_COPY`. It names both versions and where each is installed, and says what to do. It stops even when the two are the same version installed twice, for example a `prisma` installed globally. Earlier releases of the tool fail later instead, with an error that does not name the versions.
 
-The tool depends on the ORM's packages at one exact version, and runs the ORM's commands from them. When you run an ORM command, your application's ORM packages must be that version. Since `prisma` 8.0.0-rc.37, the tool stops before an ORM command when your application has its own, separate copy of the ORM packages, with the error `CLI.SECOND_PACKAGE_COPY`. It names both versions and where each is installed, and says what to do. It stops even when the two are the same version installed twice, for example a `prisma` installed globally. Earlier releases of the tool fail later instead, with an error that does not name the versions. If the error says the two copies are the same version, run the `prisma` installed in your application, not a global one. If the versions differ, either move your application's Prisma lines to the version the tool carries, or install a `prisma` version that carries your application's version.
+So list `prisma` with the same kind of range as your database package and its platform packages, and in particular as `@prisma/orm-toolchain` and `@prisma/orm-framework`, the two that `prisma` depends on: a caret when they have carets, as for a GA database package, a tilde when they have tildes, as for one below GA, and an exact version when they are exact, as on the release candidates and development builds. An extension's line does not count: an extension below GA keeps its tilde in a GA application, and `prisma` still gets a caret. `init` writes it that way. Then, once a `prisma` that carries a release is published, the update that moves your ORM lines to that release also moves `prisma` to it. A release's `prisma` can be published some time after its ORM packages; until it is, check which ORM version a `prisma` version carries, as the next paragraph shows. With any other line, an update can leave `prisma` on the old release, and every ORM command stops with `CLI.SECOND_PACKAGE_COPY`. When you move a database below GA to a new release by hand, edit the `prisma` line with the others.
+
+This works because `prisma`'s major and minor are the ORM's. `prisma` 8.4.0 is the first version to carry release 8.4, and a release of `prisma` alone, or one that carries a new Composer, is 8.4.1. So the same kind of range on both reaches matching releases, below GA too: `~8.3.2` on `prisma` stays on the versions that carry 8.3. The first `prisma` of release 8.0 is 8.0.1, as for the ORM. Until release 8.0, `prisma`'s release candidates are numbered on their own: `prisma` 8.0.0-rc.43 carries the ORM's 8.0.0-rc.28. `npm view prisma@<version> dependencies` shows the `@prisma/orm-toolchain` version a `prisma` version carries.
+
+**An application that uses Prisma Composer** lists every Prisma line at an exact version: Composer, `prisma`, the database package, every platform package and every extension, such as `@prisma/orm-extension-pgvector`. Composer is at `0.x` until it is GA, and each `prisma` carries one Composer version and one ORM release. Move them together, to a `prisma` that carries both your Composer version and your ORM release. `init` writes every Prisma line exactly when your `package.json` lists `@prisma/composer` or another package whose name starts with `@prisma/composer-`, and warns when the `prisma` it installed carries another Composer version than the one you list.
+
+```jsonc
+// a PostgreSQL application that uses Composer, on release 8.3
+"@prisma/orm-postgres":          "8.3.0",
+"@prisma/orm-framework":         "8.3.0",
+"@prisma/orm-family-sql":        "8.3.0",
+"@prisma/orm-target-postgres":   "8.3.0",
+"@prisma/orm-toolchain":         "8.3.0",
+"@prisma/composer":              "0.43.0",
+"@prisma/composer-prisma-cloud": "0.43.0",
+"prisma":                        "8.3.1"   // in devDependencies: carries ORM 8.3.0 and Composer 0.43.0
+```
+
+If the error says the two copies are the same version, run the `prisma` installed in your application, not a global one. If the versions differ, either move your application's Prisma lines to the version the tool carries, or install a `prisma` version that carries your application's version.
 
 ## Installing a version that is not the newest stable one
 
