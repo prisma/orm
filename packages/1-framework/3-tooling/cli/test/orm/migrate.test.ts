@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildPathNotFoundFailure } from '../../src/control-api/operations/migrate';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
-import type { ControlClient } from '../../src/control-api/types';
+import type { ControlClient, MigrateOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
@@ -254,6 +254,32 @@ describe('migrate', () => {
       migrations: [expect.objectContaining({ to: C1, operationsExecuted: expect.any(Number) })],
       signature: { storageHash: C2 },
       advancedRef: { name: 'db', hash: C2 },
+    });
+  });
+
+  it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
+    const cwd = await buildProject();
+    mocks.migrate.mockImplementation(async (options: MigrateOptions) => {
+      options.onUnrecordedSnapshot?.({
+        spaceId: 'app',
+        dirName: '20260101T0000_init',
+        path: join(cwd, 'migrations', 'snapshots', C1, 'contract.json'),
+        reason: 'not JSON',
+      });
+      return ok(appliedSuccess());
+    });
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(run.envelope).toMatchObject({
+      diagnostics: [
+        expect.objectContaining({
+          code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+          severity: 'warn',
+          summary: `Could not read the contract snapshot migrations/snapshots/${C1}/contract.json, where the migration app/20260101T0000_init ends`,
+          why: 'not JSON. When db migrate applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
+        }),
+      ],
     });
   });
 

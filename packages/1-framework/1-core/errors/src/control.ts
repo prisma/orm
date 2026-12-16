@@ -651,15 +651,15 @@ export function errorPrismaContractSpaceBehind(options: {
 }): CliStructuredError {
   const action = (project: string, command: string): NextAction => ({
     kind: 'run-command',
-    label: `Update the Prisma contract space, in a project that ${project}`,
+    label: `Bring the records Prisma keeps for itself up to date, in a project that ${project}`,
     command,
   });
   return new CliStructuredError(
     'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
-    'The Prisma contract space in this database is behind the installed release of Prisma',
+    'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
     {
       why: options.why,
-      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each updates the Prisma contract space before it does its usual work.',
+      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
       nextActions: [
         action('applies migrations', '{bin} db migrate'),
         action('changes its database with db update', '{bin} db update'),

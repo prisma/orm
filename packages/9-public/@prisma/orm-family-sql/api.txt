@@ -308,6 +308,16 @@
 (not exported) interface RelationMutationUpdateFirst, readonly required property kind: 'updateFirst'
 (not exported) interface RelationMutationUpdateFirst, readonly required property state: CollectionState
 (not exported) interface RelationMutationUpdateFirst<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never>
+(not exported) interface ReservedNameUse
+(not exported) interface ReservedNameUse, readonly required property location: SqlPlannerConflictLocation
+(not exported) interface ReservedNameUse, readonly required property meta: Readonly<Record<string, string>>
+(not exported) interface ReservedNameUse, readonly required property summary: string
+(not exported) interface ReservedNameUse, readonly required property why: string
+(not exported) interface ReservedTables
+(not exported) interface ReservedTables, readonly required property prismaTables: readonly string[]
+(not exported) interface ReservedTables, readonly required property releaseCandidateTables: readonly string[]
+(not exported) interface ReservedTables, readonly required property renameStatement: (name: string) => string
+(not exported) interface ReservedTables, readonly required property sameName: SameName
 (not exported) interface RuntimeConnection_2 extends RuntimeScope
 (not exported) interface RuntimeConnection_2, required method release(): Promise<void>
 (not exported) interface RuntimeConnection_2, required method transaction(options?: SqlTransactionOptions): Promise<RuntimeTransaction_2>
@@ -915,6 +925,7 @@
 (not exported) type RelationWritesOf<Context extends 'create' | 'update', Cardinality> = Context extends 'create' ? 'none' : Cardinality extends '1:1' | 'N:1' ? 'one' : 'many'
 (not exported) type RequiredCreateFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = { [K in CreateFieldNames<TContract, ModelName, NsId>]-?: IsOptionalCreateField<TContract, ModelName, K, NsId> extends true ? never : K; }[CreateFieldNames<TContract, ModelName, NsId>]
 (not exported) type RequiredRowOptions<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? never : Argument['name'] : never]: RowValue<Row, Argument['name']>; }
+(not exported) type ReservedNamesFrom = null | undefined | { readonly storage: SqlStorage; }
 (not exported) type ResolveField<F extends ScopeField, CodecTypes extends Record<string, { readonly output: unknown; }>> = F['codecId'] extends keyof CodecTypes ? F['nullable'] extends true ? ResolveValue<F, CodecTypes[F['codecId']]['output']> | null : ResolveValue<F, CodecTypes[F['codecId']]['output']> : unknown
 (not exported) type ResolveFieldColumnTypeParams<FieldState> = DescriptorTypeParams<FieldDescriptorOf<FieldState>>
 (not exported) type ResolveFieldDescriptor<FieldState> = [EnumFieldHandle<FieldState>] extends [never] ? FieldDescriptorOf<FieldState> : EnumHandleDescriptor<EnumFieldHandle<FieldState>>
@@ -1597,8 +1608,6 @@
 ./contract/types: const DEFAULT_FK_CONSTRAINT = true
 ./contract/types: const DEFAULT_FK_INDEX = true
 ./contract/types: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract/types: export type Scalars from @prisma/orm-framework/components/runtime
-./contract/types: export type Shape from @prisma/orm-framework/components/runtime
 ./contract/types: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract/types: function checkConstraintInputFromSerialized(flat: SerializedCheckConstraint): CheckConstraintInput
 ./contract/types: function indexInputFromSerialized(flat: SerializedIndex): IndexInput
@@ -1827,8 +1836,6 @@
 ./contract: const sqlRawDataType: SqlDataType<SqlRawTypeParams>
 ./contract: const tableEntityKind: EntityKindDescriptor<HydratableStorageTable, StorageTable>
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract: export type Scalars from @prisma/orm-framework/components/runtime
-./contract: export type Shape from @prisma/orm-framework/components/runtime
 ./contract: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract: function buildSqlSchemaQualifiedView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSchemaQualifiedView<TContract>
@@ -2204,7 +2211,8 @@
 ./family/control: function databaseCapabilitiesNotProvidedByVersion(input: { readonly database: string; readonly table: CapabilitiesByVersion; readonly required: readonly string[]; readonly databaseVersion: ParsedDatabaseVersion | undefined; readonly versionQuery: string; }): DatabaseCapabilitiesNotProvided | undefined
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
-./family/control: function errorPrismaTablesAtEarlierContract(locations: PrismaTablesLocations): CliStructuredError
+./family/control: function ensureNoSpaceDeclaresReservedName<TTargetDetails>(perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>, reserved: PrismaReservedNames): void
+./family/control: function errorPrismaTablesAtEarlierContract(locations: PrismaTablesLocations, releaseCandidateTablesFound?: readonly string[]): CliStructuredError
 ./family/control: function errorPrismaTablesMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaTablesLocations; readonly signatureLocation: string; }): CliStructuredError
 ./family/control: function extractCodecControlHooks(descriptors: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>): Map<string, CodecControlHooks>
 ./family/control: function fieldEventStorage(field: { readonly namespaceId: string; readonly tableName: string; readonly columnName: string; }): SubjectStorage
@@ -2225,6 +2233,7 @@
 ./family/control: function planStatements<TCall extends CallWithCompanions>(input: { readonly statements: readonly ResolvedRenameStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly policy: MigrationOperationPolicy; readonly target: StatementPlanningTarget<TCall>; readonly ownership?: StatementOwnership; }): Result<PlannedStatements<TCall>, SqlPlannerConflict>
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
+./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
 ./family/control: function prismaTablesMissingSummary(missing: readonly string[]): string
 ./family/control: function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
@@ -2234,6 +2243,7 @@
 ./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason']): { readonly requiredColumn: RequiredColumn; }
 ./family/control: function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredColumn | undefined
 ./family/control: function requiredColumnsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly RequiredColumnMark<TOperation>[]
+./family/control: function reservedNameConflicts(spaceId: string, storage: SqlStorage, from: ReservedNamesFrom, reserved: PrismaReservedNames): readonly SqlPlannerConflict[]
 ./family/control: function resolveColumnRenameAgainst(previous: SchemaTables, endContract: Contract<SqlStorage>, rename: ColumnRenameRequest): Result<ColumnRename, StructuredError>
 ./family/control: function resolveTableRenameAgainst(previous: SchemaTables, endContract: Contract<SqlStorage>, rename: TableRenameRequest): Result<TableRename, StructuredError>
 ./family/control: function rowsHoldingValueFailure<TOperation>(input: { readonly failed: MarkedRemoval<TOperation>; readonly others: readonly MarkedRemoval<TOperation>[]; readonly checkFails: (removal: MarkedRemoval<TOperation>) => Promise<boolean>; readonly count: (removal: MarkedRemoval<TOperation>) => Promise<number>; readonly keepDataEdit: (removal: MarkedRemoval<TOperation>) => KeepDataEdit | undefined; }): Promise<undefined | { readonly summary: string; readonly reports: readonly RowsHoldingValue[]; }>
@@ -2376,6 +2386,8 @@
 ./family/control: interface PlannedStoredRewrites, readonly required property variantRows: ReadonlyMap<OpFactoryCall, ModelCoordinate>
 ./family/control: interface PlannedStoredRewrites, required method operationIndexes(planCalls: readonly OpFactoryCall[], statement: ResolvedMigrationStatement): readonly number[]
 ./family/control: interface PlannedStoredRewrites<TCall extends OpFactoryCall>
+./family/control: interface PrismaReservedNames
+./family/control: interface PrismaReservedNames, readonly required property usesIn: (storage: SqlStorage, from: ReservedNamesFrom) => readonly ReservedNameUse[]
 ./family/control: interface PrismaTablesLocations
 ./family/control: interface PrismaTablesLocations, readonly required property location: string
 ./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateLocation: string
@@ -5185,6 +5197,7 @@
 ./schema-ir/types: interface PrimaryKeyInput, readonly optional property name?: string
 ./schema-ir/types: interface PrimaryKeyInput, readonly required property columns: readonly string[]
 ./schema-ir/types: interface ReportedSqlType
+./schema-ir/types: interface ReportedSqlType, readonly optional property qualifiedText?: string
 ./schema-ir/types: interface ReportedSqlType, readonly required property kind: string | undefined
 ./schema-ir/types: interface ReportedSqlType, readonly required property name: string | undefined
 ./schema-ir/types: interface ReportedSqlType, readonly required property schema: string | undefined

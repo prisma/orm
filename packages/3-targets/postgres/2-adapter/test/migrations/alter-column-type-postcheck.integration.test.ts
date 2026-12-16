@@ -10,6 +10,7 @@ import {
   type SqlTypeParams,
   sqlDataType,
 } from '@internal/sql-contract/data-type';
+import { columnTypeAst } from '@internal/target-postgres/contract-free';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { AlterColumnTypeCall } from '@internal/target-postgres/op-factory-call';
 import { type as arktype } from 'arktype';
@@ -22,6 +23,7 @@ import {
   resetDatabase,
   testTimeout,
 } from './fixtures/runner-fixtures';
+import { createVectorTypeInPdb } from './fixtures/vector-type-in-pdb';
 
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 
@@ -66,6 +68,7 @@ describe('the ALTER COLUMN TYPE postcheck', { concurrent: false }, () => {
 
   beforeEach(async () => {
     driver = await createDriver(database.connectionString);
+    await driver.query('RESET search_path');
     await resetDatabase(driver);
     await driver.query('DROP SCHEMA IF EXISTS app CASCADE');
     await driver.query('CREATE SCHEMA app');
@@ -170,6 +173,82 @@ describe('the ALTER COLUMN TYPE postcheck', { concurrent: false }, () => {
   }, async () => {
     await driver!.query('SET search_path TO public, app');
     expect(await changeColumn('text', '"app"."status"')).toEqual({ before: false, after: true });
+  });
+
+  it('recognises an extension type whose texts name its schema, whether or not that schema is on the search path', {
+    timeout: testTimeout,
+  }, async () => {
+    await createVectorTypeInPdb(driver!);
+    await driver!.query('CREATE EXTENSION vector');
+    const pdbVector = sqlDataType('pdb/vector', {
+      read: (json) => json,
+      params: arktype({ length: 'number.integer > 0' }),
+      paramKeys: { length: 'required' },
+      texts: [{ text: 'pdb.vector({length})', written: true, catalog: true }],
+    });
+    const dataTypes = [...postgresDataTypes, pdbVector];
+    const results: Record<string, unknown> = {};
+    for (const searchPath of ['public', 'public, pdb', 'pdb, public']) {
+      await driver!.query(`SET search_path TO ${searchPath}`);
+      results[searchPath] = {
+        fromInt: await changeColumn('int4', 'pdb.vector(3)', dataTypes),
+        length: await changeColumn('pdb.vector(2)', 'pdb.vector(3)', dataTypes),
+        list: await changeColumn('int4[]', 'pdb.vector(3)[]', dataTypes),
+        sameNameInPublic: await changeColumn('public.vector(3)', 'pdb.vector(3)', dataTypes),
+      };
+    }
+    const changed = { before: false, after: true };
+    const all = { fromInt: changed, length: changed, list: changed, sameNameInPublic: changed };
+    expect(results).toEqual({ public: all, 'public, pdb': all, 'pdb, public': all });
+  });
+
+  it('recognises a raw type by a schema that needs quotes, on and off the search path', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('DROP SCHEMA IF EXISTS "My Ext" CASCADE');
+    await driver!.query('CREATE SCHEMA "My Ext"');
+    await driver!.query('CREATE DOMAIN "My Ext".email AS text');
+    const check = async () => {
+      const op = await new AlterColumnTypeCall({
+        ownsAutoincrementSequence: false,
+        schemaName: UNBOUND_NAMESPACE_ID,
+        tableName: 't',
+        columnName: 'c',
+        type: '"My Ext".email',
+        using: { kind: 'sql', sql: 'NULL' },
+        dataTypes: postgresDataTypes,
+        raw: true,
+      }).toOp(controlAdapter);
+      const results = await Promise.all(
+        op.postcheck.map((step) => driver!.query<{ result: boolean }>(step.sql, step.params ?? [])),
+      );
+      return results.every((result) => result.rows[0]?.result === true);
+    };
+    await driver!.query('DROP TABLE IF EXISTS "t"');
+    await driver!.query('CREATE TABLE "t" (id int4 PRIMARY KEY, c "My Ext".email)');
+    const offPath = await check();
+    await driver!.query('SET search_path TO public, "My Ext"');
+    const onPath = await check();
+    await driver!.query('DROP SCHEMA "My Ext" CASCADE');
+
+    expect({ offPath, onPath }).toEqual({ offPath: true, onPath: true });
+  });
+
+  it('fails for a raw built-in type written with pg_catalog, as verify does', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('DROP TABLE IF EXISTS "t"');
+    await driver!.query('CREATE TABLE "t" (id int4 PRIMARY KEY, c tsvector)');
+    const { sql, params } = await controlAdapter.lowerToExecuteRequest(
+      columnTypeAst({
+        schema: UNBOUND_NAMESPACE_ID,
+        table: 't',
+        column: 'c',
+        expectedType: 'pg_catalog.tsvector',
+      }),
+    );
+    const { rows } = await driver!.query<{ result: boolean }>(sql, params ?? []);
+    expect(rows).toEqual([{ result: false }]);
   });
 
   it('fails for an enum column whose type is another enum of the same name in another schema', {

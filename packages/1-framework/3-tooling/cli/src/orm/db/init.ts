@@ -221,10 +221,11 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
+      const findings = runFindingsCollector();
+      const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
 
-        const findings = runFindingsCollector();
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db init', ctx.cwd),
@@ -273,7 +274,7 @@ export function createDbInitCommand(
           error.code === 'CONTRACT.VALIDATION_FAILED'
         ) {
           return notOk(
-            normalizeError(
+            failedWithFindings(
               errorContractValidationFailed(`Contract validation failed: ${error.message}`, {
                 where: { path: contractPath },
                 meta: contractValidationMeta(error),
@@ -282,7 +283,7 @@ export function createDbInitCommand(
           );
         }
         return notOk(
-          normalizeError(
+          failedWithFindings(
             errorFromCaught(error, (message) => `Unexpected error during db init: ${message}`, {
               connection: typeof dbConnection === 'string' ? dbConnection : undefined,
             }),

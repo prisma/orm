@@ -391,6 +391,26 @@ describe('SqliteControlAdapter on a database whose tables a release candidate of
     });
   });
 
+  it("names both of the release candidates' tables when both are there", async () => {
+    await withReleaseCandidateTables(async (driver) => {
+      await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject({
+        why: expect.stringMatching(
+          /^The database still has the tables `_prisma_marker` and `_prisma_ledger`, where/,
+        ),
+      });
+    });
+  });
+
+  it("names only the release candidates' table the database still has", async () => {
+    await withReleaseCandidateTables(async (driver) => {
+      driver.db.exec('DROP TABLE "_prisma_ledger"');
+
+      await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject({
+        why: 'The database still has the table `_prisma_marker`, where the release candidates of Prisma 8 kept them, and Prisma has not yet moved them to where this release keeps them, `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
+      });
+    });
+  });
+
   it("tells the runtime client's read apart from a database with no signature", async () => {
     await withReleaseCandidateTables(async (driver) => {
       await expect(adapter.readSignatureDiscriminated(driver, 'app')).resolves.toEqual({

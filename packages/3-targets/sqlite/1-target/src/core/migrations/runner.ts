@@ -13,6 +13,7 @@ import type {
 import {
   checkDatabasePoliciesHeld,
   convertedColumnOf,
+  ensureNoSpaceDeclaresReservedName,
   fieldOfColumn,
   keepRowsEdit,
   prismaTablesMissingSummary,
@@ -80,7 +81,7 @@ import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
 import { readSqliteOperations } from './read-operations';
-import { reservedTableSummary, reservedTableUses, reservedTableWhy } from './reserved-tables';
+import { SQLITE_RESERVED_TABLES } from './reserved-tables';
 import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-value-calls';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
@@ -91,21 +92,6 @@ interface PlanPosition {
   readonly operationIndex: number;
   readonly operations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
   readonly edges: readonly { readonly operationCount: number }[];
-}
-
-/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a table reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
-function ensureNoSpaceDeclaresReservedTable(
-  perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>>,
-): void {
-  for (const spaceOptions of perSpaceOptions) {
-    const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
-    const [table] = reservedTableUses(space, spaceOptions.destinationContract.storage);
-    if (table === undefined) continue;
-    throw sqliteError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedTableSummary(table), {
-      why: reservedTableWhy(table, undefined),
-      meta: { space, table },
-    });
-  }
 }
 
 /**
@@ -249,7 +235,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     if (perSpaceOptions.length === 0) {
       return ok({ perSpaceResults: [] });
     }
-    ensureNoSpaceDeclaresReservedTable(perSpaceOptions);
+    ensureNoSpaceDeclaresReservedName(perSpaceOptions, SQLITE_RESERVED_TABLES);
     const capabilitiesCheck = await ensureSqliteDatabaseProvidesCapabilities(
       driver,
       perSpaceOptions,

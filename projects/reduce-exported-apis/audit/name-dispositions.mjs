@@ -24,6 +24,17 @@ export const nameOverrides = {
     reason:
       'removed by prisma/orm#31434, which deleted the contract signature fields no target uses; this table kept it',
   },
+  // prisma/orm#31437 added these after this table's census: the toolchain's control client asks a family instance whether it stores contracts.
+  '@prisma/orm-framework/components/control#hasContractStore': {
+    decision: 'keep',
+    reason:
+      'added by prisma/orm#31437 after this table took its census; 3: the toolchain imports it',
+  },
+  '@prisma/orm-framework/components/control#ContractStoreCapable': {
+    decision: 'keep',
+    reason:
+      "added by prisma/orm#31437 after this table took its census; 5: `hasContractStore`'s signature names it",
+  },
   // prisma/orm#31427 made the late-binding namespace `unbound` everywhere: it renamed the contract's `UNBOUND_DOMAIN_NAMESPACE_ID` to `UNBOUND_NAMESPACE_ID` and removed the framework components' copies.
   '@prisma/orm-framework/contract/default-namespace#UNBOUND_NAMESPACE_ID': {
     decision: 'keep',

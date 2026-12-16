@@ -104,6 +104,12 @@ export {
   requiredColumnsOfMigration,
   rowsWithoutValueFailure,
 } from '../core/migrations/required-column';
+export {
+  ensureNoSpaceDeclaresReservedName,
+  type PrismaReservedNames,
+  prismaReservedTables,
+  reservedNameConflicts,
+} from '../core/migrations/reserved-names';
 export type {
   ColumnRename,
   ColumnRenameRequest,

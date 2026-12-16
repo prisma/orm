@@ -753,7 +753,7 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
 
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      why: expect.stringContaining('Run the command again'),
+      why: 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice. The operations that ran before the failure stay applied.',
     });
   });
 
@@ -823,10 +823,11 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
 
   it('says to run the command again after any other error, since every step skips what an earlier run did', async () => {
     const result = await failingWith(new Error('connection reset'), '_prisma');
+    const failure = result.assertNotOk();
 
-    expect(result.assertNotOk()).toMatchObject({
+    expect({ code: failure.code, why: failure.why }).toEqual({
       code: 'MIGRATION.EXECUTION_FAILED',
-      why: expect.stringContaining('running the command again finishes it'),
+      why: 'Operation collection.prisma_ledger.create failed: connection reset. Fix what the error names, then run the command again. Each step of bringing the records Prisma keeps for itself up to date skips what an earlier run did, and copies only what an earlier run did not, so running the command again finishes it. The operations that ran before the failure stay applied.',
     });
   });
 

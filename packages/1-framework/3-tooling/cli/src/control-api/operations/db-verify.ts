@@ -209,8 +209,8 @@ async function prismaContractSpaceFinding<TFamilyId extends string, TTargetId ex
       return errorPrismaContractSpaceBehind({
         why:
           row === undefined
-            ? `The database has no row of the \`${PRISMA_CONTRACT_SPACE_ID}\` space, and the newest contract of that space the installed release knows is ${headRefHash}.`
-            : `The row of the \`${PRISMA_CONTRACT_SPACE_ID}\` space records contract ${row.storageHash}, and the newest the installed release knows is ${headRefHash}.`,
+            ? `Prisma has not yet set up the records it keeps for itself in this database, which the installed release keeps at contract ${headRefHash}.`
+            : `The records Prisma keeps for itself in this database are at contract ${row.storageHash}, and the installed release keeps them at contract ${headRefHash}.`,
         meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
       });
     case 'unreachable':

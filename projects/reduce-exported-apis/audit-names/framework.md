@@ -8,9 +8,9 @@ The census read this repository at `b157b8791eaa4e47522a6b47451fbdd5284cfe61` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1285, ea 0, remove 136.
+Totals, without those paths: keep 1287, ea 0, remove 136.
 
-### `components` (keep 654, ea 0, remove 54)
+### `components` (keep 656, ea 0, remove 54)
 
 This path re-exports `components/control`, `components/runtime`, `components/components`, `components/authoring`, `components/codec`, `components/ir`, `components/execution`, `components/psl-ast`, `components/utils`, `components/emission` whole, so each of those names follows its module's row. Removed: `ActivityStateStore`, `AdapterPackRef`, `AggregateInputMatch`, `assembleAuthoringDataTypes`, `assembleControlMutationDefaults`, `assertNoAuthoringFieldNamespace`, `assertResolvableTypeConstructorTemplates`, `assertRuntimeContractRequirementsSatisfied`, `AUTHORING_TYPE_DESCRIPTOR_KINDS`, `AuthoringDescriptorKinds`, `buildExtensionLoadOrder`, `BUILTIN_PSL_KIND_KEYS`, `classifyEnumMemberType`, `CONTRACT_CODEC_DESCRIPTOR_MISSING`, `createStateStore`, `domainElementCoordinates`, `DriverPackRef`, `duplicateStoredMembers`, `EmitContractResult`, `enforceHelperCodecInvariants`, `entryForPlain`, `ExecutionStackInstance`, `extractCodecTypeImports`, `extractComponentIds`, `extractParameterizedOutputTypeImports`, `extractQueryOperationTypeImports`, `flatPslCompositeTypes`, `HelperCodecInvariantInput`, `instantiateExecutionStack`, `IntrospectSchemaResult`, `isAuthoringArgRef`, `isNumeralText`, `knownTags`, `mergeAuthoringNamespaces`, `MismatchCause`, `promoteBuiltinKinds`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue`, `PslDefaultValue`, `PslIndexConstraint`, `PslReferentialAction`, `PslUniqueConstraint`, `readWrittenValueIntoCodec`, `resolveAuthoringTemplateValue`, `resolvePslBacktickEscapes`, `RUNTIME_ABORTED`, `runtimeAborted`, `SchemaDiff`, `StoredEnumMember`, `storedNumeralText`, `TAGGED_LITERAL_MAX_BYTES`, `timestampNowControlDescriptor`, `typeChoiceCombinationText`, `unknownTypeChoiceArgumentMessage`.
 
@@ -344,7 +344,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `TargetPackRef` | keep | 3 | upgrade guides and release notes (1); our packages: family-mongo (ea), family-sql, target-mongo (ea), mysql (ea) and 1 more |
 | `ValueInputAggregateDescriptor` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 
-### `components/control` (keep 219, ea 0, remove 16)
+### `components/control` (keep 221, ea 0, remove 16)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -373,6 +373,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `contractSnapshotTypesSpecifier` | keep | 3 | our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `ContractSpace` | keep | 2 | applications (examples/multi-extension-monorepo); our packages: toolchain, family-mongo (ea), family-sql |
 | `ContractSpaceHeadRef` | keep | 3 | our packages: toolchain |
+| `ContractStoreCapable` | keep | added by prisma/orm#31437 after this table took its census; 5: `hasContractStore`'s signature names it | nobody |
 | `ControlAdapterDescriptor` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
 | `ControlAdapterInstance` | keep | 3 | our packages: toolchain, family-mongo (ea), family-sql |
 | `ControlDriverConnectOptions` | keep | 3 | our packages: toolchain, target-mysql (ea), target-postgres, target-sqlite (ea) |
@@ -444,6 +445,7 @@ This path re-exports `components/control`, `components/runtime`, `components/com
 | `FieldCoordinate` | keep | 3 | upgrade guides and release notes (2); our packages: toolchain, family-sql, target-mongo (ea) |
 | `FieldCoordinateJson` | keep | 5: `MigrationStatementJson` names it | nobody |
 | `fieldStatementText` | keep | 3 | our packages: toolchain, family-sql, target-mongo (ea) |
+| `hasContractStore` | keep | added by prisma/orm#31437 after this table took its census; 3: the toolchain imports it | nobody |
 | `hasMigrations` | keep | 3 | our packages: toolchain |
 | `hasOperationPreview` | keep | 3 | our packages: toolchain |
 | `hasPslContractBuild` | keep | 3 | our packages: toolchain |

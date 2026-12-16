@@ -12240,5 +12240,55 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see upgrade-instructions/pending/unbound-namespace-id."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/get-user-profile.ts",
+    "line": 1,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-contract/types\"' has no exported member 'Shape'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/family-contract/types no longer forwards `Shape`. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration, as the current demo does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/demo-dx.types.test.ts",
+    "line": 11,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-contract/types\"' has no exported member 'Scalars'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/family-contract/types no longer forwards `Scalars`. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration, as the current demo does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/demo-dx.types.test.ts",
+    "line": 11,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-contract/types\"' has no exported member 'Shape'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "@prisma/orm-postgres/family-contract/types no longer forwards `Shape`. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration, as the current demo does."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/demo-dx.types.test.ts",
+    "line": 117,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `Scalars` and `Shape` import on line 11, which this release removes from @prisma/orm-postgres/family-contract/types: without them the types the directive expects an error from are unresolved. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/demo-dx.types.test.ts",
+    "line": 147,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "Follows from the `Scalars` and `Shape` import on line 11, which this release removes from @prisma/orm-postgres/family-contract/types: without them the types the directive expects an error from are unresolved. It goes once the import is changed."
   }
 ]

@@ -1,4 +1,4 @@
-import type { Shape } from '@prisma/orm-postgres/family-contract/types';
+import type { Shape } from '@prisma/orm-postgres/components/runtime';
 import type { Models } from '../prisma/contract.d';
 import type { DemoOrm } from '../prisma/db';
 

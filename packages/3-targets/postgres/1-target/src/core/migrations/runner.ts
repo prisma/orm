@@ -14,6 +14,7 @@ import {
   checkDatabasePoliciesHeld,
   checkSpacesDatabaseCapabilities,
   convertedColumnOf,
+  ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
@@ -75,7 +76,7 @@ import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
-import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
+import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
   SCHEMA_OBJECTS_SQL,
@@ -96,21 +97,6 @@ import {
   unexpectedColumnsParams,
   unexpectedColumnsSummary,
 } from './table-columns';
-
-/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a schema reserved for Prisma's own tables; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
-function ensureNoSpaceDeclaresReservedSchema(
-  perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
-): void {
-  for (const spaceOptions of perSpaceOptions) {
-    const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
-    const [use] = reservedSchemaUses(space, spaceOptions.destinationContract.storage);
-    if (use === undefined) continue;
-    throw postgresError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedSchemaSummary(use), {
-      why: RESERVED_SCHEMA_WHY,
-      meta: { space, namespaceId: use.namespaceId, schema: use.schema },
-    });
-  }
-}
 
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
@@ -371,7 +357,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
     expectedDatabasePolicies: DatabasePolicies | undefined,
   ): Promise<MigrationRunnerResult> {
-    ensureNoSpaceDeclaresReservedSchema(perSpaceOptions);
+    ensureNoSpaceDeclaresReservedName(perSpaceOptions, POSTGRES_RESERVED_SCHEMAS);
     const capabilitiesCheck = await this.ensureDatabaseProvidesCapabilities(
       driver,
       perSpaceOptions,

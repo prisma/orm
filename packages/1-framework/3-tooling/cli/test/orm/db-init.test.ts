@@ -13,7 +13,7 @@ import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
-import type { ControlClient } from '../../src/control-api/types';
+import type { ControlClient, DbInitOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import {
   dbInitPlanningFailedError,
@@ -170,6 +170,31 @@ function stepEvents(events: readonly EngineEvent[]): readonly EngineEvent[] {
 }
 
 describe('db init', () => {
+  it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
+    mocks.dbInit.mockImplementation(async (options: DbInitOptions) => {
+      options.onUnrecordedSnapshot?.({
+        spaceId: 'pgvector',
+        dirName: '20260101T0000_init',
+        path: join(projectDir, 'migrations', 'snapshots', DEST_HASH, 'contract.json'),
+        reason: 'not JSON',
+      });
+      return ok(applySuccess());
+    });
+
+    const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
+
+    expect(run.envelope).toMatchObject({
+      diagnostics: [
+        {
+          code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+          severity: 'warn',
+          summary: `Could not read the contract snapshot migrations/snapshots/${DEST_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends`,
+          why: 'not JSON. When db init applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
+        },
+      ],
+    });
+  });
+
   it('settles as a completed envelope carrying the migration document', async () => {
     const run = await harness(ormConfig()).run(['db', 'init', '--json'], {
       cwd: projectDir,

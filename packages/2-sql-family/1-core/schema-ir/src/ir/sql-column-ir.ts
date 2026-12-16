@@ -20,8 +20,10 @@ export type SqlAnnotations = {
 
 /** What introspection hands over about the element type of one column. */
 export interface ReportedSqlType {
-  /** The element type's text as the database reports it: on Postgres its catalog text (`format_type`), on SQLite the declared type from `PRAGMA table_info`. */
+  /** The element type's text as the database reports it: on Postgres its catalog text (`format_type`), with the schema of a base type only when another type has its name, on SQLite the declared type from `PRAGMA table_info`. */
   readonly text: string;
+  /** {@link text} with the type's schema always in front, quoted as the database prints it. Absent for a built-in Postgres type, whose catalog text, such as `integer`, takes no schema, and where types have no schema, as on MySQL and SQLite. */
+  readonly qualifiedText?: string;
   /** The target's word for the type's kind, such as `enum`; undefined for a base type. */
   readonly kind: string | undefined;
   readonly schema: string | undefined;
@@ -274,7 +276,7 @@ export type SqlColumnType = Pick<
 /**
  * Whether two columns have the same type: both have a stored type, the two are one data type, their parameters are equal as canonical JSON, and both or neither are lists. A column no data type claims has no stored type and never has the same type as another. ADR 254.
  *
- * When either column carries a {@link SqlColumnIR.catalogText}, the two compare by text instead, exactly, with `[]` for a list: that text against the other column's catalog text or reported text. ADR 273.
+ * When either column carries a {@link SqlColumnIR.catalogText}, the two compare by text instead, exactly, with `[]` for a list: that text against the other column's catalog text or reported text. A catalog text that names a schema matches only a type in that schema. ADR 273.
  */
 export function sqlColumnTypesEqual(a: SqlColumnType, b: SqlColumnType): boolean {
   const texts = catalogTexts(a, b);
@@ -288,10 +290,21 @@ export function sqlColumnTypesEqual(a: SqlColumnType, b: SqlColumnType): boolean
   );
 }
 
-/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, or the text the database reports. */
-function comparedText(column: SqlColumnType): string | undefined {
-  const text = column.catalogText ?? column.reportedType?.text;
-  return text === undefined ? undefined : `${text}${column.many === true ? '[]' : ''}`;
+function withListSuffix(text: string, column: SqlColumnType): string {
+  return `${text}${column.many === true ? '[]' : ''}`;
+}
+
+/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, or the text the database reports. A type reported without its schema is given it when `other`'s catalog text names one. */
+function comparedText(column: SqlColumnType, other: SqlColumnType): string | undefined {
+  if (column.catalogText !== undefined) return withListSuffix(column.catalogText, column);
+  if (column.reportedType === undefined) return undefined;
+  const { text, qualifiedText } = column.reportedType;
+  const reported = withListSuffix(text, column);
+  if (qualifiedText === undefined || other.catalogText === undefined) return reported;
+  const compared = withListSuffix(other.catalogText, other);
+  return compared === reported || !compared.includes('.')
+    ? reported
+    : withListSuffix(qualifiedText, column);
 }
 
 /** The two texts a pair of columns compares by, when either carries a catalog text. A side with no text to compare gives the empty text, which no catalog text equals. */
@@ -300,7 +313,10 @@ function catalogTexts(
   actual: SqlColumnType,
 ): { readonly expected: string; readonly actual: string } | undefined {
   if (expected.catalogText === undefined && actual.catalogText === undefined) return undefined;
-  return { expected: comparedText(expected) ?? '', actual: comparedText(actual) ?? '' };
+  return {
+    expected: comparedText(expected, actual) ?? '',
+    actual: comparedText(actual, expected) ?? '',
+  };
 }
 
 /** The column's type as the contract writes it, or as introspection gives it, with `[]` for a list, in double quotes unless the text has double quotes of its own, as `"char"` does. */
