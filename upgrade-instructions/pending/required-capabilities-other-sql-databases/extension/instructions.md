@@ -161,13 +161,20 @@ Do what the built-in MySQL target does. Its files, linked below, are the ones to
   ```
 
 - **The lists.** The facade exports one list per row, named after the database and the version, such as `mysql8_4 = mysqlCapabilitiesByVersion['8.4']`, and the driver's list, `mysqlDriver`, which is the driver's own `mysqlDriverCapabilities` under the facade's name. Both are exported from `/contract-builder` and `/config`.
-- **The config and `defineContract`.** The facade's `defineConfig` takes a Prisma schema's path, or `contract: { path, requiredCapabilities }`, and passes `prismaContract` the lists it exports as mixins (`capabilityMixins`, each a `CapabilityMixin` from `@prisma/orm-framework/config`: a name, its keys and a one-line description) and its rule for a schema that lists none (`missingRequiredCapabilities: { kind: 'refuse', message }`). A schema then lists its capabilities in a `capabilities` block, such as `capabilities { +acme2_0 +acmeDriver }`, and a schema that lists them neither there nor in its entry is refused when the contract is loaded, not when the config is. The facade's `defineContract` refuses a missing or empty list; the SQL family's `defineContract`, which it wraps, does not. The built-in facades use these helpers. The first four are published from `@prisma/orm-family-sql/contract/required-capabilities`, the other two from `@prisma/orm-family-sql/family/contract-entry`:
+- **The config and `defineContract`.**
+  - The facade's `defineConfig` takes a Prisma schema's path, or `contract: { path, requiredCapabilities }`.
+  - It passes `prismaContract` the lists it exports as mixins, `capabilityMixins`: each a `CapabilityMixin` from `@prisma/orm-framework/config`, with a name, its keys and a one-line description.
+  - It passes `prismaContract` its rule for a schema that lists no capabilities: `missingRequiredCapabilities: { kind: 'refuse', message }`.
+  - A schema then lists its capabilities in a `capabilities` block, such as `capabilities { +acme2_0 +acmeDriver }`. A schema that lists them neither there nor in its entry is refused when the contract is loaded, not when the config is.
+  - The facade's `defineContract` refuses a missing or empty list; the SQL family's `defineContract`, which it wraps, does not.
+
+  The built-in facades use these helpers. The first four are published from `@prisma/orm-family-sql/contract/required-capabilities`, the other two from `@prisma/orm-family-sql/family/contract-entry`:
   - `requiredCapabilitiesFor(required, where, fix?)` returns the list, and refuses one that is missing, empty, not a list, or holds a non-string.
   - `requiredCapabilitiesFix(module, lists)` builds the line `defineContract`'s refusal shows, such as `requiredCapabilities: [...mysql8_4, ...mysqlDriver]`, and its import.
   - `requiredCapabilitiesBesideSchemaFor(required, where, lists)` refuses a list in a schema's config entry as `requiredCapabilitiesFor` does, and an empty one with the `capabilities` block to add in its place.
   - `capabilitiesBlockMissing(lists)` is the message of the refusal of a schema that lists no capabilities, showing the block; pass it as `missingRequiredCapabilities.message`.
-  - `contractNeitherPathNorEntry(contract, lists)` refuses a `contract` that is neither a path nor an entry with a path, showing the block.
-  - `typescriptContractEntryWithCapabilities(path)` refuses a TypeScript contract's config entry that lists capabilities, which belong in `defineContract`.
+  - `contractNeitherPathNorEntry(contract, lists)` returns the error to throw for a `contract` that is neither a path nor an entry with a path; its message shows the block.
+  - `typescriptContractEntryWithCapabilities(path)` returns the error to throw for a TypeScript contract's config entry that lists capabilities, which belong in `defineContract`.
 
   MySQL's [`define-config.ts`](https://github.com/prisma/orm/blob/main/packages/3-targets/mysql/1-mysql/9-facade/src/config/define-config.ts) shows them in use.
 - **The version.** The control adapter's introspection must set `databaseVersionText` on the `SqlSchemaIR` it returns, the database's version text. MySQL's [`control-adapter.ts`](https://github.com/prisma/orm/blob/main/packages/3-targets/mysql/1-mysql/2-adapter/src/core/migrations/control-adapter.ts) reads it with `SELECT VERSION()`. Without it, signing refuses every database with "Prisma could not read this database's … version".
@@ -183,7 +190,7 @@ Do what the built-in MySQL target does. Its files, linked below, are the ones to
   3. Return its failure, `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, which names the failing space and says the database was not changed.
 
   The CLI relies on this: while `db verify` or `db sign` refuses a database, it withholds its usual advice (such as running `db update` to fix a schema difference), because those commands are expected to refuse it too. MySQL's [`database-capabilities.ts`](https://github.com/prisma/orm/blob/main/packages/3-targets/mysql/1-mysql/1-target/src/core/migrations/database-capabilities.ts) (`ensureMysqlDatabaseProvidesCapabilities`) and [`runner.ts`](https://github.com/prisma/orm/blob/main/packages/3-targets/mysql/1-mysql/1-target/src/core/migrations/runner.ts) show both.
-- **Your users.** Their contracts now need a list. Write upgrade notes for them, as these instructions do for MySQL, MariaDB and SQLite: the `capabilities` block to add to a Prisma schema, the lists a TypeScript contract imports, and that each existing database must be signed again.
+- **Your users.** Their contracts now need a list. Write upgrade notes for them, as these instructions do for MySQL, MariaDB and SQLite: the `capabilities` block to add to a Prisma schema, the lists a TypeScript contract imports, and that each existing database must be signed again. Tell a user who adds the block to delete the `requiredCapabilities` line from the config's contract entry: a list in both places fails contract loading with `CONTRACT.ARGUMENT_INVALID`.
 
 ### A third-party driver
 
