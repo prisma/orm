@@ -1958,7 +1958,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ea9fc4e2121f6ed8",
+    "fingerprint": "8b231db3ef3f1586",
     "reason": "The codec map in its type gains `pg/numeric-bignumber@1`, the codec a bare `Decimal` now uses; calls to it do not change."
   },
   {

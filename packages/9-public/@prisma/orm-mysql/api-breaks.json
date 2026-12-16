@@ -1868,7 +1868,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ea9fc4e2121f6ed8",
+    "fingerprint": "eb8717a08ce7a8c3",
     "reason": "The codec map in its type gains `mysql/decimal-bignumber@1`, the codec a bare `Decimal` now uses; calls to it do not change."
   },
   {
