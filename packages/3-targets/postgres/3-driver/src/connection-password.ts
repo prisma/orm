@@ -19,7 +19,7 @@ function urlHasPassword(url: string): boolean {
   const parsed = whatwgUrlOf(url);
   return (
     parsed !== undefined &&
-    (parsed.password !== '' || (parsed.searchParams.get('password') ?? '') !== '')
+    (parsed.password !== '' || parsed.searchParams.getAll('password').some((value) => value !== ''))
   );
 }
 
