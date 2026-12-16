@@ -94,6 +94,15 @@ function defaultOutputFromSchemaPath(schemaPath: string): string {
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
+/** A source's own mixins win over the target's of the same name. */
+function withOwnMixinsFirst(
+  own: readonly CapabilityMixin[],
+  target: readonly CapabilityMixin[],
+): readonly CapabilityMixin[] {
+  const ownNames = new Set(own.map(({ name }) => name));
+  return [...own, ...target.filter(({ name }) => !ownNames.has(name))];
+}
+
 function isDirectoryError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EISDIR';
 }
@@ -273,7 +282,12 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
   ) {
     recordSourceGivenNoCapabilities(source, {
       kind: 'schema',
-      rebuild: (target) => prismaContract(schemaPath, { ...options, ...target }),
+      rebuild: (target) =>
+        prismaContract(schemaPath, {
+          ...options,
+          ...target,
+          capabilityMixins: withOwnMixinsFirst(capabilityMixins, target.capabilityMixins),
+        }),
     });
   }
   return {

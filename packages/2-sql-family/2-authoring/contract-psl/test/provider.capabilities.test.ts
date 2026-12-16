@@ -165,6 +165,7 @@ describe('prismaContract capabilities', () => {
     ['an inclusion it cannot find', 'capabilities {\n  +postgres71\n  +postgresDriver\n}'],
     ['no keys', 'capabilities {\n}'],
     ['a key the parser refused', 'capabilities {\n  checkConstraint\n  db.returning\n}'],
+    ['a member the parser refused', 'capabilities {\n  "db.checkConstraint"\n  db.returning\n}'],
   ])(
     'interprets the schema without the checks that need the list for a block with %s, whose list is incomplete',
     (_label, block) => {
@@ -329,5 +330,17 @@ describe('the record of sources given no capabilities', () => {
       mixins: rebuilt.source,
       recorded: rebuildOfSourceGivenNoCapabilities(rebuilt.source) !== undefined,
     }).toMatchObject({ mixins: { capabilityMixins }, recorded: false });
+  });
+
+  it("keeps the source's own mixins when built again, adding the target's other ones", () => {
+    const own = { name: 'postgres17', keys: ['db.lateral'], description: 'Our own list' };
+    const extra = { name: 'reporting', keys: ['db.returning'], description: 'Our reporting list' };
+    const rebuild = rebuildOfSourceGivenNoCapabilities(
+      contractWith({ capabilityMixins: [own, extra] }).source,
+    );
+    if (rebuild?.kind !== 'schema') throw new Error('expected a Prisma schema source');
+    const rebuilt = rebuild.rebuild({ capabilityMixins, missingRequiredCapabilities: refusal });
+
+    expect(rebuilt.source.capabilityMixins).toEqual([own, extra, postgresDriver]);
   });
 });
