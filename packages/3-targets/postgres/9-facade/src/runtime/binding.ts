@@ -3,7 +3,6 @@ import {
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
   type PostgresPassword,
-  suppressIdleConnectionErrors,
   whatwgUrlOf,
 } from '@internal/driver-postgres/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';

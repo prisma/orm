@@ -186,6 +186,21 @@ describe('defineConfig facade', () => {
     ).toBeNull();
   });
 
+  it('keeps the other db settings when it drops a connection object whose url is unset', () => {
+    const contract = {
+      path: './prisma/contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    };
+    const unset: string = process.env['PRISMA_8_UNSET_DATABASE_URL'] as string;
+
+    const config = defineConfig({
+      contract,
+      db: { connection: { url: unset, password: 'x' }, ledgerContracts: true },
+    });
+
+    expect(config.db).toEqual({ ledgerContracts: true });
+  });
+
   it('passes migrations config through', () => {
     const config = defineConfig({
       contract: {
