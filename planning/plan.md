@@ -22,10 +22,10 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Upgrade path from Prisma 7 | 7 of 7 (100%) | `██████████` | 0 | 0 |
 | Editor and tools | 4 of 6 (67%) | `███████░░░` | 1 | 1 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
-| Docs and the new user's first hour | 7 of 9 (78%) | `████████░░` | 1 | 1 |
+| Docs and the new user's first hour | 7 of 9 (78%) | `████████░░` | 2 | 0 |
 | Work found along the way | 7 of 19 (37%) | `████░░░░░░` | 2 | 10 |
 | Compatibility policy | 5 of 8 (62%) | `██████░░░░` | 3 | 0 |
-| **All streams** | **50 of 69 (72%)** | `███████░░░` | **7** | **12** |
+| **All streams** | **50 of 69 (72%)** | `███████░░░` | **8** | **11** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -102,7 +102,7 @@ Everything here is additive, so nothing here can block a breaking change.
 
 ## Stream 5: Docs and the new user's first hour
 
-**GA readiness:** 7 of 9 Must projects done (78%). 1 in progress, 1 not started.
+**GA readiness:** 7 of 9 Must projects done (78%). 2 in progress, 0 not started.
 
 Test: the getting-started eval passes, in few steps and with no workarounds.
 
@@ -121,7 +121,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 | 11 | ✅ | The docs say what an application installs now that it lists the platform packages. Since prisma/orm#31204 an application's `package.json` lists the package for its database and each platform package that one is built from, so that it has one copy of each; `prisma orm init` writes those lines. Every page with an install step or a `package.json` sample is affected: the install step, the quick start and the upgrade guide from Prisma 7 | Must | Will | Done 2026-12-03. Two tool problems it found are still open: an Early Access app pinned to 8.0 with a tilde breaks once `prisma@latest` is 8.1, and `orm init` may no longer add `"type": "module"`. |  |
 | 12 | ✅ | The docs name each database's maturity level with the four level names. Today `apps/docs/content/docs/orm/supported-databases.mdx` and `supported-versions.mdx` in prisma/web call MySQL and MariaDB "early preview" and SQLite "experimental". At release 8.0 all three are Early Access, and "preview" clashes with the Preview level | Must | Will | Done 2026-11-30. |  |
 | 13 | ✅ | Three ORM pages leave databases out of their lists, contradicting `supported-databases`: `orm/fundamentals/advanced-queries.mdx` and `orm/reference/index.mdx` leave MariaDB out of the SQL query builder's list, `orm/reference/index.mdx` leaves it out of the ORM client's, and `orm/migrations/applying-a-migration.mdx` leaves MySQL and MariaDB out of the databases `db migrate` runs on | Aim | Will | Done 2026-11-30. |  |
-| 14 | ⏳ | Remove the feature scoreboard: `scorecard.md`, the `scorecard/` folder, and the links to it in the README (twice), `CONTRIBUTING.md`, the project intent and the PR triage guide | Must | Will | Not started. The scoreboard dates from the first release candidate and was last changed 2026-10-08 | Remove it in one prisma/orm PR |
+| 14 | 🟡 | Remove the feature scoreboard: `scorecard.md`, the `scorecard/` folder, and the links to it in the README (twice), `CONTRIBUTING.md`, the project intent and the PR triage guide | Must | Will | In review: prisma/orm#31455 deletes the scoreboard and points every link at the `prisma-8` skill. | Review and merge prisma/orm#31455 |
 
 ## Stream 6: Work found along the way
 
