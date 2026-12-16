@@ -31,7 +31,7 @@ function interpretSource(source: ReturnType<typeof prismaContract>['source']) {
     sources,
     defaultNamespaceId: 'public',
   });
-  const { binder } = createBinder({ symbolTable, sources, context });
+  const { binder } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
   const result = source.interpret({ documents: [document], sources, symbolTable, binder }, context);
   if (!result.ok) throw new Error(result.failure.summary);
   return result.value.requiredCapabilities;

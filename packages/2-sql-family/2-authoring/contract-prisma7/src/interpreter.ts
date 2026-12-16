@@ -416,7 +416,12 @@ export function interpretPrisma7Documents(
       argumentContext ??= {
         sources,
         symbols: symbolTable,
-        binder: createBinder({ sources, symbolTable, context: ARGUMENT_BINDER_CONTEXT }).binder,
+        binder: createBinder({
+          capabilityMixins: [],
+          sources,
+          symbolTable,
+          context: ARGUMENT_BINDER_CONTEXT,
+        }).binder,
       };
       return argumentContext;
     };

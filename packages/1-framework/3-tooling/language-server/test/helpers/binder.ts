@@ -26,6 +26,7 @@ export function testBinder(
   });
   const contributions = context.authoringContributions;
   return createBinder({
+    capabilityMixins: [],
     sources: input.sources,
     symbolTable: input.symbolTable,
     context: {

@@ -54,6 +54,7 @@ function blockResolutionBinder(
   sources: Parameters<typeof interpretExtensionBlocks>[0]['sources'],
 ) {
   return createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: {

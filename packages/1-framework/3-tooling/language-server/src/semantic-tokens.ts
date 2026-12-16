@@ -6,6 +6,8 @@ import {
   type AttributeAst,
   type BlockMemberAst,
   BooleanLiteralExprAst,
+  type CapabilitiesMemberAst,
+  CapabilityKeyAst,
   CompositeTypeDeclarationAst,
   type DeclarationAst,
   type DocumentAst,
@@ -285,7 +287,7 @@ function collectDeclaration(
 
 const FIELD_BLOCK_KEYWORDS: ReadonlySet<string> = new Set(['model', 'type']);
 
-type BodyMemberAst = BlockMemberAst | GenericBlockMemberAst;
+type BodyMemberAst = BlockMemberAst | GenericBlockMemberAst | CapabilitiesMemberAst;
 
 function collectFieldBlockMembers(
   members: Iterable<BodyMemberAst>,
@@ -297,7 +299,7 @@ function collectFieldBlockMembers(
       collectInclusion(member, source, tokens);
     } else if (member instanceof FieldDeclarationAst) {
       collectField(member, source, tokens);
-    } else if (!(member instanceof KeyValuePairAst)) {
+    } else if (!(member instanceof KeyValuePairAst) && !(member instanceof CapabilityKeyAst)) {
       collectAttribute(member, source, tokens);
     }
   }
@@ -314,7 +316,7 @@ function collectEntryBlockMembers(
     } else if (member instanceof KeyValuePairAst) {
       addIdentifier(member.key(), 'property', tokens);
       collectExpression(member.value(), source, tokens);
-    } else if (!(member instanceof FieldDeclarationAst)) {
+    } else if (!(member instanceof FieldDeclarationAst) && !(member instanceof CapabilityKeyAst)) {
       collectAttribute(member, source, tokens);
     }
   }

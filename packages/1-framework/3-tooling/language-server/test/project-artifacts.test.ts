@@ -698,6 +698,7 @@ describe('ProjectArtifacts binder', () => {
       defaultNamespaceId: 'public',
     });
     const { diagnostics: expected } = createBinder({
+      capabilityMixins: [],
       symbolTable,
       sources,
       context: interpretContextWithUnsupportedAttribute,
@@ -720,6 +721,7 @@ describe('ProjectArtifacts binder', () => {
       defaultNamespaceId: 'public',
     });
     const { diagnostics: expected } = createBinder({
+      capabilityMixins: [],
       symbolTable,
       sources,
       context: interpretContext,

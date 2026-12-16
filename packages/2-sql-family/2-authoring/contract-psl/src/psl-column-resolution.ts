@@ -536,6 +536,7 @@ export function resolveFieldTypeDescriptor(
     case 'parameter':
     case 'function':
     case 'constant':
+    case 'suppliedMixin':
       throw new InvariantError(
         `The type of ${entityLabel} resolved to a ${resolution.kind}; a type reference never names one. This is a binder bug.`,
       );

@@ -262,6 +262,7 @@ model Item {
       sources: input.sources,
     });
     const { binder, diagnostics: binderDiagnostics } = createBinder({
+      capabilityMixins: [],
       symbolTable,
       sources: input.sources,
       context,

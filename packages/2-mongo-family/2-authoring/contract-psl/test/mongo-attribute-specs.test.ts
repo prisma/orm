@@ -47,7 +47,7 @@ function createBinderFor(symbolTable: SymbolTable, sources: PslSources) {
     dataTypes: EMPTY_DATA_TYPES,
     resolvedInputs: [],
   };
-  return createBinder({ symbolTable, sources, context }).binder;
+  return createBinder({ capabilityMixins: [], symbolTable, sources, context }).binder;
 }
 
 function listMetadata<Ctx extends AttributeCtx>(type: ArgType<unknown, Ctx>) {

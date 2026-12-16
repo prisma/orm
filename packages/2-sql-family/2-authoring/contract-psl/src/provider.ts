@@ -196,6 +196,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         defaultNamespaceId: context.defaultNamespaceId,
       });
       const { binder, diagnostics: binderDiagnostics } = createBinder({
+        capabilityMixins: [],
         symbolTable,
         sources,
         context,

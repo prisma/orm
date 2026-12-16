@@ -1,4 +1,4 @@
-import type { ContractSourceContext } from '@internal/config/config-types';
+import type { CapabilityMixin, ContractSourceContext } from '@internal/config/config-types';
 import type {
   AuthoringPslBlockDescriptorNamespace,
   DataTypeSupport,
@@ -10,6 +10,7 @@ import type {
 } from '@internal/framework-components/control';
 import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   assembleAttributeSpecs,
@@ -50,6 +51,7 @@ import {
   contributedScope,
   documentScope,
   isNamespaceLike,
+  type LookupPlace,
   lookupMember,
   namedTypeBaseScope,
   namespaceScope,
@@ -59,8 +61,10 @@ import {
 import type { PslSources } from './source-file';
 import type {
   BlockSymbol,
+  CapabilitiesSymbol,
   CompositeTypeSymbol,
   FieldSymbol,
+  IncludedMixin,
   MixinSymbol,
   ModelSymbol,
   NamedTypeSymbol,
@@ -149,9 +153,28 @@ export type Resolution =
   | { readonly kind: 'unresolved'; readonly name: string };
 
 export interface Binder {
+  /** The capability mixins the binder was built with, which inclusions resolve to. */
+  readonly capabilityMixins: readonly CapabilityMixin[];
   declaredSymbol(node: SyntaxNode): PslSymbol | undefined;
   symbolForNode(node: SyntaxNode): Resolution | undefined;
   scopeAt(node: SyntaxNode): Scope;
+}
+
+/**
+ * Throws when `binder` was built with mixins other than the ones a contract source supplies. A binder built without them reports each supplied inclusion as a mixin it cannot find, and an interpreter that read its keys would add misleading errors of its own, so an interpreter checks this first.
+ */
+export function assertBinderSuppliesCapabilityMixins(
+  binder: Binder,
+  capabilityMixins: readonly CapabilityMixin[] | undefined,
+): void {
+  const given = binder.capabilityMixins;
+  if (given === capabilityMixins) return;
+  if (given.length === 0 && (capabilityMixins === undefined || capabilityMixins.length === 0)) {
+    return;
+  }
+  throw new InvariantError(
+    "The binder was built without the capability mixins of the contract source it is interpreted for; pass the source's capabilityMixins to createBinder",
+  );
 }
 
 export interface UnsupportedAttribute {
@@ -187,12 +210,15 @@ export interface CreateBinderInput {
   readonly sources: PslSources;
   readonly symbolTable: SymbolTable;
   readonly context: BinderContext;
+  /** The capability mixins of the contract source whose files are bound; empty when it supplies none. */
+  readonly capabilityMixins: readonly CapabilityMixin[];
 }
 
 interface BindingInputs {
   readonly sources: PslSources;
   readonly symbolTable: SymbolTable;
   readonly contributedTypes: ContributedTypeNamespace;
+  readonly capabilityMixins: readonly CapabilityMixin[];
   readonly attributeSpecs: AttributeSpecNamespace;
   readonly defaultFunctionRegistry: ControlMutationDefaultRegistry;
   readonly generatorFunctions: GeneratorFunctionRegistry;
@@ -235,17 +261,20 @@ function contributedTypeOfResolution(
 }
 
 class PslBinder implements Binder {
+  readonly capabilityMixins: readonly CapabilityMixin[];
   readonly #declarations: WeakMap<SyntaxNode, PslSymbol>;
   readonly #references: WeakMap<SyntaxNode, Resolution>;
   readonly #documentScope: Scope;
   readonly #scopes: WeakMap<SyntaxNode, Scope>;
 
   constructor(
+    capabilityMixins: readonly CapabilityMixin[],
     declarations: WeakMap<SyntaxNode, PslSymbol>,
     references: WeakMap<SyntaxNode, Resolution>,
     documentScope: Scope,
     scopes: WeakMap<SyntaxNode, Scope>,
   ) {
+    this.capabilityMixins = capabilityMixins;
     this.#declarations = declarations;
     this.#references = references;
     this.#documentScope = documentScope;
@@ -339,7 +368,7 @@ function declarationResolution(
 }
 
 export function createBinder(input: CreateBinderInput): BinderResult {
-  const { symbolTable, sources, context } = input;
+  const { symbolTable, sources, context, capabilityMixins } = input;
   const contributions = context.authoringContributions;
   const describeUnsupportedAttributeFactory = resolveDescribeUnsupportedAttribute(
     context.pslDiagnostics,
@@ -350,6 +379,7 @@ export function createBinder(input: CreateBinderInput): BinderResult {
     sources,
     symbolTable,
     contributedTypes: contributions.type,
+    capabilityMixins,
     attributeSpecs: assembleAttributeSpecs(contributions),
     pslBlockDescriptors: contributions.pslBlockDescriptors,
     defaultFunctionRegistry: context.controlMutationDefaults.defaultFunctionRegistry,
@@ -369,6 +399,7 @@ function bind(options: BindingInputs): BinderResult {
     sources,
     symbolTable,
     contributedTypes,
+    capabilityMixins,
     attributeSpecs,
     defaultFunctionRegistry,
     generatorFunctions,
@@ -377,14 +408,14 @@ function bind(options: BindingInputs): BinderResult {
     describeUnresolvedType,
   } = options;
   const pslBlockDescriptors = options.pslBlockDescriptors ?? {};
-  const contributed = contributedScope(contributedTypeScope(contributedTypes));
+  const contributed = contributedScope(contributedTypeScope(contributedTypes), capabilityMixins);
   const document = documentScope(symbolTable, contributed);
   const stack = new ScopeStack(document);
   const scopes = new WeakMap<SyntaxNode, Scope>();
   const declarations = new WeakMap<SyntaxNode, PslSymbol>();
   const references = new WeakMap<SyntaxNode, Resolution>();
   const diagnostics: ParseDiagnostic[] = [];
-  const binder = new PslBinder(declarations, references, document, scopes);
+  const binder = new PslBinder(capabilityMixins, declarations, references, document, scopes);
 
   const baseScope = namedTypeBaseScope(symbolTable, contributed);
   for (const symbol of Object.values(symbolTable.namedTypes)) {
@@ -428,12 +459,16 @@ function bind(options: BindingInputs): BinderResult {
       }
     }
   }
-  const included = new Map<SyntaxNode, MixinSymbol>();
-  const inclusionContext = { sources, references, diagnostics, included };
+  const included = new Map<SyntaxNode, IncludedMixin>();
+  const suppliedMixins = new Map(capabilityMixins.map((mixin) => [mixin.name, mixin] as const));
+  const inclusionContext = { sources, references, diagnostics, included, suppliedMixins };
   for (const namespace of Object.values(symbolTable.namespaces)) {
     const [declaration] = namespace.declarations;
     const scope = declaration === undefined ? document : binder.scopeAt(declaration.node.syntax);
     bindInclusions(namespace, scope, inclusionContext);
+  }
+  if (symbolTable.capabilities !== undefined) {
+    bindHolderInclusions(symbolTable.capabilities, document, inclusionContext);
   }
   diagnostics.push(
     ...placeMixinMembers({
@@ -579,22 +614,38 @@ interface InclusionContext {
   readonly sources: PslSources;
   readonly references: WeakMap<SyntaxNode, Resolution>;
   readonly diagnostics: ParseDiagnostic[];
-  readonly included: Map<SyntaxNode, MixinSymbol>;
+  readonly included: Map<SyntaxNode, IncludedMixin>;
+  readonly suppliedMixins: ReadonlyMap<string, CapabilityMixin>;
+}
+
+const CAPABILITIES_KEYWORD = 'capabilities';
+
+type InclusionHolder = ModelSymbol | CompositeTypeSymbol | BlockSymbol | CapabilitiesSymbol;
+
+function reportInclusion(
+  ctx: InclusionContext,
+  code: string,
+  message: string,
+  inclusion: MixinInclusionAst,
+): void {
+  ctx.diagnostics.push({
+    code,
+    message,
+    ...diagnosticSource(ctx.sources, inclusion.syntax).at(),
+  });
 }
 
 function bindInclusions(records: NamespaceSymbol, scope: Scope, ctx: InclusionContext): void {
-  const report = (code: string, message: string, inclusion: MixinInclusionAst): void => {
-    ctx.diagnostics.push({
-      code,
-      message,
-      ...diagnosticSource(ctx.sources, inclusion.syntax).at(),
-    });
-  };
   for (const mixin of Object.values(records.mixins)) {
     for (const inclusion of mixin.node.inclusions()) {
       if (inclusion.name() === undefined) continue;
-      report(
-        hasFields(mixin) ? 'PSL_INVALID_MODEL_MEMBER' : 'PSL_INVALID_EXTENSION_BLOCK_MEMBER',
+      reportInclusion(
+        ctx,
+        hasFields(mixin)
+          ? 'PSL_INVALID_MODEL_MEMBER'
+          : mixin.keyword === CAPABILITIES_KEYWORD
+            ? 'PSL_INVALID_CAPABILITIES_MEMBER'
+            : 'PSL_INVALID_EXTENSION_BLOCK_MEMBER',
         'A mixin cannot include another mixin',
         inclusion,
       );
@@ -605,32 +656,111 @@ function bindInclusions(records: NamespaceSymbol, scope: Scope, ctx: InclusionCo
     ...Object.values(records.compositeTypes),
     ...Object.values(records.blocks),
   ];
-  for (const holder of holders) {
-    const keyword =
-      holder.kind === 'model' ? 'model' : holder.kind === 'compositeType' ? 'type' : holder.keyword;
-    for (const inclusion of holder.node.inclusions()) {
-      const reference = inclusion.name();
-      const outcome = resolveTypeReference(reference, scope, ctx.references);
-      if (reference === undefined || outcome === undefined) continue;
-      const { resolution } = outcome;
-      if (resolution.kind !== 'mixin') {
-        const name = printSyntax(reference.syntax);
-        ctx.references.set(reference.syntax, { kind: 'unresolved', name });
-        report(PSL_UNRESOLVED_REFERENCE, `Cannot find mixin "${name}"`, inclusion);
-        continue;
-      }
-      ctx.references.set(reference.syntax, resolution);
-      const mixin = resolution.symbol;
-      if (mixin.keyword === keyword) {
-        ctx.included.set(inclusion.syntax, mixin);
-        continue;
-      }
-      report(
-        holder.kind === 'block' ? 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' : 'PSL_INVALID_MODEL_MEMBER',
-        `Mixin "${mixin.name}" is for "${mixin.keyword}" blocks, not "${keyword}" blocks`,
+  for (const holder of holders) bindHolderInclusions(holder, scope, ctx);
+}
+
+function holderKeyword(holder: InclusionHolder): string {
+  switch (holder.kind) {
+    case 'model':
+      return 'model';
+    case 'compositeType':
+      return 'type';
+    case 'capabilities':
+      return CAPABILITIES_KEYWORD;
+    default:
+      return holder.keyword;
+  }
+}
+
+function wrongKeywordCode(holder: InclusionHolder): string {
+  switch (holder.kind) {
+    case 'block':
+      return 'PSL_INVALID_EXTENSION_BLOCK_MEMBER';
+    case 'capabilities':
+      return 'PSL_INVALID_CAPABILITIES_MEMBER';
+    default:
+      return 'PSL_INVALID_MODEL_MEMBER';
+  }
+}
+
+function bindHolderInclusions(holder: InclusionHolder, scope: Scope, ctx: InclusionContext): void {
+  const keyword = holderKeyword(holder);
+  for (const inclusion of holder.node.inclusions()) {
+    const reference = inclusion.name();
+    const outcome = resolveTypeReference(reference, scope, ctx.references, undefined, 'inclusion');
+    if (reference === undefined || outcome === undefined) continue;
+    const { resolution } = outcome;
+    const included = includedMixin(resolution);
+    if (included === undefined) {
+      const name = printSyntax(reference.syntax);
+      ctx.references.set(reference.syntax, { kind: 'unresolved', name });
+      reportInclusion(
+        ctx,
+        PSL_UNRESOLVED_REFERENCE,
+        hiddenSuppliedMixinMessage(reference, resolution, ctx) ?? `Cannot find mixin "${name}"`,
         inclusion,
       );
+      continue;
     }
+    ctx.references.set(reference.syntax, resolution);
+    const mixinKeyword = included.kind === 'mixin' ? included.symbol.keyword : CAPABILITIES_KEYWORD;
+    if (mixinKeyword === keyword) {
+      ctx.included.set(inclusion.syntax, included);
+      continue;
+    }
+    reportInclusion(
+      ctx,
+      wrongKeywordCode(holder),
+      `Mixin "${included.symbol.name}" is for "${mixinKeyword}" blocks, not "${keyword}" blocks`,
+      inclusion,
+    );
+  }
+}
+
+function includedMixin(resolution: Resolution): IncludedMixin | undefined {
+  if (resolution.kind === 'mixin') return { kind: 'mixin', symbol: resolution.symbol };
+  if (resolution.kind === 'suppliedMixin')
+    return { kind: 'suppliedMixin', symbol: resolution.symbol };
+  return undefined;
+}
+
+/**
+ * Looks past a declaration that hides a supplied mixin, only to say so in the message: the inclusion still does not resolve to the supplied mixin.
+ */
+function hiddenSuppliedMixinMessage(
+  reference: QualifiedNameAst,
+  resolution: Resolution,
+  ctx: InclusionContext,
+): string | undefined {
+  const name = reference.identifier()?.name();
+  if (name === undefined || reference.namespace() !== undefined) return undefined;
+  if (!ctx.suppliedMixins.has(name)) return undefined;
+  const declared = hidingDeclaration(resolution);
+  if (declared === undefined) return undefined;
+  const file = ctx.sources.sourceFileFor(declared.node).filename;
+  return `"${name}" here is ${declared.what} declared in ${file.slice(file.lastIndexOf('/') + 1)}, not a mixin. It hides the mixin Prisma supplies under that name.`;
+}
+
+function hidingDeclaration(
+  resolution: Resolution,
+): { readonly what: string; readonly node: SyntaxNode } | undefined {
+  switch (resolution.kind) {
+    case 'model':
+      return { what: 'the model', node: resolution.symbol.node.syntax };
+    case 'compositeType':
+      return { what: 'the composite type', node: resolution.symbol.node.syntax };
+    case 'namedType':
+      return { what: 'the type alias', node: resolution.symbol.node.syntax };
+    case 'block':
+      return { what: `the ${resolution.symbol.keyword}`, node: resolution.symbol.node.syntax };
+    case 'namespace': {
+      const [declaration] = resolution.symbol.declarations;
+      return declaration === undefined
+        ? undefined
+        : { what: 'the namespace', node: declaration.node.syntax };
+    }
+    default:
+      return undefined;
   }
 }
 
@@ -1128,6 +1258,7 @@ function resolveTypeReference(
   scope: Scope,
   references: ResolutionSink,
   describeUnresolved?: (written: string) => string | undefined,
+  place: LookupPlace = 'type',
 ): TypeReferenceOutcome | undefined {
   if (reference === undefined || reference.isOverQualified()) return undefined;
   if (reference.space() !== undefined) return { resolution: { kind: 'crossSpace' } };
@@ -1137,7 +1268,7 @@ function resolveTypeReference(
   const namespaceId = qualifier?.name();
   const found =
     namespaceId === undefined
-      ? scope.lookup(name)
+      ? scope.lookup(name, place)
       : qualifiedMember(namespaceId, name, bindQualifier(qualifier, scope, references));
   if (found === undefined) {
     const written = namespaceId === undefined ? name : `${namespaceId}.${name}`;

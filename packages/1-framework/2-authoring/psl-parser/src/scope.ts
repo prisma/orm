@@ -1,3 +1,4 @@
+import type { CapabilityMixin } from '@internal/config/config-types';
 import type { NonExhaustive } from '@internal/utils/types';
 import type {
   ContributedMember,
@@ -31,7 +32,8 @@ export type ScopeResolution = NonExhaustive<
   | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol }
   | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol }
   | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol }
-  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol },
+  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol }
+  | { readonly kind: 'suppliedMixin'; readonly symbol: CapabilityMixin },
   'kind',
   never
 >;
@@ -40,10 +42,15 @@ function* recordNames(...records: readonly Readonly<Record<string, unknown>>[]):
   for (const record of records) yield* Object.keys(record);
 }
 
+/**
+ * What a name is looked up for. The schema's own declarations answer both; in the place of contributed types, a type looks only among contributed types and an inclusion only among the mixins the contract source supplies, so the two never compete for a name.
+ */
+export type LookupPlace = 'type' | 'inclusion';
+
 export abstract class Scope {
   constructor(protected readonly parent: Scope | undefined) {}
 
-  abstract lookup(name: string): ScopeResolution | undefined;
+  abstract lookup(name: string, place?: LookupPlace): ScopeResolution | undefined;
   protected abstract ownNames(): Iterable<string>;
 
   *entries(): Iterable<readonly [string, ScopeResolution]> {
@@ -81,13 +88,22 @@ function namespaceMember(namespace: NamespaceSymbol, name: string): ScopeResolut
 
 class ContributedScope extends Scope {
   readonly #registry: ContributedTypeScope;
+  readonly #suppliedMixins: ReadonlyMap<string, CapabilityMixin>;
 
-  constructor(registry: ContributedTypeScope) {
+  constructor(
+    registry: ContributedTypeScope,
+    suppliedMixins: ReadonlyMap<string, CapabilityMixin>,
+  ) {
     super(undefined);
     this.#registry = registry;
+    this.#suppliedMixins = suppliedMixins;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
+  lookup(name: string, place: LookupPlace = 'type'): ScopeResolution | undefined {
+    if (place === 'inclusion') {
+      const mixin = this.#suppliedMixins.get(name);
+      return mixin === undefined ? undefined : { kind: 'suppliedMixin', symbol: mixin };
+    }
     const member = this.#registry.lookup(name);
     return member === undefined ? undefined : contributedResolution(member);
   }
@@ -105,7 +121,7 @@ class DocumentScope extends Scope {
     this.#symbols = symbols;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
+  lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
     const { defaultNamespace, namedTypes, namespaces } = this.#symbols;
     const member = namespaceMember(defaultNamespace, name);
     if (member !== undefined) return member;
@@ -113,7 +129,7 @@ class DocumentScope extends Scope {
     if (namedType !== undefined) return { kind: 'namedType', symbol: namedType };
     const namespace = namespaces[name];
     if (namespace !== undefined) return { kind: 'namespace', symbol: namespace };
-    return this.parent?.lookup(name);
+    return this.parent?.lookup(name, place);
   }
 
   protected *ownNames(): Iterable<string> {
@@ -137,8 +153,8 @@ class NamespaceScope extends Scope {
     this.#namespace = namespace;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
-    return namespaceMember(this.#namespace, name) ?? this.parent?.lookup(name);
+  lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
+    return namespaceMember(this.#namespace, name) ?? this.parent?.lookup(name, place);
   }
 
   protected ownNames(): Iterable<string> {
@@ -152,8 +168,14 @@ class NamespaceScope extends Scope {
   }
 }
 
-export function contributedScope(registry: ContributedTypeScope): Scope {
-  return new ContributedScope(registry);
+export function contributedScope(
+  registry: ContributedTypeScope,
+  capabilityMixins: readonly CapabilityMixin[],
+): Scope {
+  return new ContributedScope(
+    registry,
+    new Map(capabilityMixins.map((mixin) => [mixin.name, mixin] as const)),
+  );
 }
 
 export function documentScope(symbols: SymbolTable, parent: Scope | undefined): Scope {

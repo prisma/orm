@@ -39,6 +39,7 @@ export function pslSymbolOf(resolution: Resolution): DeclaredPslSymbol | undefin
       return resolution.symbol;
     case 'contributedType':
     case 'contributedNamespace':
+    case 'suppliedMixin':
     case 'crossSpace':
     case 'attribute':
     case 'parameter':
