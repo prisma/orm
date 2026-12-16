@@ -4814,6 +4814,7 @@
 ./psl-parser: function int(opts?: { min?: number; max?: number; }): IntArgType<AttributeCtx>
 ./psl-parser: function interpretAttribute<Out, Ctx extends AttributeCtx>(attrNode: FieldAttributeAst | ModelAttributeAst, spec: AttributeSpec<Out, Ctx>, ctx: Ctx): Result<Out, readonly PslDiagnostic[]>
 ./psl-parser: function interpretExtensionBlocks(input: InterpretExtensionBlocksInput): InterpretExtensionBlocksResult
+./psl-parser: function isCapabilityKey(text: string): boolean
 ./psl-parser: function isContributedTypeChoice(symbol: ContributedTypeSymbol): symbol is ContributedTypeChoiceSymbol
 ./psl-parser: function isNamespaceLike(resolution: ScopeResolution): resolution is Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
 ./psl-parser: function isPrisma8Schema(text: string): boolean
@@ -4921,6 +4922,7 @@
 ./psl-parser: interface CapabilitiesSymbol, readonly required property kind: 'capabilities'
 ./psl-parser: interface CapabilitiesSymbol, readonly required property node: CapabilitiesBlockAst
 ./psl-parser: interface CapabilitiesSymbol, readonly required property span: PslSpan
+./psl-parser: interface CapabilitiesSymbol, required property complete: boolean
 ./psl-parser: interface CapabilitiesSymbol, required property keys: readonly CapabilityKeySymbol[]
 ./psl-parser: interface CapabilityKeySymbol
 ./psl-parser: interface CapabilityKeySymbol, readonly required property key: string

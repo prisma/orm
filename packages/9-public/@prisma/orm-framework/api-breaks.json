@@ -10211,7 +10211,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e260b40e503842fa",
+    "fingerprint": "e79e482b26ffd0d8",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10796,7 +10796,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8f066cd3e8b38d43",
+    "fingerprint": "f5e1058e0a666a94",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10904,7 +10904,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "41b8f96056ba723a",
+    "fingerprint": "0807770ad6137976",
     "reason": "`createBinder` requires `capabilityMixins`, the capability mixins of the contract source whose files it binds, so a caller cannot forget them and see each `+postgres17` reported as a mixin it cannot find. Pass the source's `capabilityMixins`, or `[]` for a source that supplies none."
   },
   {

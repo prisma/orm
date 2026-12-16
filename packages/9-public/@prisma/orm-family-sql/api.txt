@@ -1488,6 +1488,7 @@
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
 ./contract/required-capabilities: function capabilitiesBlockFix(lists: readonly string[]): string
 ./contract/required-capabilities: function capabilitiesBlockMissing(lists: readonly string[]): string
+./contract/required-capabilities: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
 ./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract/required-capabilities: interface RequiredCapabilitiesFix
@@ -1856,6 +1857,7 @@
 ./contract: function renderSqlCatalogText<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function renderSqlTypeName<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function requireSqlExpression(value: unknown, what: string): SqlExpression
+./contract: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
 ./contract: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract: function resolveColumnValueObject(storage: Pick<StorageBase, 'namespaces'>, column: { readonly reference: EntityCoordinate<'storage', 'valueObject'>; readonly nullable: boolean; readonly many: false | { readonly elementNullable: boolean; }; }, codecs: CodecDescriptors): ResolvedColumnValueObject
@@ -2121,10 +2123,9 @@
 ./family/contract-entry: class TypeScriptContractEntry, required method contractValue(): unknown
 ./family/contract-entry: class TypeScriptContractEntry, required method importRequirements(): readonly ImportRequirement[]
 ./family/contract-entry: class TypeScriptContractEntry, required method renderTypeScript(): string
-./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, fix: RequiredCapabilitiesFix): StructuredError
+./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, lists: readonly string[]): StructuredError
 ./family/contract-entry: function exportOf(exports: CapabilityListModuleExports, name: string, module: string): unknown
 ./family/contract-entry: function isOtherTypescriptExtension(extension: string): boolean
-./family/contract-entry: function prismaSchemaPathWithoutCapabilities(path: string, fix: RequiredCapabilitiesFix): StructuredError
 ./family/contract-entry: function typescriptContractEntryWithCapabilities(path: string): StructuredError
 ./family/contract-entry: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
 ./family/contract-entry: type CapabilityListModuleExports = Readonly<Record<string, unknown>>

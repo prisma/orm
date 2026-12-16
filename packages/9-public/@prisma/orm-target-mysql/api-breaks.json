@@ -3308,7 +3308,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e59ff542313fd87f",
+    "fingerprint": "b13a93158cd3fbac",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {

@@ -675,6 +675,7 @@
 (not exported) interface CapabilitiesSymbol, readonly required property kind: 'capabilities'
 (not exported) interface CapabilitiesSymbol, readonly required property node: CapabilitiesBlockAst
 (not exported) interface CapabilitiesSymbol, readonly required property span: PslSpan
+(not exported) interface CapabilitiesSymbol, required property complete: boolean
 (not exported) interface CapabilitiesSymbol, required property keys: readonly CapabilityKeySymbol[]
 (not exported) interface CapabilityKeySymbol
 (not exported) interface CapabilityKeySymbol, readonly required property key: string
