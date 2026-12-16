@@ -1769,7 +1769,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "36018abe5410b17f",
+    "fingerprint": "70b8f3ddbb0598b8",
     "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
