@@ -661,26 +661,21 @@ export function resolveReportedSqlType(
     if (claimant === undefined) return undefined;
     return resolvedWith(claimant, claimant.sql.fromReported?.(reported) ?? {});
   }
-  const text = prepareReportedText(reported.text);
-  const named = namesPlainSchema(reported.schema)
-    ? claimantOf(`${reported.schema}.${text}`, sqlTypes, (candidate) => candidate.includes('.'))
-    : undefined;
-  return named ?? claimantOf(text, sqlTypes);
-}
-
-/** Whether a data type's text can name `schema`: texts are lower case and hold no quotes. */
-function namesPlainSchema(schema: string | undefined): schema is string {
-  return schema !== undefined && /^[a-z0-9_]+$/.test(schema);
+  return (
+    (reported.qualifiedText === undefined
+      ? undefined
+      : claimantOf(reported.qualifiedText, sqlTypes)) ?? claimantOf(reported.text, sqlTypes)
+  );
 }
 
 function claimantOf(
-  text: string,
+  reportedText: string,
   sqlTypes: readonly SqlDataType[],
-  considers: (candidate: string) => boolean = () => true,
 ): ResolvedSqlType | undefined {
+  const text = prepareReportedText(reportedText);
   for (const type of sqlTypes) {
     for (const candidate of type.sql.texts) {
-      if (!claims(candidate) || !considers(candidate.text)) continue;
+      if (!claims(candidate)) continue;
       const params = paramsMatching(candidate, text);
       if (params === undefined) continue;
       const resolved = resolvedWith(type, params);

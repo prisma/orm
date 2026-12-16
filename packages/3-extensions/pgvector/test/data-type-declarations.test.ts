@@ -115,16 +115,22 @@ describe('the pgvector data type beside a type named vector in another schema', 
 
   it('claims only the type that is not in that schema, however the database reports the two', () => {
     const claimant = (text: string, schema: string) =>
-      resolveReportedSqlType({ text, kind: undefined, schema, name: 'vector' }, [
-        vectorType(),
-        pdbVector,
-      ])?.dataType;
+      resolveReportedSqlType(
+        {
+          text,
+          qualifiedText: `${schema}.vector`,
+          kind: undefined,
+          schema,
+          name: 'vector',
+        },
+        [vectorType(), pdbVector],
+      )?.dataType;
     expect({
       pgvector: claimant('vector', 'public'),
       pgvectorInExtensions: claimant('vector', 'extensions'),
       pdbWithSchema: claimant('pdb.vector', 'pdb'),
       pdbWithoutSchema: claimant('vector', 'pdb'),
-      upperCaseSchema: claimant('vector', 'PDB'),
+      upperCaseSchema: claimant('vector', '"PDB"'),
     }).toEqual({
       pgvector: 'pgvector/vector',
       pgvectorInExtensions: 'pgvector/vector',
@@ -137,7 +143,13 @@ describe('the pgvector data type beside a type named vector in another schema', 
   it('does not claim a type the database reports with its schema', () => {
     expect(
       resolveReportedSqlType(
-        { text: 'pdb.vector', kind: undefined, schema: 'pdb', name: 'vector' },
+        {
+          text: 'pdb.vector',
+          qualifiedText: 'pdb.vector',
+          kind: undefined,
+          schema: 'pdb',
+          name: 'vector',
+        },
         [vectorType()],
       ),
     ).toBeUndefined();

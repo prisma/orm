@@ -47,44 +47,47 @@ describe('a column whose type is named by its catalog text', () => {
     ]).toEqual([false, false, false]);
   });
 
+  const inSchema = (text: string, qualifiedText: string, many = false) =>
+    introspectedColumn(text, {
+      many,
+      reportedType: { text, qualifiedText, kind: undefined, schema: undefined, name: undefined },
+    });
+
   it('matches a type by the schema its text names, whether or not the database reports the schema', () => {
-    const inSchema = (text: string, schema: string, many = false) =>
-      introspectedColumn(text, {
-        many,
-        reportedType: { text, kind: undefined, schema, name: 'vector' },
-      });
+    const bare = inSchema('vector(8)', 'pdb.vector(8)');
+    const bareList = inSchema('vector(8)', 'pdb.vector(8)', true);
+    const qualified = inSchema('pdb.vector(8)', 'pdb.vector(8)');
     expect({
-      withoutSchema: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('vector(8)', 'pdb')),
-      reversed: inSchema('vector(8)', 'pdb').isEqualTo(expectedColumn('pdb.vector(8)')),
-      withSchema: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('pdb.vector(8)', 'pdb')),
-      quoted: expectedColumn('"My ""Ext".vector').isEqualTo(inSchema('vector', 'My "Ext')),
-      list: expectedColumn('pdb.vector(8)[]').isEqualTo(inSchema('vector(8)', 'pdb', true)),
-      listFlag: expectedColumn('pdb.vector(8)', { many: true }).isEqualTo(
-        inSchema('vector(8)', 'pdb', true),
-      ),
-      anotherSchema: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('vector(8)', 'public')),
-      anotherLength: expectedColumn('pdb.vector(8)').isEqualTo(inSchema('vector(3)', 'pdb')),
-      bareName: expectedColumn('vector(8)').isEqualTo(inSchema('pdb.vector(8)', 'pdb')),
+      withoutSchema: expectedColumn('pdb.vector(8)').isEqualTo(bare),
+      reversed: bare.isEqualTo(expectedColumn('pdb.vector(8)')),
+      withSchema: expectedColumn('pdb.vector(8)').isEqualTo(qualified),
+      list: expectedColumn('pdb.vector(8)[]').isEqualTo(bareList),
+      listFlag: expectedColumn('pdb.vector(8)', { many: true }).isEqualTo(bareList),
+      nameWithDot: expectedColumn('"a.b"').isEqualTo(inSchema('"a.b"', 'public."a.b"')),
+      anotherSchema: expectedColumn('public.vector(8)').isEqualTo(bare),
+      anotherLength: expectedColumn('pdb.vector(3)').isEqualTo(bare),
+      bareName: expectedColumn('vector(8)').isEqualTo(qualified),
+      needlessQuotes: expectedColumn('"pdb".vector(8)').isEqualTo(bare),
+      needlessQuotesWithSchema: expectedColumn('"pdb".vector(8)').isEqualTo(qualified),
     }).toEqual({
       withoutSchema: true,
       reversed: true,
       withSchema: true,
-      quoted: true,
       list: true,
       listFlag: true,
+      nameWithDot: true,
       anotherSchema: false,
       anotherLength: false,
       bareName: false,
+      needlessQuotes: false,
+      needlessQuotesWithSchema: false,
     });
   });
 
-  it('names the schema of the reported type when only the schema differs', () => {
-    const inPublic = introspectedColumn('vector(8)', {
-      reportedType: { text: 'vector(8)', kind: undefined, schema: 'public', name: 'vector' },
-    });
-    expect(expectedColumn('pdb.vector(8)').explainMismatch(inPublic)?.text).toContain(
-      'The column type is "pdb.vector(8)", but the database reports "public.vector(8)".',
-    );
+  it('shows the reported type with its schema, as a contract writes it, when the text names another', () => {
+    expect(
+      expectedColumn('app.email').explainMismatch(inSchema('email', '"My Ext".email'))?.text,
+    ).toContain('but the database reports ""My Ext".email"');
   });
 
   it('compares a list column with the reported element type and the list flag', () => {

@@ -16,4 +16,3 @@ export {
   type SqlObjectNaming,
   type WireName,
 } from '../naming';
-export { splitTypeTextSchema } from '../type-text-schema';

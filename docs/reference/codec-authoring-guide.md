@@ -526,6 +526,7 @@ Each entry of `texts` is one way the type is written or reported, in lower case 
 - `catalog: true` marks the text the database catalog prints: `format_type` on PostgreSQL, `PRAGMA table_info` on SQLite.
 - A text with neither mark is another name the database accepts for the type, such as `int`.
 - A text marked only `written` is never used to recognise a type the database reports.
+- On PostgreSQL a text may start with a schema, as `pdb.vector({length})` does. Mark it both `written` and `catalog`. It then recognises only the type in that schema, whether or not the schema is on the `search_path`, and it can be registered beside another package's type that claims `vector({length})`.
 - `display` gives the exact characters to write and print when they differ from `text` in letter case only.
 
 `readGeometry`, declared beside the type in the postgis extension, reads HEXEWKB text and refuses a geometry in another SRID than the column's:

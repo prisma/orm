@@ -5,7 +5,6 @@ import { freezeNode } from '@internal/framework-components/ir';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { splitTypeTextSchema } from '../type-text-schema';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import { SqlColumnDefaultIR, type SqlExpressionLiteralFor } from './sql-column-default-ir';
 import type { SqlDefaultValue } from './sql-default-value';
@@ -21,8 +20,10 @@ export type SqlAnnotations = {
 
 /** What introspection hands over about the element type of one column. */
 export interface ReportedSqlType {
-  /** The element type's text as the database reports it: on Postgres its catalog text (`format_type`), with the schema of a base type only when the name alone finds another type, on SQLite the declared type from `PRAGMA table_info`. */
+  /** The element type's text as the database reports it: on Postgres its catalog text (`format_type`), with the schema of a base type only when another type has its name, on SQLite the declared type from `PRAGMA table_info`. */
   readonly text: string;
+  /** {@link text} with the type's schema always in front, quoted as the database prints it. Absent for a built-in Postgres type, whose catalog text, such as `integer`, takes no schema, and where types have no schema, as on MySQL and SQLite. */
+  readonly qualifiedText?: string;
   /** The target's word for the type's kind, such as `enum`; undefined for a base type. */
   readonly kind: string | undefined;
   readonly schema: string | undefined;
@@ -293,25 +294,17 @@ function withListSuffix(text: string, column: SqlColumnType): string {
   return `${text}${column.many === true ? '[]' : ''}`;
 }
 
-/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, or the text the database reports, as {@link reportedTextBeside} writes it. */
+/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, or the text the database reports. A type reported without its schema is given it when `other`'s catalog text names one. */
 function comparedText(column: SqlColumnType, other: SqlColumnType): string | undefined {
   if (column.catalogText !== undefined) return withListSuffix(column.catalogText, column);
   if (column.reportedType === undefined) return undefined;
-  const text = withListSuffix(column.reportedType.text, column);
-  return other.catalogText === undefined
-    ? text
-    : reportedTextBeside(
-        withListSuffix(other.catalogText, other),
-        text,
-        column.reportedType.schema,
-      );
-}
-
-/** The reported text `text` of a type in `schema`, with that schema when `catalogText` names one and `text` does not: whether the database prints the schema depends on the connection, and a text that names a schema means the type in that schema. */
-function reportedTextBeside(catalogText: string, text: string, schema: string | undefined): string {
-  const named = splitTypeTextSchema(catalogText);
-  if (schema === undefined || named?.typeText !== text) return text;
-  return named.schema === schema ? catalogText : `${schema}.${text}`;
+  const { text, qualifiedText } = column.reportedType;
+  const reported = withListSuffix(text, column);
+  if (qualifiedText === undefined || other.catalogText === undefined) return reported;
+  const compared = withListSuffix(other.catalogText, other);
+  return compared === reported || !compared.includes('.')
+    ? reported
+    : withListSuffix(qualifiedText, column);
 }
 
 /** The two texts a pair of columns compares by, when either carries a catalog text. A side with no text to compare gives the empty text, which no catalog text equals. */

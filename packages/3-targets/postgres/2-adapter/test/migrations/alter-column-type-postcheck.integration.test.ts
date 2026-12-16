@@ -201,6 +201,38 @@ describe('the ALTER COLUMN TYPE postcheck', { concurrent: false }, () => {
     expect(results).toEqual({ public: all, 'public, pdb': all, 'pdb, public': all });
   });
 
+  it('recognises a raw type by a schema that needs quotes, on and off the search path', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('DROP SCHEMA IF EXISTS "My Ext" CASCADE');
+    await driver!.query('CREATE SCHEMA "My Ext"');
+    await driver!.query('CREATE DOMAIN "My Ext".email AS text');
+    const check = async () => {
+      const op = await new AlterColumnTypeCall({
+        ownsAutoincrementSequence: false,
+        schemaName: UNBOUND_NAMESPACE_ID,
+        tableName: 't',
+        columnName: 'c',
+        type: '"My Ext".email',
+        using: { kind: 'sql', sql: 'NULL' },
+        dataTypes: postgresDataTypes,
+        raw: true,
+      }).toOp(controlAdapter);
+      const results = await Promise.all(
+        op.postcheck.map((step) => driver!.query<{ result: boolean }>(step.sql, step.params ?? [])),
+      );
+      return results.every((result) => result.rows[0]?.result === true);
+    };
+    await driver!.query('DROP TABLE IF EXISTS "t"');
+    await driver!.query('CREATE TABLE "t" (id int4 PRIMARY KEY, c "My Ext".email)');
+    const offPath = await check();
+    await driver!.query('SET search_path TO public, "My Ext"');
+    const onPath = await check();
+    await driver!.query('DROP SCHEMA "My Ext" CASCADE');
+
+    expect({ offPath, onPath }).toEqual({ offPath: true, onPath: true });
+  });
+
   it('fails for an enum column whose type is another enum of the same name in another schema', {
     timeout: testTimeout,
   }, async () => {

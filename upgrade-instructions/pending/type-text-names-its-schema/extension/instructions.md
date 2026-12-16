@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs}"
       matches:
-        - 'text:\s*["''`][a-z0-9_]+\.[a-z0-9_]'
+        - '(?<![\s\S])(?=[\s\S]*\bsqlDataType\b)[\s\S]*\btext:\s*["''`][a-z0-9_]+\.[a-z0-9_]'
 ---
 
 # A data type's text can name its schema
@@ -30,4 +30,4 @@ After:
 texts: [{ text: 'pdb.vector({length})', written: true, catalog: true }],
 ```
 
-The declaration then no longer collides with another extension that claims `vector({length})`, such as `@prisma/orm-extension-pgvector`, and a project can use both. Leaving the old declaration fails `db verify` on a database where `vector` alone finds another type, because the column is then reported as `pdb.vector(8)`.
+The declaration then no longer collides with another extension that claims `vector({length})`, such as `@prisma/orm-extension-pgvector`, and a project can use both. Leaving the old declaration fails `db verify` on a database that also has another type named `vector`, because the column is then reported as `pdb.vector(8)`.
