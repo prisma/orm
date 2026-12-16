@@ -100,6 +100,8 @@ const nameSnippetPlaceholder = '$' + '{1:Name}';
 const namespaceSnippetPlaceholder = '$' + '{1:name}';
 const fieldsBodySnippet = '$' + '{0:// Fields}';
 const blockBodySnippet = '$' + '{0:// Block keys and attributes}';
+const capabilitiesBodySnippet = '$' + '{0:// Capability keys and +lists}';
+const capabilityKeysBodySnippet = '$' + '{0:// Capability keys}';
 const keywordsWithoutMixins: ReadonlySet<string> = new Set(['namespace', 'types']);
 
 const namespaceNativeDeclarationKeywords: readonly DeclarationKeywordCompletionCandidate[] = [
@@ -136,14 +138,14 @@ const documentNativeDeclarationKeywords: readonly DeclarationKeywordCompletionCa
 const capabilitiesBlockKeyword = capabilitiesDeclarationKeyword(
   'capabilities',
   'capabilities ',
-  'capabilities {\n  ${0:// Capability keys and +lists}\n}',
+  `capabilities {\n  ${capabilitiesBodySnippet}\n}`,
   'Lists the capabilities this contract requires.',
 );
 
 const capabilitiesMixinKeyword = capabilitiesDeclarationKeyword(
   'capabilities mixin',
   'capabilities mixin ',
-  `capabilities mixin ${nameSnippetPlaceholder} {\n  \${0:// Capability keys}\n}`,
+  `capabilities mixin ${nameSnippetPlaceholder} {\n  ${capabilityKeysBodySnippet}\n}`,
   'Declares a mixin for capabilities blocks.',
 );
 
