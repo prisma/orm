@@ -128,6 +128,11 @@ describe('publicShells', () => {
               (subpath) =>
                 `${pkg.name}: ${subpath} is recorded as unpublished but is published or not exported`,
             ),
+          ...Object.entries(pkg.unpublished ?? {})
+            .filter(([, reason]) => reason.trim() === '')
+            .map(
+              ([subpath]) => `${pkg.name}: ${subpath} is recorded as unpublished with no reason`,
+            ),
         ];
       });
 
