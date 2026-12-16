@@ -2860,5 +2860,68 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1f5767ecd2582eb6",
     "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "InterpretPslDocumentToMongoContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9a2bddbf346fd78c",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "mongoAttributeSpecs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "867b8862b460c1e2",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+  },
+  {
+    "path": "./family",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0af1414398f52800",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+  },
+  {
+    "path": "./family",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+  },
+  {
+    "path": "./family/pack",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0af1414398f52800",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+  },
+  {
+    "path": "./family/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "596cdb7fc8c78b79",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+  },
+  {
+    "path": "./family/pack",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
   }
 ]

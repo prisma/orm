@@ -18,6 +18,13 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?![\s\S]*\bcapabilityMixins\b)[\s\S]*\bcreateBinder\('
+  - id: extension-binder-capability-members
+    summary: |
+      `Binder` from `@prisma/orm-framework/psl-parser` requires two members: `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the supplied mixin an inclusion's name resolves to, or `undefined`. A binder from `createBinder` has both. Code that implements `Binder` itself, such as a test double, adds them: `capabilityMixins: []` and `suppliedMixinOf: () => undefined` for one that binds no `capabilities` block.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx}"
+      matches:
+        - '(?<![\s\S])(?![\s\S]*\bsuppliedMixinOf\b)[\s\S]*(?:\bimplements\s+Binder\b|:\s*Binder\s*=\s*\{)'
   - id: extension-mysql-components-capability-mixins
     summary: |
       `createMysqlDefineConfig` from `@prisma/orm-mysql/config` requires `capabilityMixins` in its components: the lists your target exports, each as a `CapabilityMixin` (`{ name, keys, description }`, from `@prisma/orm-framework/config`), under the names it exports them. A Prisma schema includes them in its `capabilities` block, as `+acme2_0`. Every name in `requiredCapabilityLists` must be one of them, since the refusal of a schema that lists no capabilities tells the author to include those names; `createMysqlDefineConfig` throws when one is missing.

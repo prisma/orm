@@ -651,10 +651,10 @@
 (not exported) interface AttributeSymbol, readonly required property name: string
 (not exported) interface AttributeSymbol, readonly required property spec: BoundSpec
 (not exported) interface Binder
-(not exported) interface Binder, optional method suppliedMixinOf?(node: SyntaxNode): CapabilityMixin | undefined
-(not exported) interface Binder, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
+(not exported) interface Binder, readonly required property capabilityMixins: readonly CapabilityMixin[]
 (not exported) interface Binder, required method declaredSymbol(node: SyntaxNode): PslSymbol | undefined
 (not exported) interface Binder, required method scopeAt(node: SyntaxNode): Scope
+(not exported) interface Binder, required method suppliedMixinOf(node: SyntaxNode): CapabilityMixin | undefined
 (not exported) interface Binder, required method symbolForNode(node: SyntaxNode): Resolution | undefined
 (not exported) interface BlockAttributeCtx extends AttributeCtx
 (not exported) interface BlockAttributeCtx, readonly required property selfBlock: BlockSymbol
