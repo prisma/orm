@@ -24,8 +24,8 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 7 of 8 (88%) | `█████████░` | 1 | 0 |
 | Work found along the way | 7 of 19 (37%) | `████░░░░░░` | 3 | 9 |
-| Compatibility policy | 4 of 8 (50%) | `█████░░░░░` | 4 | 0 |
-| **All streams** | **49 of 68 (72%)** | `███████░░░` | **9** | **10** |
+| Compatibility policy | 5 of 8 (62%) | `██████░░░░` | 3 | 0 |
+| **All streams** | **50 of 68 (74%)** | `███████░░░` | **8** | **10** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -158,7 +158,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 
 ## Stream 7: Compatibility policy
 
-**GA readiness:** 4 of 8 Must projects done (50%). 4 in progress, 0 not started.
+**GA readiness:** 5 of 8 Must projects done (62%). 3 in progress, 0 not started.
 
 **Goal:** from `8.0.0`, an application built on Prisma 8 upgrades to any later `8.x` release with no changes to its code, its generated files or its database. Upgrading becomes routine, so users stay on the latest release and we maintain one release line for each major. It is always clear to a user what they can rely on. A project belongs in this stream when it removes a reason for a user to hesitate before upgrading.
 
@@ -172,7 +172,7 @@ Each project brings its code changes, its checks and its documentation together,
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | — | Document the compatibility policy in the repository | Moved into the other projects | Will | Dropped. Each project documents its own part of the policy. |  |
 | 2 | ✅ 4/4 | Make later releases read the files and database records of earlier releases | Must | Will | Done 2026-11-30, shipped in `8.0.0-rc.26`. The upgrade check from rc.25 to rc.28 passed on PostgreSQL and MongoDB. | Rerun the upgrade check from `8.0.0-rc.25` on the next ORM release |
-| 3 | 🔄 4/5 | Minimize the exported TS APIs of GA packages and guarantee them until the next major version | Must | Will | The four GA platform packages publish only names used outside them, and packages other than facades no longer re-export other packages' names (prisma/orm#31361, #31426, #31431, #31435, #31439, all merged). Left before 8.0: prisma/orm#31448 stops a facade path publishing `Scalars` and `Shape`, after the prisma.io pages that teach it change (rollout item 29). dirac-64 owns it. | Rollout item 29 and #31448; then the project's close-out |
+| 3 | ✅ 5/5 | Minimize the exported TS APIs of GA packages and guarantee them until the next major version | Must | Will | Done 2026-12-16. The GA packages publish only names used outside them, and only facades re-export other packages' names (prisma/orm#31361, #31426, #31431, #31435, #31439, #31448). Not yet in a published release. | The project's close-out |
 | 4 | ✅ 2/2 | Catch breaking changes and accidental new exports in CI, by comparing each package's API with the last release | Must | Will | Done 2026-11-27. CI fails on any unrecorded API break against the last release. |  |
 | 5 | ✅ 7/7 | Prevent new error codes, built-in names and builder methods from breaking user code | Must | Will | Done 2026-12-15. A later 8.x can add error codes, set values, client and collection members, query operations, control policies and extension operations without breaking 8.0 code (prisma/orm#31425; close-out prisma/orm#31436). |  |
 | 6 | ✅ 8/8 | Show whether something is GA in a package's version and an API's name, and release each package at its own level | Must | Will | Done 2026-12-03. Levels at 8.0: PostgreSQL and its extensions (except Supabase), the cache middleware and Better Auth are GA. MySQL, MariaDB, SQLite, MongoDB and Supabase are Early Access. | Clean up right after 8.0 |
