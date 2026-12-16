@@ -841,7 +841,7 @@ function parseMixinDeclaration(cursor: Cursor, options: PslParserOptions): Green
 function mixinMemberParser(keyword: string, options: PslParserOptions): MemberParser {
   if (keyword === 'namespace') return (inner) => parseDeclaration(inner, true, options);
   if (keyword === 'types') return parseNamedTypeMember;
-  if (keyword === CAPABILITIES_KEYWORD) return parseCapabilitiesMember;
+  if (keyword === CAPABILITIES_KEYWORD) return capabilitiesMemberParser();
   if (keyword === 'model' || keyword === 'type') return parseModelMember;
   return genericBlockMemberParser(keyword, options);
 }
@@ -910,7 +910,7 @@ export function parseCapabilitiesBlock(cursor: Cursor): GreenNode | undefined {
     );
   }
   if (cursor.peekKind() === 'LBrace') {
-    parseBlockBody(cursor, parseCapabilitiesMember);
+    parseBlockBody(cursor, capabilitiesMemberParser());
   } else {
     cursor.diagnostic(
       'PSL_INVALID_DECLARATION',
@@ -1034,9 +1034,19 @@ function parseEnumMember(cursor: Cursor): void {
   }
 }
 
-function parseCapabilitiesMember(cursor: Cursor): void {
+/** Reads a body's members, refusing a key that shares its line with the member before it, so each key stands alone on its line. Inclusions may share a line, as in every block. */
+function capabilitiesMemberParser(): MemberParser {
+  let afterMember = false;
+  return (cursor) => {
+    parseCapabilitiesMember(cursor, afterMember && !cursor.newlineBefore());
+    afterMember = true;
+  };
+}
+
+function parseCapabilitiesMember(cursor: Cursor, sharesLine: boolean): void {
   const node =
-    parseMixinInclusion(cursor, 'PSL_INVALID_CAPABILITIES_MEMBER') ?? parseCapabilityKey(cursor);
+    parseMixinInclusion(cursor, 'PSL_INVALID_CAPABILITIES_MEMBER') ??
+    parseCapabilityKey(cursor, sharesLine);
   if (!node) {
     invalidMember(
       cursor,
@@ -1050,7 +1060,7 @@ function parseCapabilitiesMember(cursor: Cursor): void {
  * A capability key `prefix.name` on one line. A chain of another length is kept in the node and
  * reported, and so is a value after `=`, which a key never has.
  */
-function parseCapabilityKey(cursor: Cursor): GreenNode | undefined {
+function parseCapabilityKey(cursor: Cursor, sharesLine: boolean): GreenNode | undefined {
   if (cursor.peekKind() !== 'Ident') return undefined;
   const start = cursor.mark();
   const diagnosticsBefore = cursor.diagnostics.length;
@@ -1070,11 +1080,21 @@ function parseCapabilityKey(cursor: Cursor): GreenNode | undefined {
     names++;
     parseIdentifier(cursor);
   }
+  const keyMark = {
+    offset: start.offset,
+    length: cursor.markAfterLastToken().offset - start.offset,
+  };
   if (names !== 2 || trailingDot) {
     cursor.diagnostic(
       'PSL_INVALID_CAPABILITIES_MEMBER',
       `"${written}" is not a capability key; write a prefix and a name joined by a dot, as in "db.returning"`,
-      { offset: start.offset, length: cursor.markAfterLastToken().offset - start.offset },
+      keyMark,
+    );
+  } else if (sharesLine) {
+    cursor.diagnostic(
+      'PSL_INVALID_CAPABILITIES_MEMBER',
+      `A capability key stands alone on its line; put "${written}" on a line of its own`,
+      keyMark,
     );
   }
   if (cursor.peekKind() === 'Equals' && !cursor.newlineBefore()) {

@@ -192,7 +192,7 @@ export type {
   SymbolTableResult,
 } from '../symbol-table';
 export { buildSymbolTable } from '../symbol-table';
-export { isPslIdentifier } from '../tokenizer';
+export { isCapabilityKey, isPslIdentifier } from '../tokenizer';
 export type { ContributedTypeAlias, TypeAlias, TypeAliasBase } from '../type-aliases';
 export {
   contributedTypeAliasOf,

@@ -1649,6 +1649,9 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.28
         version: link:../../1-core/framework-components
+      '@internal/psl-parser':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../psl-parser
       '@internal/utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../0-foundation/utils
@@ -1656,9 +1659,6 @@ importers:
       '@internal/contract':
         specifier: workspace:8.0.0-rc.28
         version: link:../../0-foundation/contract
-      '@internal/psl-parser':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../psl-parser
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-config/tsconfig

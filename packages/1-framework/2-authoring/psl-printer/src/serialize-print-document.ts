@@ -6,6 +6,7 @@ import type {
 import { isAuthoringPslBlockDescriptor } from '@internal/framework-components/authoring';
 import type { PslExtensionBlock } from '@internal/framework-components/psl-ast';
 import { UNSPECIFIED_PSL_NAMESPACE_ID } from '@internal/framework-components/psl-ast';
+import { isCapabilityKey } from '@internal/psl-parser';
 import { contractError } from './contract-errors';
 import type { PrintDocument, PrintNamespaceSection } from './print-document';
 import type { PrinterField, PrinterNamedType } from './types';
@@ -169,18 +170,10 @@ function wrapNamespaceBlock(name: string, innerSections: readonly string[]): str
   return `namespace ${name} {\n${indented}\n}`;
 }
 
-/** Two names as the PSL tokenizer reads an identifier, joined by one dot. */
-const CAPABILITY_KEY = /^[\p{L}_][\p{L}\d_-]*\.[\p{L}_][\p{L}\d_-]*$/u;
-const NUMBER_WORDS: ReadonlySet<string> = new Set(['NaN', 'Infinity']);
-
-function isWritableCapabilityKey(key: string): boolean {
-  return CAPABILITY_KEY.test(key) && !key.split('.').some((name) => NUMBER_WORDS.has(name));
-}
-
 function serializeCapabilitiesBlock(keys: readonly string[]): string {
   const lines = ['capabilities {'];
   for (const key of keys) {
-    if (!isWritableCapabilityKey(key)) {
+    if (!isCapabilityKey(key)) {
       throw contractError(
         'CONTRACT.PRINT_UNSUPPORTED',
         `The contract requires the capability "${key}", which a capabilities block cannot write: a key there is a prefix and a name joined by a dot, as in "db.returning"`,

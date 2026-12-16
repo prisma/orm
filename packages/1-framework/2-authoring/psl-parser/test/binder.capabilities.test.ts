@@ -317,6 +317,21 @@ describe('createBinder() placing the keys of a capabilities block', () => {
   });
 });
 
+describe('createBinder() deciding whether a capabilities block is complete', () => {
+  it.each([
+    ['every inclusion placed', 'capabilities {\n  +postgres17\n  db.lateral\n}', true],
+    ['an inclusion it cannot find', 'capabilities {\n  +postgres71\n  +postgresDriver\n}', false],
+    [
+      'an inclusion of the wrong keyword',
+      'model mixin M {\n  id Int\n}\ncapabilities {\n  +M\n  db.lateral\n}',
+      false,
+    ],
+    ['no keys', 'capabilities {\n}', false],
+  ])('with %s', (_label, source, complete) => {
+    expect(bind(source).symbolTable.capabilities?.complete).toBe(complete);
+  });
+});
+
 describe('createBinder() given a capabilities block with no keys', () => {
   it('refuses an empty block', () => {
     const source = 'capabilities {\n}';

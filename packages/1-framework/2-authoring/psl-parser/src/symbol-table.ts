@@ -114,6 +114,8 @@ export interface CapabilitiesSymbol {
   readonly node: CapabilitiesBlockAst;
   readonly span: PslSpan;
   keys: readonly CapabilityKeySymbol[];
+  /** Whether `keys` is the whole list the author meant. False once the binder finds an inclusion it cannot place, or no keys at all; it has reported why, and the list must not be read as the contract's. */
+  complete: boolean;
 }
 
 /**
@@ -313,6 +315,7 @@ function buildCapabilities(
     node,
     span: nodePslSpan(node.syntax, sources),
     keys: buildCapabilityKeys(node.keys(), sources, diagnostics),
+    complete: true,
   };
 }
 
@@ -766,7 +769,9 @@ function placeCapabilityKeys(
     symbol.keys = keys;
   }
 
-  if (symbol.keys.length === 0 && everyInclusionPlaced(symbol, input)) {
+  const everyPlaced = everyInclusionPlaced(symbol, input);
+  symbol.complete = everyPlaced && symbol.keys.length > 0;
+  if (symbol.keys.length === 0 && everyPlaced) {
     diagnostics.push({
       code: 'PSL_INVALID_DECLARATION',
       message: 'A capabilities block lists at least one capability key',

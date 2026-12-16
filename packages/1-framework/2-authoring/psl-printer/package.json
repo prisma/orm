@@ -17,11 +17,11 @@
   },
   "dependencies": {
     "@internal/framework-components": "workspace:8.0.0-rc.28",
+    "@internal/psl-parser": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28"
   },
   "devDependencies": {
     "@internal/contract": "workspace:8.0.0-rc.28",
-    "@internal/psl-parser": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",
     "@standard-schema/spec": "^1.1.0",

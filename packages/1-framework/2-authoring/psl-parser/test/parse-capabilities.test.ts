@@ -163,6 +163,27 @@ describe('a capabilities block', () => {
     ]);
   });
 
+  it('refuses a key that shares its line with the member before it', () => {
+    const source = 'capabilities {\n  +postgres17 db.returning\n  db.lateral\n}';
+    const result = parseSchema(source);
+
+    expect(messages(result)).toEqual([
+      'PSL_INVALID_CAPABILITIES_MEMBER: A capability key stands alone on its line; put "db.returning" on a line of its own',
+    ]);
+    expect(diagnosedText(result, source)).toEqual(['db.returning']);
+    expect(members(onlyBlock(result))).toEqual([
+      'include postgres17',
+      'key db.returning',
+      'key db.lateral',
+    ]);
+  });
+
+  it('takes a key on the line of the opening brace, and inclusions that share a line', () => {
+    const result = parseSchema('capabilities { db.returning\n  +postgres17 +postgresDriver\n}');
+
+    expect(result.diagnostics).toEqual([]);
+  });
+
   it('refuses any other member', () => {
     const result = parseSchema('capabilities {\n  @@map("x")\n  db.lateral\n}');
 
