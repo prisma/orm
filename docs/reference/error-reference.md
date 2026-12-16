@@ -42,7 +42,7 @@ The `contract` section is missing (or incomplete) in `prisma.config.ts` when a c
 
 ### CONFIG.DB_CONNECTION_REQUIRED
 
-A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no database connection available: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. The fix text names the exact retry command when known. Payload: `missingFlags` (optional).
+A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no usable database connection: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. `migration log`, `migration status` and `db migrate --show` also raise it when a connection is set but the config has no `driver`. The fix text names the exact retry command when known. Payload: `missingFlags` (optional; empty when only the driver is missing).
 
 This error does not mean there is no database. Find out what is missing first:
 
@@ -53,13 +53,13 @@ This error does not mean there is no database. Find out what is missing first:
 
 #### Get a PostgreSQL database
 
-For a PostgreSQL project with no database and no chosen provider, [Prisma Postgres](https://www.prisma.io/docs/postgres) is the hosted option. A coding agent offers it and asks first, unless the user asked it to set up a database. Create a temporary database without an account:
+For a PostgreSQL project with no database and no chosen provider, [Prisma Postgres](https://www.prisma.io/docs/postgres) is the hosted option. A coding agent offers it and asks first, unless the user asked it to set up a database, because it creates an external resource the user did not ask for. Create a temporary database without an account:
 
 ```bash
 npx create-db@latest
 ```
 
-It prints a connection string and a claim URL. Set the connection string in the variable `db.connection` reads, usually `DATABASE_URL` in `.env`, and retry the original command. The database is deleted after 72 hours unless you open the claim URL and claim it with a free Prisma account; see [create-db](https://www.prisma.io/docs/postgres/npx-create-db). To run PostgreSQL on your own machine instead, see [A database on your machine](https://www.prisma.io/docs/prisma-orm/local-database#postgresql-in-docker).
+It prints a connection string, a claim URL and the time the database will be deleted. A coding agent shows the user the claim URL and the deletion time, because the user needs both to keep the database. Set the connection string in the variable `db.connection` reads, usually `DATABASE_URL` in `.env`. Save the claim URL next to it as `CLAIM_URL`, so a later session can find it, and do not commit either value. Then retry the original command. The database is deleted after 72 hours unless you open the claim URL and claim it with a free Prisma account; see [create-db](https://www.prisma.io/docs/postgres/npx-create-db). To run PostgreSQL on your own machine instead, see [A database on your machine](https://www.prisma.io/docs/prisma-orm/local-database#postgresql-in-docker).
 
 ### CONFIG.DRIVER_REQUIRED
 

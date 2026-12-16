@@ -16,7 +16,7 @@ Read `prisma.config.ts`, `db.ts` and the project's environment files. Find the v
 
 When the project uses PostgreSQL, the user has no database yet, and they have not chosen a provider or a local-only setup, you may offer Prisma Postgres for a free, instant hosted Postgres instance. `create-db` makes a temporary database without an account; it is deleted after 72 hours unless the user claims it with a free Prisma account.
 
-Create it only when creating a database is within the user's request, for example "set up a database for this app"; for a request such as "add Prisma to this project", offer it and ask first, because creating one makes an external resource the user did not ask for. Then run:
+Create it only when creating a database is within the user's request, for example "set up a database for this app"; for a request such as "add Prisma to this project", offer it and ask first, because creating one makes an external resource the user did not ask for. If they decline, do not create one: tell them the command needs a connection string and stop. Otherwise run:
 
 ```bash
 pnpm dlx create-db@latest --json
@@ -32,7 +32,9 @@ A database from `create-db` is deleted at its `deletionDate` unless the user cla
 
 Before you deploy the app, or put it online to share:
 
-1. Check that the app can still connect to the database, for example with `pnpm prisma db verify`: connections to a deleted database fail. If it was deleted, tell the user its data is gone. Create a new one as described above. It is empty, so apply the app's schema to it as described in [`migrations.md`](migrations.md). Then continue with step 2 for the new database.
+1. Check that the app can still connect, using the connection string the app reads, which can differ from the one the CLI uses: for example `pnpm prisma db verify --db "$DATABASE_URL"` with that variable loaded, so the password is not typed into the command. A drift or signature finding means the database is still there; only `DRIVER.CONNECTION_FAILED` means it cannot connect.
+   - Treat the database as deleted only if its deletion time has passed or the error says it does not exist. For `CONFIG.DRIVER_REQUIRED`, add the driver. For any other failure, go back to *Find the intended database first*.
+   - If it was deleted, tell the user its data is gone and ask whether to create a new one as described above. A new one is empty: apply the app's schema to it as described in [`migrations.md`](migrations.md), then continue with step 2 for it.
 2. Ask the user whether they have claimed the database. You cannot check this yourself. If they have not, tell them the app uses an unclaimed database and show them:
    - **The claim URL:** the `claimUrl` in the `create-db` output, or `CLAIM_URL` in `.env`. If neither is available, ask the user for it. If they cannot find it, tell them the database cannot be claimed without it and will still be deleted, and ask whether to deploy anyway or to move the app to a permanent database first.
    - **The deletion time (`deletionDate`):** it is in the `create-db` output. `.env` does not store it, so in a later session ask the user for it. If they do not have it, ask when they created the database and whether they set `--ttl`: it is deleted 72 hours after creation by default, or after the `--ttl` they set.
@@ -41,3 +43,11 @@ Before you deploy the app, or put it online to share:
 3. Set the same connection string on the host that runs the app, in the variable the app reads (usually `DATABASE_URL`), in its environment or secret settings, not in committed files. If the host already sets that variable to another database, do not replace it: ask the user which database the deployed app should use.
 
 The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db#deploy-or-share-your-app-with-a-create-db-database) covers deploying with a claimed database.
+
+## Checklist
+
+- [ ] Confirmed whether a database already exists before offering one.
+- [ ] Created a database only within the user's request, or after they agreed.
+- [ ] For a `create-db` database: showed the user `claimUrl` and `deletionDate`, and saved `CLAIM_URL`.
+- [ ] Did not commit or print the connection string.
+- [ ] Before deploying with a `create-db` database, asked whether it is claimed.
