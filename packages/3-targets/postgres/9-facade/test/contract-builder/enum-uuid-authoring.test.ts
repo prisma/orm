@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
+import { enumType as untypedEnumType } from '@internal/contract-authoring';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { enumType as untypedEnumType } from '@internal/sql-contract-ts/contract-builder';
 import { describe, expect, it } from 'vitest';
 import {
   defineContract,

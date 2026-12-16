@@ -1,4 +1,4 @@
-import type { CodecRef } from '@internal/sql-relational-core/ast';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type {
   Expression,
   ListScopeField,

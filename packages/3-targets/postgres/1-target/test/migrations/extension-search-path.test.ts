@@ -1,11 +1,12 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import {
-  type MigrationOperationPolicy,
-  storageNameOfOperation,
-} from '@internal/family-sql/control';
+import { storageNameOfOperation } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { verifySqlSchemaByDiff } from '@internal/family-sql/diff';
-import { APP_SPACE_ID, type SchemaOwnership } from '@internal/framework-components/control';
+import {
+  APP_SPACE_ID,
+  type MigrationOperationPolicy,
+  type SchemaOwnership,
+} from '@internal/framework-components/control';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf, workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

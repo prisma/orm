@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type * as configLoader from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import type { EmitResult } from '@internal/emitter';
 import { CliStructuredError } from '@internal/errors/control';
@@ -33,7 +33,7 @@ function mockConfigWithContract(contractOverrides: Record<string, unknown>) {
     family: stubDescriptor('family', 'test'),
     target: stubDescriptor('target', 'test'),
     contract: { typesModule: TYPES_MODULE, ...contractOverrides },
-  } as unknown as configLoader.PrismaConfig;
+  } as unknown as PrismaConfig;
 }
 
 function createSourceProvider(load: () => Promise<unknown>): {
@@ -101,7 +101,7 @@ function createSuccessfulConfig(output: string) {
       output,
       typesModule: TYPES_MODULE,
     },
-  } as unknown as configLoader.PrismaConfig;
+  } as unknown as PrismaConfig;
 }
 
 describe('executeContractEmit', () => {
@@ -118,14 +118,14 @@ describe('executeContractEmit', () => {
     }
   });
 
-  function emitOptions(config: configLoader.PrismaConfig, configPath = 'prisma.config.ts') {
+  function emitOptions(config: PrismaConfig, configPath = 'prisma.config.ts') {
     return { config, cwd: tmpDir, configPath };
   }
 
   it('throws when the config declares no contract section', async () => {
     const config = {
       family: stubDescriptor('family', 'test'),
-    } as unknown as configLoader.PrismaConfig;
+    } as unknown as PrismaConfig;
     await expect(executeContractEmitWithMock(emitOptions(config))).rejects.toThrow();
   });
 
@@ -367,7 +367,7 @@ describe('executeContractEmit', () => {
               ...config.contract,
               source: { load: async (context: never) => load(context) },
             },
-          } as unknown as configLoader.PrismaConfig,
+          } as unknown as PrismaConfig,
           join(tmpDir, 'prisma.config.ts'),
         ),
       );
@@ -659,7 +659,7 @@ describe('executeContractEmit', () => {
 
       await expect(
         executeContractEmitWithMock(
-          emitOptions({ ...config, contract } as unknown as configLoader.PrismaConfig),
+          emitOptions({ ...config, contract } as unknown as PrismaConfig),
         ),
       ).rejects.toMatchObject({
         code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING',

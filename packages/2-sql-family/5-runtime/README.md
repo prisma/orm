@@ -125,8 +125,7 @@ Signature reads and writes go through the control adapter SPI (`adapter.readSign
 - `lints` - **AST-first lint middleware** (canonical in SQL domain), inspects `plan.ast` when present
 - `SqlMiddleware`, `SqlMiddlewareContext` - SQL-family middleware interface and per-activity context
 - `BudgetsOptions`, `LintsOptions` - Middleware option types
-- `ActivityEndedResult`, `ActivityFinalizedResult`, `Activity`, `StatementActivity`, `StatementEnded`, `QueryInterceptResult`, `ExecuteInterceptResult`, `ActivityInterceptResult`, `ActivityParent`, `ClientActivity`, `ClientActivityKind`, `ClientActivityEnd`, `ClientActivityResult` - Activity and lifecycle result types (re-exported from `@internal/framework-components/runtime`). Register client kinds by augmenting `ClientActivityRegistry` in `@internal/framework-components/runtime`
-- `Log` - Log entry type (re-exported from `@internal/framework-components/runtime`)
+- The activity, lifecycle result and log types (`Activity`, `ActivityEndedResult`, `ClientActivity`, `RuntimeLog` and the rest) are the framework's: import them from `@internal/framework-components/runtime`, where `ClientActivityRegistry` is augmented to register client kinds
 
 #### Lints middleware (SQL domain)
 

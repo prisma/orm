@@ -1,6 +1,6 @@
 import { type Contract, type ControlPolicy, coreHash, profileHash } from '@internal/contract/types';
-import type { MigrationOperationPolicy } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
+import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf, workspaceMigrationModule } from '@repo/test-utils';

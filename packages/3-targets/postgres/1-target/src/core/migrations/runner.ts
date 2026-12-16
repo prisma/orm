@@ -1,6 +1,5 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
-  MigrationOperationPolicy,
   SqlControlFamilyInstance,
   SqlMigrationPlanContractInfo,
   SqlMigrationPlanOperation,
@@ -32,6 +31,7 @@ import {
 import type {
   BlockingObject,
   FailedTypeChange,
+  MigrationOperationPolicy,
   MigrationRunnerResult,
 } from '@internal/framework-components/control';
 import {

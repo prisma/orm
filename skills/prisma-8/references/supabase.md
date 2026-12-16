@@ -122,7 +122,7 @@ export const db = await supabase({
 });
 ```
 
-Options beyond the basics: `middleware` (same composition as `postgres()` — see `references/runtime.md`; middleware never sees the role-binding `set_config` calls), `poolOptions`, `pg` (BYO `pg.Pool` instead of `url`; a `pg.Client` is rejected with `SUPABASE.CONFIG_INVALID`). Teardown is `await db.close()` / `await using` exactly as in `references/runtime.md` — the same script-hang rules apply.
+Options beyond the basics: `middleware` (same composition as `postgres()` — see `references/runtime.md`; middleware never sees the role-binding `set_config` calls), `poolOptions`, `pg` (BYO `pg.Pool` instead of `url`; a `pg.Client` is rejected with `SUPABASE.CONFIG_INVALID`), `password` (with `url` or `binding: { kind: 'url', url, password }` when the URL has none: a string, or a function that returns one or a promise of one, such as a short-lived token; the same checks as on `postgres()` apply, apart from a `pg.Client`, which fails with `SUPABASE.CONFIG_INVALID` first; for example, `password` next to a `pg.Pool` or with a URL that already has a password fails with `RUNTIME.BINDING_INVALID`). Teardown is `await db.close()` / `await using` exactly as in `references/runtime.md` — the same script-hang rules apply.
 
 ## Workflow — Role-bound queries
 

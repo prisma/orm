@@ -8,7 +8,7 @@ The census read this repository at `0f913a345b514926ce5cc0d212ba64e861f4d8d4` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 136, ea 0, remove 207.
+Totals, without those paths: keep 126, ea 0, remove 217.
 
 ### `cli` (keep 3, ea 0, remove 4)
 
@@ -26,12 +26,12 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
-| `ContractConfig` | keep | 5: `@prisma/orm-postgres`, `@prisma/orm-family-sql` names it | nobody |
-| `ContractSourceContext` | remove | only tests outside its workspace package use it, and they import it from the path where the same declaration stays published | other packages' tests (7); the same declaration stays on `@prisma/orm-framework/config/config-types` |
-| `defineConfig` | keep | 3 | upgrade guides and release notes (10); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 4 more |
-| `PrismaConfig` | remove | only tests outside its workspace package use it, and they import it from the path where the same declaration stays published | upgrade guides and release notes (5); other packages' tests (1); the same declaration stays on `config-loader`, `@prisma/orm-framework/config/config-types` |
+| `ContractConfig` | keep | kept with the re-export rule's exception: the type of the `contract` entry a hand-assembled config passes to the generic `defineConfig` on this path | nobody |
+| `ContractSourceContext` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | other packages' tests (7); the same declaration stays on `@prisma/orm-framework/config/config-types` |
+| `defineConfig` | keep | kept with the re-export rule's exception: a hand-assembled config imports the generic `defineConfig` from here, which a facade's `defineConfig` does not replace, and shipped application guides told such configs to use this path | upgrade guides and release notes (10); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 4 more |
+| `PrismaConfig` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (5); other packages' tests (1); the same declaration stays on `@prisma/orm-framework/config/config-types` |
 
-### `cli/control-api` (keep 56, ea 0, remove 78)
+### `cli/control-api` (keep 49, ea 0, remove 85)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 | `ControlClient` | keep | 3 | applications' tests (examples/multi-extension-monorepo, examples/prisma-8-demo and 1 more); upgrade guides and release notes (2); our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `ControlClientOptions` | keep | 3 | our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `ControlProgressEvent` | keep | 5: `OnControlProgress` names it | nobody |
-| `ControlStack` | keep | 5: `@prisma/orm-family-sql`, `@prisma/orm-target-postgres` names it | nobody |
+| `ControlStack` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `createControlClient` | keep | 3 | upgrade guides and release notes (2); our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more; the control plane |
 | `DbInitOptions` | keep | 5: `ControlClient` names it | upgrade guides and release notes (2) |
 | `DbInitResult` | keep | 5: `ControlClient` names it | nobody |
@@ -117,14 +117,14 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 | `MigrateShowMigration` | remove | only its own workspace package uses it | its own workspace package |
 | `MigrateShowPlanSuccess` | remove | only its own workspace package uses it | its own workspace package |
 | `MigrationCheckOutcome` | remove | nothing imports it | nobody |
-| `MigrationOperationSubject` | keep | 5: `AskedSubject` names it | upgrade guides and release notes (2) |
+| `MigrationOperationSubject` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/control` |
 | `MigrationPlanArgument` | keep | 5: `MigrationPlanArguments` names it | nobody |
 | `MigrationPlanArguments` | keep | 5: `DbUpdateSuccess` names it | nobody |
 | `MigrationPlanResult` | remove | only its own workspace package uses it | its own workspace package |
-| `MigrationPlanSubjects` | keep | 5: `@prisma/orm-family-sql` names it | upgrade guides and release notes (2) |
+| `MigrationPlanSubjects` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (2); the same declaration stays on `@prisma/orm-framework/components/control` |
 | `MigrationPlanTargetArgument` | keep | 5: `MigrationPlanArguments` names it | nobody |
 | `migrationSpaceListEntriesFromAggregate` | remove | only its own workspace package uses it | its own workspace package |
-| `MigrationSubject` | keep | 5: `@prisma/orm-family-sql` names it | upgrade guides and release notes (3) |
+| `MigrationSubject` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (3); the same declaration stays on `@prisma/orm-framework/components/control` |
 | `NO_REF_ADVANCEMENT` | keep | 2 | docs (1) |
 | `OnControlProgress` | keep | 5: `ControlClient` names it | nobody |
 | `PlanAnswer` | keep | 5: `AnswerPlanQuestions` names it | upgrade guides and release notes (2) |
@@ -148,7 +148,7 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 | `ResolveContractRefToSnapshotOptions` | remove | nothing imports it | nobody |
 | `ResolveContractRefToSnapshotSuccess` | remove | only its own workspace package uses it | its own workspace package |
 | `ResolvedContractRef` | remove | nothing imports it | nobody |
-| `ResolvedMigrationStatement` | keep | 5: `@prisma/orm-family-sql` names it | nobody |
+| `ResolvedMigrationStatement` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `resolveFromForPlan` | remove | only its own workspace package uses it | upgrade guides and release notes (4); its own workspace package |
 | `resolveMigrationRef` | remove | only its own workspace package uses it | its own workspace package |
 | `resolveStatements` | remove | only its own workspace package uses it | its own workspace package |
@@ -166,8 +166,8 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 | `StatementText` | keep | 5: `DbUpdateOptions` names it | nobody |
 | `StatementVerb` | keep | 5: `StatementText` names it | upgrade guides and release notes (2) |
 | `statusForMigrationHash` | remove | only its own workspace package uses it | its own workspace package |
-| `VerifyDatabaseResult` | keep | 5: `@prisma/orm-family-sql` names it | nobody |
-| `VerifyDatabaseSchemaResult` | keep | 5: `@prisma/orm-family-sql` names it | nobody |
+| `VerifyDatabaseResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
+| `VerifyDatabaseSchemaResult` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `VerifyOptions` | keep | 5: `ControlClient` names it | nobody |
 
 ### `cli/init-contribution` (keep 9, ea 0, remove 0)
@@ -192,7 +192,7 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 | `MigrationCliWritable` | keep | 5: `MigrationCLI` names it | nobody |
 | `MigrationConstructor` | keep | 5: `MigrationCLI` names it | nobody |
 
-### `config-loader` (keep 21, ea 0, remove 0)
+### `config-loader` (keep 20, ea 0, remove 1)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -214,7 +214,7 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 | `ORM_CONFIG_SECTION_NAME` | keep | 3 | our packages: better-auth |
 | `ormConfigSchema` | keep | 3 | our packages: better-auth |
 | `ormConfigSection` | keep | 3 | our packages: better-auth |
-| `PrismaConfig` | keep | 3 | our packages: better-auth |
+| `PrismaConfig` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | our packages: better-auth; inside this package: @internal/cli, @internal/language-server; other packages' tests (12); the same declaration stays on `@prisma/orm-framework/config/config-types` |
 | `requireConfigSections` | keep | 3 | our packages: better-auth |
 | `validateOrmSection` | keep | 3 | our packages: better-auth |
 
@@ -254,9 +254,9 @@ Totals, without those paths: keep 136, ea 0, remove 207.
 | `TypeOverride` | keep | 3 | our packages: family-sql |
 | `typesImportRequirements` | remove | only its own workspace package uses it | its own workspace package |
 
-### `migration-tools` (keep 32, ea 0, remove 100)
+### `migration-tools` (keep 30, ea 0, remove 102)
 
-This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migration-tools/spaces`, `migration-tools/migration`, `migration-tools/hash`, `migration-tools/io`, `migration-tools/invariants`, `migration-tools/migration-ts`, `migration-tools/ledger-origin`, `migration-tools/package` whole, so each of those names follows its module's row. Removed: `advanceRef`, `AggregateContractSpace`, `AggregateCurrentDBState`, `allStorageElementsExternal`, `AppSpacePlanningInputs`, `assertValidSpaceId`, `buildFabricatedMigrationEdge`, `buildMigrationArtifacts`, `CallerPolicy`, `classificationNeedsLedger`, `classifyInstalledSpaceRow`, `ClassifyInstalledSpaceRowInputs`, `collectAggregateNamespaces`, `computeExtensionSpaceApplyPath`, `ComputeExtensionSpaceApplyPathInputs`, `computeIntegrityViolations`, `ContractAtOptions`, `ContractAtResult`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureRecordLike`, `ContractSpaceAggregate`, `ContractSpaceHeadRecord`, `ContractSpaceWithGraph`, `copyFilesWithRename`, `createAggregateContractSpace`, `createContractSpaceAggregate`, `DeclaredExtensionEntry`, `deleteRef`, `DiskContractSpaceState`, `ExtensionSpaceApplyPathOutcome`, `formatMigrationDirName`, `formatMigrationTs`, `gatherDiskContractSpaceState`, `hasMigrationTs`, `HEAD_REF_NAME`, `InstalledSpacePosition`, `IntegrityComputationInput`, `IntegrityQueryOptions`, `IntegritySpaceState`, `IntegrityViolation`, `isDirectEntrypoint`, `isValidSpaceId`, `listContractSpaceDirectories`, `LoadAggregateInput`, `loadContractSpaceAggregate`, `loadProblemToViolation`, `materialiseMigrationPackage`, `MigrationArtifacts`, `OnDiskMigrationPackage`, `PackageLoadProblem`, `parseRefDocument`, `PerSpacePlan`, `planAllSpaces`, `planMigration`, `PlannerError`, `PlannerInput`, `PlannerOutput`, `PlannerSuccess`, `printRefDocument`, `readContractSpaceHeadRef`, `readMigrationPackage`, `readMigrationsDir`, `ReadMigrationsDirResult`, `readRefs`, `RefDocument`, `RefFileContent`, `refsByContractHash`, `requireHeadRef`, `RESERVED_SPACE_SUBDIR_NAMES`, `resolveRecordedPath`, `ResolveRecordedPathInputs`, `ResolveRecordedPathOutcome`, `resolveRef`, `resolveRefsByContractHash`, `SchemaCheckSection`, `SPACE_REFS_DIRNAME`, `SpaceApplyInput`, `SpacePlanInput`, `SpacePlanOutput`, `SpaceSignatureRecord`, `spacesInApplyOrder`, `SpaceVerifierViolation`, `validateInvariantId`, `validateRefValue`, `ValidSpaceId`, `VerifierError`, `VerifierInput`, `VerifierOutput`, `VerifierSuccess`, `verifyContractSpaces`, `VerifyContractSpacesInputs`, `VerifyContractSpacesResult`, `verifyMigration`, `verifyMigrationHash`, `VerifyResult`, `writeMigrationMetadata`, `writeMigrationOps`, `writeMigrationTs`.
+This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migration-tools/spaces`, `migration-tools/migration`, `migration-tools/hash`, `migration-tools/io`, `migration-tools/invariants`, `migration-tools/migration-ts`, `migration-tools/ledger-origin`, `migration-tools/package` whole, so each of those names follows its module's row. Removed: `advanceRef`, `AggregateContractSpace`, `AggregateCurrentDBState`, `allStorageElementsExternal`, `AppSpacePlanningInputs`, `assertValidSpaceId`, `buildFabricatedMigrationEdge`, `buildMigrationArtifacts`, `CallerPolicy`, `classificationNeedsLedger`, `classifyInstalledSpaceRow`, `ClassifyInstalledSpaceRowInputs`, `collectAggregateNamespaces`, `computeExtensionSpaceApplyPath`, `ComputeExtensionSpaceApplyPathInputs`, `computeIntegrityViolations`, `ContractAtOptions`, `ContractAtResult`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureRecordLike`, `ContractSpaceAggregate`, `ContractSpaceHeadRecord`, `ContractSpaceHeadRef`, `ContractSpaceWithGraph`, `copyFilesWithRename`, `createAggregateContractSpace`, `createContractSpaceAggregate`, `DeclaredExtensionEntry`, `deleteRef`, `DiskContractSpaceState`, `ExtensionSpaceApplyPathOutcome`, `formatMigrationDirName`, `formatMigrationTs`, `gatherDiskContractSpaceState`, `hasMigrationTs`, `HEAD_REF_NAME`, `InstalledSpacePosition`, `IntegrityComputationInput`, `IntegrityQueryOptions`, `IntegritySpaceState`, `IntegrityViolation`, `isDirectEntrypoint`, `isValidSpaceId`, `listContractSpaceDirectories`, `LoadAggregateInput`, `loadContractSpaceAggregate`, `loadProblemToViolation`, `materialiseMigrationPackage`, `MigrationArtifacts`, `MigrationPackage`, `OnDiskMigrationPackage`, `PackageLoadProblem`, `parseRefDocument`, `PerSpacePlan`, `planAllSpaces`, `planMigration`, `PlannerError`, `PlannerInput`, `PlannerOutput`, `PlannerSuccess`, `printRefDocument`, `readContractSpaceHeadRef`, `readMigrationPackage`, `readMigrationsDir`, `ReadMigrationsDirResult`, `readRefs`, `RefDocument`, `RefFileContent`, `refsByContractHash`, `requireHeadRef`, `RESERVED_SPACE_SUBDIR_NAMES`, `resolveRecordedPath`, `ResolveRecordedPathInputs`, `ResolveRecordedPathOutcome`, `resolveRef`, `resolveRefsByContractHash`, `SchemaCheckSection`, `SPACE_REFS_DIRNAME`, `SpaceApplyInput`, `SpacePlanInput`, `SpacePlanOutput`, `SpaceSignatureRecord`, `spacesInApplyOrder`, `SpaceVerifierViolation`, `validateInvariantId`, `validateRefValue`, `ValidSpaceId`, `VerifierError`, `VerifierInput`, `VerifierOutput`, `VerifierSuccess`, `verifyContractSpaces`, `VerifyContractSpacesInputs`, `VerifyContractSpacesResult`, `verifyMigration`, `verifyMigrationHash`, `VerifyResult`, `writeMigrationMetadata`, `writeMigrationOps`, `writeMigrationTs`.
 
 ### `migration-tools/aggregate` (keep 1, ea 0, remove 43)
 
@@ -366,12 +366,12 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `shebangLineFor` | keep | 2 | docs (1); the docs site (1); upgrade guides and release notes (1); our packages: target-mongo (ea), target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `writeMigrationTs` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-writing` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (1) |
 
-### `migration-tools/package` (keep 2, ea 0, remove 1)
+### `migration-tools/package` (keep 1, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `MigrationOps` | keep | 5: `computeMigrationHash` names it | nobody |
-| `MigrationPackage` | keep | 5: `materialiseExtensionMigrationPackageIfMissing` names it | nobody |
+| `MigrationPackage` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `OnDiskMigrationPackage` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `migration-reading` subpath, named for its module or for what it holds | inside this package: @internal/cli; other packages' tests (5) |
 
 ### `migration-tools/refs` (keep 6, ea 0, remove 12)
@@ -397,7 +397,7 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `validateRefValue` | remove | only other workspace packages of this package use it, so it moves to its workspace package's unpublished `ref-files` subpath, named for its module or for what it holds | inside this package: @internal/cli |
 | `writeRef` | keep | 4 | Composer |
 
-### `migration-tools/spaces` (keep 12, ea 0, remove 26)
+### `migration-tools/spaces` (keep 11, ea 0, remove 27)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -414,7 +414,7 @@ This path re-exports `migration-tools/refs`, `migration-tools/aggregate`, `migra
 | `ContractSpaceArtifactInputs` | keep | 5: `emitContractSpaceArtifacts` names it | nobody |
 | `contractSpaceFromJson` | keep | 2 | docs (1); upgrade guides and release notes (2); our packages: postgres-contrib, extension-pgvector, extension-postgis, target-mongo (ea) and 3 more |
 | `ContractSpaceHeadRecord` | remove | only its own workspace package uses it | its own workspace package |
-| `ContractSpaceHeadRef` | keep | 5: `ContractSpaceArtifactInputs` names it | nobody |
+| `ContractSpaceHeadRef` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-framework/components/control` |
 | `DescriptorSelfConsistencyInputs` | keep | 5: `assertDescriptorSelfConsistency` names it | nobody |
 | `DiskContractSpaceState` | remove | nothing imports it | nobody |
 | `emitContractSpaceArtifacts` | keep | 4 | applications' tests (examples/multi-extension-monorepo, examples/prisma-8-demo and 1 more); Composer |

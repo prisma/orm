@@ -2,7 +2,6 @@ import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CallSubjects,
   exactName,
-  type MigrationOperationPolicy,
   NO_RENAMED_ORIGINS,
   plannerFailure,
   type SqlMigrationPlanner,
@@ -21,6 +20,7 @@ import {
   issueOutcome,
   type MigrationAccessChange,
   type MigrationDataLoss,
+  type MigrationOperationPolicy,
   type MigrationPlanner,
   type MigrationScaffoldContext,
   type MigrationTemporaryValue,

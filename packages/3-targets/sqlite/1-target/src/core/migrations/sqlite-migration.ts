@@ -1,7 +1,6 @@
 import type { ColumnDefault, Contract, JsonValue } from '@internal/contract/types';
 import {
   type ColumnRenameRequest,
-  type MigrationOperationClass,
   resolveColumnRenameAgainst,
   resolveTableRenameAgainst,
   type SqlMigrationPlanOperation,
@@ -18,7 +17,11 @@ import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { Migration as SqlMigration } from '@internal/family-sql/migration';
 import type { CodecRef } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import type { ControlStack, EnumValueCoordinateJson } from '@internal/framework-components/control';
+import type {
+  ControlStack,
+  EnumValueCoordinateJson,
+  MigrationOperationClass,
+} from '@internal/framework-components/control';
 import { MigrationContractViews } from '@internal/migration-tools/migration';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlColumn, DdlTableConstraint } from '@internal/sql-relational-core/ast';

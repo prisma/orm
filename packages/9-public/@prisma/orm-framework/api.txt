@@ -272,7 +272,6 @@
 ./components/authoring: function tsTaggedTemplateSource(tag: string, text: string): { readonly source: string; readonly usesTag: boolean; }
 ./components/authoring: function typeChoiceArgumentsFromObject(helperPath: string, descriptor: AuthoringTypeChoiceDescriptor, written: readonly unknown[]): readonly unknown[]
 ./components/authoring: function typeConstructorLookup(namespace: { readonly [name: string]: object; }): (name: string) => AuthoringTypeConstructorDescriptor | undefined
-./components/authoring: function unknownTypeChoiceArgumentMessage(subject: string, descriptor: AuthoringTypeChoiceDescriptor, name: string): string
 ./components/authoring: function validateAuthoringHelperArguments(helperPath: string, descriptors: readonly HelperArgumentDescriptor[] | undefined, args: readonly unknown[]): void
 ./components/authoring: function validateAuthoringTypeChoiceParams(helperPath: string, choice: AuthoringTypeChoiceDescriptor, chosen: AuthoringTypeConstructorDescriptor, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void
 ./components/authoring: function validateAuthoringTypeParams(helperPath: string, template: AuthoringStorageTypeTemplate, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void
@@ -2135,7 +2134,6 @@
 ./components: function tsTaggedTemplateSource(tag: string, text: string): { readonly source: string; readonly usesTag: boolean; }
 ./components: function typeChoiceArgumentsFromObject(helperPath: string, descriptor: AuthoringTypeChoiceDescriptor, written: readonly unknown[]): readonly unknown[]
 ./components: function typeConstructorLookup(namespace: { readonly [name: string]: object; }): (name: string) => AuthoringTypeConstructorDescriptor | undefined
-./components: function unknownTypeChoiceArgumentMessage(subject: string, descriptor: AuthoringTypeChoiceDescriptor, name: string): string
 ./components: function validateAuthoringHelperArguments(helperPath: string, descriptors: readonly HelperArgumentDescriptor[] | undefined, args: readonly unknown[]): void
 ./components: function validateAuthoringTypeChoiceParams(helperPath: string, choice: AuthoringTypeChoiceDescriptor, chosen: AuthoringTypeConstructorDescriptor, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void
 ./components: function validateAuthoringTypeParams(helperPath: string, template: AuthoringStorageTypeTemplate, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void

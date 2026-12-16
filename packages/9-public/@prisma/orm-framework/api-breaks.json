@@ -10810,6 +10810,24 @@
   },
   {
     "path": "./components",
+    "export": "unknownTypeChoiceArgumentMessage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-framework/components` no longer publishes it, and no other path does: only the PSL parser used it, to word its errors. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "unknownTypeChoiceArgumentMessage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-framework/components/authoring` no longer publishes it, and no other path does: only the PSL parser used it, to word its errors. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components",
     "export": "UNBOUND_NAMESPACE_ID",
     "test": "value",
     "kind": "break",

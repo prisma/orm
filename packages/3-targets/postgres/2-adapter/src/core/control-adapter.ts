@@ -30,6 +30,7 @@ import {
   type SqlControlAdapter,
 } from '@internal/family-sql/control-adapter';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
+import type { CodecRef } from '@internal/framework-components/codec';
 import {
   type CodecLookupWithDescriptors,
   codecForRef,
@@ -52,7 +53,6 @@ import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { SqlQueryError } from '@internal/sql-errors';
 import type {
   AnyQueryAst,
-  CodecRef,
   ContractCodecRegistry,
   ContractSignatureReadResult,
   DdlColumn,

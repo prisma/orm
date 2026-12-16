@@ -12,7 +12,7 @@ import type {
   JsonValue,
 } from '@internal/contract/types';
 import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { resolveToOneRelationNullable } from '@internal/contract-authoring';
+import { type EnumTypeHandle, resolveToOneRelationNullable } from '@internal/contract-authoring';
 import type {
   AuthoringContributions,
   AuthoringEntityContext,
@@ -107,7 +107,6 @@ import type {
 import {
   buildSqlContractFromDefinition,
   type CheckNode,
-  type EnumTypeHandle,
   type FieldNode,
   type ForeignKeyNode,
   type IndexNode,

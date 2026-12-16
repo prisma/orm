@@ -27,6 +27,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
 import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import type { NamedRef } from '@internal/migration-tools/refs';
@@ -82,7 +83,7 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
-import { statementFlag } from '../statements/statement-flag';
+import { shellQuoted, statementFlag } from '../statements/statement-flag';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
@@ -540,6 +541,10 @@ export interface MigrationPlanResult {
   readonly warnings?: readonly string[];
   /** What the planner flagged without refusing to plan it, as `db update` and `db init` list it. */
   readonly plannerWarnings?: readonly MigrationPlannerConflict[];
+  /** Present when the `db` ref points at a contract that no migration, this plan's included, ends at. */
+  readonly dbRefOutsideGraph?: true;
+  /** Present beside `dbRefOutsideGraph` when `--to` named the emitted contract. */
+  readonly toEmitted?: true;
   /**
    * When true, `migration.ts` was written but contains unfilled
    * `placeholder(...)` calls. The user must edit the file and then run
@@ -691,6 +696,19 @@ async function executeMigrationPlanCommandInner(
     return notOk(tolerantAggregateResult.failure);
   }
   const resolutionSpace = tolerantAggregateResult.value.app;
+  const dbRefHash = resolutionSpace.refs['db']?.hash;
+  const dbRefOutsideGraph =
+    dbRefHash !== undefined && !isGraphNode(dbRefHash, resolutionSpace.graph());
+  const withDbRefPosition = (result: MigrationPlanResult): MigrationPlanResult =>
+    dbRefOutsideGraph && result.from !== dbRefHash && result.to !== dbRefHash
+      ? {
+          ...result,
+          dbRefOutsideGraph: true,
+          ...(options.to !== undefined && result.to === rawStorageHash
+            ? { toEmitted: true as const }
+            : {}),
+        }
+      : result;
 
   const migrationDirResolution = migrationDirResolutionFor(config, cwd);
   const resolutionResult = await resolveFromForPlan({
@@ -698,6 +716,12 @@ async function executeMigrationPlanCommandInner(
     space: resolutionSpace,
     migrationDirResolution,
     invocation: invocationOf(options),
+    rerunTo: options.to,
+    rerunName: options.name,
+    rerunFlags: [
+      ...(options.statementArgs ?? (options.statements ?? []).map(statementFlag)),
+      ...(options.name === undefined ? [] : [`--name=${shellQuoted(options.name)}`]),
+    ],
   });
 
   if (!resolutionResult.ok) {
@@ -828,7 +852,7 @@ async function executeMigrationPlanCommandInner(
       summary: 'No changes detected between contracts',
       timings: { total: Date.now() - startTime },
     };
-    return ok(result);
+    return ok(withDbRefPosition(result));
   }
 
   // Check target supports migrations
@@ -1067,7 +1091,7 @@ async function executeMigrationPlanCommandInner(
             summary: placeholderSummary('baseline', [baselinePackageDir], invocationOf(options)),
             timings: { total: Date.now() - startTime },
           };
-          return ok(result);
+          return ok(withDbRefPosition(result));
         }
 
         const preview = hasOperationPreview(familyInstance)
@@ -1094,7 +1118,7 @@ async function executeMigrationPlanCommandInner(
           summary: buildAutoBaselinePlanSummary(baselineOps.length, 0, emittedExtensionDirs.length),
           timings: { total: Date.now() - startTime },
         };
-        return ok(result);
+        return ok(withDbRefPosition(result));
       }
 
       await writePlannedMigrationPackage(
@@ -1138,7 +1162,7 @@ async function executeMigrationPlanCommandInner(
           ),
           timings: { total: Date.now() - startTime },
         };
-        return ok(result);
+        return ok(withDbRefPosition(result));
       }
 
       // The preview covers both legs — the consented destructive baseline DDL
@@ -1181,7 +1205,7 @@ async function executeMigrationPlanCommandInner(
         ),
         timings: { total: Date.now() - startTime },
       };
-      return ok(result);
+      return ok(withDbRefPosition(result));
     }
 
     const timestamp = new Date();
@@ -1240,7 +1264,7 @@ async function executeMigrationPlanCommandInner(
         summary: 'No changes to plan: the statements need no operations',
         timings: { total: Date.now() - startTime },
       };
-      return ok(result);
+      return ok(withDbRefPosition(result));
     }
 
     await writePlannedMigrationPackage(packageDir, fromHash, toStorageHash, timestamp, deltaLeg);
@@ -1267,7 +1291,7 @@ async function executeMigrationPlanCommandInner(
         summary: placeholderSummary('migration', [packageDir], invocationOf(options)),
         timings: { total: Date.now() - startTime },
       };
-      return ok(result);
+      return ok(withDbRefPosition(result));
     }
 
     const plannedOps = deltaLeg.plannedOps;
@@ -1300,7 +1324,7 @@ async function executeMigrationPlanCommandInner(
       ),
       timings: { total: Date.now() - startTime },
     };
-    return ok(result);
+    return ok(withDbRefPosition(result));
   } catch (error) {
     return notOk(
       errorFromCaught(error, (message) => `Unexpected error during migration plan: ${message}`),

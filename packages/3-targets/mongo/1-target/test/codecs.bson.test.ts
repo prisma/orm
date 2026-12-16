@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
+import type { BsonValue } from '@internal/mongo-value';
 import {
   Binary,
   BSON,
@@ -19,7 +20,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import { MONGO_BSON_CODEC_ID } from '../src/core/codec-ids';
 import { mongoBsonCodec, mongoCodecDescriptors, mongoDescriptorById } from '../src/core/codecs';
-import type { BsonValue } from '../src/exports/codec-types';
 import { fromContractJson, toContractJson } from './contract-json';
 
 const driverBson: typeof import('bson') = createRequire(import.meta.url)('bson');

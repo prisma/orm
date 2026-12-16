@@ -37,7 +37,4 @@ export {
   PG_UUID_CODEC_ID,
   PG_VARBIT_CODEC_ID,
   PG_XML_CODEC_ID,
-  SQL_CHAR_CODEC_ID,
-  SQL_RAW_CODEC_ID,
-  SQL_VARCHAR_CODEC_ID,
 } from '../core/codec-ids';

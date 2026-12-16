@@ -373,6 +373,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'authoring-namespaces':
               'only contract-authoring merges and checks authoring namespaces',
             'tagged-literal': "only psl-parser resolves a backtick string's escapes",
+            'type-choice-messages': 'only psl-parser words its type-choice argument errors with it',
           },
         },
         {

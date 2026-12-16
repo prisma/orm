@@ -1,5 +1,6 @@
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlQueryOperations } from '@internal/sql-operations';
-import { AggregateExpr, type CodecRef } from '@internal/sql-relational-core/ast';
+import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import { ExpressionImpl, isAggregateFn } from '@internal/sql-relational-core/family-wiring';
 import { createFunctions } from '@internal/sql-relational-core/functions';

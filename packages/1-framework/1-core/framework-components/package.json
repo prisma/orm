@@ -55,6 +55,7 @@
     "./tagged-literal": "./dist/tagged-literal.mjs",
     "./test/control": "./dist/test/control.mjs",
     "./test/execution": "./dist/test/execution.mjs",
+    "./type-choice-messages": "./dist/type-choice-messages.mjs",
     "./utils": "./dist/utils.mjs",
     "./package.json": "./package.json"
   },

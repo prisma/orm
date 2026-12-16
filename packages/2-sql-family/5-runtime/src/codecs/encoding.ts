@@ -1,3 +1,4 @@
+import type { CodecRef } from '@internal/framework-components/codec';
 import {
   checkAborted,
   raceAgainstAbort,
@@ -6,7 +7,6 @@ import {
 import {
   type AnyQueryAst,
   type Codec,
-  type CodecRef,
   type ContractCodecRegistry,
   collectOrderedParamRefs,
   type SqlCodecCallContext,
