@@ -2,7 +2,7 @@
 
 The model is what you wrote in PSL: every field and every relation. Each related model includes its own relations in turn, so no query returns a value of the model type. A query returns the fields it fetched. The default fetch, `db.orm.public.User.first()` or `db.orm.public.User.all()`, returns `Scalars<Model>`: the model without its relations. A fetch with `.include()` returns `Scalars<Model>` plus the relations you asked for. A fetch with `.select()` returns what you selected.
 
-Every type on this page is emitted into `contract.d.ts` or exported by your database package's `components/runtime`. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
+The model and result types on this page are emitted into `contract.d.ts` or exported by your database package's `components/runtime`; the input types come from its ORM client, as [Input types](#input-types) says. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
 
 ```ts
 import type { models, Models } from './prisma/contract';
