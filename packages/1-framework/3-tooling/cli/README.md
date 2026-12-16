@@ -578,11 +578,7 @@ A PSL file cannot carry the contract's default control policy. When the contract
 // prisma.config.ts
 import { definePrismaConfig } from 'prisma/config';
 import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
-import {
-  defineConfig as ormConfig,
-  postgres18,
-  postgresDriver,
-} from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
 import postgresPack from '@prisma/orm-postgres/target';
 import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
@@ -593,7 +589,6 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      requiredCapabilities: [...postgres18, ...postgresDriver],
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },
@@ -601,7 +596,7 @@ export default definePrismaConfig({
 });
 ```
 
-To switch to the written file, point `contract` in `prisma.config.ts` at it, with whatever else the facade's contract entry needs beside the path (PostgreSQL needs `requiredCapabilities`: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`), and run `prisma contract emit`. Without an explicit `output`, the facade names the emitted files after the contract path it is given, so switching from `./prisma/schema.prisma` to `./prisma/contract.prisma` moves `schema.json` and `schema.d.ts` to `contract.json` and `contract.d.ts` and leaves the old files on disk; when the printed file would move them, the next step names both pairs of files. The next step writes every path relative to the directory of `prisma.config.ts`, because the config resolves its paths against that directory, not against the directory the command ran in. For a project leaving a Prisma 7 schema, the switch is the first step of the cutover; the rest takes migration ownership of the database Prisma 7 built:
+To switch to the written file, point `contract` in `prisma.config.ts` at it, `contract: './prisma/contract.prisma'`, and run `prisma contract emit`. The printed file lists the contract's required capabilities in a `capabilities` block, every key written out, so delete `requiredCapabilities` from the contract entry: a list in both places is refused, and the next step says so. Without an explicit `output`, the facade names the emitted files after the contract path it is given, so switching from `./prisma/schema.prisma` to `./prisma/contract.prisma` moves `schema.json` and `schema.d.ts` to `contract.json` and `contract.d.ts` and leaves the old files on disk; when the printed file would move them, the next step names both pairs of files. The next step writes every path relative to the directory of `prisma.config.ts`, because the config resolves its paths against that directory, not against the directory the command ran in. For a project leaving a Prisma 7 schema, the switch is the first step of the cutover; the rest takes migration ownership of the database Prisma 7 built:
 
 ```bash
 prisma contract emit
