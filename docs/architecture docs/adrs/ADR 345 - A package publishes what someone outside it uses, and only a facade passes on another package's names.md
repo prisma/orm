@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 **Domain:** Packaging, Public API
-**Changes:** [ADR 242](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md) (which paths a platform package publishes, and why), [ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md) (one exception, below)
+**Changes:** [ADR 242](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md) (which paths a platform package publishes, and why), [ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md) (two exceptions, below)
 
 ## At a glance
 
@@ -14,13 +14,6 @@ import type { Scalars, Shape } from '@prisma/orm-postgres/components/runtime';
 ```
 
 The SQL family does not re-export `Shape` from its own `contract/types`, and so the facade's `family-contract/types`, which republishes that family path, does not carry it either. `Shape` is promised at the path that declares it, and at the one path each facade forwards for applications, and nowhere else.
-
-## Context
-
-From a package's GA release, every import path and every name it publishes is promised until the next major version ([versioning policy](../../oss/versioning.md)): removing one needs a major, and adding one never does. So what a package publishes is a decision we live with for a whole major, made once for each path and each name. Two things make that decision easy to get wrong:
-
-- A name nobody outside the package imports is still a promise. Code written for the package's own use, published only because it sat in an exported module, blocks every later refactor of it.
-- A package that re-exports another package's names promises them a second time, at a second path, and hides which package owns them. One name re-exported by the framework, the SQL family and four SQL facades is six promises for one declaration.
 
 ## Decision
 
@@ -41,7 +34,13 @@ Two rules widen these tests:
 
 Otherwise the name is not published. Where only a below-GA package of ours uses it, for a seam of that package, it may instead keep a published name with the Early Access prefix (`ea_foo`, `Ea_Foo`, [ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)).
 
-A name that is not published stays reachable inside its published package. Another workspace package of the same published package imports it from a subpath that `packages/0-shared/publish-surface/src/shells.ts` records as unpublished, named for its module or for what it holds (never "internal"); a subpath that a narrow entry point such as `init`, or runtime code, imports must not load modules it would not otherwise load. A name only tests in other packages use moves to the workspace package's `test` subpath, which no shell publishes. Behaviour does not change.
+A name that is not published stays reachable inside its published package, and behaviour does not change:
+
+- A name only its own workspace package uses is dropped from its `exports/` entrypoint, and the package imports it relatively.
+- A name other workspace packages of the same published package use moves to a subpath that `packages/0-shared/publish-surface/src/shells.ts` records as unpublished, with its reason. The subpath is named for the module the name comes from. When that name is already a published subpath, it is named for what it holds (the PostgreSQL target's `sql-literals`), or, where nothing fits, it is the workspace package's one fallback subpath, named for the package's role, never "internal" (the SQL family's `family-wiring`). A fallback loads everything it holds, so a narrow entry point such as `init`, and runtime code, never import a fallback that would load code they do not otherwise need, such as Node built-ins or control-plane code; such a name gets a subpath of its own.
+- A name only tests in other packages use moves to the workspace package's `test` subpath, which no shell publishes.
+
+The publish-surface test (`packages/0-shared/publish-surface/test/shells.test.ts`) fails on a subpath a framework, SQL family, PostgreSQL target or toolchain package exports that is neither published nor recorded in `shells.ts` as unpublished with its reason, so every new subpath is a decision.
 
 No published path and no published name contains "internal".
 
@@ -54,19 +53,28 @@ A package other than a facade keeps a re-export only for a reason that the owner
 - **A file we generated imports the name at that path** (test 1): stored migration files import `MigrationCLI` and the migration authoring helpers from a target's `target/migration`; generated `contract.d.ts` files import `RelationKeys` through a facade path that forwards a family's `contract/types`.
 - **An outside product imports it there** (test 4): Composer imports `APP_SPACE_ID` from the toolchain's `migration-tools/spaces`.
 - **A target built on another target passes its parent's types on**, so a package built on it needs only one target: the MariaDB target re-exports the MySQL target's operation types.
-- **A config that names its own family, target, adapter and driver imports the generic `defineConfig`** from `@prisma/orm-toolchain/cli/config-types`, because the facade's `defineConfig` supplies its own driver, takes only a string connection and requires a contract. This is the one place an application imports a platform package, an exception to ADR 329 until the facade's config can express such a config (TML-4078).
+- **A config that names its own family, target, adapter and driver imports the generic `defineConfig`** from `@prisma/orm-toolchain/cli/config-types`, because the facade's `defineConfig` supplies its own driver, takes only a string connection and requires a contract.
+
+An application's code imports only from its facade and its extensions ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)), with two exceptions, both in `prisma.config.ts` and both because the facade's `defineConfig` cannot express the config: the generic `defineConfig` above, and a PSL contract that sets a default control policy, whose config calls `prismaContract` from the SQL family and passes `postgresCreateNamespace` from the PostgreSQL target ([ADR 242](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md)). Each lasts until the facade's config accepts that case.
 - **A page on the docs site teaches the name at that path.** A change in this repository cannot edit the docs site, so the re-export stays, listed, until the page changes, and then it goes. This is a reason for a while, not for the major.
 
 A doc in this repository is not a reason: one that teaches a re-exported path moves to the owner's path, or the facade path that carries it, in the same change.
 
 Each kept re-export is listed, with its reason, in `packages/9-public/re-export-exceptions.json`. `scripts/lint-only-facades-re-export.mjs`, run by `pnpm lint:deps`, reads each published package's `api.txt` and fails on a re-export of another package's names (`<path>: export <name> from …`) or of a whole path (`<path>: everything from …`) from a package that is not a facade and not listed, on a listed exception whose re-export is gone, and on a published package whose kind is unknown or that has no `api.txt`. `FutureCase` and `NonExhaustive`, which the shell build adds to every facade and extension entry ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)), are allowed by the package's kind.
 
+## Why
+
+From a package's GA release, every import path and every name it publishes is promised until the next major version ([versioning policy](../../oss/versioning.md)): removing one needs a major, and adding one never does. So what a package publishes is a decision we live with for a whole major, made once for each path and each name. Two things make that decision easy to get wrong:
+
+- A name nobody outside the package imports is still a promise. Code written for the package's own use, published only because it sat in an exported module, blocks every later refactor of it.
+- A package that re-exports another package's names promises them a second time, at a second path, and hides which package owns them. One name re-exported by the framework, the SQL family and four SQL facades is six promises for one declaration.
+
 ## Consequences
 
 - Each published package's `api.txt` lists exactly what it promises, and the API check (`docs/Public API Compatibility.md`) holds each entry to the promise. Publishing a new path or name is a decision a reviewer judges against the tests above, because it cannot be taken back within the major.
 - Removing a published path or name before a GA release records a break with a reason that says what the user's import changes to, and the pending upgrade instructions say the same.
 - A user finds each name at the package that declares it, and an application finds what it uses on its facade.
-- Inside a published package, workspace packages still import each other by workspace name; the shell build maps those names to published paths. A check that no built declaration names an `@internal` package is planned after 8.0 (TML-4080).
+- Inside a published package, workspace packages still import each other by workspace name, and the shell build maps those names to published paths. A built declaration that still named an `@internal` package would name a package no user can install.
 
 ## Alternatives considered
 
