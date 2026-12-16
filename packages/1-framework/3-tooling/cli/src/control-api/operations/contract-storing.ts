@@ -148,7 +148,7 @@ function errorContractNotStorable(args: {
         ? `its contract snapshot, ${printedPath(invocation, expectedPath)}, is missing`
         : `its contract snapshot cannot be read: ${unreadable.reason}`;
   const turnOff =
-    'run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema.';
+    'run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema, nor what the next migration changes.';
   return errorRuntime(
     'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
     "A migration's contract cannot be stored",
