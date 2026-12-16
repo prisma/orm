@@ -2587,7 +2587,7 @@ A diagnostic in `db sign`, one per refused extension space: the space's head ref
 
 ### MIGRATION.SNAPSHOT_MISSING
 
-A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node (`viaRef: true`), or an explicit `--from <hash>` was given on an empty migration graph and names no ref (`viaRef: false`). Payload: `ref` (`{ name }`) for a ref name, or `storageHash` for a hash. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site's payload is `input`, the reference as given, and `storageHash`.
+A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node, or an explicit `--from <hash>` was given on an empty migration graph and names no ref. Payload: `ref` (`{ name }`) in the first case, `storageHash` in the second. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site's payload is `input`, the reference as given, and `storageHash`.
 
 ### MIGRATION.SNAPSHOT_UNRECORDED
 
