@@ -216,9 +216,11 @@ export function prisma7Contract(
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),
   };
   if (options.requiredCapabilities === undefined) {
-    recordSourceGivenNoCapabilities(config.source, (requiredCapabilities) =>
-      prisma7Contract(schemaPath, { ...options, requiredCapabilities }),
-    );
+    recordSourceGivenNoCapabilities(config.source, {
+      kind: 'list',
+      rebuild: (requiredCapabilities) =>
+        prisma7Contract(schemaPath, { ...options, requiredCapabilities }),
+    });
   }
   return config;
 }

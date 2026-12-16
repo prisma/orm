@@ -1,4 +1,6 @@
 export {
+  capabilitiesBlockFix,
+  capabilitiesBlockMissing,
   type RequiredCapabilitiesFix,
   requiredCapabilitiesFix,
   requiredCapabilitiesFor,

@@ -298,6 +298,15 @@ export function interpretPrisma6Documents(
     for (const mixin of Object.values(symbolTable.defaultNamespace.mixins)) {
       unsupported(`${mixin.keyword} mixin`, mixin.span);
     }
+    if (symbolTable.capabilities !== undefined) {
+      diagnostics.push({
+        code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
+        message:
+          'A Prisma 6 schema has no capabilities block, and a MongoDB contract lists no capabilities. Remove the block.',
+        sourceId,
+        span: symbolTable.capabilities.span,
+      });
+    }
     unsupportedInclusions('PSL_INVALID_MODEL_MEMBER', symbolTable.defaultNamespace.models);
     unsupportedInclusions('PSL_INVALID_MODEL_MEMBER', symbolTable.defaultNamespace.compositeTypes);
     unsupportedInclusions(

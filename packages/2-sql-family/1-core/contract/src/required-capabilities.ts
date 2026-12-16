@@ -19,6 +19,16 @@ export function requiredCapabilitiesFix(
   };
 }
 
+/** The `capabilities` block an author adds to a Prisma schema to require `lists`, the names of the lists a target supplies as mixins, such as `['mysql8_4', 'mysqlDriver']`. */
+export function capabilitiesBlockFix(lists: readonly string[]): string {
+  return ['capabilities {', ...lists.map((list) => `  +${list}`), '}'].join('\n');
+}
+
+/** The refusal of a Prisma schema whose contract lists its required capabilities neither in a `capabilities` block nor in the config: the block to add, including `lists`. */
+export function capabilitiesBlockMissing(lists: readonly string[]): string {
+  return `State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\n${capabilitiesBlockFix(lists)}`;
+}
+
 function refuseList(message: string): never {
   throw contractError('CONTRACT.ARGUMENT_INVALID', message);
 }
