@@ -13,7 +13,7 @@ import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
-import type { ControlClient } from '../../src/control-api/types';
+import type { ControlClient, DbInitOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import {
   dbInitPlanningFailedError,
@@ -169,6 +169,31 @@ function stepEvents(events: readonly EngineEvent[]): readonly EngineEvent[] {
 }
 
 describe('db init', () => {
+  it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
+    mocks.dbInit.mockImplementation(async (options: DbInitOptions) => {
+      options.onUnrecordedSnapshot?.({
+        spaceId: 'pgvector',
+        dirName: '20260101T0000_init',
+        path: join(projectDir, 'migrations', 'snapshots', DEST_HASH, 'contract.json'),
+        reason: 'not JSON',
+      });
+      return ok(applySuccess());
+    });
+
+    const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
+
+    expect(run.envelope).toMatchObject({
+      diagnostics: [
+        {
+          code: 'MIGRATION.CONTRACT_NOT_STORED',
+          severity: 'warn',
+          summary: 'The contract of migration pgvector/20260101T0000_init was not stored',
+          why: `Its contract snapshot migrations/snapshots/${DEST_HASH}/contract.json cannot be read: not JSON. db init applied the migration without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`,
+        },
+      ],
+    });
+  });
+
   it('settles as a completed envelope carrying the migration document', async () => {
     const run = await harness(ormConfig()).run(['db', 'init', '--json'], {
       cwd: projectDir,

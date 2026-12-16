@@ -13,13 +13,13 @@ export function unrecordedSnapshotsCollector(
   cwd: string,
 ) {
   const collected: UnrecordedSnapshot[] = [];
-  const why = (unrecorded: UnrecordedSnapshot, applied: string): string => {
+  const problem = (unrecorded: UnrecordedSnapshot): string => {
     const shown = displayPath(unrecorded.path, cwd);
-    const problem = unrecorded.reason.includes(unrecorded.path)
-      ? `Its contract snapshot cannot be read: ${unrecorded.reason.replaceAll(unrecorded.path, shown)}`
-      : `Its contract snapshot ${shown} cannot be read: ${unrecorded.reason}`;
-    return `${problem}. ${command} ${applied} without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`;
+    return unrecorded.reason.includes(unrecorded.path)
+      ? `Its contract snapshot cannot be read: ${unrecorded.reason.replaceAll(unrecorded.path, shown)}.`
+      : `Its contract snapshot ${shown} cannot be read: ${unrecorded.reason}.`;
   };
+  const unseen = 'Prisma Studio and the Console cannot show the schema it leads to';
   return {
     onUnrecordedSnapshot: (unrecorded: UnrecordedSnapshot): void => {
       collected.push(unrecorded);
@@ -29,7 +29,7 @@ export function unrecordedSnapshotsCollector(
         code: 'MIGRATION.CONTRACT_NOT_STORED',
         severity: 'warn',
         summary: `The contract of migration ${unrecorded.spaceId}/${unrecorded.dirName} was not stored`,
-        why: why(unrecorded, 'applied the migration'),
+        why: `${problem(unrecorded)} ${command} applied the migration without its contract, so ${unseen}.`,
         nextActions: [chooseAction('Restore the snapshot from version control')],
         meta: {
           spaceId: unrecorded.spaceId,
@@ -43,7 +43,7 @@ export function unrecordedSnapshotsCollector(
         report({
           kind: 'message',
           severity: 'warn',
-          text: `The contract of migration ${unrecorded.spaceId}/${unrecorded.dirName} is not stored. ${why(unrecorded, 'applies the migration')}`,
+          text: `The contract of migration ${unrecorded.spaceId}/${unrecorded.dirName} cannot be stored. ${problem(unrecorded)} If ${command} applied the migration before it failed, it did so without its contract, so ${unseen}.`,
         });
       }
     },

@@ -1,7 +1,8 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
 import { writeRef } from '@internal/migration-tools/refs';
-import { ok } from '@internal/utils/result';
+import { notOk, ok } from '@internal/utils/result';
+import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -432,6 +433,27 @@ describe('db update questions', () => {
           },
         ],
       });
+    });
+
+    it('is a message before the error of a failed run, which may not have applied the migration', async () => {
+      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+        options.onUnrecordedSnapshot?.({
+          spaceId: 'pgvector',
+          dirName: '20260101T0000_init',
+          path: snapshotPath(),
+          reason: 'not JSON',
+        });
+        return notOk(structuredError('MIGRATION.EXECUTION_FAILED', 'permission denied'));
+      });
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.events).toContainEqual({
+        kind: 'message',
+        severity: 'warn',
+        text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`,
+      });
+      expect(run.envelope).toMatchObject({ error: { code: 'MIGRATION.EXECUTION_FAILED' } });
     });
 
     it('is printed with the warning marker and its code', async () => {

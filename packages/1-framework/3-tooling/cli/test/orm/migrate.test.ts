@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildPathNotFoundFailure } from '../../src/control-api/operations/migrate';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
-import type { ControlClient } from '../../src/control-api/types';
+import type { ControlClient, MigrateOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
@@ -255,6 +255,32 @@ describe('migrate', () => {
       signatureHash: C2,
       summary: 'Applied 2 migration(s)',
       advancedRef: { name: 'db', hash: C2 },
+    });
+  });
+
+  it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
+    const cwd = await buildProject();
+    mocks.migrate.mockImplementation(async (options: MigrateOptions) => {
+      options.onUnrecordedSnapshot?.({
+        spaceId: 'app',
+        dirName: '20260101T0000_init',
+        path: join(cwd, 'migrations', 'snapshots', C1, 'contract.json'),
+        reason: 'not JSON',
+      });
+      return ok(appliedSuccess());
+    });
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(run.envelope).toMatchObject({
+      diagnostics: [
+        expect.objectContaining({
+          code: 'MIGRATION.CONTRACT_NOT_STORED',
+          severity: 'warn',
+          summary: 'The contract of migration app/20260101T0000_init was not stored',
+          why: `Its contract snapshot migrations/snapshots/${C1}/contract.json cannot be read: not JSON. db migrate applied the migration without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`,
+        }),
+      ],
     });
   });
 
