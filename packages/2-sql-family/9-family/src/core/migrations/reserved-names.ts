@@ -26,7 +26,7 @@ export interface PrismaReservedNames {
 }
 
 /** Each reserved name the contract of `spaceId` takes. Only the `_prisma` space's contract may declare them, so Prisma's tables are never mixed with a project's own. */
-export function reservedNameUses(
+function reservedNameUses(
   spaceId: string,
   storage: SqlStorage,
   from: ReservedNamesFrom,
