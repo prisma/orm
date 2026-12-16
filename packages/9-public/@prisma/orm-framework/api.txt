@@ -4523,10 +4523,9 @@
 ./psl-parser/syntax: class MixinDeclarationAst, required method entries(): Iterable<KeyValuePairAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method fields(): Iterable<FieldDeclarationAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method inclusions(): Iterable<MixinInclusionAst>
-./psl-parser/syntax: class MixinDeclarationAst, required method keys(): Iterable<CapabilityKeyAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method keyword(): SyntaxToken | undefined
 ./psl-parser/syntax: class MixinDeclarationAst, required method lbrace(): SyntaxToken | undefined
-./psl-parser/syntax: class MixinDeclarationAst, required method members(): Iterable<BlockMemberAst | CapabilitiesMemberAst | GenericBlockMemberAst>
+./psl-parser/syntax: class MixinDeclarationAst, required method members(): Iterable<BlockMemberAst | GenericBlockMemberAst>
 ./psl-parser/syntax: class MixinDeclarationAst, required method mixinKeyword(): SyntaxToken | undefined
 ./psl-parser/syntax: class MixinDeclarationAst, required method name(): IdentifierAst | undefined
 ./psl-parser/syntax: class MixinDeclarationAst, required method rbrace(): SyntaxToken | undefined
@@ -4725,6 +4724,8 @@
 ./psl-parser/syntax: class TypesBlockAst, required method rbrace(): SyntaxToken | undefined
 ./psl-parser/syntax: class TypesBlockAst, static required method cast(node: SyntaxNode): TypesBlockAst | undefined
 ./psl-parser/syntax: function any<Casts extends readonly ((node: SyntaxNode) => unknown)[]>(...casts: Casts): (node: SyntaxNode) => CastTarget<Casts[number]> | undefined
+./psl-parser/syntax: function capabilitiesBlocksOf(document: DocumentAst): Iterable<CapabilitiesBlockAst>
+./psl-parser/syntax: function capabilityKeysOf(mixin: MixinDeclarationAst): Iterable<CapabilityKeyAst>
 ./psl-parser/syntax: function dottedPathsIn(expression: ExpressionAst): readonly PathExprAst[]
 ./psl-parser/syntax: function filterChildren<T>(node: SyntaxNode, cast: (node: SyntaxNode) => T | undefined): Iterable<T>
 ./psl-parser/syntax: function isTrivia(token: SyntaxToken): boolean
@@ -4761,7 +4762,7 @@
 ./psl-parser/syntax: type AttributeAst = FieldAttributeAst | ModelAttributeAst
 ./psl-parser/syntax: type BlockMemberAst = FieldDeclarationAst | MixinInclusionAst | ModelAttributeAst
 ./psl-parser/syntax: type CapabilitiesMemberAst = CapabilityKeyAst | MixinInclusionAst
-./psl-parser/syntax: type DeclarationAst = CapabilitiesBlockAst | NamespaceDeclarationAst | NamespaceMemberAst | TypesBlockAst
+./psl-parser/syntax: type DeclarationAst = NamespaceDeclarationAst | NamespaceMemberAst | TypesBlockAst
 ./psl-parser/syntax: type Direction = 'next' | 'prev'
 ./psl-parser/syntax: type ExpressionAst = ArrayLiteralAst | BooleanLiteralExprAst | FunctionCallAst | IdentifierAst | NumberLiteralExprAst | ObjectLiteralExprAst | PathExprAst | StringLiteralExprAst | TaggedLiteralExprAst
 ./psl-parser/syntax: type GenericBlockMemberAst = KeyValuePairAst | MixinInclusionAst | ModelAttributeAst
@@ -4882,7 +4883,8 @@
 ./psl-parser: interface AttributeSymbol, readonly required property name: string
 ./psl-parser: interface AttributeSymbol, readonly required property spec: BoundSpec
 ./psl-parser: interface Binder
-./psl-parser: interface Binder, readonly required property capabilityMixins: readonly CapabilityMixin[]
+./psl-parser: interface Binder, optional method suppliedMixinOf?(node: SyntaxNode): CapabilityMixin | undefined
+./psl-parser: interface Binder, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./psl-parser: interface Binder, required method declaredSymbol(node: SyntaxNode): PslSymbol | undefined
 ./psl-parser: interface Binder, required method scopeAt(node: SyntaxNode): Scope
 ./psl-parser: interface Binder, required method symbolForNode(node: SyntaxNode): Resolution | undefined
@@ -5017,10 +5019,10 @@
 ./psl-parser: interface MapBlockSpec, readonly required property value: BlockEntryValueSpec
 ./psl-parser: interface MapBlockSpec<Out = unknown>
 ./psl-parser: interface MixinSymbol
+./psl-parser: interface MixinSymbol, readonly optional property keys?: readonly CapabilityKeySymbol[]
 ./psl-parser: interface MixinSymbol, readonly required property attributes: readonly ResolvedAttribute<ModelAttributeAst>[]
 ./psl-parser: interface MixinSymbol, readonly required property entries: readonly KeyValuePairAst[]
 ./psl-parser: interface MixinSymbol, readonly required property fields: Record<string, FieldSymbol>
-./psl-parser: interface MixinSymbol, readonly required property keys: readonly CapabilityKeySymbol[]
 ./psl-parser: interface MixinSymbol, readonly required property keyword: string
 ./psl-parser: interface MixinSymbol, readonly required property kind: 'mixin'
 ./psl-parser: interface MixinSymbol, readonly required property name: string
@@ -5219,7 +5221,7 @@
 ./psl-parser: type PosOut<Pos extends readonly PositionalParam<unknown, never>[]> = Simplify<UnionToIntersection<{ [I in keyof Pos]: PosEntryObject<Pos[I]>; }[number]>>
 ./psl-parser: type PslSymbol = NonExhaustive<BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol, 'kind'>
 ./psl-parser: type Resolution = ScopeResolution | { readonly kind: 'attribute'; readonly symbol: AttributeSymbol; } | { readonly kind: 'constant'; readonly symbol: ConstantSymbol; } | { readonly kind: 'crossSpace'; } | { readonly kind: 'field'; readonly symbol: FieldSymbol; } | { readonly kind: 'function'; readonly symbol: FunctionSymbol; } | { readonly kind: 'parameter'; readonly symbol: ParameterSymbol; } | { readonly kind: 'unresolved'; readonly name: string; }
-./psl-parser: type ScopeResolution = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; } | { readonly kind: 'suppliedMixin'; readonly symbol: CapabilityMixin; }, 'kind', never>
+./psl-parser: type ScopeResolution = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; }, 'kind', never>
 ./psl-parser: type TypeAliasBase = NonExhaustive<{ readonly kind: 'block'; readonly symbol: BlockSymbol; } | { readonly kind: 'typeChoice'; readonly symbol: ContributedTypeChoiceSymbol; readonly call: ResolvedTypeConstructorCall | undefined; } | { readonly kind: 'typeConstructor'; readonly descriptor: AuthoringTypeConstructorDescriptor; readonly call: ResolvedTypeConstructorCall | undefined; }, 'kind'>
 ./psl-printer: function printPsl(ast: PslDocumentAst, options?: PrintPslOptions): string
 ./target-package-config/type-declarations: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor

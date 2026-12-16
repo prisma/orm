@@ -1598,7 +1598,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a851dc773d2955b2",
+    "fingerprint": "4c10dc1b6c935d9e",
     "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
   },
   {
@@ -1607,7 +1607,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "45cc21aaf5b4294c",
+    "fingerprint": "023df32c911d1dea",
     "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
   },
   {

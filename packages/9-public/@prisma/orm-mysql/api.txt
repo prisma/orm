@@ -57,8 +57,8 @@
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./config: function createMysqlDefineConfig<TargetId extends string>(components: MysqlConfigComponents<TargetId>): MysqlDefineConfig<TargetId>
+./config: interface MysqlConfigComponents, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./config: interface MysqlConfigComponents, readonly required property adapter: PrismaConfig<'sql', TargetId>['adapter']
-./config: interface MysqlConfigComponents, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./config: interface MysqlConfigComponents, readonly required property configModule: string
 ./config: interface MysqlConfigComponents, readonly required property contractBuilderModule: string
 ./config: interface MysqlConfigComponents, readonly required property driver: NonNullable<PrismaConfig<'sql', TargetId>['driver']>

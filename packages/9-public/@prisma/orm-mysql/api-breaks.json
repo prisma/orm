@@ -1715,7 +1715,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6b8544e3ca1bbaec",
+    "fingerprint": "19cadcb642f80e48",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1724,7 +1724,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5df2a3bfaa0f80f7",
+    "fingerprint": "e16dd5b8b9355cad",
     "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
   },
   {
@@ -1733,7 +1733,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e87db5ff4d3eea80",
+    "fingerprint": "94028a9d06feab9d",
     "reason": "Its components now include `configModule` and `requiredCapabilityLists`, the module and list names its refusal of a Prisma schema without a list shows in the line to write."
   },
   {
@@ -1742,7 +1742,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8a381370380491a6",
+    "fingerprint": "90496587bd95b26f",
     "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
   },
   {
