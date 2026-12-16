@@ -14,6 +14,16 @@ Only a PostgreSQL database that has two types of one name in different schemas i
 | Finding on a column | What to do |
 | --- | --- |
 | `The column type is "vector(8)", but the database reports "pdb.vector(8)".` | Write the reported text in the raw type: ``Raw(sql`pdb.vector(8)`)``, or ``rawColumn(sql`pdb.vector(8)`)`` in TypeScript. |
-| `The database column is "pdb.vector(8)", which no data type in the configured stack declares.` | The contract declares the column as another extension's type, such as pgvector's. Find which extension owns the schema the message names: `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace`. Use that extension's type if its package provides one. If not, use ``Raw(sql`pdb.vector(8)`)``: values are then typed `unknown`, with no filters or ordering. If the extension the contract uses is itself in that schema, the contract is right, and `prisma db verify` reports separately that the extension is not found. |
+| `The database column is "pdb.vector(8)", which no data type in the configured stack declares.` | The contract declares the column as another extension's type, such as pgvector's. Find the extension the type belongs to with the query below. Use that extension's type if its package provides one. If not, use ``Raw(sql`pdb.vector(8)`)``: values are then typed `unknown`, with no filters or ordering. If the type belongs to the extension the contract already uses, the contract is right, and the name `vector` does not find that type on this connection: put the type's schema on the connection's `search_path`, before any other schema that has a type of the same name. |
 
-Then run `prisma contract emit`. If Prisma's migrations own the database, run `prisma migration plan`. The plan has an `ALTER COLUMN ... TYPE` for the column, which applying it skips where the column already has that type.
+```sql
+SELECT e.extname
+FROM pg_depend d
+JOIN pg_extension e ON e.oid = d.refobjid
+WHERE d.classid = 'pg_type'::regclass
+  AND d.refclassid = 'pg_extension'::regclass
+  AND d.deptype = 'e'
+  AND d.objid = 'pdb.vector'::regtype;
+```
+
+After a contract change, run `prisma contract emit`. If Prisma's migrations own the database, run `prisma migration plan`. The plan has an `ALTER COLUMN ... TYPE` for the column, which applying it skips where the column already has that type.
