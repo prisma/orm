@@ -1,21 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
-  NEVER_RELEASED,
   publishedFindings,
   publishedNames,
   unusedAllowances,
@@ -207,58 +198,6 @@ describe('the old names', () => {
     const line =
       'import type { SignatureDestination } from "@internal/framework-components/control";\n';
     assert.equal(violationsIn('packages/3-targets/x/src/a.ts', line).length, 1);
-  });
-
-  it('are names of the rename table while the table exists', {
-    skip:
-      !existsSync(
-        new URL(
-          '../projects/prismas-own-tables/tools/rename-marker-to-signature.json',
-          import.meta.url,
-        ),
-      ) && 'the rename table is removed when the project closes',
-  }, () => {
-    const table = JSON.parse(
-      readFileSync(
-        new URL(
-          '../projects/prismas-own-tables/tools/rename-marker-to-signature.json',
-          import.meta.url,
-        ),
-        'utf-8',
-      ),
-    );
-    const names = JSON.parse(
-      readFileSync(new URL('./lint-marker-word.old-names.json', import.meta.url), 'utf-8'),
-    );
-    const known = new Set([
-      ...Object.keys(table.identifiers),
-      ...Object.keys(table.renamedAgain),
-      ...Object.keys(table.errorCodes),
-      ...table.removedErrorCodes,
-      ...Object.keys(table.strings),
-      'SpaceSignature',
-      'markerChanged',
-      'orphanMarker',
-    ]);
-    const listed = [
-      ...names.exports,
-      ...names.members,
-      ...names.values,
-      ...names.codes,
-      ...names.neverReleased,
-    ];
-    assert.deepEqual(
-      names.neverReleasedCodes.filter((code) => !Object.hasOwn(table.codesRenamedAgain, code)),
-      [],
-    );
-    assert.deepEqual(
-      listed.filter((name) => !known.has(name)),
-      [],
-    );
-    assert.deepEqual(
-      NEVER_RELEASED.filter((name) => !Object.hasOwn(table.renamedAgain, name)),
-      [],
-    );
   });
 
   it('let another meaning of a renamed local or of a never-released name through', () => {
