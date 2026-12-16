@@ -52,7 +52,7 @@ This slice changes two repositories, prisma/studio and prisma/pdp-control-plane 
 In order:
 
 1. The Studio pull request, then a Studio release.
-2. The Console pull request, with its bump to that Studio release. (Its message change alone does not need the release, so it may ship earlier as its own pull request if wanted.)
+2. The Console pull request, with its bump to that Studio release. (Its message change may ship earlier as its own pull request. Until the Studio release with item 5, one case stays wrong as before: a database with a ledger table, no contract table and no `app` migration gets the "contract is not available" message, because Studio 0.38.0's `readRecordedSchema` reports `no-contract-store` before it reads the ledger.)
 3. A prisma-cli bump to that Studio release, and a prisma-cli release, for `prisma studio`.
 4. The ORM pull request (plan and `readContract` documentation) at any time; it marks the slice done once 1 and 2 have merged.
 
