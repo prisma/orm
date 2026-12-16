@@ -134,6 +134,6 @@ describe('buildSymbolTable() given a capabilities mixin', () => {
   it('holds no keys for a mixin of another keyword', () => {
     const { symbolTable } = build('enum mixin Roles {\n  ADMIN\n}');
 
-    expect(symbolTable.defaultNamespace.mixins['Roles']?.keys).toEqual([]);
+    expect(symbolTable.defaultNamespace.mixins['Roles']?.keys).toBeUndefined();
   });
 });

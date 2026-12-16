@@ -424,13 +424,13 @@ export class MixinDeclarationAst implements BracedBlock, HasDocComment {
     yield* filterChildren(this.syntax, MixinInclusionAst.cast);
   }
 
-  *members(): Iterable<BlockMemberAst | GenericBlockMemberAst | CapabilitiesMemberAst> {
+  /** A `capabilities` mixin's keys are not members here; read them with `keys()`. */
+  *members(): Iterable<BlockMemberAst | GenericBlockMemberAst> {
     yield* filterChildren(
       this.syntax,
       (node) =>
         FieldDeclarationAst.cast(node) ??
         KeyValuePairAst.cast(node) ??
-        CapabilityKeyAst.cast(node) ??
         ModelAttributeAst.cast(node) ??
         MixinInclusionAst.cast(node),
     );

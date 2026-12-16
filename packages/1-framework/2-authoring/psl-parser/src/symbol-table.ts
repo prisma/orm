@@ -99,8 +99,8 @@ export interface MixinSymbol {
   readonly span: PslSpan;
   readonly fields: Record<string, FieldSymbol>;
   readonly entries: readonly KeyValuePairAst[];
-  /** The keys of a `capabilities` mixin; empty for every other mixin. */
-  readonly keys: readonly CapabilityKeySymbol[];
+  /** The keys of a `capabilities` mixin; absent for every other mixin. */
+  readonly keys?: readonly CapabilityKeySymbol[];
   readonly attributes: readonly ResolvedAttribute<ModelAttributeAst>[];
 }
 
@@ -457,10 +457,9 @@ function buildMixin(
       ? buildFields(name, node.fields(), sources, diagnostics)
       : Object.create(null),
     entries: hasFields ? [] : Array.from(node.entries()),
-    keys:
-      keyword === CAPABILITIES_KEYWORD
-        ? buildCapabilityKeys(node.keys(), sources, diagnostics)
-        : [],
+    ...(keyword === CAPABILITIES_KEYWORD
+      ? { keys: buildCapabilityKeys(node.keys(), sources, diagnostics) }
+      : {}),
     attributes: readResolvedAttributes(node.attributes(), sources),
   };
 }
@@ -789,7 +788,7 @@ function includedKeys(
   inclusion: MixinInclusionAst,
   sources: PslSources,
 ): readonly CapabilityKeySymbol[] {
-  if (included.kind === 'mixin') return included.symbol.keys;
+  if (included.kind === 'mixin') return included.symbol.keys ?? [];
   const span = nodePslSpan(inclusion.syntax, sources);
   return [...new Set(included.symbol.keys)].map((key) => ({
     kind: 'capabilityKey',

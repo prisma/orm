@@ -175,7 +175,7 @@ describe('createBinder() looking up an inclusion in a capabilities block', () =>
     });
     expect(keysOf(result)).toEqual(['db.lateral']);
     expect(result.symbolTable.capabilities!.keys[0]?.node).toBeInstanceOf(CapabilityKeyAst);
-    expect(result.symbolTable.capabilities!.keys[0]).toBe(own.keys[0]);
+    expect(result.symbolTable.capabilities!.keys[0]).toBe(own.keys?.[0]);
   });
 
   it('says what hides a supplied mixin when the name is not a mixin', () => {
