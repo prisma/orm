@@ -46,7 +46,10 @@ export function prismaContractSpaceRunnerFailureError(
     const fix = foundObjects
       ? `${state} Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because of the objects named above. Deal with them as the explanation says, then ${rerun}`
       : `${state} Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then ${rerun}`;
-    return new ActionableCliError(failure.code, summary, {
+    const setUpSummary = foundObjects
+      ? summary
+      : 'Prisma could not set up the records it keeps for itself in this database';
+    return new ActionableCliError(failure.code, setUpSummary, {
       why,
       fix,
       nextActions: [chooseAction(fix)],

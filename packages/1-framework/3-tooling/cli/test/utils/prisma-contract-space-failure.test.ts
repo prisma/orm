@@ -150,8 +150,7 @@ describe('prismaContractSpaceRunnerFailureError', () => {
         fix: error.fix,
         nextActions: error.nextActions,
       }).toEqual({
-        message:
-          'Prisma could not bring the records it keeps for itself in this database up to date',
+        message: 'Prisma could not set up the records it keeps for itself in this database',
         why: ownershipCheck,
         fix: 'The database is unchanged. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which sets them up.',
         nextActions: [

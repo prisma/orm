@@ -426,9 +426,19 @@ describe('errorContractSnapshotContentMismatch', () => {
 });
 
 describe('errorInstalledSpaceUnreachable', () => {
-  const args = { spaceId: 'pgvector', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
+  const args = { spaceId: '_prisma', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
   const recorded =
-    'The database records contract space "pgvector" at sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
+    'The records Prisma keeps for itself in this database are at contract sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
+
+  it("names Prisma's own records in its summary, and the space in its meta", () => {
+    const error = errorInstalledSpaceUnreachable({ ...args, reason: 'unknownContract' });
+
+    expect({ message: error.message, spaceId: error.meta?.['spaceId'] }).toEqual({
+      message:
+        'The records Prisma keeps for itself in this database are at a contract the installed Prisma does not know',
+      spaceId: '_prisma',
+    });
+  });
 
   it('says why for each reason', () => {
     const advice = (reason: string) => {
@@ -437,12 +447,12 @@ describe('errorInstalledSpaceUnreachable', () => {
     };
     expect([advice('laterMajor'), advice('unknownContract')]).toEqual([
       {
-        why: `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
+        why: `${recorded} They also record an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
         fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
         reason: 'laterMajor',
       },
       {
-        why: `${recorded} The space's ledger never recorded sha256:b, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
+        why: `${recorded} Their ledger never recorded sha256:b, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
         fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
         reason: 'unknownContract',
       },
