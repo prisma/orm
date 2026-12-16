@@ -1101,7 +1101,7 @@ Per-repo stop conditions beyond the canonical ones:
 
 **Symptom.** An error code's `--json` payload carries a field whose values name situations (`situation: 'releaseCandidateSchema'`), and each value is named after how one target happens to be built. A caller has nothing to do differently for each value.
 
-**Root cause.** The writer described what the code saw, not what the caller must do. A payload field with several values is right when callers act differently on each, as `reason` does on `MIGRATION.INSTALLED_SPACE_UNREACHABLE` ([ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When every case has one remedy, the field only adds a value set that freezes at `8.0.0`, and a name tied to one target misleads on the others.
+**Root cause.** The writer described what the code saw, not what the caller must do. A payload field with several values is right when callers act differently on each, as `reason` does on `MIGRATION.INSTALLED_SPACE_UNREACHABLE` ([ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When every case has one remedy, the field only adds a value set that every caller must handle for all of Prisma 8, and a name tied to one target misleads on the others.
 
 **Detection signal.** A new key in an error's `meta` whose values are named after a target's internals, or whose values all lead to the same advice.
 
