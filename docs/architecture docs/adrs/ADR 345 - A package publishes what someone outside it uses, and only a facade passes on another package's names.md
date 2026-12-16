@@ -60,7 +60,7 @@ A package other than a facade keeps a re-export only for a reason that the owner
 - **An outside product imports it there** (test 4): Composer imports `APP_SPACE_ID` from the toolchain's `migration-tools/spaces`.
 - **A target built on another target passes its parent's types on**, so a package built on it needs only one target: the MariaDB target re-exports the MySQL target's operation types.
 - **A config that names its own family, target, adapter and driver imports the generic `defineConfig`** from `@prisma/orm-toolchain/cli/config-types`, because the facade's `defineConfig` supplies its own driver, takes only a string connection and requires a contract.
-- **A page on the docs site teaches the name at that path.** A change in this repository cannot edit the docs site, so the re-export stays, listed, until the page changes, and then it goes, while removing it is still allowed: before the package's GA release, or in a package below GA. Once a GA release has published it, it follows the compatibility policy like any other name.
+- **A page on the docs site teaches the name at that path.** A change in this repository cannot edit the docs site, so the re-export stays, listed, until the page changes. It then goes when [Public API Compatibility](../../Public%20API%20Compatibility.md) allows removing it, as for any other name.
 
 A doc in this repository is not a reason: one that teaches a re-exported path moves to the owner's path, or the facade path that carries it, in the same change. The PostgreSQL facade's README taught `Log` from `@prisma/orm-postgres/family-runtime`; it now teaches `RuntimeLog` from `@prisma/orm-postgres/components/runtime`.
 
