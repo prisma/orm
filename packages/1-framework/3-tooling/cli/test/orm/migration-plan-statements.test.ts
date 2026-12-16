@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { errorMigrationPlanningFailed, errorUnfilledPlaceholder } from '../../src/utils/cli-errors';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   ADDITIVE_OP,
@@ -133,9 +134,9 @@ describe('migration plan --rename', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.STATEMENT_UNRESOLVED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.STATEMENT_UNRESOLVED' },
     });
     expect(statementsReceived).toEqual([]);
     expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
@@ -146,9 +147,9 @@ describe('migration plan --rename', () => {
     const run = await harness(project).run(['migration', 'plan', '--rename', 'Profile', '--json'], {
       cwd: project.dir,
     });
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.STATEMENT_INVALID' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.STATEMENT_INVALID' },
     });
   });
 
@@ -158,14 +159,11 @@ describe('migration plan --rename', () => {
       ['migration', 'plan', '--from', '@empty', '--rename', 'Profile:User', '--json'],
       { cwd: project.dir },
     );
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.STATEMENT_UNRESOLVED',
-          why: expect.stringContaining('origin contract has no model "Profile" (models: (none))'),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.STATEMENT_UNRESOLVED',
+        why: expect.stringContaining('origin contract has no model "Profile" (models: (none))'),
       },
     });
   });
@@ -252,10 +250,7 @@ describe('migration plan --rename', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } });
     expect(await plannedDirs(project)).toEqual([]);
   });
 
@@ -348,11 +343,8 @@ describe('migration plan --rename', () => {
     );
 
     const conflictKind = (run: typeof refused) => {
-      const terminal = run.json.at(-1);
-      const error =
-        terminal !== undefined && terminal.kind === 'result' && !terminal.envelope.ok
-          ? terminal.envelope.error
-          : undefined;
+      const envelope = run.envelope;
+      const error = envelope !== undefined && !envelope.ok ? envelope.error : undefined;
       const conflicts = error?.meta?.['conflicts'];
       return Array.isArray(conflicts) ? conflicts[0]?.kind : undefined;
     };
@@ -398,13 +390,6 @@ describe('migration plan --convert and --backfill', () => {
     loss: 'typeChange',
   } as const;
 
-  function envelopeOf(run: { readonly json: readonly unknown[] }) {
-    const terminal = run.json.at(-1) as
-      | { readonly kind: string; readonly envelope?: unknown }
-      | undefined;
-    return terminal?.kind === 'result' ? terminal.envelope : undefined;
-  }
-
   it('hands the planner the resolved convert and backfill statements with the renames, in the order given', async () => {
     const project = await typeChangeProject();
     const statementsReceived: unknown[][] = [];
@@ -430,9 +415,7 @@ describe('migration plan --convert and --backfill', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const actions = JSON.stringify(
-      (envelopeOf(run) as { readonly error: { readonly nextActions: unknown } }).error.nextActions,
-    );
+    const actions = JSON.stringify(erroredEnvelope(run).error.nextActions);
     expect(actions).toContain('--convert User.age');
     expect(actions).toContain('--delete User.age');
     expect(actions).not.toContain('--rename');
@@ -500,7 +483,7 @@ describe('migration plan --convert and --backfill', () => {
         alsoThrowOnOperations: rejection,
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     },
   );

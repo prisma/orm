@@ -40,13 +40,11 @@ describe('db migrate --show, a ref that declares policies', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.POLICY_MISMATCH',
-          why: 'production declares change: migrate; the database has change: migrate, reconcile.',
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.POLICY_MISMATCH',
+        why: 'production declares change: migrate; the database has change: migrate, reconcile.',
       },
     });
   });
@@ -114,22 +112,20 @@ describe('db migrate --show with no path to the target', () => {
       { cwd },
     );
 
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.PATH_UNREACHABLE',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'Plan the missing edge',
-              command: expect.stringContaining(`migration plan --from ${C2} --to production`),
-            }),
-            expect.objectContaining({
-              label: 'Apply it',
-              command: expect.stringContaining('db migrate --to production --permit-policy-change'),
-            }),
-          ]),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.PATH_UNREACHABLE',
+        nextActions: expect.arrayContaining([
+          expect.objectContaining({
+            label: 'Plan the missing edge',
+            command: expect.stringContaining(`migration plan --from ${C2} --to production`),
+          }),
+          expect.objectContaining({
+            label: 'Apply it',
+            command: expect.stringContaining('db migrate --to production --permit-policy-change'),
+          }),
+        ]),
       },
     });
   });
@@ -145,15 +141,13 @@ describe('db migrate --show --permit-policy-change without a ref', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.INVALID_ARGUMENTS',
-          summary: '--permit-policy-change needs --to <ref>',
-          why: `${C2} is not a ref, so it declares no policies to write.`,
-          meta: { command: 'db migrate', to: C2 },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.INVALID_ARGUMENTS',
+        summary: '--permit-policy-change needs --to <ref>',
+        why: `${C2} is not a ref, so it declares no policies to write.`,
+        meta: { command: 'db migrate', to: C2 },
       },
     });
     expect(mocks.connect).not.toHaveBeenCalled();
@@ -186,22 +180,20 @@ describe('db migrate --show, a database whose data protection policy forbids dat
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', '--json'], { cwd });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
-          meta: {
-            command: 'db migrate',
-            operations: [
-              {
-                setting: 'dataLoss',
-                spaceId: 'app',
-                migration: dirName,
-                operationId: 'column.users.nickname.drop',
-              },
-            ],
-          },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
+        meta: {
+          command: 'db migrate',
+          operations: [
+            {
+              setting: 'dataLoss',
+              spaceId: 'app',
+              migration: dirName,
+              operationId: 'column.users.nickname.drop',
+            },
+          ],
         },
       },
     });

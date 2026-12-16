@@ -2,11 +2,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig } from '@internal/config-loader';
 import { createControlStack } from '@internal/framework-components/control';
-import type { CompletedEnvelope, ErroredEnvelope } from '@prisma/cli-engine';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  type EngineRunResult,
   integrationFixtureAppDir,
   runOnEngine,
   setupIntegrationTestDirectoryFromFixtures,
@@ -18,12 +16,6 @@ import {
 // the 'emit' fixtures drive the canonical end-to-end command runs.
 const fixtureSubdir = 'emit-command';
 const emitFixtureSubdir = 'emit';
-
-/** What the run settled with, read off the terminal frame of the json stream. */
-function settledEnvelope(run: EngineRunResult): CompletedEnvelope | ErroredEnvelope | undefined {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
-}
 
 describe('emit command', () => {
   let setup: ReturnType<typeof setupIntegrationTestDirectoryFromFixtures>;
@@ -107,7 +99,7 @@ describe('emit command', () => {
       const run = await runOnEngine(noContractSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
 
-      const envelope = settledEnvelope(run);
+      const envelope = run.envelope;
       expect(envelope).toMatchObject({
         ok: false,
         error: {
@@ -155,7 +147,7 @@ describe('emit command', () => {
     try {
       const run = await runOnEngine(invalidSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
-      expect(settledEnvelope(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.UNEXPECTED', summary: expect.any(String) },
       });
@@ -173,7 +165,7 @@ describe('emit command', () => {
     try {
       const run = await runOnEngine(documentSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
-      const envelope = settledEnvelope(run);
+      const envelope = run.envelope;
       expect(envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.CONFIG_SECTION_INVALID', summary: expect.any(String) },
@@ -387,7 +379,7 @@ withTempDir(({ createTempDir }) => {
         // Config errors should have exit code 2
         expect(run.exitCode).toBe(2);
 
-        const envelope = settledEnvelope(run);
+        const envelope = run.envelope;
         expect(envelope).toMatchObject({
           ok: false,
           error: {
@@ -413,7 +405,7 @@ withTempDir(({ createTempDir }) => {
         const run = await runOnEngine(testSetup, ['contract', 'emit', '--json']);
         expect(run.exitCode).toBe(2);
 
-        const envelope = settledEnvelope(run);
+        const envelope = run.envelope;
         expect(envelope).toMatchObject({
           ok: false,
           error: {
@@ -605,9 +597,7 @@ model Post {
       const run = await runOnEngine(testSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
 
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const envelope = run.envelope;
       expect(envelope).toMatchObject({
         ok: false,
         error: {
@@ -654,9 +644,7 @@ model Post {
 
       const run = await runOnEngine(testSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const envelope = run.envelope;
       expect(envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.SOURCE_LOAD_FAILED', why: 'Schema has 3 errors' },
@@ -685,9 +673,7 @@ model Post {
       const run = await runOnEngine(testSetup, ['contract', 'emit', '--json']);
       expect(run.exitCode).toBe(2);
 
-      const terminal = run.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const envelope = run.envelope;
       expect(envelope).toMatchObject({
         ok: false,
         error: { code: 'CONFIG.VERSION_MARKER_MISSING' },

@@ -1,4 +1,5 @@
 import { closeSync, openSync } from 'node:fs';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import type { HostProcess, LoadedConfig } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { join } from 'pathe';
@@ -11,6 +12,7 @@ import {
   runtimeFromProcess,
 } from '../../src/orm/cli';
 import { ormCommandFamily } from '../../src/orm/family';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 function recordingLoader(): {
@@ -67,8 +69,12 @@ describe('the orm command family', () => {
     expect(ormCommandFamily.configSection?.name).toBe('orm');
   });
 
-  it('publishes a docs base the engine can append a code to', () => {
-    expect(ormCommandFamily.docsBaseUrl?.endsWith('/')).toBe(true);
+  it('links a failure the engine settles to its entry in the error reference', async () => {
+    const run = await harness(recordingLoader().loadConfig).run(['migration', 'list', '--json']);
+    const error = erroredEnvelope(run).error;
+
+    expect(error.code).toBe('CLI.CONFIG_SECTION_INVALID');
+    expect(error.docsUrl).toBe(docsUrlFor(error.code));
   });
 
   it('retires the removed verb, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
@@ -189,22 +195,19 @@ describe('a retired invocation', () => {
     const run = await harness(loader.loadConfig).run(['migration', 'apply', '--json']);
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.COMMAND_MOVED',
-          summary: '`migration apply` has been replaced',
-          why: 'Applying a migration is a move to a target contract, not a verb of its own.',
-          nextActions: [
-            {
-              kind: 'run-command',
-              label: 'Use the replacement',
-              command: 'prisma-test db migrate --to <contract>',
-            },
-          ],
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.COMMAND_MOVED',
+        summary: '`migration apply` has been replaced',
+        why: 'Applying a migration is a move to a target contract, not a verb of its own.',
+        nextActions: [
+          {
+            kind: 'run-command',
+            label: 'Use the replacement',
+            command: 'prisma-test db migrate --to <contract>',
+          },
+        ],
       },
     });
     expect(JSON.stringify(run.json)).not.toContain('Did you mean');
@@ -276,22 +279,17 @@ describe('a retired invocation', () => {
       const run = await harness(recordingLoader().loadConfig).run([...path.split(' '), '--json']);
 
       expect(run.exitCode).toBe(2);
-      const result = run.json.at(-1);
+      const result = run.envelope;
       expect(result).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CLI.V7_COMMAND',
-            summary: `\`prisma-test ${path}\` is a Prisma 7 command and is not available in Prisma 8`,
-            why,
-          },
+        ok: false,
+        error: {
+          code: 'CLI.V7_COMMAND',
+          summary: `\`prisma-test ${path}\` is a Prisma 7 command and is not available in Prisma 8`,
+          why,
         },
       });
-      expect(
-        result?.kind === 'result' && !result.envelope.ok && result.envelope.error.nextActions,
-      ).toEqual(nextActions);
-      expect(result?.kind === 'result' && result.envelope.nextActions).toEqual(nextActions);
+      expect(result !== undefined && !result.ok && result.error.nextActions).toEqual(nextActions);
+      expect(result?.nextActions).toEqual(nextActions);
     },
   );
 
@@ -332,19 +330,16 @@ describe('a retired invocation', () => {
     const run = await harness(loader.loadConfig).run(['migration', 'status', '--graph', '--json']);
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: { code: 'CLI.COMMAND_MOVED' },
-        nextActions: [
-          {
-            kind: 'run-command',
-            label: 'Use the replacement',
-            command: 'prisma-test migration graph',
-          },
-        ],
-      },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.COMMAND_MOVED' },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Use the replacement',
+          command: 'prisma-test migration graph',
+        },
+      ],
     });
   });
 });

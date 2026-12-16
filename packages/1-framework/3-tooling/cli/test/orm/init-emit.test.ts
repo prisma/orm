@@ -79,17 +79,14 @@ describe('emitScaffoldedContract', () => {
     'reports the error envelope the child printed instead of whatever stderr said last',
     async () => {
       const envelope = {
-        kind: 'result',
-        envelope: {
-          ok: false,
-          commandId: 'contract.emit',
-          error: {
-            code: 'CLI.CONFIG_UNREADABLE',
-            summary: 'prisma.config.ts could not be evaluated: prisma7Schema is not a function',
-            why: 'The config imports prisma7Schema from a package that does not export it.',
-          },
-          exitCode: 2,
+        ok: false,
+        commandId: 'contract.emit',
+        error: {
+          code: 'CLI.CONFIG_UNREADABLE',
+          summary: 'prisma.config.ts could not be evaluated: prisma7Schema is not a function',
+          why: 'The config imports prisma7Schema from a package that does not export it.',
         },
+        exitCode: 2,
       };
       installFakePrismaCli(
         [

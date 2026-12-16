@@ -572,13 +572,6 @@ describe('migration plan', () => {
       return project;
     }
 
-    function envelopeOf(run: { readonly json: readonly unknown[] }) {
-      const terminal = run.json.at(-1) as
-        | { readonly kind: string; readonly envelope?: unknown }
-        | undefined;
-      return terminal?.kind === 'result' ? terminal.envelope : undefined;
-    }
-
     function planThroughControlApi(
       project: OfflineProject,
       statements: readonly StatementText[],
@@ -727,7 +720,7 @@ describe('migration plan', () => {
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
       expect(run.exitCode).toBe(2);
-      const envelope = envelopeOf(run) as {
+      const envelope = run.envelope as {
         readonly error: { readonly code: string; readonly nextActions: readonly unknown[] };
       };
       expect(envelope.error.code).toBe('CLI.CONSENT_REQUIRED');
@@ -843,7 +836,7 @@ describe('migration plan', () => {
       );
 
       expect(run.exitCode).not.toBe(0);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS',
           meta: { statement: 'Legacy:Archive', subject: 'Legacy' },
@@ -882,7 +875,7 @@ describe('migration plan', () => {
         },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.PROMPT_INVALID' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.PROMPT_INVALID' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -893,7 +886,7 @@ describe('migration plan', () => {
         cwd: project.dir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -905,7 +898,7 @@ describe('migration plan', () => {
         { cwd: project.dir, isTty: { stdin: true } },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -917,7 +910,7 @@ describe('migration plan', () => {
         { cwd: project.dir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -931,7 +924,7 @@ describe('migration plan', () => {
       const refused = await harness(project, { script }).run(['migration', 'plan', '--json'], {
         cwd: project.dir,
       });
-      expect(envelopeOf(refused)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(refused.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
       expect(await plannedDirs(project)).toEqual([]);
 
       const answered = await harness(project, { script }).run(
@@ -990,7 +983,7 @@ describe('migration plan', () => {
       const refused = await harness(project, { script }).run(['migration', 'plan', '--json'], {
         cwd: project.dir,
       });
-      expect(envelopeOf(refused)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(refused.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
 
       const answered = await harness(project, { script }).run(
         ['migration', 'plan', '--delete', 'Legacy', '--json'],
@@ -1041,7 +1034,7 @@ describe('migration plan', () => {
         },
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
-      expect(JSON.stringify(envelopeOf(refused))).toContain('Drop table \\"legacy\\" would lose');
+      expect(JSON.stringify(refused.envelope)).toContain('Drop table \\"legacy\\" would lose');
     });
 
     it('asks a question a re-plan brings up in a second batch', async () => {
@@ -1100,7 +1093,7 @@ describe('migration plan', () => {
         { cwd: project.dir },
       );
       const actions = JSON.stringify(
-        (envelopeOf(refused) as { readonly error: { readonly nextActions: unknown } }).error
+        (refused.envelope as { readonly error: { readonly nextActions: unknown } }).error
           .nextActions,
       );
       expect(actions).toContain('--delete User.nickname');
@@ -1301,10 +1294,7 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
   });
 
   it('repeats --config in the contract emit it advises when the contract has not been emitted', async () => {
@@ -1342,10 +1332,7 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } });
   });
 
   it('reports a contract default the planner refuses as CONTRACT.DEFAULT_INVALID', async () => {
@@ -1362,15 +1349,12 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONTRACT.DEFAULT_INVALID',
-          summary: refusal,
-          meta: { reason: 'default-not-canonical', column: 'at' },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONTRACT.DEFAULT_INVALID',
+        summary: refusal,
+        meta: { reason: 'default-not-canonical', column: 'at' },
       },
     });
   });
@@ -1387,9 +1371,7 @@ describe('migration plan', () => {
     const run = await harness(project).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.PLAN_ORIGIN_UNKNOWN' },
@@ -1425,9 +1407,7 @@ describe('migration plan', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({ ok: false });
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
     expect(envelope?.ok).toBe(false);
@@ -1520,9 +1500,9 @@ describe('migration plan destination snapshot', () => {
     const run = await harness(project).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.TYPES_RENDER_FAILED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
     });
     expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     expect(existsSync(contractSnapshotDir(project.migrationsDir, HASH_TO))).toBe(false);

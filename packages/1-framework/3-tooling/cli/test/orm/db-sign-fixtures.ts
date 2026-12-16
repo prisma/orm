@@ -243,12 +243,3 @@ export function diagnosticsOf(run: {
 }): readonly Diagnostic[] {
   return run.presented?.diagnostics ?? [];
 }
-
-export function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        Reflect.get(terminal, 'envelope'),
-      )
-    : undefined;
-}

@@ -194,7 +194,7 @@ withTempDir(({ createTempDir }) => {
               code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
               severity: 'error',
               docsUrl:
-                'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+                'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
               summary: 'The database is at a contract that is not in the migration graph',
               why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
               nextActions: [

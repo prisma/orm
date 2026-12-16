@@ -347,9 +347,7 @@ withTempDir(({ createTempDir }) => {
     ) {
       const plan = await runMigrationPlan(ctx, [...args, '--json']);
       expect(plan.exitCode).toBe(2);
-      const terminal = plan.json.at(-1);
-      const envelope =
-        terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+      const envelope = plan.envelope;
       expect(envelope).toMatchObject({
         ok: false,
         error: {
@@ -447,12 +445,7 @@ withTempDir(({ createTempDir }) => {
               '--json',
             ]);
             expect(planned.exitCode, JSON.stringify(engineError(planned))).toBe(0);
-            const plannedResult = planned.json.at(-1);
-            expect(
-              plannedResult !== undefined && plannedResult.kind === 'result'
-                ? plannedResult.envelope.nextActions?.at(-1)?.command
-                : plannedResult,
-            ).toBe(update);
+            expect(planned.envelope?.nextActions.at(-1)?.command).toBe(update);
             const emitted = parseJsonOutput<PlanJsonResult>(planned).to;
             expect(emitted).not.toBe(intermediate);
             expect(

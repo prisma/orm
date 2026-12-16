@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { writeRef } from '@internal/migration-tools/refs';
+import type { Envelope } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeProjectManifest } from '../utils/test-project-dir';
@@ -62,11 +63,8 @@ async function projectWithExtensionOffItsGraph(): Promise<string> {
   return cwd;
 }
 
-function errorOf(json: readonly unknown[]): unknown {
-  const terminal = json.at(-1);
-  return typeof terminal === 'object' && terminal !== null && 'envelope' in terminal
-    ? terminal.envelope
-    : undefined;
+function errorOf(run: { readonly envelope: Envelope | undefined }): unknown {
+  return run.envelope;
 }
 
 async function projectWithExtensionShippingNoMigrations(): Promise<string> {
@@ -94,7 +92,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     expect(run.exitCode).toBe(2);
     expect(mocks.migrate).not.toHaveBeenCalled();
     expect(mocks.readLedger).toHaveBeenCalledWith('pgvector');
-    expect(errorOf(run.json)).toMatchObject({
+    expect(errorOf(run)).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
@@ -128,7 +126,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     const shown = await cli.run(['db', 'migrate', '--show', '--json'], { cwd });
 
     expect(shown.exitCode).toBe(2);
-    expect(errorOf(shown.json)).toEqual(errorOf(applied.json));
+    expect(errorOf(shown)).toEqual(errorOf(applied));
   });
 
   it('checks the application space first', async () => {
@@ -145,7 +143,7 @@ describe('a contract space whose signature is outside its migration graph', () =
       { cwd },
     );
 
-    expect(errorOf(run.json)).toMatchObject({
+    expect(errorOf(run)).toMatchObject({
       error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', meta: { spaceId: 'app', targetHash: C2 } },
     });
   });
@@ -200,7 +198,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
     expect(mocks.migrate).not.toHaveBeenCalled();
-    expect(errorOf(run.json)).toMatchObject({
+    expect(errorOf(run)).toMatchObject({
       error: {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         meta: { spaceId: 'app', signatureHash: UNKNOWN, targetHash: C2, missingMigrations: [] },
@@ -218,7 +216,7 @@ describe('a contract space whose signature is outside its migration graph', () =
 
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
-    expect(errorOf(run.json)).toMatchObject({
+    expect(errorOf(run)).toMatchObject({
       error: {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         meta: { spaceId: 'app', change: ['migrate'] },
@@ -238,7 +236,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     });
 
     expect(mocks.migrate).not.toHaveBeenCalled();
-    expect(errorOf(run.json)).toMatchObject({
+    expect(errorOf(run)).toMatchObject({
       error: {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         nextActions: [

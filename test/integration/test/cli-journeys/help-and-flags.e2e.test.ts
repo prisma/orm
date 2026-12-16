@@ -11,11 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import { runContractEmit, setupJourney } from '../utils/journey-test-helpers';
 
-function stdoutFrames(stdout: string): unknown[] {
-  return stdout
-    .split('\n')
-    .filter((line) => line.length > 0)
-    .map((line) => JSON.parse(line));
+function stdoutEnvelope(stdout: string): unknown {
+  return JSON.parse(stdout);
 }
 
 withTempDir(({ createTempDir }) => {
@@ -108,9 +105,9 @@ withTempDir(({ createTempDir }) => {
         const result = await runContractEmit(ctx, ['--json']);
         expect(result.exitCode, 'Y.05: emit succeeds').toBe(0);
 
-        expect(stdoutFrames(result.stdout).at(-1)).toMatchObject({
-          kind: 'result',
-          envelope: { ok: true, result: { storageHash: expect.any(String) } },
+        expect(stdoutEnvelope(result.stdout)).toMatchObject({
+          ok: true,
+          result: { storageHash: expect.any(String) },
         });
       },
       timeouts.typeScriptCompilation,

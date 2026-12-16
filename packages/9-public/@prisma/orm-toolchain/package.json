@@ -49,7 +49,7 @@
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@prisma/cli-engine": "0.10.4",
+    "@prisma/cli-engine": "0.11.0",
     "@prisma/orm-framework": "workspace:8.0.0-rc.28",
     "typescript": ">=5.9"
   },

@@ -123,13 +123,13 @@ function writeSyntheticContract(testDir: string, contractJson: unknown): void {
   );
 }
 
-/** The run's error envelope, read off the terminal frame of the json stream. */
+/** The run's error, read off its envelope. */
 function settledError(run: EngineRunResult): unknown {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+  const envelope = run.envelope;
+  if (envelope === undefined || envelope.ok) {
     return undefined;
   }
-  return terminal.envelope.error;
+  return envelope.error;
 }
 
 async function writeMatchingSignature(

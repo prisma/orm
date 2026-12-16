@@ -166,14 +166,11 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, ['db', 'sign', '--json']);
           expect(run.exitCode).not.toBe(0);
 
-          expect(run.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: {
-              ok: false,
-              error: {
-                code: 'CLI.FILE_NOT_FOUND',
-                summary: expect.stringMatching(/file.*not found|not found.*file/i),
-              },
+          expect(run.envelope).toMatchObject({
+            ok: false,
+            error: {
+              code: 'CLI.FILE_NOT_FOUND',
+              summary: expect.stringMatching(/file.*not found|not found.*file/i),
             },
           });
         });
@@ -201,12 +198,9 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, ['db', 'sign', '--json']);
           expect(run.exitCode).not.toBe(0);
 
-          expect(run.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: {
-              ok: false,
-              error: { code: expect.any(String) },
-            },
+          expect(run.envelope).toMatchObject({
+            ok: false,
+            error: { code: expect.any(String) },
           });
         });
       },

@@ -73,13 +73,6 @@ function harness() {
   return createTestCli({ commands, groups: BIN_GROUPS, packageManagerRunner: runner });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function writeProjectFile(relative: string, content: string): void {
   mkdirSync(join(projectDir, dirname(relative)), { recursive: true });
   writeFileSync(join(projectDir, relative), content, 'utf-8');
@@ -126,17 +119,12 @@ function runCli(args: readonly string[], connectionString: string): Promise<Chil
     });
     child.on('error', reject);
     child.on('close', (exitCode) => {
-      const result = stdout
-        .split('\n')
-        .map((line) => {
-          try {
-            return JSON.parse(line) as Record<string, unknown>;
-          } catch {
-            return undefined;
-          }
-        })
-        .findLast((event) => event?.['kind'] === 'result');
-      const envelope = result?.['envelope'];
+      let envelope: unknown;
+      try {
+        envelope = JSON.parse(stdout);
+      } catch {
+        envelope = undefined;
+      }
       if (envelope === undefined && exitCode !== 0) {
         reject(
           new Error(`\`prisma ${args.join(' ')}\` exited ${exitCode} without a result: ${stderr}`),
@@ -194,7 +182,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
           ),
         );
 
-        expect(envelopeOf(init)).toMatchObject({ ok: true, diagnostics: [] });
+        expect(init.envelope).toMatchObject({ ok: true, diagnostics: [] });
         expect(init.exitCode).toBe(0);
         expect(init.presented?.data).toMatchObject({ contractEmitted: true });
         expect(existsSync(join(projectDir, 'src/prisma/contract.d.ts'))).toBe(true);
@@ -251,7 +239,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
       );
 
       expect(init.exitCode).toBe(2);
-      expect(envelopeOf(init)).toMatchObject({
+      expect(init.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',

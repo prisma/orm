@@ -8,7 +8,6 @@ import { executeContractEmit as executeContractEmitOperation } from '../../contr
 import { sourceWarningDiagnostic } from '../../control-api/operations/load-contract-source';
 import type { RewrittenSnapshot, SnapshotLeftAlone } from '../../control-api/types';
 import { chooseAction } from '../../utils/next-actions';
-import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { controlProgressReporter } from '../progress';
 
@@ -125,14 +124,14 @@ function emitPresentations(inputs: {
         : rewrittenSnapshotBlocks(document.rewrittenSnapshot, cwd)),
     ],
     stdout: () =>
-      valueLines([
+      [
         relative(cwd, document.files.json),
         relative(cwd, document.files.dts),
         ...document.pinnedFiles.map(({ path }) => relative(cwd, path)),
         ...(document.rewrittenSnapshot === undefined
           ? []
           : [relative(cwd, document.rewrittenSnapshot.dir)]),
-      ]),
+      ].map((value) => [value]),
     json: () => document,
   };
 }

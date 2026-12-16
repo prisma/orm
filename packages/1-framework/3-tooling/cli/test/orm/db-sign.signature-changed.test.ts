@@ -6,7 +6,6 @@ import {
   cleanupProjectDirs,
   conflictSpace,
   diagnosticsOf,
-  envelopeOf,
   failedSpace,
   HASH_A,
   HASH_EXT,
@@ -41,7 +40,7 @@ describe('db sign when a signature changes while it runs', () => {
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(4);
-    expect(envelopeOf(run)).toMatchObject({ ok: true, exitCode: 4 });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
     expect(run.presented?.data).toEqual({
       ok: false,
       summary: 'Contract signature of space "app" changed while db sign ran; signed "pgvector"',

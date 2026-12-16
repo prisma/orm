@@ -36,7 +36,6 @@ import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { previewBlockHeader, renderPreviewStatement } from '../../utils/formatters/migrations';
 import { findPackageByDirPath, resolveAppTargetPath } from '../../utils/migration-path-target';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
-import { dataLine, fieldLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
 import { appMigrationsDirFor, contractPathFor, displayPath, migrationsDirFor } from './paths';
@@ -110,17 +109,18 @@ function showPresentations(inputs: {
   const migration = inputs.document.migration;
   return {
     stdout: () => [
-      ...fieldLines([
-        ['name', migration.name],
-        ['space', migration.space],
-        ['from', migration.fromContract],
-        ['to', migration.toContract],
-        ['hash', migration.hash],
-        ['created', migration.createdAt],
+      ['name', migration.name],
+      ['space', migration.space],
+      ...(migration.fromContract === null ? [] : [['from', migration.fromContract]]),
+      ['to', migration.toContract],
+      ['hash', migration.hash],
+      ['created', migration.createdAt],
+      ...migration.operations.map((operation) => [
+        'operation',
+        operation.id,
+        operation.operationClass,
+        operation.label,
       ]),
-      ...migration.operations.map((operation) =>
-        dataLine(['operation', operation.id, operation.operationClass, operation.label]),
-      ),
     ],
     next: () => [],
     human: (): readonly Block[] => [

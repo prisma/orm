@@ -135,8 +135,8 @@ withTempDir(({ createTempDir }) => {
 
         expect(emit.exitCode, `emit: ${emit.stderr}`).toBe(0);
         expect(human.exitCode, `emit: ${human.stderr}`).toBe(0);
-        const terminal = emit.json.at(-1);
-        expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+        const envelope = emit.envelope;
+        expect(envelope).toMatchObject({
           ok: true,
           diagnostics: [
             {

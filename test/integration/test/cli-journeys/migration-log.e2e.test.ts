@@ -69,10 +69,7 @@ withTempDir(({ createTempDir }) => {
         };
 
         expect(log.exitCode).toBe(0);
-        expect(log.json.at(-1)).toMatchObject({
-          kind: 'result',
-          envelope: { ok: true, exitCode: 0 },
-        });
+        expect(log.envelope).toMatchObject({ ok: true, exitCode: 0 });
         expect(document.ok).toBe(true);
         expect(document.summary).toBe('2 migration(s) applied');
         expect(document.records.map((record) => record.name)).toEqual([
@@ -104,9 +101,7 @@ withTempDir(({ createTempDir }) => {
         const ctx: JourneyContext = setupJourney({ createTempDir });
 
         const log = await runMigrationLog(ctx, ['--json']);
-        const terminal = log.json.at(-1);
-        const envelope =
-          terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+        const envelope = log.envelope;
 
         expect(log.exitCode).toBe(2);
         expect(envelope).toMatchObject({
