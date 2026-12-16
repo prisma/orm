@@ -1,5 +1,5 @@
 /**
- * `storeContracts` through the control client on PostgreSQL, whose family keeps a contract store in `prisma.contract`.
+ * `ledgerContracts` through the control client on PostgreSQL, whose family keeps a contract store in `prisma.contract`.
  */
 
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -103,12 +103,12 @@ function emittedContract(ctx: JourneyContext): unknown {
 withTempDir(({ createTempDir }) => {
   describe('the control client storing contracts on PostgreSQL', () => {
     it.each([
-      { storeContracts: undefined, storesTheMigrations: true },
-      { storeContracts: false, storesTheMigrations: false },
-      { storeContracts: true, storesTheMigrations: true },
+      { ledgerContracts: undefined, storesTheMigrations: true },
+      { ledgerContracts: false, storesTheMigrations: false },
+      { ledgerContracts: true, storesTheMigrations: true },
     ])(
-      'migrate with storeContracts: $storeContracts stores the migration contracts: $storesTheMigrations, and never the Prisma contract space',
-      async ({ storeContracts, storesTheMigrations }) => {
+      'migrate with ledgerContracts: $ledgerContracts stores the migration contracts: $storesTheMigrations, and never the Prisma contract space',
+      async ({ ledgerContracts, storesTheMigrations }) => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });
           const initial = await planInitial(ctx);
@@ -122,7 +122,7 @@ withTempDir(({ createTempDir }) => {
               ),
               migrationsDir: join(ctx.testDir, 'migrations'),
               invocation: { cwd: ctx.testDir, configPath: undefined, dbGiven: false },
-              ...(storeContracts === undefined ? {} : { storeContracts }),
+              ...(ledgerContracts === undefined ? {} : { ledgerContracts }),
             })
             .finally(() => client.close());
 
@@ -225,11 +225,11 @@ withTempDir(({ createTempDir }) => {
     );
 
     it.each([
-      { storeContracts: undefined, warned: true },
-      { storeContracts: false, warned: false },
+      { ledgerContracts: undefined, warned: true },
+      { ledgerContracts: false, warned: false },
     ])(
-      'migrate with storeContracts: $storeContracts past an unreadable snapshot warns: $warned',
-      async ({ storeContracts, warned }) => {
+      'migrate with ledgerContracts: $ledgerContracts past an unreadable snapshot warns: $warned',
+      async ({ ledgerContracts, warned }) => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });
           const initial = await planTwoWithBrokenFirstSnapshot(ctx, 'unreadable');
@@ -244,7 +244,7 @@ withTempDir(({ createTempDir }) => {
               migrationsDir: join(ctx.testDir, 'migrations'),
               invocation: { cwd: ctx.testDir, configPath: undefined, dbGiven: false },
               onUnrecordedSnapshot: ({ spaceId, dirName }) => unrecorded.push({ spaceId, dirName }),
-              ...(storeContracts === undefined ? {} : { storeContracts }),
+              ...(ledgerContracts === undefined ? {} : { ledgerContracts }),
             })
             .finally(() => client.close());
 
@@ -261,7 +261,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it.each(['unreadable', 'missing'] as const)(
-      'migrate with storeContracts: true refuses a %s snapshot before it applies any migration',
+      'migrate with ledgerContracts: true refuses a %s snapshot before it applies any migration',
       async (broken) => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });
@@ -275,7 +275,7 @@ withTempDir(({ createTempDir }) => {
               ),
               migrationsDir: join(ctx.testDir, 'migrations'),
               invocation: { cwd: ctx.testDir, configPath: undefined, dbGiven: false },
-              storeContracts: true,
+              ledgerContracts: true,
             })
             .finally(() => client.close());
 

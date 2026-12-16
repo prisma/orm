@@ -88,7 +88,7 @@
 ./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./config: function defineConfig<const Path extends string>(options: PostgresConfigOptions<Path>): PrismaConfig<'sql', 'postgres'>
 ./config: function prisma7Schema(schemaPath: string, options?: Prisma7SchemaOptions): ContractConfig
-./config: interface PostgresConfigOptions, readonly optional property db?: { readonly connection?: string; readonly storeContracts?: boolean; }
+./config: interface PostgresConfigOptions, readonly optional property db?: { readonly connection?: string; readonly ledgerContracts?: boolean; }
 ./config: interface PostgresConfigOptions, readonly optional property extensions?: readonly ControlExtensionDescriptor<'sql', 'postgres'>[]
 ./config: interface PostgresConfigOptions, readonly optional property formatter?: FormatterConfig
 ./config: interface PostgresConfigOptions, readonly optional property migrations?: { readonly dir?: string; }

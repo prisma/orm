@@ -37,7 +37,7 @@
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./config: function defineConfig<const Path extends string>(options: SqliteConfigOptions<Path>): PrismaConfig<'sql', 'sqlite'>
-./config: interface SqliteConfigOptions, readonly optional property db?: { readonly connection?: string; readonly storeContracts?: boolean; }
+./config: interface SqliteConfigOptions, readonly optional property db?: { readonly connection?: string; readonly ledgerContracts?: boolean; }
 ./config: interface SqliteConfigOptions, readonly optional property extensions?: readonly ControlExtensionDescriptor<'sql', 'sqlite'>[]
 ./config: interface SqliteConfigOptions, readonly optional property formatter?: FormatterConfig
 ./config: interface SqliteConfigOptions, readonly optional property migrations?: { readonly dir?: string; }

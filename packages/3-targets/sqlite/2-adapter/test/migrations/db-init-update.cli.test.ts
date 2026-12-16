@@ -735,7 +735,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
     ['db init', executeDbInit],
     ['db update', executeDbUpdate],
   ] as const)(
-    '%s refuses storeContracts: true before it changes the database',
+    '%s refuses ledgerContracts: true before it changes the database',
     async (_command, execute) => {
       const tmpDir = await createTmpDir();
       const { migrationsDir } = await setupBaseline(tmpDir);
@@ -763,7 +763,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
             headHash: extContractV1.storage.storageHash,
           }),
         ],
-        storeContracts: true,
+        ledgerContracts: true,
       });
 
       expect({

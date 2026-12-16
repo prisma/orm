@@ -240,7 +240,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     onProgress,
   } = options;
 
-  const storing = contractStoringOf(options.storeContracts, familyInstance, targetId);
+  const storing = contractStoringOf(options.ledgerContracts, familyInstance, targetId);
   if (!storing.ok) return storing;
   const contractStoring = storing.value;
 

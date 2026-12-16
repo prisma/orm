@@ -3543,7 +3543,7 @@
 ./config/config-types: interface FormatterConfig, readonly optional property newline?: 'CRLF' | 'LF'
 ./config/config-types: interface PrismaConfig, readonly optional property baseDir?: string
 ./config/config-types: interface PrismaConfig, readonly optional property contract?: ContractConfig
-./config/config-types: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly storeContracts?: boolean; }
+./config/config-types: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly ledgerContracts?: boolean; }
 ./config/config-types: interface PrismaConfig, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId, ControlDriverInstance<TFamilyId, TTargetId>, TConnection>
 ./config/config-types: interface PrismaConfig, readonly optional property extensions?: readonly ControlExtensionDescriptor<TFamilyId, TTargetId>[]
 ./config/config-types: interface PrismaConfig, readonly optional property formatter?: FormatterConfig
@@ -3607,7 +3607,7 @@
 ./config: interface FormatterConfig, readonly optional property newline?: 'CRLF' | 'LF'
 ./config: interface PrismaConfig, readonly optional property baseDir?: string
 ./config: interface PrismaConfig, readonly optional property contract?: ContractConfig
-./config: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly storeContracts?: boolean; }
+./config: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly ledgerContracts?: boolean; }
 ./config: interface PrismaConfig, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId, ControlDriverInstance<TFamilyId, TTargetId>, TConnection>
 ./config: interface PrismaConfig, readonly optional property extensions?: readonly ControlExtensionDescriptor<TFamilyId, TTargetId>[]
 ./config: interface PrismaConfig, readonly optional property formatter?: FormatterConfig

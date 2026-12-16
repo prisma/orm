@@ -1,5 +1,5 @@
 /**
- * `db.storeContracts` on SQLite, whose family keeps no contract store: `true` refuses before any change, through the command line and the control client; unset stores nothing and warns of nothing.
+ * `db.ledgerContracts` on SQLite, whose family keeps no contract store: `true` refuses before any change, through the command line and the control client; unset stores nothing and warns of nothing.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -37,11 +37,11 @@ model User {
 
 type SqliteProject = JourneyContext & { readonly dbPath: string };
 
-function writeConfig(ctx: SqliteProject, storeContracts: boolean | undefined): void {
+function writeConfig(ctx: SqliteProject, ledgerContracts: boolean | undefined): void {
   const db =
-    storeContracts === undefined
+    ledgerContracts === undefined
       ? `db: { connection: '${ctx.dbPath}' }`
-      : `db: { connection: '${ctx.dbPath}', storeContracts: ${storeContracts} }`;
+      : `db: { connection: '${ctx.dbPath}', ledgerContracts: ${ledgerContracts} }`;
   const config = readFileSync(sqlitePslConfigFixture, 'utf-8').replace(
     "db: { connection: '{{DB_PATH}}' }",
     () => db,
@@ -52,7 +52,7 @@ function writeConfig(ctx: SqliteProject, storeContracts: boolean | undefined): v
 
 async function setupProject(
   createTempDir: () => string,
-  storeContracts: boolean | undefined,
+  ledgerContracts: boolean | undefined,
 ): Promise<SqliteProject> {
   const testDir = createTempDir();
   const ctx: SqliteProject = {
@@ -61,7 +61,7 @@ async function setupProject(
     outputDir: testDir,
     dbPath: join(testDir, 'store-contracts.db'),
   };
-  writeConfig(ctx, storeContracts);
+  writeConfig(ctx, ledgerContracts);
   writeProjectManifest(testDir);
   await emitContract(ctx, FROM_PSL);
   const planned = await planMigrationAndSelfEmit(ctx, ['--name', 'initial']);
@@ -111,7 +111,7 @@ function migrationTo(ctx: JourneyContext, dirName: string): string {
 }
 
 withTempDir(({ createTempDir }) => {
-  describe('storeContracts: true on SQLite', () => {
+  describe('ledgerContracts: true on SQLite', () => {
     it.each(COMMANDS.map((argv) => [argv.join(' '), argv] as const))(
       '%s refuses before it connects, so no database file is created',
       async (_command, argv) => {
@@ -155,7 +155,7 @@ withTempDir(({ createTempDir }) => {
         try {
           await client.connect();
           await expect(
-            client.bringPrismaContractSpaceUpToDate({ storeContracts: true }),
+            client.bringPrismaContractSpaceUpToDate({ ledgerContracts: true }),
           ).rejects.toMatchObject({ code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED' });
         } finally {
           await client.close();
@@ -166,13 +166,13 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('storeContracts: true on SQLite, through the control client', () => {
+  describe('ledgerContracts: true on SQLite, through the control client', () => {
     const failureCode = (result: {
       readonly ok: boolean;
       readonly failure?: { readonly code: string };
     }) => result.failure?.code;
     const runOptions = (ctx: SqliteProject) => ({
-      storeContracts: true,
+      ledgerContracts: true,
       contract: JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8')),
       migrationsDir: join(ctx.testDir, 'migrations'),
       invocation: { cwd: ctx.testDir, configPath: undefined, dbGiven: false },
@@ -222,7 +222,7 @@ withTempDir(({ createTempDir }) => {
         const client = createSqliteControlClient({ connection: ctx.dbPath });
         try {
           await expect(
-            client.bringPrismaContractSpaceUpToDate({ storeContracts: true }),
+            client.bringPrismaContractSpaceUpToDate({ ledgerContracts: true }),
           ).rejects.toMatchObject({ code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED' });
         } finally {
           await client.close();
@@ -233,7 +233,7 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('storeContracts unset on SQLite', () => {
+  describe('ledgerContracts unset on SQLite', () => {
     it(
       'migrates past an unreadable snapshot without a warning, and reads no contract store',
       async () => {

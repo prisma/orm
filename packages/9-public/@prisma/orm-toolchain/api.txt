@@ -134,7 +134,7 @@
 ./cli/control-api: interface ContractIR, readonly required property contract: unknown
 ./cli/control-api: interface ContractIR, readonly required property contractDts: string
 ./cli/control-api: interface ContractStoringOption
-./cli/control-api: interface ContractStoringOption, readonly optional property storeContracts?: boolean
+./cli/control-api: interface ContractStoringOption, readonly optional property ledgerContracts?: boolean
 ./cli/control-api: interface ControlClient
 ./cli/control-api: interface ControlClient, required method bringPrismaContractSpaceUpToDate(options?: ContractStoringOption): Promise<InstalledContractSpaceApplied | undefined>
 ./cli/control-api: interface ControlClient, required method close(): Promise<void>
@@ -359,7 +359,7 @@
 ./cli: function runOrmBin(): Promise<void>
 ./config-loader: const CONFIG_FILENAME = "prisma.config.ts"
 ./config-loader: const ORM_CONFIG_SECTION_NAME = "orm"
-./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; storeContracts?: boolean; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
+./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; ledgerContracts?: boolean; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
 ./config-loader: const ormConfigSection: @prisma/cli-engine.ConfigSection<PrismaConfig>
 ./config-loader: function buildLoadedConfig(rawConfig: Record<string, unknown>, configDir: string): LoadedConfig
 ./config-loader: function evaluateConfigModule(configPath: string, options?: { readonly cwd?: string; }): Promise<Result<unknown, CliStructuredError>>

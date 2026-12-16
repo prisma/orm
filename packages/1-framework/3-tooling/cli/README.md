@@ -1474,14 +1474,14 @@ The `defineConfig()` function validates and normalizes configs using Arktype:
 
 See `.cursor/rules/config-validation-and-normalization.mdc` for detailed patterns.
 
-### `db.storeContracts`
+### `db.ledgerContracts`
 
-`db.storeContracts` in `prisma.config.ts` says whether the commands that change the database store each migration's destination contract in the database's contract store (on PostgreSQL the table `prisma.contract`, which Prisma Studio and the Console read). The loader accepts only a boolean, and each facade's `defineConfig` passes it through.
+`db.ledgerContracts` in `prisma.config.ts` says whether the commands that change the database store the contracts behind the migration ledger: each migration's destination contract, which turns the ledger's from and to hashes into schemas. They are kept in their own table, the contract store (on PostgreSQL `prisma.contract`, which Prisma Studio and the Console read), keyed by storage hash, so a contract that many ledger entries reach is stored once. The loader accepts only a boolean, and each facade's `defineConfig` passes it through.
 
 ```ts
 db: {
   connection: process.env['DATABASE_URL']!,
-  storeContracts: false,
+  ledgerContracts: false,
 },
 ```
 
@@ -1489,7 +1489,7 @@ db: {
 - `false`: no contract is stored.
 - `true`: every contract is stored. On a target without a contract store, `db init` and `db update`, their dry runs, `db migrate` and `db migrate --show` refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before they read or change the database. A migration whose snapshot is missing, or present but malformed (not JSON, the JSON `null`, or content that does not match its hash), makes the run refuse with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` before it applies any of the project's migrations. A snapshot the command cannot read from disk, for example because of a permission error, stops the migration loading, so the command fails whatever the setting.
 
-The commands pass the setting to the control client as the option `storeContracts`, and the client applies it (see [Available Operations](#available-operations)). `db sign` stores no contract and ignores it. See [ADR 344](../../../../docs/architecture%20docs/adrs/ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md).
+The commands pass the setting to the control client as the option `ledgerContracts`, and the client applies it (see [Available Operations](#available-operations)). `db sign` stores no contract and ignores it. See [ADR 344](../../../../docs/architecture%20docs/adrs/ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md).
 
 ## Components
 
@@ -1726,18 +1726,18 @@ try {
 |--------|-------------|
 | `connect(url)` | Establishes database connection |
 | `close()` | Closes connection (idempotent) |
-| `bringPrismaContractSpaceUpToDate(options?)` | Applies the Prisma contract space, the contract space for what Prisma itself stores in the database that the target's control descriptor carries, as every command that changes a database does first, and throws when that fails. `dbInit` and `dbUpdate` in apply mode, `dbSign` and `migrate` do it themselves and return a failed migration of it, or a row nothing explains, as their own failure; a fault in the installed package itself, such as a migration whose hash does not match, is thrown, as an internal error is by every method. They call their `onPrismaContractSpaceApplied` option when they applied it; the commands print one line then. Does nothing on a target that carries no such space, or that has no migrations capability to apply one. With `{ storeContracts: true }` on a target without a contract store, throws `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it reads the database |
+| `bringPrismaContractSpaceUpToDate(options?)` | Applies the Prisma contract space, the contract space for what Prisma itself stores in the database that the target's control descriptor carries, as every command that changes a database does first, and throws when that fails. `dbInit` and `dbUpdate` in apply mode, `dbSign` and `migrate` do it themselves and return a failed migration of it, or a row nothing explains, as their own failure; a fault in the installed package itself, such as a migration whose hash does not match, is thrown, as an internal error is by every method. They call their `onPrismaContractSpaceApplied` option when they applied it; the commands print one line then. Does nothing on a target that carries no such space, or that has no migrations capability to apply one. With `{ ledgerContracts: true }` on a target without a contract store, throws `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it reads the database |
 | `readSignature()` | Reads contract signature from database (null if none) |
 | `verify(options)` | Verifies contract signature matches contract |
 | `schemaVerify(options)` | Verifies database schema satisfies contract |
 | `dbSign(options)` | Verifies every contract space and writes the signature of each space that verified, as `db sign` does |
-| `dbInit(options)` | Initializes database schema from contract. Takes `storeContracts` (see below) |
-| `dbUpdate(options)` | Updates database schema to match contract. Takes `storeContracts` |
-| `migrate(options)` | Advances the database to the target contract via the migration graph. Takes `storeContracts` |
+| `dbInit(options)` | Initializes database schema from contract. Takes `ledgerContracts` (see below) |
+| `dbUpdate(options)` | Updates database schema to match contract. Takes `ledgerContracts` |
+| `migrate(options)` | Advances the database to the target contract via the migration graph. Takes `ledgerContracts` |
 | `readContract(storageHash)` | Reads the contract the database's contract store holds under a storage hash: `{ kind: 'found', contractJson }`, `{ kind: 'missing' }` when none is stored under it, or `{ kind: 'unsupported' }` when the target has no contract store. This release stores every contract as a contract document with its `formatVersion`; one stored by an earlier release may lack `formatVersion`, so accept a document without one |
 | `introspect(options)` | Introspects database schema |
 
-`storeContracts`, an option of `dbInit`, `dbUpdate`, `migrate` and `bringPrismaContractSpaceUpToDate`, is the [`db.storeContracts`](#dbstorecontracts) setting: unset stores contracts where the target can, and `false` stores none. `true` makes the method refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` where the target cannot store contracts, before it reads or changes the database: `dbInit`, `dbUpdate` and `migrate` return it as their failure, and `bringPrismaContractSpaceUpToDate` throws it.
+`ledgerContracts`, an option of `dbInit`, `dbUpdate`, `migrate` and `bringPrismaContractSpaceUpToDate`, is the [`db.ledgerContracts`](#dbledgercontracts) setting: unset stores contracts where the target can, and `false` stores none. `true` makes the method refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` where the target cannot store contracts, before it reads or changes the database: `dbInit`, `dbUpdate` and `migrate` return it as their failure, and `bringPrismaContractSpaceUpToDate` throws it.
 
 ### Result Types
 

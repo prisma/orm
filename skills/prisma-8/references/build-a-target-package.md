@@ -103,9 +103,9 @@ Rules:
 
 ## Storing contracts in the database (SQL targets)
 
-A database can keep each migration's destination contract, once per storage hash, in a contract store. PostgreSQL keeps one in the table `prisma.contract`, which Prisma Studio and the Console read directly, with SQL, to show what each migration changed. A target is not required to keep one: without one, migrations apply as usual, and a project that sets `db.storeContracts: true` in `prisma.config.ts` is refused with `MIGRATION.CONTRACT_STORE_UNSUPPORTED`. So far only the SQL family implements a contract store; another family can provide one by implementing `ContractStoreCapable`.
+A database can keep each migration's destination contract, once per storage hash, in a contract store. PostgreSQL keeps one in the table `prisma.contract`, which Prisma Studio and the Console read directly, with SQL, to show what each migration changed. A target is not required to keep one: without one, migrations apply as usual, and a project that sets `db.ledgerContracts: true` in `prisma.config.ts` is refused with `MIGRATION.CONTRACT_STORE_UNSUPPORTED`. So far only the SQL family implements a contract store; another family can provide one by implementing `ContractStoreCapable`.
 
-Once you declare a store, a project that leaves `db.storeContracts` unset stores its contracts in it from its next command. A destination contract is the contract a database is at once a migration has run; its storage hash is 64 lowercase hex characters.
+Once you declare a store, a project that leaves `db.ledgerContracts` unset stores its contracts in it from its next command. A destination contract is the contract a database is at once a migration has run; its storage hash is 64 lowercase hex characters.
 
 To keep one, declare it on your control adapter descriptor as `contractStore`, with both methods:
 

@@ -56,7 +56,7 @@ export interface PostgresConfigOptions<Path extends string = string> {
   readonly db?: {
     readonly connection?: string;
     /** Whether commands that change the database store each migration's contract in it. Unset, where the target can store them. */
-    readonly storeContracts?: boolean;
+    readonly ledgerContracts?: boolean;
   };
   readonly extensions?: readonly ControlExtensionDescriptor<'sql', 'postgres'>[];
   readonly migrations?: {

@@ -137,7 +137,7 @@ async function storedContracts(connectionString: string): Promise<string[]> {
 
 function storeEveryContract(project: { readonly configPath: string }): void {
   const config = readFileSync(project.configPath, 'utf8');
-  const stored = config.replace(/(connection: '[^']*',)/, '$1\n      storeContracts: true,');
+  const stored = config.replace(/(connection: '[^']*',)/, '$1\n      ledgerContracts: true,');
   expect(stored).not.toBe(config);
   writeFileSync(project.configPath, stored);
 }

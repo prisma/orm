@@ -532,9 +532,9 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
   );
 
   it.each([
-    { storeContracts: false, stored: [] },
+    { ledgerContracts: false, stored: [] },
     {
-      storeContracts: undefined,
+      ledgerContracts: undefined,
       stored: [
         appContract.storage.storageHash,
         extContractV1.storage.storageHash,
@@ -542,8 +542,8 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
       ].sort(),
     },
   ])(
-    'db init and db update with storeContracts: $storeContracts store the contracts $stored',
-    async ({ storeContracts, stored }) => {
+    'db init and db update with ledgerContracts: $ledgerContracts store the contracts $stored',
+    async ({ ledgerContracts, stored }) => {
       const drv = await freshDriver();
       const tmp = await freshTmpDir('store-contracts');
       const baseline = await setupBaseline(tmp);
@@ -559,7 +559,7 @@ describe('db init / db update aggregate pipeline (CLI) - postgres', { concurrent
         frameworkComponents: [...frameworkComponents],
         migrationsDir: baseline.migrationsDir,
         targetId: 'postgres' as const,
-        ...(storeContracts === undefined ? {} : { storeContracts }),
+        ...(ledgerContracts === undefined ? {} : { ledgerContracts }),
       };
 
       const initResult = await executeDbInit({

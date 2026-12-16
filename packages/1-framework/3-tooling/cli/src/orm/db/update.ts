@@ -509,7 +509,7 @@ export function createDbUpdateCommand(
           ...unansweredConsents(ctx.statements),
         ].map(statementFlag);
         const result = await client.dbUpdate({
-          ...ifDefined('storeContracts', ctx.config.db?.storeContracts),
+          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db update', ctx.cwd),
           contract: contractJson,
           mode,

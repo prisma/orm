@@ -398,7 +398,7 @@ class ControlClientImpl implements ControlClient {
 
   async dbInit(options: DbInitOptions): Promise<DbInitResult> {
     const { onProgress } = options;
-    const storing = this.contractStoring(options.storeContracts);
+    const storing = this.contractStoring(options.ledgerContracts);
     if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'dbInit', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
@@ -448,7 +448,7 @@ class ControlClientImpl implements ControlClient {
       migrationsDir: options.migrationsDir,
       targetId: this.options.target.targetId,
       extensions: this.options.extensions ?? [],
-      ...ifDefined('storeContracts', options.storeContracts),
+      ...ifDefined('ledgerContracts', options.ledgerContracts),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });
@@ -456,7 +456,7 @@ class ControlClientImpl implements ControlClient {
 
   async dbUpdate(options: DbUpdateOptions): Promise<DbUpdateResult> {
     const { onProgress } = options;
-    const storing = this.contractStoring(options.storeContracts);
+    const storing = this.contractStoring(options.ledgerContracts);
     if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'dbUpdate', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
@@ -514,7 +514,7 @@ class ControlClientImpl implements ControlClient {
       ...ifDefined('emittedContractHash', options.emittedContractHash),
       ...ifDefined('statements', options.statements),
       answerQuestions: options.answerQuestions,
-      ...ifDefined('storeContracts', options.storeContracts),
+      ...ifDefined('ledgerContracts', options.ledgerContracts),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });
@@ -570,7 +570,7 @@ class ControlClientImpl implements ControlClient {
   async bringPrismaContractSpaceUpToDate(
     options?: ContractStoringOption,
   ): Promise<InstalledContractSpaceApplied | undefined> {
-    const storing = this.contractStoring(options?.storeContracts);
+    const storing = this.contractStoring(options?.ledgerContracts);
     if (!storing.ok) throw storing.failure;
     const applied = await this.applyPrismaContractSpace(undefined);
     if (!applied.ok) throw applied.failure;
@@ -644,20 +644,20 @@ class ControlClientImpl implements ControlClient {
     return contractJson === undefined ? { kind: 'missing' } : { kind: 'found', contractJson };
   }
 
-  /** Refuses `storeContracts: true` where the family keeps no contract store, before the client connects. */
+  /** Refuses `ledgerContracts: true` where the family keeps no contract store, before the client connects. */
   private contractStoring(
-    storeContracts: boolean | undefined,
+    ledgerContracts: boolean | undefined,
   ): Result<ContractStoring, CliStructuredError> {
     this.init();
     if (!this.familyInstance) {
       throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
-    return contractStoringOf(storeContracts, this.familyInstance, this.options.target.targetId);
+    return contractStoringOf(ledgerContracts, this.familyInstance, this.options.target.targetId);
   }
 
   async migrate(options: MigrateOptions): Promise<MigrateResult> {
     const { onProgress } = options;
-    const storing = this.contractStoring(options.storeContracts);
+    const storing = this.contractStoring(options.ledgerContracts);
     if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'migrate', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
@@ -700,7 +700,7 @@ class ControlClientImpl implements ControlClient {
       targetId: this.options.target.targetId,
       ...ifDefined('target', options.target),
       ...ifDefined('permitPolicyChange', options.permitPolicyChange),
-      ...ifDefined('storeContracts', options.storeContracts),
+      ...ifDefined('ledgerContracts', options.ledgerContracts),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
       ...ifDefined('onProgress', onProgress),

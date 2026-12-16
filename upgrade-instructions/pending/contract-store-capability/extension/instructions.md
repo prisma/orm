@@ -9,14 +9,14 @@ changes:
         - '\b(writeLedgerEntry|destinationContractJson)\b'
   - id: extension-migrations-ship-end-contracts
     summary: |
-      An extension's contract space can give each migration the contract it ends at, as `endContractJson`; `prisma contract emit` then writes it into the project, so a project that stores contracts in the database stores one for every migration of the extension. Without it, a project with `db.storeContracts: true` is refused on a path through the extension's earlier migrations.
+      An extension's contract space can give each migration the contract it ends at, as `endContractJson`; `prisma contract emit` then writes it into the project, so a project that stores contracts in the database stores one for every migration of the extension. Without it, a project with `db.ledgerContracts: true` is refused on a path through the extension's earlier migrations.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\bcontractSpaceFromJson\b'
   - id: control-client-read-contract
     summary: |
-      `ControlClient`, from `@prisma/orm-toolchain/cli/control-api`, has a new required method `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes an optional `{ storeContracts }`.
+      `ControlClient`, from `@prisma/orm-toolchain/cli/control-api`, has a new required method `readContract(storageHash)`, and `bringPrismaContractSpaceUpToDate` takes an optional `{ ledgerContracts }`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
@@ -86,4 +86,4 @@ Search extension code and tests for objects that implement `ControlClient` thems
 readContract: async () => ({ kind: 'unsupported' }),
 ```
 
-It resolves `{ kind: 'unsupported' }` when the database cannot store contracts, `{ kind: 'missing' }` when it holds none under the hash, and `{ kind: 'found', contractJson }` otherwise. A double of `bringPrismaContractSpaceUpToDate` may accept the new optional `{ storeContracts }` argument.
+It resolves `{ kind: 'unsupported' }` when the database cannot store contracts, `{ kind: 'missing' }` when it holds none under the hash, and `{ kind: 'found', contractJson }` otherwise. A double of `bringPrismaContractSpaceUpToDate` may accept the new optional `{ ledgerContracts }` argument.

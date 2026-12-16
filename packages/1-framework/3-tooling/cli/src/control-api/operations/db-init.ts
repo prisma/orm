@@ -109,7 +109,7 @@ export async function executeDbInit<TFamilyId extends string, TTargetId extends 
     ...ifDefined('prismaContractSpaceApplied', options.prismaContractSpaceApplied),
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
-    ...ifDefined('storeContracts', options.storeContracts),
+    ...ifDefined('ledgerContracts', options.ledgerContracts),
     ...ifDefined('onProgress', options.onProgress),
   });
   return result as DbInitResult;

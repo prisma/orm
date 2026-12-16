@@ -20,7 +20,7 @@ import type { OrderedResolution } from './run-migration';
 import { unrecordedSnapshotsOnPath } from './unrecorded-snapshots';
 
 /**
- * How a run treats each migration's destination contract, settled from the `storeContracts` option and whether the family keeps a contract store:
+ * How a run treats each migration's destination contract, settled from the `ledgerContracts` option and whether the family keeps a contract store:
  * - `none`: no contract is stored (`false`, or unset where the family keeps no store);
  * - `where-readable`: each contract the run can read is stored (unset, where the family keeps a store);
  * - `every`: every contract is stored, and a migration whose contract cannot be read stops the run (`true`).
@@ -29,15 +29,15 @@ export type ContractStoring = 'none' | 'where-readable' | 'every';
 
 /** Settles {@link ContractStoring}, refusing `true` when the family keeps no contract store. */
 export function contractStoringOf(
-  storeContracts: boolean | undefined,
+  ledgerContracts: boolean | undefined,
   familyInstance: ControlFamilyInstance<string, unknown>,
   targetId: string,
 ): Result<ContractStoring, CliStructuredError> {
-  if (storeContracts === false) return ok('none');
+  if (ledgerContracts === false) return ok('none');
   if (!hasContractStore(familyInstance)) {
-    return storeContracts === true ? notOk(errorContractStoreUnsupported(targetId)) : ok('none');
+    return ledgerContracts === true ? notOk(errorContractStoreUnsupported(targetId)) : ok('none');
   }
-  return ok(storeContracts === true ? 'every' : 'where-readable');
+  return ok(ledgerContracts === true ? 'every' : 'where-readable');
 }
 
 /** {@link contractStoringOf} for a project's config, settled without connecting to the database. */
@@ -45,7 +45,7 @@ export function contractStoringOfConfig(
   config: PrismaConfig,
 ): Result<ContractStoring, CliStructuredError> {
   return contractStoringOf(
-    config.db?.storeContracts,
+    config.db?.ledgerContracts,
     config.family.create(createControlStack(config)),
     config.target.targetId,
   );
@@ -56,8 +56,8 @@ function errorContractStoreUnsupported(targetId: string): CliStructuredError {
     'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
     'This target cannot store contracts in the database',
     {
-      why: `The project asks for contracts to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the target "${targetId}" cannot store them. The database was not changed.`,
-      fix: 'Remove `db.storeContracts` from prisma.config.ts, or set it to `false`.',
+      why: `The project asks for contracts to be stored in the database (\`db.ledgerContracts: true\` in prisma.config.ts), and the target "${targetId}" cannot store them. The database was not changed.`,
+      fix: 'Remove `db.ledgerContracts` from prisma.config.ts, or set it to `false`.',
       meta: { targetId },
     },
   );
@@ -148,12 +148,12 @@ function errorContractNotStorable(args: {
         ? `its contract snapshot, ${printedPath(invocation, expectedPath)}, is missing`
         : `its contract snapshot cannot be read: ${unreadable.reason}`;
   const turnOff =
-    'run the command once with `db.storeContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema.';
+    'run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without its contract, so Prisma Studio and the Console cannot show its schema.';
   return errorRuntime(
     'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
     "A migration's contract cannot be stored",
     {
-      why: `The project asks for each migration's contract to be stored in the database (\`db.storeContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
+      why: `The project asks for each migration's contract to be stored in the database (\`db.ledgerContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
       fix:
         expectedPath === undefined
           ? `To apply it, ${turnOff}`

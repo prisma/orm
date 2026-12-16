@@ -60,8 +60,8 @@ function planWith(...migrationEdges: AggregateMigrationEdgeRef[]): PerSpacePlan 
 
 describe('contractStoringOf', () => {
   it('settles each setting against whether the family keeps a contract store', () => {
-    const settle = (storeContracts: boolean | undefined, instance = withStore) => {
-      const settled = contractStoringOf(storeContracts, instance, 'postgres');
+    const settle = (ledgerContracts: boolean | undefined, instance = withStore) => {
+      const settled = contractStoringOf(ledgerContracts, instance, 'postgres');
       return settled.ok ? settled.value : settled.failure.code;
     };
 
@@ -86,7 +86,7 @@ describe('contractStoringOf', () => {
     expect(settled.ok ? undefined : settled.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
       why: expect.stringContaining('the target "sqlite" cannot store them'),
-      fix: 'Remove `db.storeContracts` from prisma.config.ts, or set it to `false`.',
+      fix: 'Remove `db.ledgerContracts` from prisma.config.ts, or set it to `false`.',
       meta: { targetId: 'sqlite' },
     });
   });

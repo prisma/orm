@@ -25,7 +25,7 @@ export default definePrismaConfig({
     },
     db: {
       connection: process.env['DATABASE_URL']!,
-      storeContracts: false,
+      ledgerContracts: false,
     },
   }),
 });
@@ -33,7 +33,7 @@ export default definePrismaConfig({
 
 `db migrate` then applies its migrations and writes their ledger rows, and stores no contract. The setting has three values:
 
-| `db.storeContracts` | What `db init`, `db update` and `db migrate` do |
+| `db.ledgerContracts` | What `db init`, `db update` and `db migrate` do |
 | --- | --- |
 | unset | Store contracts if the target can store them, and store none if it cannot |
 | `false` | Store no contract |
@@ -44,8 +44,8 @@ With `true` on SQLite, which cannot store contracts, `db init`, `db update` and 
 ```text
 $ prisma db migrate
 ✘ [MIGRATION.CONTRACT_STORE_UNSUPPORTED] This target cannot store contracts in the database
-  why: The project asks for contracts to be stored in the database (`db.storeContracts: true` in prisma.config.ts), and the target "sqlite" cannot store them. The database was not changed.
-→ Remove `db.storeContracts` from prisma.config.ts, or set it to `false`.
+  why: The project asks for contracts to be stored in the database (`db.ledgerContracts: true` in prisma.config.ts), and the target "sqlite" cannot store them. The database was not changed.
+→ Remove `db.ledgerContracts` from prisma.config.ts, or set it to `false`.
 ```
 
 `db sign` stores no contract, and ignores the setting.
@@ -101,14 +101,14 @@ PostgreSQL declares a store, on the table `prisma.contract`, keyed by storage ha
 
 ### The project: the setting
 
-The control client is the programmatic interface the commands are built on. It applies `db.storeContracts`, as it brings the Prisma contract space up to date ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)), so a program that uses the client gets the same behaviour as the commands. The operations the client and the commands call, which are internal to the toolchain, apply it too, so it holds wherever they are called from. A program goes through the client. The commands fill the option from the config. These take it:
+The control client is the programmatic interface the commands are built on. It applies `db.ledgerContracts`, as it brings the Prisma contract space up to date ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)), so a program that uses the client gets the same behaviour as the commands. The operations the client and the commands call, which are internal to the toolchain, apply it too, so it holds wherever they are called from. A program goes through the client. The commands fill the option from the config. These take it:
 
 | Where | How |
 | --- | --- |
-| The client's `dbInit`, `dbUpdate` and `migrate` | the option `storeContracts` |
-| The client's `bringPrismaContractSpaceUpToDate` | the option `storeContracts`, only so it can refuse under `true` before it changes the database; it stores nothing |
-| The operations `executeDbInit` and `executeDbUpdate` (internal) | the option `storeContracts` |
-| The operation `executeMigrateShowPlan` (`db migrate --show`, internal) | reads `db.storeContracts` from the config it is given, which it already receives whole |
+| The client's `dbInit`, `dbUpdate` and `migrate` | the option `ledgerContracts` |
+| The client's `bringPrismaContractSpaceUpToDate` | the option `ledgerContracts`, only so it can refuse under `true` before it changes the database; it stores nothing |
+| The operations `executeDbInit` and `executeDbUpdate` (internal) | the option `ledgerContracts` |
+| The operation `executeMigrateShowPlan` (`db migrate --show`, internal) | reads `db.ledgerContracts` from the config it is given, which it already receives whole |
 
 What each value does:
 
@@ -173,6 +173,8 @@ Five things are new for an ADR 207 capability:
 
 ## Alternatives considered
 
+- **The name `db.storeContracts`.** Rejected: `storeContracts: false` reads as if Prisma would stop recording which contract the database matches. The setting is about the contracts behind the migration ledger's hashes, which users know from `migration log`, so it is `db.ledgerContracts`, and the control client's option is `ledgerContracts`.
+- **The name `migrations.storeContracts`.** Rejected: beside `migrations.dir` it reads as storing contracts on disk.
 - **Keep the write as a side effect of PostgreSQL's ledger write.** Rejected: a capability only one target has, hidden in a method every target implements, with no way to turn it off.
 - **A required method on every family.** Rejected by ADR 207.
 - **A store method on the framework capability.** Rejected: nothing in the framework would call it, and storing outside a ledger write would break the order.

@@ -496,7 +496,7 @@ export function createMigrateCommand(
       try {
         await client.connect(dbConnection);
         const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate(
-          ifDefined('storeContracts', ctx.config.db?.storeContracts),
+          ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
         );
         const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
         if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
@@ -625,7 +625,7 @@ export function createMigrateCommand(
         }
 
         const applied = await client.migrate({
-          ...ifDefined('storeContracts', ctx.config.db?.storeContracts),
+          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db migrate', ctx.cwd),
           contract: applyContract,
           migrationsDir,

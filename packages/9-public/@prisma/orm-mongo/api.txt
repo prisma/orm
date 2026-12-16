@@ -36,7 +36,7 @@
 ./config: function defineConfig(options: MongoConfigOptions): PrismaConfig<'mongo', 'mongo'>
 ./config: function prisma6Schema(schemaPath: string): ContractConfig
 ./config: interface MongoConfigOptions
-./config: interface MongoConfigOptions, readonly optional property db?: { readonly connection?: string; readonly storeContracts?: boolean; }
+./config: interface MongoConfigOptions, readonly optional property db?: { readonly connection?: string; readonly ledgerContracts?: boolean; }
 ./config: interface MongoConfigOptions, readonly optional property extensions?: readonly ControlExtensionDescriptor<'mongo', 'mongo'>[]
 ./config: interface MongoConfigOptions, readonly optional property formatter?: FormatterConfig
 ./config: interface MongoConfigOptions, readonly optional property migrations?: { readonly dir?: string; }

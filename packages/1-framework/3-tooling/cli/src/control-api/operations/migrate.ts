@@ -187,7 +187,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     target,
     onProgress,
   } = options;
-  const storing = contractStoringOf(options.storeContracts, familyInstance, targetId);
+  const storing = contractStoringOf(options.ledgerContracts, familyInstance, targetId);
   if (!storing.ok) return storing;
   const contractStoring = storing.value;
   const ref = target?.kind === 'ref' ? target.ref : undefined;

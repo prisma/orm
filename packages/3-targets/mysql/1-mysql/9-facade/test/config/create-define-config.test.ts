@@ -46,7 +46,7 @@ describe('createMysqlDefineConfig', () => {
         path: './prisma/contract.prisma',
         requiredCapabilities: [...mysql8_4, ...mysqlDriver],
       },
-      db: { connection: 'mysql://root@localhost:3306/app', storeContracts: false },
+      db: { connection: 'mysql://root@localhost:3306/app', ledgerContracts: false },
     });
     expectTypeOf(config).toEqualTypeOf<PrismaConfig<'sql', 'mariadb'>>();
     expect({
@@ -68,7 +68,7 @@ describe('createMysqlDefineConfig', () => {
       inputs: ['./prisma/contract.prisma'],
       typesModule: '@acme/mariadb/contract-types',
       migrations: { module: '#migration-helpers' },
-      db: { connection: 'mysql://root@localhost:3306/app', storeContracts: false },
+      db: { connection: 'mysql://root@localhost:3306/app', ledgerContracts: false },
     });
   });
 

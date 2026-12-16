@@ -114,12 +114,12 @@ describe('defineConfig facade', () => {
   it('passes db config through', () => {
     const config = defineConfig({
       contract: './prisma/contract.prisma',
-      db: { connection: 'mongodb://localhost:27017/mydb', storeContracts: true },
+      db: { connection: 'mongodb://localhost:27017/mydb', ledgerContracts: true },
     });
 
     expect(config.db).toEqual({
       connection: 'mongodb://localhost:27017/mydb',
-      storeContracts: true,
+      ledgerContracts: true,
     });
   });
 

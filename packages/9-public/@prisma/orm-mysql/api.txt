@@ -46,7 +46,7 @@
 ./config: interface MysqlConfigComponents, readonly required property target: PrismaConfig<'sql', TargetId>['target']
 ./config: interface MysqlConfigComponents, readonly required property typesModule: string
 ./config: interface MysqlConfigComponents<TargetId extends string>
-./config: interface MysqlConfigOptions, readonly optional property db?: { readonly connection?: string; readonly storeContracts?: boolean; }
+./config: interface MysqlConfigOptions, readonly optional property db?: { readonly connection?: string; readonly ledgerContracts?: boolean; }
 ./config: interface MysqlConfigOptions, readonly optional property extensions?: readonly ControlExtensionDescriptor<'sql', TargetId>[]
 ./config: interface MysqlConfigOptions, readonly optional property formatter?: FormatterConfig
 ./config: interface MysqlConfigOptions, readonly optional property migrations?: { readonly dir?: string; }

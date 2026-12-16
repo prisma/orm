@@ -37,14 +37,14 @@ function clientRecordingConnections() {
 }
 
 const runOptions = {
-  storeContracts: true,
+  ledgerContracts: true,
   contract: createContract(),
   migrationsDir: '/tmp/__test-client-migrations',
   invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
   connection: CONNECTION,
 };
 
-describe('storeContracts: true where the family keeps no contract store', () => {
+describe('ledgerContracts: true where the family keeps no contract store', () => {
   it.each([
     ['dbInit', 'apply'],
     ['dbInit', 'plan'],
@@ -79,7 +79,7 @@ describe('storeContracts: true where the family keeps no contract store', () => 
     const { client, connections } = clientRecordingConnections();
 
     await expect(
-      client.bringPrismaContractSpaceUpToDate({ storeContracts: true }),
+      client.bringPrismaContractSpaceUpToDate({ ledgerContracts: true }),
     ).rejects.toMatchObject({ code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED' });
     expect(connections).toEqual([]);
   });

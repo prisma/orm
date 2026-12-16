@@ -137,7 +137,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
     ...ifDefined('onUnreadableOrigin', options.onUnreadableOrigin),
-    ...ifDefined('storeContracts', options.storeContracts),
+    ...ifDefined('ledgerContracts', options.ledgerContracts),
     ...ifDefined('onProgress', options.onProgress),
   })) as DbUpdateResult;
 }

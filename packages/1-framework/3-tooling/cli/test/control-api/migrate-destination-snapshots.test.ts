@@ -288,7 +288,7 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
   });
 });
 
-describe('executeMigrate applies the storeContracts setting', () => {
+describe('executeMigrate applies the ledgerContracts setting', () => {
   async function migrationsDirWithMiddleSnapshotNotJson(): Promise<string> {
     const { migrationsDir } = await migrationsDirWithUnreadableMiddleSnapshot();
     await writeFile(join(contractSnapshotDir(migrationsDir, MIDDLE), 'contract.json'), '{ nope');
@@ -302,7 +302,7 @@ describe('executeMigrate applies the storeContracts setting', () => {
 
     const result = await executeMigrate({
       ...migrateOptions(migrationsDir, migrations),
-      storeContracts: false,
+      ledgerContracts: false,
       onUnrecordedSnapshot: (each) => unrecorded.push(each),
     });
 
@@ -319,7 +319,7 @@ describe('executeMigrate applies the storeContracts setting', () => {
 
     const result = await executeMigrate({
       ...migrateOptions(migrationsDir, migrations),
-      storeContracts: true,
+      ledgerContracts: true,
     });
 
     expect({ handed, failure: result.ok ? undefined : result.failure }).toMatchObject({
@@ -346,7 +346,7 @@ describe('executeMigrate applies the storeContracts setting', () => {
           return new Map();
         },
       },
-      storeContracts: true,
+      ledgerContracts: true,
     });
 
     expect({ handed, read, code: result.ok ? undefined : result.failure.code }).toEqual({
