@@ -3,7 +3,7 @@ import type { UnrecordedSnapshot } from '../../control-api/types';
 import { displayPath } from '../migration/paths';
 
 /**
- * Warns, before `command` applies anything, about a migration it applies whose contract snapshot is present but cannot be read. A successful run reports the warning on its envelope, and a failed one on its error, so it is worded for a run that may not have applied the migration.
+ * Warns, before `command` applies the application's and the extensions' migrations (it may already have brought Prisma's own records up to date), about a migration on its path whose contract snapshot is present but cannot be read. A successful run reports the warning on its envelope, and a failed one on its error, so it is worded for a run that may not have applied the migration.
  */
 export function unrecordedSnapshotWarning(
   add: (diagnostic: Diagnostic) => void,
