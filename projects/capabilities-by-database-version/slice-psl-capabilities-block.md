@@ -122,7 +122,7 @@ The building session confirms each place before changing it.
 Two, each mergeable on its own:
 
 1. **The block works.** Mechanism 1 to 6 except init, with the formatter, so `prisma format` never meets a block it does not know; commits ordered by layer, framework first. The records that describe the rule (ADR 335, ADR 269, the glossary, `docs/reference/capabilities.md`, the error reference). Criteria 1 to 9, and the formatter part of 11.
-2. **Tools and adoption.** Init, the printer, the language server, the examples moved into their schemas, the facade READMEs and the Prisma 8 skill. Criteria 10 to 13.
+2. **Tools and adoption.** Init, the printer, the language server (completion and hover, I4, and folding ranges and semantic tokens for the block: the block is read with `capabilitiesBlocksOf`, outside `DocumentAst.declarations()`, to keep the published syntax types unchanged, so the walkers that read `declarations()` do not see it), the examples moved into their schemas, the facade READMEs and the Prisma 8 skill. Criteria 10 to 13.
 
 ## Records
 
