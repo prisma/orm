@@ -6,16 +6,16 @@
   "roots": {
     "Post": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "User": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Post": {
             "fields": {
@@ -83,7 +83,7 @@
                 },
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -158,7 +158,7 @@
                 },
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -186,7 +186,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "Post": {
@@ -286,11 +286,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "ca8d7f9a9e938f51d879dc9fb4a1739f911e1e4b741014a91c148bb46f15157a"
+    "storageHash": "472727964f8d7f8e0954aa4c96ad25f0cc04d37c52a626caf0f23ce5be852478"
   },
   "requiredCapabilities": [],
   "extensions": {},

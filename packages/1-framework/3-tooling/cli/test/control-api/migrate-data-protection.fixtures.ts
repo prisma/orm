@@ -1,5 +1,9 @@
 import { rm } from 'node:fs/promises';
-import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -11,7 +15,6 @@ import type {
   MigrationRunnerPerSpaceOptions,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
@@ -26,6 +29,7 @@ import { join } from 'pathe';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_CONTRACT: Contract = createSqlContract();
 export const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -242,6 +246,7 @@ export async function migrate(args: {
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: args.withAuditSpace === true ? [auditExtension] : [],
     targetId: 'postgres',

@@ -7,6 +7,7 @@ import { flag, noDataLines } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
+import { contractStoringOfConfig } from '../../control-api/operations/contract-storing';
 import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
 import type { CreateControlClient, DbInitSuccess } from '../../control-api/types';
 import {
@@ -163,6 +164,10 @@ export function createDbInitCommand(
           normalizeError(errorAdvanceRefArgConflict({ advanceRef: args.flags.advanceRef })),
         );
       }
+      const storing = contractStoringOfConfig(ctx.config);
+      if (!storing.ok) {
+        return notOk(normalizeError(storing.failure));
+      }
       const startedAt = Date.now();
       const prepared = await prepareMigrationRun({
         config: ctx.config,
@@ -221,6 +226,7 @@ export function createDbInitCommand(
 
         const findings = runFindingsCollector();
         const result = await client.dbInit({
+          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db init', ctx.cwd),
           contract: contractJson,
           mode,

@@ -32,7 +32,7 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},
@@ -511,8 +511,8 @@ describe('contract/stack validation errors', () => {
       storage: new SqlStorage({
         storageHash: coreHash('test'),
         namespaces: {
-          __unbound__: createTestSqlNamespace({
-            id: '__unbound__',
+          unbound: createTestSqlNamespace({
+            id: 'unbound',
             entries: {
               table: {
                 user: {
@@ -533,7 +533,7 @@ describe('contract/stack validation errors', () => {
         mutations: {
           defaults: [
             {
-              ref: { namespace: '__unbound__', entry: 'user', field: 'id' },
+              ref: { namespace: 'unbound', entry: 'user', field: 'id' },
               onCreate: { kind: 'generator', id: 'unregistered' },
             },
           ],
@@ -565,8 +565,8 @@ describe('contract/stack validation errors', () => {
       storage: new SqlStorage({
         storageHash: coreHash('test'),
         namespaces: {
-          __unbound__: createTestSqlNamespace({
-            id: '__unbound__',
+          unbound: createTestSqlNamespace({
+            id: 'unbound',
             entries: {
               table: {
                 user: {
@@ -591,7 +591,7 @@ describe('contract/stack validation errors', () => {
         mutations: {
           defaults: [
             {
-              ref: { namespace: '__unbound__', entry: 'user', field: 'id' },
+              ref: { namespace: 'unbound', entry: 'user', field: 'id' },
               onCreate: { kind: 'generator', id: 'unregistered' },
             },
           ],
@@ -611,8 +611,8 @@ describe('context.applyMutationDefaults', () => {
     storage: new SqlStorage({
       storageHash: coreHash('test'),
       namespaces: {
-        __unbound__: createTestSqlNamespace({
-          id: '__unbound__',
+        unbound: createTestSqlNamespace({
+          id: 'unbound',
           entries: {
             table: {
               user: {
@@ -635,11 +635,11 @@ describe('context.applyMutationDefaults', () => {
       mutations: {
         defaults: [
           {
-            ref: { namespace: '__unbound__', entry: 'user', field: 'id' },
+            ref: { namespace: 'unbound', entry: 'user', field: 'id' },
             onCreate: { kind: 'generator', id: 'nanoid', params: { size: 8 } },
           },
           {
-            ref: { namespace: '__unbound__', entry: 'user', field: 'slug' },
+            ref: { namespace: 'unbound', entry: 'user', field: 'slug' },
             onUpdate: { kind: 'generator', id: 'nanoid', params: { size: 6 } },
           },
         ],
@@ -656,7 +656,7 @@ describe('context.applyMutationDefaults', () => {
     const applied = context.applyMutationDefaults({
       op: 'create',
       entry: 'user',
-      namespace: '__unbound__',
+      namespace: 'unbound',
       values: {},
     });
 

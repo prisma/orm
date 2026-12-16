@@ -4,13 +4,13 @@
   "targetFamily": "mongo",
   "roots": {
     "User": {
-      "namespace": "__unbound__",
+      "namespace": "unbound",
       "model": "User"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "User": {
             "fields": {
@@ -41,10 +41,10 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "f0ed79ecaa6a13ba9837b639b4cd6e03757ed605bdac3463444f094294c634ce",
+    "storageHash": "c48e79c9d26ea7b52a6c07072a930adf6f80ab14f3c440444635c7b4e576bf14",
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "kind": "mongo-database",
         "entries": {
           "collection": {

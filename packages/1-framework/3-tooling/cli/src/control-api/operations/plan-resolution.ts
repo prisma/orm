@@ -10,17 +10,18 @@ import {
   isReservedContractRef,
   parseContractRef,
 } from '@internal/migration-tools/ref-resolution';
-import type { NamedRef, Refs } from '@internal/migration-tools/refs';
+import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   CliStructuredError,
-  errorPlanForgotTheFlag,
+  errorContractNotInGraph,
   errorPlanOriginUnknown,
   errorSnapshotMissing,
   mapRefResolutionError,
+  type OriginRerun,
 } from '../../utils/cli-errors';
 import {
   RECORDED_CONTRACT_REF_FORMS,
@@ -29,6 +30,7 @@ import {
 } from '../../utils/contract-ref-forms';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { mapContractAtError } from './contract-at-errors';
+import { type PlanSpace, refsInGraph } from './plan-arguments';
 
 const FULL_HASH_PATTERN = /^([0-9a-f]{64}|empty)$/;
 
@@ -72,6 +74,21 @@ export interface ResolveFromForPlanInput {
   readonly migrationDirResolution: MigrationDirResolution;
   /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
   readonly invocation?: CliInvocation;
+  /** The `--to` of the command, which only a rerun of it repeats. */
+  readonly rerunTo?: string | undefined;
+  /** The `--name` of the command, as written. */
+  readonly rerunName?: string | undefined;
+  /** The flags of the command other than `--from` and `--to`, which the commands its errors print repeat. */
+  readonly rerunFlags?: readonly string[];
+}
+
+function planRerun(input: ResolveFromForPlanInput): OriginRerun {
+  return {
+    command: 'migration plan',
+    to: input.rerunTo,
+    name: input.rerunName,
+    flags: input.rerunFlags ?? [],
+  };
 }
 
 function graphIsEmpty(space: AggregateContractSpace): boolean {
@@ -82,36 +99,30 @@ function outgoingDestinations(graph: MigrationGraph, hash: string): readonly str
   return [...new Set((graph.forwardChain.get(hash) ?? []).map((edge) => edge.to))].sort();
 }
 
-function getReachableRefs(
-  refs: Refs,
-  graph: MigrationGraph,
-): ReadonlyArray<{ name: string; hash: string }> {
-  return Object.entries(refs)
-    .flatMap(([name, entry]) =>
-      entry && isGraphNode(entry.hash, graph) ? [{ name, hash: entry.hash }] : [],
-    )
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
 export function assertFromIsGraphNode(
   fromHash: string,
-  graph: MigrationGraph,
-  refs: Refs,
+  refName: string | undefined,
+  space: PlanSpace,
   invocation?: CliInvocation,
+  rerun?: OriginRerun,
 ): void {
   try {
-    assertHashIsGraphNode(fromHash, graph);
+    assertHashIsGraphNode(fromHash, space.graph);
   } catch (error) {
     if (MigrationToolsError.is(error) && error.code === 'MIGRATION.HASH_NOT_IN_GRAPH') {
-      throw errorPlanForgotTheFlag(
-        fromHash,
-        getReachableRefs(refs, graph),
-        { graph, refs },
-        { cause: error, invocation },
-      );
+      throw errorContractNotInGraph(fromHash, refName, space, { cause: error, invocation, rerun });
     }
     throw error;
   }
+}
+
+/** The space as advice reads it: its migration graph, its refs, and the emitted contract's hash. */
+export function planSpaceOf(space: AggregateContractSpace): PlanSpace {
+  return {
+    graph: space.graph(),
+    refs: space.refs,
+    emittedHash: space.contract().storage.storageHash,
+  };
 }
 
 export type DefaultOriginHash =
@@ -131,6 +142,7 @@ export type DefaultOriginHash =
 export function resolveDefaultOriginHash(
   space: AggregateContractSpace,
   invocation?: CliInvocation,
+  rerun?: OriginRerun,
 ): Result<DefaultOriginHash, CliStructuredError> {
   const refs = space.refs;
   const dbRef = refs['db'];
@@ -143,12 +155,10 @@ export function resolveDefaultOriginHash(
   }
   const graph = space.graph();
   if (!dbRef) {
-    return notOk(
-      errorPlanOriginUnknown(getReachableRefs(refs, graph), { graph, refs }, invocation),
-    );
+    return notOk(errorPlanOriginUnknown(refsInGraph({ graph, refs }), { graph, refs }, invocation));
   }
   try {
-    assertFromIsGraphNode(dbRef.hash, graph, refs, invocation);
+    assertFromIsGraphNode(dbRef.hash, 'db', planSpaceOf(space), invocation, rerun);
   } catch (error) {
     if (CliStructuredError.is(error)) {
       return notOk(error);
@@ -206,7 +216,6 @@ async function resolveContractRef(
 async function resolveFromPolicy(
   parsed: ContractRef,
   input: ResolveFromForPlanInput,
-  refs: Refs,
   explicitFromLabel?: string,
 ): Promise<Result<FromResolution, CliStructuredError>> {
   const resolution = await resolveContractRef(parsed, input.space, {
@@ -235,9 +244,14 @@ async function resolveFromPolicy(
     });
   }
 
-  const graph = input.space.graph();
   try {
-    assertFromIsGraphNode(hash, graph, refs, input.invocation);
+    assertFromIsGraphNode(
+      hash,
+      parsed.provenance.kind === 'ref' ? parsed.provenance.refName : undefined,
+      planSpaceOf(input.space),
+      input.invocation,
+      planRerun(input),
+    );
   } catch (error) {
     if (CliStructuredError.is(error)) {
       return notOk(error);
@@ -267,7 +281,7 @@ export function resolveExplicitOrigin(
     readonly space: AggregateContractSpace;
     readonly migrationDirResolution: MigrationDirResolution;
     readonly invocation: CliInvocation | undefined;
-    readonly notInGraph: (hash: string) => CliStructuredError;
+    readonly notInGraph: (hash: string, refName: string | undefined) => CliStructuredError;
   },
 ): Result<ExplicitOrigin, CliStructuredError> {
   if (isReservedContractRef(input) && input !== EMPTY_CONTRACT_REF) {
@@ -294,14 +308,22 @@ export function resolveExplicitOrigin(
   });
   if (!parsed.ok) {
     return notOk(
-      looksLikeFullHash(input) ? args.notInGraph(input) : mapRefResolutionError(parsed.failure),
+      looksLikeFullHash(input)
+        ? args.notInGraph(input, undefined)
+        : mapRefResolutionError(parsed.failure),
     );
   }
   if (parsed.value.hash === EMPTY_CONTRACT_HASH) {
     return ok({ kind: 'empty' });
   }
   if (!graphIsEmpty(args.space) && !isGraphNode(parsed.value.hash, graph)) {
-    return notOk(args.notInGraph(parsed.value.hash));
+    const { provenance } = parsed.value;
+    return notOk(
+      args.notInGraph(
+        parsed.value.hash,
+        provenance.kind === 'ref' ? provenance.refName : undefined,
+      ),
+    );
   }
   return ok({ kind: 'contract', ref: parsed.value });
 }
@@ -320,13 +342,12 @@ export async function resolveFromForPlan(
         return ok({ kind: 'greenfield', fromHash: null, fromContract: null, defaulted: true });
       }
       return notOk(
-        errorPlanOriginUnknown(getReachableRefs(refs, graph), { graph, refs }, input.invocation),
+        errorPlanOriginUnknown(refsInGraph({ graph, refs }), { graph, refs }, input.invocation),
       );
     }
     const resolved = await resolveFromPolicy(
       { hash: dbRef.hash, provenance: { kind: 'ref', refName: 'db' } },
       input,
-      refs,
     );
     if (!resolved.ok) {
       return resolved;
@@ -348,15 +369,13 @@ export async function resolveFromForPlan(
     space,
     migrationDirResolution: input.migrationDirResolution,
     invocation: input.invocation,
-    notInGraph: (hash) =>
+    notInGraph: (hash, refName) =>
       graphIsEmpty(space)
         ? errorSnapshotMissing(hash, { viaRef: false, invocation: input.invocation })
-        : errorPlanForgotTheFlag(
-            hash,
-            getReachableRefs(refs, graph),
-            { graph, refs },
-            { invocation: input.invocation },
-          ),
+        : errorContractNotInGraph(hash, refName, planSpaceOf(space), {
+            invocation: input.invocation,
+            rerun: planRerun(input),
+          }),
   });
   if (!origin.ok) {
     return origin;
@@ -364,7 +383,7 @@ export async function resolveFromForPlan(
   if (origin.value.kind === 'empty') {
     return ok({ kind: 'greenfield', fromHash: null, fromContract: null, defaulted: false });
   }
-  return resolveFromPolicy(origin.value.ref, input, refs, optionsFrom);
+  return resolveFromPolicy(origin.value.ref, input, optionsFrom);
 }
 
 export interface ResolveToForPlanInput {

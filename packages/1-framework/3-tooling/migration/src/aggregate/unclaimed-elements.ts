@@ -1,3 +1,4 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   DiffSubjectGranularity,
   SchemaDiffIssue,
@@ -5,7 +6,7 @@ import type {
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import { issueOutcome, VERIFY_CODE_SCHEMA_FAILURE } from '@internal/framework-components/control';
-import { coordinateKey, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { coordinateKey } from '@internal/framework-components/ir';
 
 /**
  * Classifies a diff issue's subject granularity on demand — the injected

@@ -6,6 +6,7 @@ import type { Contract, LedgerEntryRecord } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ChangeStrategy,
+  ContractSerializer,
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
@@ -65,6 +66,7 @@ import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
 import type {
+  ContractStoringOption,
   MigratePathDecision,
   MigrateResult,
   MigrateSuccess,
@@ -77,6 +79,7 @@ import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
+import { checkContractsToStore, contractStoringOf } from './contract-storing';
 import {
   type CheckedDatabasePolicies,
   checkRunPolicies,
@@ -103,7 +106,6 @@ import {
   runnerFailureFacts,
 } from './run-migration';
 import { migrationWithUnfilledPlaceholders } from './unfilled-placeholders';
-import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
  * Inputs for the aggregate-walking `migrate` control-api
@@ -115,7 +117,8 @@ import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
  * aggregate runtime.
  */
 export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId extends string>
-  extends UnrecordedSnapshotListener {
+  extends UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
@@ -126,6 +129,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   readonly migrationsDir: string;
   readonly extensions: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   readonly targetId: TTargetId;
@@ -182,6 +187,9 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     target,
     onProgress,
   } = options;
+  const storing = contractStoringOf(options.ledgerContracts, familyInstance, targetId);
+  if (!storing.ok) return storing;
+  const contractStoring = storing.value;
   const ref = target?.kind === 'ref' ? target.ref : undefined;
   if (options.permitPolicyChange === true && ref === undefined) {
     return notOk(
@@ -402,12 +410,15 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, options.invocation));
   }
 
-  await reportUnrecordedSnapshots(
-    collectOrdered(applyOrder, perSpacePlans),
+  const contractsChecked = await checkContractsToStore({
+    storing: contractStoring,
+    resolutions: collectOrdered(applyOrder, perSpacePlans),
     migrationsDir,
-    options.verifySnapshotContent,
-    options.onUnrecordedSnapshot,
-  );
+    verifySnapshotContent: options.verifySnapshotContent,
+    onUnrecordedSnapshot: options.onUnrecordedSnapshot,
+    invocation: options.invocation,
+  });
+  if (!contractsChecked.ok) return contractsChecked;
   const applied = await runMigration({
     aggregate,
     perSpacePlans,
@@ -420,6 +431,8 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
     expectedDatabasePolicies: inForce,
     action: 'migrate',
+    contractStoring,
+    contractSerializer: options.contractSerializer,
     ...ifDefined('onProgress', onProgress),
   });
 
@@ -591,6 +604,8 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     databasePolicies: policiesToWrite.policies,
     expectedDatabasePolicies: args.inForce,
     action: 'migrate',
+    contractStoring: 'none',
+    contractSerializer: args.contractSerializer,
     ...ifDefined('onProgress', args.onProgress),
   });
   if (!applied.ok) {
@@ -968,6 +983,7 @@ function buildAtHeadResolution(args: {
     migrationEdges: [
       buildFabricatedMigrationEdge({
         currentSignatureStorageHash: liveSignature?.storageHash,
+        destinationContractJson: space.contract(),
         destinationStorageHash: targetHash,
         operationCount: 0,
       }),

@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -11,7 +15,6 @@ import type {
   MigrationPlanOperation,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
@@ -26,6 +29,7 @@ import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const AUDIT_SPACE = 'audit';
 const AUDIT_MIGRATION = '20260101T0000_audit';
@@ -169,6 +173,7 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     mode: 'apply',
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: [auditExtension],
     targetId: 'postgres',

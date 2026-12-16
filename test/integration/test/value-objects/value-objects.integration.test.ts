@@ -3,7 +3,7 @@ import {
   type ContractField,
   type ContractValueObject,
   domainModelsAtDefaultNamespace,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
@@ -102,7 +102,7 @@ function interpretMongoPsl(schema: string) {
     sourceId: 'mongo-value-objects.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: scalarTypeConstructors,
@@ -218,7 +218,7 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     if (!result.ok) throw new Error(`Interpretation failed: ${result.failure.summary}`);
 
     const contract = result.value;
-    const unboundDomain = contract.domain.namespaces[UNBOUND_DOMAIN_NAMESPACE_ID]!;
+    const unboundDomain = contract.domain.namespaces[UNBOUND_NAMESPACE_ID]!;
     expect(valueObjectsAtDefaultNamespace(contract)['Address']).toBeDefined();
 
     const userFields = unboundDomain.models['User']!.fields as Record<string, ContractField>;
@@ -410,7 +410,7 @@ type Metadata {
       ContractField
     >;
 
-    expect(mongoItemFields['meta']!.type).toEqual(valueObjectRef('__unbound__', 'Metadata'));
+    expect(mongoItemFields['meta']!.type).toEqual(valueObjectRef('unbound', 'Metadata'));
     expect(sqlItemFields['meta']!.type).toEqual(valueObjectRef('public', 'Metadata'));
   });
 
@@ -461,7 +461,7 @@ type Address {
     const sqlShipping = valueObjectsAtDefaultNamespace(sqlResult.value)!['ShippingInfo']!
       .fields as Record<string, ContractField>;
 
-    expect(mongoShipping['address']!.type).toEqual(valueObjectRef('__unbound__', 'Address'));
+    expect(mongoShipping['address']!.type).toEqual(valueObjectRef('unbound', 'Address'));
     expect(sqlShipping['address']!.type).toEqual(valueObjectRef('public', 'Address'));
   });
 });

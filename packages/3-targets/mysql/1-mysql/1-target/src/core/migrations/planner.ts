@@ -1,8 +1,7 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CallSubjects,
   exactName,
-  type MigrationOperationPolicy,
   NO_RENAMED_ORIGINS,
   plannerFailure,
   type SqlMigrationPlanner,
@@ -21,6 +20,7 @@ import {
   issueOutcome,
   type MigrationAccessChange,
   type MigrationDataLoss,
+  type MigrationOperationPolicy,
   type MigrationPlanner,
   type MigrationScaffoldContext,
   type MigrationTemporaryValue,
@@ -29,7 +29,6 @@ import {
   type SchemaDiffIssue,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { RelationalSchemaNodeKind, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { mysqlError } from '../errors';

@@ -1,5 +1,5 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createContract } from '@repo/test-utils';
 import { fromAnotherArktypeCopy } from '@repo/test-utils/another-arktype-copy';
 import { type Type, type } from 'arktype';

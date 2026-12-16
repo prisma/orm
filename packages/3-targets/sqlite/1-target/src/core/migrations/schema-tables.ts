@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SchemaTables } from '@internal/family-sql/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { sqliteIdentifiersCollide } from './identifier-case';
 

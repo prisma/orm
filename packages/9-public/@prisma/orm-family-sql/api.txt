@@ -433,7 +433,6 @@
 (not exported) type BuiltDeclaredIndexOf<Definition, ModelName extends ModelNames<Definition>, Constraint> = IndexNaming<Definition, ModelName, Constraint> & { readonly columns: IndexColumns<Definition, ModelName, Constraint>; readonly unique: boolean; } & IndexMethod<Definition, ModelName, Constraint>
 (not exported) type BuiltDeclaredIndexesOf<Definition, ModelName extends ModelNames<Definition>, Constraints extends readonly unknown[]> = { readonly [K in keyof Constraints]: BuiltDeclaredIndexOf<Definition, ModelName, Constraints[K]>; }[number]
 (not exported) type BuiltDocumentScopedTypes<Definition> = { readonly [K in keyof DefinitionTypes<Definition> as DefinitionTypes<Definition>[K] extends AuthoredStorageTypeInstance ? K : never]: DefinitionTypes<Definition>[K] & { readonly dataType: string; }; }
-(not exported) type BuiltDomain<Definition> = BuiltDocumentScopedTypes<Definition> extends Record<never, never> ? Record<never, never> : { readonly __unbound__: { readonly types: BuiltDocumentScopedTypes<Definition>; }; }
 (not exported) type BuiltDomainNamespace<Definition, Ns extends string> = { readonly models: { readonly [ModelName in ModelsInNamespace<Definition, Ns>]: BuiltModels<Definition>[ModelName]; }; } & (HoldsDefinitionEnums<Definition, Ns> extends true ? { readonly enum: EnumHandleEntries<DefinitionEnums<Definition>>; readonly enumMemberTypes?: EnumHandleMemberTypes<DefinitionEnums<Definition>, CodecTypesFromDefinition<Definition>>; } : Record<never, never>)
 (not exported) type BuiltDomainNamespaces<Definition> = { readonly [Ns in DomainNamespaceIds<Definition>]: BuiltDomainNamespace<Definition, Ns>; }
 (not exported) type BuiltExecution<Definition> = [ExecutionDefaultEntries<Definition>] extends [never] ? { readonly execution?: ContractExecutionSection; } : { readonly execution: ContractExecutionSection & { readonly mutations: { readonly defaults: ReadonlyArray<ExecutionDefaultEntries<Definition>>; }; }; }
@@ -727,7 +726,7 @@
 (not exported) type LockMethodArgs<Capabilities, Strength extends LockStrength> = HasCapabilities<Capabilities, LockOptionCapabilities['of'] | LockStrengthCapabilities[Strength]> extends true ? [options?: LockWaitOptions<Capabilities>] : never
 (not exported) type LockOf<QC extends QueryContext, S extends Scope> = HasCapabilities<QC['capabilities'], LockOptionCapabilities['of']> extends true ? { readonly of?: ReadonlyArray<keyof S['namespaces'] & string>; } : { readonly of?: never; }
 (not exported) type LockOptions<QC extends QueryContext, S extends Scope> = LockOf<QC, S> & LockWaitOptions<QC['capabilities']>
-(not exported) type Log_2 = RuntimeLog
+(not exported) type Log = RuntimeLog
 (not exported) type Logical<CT extends CodecTypes_2> = <T extends CodecExpression<BooleanCodecId<CT>, boolean, CT>[]>(...operands: T) => FunctionCondition<CT, OperandsNullable<T[number]>>
 (not exported) type Lookup<T, Key> = Key extends keyof T ? T[Key] : never
 (not exported) type ManyToManyRelation<ToModel extends string = string, ThroughModel extends string = string, FromField extends readonly string[] | string = readonly string[] | string, ToField extends readonly string[] | string = readonly string[] | string> = { readonly kind: 'manyToMany'; readonly toModel: RelationModelSource<ToModel>; readonly through: RelationModelSource<ThroughModel>; readonly from: FromField; readonly to: ToField; }
@@ -963,7 +962,7 @@
 (not exported) type SpecPreResolved<Spec extends ContractRawRowSpec<CT>, CT extends Record<string, { readonly output: unknown; }>> = { [K in keyof Spec as typeof columnOutput extends keyof Spec[K] ? K : never]: NonNullable<Spec[K][typeof columnOutput & keyof Spec[K]]>; }
 (not exported) type SpecScopeFields<Spec extends ContractRawRowSpec<CT>, CT extends Record<string, { readonly output: unknown; }>> = { [K in keyof Spec]: EntryScopeField<Spec[K]> extends (infer F extends ScopeField) ? F : never; }
 (not exported) type SqlContext<Fields extends Record<string, ScalarFieldBuilder>, IndexTypes extends IndexTypeMap_2 = Record<never, never>> = { readonly cols: FieldRefs<Fields>; readonly constraints: PackAwareSqlConstraints<IndexTypes>; }
-(not exported) type SqlContractResult<Definition> = ContractWithTypeMaps<Omit<Contract<BuiltStorage<Definition>>, 'domain' | 'execution'> & BuiltExecution<Definition> & { readonly target: DefinitionTargetId<Definition>; readonly targetFamily: 'sql'; } & { readonly domain: { readonly namespaces: BuiltDomainNamespaces<Definition>; } & BuiltDomain<Definition>; } & { readonly extensions: DefinitionExtensions<Definition>; readonly requiredCapabilities: DerivedCapabilities<Definition>; }, { readonly codecTypes: CodecTypesFromDefinition<Definition>; readonly queryOperationTypes: QueryOperationTypesFromDefinition<Definition>; readonly fieldOutputTypes: ResolvedTypeMap<FieldTypesFromDomain<BuiltDomainNamespaces<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, FieldTypeOverrides<Definition>, 'output', BuiltStorage<Definition>['namespaces']>>; readonly fieldInputTypes: ResolvedTypeMap<FieldTypesFromDomain<BuiltDomainNamespaces<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, FieldTypeOverrides<Definition>, 'input', BuiltStorage<Definition>['namespaces']>>; readonly storageColumnTypes: ResolvedTypeMap<ColumnTypesFromStorage<BuiltStorage<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, ColumnTypeOverrides<Definition>, 'output'>>; readonly storageColumnInputTypes: ResolvedTypeMap<ColumnTypesFromStorage<BuiltStorage<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, ColumnTypeOverrides<Definition>, 'input'>>; readonly aggregateTypes: AggregateTypesFromDefinition<Definition>; }>
+(not exported) type SqlContractResult<Definition> = ContractWithTypeMaps<Omit<Contract<BuiltStorage<Definition>>, 'domain' | 'execution'> & BuiltExecution<Definition> & { readonly target: DefinitionTargetId<Definition>; readonly targetFamily: 'sql'; } & { readonly domain: { readonly namespaces: BuiltDomainNamespaces<Definition>; }; } & { readonly extensions: DefinitionExtensions<Definition>; readonly requiredCapabilities: DerivedCapabilities<Definition>; }, { readonly codecTypes: CodecTypesFromDefinition<Definition>; readonly queryOperationTypes: QueryOperationTypesFromDefinition<Definition>; readonly fieldOutputTypes: ResolvedTypeMap<FieldTypesFromDomain<BuiltDomainNamespaces<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, FieldTypeOverrides<Definition>, 'output', BuiltStorage<Definition>['namespaces']>>; readonly fieldInputTypes: ResolvedTypeMap<FieldTypesFromDomain<BuiltDomainNamespaces<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, FieldTypeOverrides<Definition>, 'input', BuiltStorage<Definition>['namespaces']>>; readonly storageColumnTypes: ResolvedTypeMap<ColumnTypesFromStorage<BuiltStorage<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, ColumnTypeOverrides<Definition>, 'output'>>; readonly storageColumnInputTypes: ResolvedTypeMap<ColumnTypesFromStorage<BuiltStorage<Definition>, CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, ColumnTypeOverrides<Definition>, 'input'>>; readonly aggregateTypes: AggregateTypesFromDefinition<Definition>; }>
 (not exported) type SqlEntries<TContract extends Contract<SqlStorage>> = DefaultNamespaceEntries<TContract['storage']>
 (not exported) type SqlForeignKeys<SqlSpec extends SqlStageSpec | undefined> = SqlSpec extends { readonly foreignKeys?: infer ForeignKeys extends readonly unknown[]; } ? ForeignKeys : readonly []
 (not exported) type SqlIndexElements = { readonly columns: readonly string[]; readonly expression?: never; } | { readonly columns?: never; readonly expression: string; }
@@ -1157,7 +1156,6 @@
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property target: TargetPackRef<'sql', string>
 ./contract-psl/provider: type RebuildWithRequiredCapabilities = (requiredCapabilities: RequiredCapabilities) => ContractConfig
-./contract-ts/config-types: export type ContractConfig from @prisma/orm-framework/config/config-types
 ./contract-ts/config-types: function refuseOtherTargetOnLoad(config: ContractConfig, expected: ConfigTarget): ContractConfig
 ./contract-ts/config-types: function typescriptContract(contract: Contract, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts/config-types: function typescriptContractFromPath(contractPath: string, output: string | undefined, options: TypeScriptContractFromPathOptions): ContractConfig
@@ -1213,13 +1211,6 @@
 ./contract-ts/contract-builder: const rel: { belongsTo: typeof belongsTo; hasMany: typeof hasMany; hasOne: typeof hasOne; manyToMany: typeof manyToMany; }
 ./contract-ts/contract-builder: const unbound: unique symbol
 ./contract-ts/contract-builder: deprecated: class ScalarFieldBuilder, required method defaultSql(expression: string): ScalarFieldBuilder<WithColumnDefault<State>>
-./contract-ts/contract-builder: export bindEnumType from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export enumType from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export member from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type CodecInput from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type CodecTypeMap from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type EnumMember from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type EnumTypeHandle from @prisma/orm-framework/contract-authoring
 ./contract-ts/contract-builder: export type class ContractModelBuilder<ModelName extends string | undefined, Fields extends Record<string, ScalarFieldBuilder>, Relations extends Record<string, AnyRelationBuilder> = Record<never, never>, AttributesSpec extends ModelAttributesSpec | undefined = undefined, SqlSpec extends SqlStageSpec | undefined = undefined, IndexTypes extends IndexTypeMap_2 = Record<never, never>, TSpaceId extends string = '<self>', Namespace extends string | undefined = string | undefined>
 ./contract-ts/contract-builder: export type class ScalarFieldBuilder<State extends AnyScalarFieldState = AnyScalarFieldState> implements ScalarFieldDeclarationBuilder
 ./contract-ts/contract-builder: export type class SqlExpression
@@ -1595,10 +1586,8 @@
 ./contract/types: const DEFAULT_FK_CONSTRAINT = true
 ./contract/types: const DEFAULT_FK_INDEX = true
 ./contract/types: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract/types: export type RelationNamesOf from @prisma/orm-framework/components/runtime
 ./contract/types: export type Scalars from @prisma/orm-framework/components/runtime
 ./contract/types: export type Shape from @prisma/orm-framework/components/runtime
-./contract/types: export type ShapeSpec from @prisma/orm-framework/components/runtime
 ./contract/types: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract/types: function checkConstraintInputFromSerialized(flat: SerializedCheckConstraint): CheckConstraintInput
 ./contract/types: function indexInputFromSerialized(flat: SerializedIndex): IndexInput
@@ -1827,10 +1816,8 @@
 ./contract: const sqlRawDataType: SqlDataType<SqlRawTypeParams>
 ./contract: const tableEntityKind: EntityKindDescriptor<HydratableStorageTable, StorageTable>
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract: export type RelationNamesOf from @prisma/orm-framework/components/runtime
 ./contract: export type Scalars from @prisma/orm-framework/components/runtime
 ./contract: export type Shape from @prisma/orm-framework/components/runtime
-./contract: export type ShapeSpec from @prisma/orm-framework/components/runtime
 ./contract: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract: function buildSqlSchemaQualifiedView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSchemaQualifiedView<TContract>
@@ -2135,6 +2122,9 @@
 ./family/control-adapter: interface ExecuteRequestLowerer, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
 ./family/control-adapter: interface Lowerer
 ./family/control-adapter: interface Lowerer, required method lower(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): LoweredStatement
+./family/control-adapter: interface SqlContractStore, required method readContract(options: { readonly adapter: SqlControlAdapter<TTarget>; readonly driver: SqlControlDriverInstance<TTarget>; readonly storageHash: string; }): Promise<unknown>
+./family/control-adapter: interface SqlContractStore, required method storeContract(options: { readonly adapter: SqlControlAdapter<TTarget>; readonly driver: SqlControlDriverInstance<TTarget>; readonly storageHash: string; readonly contractJson: unknown; }): Promise<void>
+./family/control-adapter: interface SqlContractStore<TTarget extends string = string>
 ./family/control-adapter: interface SqlControlAdapter, optional method holdSignatureLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
 ./family/control-adapter: interface SqlControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface SqlControlAdapter, readonly required property signatureLocation: string
@@ -2149,7 +2139,7 @@
 ./family/control-adapter: interface SqlControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<TTarget>, policies: DatabasePolicies): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<TTarget>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./family/control-adapter: interface SqlControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<TTarget>, fn: () => Promise<T>): Promise<T>
-./family/control-adapter: interface SqlControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<TTarget>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }): Promise<void>
+./family/control-adapter: interface SqlControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<TTarget>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'sql', TTarget>, ExecuteRequestLowerer
 ./family/control: class StorageRenames
 ./family/control: class StorageRenames, constructor(statements: readonly ResolvedRenameStatement[], fromContract: Contract<SqlStorage>, contract: Contract<SqlStorage>, sameName: SameName)
@@ -2181,12 +2171,6 @@
 ./family/control: const SQL_OPERATIONS_OPEN_PLACES: readonly DocumentPlace[]
 ./family/control: const exactName: SameName
 ./family/control: export default = const _default: SqlFamilyDescriptor
-./family/control: export type MigrationOperationClass from @prisma/orm-framework/components/control
-./family/control: export type MigrationOperationPolicy from @prisma/orm-framework/components/control
-./family/control: export type MigrationPlan from @prisma/orm-framework/components/control
-./family/control: export type MigrationPlanOperation from @prisma/orm-framework/components/control
-./family/control: export type MigrationPlannerConflict from @prisma/orm-framework/components/control
-./family/control: export type TargetMigrationsCapability from @prisma/orm-framework/components/control
 ./family/control: function appliedStatementsInOrder(statements: readonly ResolvedMigrationStatement[], planned: readonly PlannedStatement[], operationIndexesPlannedWithDiff: (statement: ResolvedMigrationStatement) => readonly number[]): readonly AppliedMigrationStatement[]
 ./family/control: function backfillOfDefaultedField(statements: readonly ResolvedMigrationStatement[], fromContract: ContractWithDomain | null, contract: Contract<SqlStorage>): SqlPlannerConflict | undefined
 ./family/control: function changeInContractSource(change: string): string
@@ -2412,12 +2396,14 @@
 ./family/control: interface SchemaTables, required method tablesNamed(namespaceId: string, table: string): readonly string[]
 ./family/control: interface SingleOperationCall
 ./family/control: interface SingleOperationCall, readonly required property operationClass: MigrationOperationClass
+./family/control: interface SqlControlAdapterDescriptor, readonly optional property contractStore?: SqlContractStore<TTargetId>
 ./family/control: interface SqlControlAdapterDescriptor, readonly optional property queryOperations?: () => SqlOperationDescriptors
 ./family/control: interface SqlControlAdapterDescriptor<TTargetId extends string> extends ControlAdapterDescriptor<'sql', TTargetId, SqlControlAdapter<TTargetId>>
 ./family/control: interface SqlControlExtensionDescriptor, readonly optional property contractSpace?: ContractSpace<Contract<SqlStorage>>
 ./family/control: interface SqlControlExtensionDescriptor, readonly optional property queryOperations?: () => SqlOperationDescriptors
 ./family/control: interface SqlControlExtensionDescriptor<TTargetId extends string> extends ControlExtensionDescriptor<'sql', TTargetId>
 ./family/control: interface SqlControlFamilyInstance extends ControlFamilyInstance<'sql', SqlSchemaIRNode>, SchemaViewCapable<SqlSchemaIRNode>, PslContractInferCapable<SqlSchemaIRNode>, PslContractBuildCapable<Contract<SqlStorage>>, OperationPreviewCapable, SqlFamilyInstanceState
+./family/control: interface SqlControlFamilyInstance, optional method readContract?(options: { readonly driver: SqlControlDriverInstance<string>; readonly storageHash: string; }): Promise<unknown>
 ./family/control: interface SqlControlFamilyInstance, required method classifyEntityKind(issue: SchemaDiffIssue): string | undefined
 ./family/control: interface SqlControlFamilyInstance, required method classifySubjectGranularity(issue: SchemaDiffIssue): DiffSubjectGranularity | undefined
 ./family/control: interface SqlControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
@@ -2431,7 +2417,7 @@
 ./family/control: interface SqlControlFamilyInstance, required method updateSignature(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly expectedFrom: string; readonly destination: ContractSignatureDestination; }): Promise<boolean>
 ./family/control: interface SqlControlFamilyInstance, required method verify(options: { readonly driver: SqlControlDriverInstance<string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./family/control: interface SqlControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: SqlSchemaIRNode; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>; }): VerifyDatabaseSchemaResult
-./family/control: interface SqlControlFamilyInstance, required method writeLedgerEntry(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }; }): Promise<void>
+./family/control: interface SqlControlFamilyInstance, required method writeLedgerEntry(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson: unknown; }; }): Promise<void>
 ./family/control: interface SqlControlTargetDescriptor, readonly optional property buildPslContract?: (contract: TContract, context: SqlPslBuildContext) => PslDocumentAst
 ./family/control: interface SqlControlTargetDescriptor, readonly optional property databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn
 ./family/control: interface SqlControlTargetDescriptor, readonly optional property inferPslContract?: (schema: SqlSchemaIRNode, context: SqlPslBuildContext, describedContracts?: readonly SqlDescribedContractSpace[]) => Promise<PslDocumentAst>
@@ -3564,10 +3550,6 @@
 ./relational-core/ast: const sqlRawDescriptor: SqlRawDescriptor
 ./relational-core/ast: const sqlTextDescriptor: SqlTextDescriptor
 ./relational-core/ast: const sqlVarcharDescriptor: SqlVarcharDescriptor
-./relational-core/ast: export type CodecCallContext from @prisma/orm-framework/components/codec
-./relational-core/ast: export type CodecDescriptor from @prisma/orm-framework/components/codec
-./relational-core/ast: export type CodecRef from @prisma/orm-framework/components/codec
-./relational-core/ast: export type CodecTrait from @prisma/orm-framework/components/codec
 ./relational-core/ast: function collectOrderedParamRefs(ast: AnyQueryAst): ReadonlyArray<AnyParamRef>
 ./relational-core/ast: function encodeListLiteralDefault(codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>, codecRef: CodecRef, elements: readonly JsonValue[], where: LiteralDefaultColumn): Promise<readonly EncodedLiteralDefault[] | undefined>
 ./relational-core/ast: function encodeLiteralDefault(codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>, codecRef: CodecRef, value: ColumnDefaultLiteralInputValue, where: LiteralDefaultColumn): Promise<EncodedLiteralDefault | undefined>
@@ -4512,10 +4494,6 @@
 ./relational-core: const sqlRawDescriptor: SqlRawDescriptor
 ./relational-core: const sqlTextDescriptor: SqlTextDescriptor
 ./relational-core: const sqlVarcharDescriptor: SqlVarcharDescriptor
-./relational-core: export type CodecCallContext from @prisma/orm-framework/components/codec
-./relational-core: export type CodecDescriptor from @prisma/orm-framework/components/codec
-./relational-core: export type CodecRef from @prisma/orm-framework/components/codec
-./relational-core: export type CodecTrait from @prisma/orm-framework/components/codec
 ./relational-core: function buildOperation<R extends ScopeField>(spec: BuildOperationSpec<R>): Expression<R>
 ./relational-core: function codecOf(value: unknown): CodecRef | undefined
 ./relational-core: function collectOrderedParamRefs(ast: AnyQueryAst): ReadonlyArray<AnyParamRef>
@@ -4838,20 +4816,6 @@
 ./runtime: const ea_preparedStatementExecute: unique symbol
 ./runtime: const ea_preparedStatementQuery: unique symbol
 ./runtime: const ea_transactionStart: unique symbol
-./runtime: export type Activity from @prisma/orm-framework/components/runtime
-./runtime: export type ActivityEndedResult from @prisma/orm-framework/components/runtime
-./runtime: export type ActivityFinalizedResult from @prisma/orm-framework/components/runtime
-./runtime: export type ActivityInterceptResult from @prisma/orm-framework/components/runtime
-./runtime: export type ActivityParent from @prisma/orm-framework/components/runtime
-./runtime: export type ClientActivity from @prisma/orm-framework/components/runtime
-./runtime: export type ClientActivityEnd from @prisma/orm-framework/components/runtime
-./runtime: export type ClientActivityKind from @prisma/orm-framework/components/runtime
-./runtime: export type ClientActivityResult from @prisma/orm-framework/components/runtime
-./runtime: export type ExecuteInterceptResult from @prisma/orm-framework/components/runtime
-./runtime: export type Log = RuntimeLog from @prisma/orm-framework/components/runtime
-./runtime: export type QueryInterceptResult from @prisma/orm-framework/components/runtime
-./runtime: export type RuntimeMode from @prisma/orm-framework/components/runtime
-./runtime: export type StartActivity from @prisma/orm-framework/components/runtime
 ./runtime: function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void
 ./runtime: function budgets(options?: BudgetsOptions): SqlMiddleware
 ./runtime: function createAstCodecRegistry(descriptors: CodecDescriptorRegistry): ContractCodecRegistry
@@ -4957,7 +4921,7 @@
 ./runtime: interface RuntimeConnection, required method release(): Promise<void>
 ./runtime: interface RuntimeConnection, required method transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>
 ./runtime: interface RuntimeExecutionOptions
-./runtime: interface RuntimeExecutionOptions, readonly optional property log?: Log_2
+./runtime: interface RuntimeExecutionOptions, readonly optional property log?: Log
 ./runtime: interface RuntimeExecutionOptions, readonly optional property middleware?: readonly SqlMiddleware[]
 ./runtime: interface RuntimeExecutionOptions, readonly optional property mode?: RuntimeMode
 ./runtime: interface RuntimeExecutionOptions, readonly optional property verifyContractSignature?: VerifyContractSignatureOption

@@ -154,7 +154,7 @@ describe('AddPrimaryKeyCall', () => {
   });
 
   it('renderTypeScript() omits schema for the unbound namespace', () => {
-    const call = new AddPrimaryKeyCall('__unbound__', 'user', 'user_pkey', ['id']);
+    const call = new AddPrimaryKeyCall('unbound', 'user', 'user_pkey', ['id']);
     expect(call.renderTypeScript()).toBe(
       'this.addPrimaryKey({ table: "user", constraint: "user_pkey", columns: ["id"] })',
     );

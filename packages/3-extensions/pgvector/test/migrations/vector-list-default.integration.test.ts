@@ -10,6 +10,7 @@ import {
   type Contract,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sqlFamilyDescriptor from '@internal/family-sql/control';
@@ -20,7 +21,6 @@ import {
   type MigrationOperationPolicy,
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import { SqlStorage, type StorageColumnInput } from '@internal/sql-contract/types';

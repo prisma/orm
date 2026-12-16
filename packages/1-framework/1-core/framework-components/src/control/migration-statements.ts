@@ -1,7 +1,11 @@
-import { asNamespaceId, type ContractWithDomain, type NamespaceId } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type ContractWithDomain,
+  type NamespaceId,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
-import { UNBOUND_NAMESPACE_ID } from '../ir/namespace';
 
 /** A model: its namespace and its name as the contract source writes it, never a table name. */
 export interface ModelCoordinate {

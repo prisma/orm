@@ -1,7 +1,6 @@
 import { mkdir, rm } from 'node:fs/promises';
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { computeMigrationHash } from '@internal/migration-tools/hash';

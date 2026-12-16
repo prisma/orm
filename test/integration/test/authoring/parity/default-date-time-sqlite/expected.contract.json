@@ -6,12 +6,12 @@
   "roots": {
     "t": {
       "model": "T",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "T": {
             "fields": {
@@ -40,7 +40,7 @@
                   "column": "instant"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "t"
             }
           }
@@ -50,7 +50,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "t": {
@@ -79,10 +79,10 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "b5c947ff219d931f9e91bbbfd44041504a45599f730f7038d14767273d06ff39"
+    "storageHash": "bdfbf47f61d21698783c2c8551e13ca0849e0b5d7706f4c2bb5f8424d4d2c26f"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

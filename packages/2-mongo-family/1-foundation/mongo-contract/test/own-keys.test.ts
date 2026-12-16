@@ -1,5 +1,10 @@
-import { type ContractModel, coreHash, crossRef, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type ContractModel,
+  coreHash,
+  crossRef,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { MongoContract, MongoModelStorage } from '../src/contract-types';

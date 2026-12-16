@@ -272,7 +272,6 @@
 ./components/authoring: function tsTaggedTemplateSource(tag: string, text: string): { readonly source: string; readonly usesTag: boolean; }
 ./components/authoring: function typeChoiceArgumentsFromObject(helperPath: string, descriptor: AuthoringTypeChoiceDescriptor, written: readonly unknown[]): readonly unknown[]
 ./components/authoring: function typeConstructorLookup(namespace: { readonly [name: string]: object; }): (name: string) => AuthoringTypeConstructorDescriptor | undefined
-./components/authoring: function unknownTypeChoiceArgumentMessage(subject: string, descriptor: AuthoringTypeChoiceDescriptor, name: string): string
 ./components/authoring: function validateAuthoringHelperArguments(helperPath: string, descriptors: readonly HelperArgumentDescriptor[] | undefined, args: readonly unknown[]): void
 ./components/authoring: function validateAuthoringTypeChoiceParams(helperPath: string, choice: AuthoringTypeChoiceDescriptor, chosen: AuthoringTypeConstructorDescriptor, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void
 ./components/authoring: function validateAuthoringTypeParams(helperPath: string, template: AuthoringStorageTypeTemplate, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void
@@ -900,6 +899,7 @@
 ./components/control: function failedPostcheckWhy(check: FailedCheck): string
 ./components/control: function failedPrecheckWhy(check: FailedCheck): string
 ./components/control: function fieldStatementText(contract: ContractWithDomain, field: FieldCoordinate): string
+./components/control: function hasContractStore<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & ContractStoreCapable<TFamilyId>
 ./components/control: function hasMigrations<TFamilyId extends string, TTargetId extends string>(target: ControlTargetDescriptor<TFamilyId, TTargetId>): target is MigratableTargetDescriptor<TFamilyId, TTargetId>
 ./components/control: function hasOperationPreview<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & OperationPreviewCapable
 ./components/control: function hasPslContractBuild<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & PslContractBuildCapable
@@ -971,6 +971,8 @@
 ./components/control: interface ContractSpaceHeadRef
 ./components/control: interface ContractSpaceHeadRef, readonly required property hash: string
 ./components/control: interface ContractSpaceHeadRef, readonly required property invariants: readonly string[]
+./components/control: interface ContractStoreCapable, required method readContract(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly storageHash: string; }): Promise<unknown>
+./components/control: interface ContractStoreCapable<TFamilyId extends string = string>
 ./components/control: interface ControlAdapterDescriptor, required method create(stack: ControlStack<TFamilyId, TTargetId>): TAdapterInstance
 ./components/control: interface ControlAdapterDescriptor<TFamilyId extends string, TTargetId extends string, TAdapterInstance extends ControlAdapterInstance<TFamilyId, TTargetId> = ControlAdapterInstance<TFamilyId, TTargetId>> extends AdapterDescriptor<TFamilyId, TTargetId>
 ./components/control: interface ControlAdapterInstance<TFamilyId extends string, TTargetId extends string> extends AdapterInstance<TFamilyId, TTargetId>
@@ -1501,7 +1503,6 @@
 ./components/ir: class NamespaceBase, abstract readonly required property id: string
 ./components/ir: class NamespaceBase, abstract readonly required property kind: string
 ./components/ir: class NamespaceBase, readonly required property get isUnbound(): boolean
-./components/ir: const UNBOUND_NAMESPACE_ID: "__unbound__"
 ./components/ir: function buildNamespacedEntities<TMap>(storage: Storage, builtinKinds: readonly string[]): TMap
 ./components/ir: function buildSingleNamespaceView<TView>(storage: Storage, builtinKinds: readonly string[]): TView
 ./components/ir: function changedElementCoordinates(from: Pick<StorageBase, 'namespaces'> | null, to: Pick<StorageBase, 'namespaces'>): EntityCoordinate[]
@@ -1529,7 +1530,6 @@
 ./components/ir: type DefaultNamespaceEntries<TStorage extends { readonly namespaces: object; }> = TStorage['namespaces'] extends Record<typeof UNBOUND_NAMESPACE_ID, { readonly entries: infer E; }> ? E : never
 ./components/ir: type NamespacedEntities<TStorage extends { readonly namespaces: object; }, TBuiltinKinds extends string> = { readonly [Ns in keyof TStorage['namespaces']]: SingleNamespaceView<EntriesOf<TStorage['namespaces'][Ns]>, TBuiltinKinds>; }
 ./components/ir: type SingleNamespaceView<TEntries, TBuiltinKinds extends string> = { readonly [K in TBuiltinKinds]-?: K extends keyof TEntries ? NonNullable<TEntries[K]> : Record<string, never>; } & { readonly entries: { readonly [K in Exclude<keyof TEntries, TBuiltinKinds | number | symbol> as string extends K ? never : K]: TEntries[K]; }; }
-./components/psl-ast: const UNBOUND_PSL_NAMESPACE_NAME = "unbound"
 ./components/psl-ast: const UNSPECIFIED_PSL_NAMESPACE_ID = "__unspecified__"
 ./components/psl-ast: function flatPslModels(ast: PslDocumentAst): readonly PslModel[]
 ./components/psl-ast: function makePslNamespace(init: { readonly kind: 'namespace'; readonly name: string; readonly entries: Readonly<Record<string, Readonly<Record<string, PslNamespaceEntry>>>>; readonly span: PslSpan; }): PslNamespace
@@ -1939,8 +1939,6 @@
 ./components: const SAFE_INTEGER_BIGINT_RANGE: BigIntRange
 ./components: const SAFE_INTEGER_RANGE: IntegerRange
 ./components: const TIMESTAMP_NOW_GENERATOR_ID: "timestampNow"
-./components: const UNBOUND_NAMESPACE_ID: "__unbound__"
-./components: const UNBOUND_PSL_NAMESPACE_NAME = "unbound"
 ./components: const UNSPECIFIED_PSL_NAMESPACE_ID = "__unspecified__"
 ./components: const VERIFY_CODE_SCHEMA_FAILURE = "CONTRACT.SCHEMA_VERIFICATION_FAILED"
 ./components: const VERIFY_CODE_SIGNATURE_MISMATCH = "CONTRACT.SIGNATURE_MISMATCH"
@@ -2045,6 +2043,7 @@
 ./components: function freezeNode<T extends IRNode>(node: T): T
 ./components: function getAuthoringTypeChoice(contributions: undefined | { readonly type?: AuthoringTypeNamespace; }, path: readonly string[]): undefined | { readonly descriptor: AuthoringTypeChoiceDescriptor; readonly constructorNamed: (name: string) => AuthoringTypeConstructorDescriptor | undefined; }
 ./components: function getAuthoringTypeConstructor(contributions: undefined | { readonly type?: AuthoringTypeNamespace; }, path: readonly string[]): AuthoringTypeConstructorDescriptor | undefined
+./components: function hasContractStore<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & ContractStoreCapable<TFamilyId>
 ./components: function hasMigrations<TFamilyId extends string, TTargetId extends string>(target: ControlTargetDescriptor<TFamilyId, TTargetId>): target is MigratableTargetDescriptor<TFamilyId, TTargetId>
 ./components: function hasOperationPreview<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & OperationPreviewCapable
 ./components: function hasPslContractBuild<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & PslContractBuildCapable
@@ -2135,7 +2134,6 @@
 ./components: function tsTaggedTemplateSource(tag: string, text: string): { readonly source: string; readonly usesTag: boolean; }
 ./components: function typeChoiceArgumentsFromObject(helperPath: string, descriptor: AuthoringTypeChoiceDescriptor, written: readonly unknown[]): readonly unknown[]
 ./components: function typeConstructorLookup(namespace: { readonly [name: string]: object; }): (name: string) => AuthoringTypeConstructorDescriptor | undefined
-./components: function unknownTypeChoiceArgumentMessage(subject: string, descriptor: AuthoringTypeChoiceDescriptor, name: string): string
 ./components: function validateAuthoringHelperArguments(helperPath: string, descriptors: readonly HelperArgumentDescriptor[] | undefined, args: readonly unknown[]): void
 ./components: function validateAuthoringTypeChoiceParams(helperPath: string, choice: AuthoringTypeChoiceDescriptor, chosen: AuthoringTypeConstructorDescriptor, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void
 ./components: function validateAuthoringTypeParams(helperPath: string, template: AuthoringStorageTypeTemplate, typeParams: Record<string, unknown> | undefined, paramsSchema: StandardSchemaV1<unknown> | undefined): void
@@ -2469,6 +2467,8 @@
 ./components: interface ContractSpaceHeadRef
 ./components: interface ContractSpaceHeadRef, readonly required property hash: string
 ./components: interface ContractSpaceHeadRef, readonly required property invariants: readonly string[]
+./components: interface ContractStoreCapable, required method readContract(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly storageHash: string; }): Promise<unknown>
+./components: interface ContractStoreCapable<TFamilyId extends string = string>
 ./components: interface ControlAdapterDescriptor, required method create(stack: ControlStack<TFamilyId, TTargetId>): TAdapterInstance
 ./components: interface ControlAdapterDescriptor<TFamilyId extends string, TTargetId extends string, TAdapterInstance extends ControlAdapterInstance<TFamilyId, TTargetId> = ControlAdapterInstance<TFamilyId, TTargetId>> extends AdapterDescriptor<TFamilyId, TTargetId>
 ./components: interface ControlAdapterInstance<TFamilyId extends string, TTargetId extends string> extends AdapterInstance<TFamilyId, TTargetId>
@@ -3543,7 +3543,7 @@
 ./config/config-types: interface FormatterConfig, readonly optional property newline?: 'CRLF' | 'LF'
 ./config/config-types: interface PrismaConfig, readonly optional property baseDir?: string
 ./config/config-types: interface PrismaConfig, readonly optional property contract?: ContractConfig
-./config/config-types: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; }
+./config/config-types: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly ledgerContracts?: boolean; }
 ./config/config-types: interface PrismaConfig, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId, ControlDriverInstance<TFamilyId, TTargetId>, TConnection>
 ./config/config-types: interface PrismaConfig, readonly optional property extensions?: readonly ControlExtensionDescriptor<TFamilyId, TTargetId>[]
 ./config/config-types: interface PrismaConfig, readonly optional property formatter?: FormatterConfig
@@ -3607,7 +3607,7 @@
 ./config: interface FormatterConfig, readonly optional property newline?: 'CRLF' | 'LF'
 ./config: interface PrismaConfig, readonly optional property baseDir?: string
 ./config: interface PrismaConfig, readonly optional property contract?: ContractConfig
-./config: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; }
+./config: interface PrismaConfig, readonly optional property db?: { readonly connection?: TConnection; readonly ledgerContracts?: boolean; }
 ./config: interface PrismaConfig, readonly optional property driver?: ControlDriverDescriptor<TFamilyId, TTargetId, ControlDriverInstance<TFamilyId, TTargetId>, TConnection>
 ./config: interface PrismaConfig, readonly optional property extensions?: readonly ControlExtensionDescriptor<TFamilyId, TTargetId>[]
 ./config: interface PrismaConfig, readonly optional property formatter?: FormatterConfig
@@ -3686,7 +3686,7 @@
 ./contract/contract-validation-error: class ContractValidationError, readonly required property meta: Readonly<Record<string, unknown>> | undefined
 ./contract/contract-validation-error: class ContractValidationError, readonly required property phase: ContractValidationPhase
 ./contract/contract-validation-error: type ContractValidationPhase = NonExhaustive<'domain' | 'storage' | 'structural'>
-./contract/default-namespace: const UNBOUND_DOMAIN_NAMESPACE_ID: "__unbound__"
+./contract/default-namespace: const UNBOUND_NAMESPACE_ID: "unbound"
 ./contract/enum-accessor: function buildNamespacedEnums<TContract extends Contract>(domain: TContract['domain'], codecFor: EnumMemberCodecFor): NamespacedEnums<TContract>
 ./contract/enum-accessor: function createEnumAccessor(contractEnum: ContractEnum, codec?: EnumMemberCodec): EnumAccessor
 ./contract/enum-accessor: interface EnumAccessor
@@ -3768,7 +3768,7 @@
 ./contract/types: const ContractValueObjectFieldSchema: ObjectType<{ nullable: boolean; type: { kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }; many?: false | { elementNullable: boolean; }; dict?: true; valueSet?: { plane: "storage"; namespaceId: string; entityKind: "valueSet"; entityName: string; spaceId?: string; }; }, {}>
 ./contract/types: const ContractValueObjectSchema: ObjectType<{ fields: { [x: string]: { nullable: boolean; type: { kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }; many?: false | { elementNullable: boolean; }; dict?: true; valueSet?: { plane: "storage"; namespaceId: string; entityKind: "valueSet"; entityName: string; spaceId?: string; }; }; }; }, {}>
 ./contract/types: const CrossReferenceSchema: ObjectType<CrossReference, {}>
-./contract/types: const UNBOUND_DOMAIN_NAMESPACE_ID: "__unbound__"
+./contract/types: const UNBOUND_NAMESPACE_ID: "unbound"
 ./contract/types: export type const $: unique symbol
 ./contract/types: function asNamespaceId(value: string): NamespaceId
 ./contract/types: function coreHash<const T extends string>(value: T): StorageHashBase<T>
@@ -3945,7 +3945,7 @@
 ./contract: const ContractValueObjectSchema: ObjectType<{ fields: { [x: string]: { nullable: boolean; type: { kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }; many?: false | { elementNullable: boolean; }; dict?: true; valueSet?: { plane: "storage"; namespaceId: string; entityKind: "valueSet"; entityName: string; spaceId?: string; }; }; }; }, {}>
 ./contract: const CrossReferenceSchema: ObjectType<CrossReference, {}>
 ./contract: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
-./contract: const UNBOUND_DOMAIN_NAMESPACE_ID: "__unbound__"
+./contract: const UNBOUND_NAMESPACE_ID: "unbound"
 ./contract: export type const $: unique symbol
 ./contract: function applySpecifierDefaultControlPolicy(contract: Contract, specifierDefault: ControlPolicy | undefined): Contract
 ./contract: function asNamespaceId(value: string): NamespaceId

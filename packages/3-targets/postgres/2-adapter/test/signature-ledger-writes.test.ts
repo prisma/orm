@@ -5,6 +5,7 @@ import {
 import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
+import { postgresContractStore } from '../src/core/control-adapter';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';
 
 interface CapturedCall {
@@ -176,31 +177,63 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     expect(params.slice(0, 5)).toEqual(['app', '001_init', 'mig', 'from', 'to']);
   });
 
-  it('writeLedgerEntry upserts the destination contract by hash before the ledger row', async () => {
+  it('the contract store upserts the contract by hash, so a revisited hash keeps its one row', async () => {
     const driver = createCapturingDriver();
-    await adapter.writeLedgerEntry(driver, 'app', {
-      edgeId: 'edge-1',
-      from: 'from',
-      to: 'to',
-      migrationName: '002_add_post',
-      migrationHash: 'mig',
-      operations: [],
-      destinationContractJson: { models: ['user', 'post'] },
+    await postgresContractStore.storeContract({
+      adapter,
+      driver,
+      storageHash: 'to',
+      contractJson: { models: ['user', 'post'] },
     });
 
-    expect(driver.calls).toHaveLength(2);
-    // Contract store first, keyed by the destination hash; DO NOTHING makes
-    // a rollback cycle revisiting the same contract a no-op.
-    const contractUpsert = driver.calls[0]!;
-    expect(contractUpsert.sql).toBe(
-      'INSERT INTO "prisma"."contract" ("core_hash", "contract_json") ' +
-        'VALUES ($1, $2::jsonb) ON CONFLICT ("core_hash") DO NOTHING',
-    );
-    expect(contractUpsert.params[0]).toBe('to');
-    expect(contractUpsert.params[1]).toBe(JSON.stringify({ models: ['user', 'post'] }));
+    expect(driver.calls).toEqual([
+      {
+        sql:
+          'INSERT INTO "prisma"."contract" ("core_hash", "contract_json") ' +
+          'VALUES ($1, $2::jsonb) ON CONFLICT ("core_hash") DO NOTHING',
+        params: ['to', JSON.stringify({ models: ['user', 'post'] })],
+      },
+    ]);
+  });
 
-    const ledgerInsert = driver.calls[1]!;
-    expect(ledgerInsert.sql).toContain('INSERT INTO "prisma"."ledger"');
-    expect(ledgerInsert.sql).not.toContain('RETURNING');
+  it("the contract store reads nothing from a new database, and refuses a release candidate's tables", async () => {
+    const catalogOnly = (existingTables: readonly string[]) => ({
+      familyId: 'sql' as const,
+      targetId: 'postgres' as const,
+      async query<Row = Record<string, unknown>>(_sql: string, params?: readonly unknown[]) {
+        const table = params?.[1];
+        return {
+          rows: (typeof table === 'string' && existingTables.includes(table) ? [{}] : []) as Row[],
+        };
+      },
+      async close() {},
+    });
+
+    expect(
+      await postgresContractStore.readContract({
+        adapter,
+        driver: catalogOnly([]),
+        storageHash: 'to',
+      }),
+    ).toBeUndefined();
+    await expect(
+      postgresContractStore.readContract({
+        adapter,
+        driver: catalogOnly(['marker']),
+        storageHash: 'to',
+      }),
+    ).rejects.toMatchObject({ code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND' });
+  });
+
+  it('the contract store reads the contract stored under a hash', async () => {
+    const driver = createCapturingDriver([{ contract_json: { models: ['user'] } }]);
+
+    expect(
+      await postgresContractStore.readContract({ adapter, driver, storageHash: 'to' }),
+    ).toEqual({ models: ['user'] });
+    expect(driver.calls.at(-1)).toEqual({
+      sql: 'SELECT "contract"."contract_json" AS "contract_json" FROM "prisma"."contract" WHERE "contract"."core_hash" = $1',
+      params: ['to'],
+    });
   });
 });

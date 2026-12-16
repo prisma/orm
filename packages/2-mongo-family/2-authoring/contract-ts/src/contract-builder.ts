@@ -1,17 +1,18 @@
-import type {
-  ContractExecutionSection,
-  ContractFieldType,
-  ControlPolicy,
-  CrossReference,
-  EnumMemberValueType,
-  ExecutionHashBase,
-  ExecutionMutationDefault,
-  ExecutionMutationDefaultPhases,
-  ExecutionMutationDefaultValue,
-  FieldTypesFromDomain,
-  JsonValue,
-  ProfileHashBase,
-  StorageHashBase,
+import {
+  type ContractExecutionSection,
+  type ContractFieldType,
+  type ControlPolicy,
+  type CrossReference,
+  type EnumMemberValueType,
+  type ExecutionHashBase,
+  type ExecutionMutationDefault,
+  type ExecutionMutationDefaultPhases,
+  type ExecutionMutationDefaultValue,
+  type FieldTypesFromDomain,
+  type JsonValue,
+  type ProfileHashBase,
+  type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   composePackAuthoringNamespace,
@@ -42,7 +43,6 @@ import {
   type TargetPackRef,
 } from '@internal/framework-components/components';
 import { extractCodecLookup } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type {
   MongoCollection,
   MongoCollectionOptionsAuthoringInput,

@@ -87,8 +87,8 @@ describe('Postgres call classes - per-class renderTypeScript coverage', () => {
     ]);
   });
 
-  it('CreateTableCall omits schema option when schema is __unbound__', () => {
-    const call = new CreateTableCall('__unbound__', 'item', [col('id', 'text', { notNull: true })]);
+  it('CreateTableCall omits schema option when schema is unbound', () => {
+    const call = new CreateTableCall('unbound', 'item', [col('id', 'text', { notNull: true })]);
     expect(call.renderTypeScript()).toBe(
       'this.createTable({ table: "item", columns: [col("id", "text", { notNull: true })] })',
     );

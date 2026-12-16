@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { computeStorageHash } from '@internal/contract/hashing';
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { seedTestSignature } from '@internal/sql-runtime/test/utils';

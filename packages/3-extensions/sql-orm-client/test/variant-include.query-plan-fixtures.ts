@@ -1,7 +1,7 @@
+import type { CodecRef } from '@internal/framework-components/codec';
 import {
   BinaryExpr,
   CodecJsonValueProjection,
-  type CodecRef,
   ColumnRef,
   DerivedTableSource,
   EqColJoinOn,

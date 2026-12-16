@@ -6,12 +6,12 @@
   "roots": {
     "notes": {
       "model": "Note",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Note": {
             "fields": {
@@ -39,7 +39,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "notes": {
@@ -64,11 +64,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "92f6f969b26b95df82eb49556ffcdfdc1c88448f5fd087932703aad7d7bc489a"
+    "storageHash": "d87f0b6fe5e85ab8704b42656d1636da587d836cb8745b6b5f6dd1c78bada10c"
   },
   "requiredCapabilities": [],
   "extensions": {},

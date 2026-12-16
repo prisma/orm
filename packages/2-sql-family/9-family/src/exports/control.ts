@@ -1,14 +1,6 @@
 import { SqlFamilyDescriptor } from '../core/control-descriptor';
 
 // Re-export core types from canonical source
-export type {
-  MigrationOperationClass,
-  MigrationOperationPolicy,
-  MigrationPlan,
-  MigrationPlannerConflict,
-  MigrationPlanOperation,
-  TargetMigrationsCapability,
-} from '@internal/framework-components/control';
 export { checkSqlDefaultText } from '@internal/sql-contract/validators';
 export { extractCodecControlHooks } from '../core/assembly';
 export type { SqlControlFamilyInstance } from '../core/control-instance';

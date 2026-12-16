@@ -53,7 +53,7 @@ describe('Mongo PSL @onCreate and @onUpdate', () => {
 }`);
     expect(result.ok && result.value.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'Post', field: 'updatedAt' },
+        ref: { namespace: 'unbound', entry: 'Post', field: 'updatedAt' },
         onCreate: timestampNow,
         onUpdate: timestampNow,
       },
@@ -68,13 +68,13 @@ describe('Mongo PSL @onCreate and @onUpdate', () => {
     if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
 
     expect({
-      field: result.value.domain.namespaces['__unbound__']?.models['Post']?.fields['seenAt'],
+      field: result.value.domain.namespaces['unbound']?.models['Post']?.fields['seenAt'],
       defaults: result.value.execution?.mutations.defaults,
     }).toEqual({
       field: { type: { kind: 'scalar', codecId: 'mongo/date@1' }, nullable: true, many: false },
       defaults: [
         {
-          ref: { namespace: '__unbound__', entry: 'Post', field: 'seenAt' },
+          ref: { namespace: 'unbound', entry: 'Post', field: 'seenAt' },
           onUpdate: { kind: 'generator', id: 'timestampNow' },
         },
       ],
@@ -168,7 +168,7 @@ model View {
 }`);
     expect(result.ok && result.value.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'events', field: 'createdAt' },
+        ref: { namespace: 'unbound', entry: 'events', field: 'createdAt' },
         onCreate: timestampNow,
       },
     ]);
@@ -188,7 +188,7 @@ model Page {
 }`);
     expect(result.ok && result.value.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'entries', field: 'createdAt' },
+        ref: { namespace: 'unbound', entry: 'entries', field: 'createdAt' },
         onCreate: timestampNow,
       },
     ]);

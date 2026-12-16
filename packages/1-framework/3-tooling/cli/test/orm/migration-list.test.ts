@@ -1,6 +1,6 @@
 import { rm, writeFile } from 'node:fs/promises';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';

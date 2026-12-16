@@ -1,1 +1,1 @@
-export { UNBOUND_DOMAIN_NAMESPACE_ID } from '../default-namespace';
+export { UNBOUND_NAMESPACE_ID } from '../default-namespace';

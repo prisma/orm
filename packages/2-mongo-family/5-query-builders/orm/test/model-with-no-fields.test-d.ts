@@ -10,8 +10,8 @@ import type { DefaultModelRow } from '../src/types';
 
 type LegacyTypeMaps = MongoTypeMaps<
   { readonly 'mongo/string@1': { readonly input: string; readonly output: string } },
-  { readonly __unbound__: { readonly Legacy: Record<never, never> } },
-  { readonly __unbound__: { readonly Legacy: Record<string, never> } }
+  { readonly unbound: { readonly Legacy: Record<never, never> } },
+  { readonly unbound: { readonly Legacy: Record<string, never> } }
 >;
 
 type LegacyContract = MongoContractWithTypeMaps<
@@ -25,7 +25,7 @@ type LegacyContract = MongoContractWithTypeMaps<
     readonly roots: { readonly legacy: CrossReference & { readonly model: 'Legacy' } };
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly Legacy: {
               readonly fields: Record<never, never>;
@@ -42,8 +42,8 @@ type LegacyContract = MongoContractWithTypeMaps<
     readonly storage: {
       readonly storageHash: StorageHashBase<'test-storage'>;
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: { readonly collection: { readonly legacy: MongoStorageCollection } };
         };

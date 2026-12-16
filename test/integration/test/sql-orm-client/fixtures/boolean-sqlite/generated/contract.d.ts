@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c1219865ff4a58020a07d442ced1f19e42a39f828924406c44350214f5766493'>;
+  StorageHashBase<'47f4478e09f4cc2691104c375697b5794b8d1026ff482471b481e0c9a01c50ce'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -214,16 +214,16 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Account = {
-    active: FieldOutputTypes['__unbound__']['Account']['active'];
-    admin: FieldOutputTypes['__unbound__']['Account']['admin'];
-    id: FieldOutputTypes['__unbound__']['Account']['id'];
+    active: FieldOutputTypes['unbound']['Account']['active'];
+    admin: FieldOutputTypes['unbound']['Account']['admin'];
+    id: FieldOutputTypes['unbound']['Account']['id'];
     memberships: Membership[];
     readonly [RelationKeys]?: 'memberships';
   };
   export type Membership = {
-    accountId: FieldOutputTypes['__unbound__']['Membership']['accountId'];
-    id: FieldOutputTypes['__unbound__']['Membership']['id'];
-    owner: FieldOutputTypes['__unbound__']['Membership']['owner'];
+    accountId: FieldOutputTypes['unbound']['Membership']['accountId'];
+    id: FieldOutputTypes['unbound']['Membership']['id'];
+    owner: FieldOutputTypes['unbound']['Membership']['owner'];
     account: Account;
     readonly [RelationKeys]?: 'account';
   };
@@ -247,8 +247,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -316,12 +316,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'membership';
                     readonly columns: readonly ['account_id'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'account';
                     readonly columns: readonly ['id'];
                   };
@@ -339,18 +339,15 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly account: {
-      readonly namespace: '__unbound__' & NamespaceId;
-      readonly model: 'Account';
-    };
+    readonly account: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Account' };
     readonly membership: {
-      readonly namespace: '__unbound__' & NamespaceId;
+      readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Membership';
     };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Account: {
             readonly fields: {
@@ -370,7 +367,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly memberships: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Membership';
                 };
                 readonly cardinality: '1:N';
@@ -382,7 +379,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'account';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly active: { readonly column: 'active' };
                 readonly admin: { readonly column: 'admin' };
@@ -408,7 +405,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly account: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Account';
                 };
                 readonly cardinality: 'N:1';
@@ -421,7 +418,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'membership';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly accountId: { readonly column: 'account_id' };
                 readonly id: { readonly column: 'id' };

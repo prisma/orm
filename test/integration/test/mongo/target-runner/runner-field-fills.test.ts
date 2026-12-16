@@ -78,7 +78,7 @@ function usersContract(properties: Record<string, Record<string, unknown>>): Mon
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: Object.fromEntries(Object.keys(properties).map((field) => [field, {}])),
@@ -97,8 +97,8 @@ function usersContract(properties: Record<string, Record<string, unknown>>): Mon
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {
@@ -177,6 +177,10 @@ describe('MongoMigrationRunner, a fill of a new required field', () => {
           label: null,
           active: null,
           tags: null,
+          at: null,
+          opens: null,
+          owner: null,
+          meta: null,
         },
         {
           name: 'Cy',
@@ -187,6 +191,10 @@ describe('MongoMigrationRunner, a fill of a new required field', () => {
           label: 'x',
           active: true,
           tags: ['t'],
+          at: 11,
+          opens: 'z',
+          owner: 12,
+          meta: 13,
         },
       ]);
       const values = {
@@ -197,6 +205,10 @@ describe('MongoMigrationRunner, a fill of a new required field', () => {
         label: { value: { $literal: '' }, bsonType: 'string' },
         active: { value: false, bsonType: 'bool' },
         tags: { value: [], bsonType: 'array' },
+        at: { value: { $toDate: '1970-01-01T00:00:00.000Z' }, bsonType: 'date' },
+        opens: { value: { $literal: '00:00:00.000' }, bsonType: 'string' },
+        owner: { value: { $toObjectId: '000000000000000000000000' }, bsonType: 'objectId' },
+        meta: { value: { $literal: {} }, bsonType: 'object' },
       };
       const properties = {
         name: { bsonType: 'string' },
@@ -218,7 +230,7 @@ describe('MongoMigrationRunner, a fill of a new required field', () => {
         usersContract(properties),
       );
 
-      expect(result.ok ? result.value.operationsExecuted : result.failure).toBe(8);
+      expect(result.ok ? result.value.operationsExecuted : result.failure).toBe(12);
       const filled = await db
         .collection('users')
         .aggregate([
@@ -249,6 +261,23 @@ describe('MongoMigrationRunner, a fill of a new required field', () => {
           label: 'string',
           active: 'bool',
           tags: 'array',
+          at: 'int',
+          opens: 'string',
+          owner: 'int',
+          meta: 'int',
+        },
+      ]);
+      expect(
+        await db
+          .collection('users')
+          .find({ name: 'Ada' }, { projection: { _id: 0, at: 1, opens: 1, owner: 1, meta: 1 } })
+          .toArray(),
+      ).toEqual([
+        {
+          at: new Date(0),
+          opens: '00:00:00.000',
+          owner: new ObjectId('000000000000000000000000'),
+          meta: {},
         },
       ]);
     },

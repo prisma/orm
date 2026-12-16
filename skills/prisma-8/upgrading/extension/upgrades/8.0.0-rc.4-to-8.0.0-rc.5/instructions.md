@@ -74,6 +74,8 @@ const pool = suppressIdleConnectionErrors(
 );
 ```
 
+Prisma 8.0 no longer publishes `suppressIdleConnectionErrors` on `@prisma/orm-target-postgres/driver/runtime`. Import it from `@prisma/orm-framework/utils/suppress-idle-connection-errors`.
+
 This is the same translation applied to the in-repo `@prisma/orm-postgres` and `@prisma/orm-extension-supabase` runtimes in this transition. The helper only attaches a no-op `'error'` listener (connect/query failures still reject their own promises), so behavior is otherwise unchanged; without it, a dropped idle connection crashes the process that hosts the extension.
 
 If your extension's test suite fakes the `pg` module, the fakes need an `on` method (`on = vi.fn().mockReturnThis()` on a class fake, or `on: vi.fn()` on an object literal) — the runtime now calls `.on('error', ...)` on every pool, client, and checked-out pool client.

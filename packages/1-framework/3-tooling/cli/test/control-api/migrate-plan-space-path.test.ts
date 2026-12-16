@@ -1,5 +1,4 @@
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
@@ -66,11 +65,12 @@ describe('planSpacePath — empty-graph spaces', () => {
     expect(outcome.plan.strategy).toBe('declared-state');
   });
 
-  it('an extension space with a stale signature advances declaratively to the new head', () => {
+  it('an extension space with a stale signature advances declaratively to the new head, carrying its contract to store', () => {
+    const space = makeEmptyGraphSpace('supabase');
     const outcome = planSpacePath({
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
-      space: makeEmptyGraphSpace('supabase'),
+      space,
       aggregate,
       targetHash: HEAD_HASH,
       refInvariants: undefined,
@@ -84,6 +84,9 @@ describe('planSpacePath — empty-graph spaces', () => {
     if (outcome.kind !== 'ok') return;
     expect(outcome.plan.plan.operations).toEqual([]);
     expect(outcome.plan.plan.destination).toEqual({ storageHash: HEAD_HASH });
+    expect(outcome.plan.migrationEdges.map((edge) => edge.destinationContractJson)).toEqual([
+      space.contract(),
+    ]);
   });
 
   it('an extension space already at head stays an at-head resolution (no signature rewrite)', () => {

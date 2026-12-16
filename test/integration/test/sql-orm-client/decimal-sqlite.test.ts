@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { orm } from '@internal/sql-orm-client';
 import { activitySource, delegatingActivitySource } from '@internal/sql-runtime';
 import type { SqliteClient } from '@internal/sqlite/runtime';
@@ -69,7 +69,7 @@ describe('integration/Decimal and BigIntNumber on sqlite', () => {
   });
 
   it('emits sqlite/decimal@1 for Decimal and sqlite/integer@1 for BigIntNumber', () => {
-    const columns = contractJson.storage.namespaces.__unbound__.entries.table.invoice.columns;
+    const columns = contractJson.storage.namespaces.unbound.entries.table.invoice.columns;
     expect({
       total: columns.total.codecId,
       rebate: columns.rebate.codecId,

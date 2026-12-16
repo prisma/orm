@@ -1,8 +1,8 @@
 /**
  * The postcheck after `ALTER COLUMN … TYPE` recognises every Postgres data type a column can be changed to, as a column and as a list: by the text `format_type` prints, and an enum by its identity, whatever schema it is in. Run before the change, it fails.
  */
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { dataTypeParamsProblem } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   isSqlDataType,
   renderSqlTypeName,

@@ -10,12 +10,11 @@ import { join } from 'node:path';
 import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
 import { executeDbInit } from '@internal/cli/test';
 import { computeStorageHash } from '@internal/contract/hashing';
-import { type Contract, profileHash } from '@internal/contract/types';
+import { type Contract, profileHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvectorExtensionDescriptor from '@internal/extension-pgvector/control';
 import sqlFamilyDescriptor from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
@@ -193,6 +192,7 @@ describe('pgvector contract space through db init (PGlite)', {
       contract: buildAppContract(),
       mode: 'plan',
       migrations: postgresTargetDescriptor.migrations,
+      contractSerializer: postgresTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: project.migrationsDir,
       targetId: 'postgres',
@@ -223,6 +223,7 @@ describe('pgvector contract space through db init (PGlite)', {
       contract: buildAppContract(),
       mode: 'apply',
       migrations: postgresTargetDescriptor.migrations,
+      contractSerializer: postgresTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: project.migrationsDir,
       targetId: 'postgres',

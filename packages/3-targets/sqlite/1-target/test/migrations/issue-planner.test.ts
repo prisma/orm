@@ -422,7 +422,7 @@ describe('planIssues — policy', () => {
 });
 
 const userField = (field: string) => ({
-  namespaceId: asNamespaceId('__unbound__'),
+  namespaceId: asNamespaceId('unbound'),
   model: 'User',
   field,
 });
@@ -432,7 +432,7 @@ describe('planIssues — statement columns', () => {
     const statementColumns = {
       convert: [
         {
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           table: 'user',
           column: 'age',
           field: userField('age'),
@@ -441,7 +441,7 @@ describe('planIssues — statement columns', () => {
       ],
       backfill: [
         {
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           table: 'user',
           column: 'email',
           field: userField('email'),

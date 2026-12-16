@@ -397,19 +397,10 @@
 ./contract-psl: interface PairedMongoBackRelation, readonly required property fieldName: string
 ./contract-psl: interface PairedMongoBackRelation, readonly required property modelName: string
 ./contract-psl: interface PairedMongoBackRelation, readonly required property relation: ContractReferenceRelation
-./contract-ts/config-types: export type ContractConfig from @prisma/orm-framework/config/config-types
 ./contract-ts/config-types: function typescriptContract(contract: Contract, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts/config-types: function typescriptContractFromPath(contractPath: string, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts/contract-builder: const field: { readonly scalar: typeof scalarField; readonly valueObject: <const ValueObject extends ValueObjectNameInput>(valueObjectName: ValueObject) => FieldBuilder<{ readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: typeof UNBOUND_NAMESPACE_ID; readonly entityKind: "valueObject"; readonly entityName: NormalizeValueObjectName<ValueObject>; }, false, false, undefined, undefined, undefined>; readonly namedType: <const Handle extends EnumTypeHandle>(handle: Handle) => FieldBuilder<{ readonly kind: "scalar"; readonly codecId: Handle["codecId"]; }, false, false, Handle, undefined, undefined>; }
 ./contract-ts/contract-builder: const rel: { readonly belongsTo: typeof belongsTo; readonly hasMany: typeof hasMany; readonly hasOne: typeof hasOne; }
-./contract-ts/contract-builder: export bindEnumType from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export enumType from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export isEnumTypeHandle from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export member from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type BoundEnumType from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type CodecTypeMap from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type EnumMember from @prisma/orm-framework/contract-authoring
-./contract-ts/contract-builder: export type EnumTypeHandle from @prisma/orm-framework/contract-authoring
 ./contract-ts/contract-builder: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>, const Built extends { readonly models?: Record<string, AnyModelBuilder>; readonly valueObjects?: Record<string, AnyValueObjectBuilder>; readonly roots?: Record<string, ModelNameInput> | undefined; }>(family: F, target: T, definition: Definition, factory: (helpers: ContractAuthoringHelpers<F, T, NonNullable<Definition['extensions']>>) => Built): MongoContractResult<WithFamilyTarget<Definition & Built, F, T>>
 ./contract-ts/contract-builder: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>>(family: F, target: T, definition: Definition, factory?: undefined): MongoContractResult<WithFamilyTarget<Definition, F, T>>
 ./contract-ts/contract-builder: function buildMongoContractFromDefinition(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): Result<BuiltContract, BuildFailure>
@@ -544,15 +535,6 @@
 ./contract-ts/contract-builder: type RestatedFieldDifference = NonExhaustive<'many' | 'nullable' | 'storedName' | 'type'>
 ./contract-ts: const field: { readonly scalar: typeof scalarField; readonly valueObject: <const ValueObject extends ValueObjectNameInput>(valueObjectName: ValueObject) => FieldBuilder<{ readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: typeof UNBOUND_NAMESPACE_ID; readonly entityKind: "valueObject"; readonly entityName: NormalizeValueObjectName<ValueObject>; }, false, false, undefined, undefined, undefined>; readonly namedType: <const Handle extends EnumTypeHandle>(handle: Handle) => FieldBuilder<{ readonly kind: "scalar"; readonly codecId: Handle["codecId"]; }, false, false, Handle, undefined, undefined>; }
 ./contract-ts: const rel: { readonly belongsTo: typeof belongsTo; readonly hasMany: typeof hasMany; readonly hasOne: typeof hasOne; }
-./contract-ts: export bindEnumType from @prisma/orm-framework/contract-authoring
-./contract-ts: export enumType from @prisma/orm-framework/contract-authoring
-./contract-ts: export isEnumTypeHandle from @prisma/orm-framework/contract-authoring
-./contract-ts: export member from @prisma/orm-framework/contract-authoring
-./contract-ts: export type BoundEnumType from @prisma/orm-framework/contract-authoring
-./contract-ts: export type CodecTypeMap from @prisma/orm-framework/contract-authoring
-./contract-ts: export type ContractConfig from @prisma/orm-framework/config/config-types
-./contract-ts: export type EnumMember from @prisma/orm-framework/contract-authoring
-./contract-ts: export type EnumTypeHandle from @prisma/orm-framework/contract-authoring
 ./contract-ts: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>, const Built extends { readonly models?: Record<string, AnyModelBuilder>; readonly valueObjects?: Record<string, AnyValueObjectBuilder>; readonly roots?: Record<string, ModelNameInput> | undefined; }>(family: F, target: T, definition: Definition, factory: (helpers: ContractAuthoringHelpers<F, T, NonNullable<Definition['extensions']>>) => Built): MongoContractResult<WithFamilyTarget<Definition & Built, F, T>>
 ./contract-ts: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>>(family: F, target: T, definition: Definition, factory?: undefined): MongoContractResult<WithFamilyTarget<Definition, F, T>>
 ./contract-ts: function buildMongoContractFromDefinition(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): Result<BuiltContract, BuildFailure>
@@ -801,7 +783,7 @@
 ./contract: class MongoTimeSeriesCollectionOptions, readonly required property timeField: string
 ./contract: class MongoUnboundNamespace extends NamespaceBase
 ./contract: class MongoUnboundNamespace, readonly required property entries: MongoNamespaceEntries
-./contract: class MongoUnboundNamespace, readonly required property id: "__unbound__"
+./contract: class MongoUnboundNamespace, readonly required property id: "unbound"
 ./contract: class MongoUnboundNamespace, readonly required property kind: string
 ./contract: class MongoUnboundNamespace, static readonly required property instance: MongoUnboundNamespace
 ./contract: class MongoValidator extends IRNodeBase
@@ -822,13 +804,11 @@
 ./contract: const MONGO_INDEX_OPTION_KEYS: readonly ["unique", "sparse", "expireAfterSeconds", "partialFilterExpression", "wildcardProjection", "collation", "weights", "default_language", "language_override"]
 ./contract: const MongoContractSchema: BaseType<unknown, {}>
 ./contract: const StorageValueSetSchema: ObjectType<{ kind: "valueSet"; values: readonly (Record<string, unknown> | boolean | null | number | string | unknown[])[]; }, {}>
-./contract: const defaultMongoDomainNamespaceId: "__unbound__"
-./contract: const defaultMongoStorageNamespaceId: "__unbound__"
+./contract: const defaultMongoDomainNamespaceId: "unbound"
+./contract: const defaultMongoStorageNamespaceId: "unbound"
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract: export type RelationNamesOf from @prisma/orm-framework/components/runtime
 ./contract: export type Scalars from @prisma/orm-framework/components/runtime
 ./contract: export type Shape from @prisma/orm-framework/components/runtime
-./contract: export type ShapeSpec from @prisma/orm-framework/components/runtime
 ./contract: function applyPolymorphicScopeToMongoIndex(index: MongoIndex, scope: PolymorphicIndexScope): ApplyScopeResult
 ./contract: function buildMongoContractView<TContract extends MongoContract>(contract: TContract): MongoContractView<TContract>
 ./contract: function buildMongoNamespace(input: MongoNamespaceCollectionsInput): MongoNamespace
@@ -1162,8 +1142,8 @@
 ./family/pack: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
 ./family/pack: export default = const mongoFamilyPack: MongoFamilyPack
 ./family/pack: interface MongoFamilyPack extends MongoFamilyPackValue
-./family/runtime: const defaultMongoDomainNamespaceId: "__unbound__"
-./family/runtime: const defaultMongoStorageNamespaceId: "__unbound__"
+./family/runtime: const defaultMongoDomainNamespaceId: "unbound"
+./family/runtime: const defaultMongoStorageNamespaceId: "unbound"
 ./family/runtime: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
 ./family/schema-verify: function collationsMatch(expected: CollationOptions | undefined, live: CollationOptions | undefined): boolean
 ./family/schema-verify: function isDisabledChangeStream(value: undefined | { readonly enabled: boolean; }): boolean
@@ -1204,8 +1184,8 @@
 ./family: class MongoSchemaVerifierBase, readonly required property storage: MongoStorage
 ./family: class MongoSchemaVerifierBase, required method verifySchema(options: SchemaVerifyOptions<TContract, TSchema>): SchemaVerifyResult
 ./family: const MongoContractView: { from<TContract extends MongoContract>(contract: TContract): MongoContractView<TContract>; fromJson<TContract extends MongoContract = MongoContract>(json: unknown): MongoContractView<TContract>; }
-./family: const defaultMongoDomainNamespaceId: "__unbound__"
-./family: const defaultMongoStorageNamespaceId: "__unbound__"
+./family: const defaultMongoDomainNamespaceId: "unbound"
+./family: const defaultMongoStorageNamespaceId: "unbound"
 ./family: const mongoFamilyDescriptor: ControlFamilyDescriptor<'mongo', MongoControlFamilyInstance>
 ./family: const mongoFamilyEntityTypes: AuthoringEntityTypeNamespace
 ./family: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
@@ -1308,7 +1288,6 @@
 ./lowering: interface MongoQueryable, required method execute<Row>(wireCommand: AnyMongoDmlWireCommand): AsyncIterable<Row>
 ./lowering: interface MongoQueryable, required method run(wireCommand: AnyMongoDdlWireCommand): Promise<void>
 ./lowering: type MongoLoweredDraft = { readonly kind: 'aggregate'; readonly collection: string; readonly pipeline: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'deleteMany'; readonly collection: string; readonly filter: Record<string, unknown>; } | { readonly kind: 'deleteOne'; readonly collection: string; readonly filter: Record<string, unknown>; } | { readonly kind: 'findOneAndDelete'; readonly collection: string; readonly filter: Record<string, unknown>; readonly sort: Record<string, -1 | 1> | undefined; } | { readonly kind: 'findOneAndUpdate'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean | undefined; readonly sort: Record<string, -1 | 1> | undefined; readonly returnDocument: 'after' | 'before' | undefined; } | { readonly kind: 'insertMany'; readonly collection: string; readonly documents: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'insertOne'; readonly collection: string; readonly document: Record<string, unknown>; } | { readonly kind: 'rawAggregate'; readonly collection: string; readonly pipeline: ReadonlyArray<Record<string, unknown>>; readonly bypassDocumentValidation?: true; readonly collation?: RawAggregateCommand['collation']; } | { readonly kind: 'rawDeleteMany'; readonly collection: string; readonly filter: Record<string, unknown>; readonly collation?: RawDeleteManyCommand['collation']; } | { readonly kind: 'rawDeleteOne'; readonly collection: string; readonly filter: Record<string, unknown>; } | { readonly kind: 'rawFindOneAndDelete'; readonly collection: string; readonly filter: Record<string, unknown>; readonly sort: Record<string, -1 | 1> | undefined; } | { readonly kind: 'rawFindOneAndUpdate'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean; readonly sort: Record<string, -1 | 1> | undefined; readonly returnDocument: 'after' | 'before' | undefined; } | { readonly kind: 'rawInsertMany'; readonly collection: string; readonly documents: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'rawInsertOne'; readonly collection: string; readonly document: Record<string, unknown>; } | { readonly kind: 'rawUpdateMany'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly bypassDocumentValidation: boolean; } | { readonly kind: 'rawUpdateOne'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; } | { readonly kind: 'updateMany'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean | undefined; } | { readonly kind: 'updateOne'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean | undefined; }
-./orm: export type SimplifyDeep from @prisma/orm-framework/utils/simplify-deep
 ./orm: function compileMongoQuery(collection: string, state: MongoCollectionState, storageHash: string, model: ContractModel<MongoModelStorage>, storage: Pick<StorageBase, 'namespaces'>): MongoQueryPlan<Record<string, unknown>>
 ./orm: function createFieldAccessor<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, TCodecTypes extends Record<string, { output: unknown; }> = ExtractMongoCodecTypes<TContract>>(): FieldAccessor<TContract, ModelName, TCodecTypes>
 ./orm: function createMongoCollection<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>>(ctx: MongoCollectionContext<TContract>, modelName: ModelName): MongoCollection<TContract, ModelName>
@@ -3210,7 +3189,6 @@
 ./runtime: class MongoPreparedParamRef, readonly required property codecId: CodecId
 ./runtime: class MongoPreparedParamRef, readonly required property name: string
 ./runtime: class MongoPreparedParamRef, readonly required property nullable: Nullable
-./runtime: export type RuntimeTargetInstance from @prisma/orm-framework/components/execution
 ./runtime: export type class MongoPreparedParamRef<CodecId extends string = string, Nullable extends boolean = boolean>
 ./runtime: function createMongoExecutionContext<TContract extends MongoContract = MongoContract, TTargetId extends string = 'mongo'>(options: { readonly contract: TContract; readonly stack: MongoExecutionStack<TTargetId>; }): MongoExecutionContext<TContract>
 ./runtime: function createMongoExecutionStack<TTargetId extends string = 'mongo'>(options: MongoExecutionStackOptions<TTargetId> & { readonly driver: MongoExecutionStackWithDriver<TTargetId>['driver']; }): MongoExecutionStackWithDriver<TTargetId>

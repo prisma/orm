@@ -82,7 +82,7 @@ async function emit(ctx: JourneyContext, file: string, source: string, label: st
 
 function emittedCodecIds(ctx: JourneyContext): Record<string, unknown> {
   const contract = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'));
-  const columns = contract.storage.namespaces.__unbound__.entries.table.invoice.columns;
+  const columns = contract.storage.namespaces.unbound.entries.table.invoice.columns;
   return Object.fromEntries(
     Object.entries(columns).map(([name, column]) => [
       name,

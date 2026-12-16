@@ -44,8 +44,8 @@ const post = {
   indexes: [{ columns: ['authorId'], name: 'Post_authorId_idx' }],
   foreignKeys: [
     {
-      source: { namespaceId: '__unbound__', tableName: 'Post', columns: ['authorId'] },
-      target: { namespaceId: '__unbound__', tableName: 'User', columns: ['id'] },
+      source: { namespaceId: 'unbound', tableName: 'Post', columns: ['authorId'] },
+      target: { namespaceId: 'unbound', tableName: 'User', columns: ['id'] },
       name: 'Post_authorId_fkey',
       index: false,
     },

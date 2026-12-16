@@ -1,4 +1,3 @@
-export type { ContractConfig } from '@internal/config/config-types';
 export type {
   ConfigTarget,
   TypeScriptContractFromPathOptions,

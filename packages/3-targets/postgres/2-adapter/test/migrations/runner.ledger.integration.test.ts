@@ -1,6 +1,6 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
-import { APP_SPACE_ID } from '@internal/framework-components/control';
+import { APP_SPACE_ID, hasContractStore } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
@@ -284,6 +284,12 @@ describe('PostgresMigrationRunner - per-edge ledger', { concurrent: false }, () 
     // Content-addressed store: one row per distinct contract, keyed by hash.
     expect(await countContractRows(driver!)).toBe(2);
     expect(await readContractRowHashes(driver!)).toEqual([midHash, destHash].sort());
+
+    if (!hasContractStore(familyInstance)) throw new Error('PostgreSQL keeps a contract store');
+    expect({
+      stored: await familyInstance.readContract({ driver: driver!, storageHash: midHash }),
+      neverStored: await familyInstance.readContract({ driver: driver!, storageHash: 'other' }),
+    }).toEqual({ stored: midContract, neverStored: undefined });
   });
 
   it('throws when migrationEdges operationCount sum does not match plan.operations length', {

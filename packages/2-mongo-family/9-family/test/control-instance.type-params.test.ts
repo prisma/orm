@@ -1,11 +1,9 @@
-import type { ContractModelBase } from '@internal/contract/types';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { type ContractModelBase, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CodecLookupWithDescriptors,
   createDataTypeLookup,
 } from '@internal/framework-components/codec';
 import { type ControlStack, createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
@@ -109,7 +107,7 @@ describe('deserializeContract checks type parameters against their data type', (
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
         message: expect.stringContaining(
-          `domain.namespaces.${UNBOUND_DOMAIN_NAMESPACE_ID}.models.Item.fields.embedding.type.typeParams: ${refusal}`,
+          `domain.namespaces.${UNBOUND_NAMESPACE_ID}.models.Item.fields.embedding.type.typeParams: ${refusal}`,
         ),
       }),
     );

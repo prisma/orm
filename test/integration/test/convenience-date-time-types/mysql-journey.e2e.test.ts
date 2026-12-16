@@ -95,7 +95,7 @@ const COLUMN_TYPES = {
 type EmittedColumns = Readonly<Record<string, { codecId: string; typeParams?: JsonValue }>>;
 
 function emittedColumns(contractJson: string): EmittedColumns {
-  return JSON.parse(contractJson).storage.namespaces.__unbound__.entries.table.event.columns;
+  return JSON.parse(contractJson).storage.namespaces.unbound.entries.table.event.columns;
 }
 
 /** A parameter with the codec reference the emitted contract gives its column, as the ORM writes it, so a value is written rounded down to its column's precision. */
@@ -365,7 +365,7 @@ withTempDir(({ createTempDir }) => {
         );
 
         expect(emittedBare).toBe(emittedExplicit);
-        const columns = JSON.parse(emittedBare).storage.namespaces.__unbound__.entries.table.event
+        const columns = JSON.parse(emittedBare).storage.namespaces.unbound.entries.table.event
           .columns as Record<string, { codecId: string; typeParams: unknown }>;
         expect(
           Object.fromEntries(

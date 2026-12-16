@@ -89,7 +89,7 @@ describe('db update against a database that does not match the origin contract',
       dataLoss: planned.kind === 'success' ? planned.dataLoss.map(({ subject }) => subject) : [],
       documents: await documents('app_users'),
     }).toEqual({
-      dataLoss: [{ kind: 'field', namespaceId: '__unbound__', model: 'User', field: 'name' }],
+      dataLoss: [{ kind: 'field', namespaceId: 'unbound', model: 'User', field: 'name' }],
       documents: [{ email: 'a@example.com' }],
     });
   });

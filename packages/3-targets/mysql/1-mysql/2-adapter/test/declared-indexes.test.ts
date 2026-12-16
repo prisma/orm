@@ -3,7 +3,7 @@ import { declaredIndexes } from '../src/core/migrations/declared-indexes';
 
 const contractWith = (indexes: readonly unknown[]) => ({
   storage: {
-    namespaces: { __unbound__: { entries: { table: { T: { columns: {}, indexes } } } } },
+    namespaces: { unbound: { entries: { table: { T: { columns: {}, indexes } } } } },
   },
 });
 

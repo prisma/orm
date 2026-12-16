@@ -26,7 +26,7 @@
  * `PostgresOpFactoryCall` union.
  */
 
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
 import { errorUnfilledPlaceholder, unfilledPlaceholderOperation } from '@internal/errors/migration';
 import {
@@ -58,7 +58,6 @@ import type {
   MigrationOperationClass,
 } from '@internal/framework-components/control';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { AnyDdlColumnDefault, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import {
   DdlColumn,

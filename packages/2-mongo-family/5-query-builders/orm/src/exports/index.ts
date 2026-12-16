@@ -3,7 +3,6 @@ export type {
   MongoQueryExecutor,
   MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
-export type { SimplifyDeep } from '@internal/utils/simplify-deep';
 export type { MongoCollection, MongoCollectionContext } from '../collection';
 export { createMongoCollection } from '../collection';
 export { compileMongoQuery } from '../compile';

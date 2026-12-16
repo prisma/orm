@@ -28,6 +28,7 @@ import {
   loadContractSpaceAggregateForCli,
   refuseContractSpaceIntegrity,
 } from '../control-api/operations/contract-space-aggregate-loader';
+import { contractStoringOfConfig } from '../control-api/operations/contract-storing';
 import { databasePoliciesInForce } from '../control-api/operations/database-policies';
 import { refuseUnknownInvariants } from '../control-api/operations/invariants';
 import { planEverySpace } from '../control-api/operations/migrate';
@@ -397,6 +398,10 @@ export function createMigrateCommand(
         );
       }
 
+      const storing = contractStoringOfConfig(ctx.config);
+      if (!storing.ok) {
+        return notOk(normalizeError(storing.failure));
+      }
       const liveTarget = isLiveSignatureRef(args.flags.to);
       const startedAt = Date.now();
       const findings = runFindingsCollector();
@@ -484,7 +489,9 @@ export function createMigrateCommand(
       const diagnostics: Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
-        const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate();
+        const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate(
+          ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
+        );
         const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
         if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
@@ -612,6 +619,7 @@ export function createMigrateCommand(
         }
 
         const applied = await client.migrate({
+          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db migrate', ctx.cwd),
           contract: applyContract,
           migrationsDir,

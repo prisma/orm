@@ -269,7 +269,7 @@ A type, in PSL or the TypeScript builder, that fixes one codec, so it fixes both
 
 ### Prisma contract space
 
-The [contract space](architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md), named `_prisma`, for the tables Prisma keeps for itself in a database: the [contract signatures](#contract-signature), the [ledger](#ledger) and, on PostgreSQL, a store of contracts by hash. The target package carries its contract and migrations. A command that changes a database (`db init`, `db update`, `db migrate`, `db sign`) reads the Prisma contract space's own signature, brings the space up to date from the installed package, and only then reads the other spaces' signatures, so these tables are always in a form the installed release can use, and the user runs no extra command. Every target does this; on MongoDB the records are collections. It is never copied into the user's repository and is not listed among their spaces. On PostgreSQL the tables are in the schema `prisma`. See [ADR 339](architecture%20docs/adrs/ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md).
+The [contract space](architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md), named `_prisma`, for the tables Prisma keeps for itself in a database: the [contract signatures](#contract-signature), the [ledger](#ledger) and, on PostgreSQL, the [contract store](#contract-store). The target package carries its contract and migrations. A command that changes a database (`db init`, `db update`, `db migrate`, `db sign`) reads the Prisma contract space's own signature, brings the space up to date from the installed package, and only then reads the other spaces' signatures, so these tables are always in a form the installed release can use, and the user runs no extra command. Every target does this; on MongoDB the records are collections. It is never copied into the user's repository and is not listed among their spaces. On PostgreSQL the tables are in the schema `prisma`. See [ADR 339](architecture%20docs/adrs/ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md).
 
 ### Contract signature
 
@@ -345,6 +345,10 @@ Two different things, which share the word.
 ### Ledger
 
 An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
+
+### Contract store
+
+The contracts a database keeps, one copy per storage hash: the destination contracts of the migrations applied to it. On PostgreSQL it is the table `prisma.contract`; Prisma's other targets have none. A family that keeps one stores a migration's contract just before that migration's [ledger](#ledger) row, so a failed store never leaves a ledger row. Prisma Studio and the Console read PostgreSQL's table directly, with SQL, to show what each migration changed; a program reads it with the control client's `readContract`. Whether contracts are stored is the project's choice, with `db.ledgerContracts` in `prisma.config.ts`. Not the **snapshot store**, the contract snapshots on disk under `migrations/snapshots/`, which migrations import and the planner reads. See [ADR 344](architecture%20docs/adrs/ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md) and [ADR 240](architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md).
 
 ### Drift
 

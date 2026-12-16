@@ -1,7 +1,7 @@
 /**
  * Adding a date or time column with no declared precision passes its postcheck: the check compares `format_type` with the text PostgreSQL prints for the type as written, though the type's normal form counts the omitted precision as 6.
  */
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { col } from '@internal/sql-relational-core/contract-free';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { AddColumnCall } from '@internal/target-postgres/op-factory-call';

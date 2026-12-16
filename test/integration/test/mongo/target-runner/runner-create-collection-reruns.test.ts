@@ -46,7 +46,7 @@ function validated(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: { id: '__unbound__', kind: 'mongo-namespace', entries: { collection } },
+        unbound: { id: 'unbound', kind: 'mongo-namespace', entries: { collection } },
       },
     },
   } as unknown as MongoContract;

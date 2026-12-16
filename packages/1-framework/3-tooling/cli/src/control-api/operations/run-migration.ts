@@ -3,8 +3,12 @@
  * Backs no command directly; consumed by db-run and migrate.
  */
 
+import { canonicalizeContractToObject } from '@internal/contract/hashing';
+import { carriesFormatVersion, isContractBuiltInMemory } from '@internal/contract/stored-format';
+import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlDriverInstance,
   ControlFamilyInstance,
   FailedTypeChange,
@@ -25,6 +29,7 @@ import {
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -41,6 +46,7 @@ import type {
   RowsHoldingValueReport,
   RunnerFailureFacts,
 } from '../types';
+import type { ContractStoring } from './contract-storing';
 
 /**
  * Span id emitted via `onProgress` for the run phase. Stable
@@ -223,6 +229,10 @@ export interface RunMigrationInputs<TFamilyId extends string, TTargetId extends 
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
   readonly policy: MigrationOperationPolicy;
   readonly action: RunAction;
+  /** Under `none`, the runner is handed no destination contract, so it stores none. */
+  readonly contractStoring: ContractStoring;
+  /** Prints a destination contract built in memory as its contract document, the form the runner stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -250,6 +260,57 @@ export interface RunMigrationValue {
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
+
+/** The edges as the runner receives them: under `none` without their contracts, otherwise each contract as its stored document. */
+function migrationEdgesToRun<
+  TEdge extends { readonly to: string; readonly destinationContractJson?: unknown },
+>(
+  edges: readonly TEdge[],
+  contractStoring: ContractStoring,
+  serializer: ContractSerializer<Contract>,
+): readonly (TEdge | Omit<TEdge, 'destinationContractJson'>)[] {
+  if (contractStoring === 'none') return edges.map(withoutDestinationContract);
+  return edges.map((edge) =>
+    isContractBuiltInMemory(edge.destinationContractJson)
+      ? {
+          ...edge,
+          destinationContractJson: contractDocumentAt(
+            edge.to,
+            canonicalizeContractToObject(
+              blindCast<Contract, 'isContractBuiltInMemory accepted it as a contract Prisma built'>(
+                edge.destinationContractJson,
+              ),
+              serializer,
+            ),
+          ),
+        }
+      : edge,
+  );
+}
+
+function contractDocumentAt(
+  storageHash: string,
+  document: Record<string, unknown>,
+): Record<string, unknown> {
+  const storage = document['storage'];
+  const documentHash =
+    typeof storage === 'object' && storage !== null
+      ? Reflect.get(storage, 'storageHash')
+      : undefined;
+  if (!carriesFormatVersion(document) || documentHash !== storageHash) {
+    throw new InvariantError(
+      `The contract to store for ${storageHash} serialized to a document ${carriesFormatVersion(document) ? `whose storage hash is ${String(documentHash)}` : 'without a format version'}.`,
+    );
+  }
+  return document;
+}
+
+function withoutDestinationContract<TEdge extends { readonly destinationContractJson?: unknown }>({
+  destinationContractJson: _notStored,
+  ...edge
+}: TEdge): Omit<TEdge, 'destinationContractJson'> {
+  return edge;
+}
 
 /**
  * Runner-driving tail shared by every run caller — `db init`,
@@ -282,6 +343,8 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     databasePolicies,
     expectedDatabasePolicies,
     action,
+    contractStoring,
+    contractSerializer,
     onProgress,
   } = inputs;
 
@@ -304,7 +367,11 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     policy,
     ...(r.spaceId === aggregate.app.spaceId ? ifDefined('databasePolicies', databasePolicies) : {}),
     frameworkComponents,
-    migrationEdges: r.entry.migrationEdges,
+    migrationEdges: migrationEdgesToRun(
+      r.entry.migrationEdges,
+      contractStoring,
+      contractSerializer,
+    ),
     // Per-space post-apply schema verification is non-strict: each
     // space's `destinationContract` describes only its own slice; a
     // strict verifier would treat every other space's tables as

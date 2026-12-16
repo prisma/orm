@@ -74,7 +74,7 @@ const model = (...fields: readonly string[]) =>
   );
 
 const fieldsOf = (contract: ReturnType<typeof emit>['contract']) =>
-  contract.domain.namespaces['__unbound__']?.models['Doc']?.fields;
+  contract.domain.namespaces['unbound']?.models['Doc']?.fields;
 
 describe('the MongoDB scalar convenience types in PSL', () => {
   it.each(rows)('%s resolves to %s, codec %s', (written, explicit, codecId) => {

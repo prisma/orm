@@ -16,6 +16,7 @@ import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
 import { databaseConfig } from '../helpers/database-config';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -150,6 +151,7 @@ function update(args: {
       args.executeSpy === undefined ? undefined : { executeSpy: args.executeSpy },
     ),
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: FAKE_MIGRATIONS_DIR,
     answerQuestions: noQuestions,
     targetId: 'postgres',
@@ -344,6 +346,7 @@ describe('executeDbUpdate, database policies', () => {
       mode: 'plan',
       migrations: createMockMigrations(),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',

@@ -1,7 +1,6 @@
+import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { materialiseExtensionMigrationPackageIfMissing } from '@internal/migration-tools/io';
-import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import type { MigrationOps } from '@internal/migration-tools/package';
 import { readContractSpaceHeadRef } from '@internal/migration-tools/space-directories';
 import { planAllSpaces, type SpacePlanOutput } from '@internal/migration-tools/space-planning';
 import {
@@ -10,20 +9,7 @@ import {
 } from '@internal/migration-tools/spaces';
 import type { NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
-
-/**
- * In-memory authored migration package shipped by an extension descriptor.
- * Mirrors `MigrationPackage` from `@internal/migration-tools/io` (the
- * on-disk shape minus `dirPath`); redeclared structurally here so the
- * CLI helper does not couple to any family's `ExtensionMigrationPackage`
- * type — any family that ships pre-built migration packages can pass
- * them through unchanged.
- */
-export interface DescriptorMigrationPackage {
-  readonly dirName: string;
-  readonly metadata: MigrationMetadata;
-  readonly ops: MigrationOps;
-}
+import type { DescriptorMigrationPackage } from '../../utils/extension-pack-inputs';
 
 /**
  * Minimal descriptor view consumed by the seed phase. Mirrors the shape
@@ -54,9 +40,10 @@ export interface ContractSpaceSeedPhaseInputs {
  *   head ref, because the head moved or the file was missing or
  *   unreadable; the head snapshot, because it was absent or its
  *   `contract.json` differed from the descriptor's (another target or
- *   capability list under the same storage hash); or a descriptor-shipped
- *   migration package new under `migrations/<spaceId>/<dirName>/`.
- *   `writtenPaths` names each one.
+ *   capability list under the same storage hash); the snapshot of a
+ *   contract another of its migrations ends at, because it was absent; or
+ *   a descriptor-shipped migration package new under
+ *   `migrations/<spaceId>/<dirName>/`. `writtenPaths` names each one.
  * - `action: 'unchanged'` — every one of those files already held what
  *   the descriptor gives, and nothing was written.
  */
@@ -66,7 +53,7 @@ export interface ContractSpaceSeedPhaseRecord {
   readonly priorHash: string | null;
   readonly newHash: string;
   readonly newMigrationDirs: readonly string[];
-  /** Absolute path of each file or directory this run wrote for the space: the head snapshot, `refs/head.json`, and each new migration directory. */
+  /** Absolute path of each file or directory this run wrote for the space: the head snapshot, `refs/head.json`, each other snapshot a migration ends at, and each new migration directory. */
   readonly writtenPaths: readonly string[];
 }
 
@@ -90,6 +77,9 @@ export interface ContractSpaceSeedPhaseResult {
  * 3. Materialise any descriptor-shipped migration packages not yet on
  *    disk via {@link materialiseExtensionMigrationPackageIfMissing}.
  *    Existing packages are left untouched (by-existence skip).
+ * 4. Write the snapshot of each other contract a descriptor-shipped
+ *    migration ends at, where the store has none, so the runner can store
+ *    every migration's contract in the database.
  *
  * The return value lets the caller render a per-space status line and
  * lets the phase-2 aggregate loader run on a now-consistent disk state
@@ -167,8 +157,25 @@ export async function runContractSpaceSeedPhase(
       if (written) newMigrationDirs.push(pkg.dirName);
     }
 
+    const endSnapshotPaths: string[] = [];
+    for (const pkg of space.migrationPackages) {
+      if (pkg.endContractJson === undefined || pkg.metadata.to === descriptor.headRef.hash)
+        continue;
+      inputs.signal?.throwIfAborted();
+      const snapshot = await writeContractSnapshot(inputs.migrationsDir, pkg.metadata.to, {
+        contractJson: pkg.endContractJson,
+        contractDts: buildPlaceholderContractDts(space.spaceId),
+      });
+      if (snapshot.written) endSnapshotPaths.push(snapshot.dir);
+    }
+
+    const writtenPaths = [
+      ...artifacts.writtenPaths,
+      ...endSnapshotPaths,
+      ...newMigrationDirs.map((dirName) => join(spaceDir, dirName)),
+    ];
     const action: ContractSpaceSeedPhaseRecord['action'] =
-      artifacts.writtenPaths.length > 0 || newMigrationDirs.length > 0 ? 'updated' : 'unchanged';
+      writtenPaths.length > 0 ? 'updated' : 'unchanged';
 
     seeded.push({
       spaceId: space.spaceId,
@@ -176,10 +183,7 @@ export async function runContractSpaceSeedPhase(
       priorHash,
       newHash: descriptor.headRef.hash,
       newMigrationDirs,
-      writtenPaths: [
-        ...artifacts.writtenPaths,
-        ...newMigrationDirs.map((dirName) => join(spaceDir, dirName)),
-      ],
+      writtenPaths,
     });
   }
 

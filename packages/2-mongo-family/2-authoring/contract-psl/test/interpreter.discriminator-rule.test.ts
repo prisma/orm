@@ -97,16 +97,18 @@ describe('the discriminator rule in MongoDB PSL', () => {
   it('accepts a discriminator by its data type, through a type alias of String', () => {
     const result = interpret(hierarchy('Label', '"photo"', 'types {\n  Label = String\n}\n'));
     expect(result.ok ? [] : result.failure.diagnostics).toEqual([]);
-    expect(
-      result.ok && result.value.domain.namespaces['__unbound__']?.models['Asset'],
-    ).toMatchObject({ discriminator: { field: 'kind' }, variants: { photo: { model: 'Photo' } } });
+    expect(result.ok && result.value.domain.namespaces['unbound']?.models['Asset']).toMatchObject({
+      discriminator: { field: 'kind' },
+      variants: { photo: { model: 'Photo' } },
+    });
   });
 
   it('accepts an enum-typed discriminator whose @@base values are members', () => {
     const result = interpret(hierarchy('Kind', '"photo"', KIND_ENUM_BLOCK));
-    expect(
-      result.ok && result.value.domain.namespaces['__unbound__']?.models['Asset'],
-    ).toMatchObject({ discriminator: { field: 'kind' }, variants: { photo: { model: 'Photo' } } });
+    expect(result.ok && result.value.domain.namespaces['unbound']?.models['Asset']).toMatchObject({
+      discriminator: { field: 'kind' },
+      variants: { photo: { model: 'Photo' } },
+    });
   });
 
   it('refuses a @@base value that is not a member of the enum typing the discriminator', () => {

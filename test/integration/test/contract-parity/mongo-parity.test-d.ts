@@ -148,14 +148,14 @@ describe('every type map of a Mongo defineContract contract equals the emitted o
   });
 
   test('the comparison sees the fixture fields, a vector of a given length and the members of an enum', () => {
-    type UserOutput = Maps<Built>['fieldOutputTypes']['__unbound__']['User'];
+    type UserOutput = Maps<Built>['fieldOutputTypes']['unbound']['User'];
     expectTypeOf<'embedding' | 'home' | 'pastRoles'>().toExtend<keyof UserOutput>();
     expectTypeOf<UserOutput['role']>().toEqualTypeOf<'reader' | 'editor'>();
     expectTypeOf<NonNullable<UserOutput['home']>['kind']>().toEqualTypeOf<
       'reader' | 'editor' | null
     >();
     expectTypeOf<UserOutput['embedding']>().toEqualTypeOf<
-      Maps<Emitted>['fieldOutputTypes']['__unbound__']['User']['embedding']
+      Maps<Emitted>['fieldOutputTypes']['unbound']['User']['embedding']
     >();
     expectTypeOf<UserOutput['embedding']>().not.toEqualTypeOf<readonly number[]>();
   });

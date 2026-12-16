@@ -188,6 +188,7 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
       migrationEdges: [
         buildFabricatedMigrationEdge({
           currentSignatureStorageHash: currentSignature?.storageHash,
+          destinationContractJson: space.contract(),
           destinationStorageHash: headRef.hash,
           operationCount: 0,
         }),

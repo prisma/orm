@@ -13,13 +13,12 @@ export type { ControlPolicy } from '../control-policy';
 export { effectiveControlPolicy, governingControlPolicy } from '../control-policy';
 export type { CrossReference } from '../cross-reference';
 export { CrossReferenceSchema, crossRef } from '../cross-reference';
-export { soleDomainNamespaceId } from '../default-namespace';
+export { soleDomainNamespaceId, UNBOUND_NAMESPACE_ID } from '../default-namespace';
 export type {
   ApplicationDomain,
   ApplicationDomainNamespace,
   ContractWithDomain,
 } from '../domain-envelope';
-export { UNBOUND_DOMAIN_NAMESPACE_ID } from '../domain-envelope';
 export { domainModelsAtDefaultNamespace } from '../domain-namespace-access';
 export type {
   ContractDiscriminator,

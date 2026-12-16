@@ -2,10 +2,10 @@ import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { createSqliteAdapter } from '@internal/adapter-sqlite/adapter';
 import type { SqliteContract } from '@internal/adapter-sqlite/types';
 import pgvectorRuntime from '@internal/extension-pgvector/runtime';
+import type { CodecRef } from '@internal/framework-components/codec';
 import {
   type AnyJsonValueProjection,
   CodecJsonValueProjection,
-  type CodecRef,
   ColumnRef,
   JsonDocumentProjection,
   JsonObjectExpr,
@@ -35,8 +35,8 @@ const sqliteContract = new TestSqlContractSerializer().deserializeContract({
   storage: {
     storageHash: 'test-core',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         entries: {
           table: {
             post: {

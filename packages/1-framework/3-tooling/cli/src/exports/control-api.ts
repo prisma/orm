@@ -9,15 +9,6 @@
  */
 
 // Re-export core control plane types for consumer convenience
-export type {
-  ControlStack,
-  MigrationOperationSubject,
-  MigrationPlanSubjects,
-  MigrationSubject,
-  ResolvedMigrationStatement,
-  VerifyDatabaseResult,
-  VerifyDatabaseSchemaResult,
-} from '@internal/framework-components/control';
 // Client factory
 export { createControlClient } from '../control-api/client';
 
@@ -64,6 +55,7 @@ export type { StatementText, StatementVerb } from '../control-api/statements/sta
 export type {
   AskedDataLoss,
   AskedSubject,
+  ContractStoringOption,
   ControlActionName,
   ControlClient,
   ControlClientOptions,
@@ -83,6 +75,7 @@ export type {
   EmitSuccess,
   IntrospectOptions,
   OnControlProgress,
+  ReadContractResult,
   SchemaVerifyOptions,
   VerifyOptions,
 } from '../control-api/types';

@@ -493,7 +493,9 @@ describe('SqliteMigrationRunner - per-edge ledger', { timeout: timeouts.database
 
     const all = await ledgerAdapter.readLedger(driver);
     expect(all.map((entry) => entry.space)).toEqual([
-      PRISMA_CONTRACT_SPACE_ID,
+      ...(sqliteTargetDescriptor.contractSpace?.migrations ?? []).map(
+        () => PRISMA_CONTRACT_SPACE_ID,
+      ),
       LEDGER_TEST_SPACE_ID,
       'audit',
     ]);

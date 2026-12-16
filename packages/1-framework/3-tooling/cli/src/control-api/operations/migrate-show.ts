@@ -37,6 +37,7 @@ import type {
 } from '../types';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
+import { contractStoringOfConfig } from './contract-storing';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import {
   migratePathDecisionOf,
@@ -121,6 +122,8 @@ export async function executeMigrateShowPlan(
   options: ExecuteMigrateShowPlanOptions,
 ): Promise<Result<MigrateShowPlanSuccess, CliStructuredError>> {
   const config = options.config;
+  const storing = contractStoringOfConfig(config);
+  if (!storing.ok) return storing;
   const { configPath, migrationsDir, migrationsRelative, refsDir } = resolveMigrationPaths(
     config,
     options.cwd,

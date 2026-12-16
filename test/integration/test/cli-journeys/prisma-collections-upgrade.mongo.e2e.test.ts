@@ -29,7 +29,8 @@ import {
 
 const FIXTURES_DIR = join(fixtureAppDir, 'fixtures/mongo-cli-journeys');
 const PRISMA_COLLECTIONS_HEAD = mongoTargetDescriptor.contractSpace!.headRef.hash;
-const BROUGHT_UP_TO_DATE = 'Prisma contract space updated.';
+const BROUGHT_UP_TO_DATE =
+  'The records Prisma keeps for itself in this database were brought up to date.';
 const PRISMA_COLLECTIONS = ['prisma_config', 'prisma_ledger', 'prisma_signatures'];
 
 const MIGRATE_ONLY = {

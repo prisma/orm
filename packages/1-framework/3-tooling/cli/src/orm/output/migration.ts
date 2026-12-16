@@ -187,6 +187,9 @@ export const migrationPlanOutput = type({
   'placeholderPaths?': type('string[]').describe(
     'The migration directories with unfilled placeholder slots, relative to the working directory',
   ),
+  'dbRefOutsideGraph?': type('true').describe(
+    'Present when the db ref points at a contract no migration, this plan included, ends at',
+  ),
   'fromDefaulted?': type('boolean').describe(
     'True when no --from was given and no db ref existed, so the plan starts from the empty contract',
   ),
@@ -225,6 +228,7 @@ export function migrationPlanOutputOf(result: MigrationPlanResult): MigrationPla
       'placeholderPaths',
       result.placeholderDirs === undefined ? undefined : [...result.placeholderDirs],
     ),
+    ...ifDefined('dbRefOutsideGraph', result.dbRefOutsideGraph),
     ...ifDefined('fromDefaulted', result.fromDefaulted),
     appliedStatements: result.appliedStatements.map(appliedStatementOf),
     temporaryValues: result.temporaryValues.map(temporaryValueOf),

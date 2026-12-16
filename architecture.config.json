@@ -127,6 +127,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/1-framework/1-core/framework-components/src/exports/type-choice-messages.ts",
+      "domain": "framework",
+      "layer": "core",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/1-framework/1-core/framework-components/src/ir/**",
       "domain": "framework",
       "layer": "core",

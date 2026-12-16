@@ -1,6 +1,6 @@
+import type { CodecTrait } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import { createSqlOperationRegistry } from '@internal/sql-operations/test';
-import type { CodecTrait } from '@internal/sql-relational-core/ast';
 import {
   AndExpr,
   type AnyExpression,

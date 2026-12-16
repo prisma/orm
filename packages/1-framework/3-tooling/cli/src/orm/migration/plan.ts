@@ -10,7 +10,7 @@ import type { MigrationPlanResult } from '../../control-api/operations/migration
 import { executeMigrationPlanCommand } from '../../control-api/operations/migration-plan';
 import type { DefaultOriginForks } from '../../control-api/operations/plan-resolution';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
-import { statementFlag } from '../../control-api/statements/statement-flag';
+import { shellQuoted, statementFlag } from '../../control-api/statements/statement-flag';
 import { convertAndDelete, isStatementVerb } from '../../control-api/statements/statement-text';
 import type { CreateControlClient } from '../../control-api/types';
 import { errorConvertAndDelete } from '../../utils/cli-errors';
@@ -240,6 +240,7 @@ function planNextActions(
   result: MigrationPlanResult,
   migrationsRelative: string,
   invocation: CliInvocation,
+  to: string | undefined,
 ): readonly NextAction[] {
   if (result.pendingPlaceholders === true) {
     const stubFiles = (result.placeholderDirs ?? []).map((dir) => join(dir, 'migration.ts'));
@@ -255,13 +256,26 @@ function planNextActions(
       ),
     ];
   }
+  const updateTo = result.toEmitted === true ? undefined : to;
+  const dbUpdate = runCommandAction(
+    updateTo === undefined
+      ? 'Bring the development database and the db ref to the emitted contract'
+      : "Bring the development database and the db ref to the migration's contract",
+    cliCommand(invocation, 'db update', [
+      ...(updateTo === undefined ? [] : ['--to', shellQuoted(updateTo)]),
+      '--advance-ref',
+      'db',
+    ]),
+  );
   const written = writtenDirs(result, migrationsRelative);
   if (written.length === 0) {
-    return [];
+    return result.dbRefOutsideGraph === true ? [dbUpdate] : [];
   }
   return [
     { kind: 'edit-file', label: `Review ${written.join(' and ')}` },
-    runCommandAction('Apply the migration', cliCommand(invocation, 'db migrate')),
+    result.dbRefOutsideGraph === true
+      ? dbUpdate
+      : runCommandAction('Apply the migration', cliCommand(invocation, 'db migrate')),
   ];
 }
 
@@ -293,7 +307,8 @@ function planPresentations(inputs: {
       ...planBlocks(inputs.document, inputs.migrationsRelative),
     ],
     json: () => inputs.output,
-    next: () => planNextActions(inputs.document, inputs.migrationsRelative, inputs.invocation),
+    next: () =>
+      planNextActions(inputs.document, inputs.migrationsRelative, inputs.invocation, inputs.to),
   };
 }
 

@@ -240,6 +240,10 @@
       "type": "string",
       "description": "The baseline migration directory written, relative to the working directory"
     },
+    "dbRefOutsideGraph": {
+      "const": true,
+      "description": "Present when the db ref points at a contract no migration, this plan included, ends at"
+    },
     "from": {
       "type": "string",
       "description": "The storage hash the plan starts from; absent for a baseline"

@@ -3,11 +3,11 @@
  * renaming a schema and dropping one. Each operation's prechecks hold before it runs, its
  * postchecks fail before and hold after, so the runner skips it on a second run.
  */
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   SqlMigrationPlanOperation,
   SqlMigrationPlanOperationStep,
 } from '@internal/family-sql/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   DropSchemaCall,
   DropTableCall,
