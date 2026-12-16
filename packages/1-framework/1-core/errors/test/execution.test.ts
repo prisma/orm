@@ -218,9 +218,9 @@ describe('Runtime Errors', () => {
     );
   });
 
-  it('rethrowSignatureReadError keeps the detail the parser gave beside the space', () => {
+  it("rethrowSignatureReadError names only the space, and keeps the reader's error as the cause", () => {
     const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the signature is broken', {
-      meta: { detail: 'invariants is not valid JSON', collection: 'prisma_signatures' },
+      meta: { detail: 'invariants is not valid JSON' },
     });
 
     expect(() =>
@@ -228,7 +228,8 @@ describe('Runtime Errors', () => {
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-        meta: { spaceId: 'app', detail: 'invariants is not valid JSON' },
+        meta: { spaceId: 'app' },
+        cause: corrupt,
       }),
     );
   });

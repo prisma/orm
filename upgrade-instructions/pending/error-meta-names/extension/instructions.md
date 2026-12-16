@@ -22,7 +22,7 @@ An extension meets these codes two ways: its tests assert the `meta` of errors P
 | Code | Before | Now |
 | --- | --- | --- |
 | `CONTRACT.SIGNATURE_READ_FAILED` | `space` | `spaceId` |
-| `CONTRACT.SIGNATURE_ROW_CORRUPT` | `space`; from some read paths `detail`, `issues` or `collection` with no space | `spaceId`, with `detail`, what the reader found wrong with the row, when it said. `issues` and `collection` are gone |
+| `CONTRACT.SIGNATURE_ROW_CORRUPT` | `space`; from MySQL's compare-and-swap update of a signature, `detail` and no space | `spaceId` only, from every read path. MySQL's update no longer gives `detail`: what was wrong with the row is in the error's `why` |
 | `MIGRATION.CONCURRENT_CHANGE` | `space` | `spaceId` |
 | `MIGRATION.CONTRACT_SPACE_VIOLATION`, raised by a migration runner | `space` | `spaceId` |
 | `MIGRATION.INVALID_OPERATION_ENTRY` | `migration`, `space` | `dirName`, `spaceId` |

@@ -40,7 +40,7 @@ export function parseContractSignatureRow(row: unknown): ContractSignatureRecord
           { kind: 'run-command', label: 'Re-sign the database', command: '{bin} db sign' },
           { kind: 'user-choice', label: 'Repair the signature table by hand', reason: messages },
         ],
-        meta: { detail: messages },
+        meta: { issues: messages },
       },
     );
   }

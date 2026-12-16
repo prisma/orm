@@ -529,7 +529,7 @@ describe('SqliteControlAdapter.readSignature', () => {
     await expect(adapter.readSignature(driver, 'app')).rejects.toSatisfy((err: unknown) => {
       expect((err as CliStructuredError).toEnvelope()).toMatchObject({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-        meta: { spaceId: 'app', detail: expect.any(String) },
+        meta: { spaceId: 'app' },
       });
       return true;
     });

@@ -329,7 +329,6 @@ function decodePostgresSignatureRow(row: unknown, space: string): Record<string,
       why: signatureRowDecodeWhy(cause.message),
       space,
       signatureLocation: POSTGRES_SIGNATURES_TABLE,
-      detail: cause.message,
       cause,
     });
   }
@@ -349,7 +348,6 @@ function decodePostgresSignatureRow(row: unknown, space: string): Record<string,
       why: signatureRowDecodeWhy(message),
       space,
       signatureLocation: POSTGRES_SIGNATURES_TABLE,
-      detail: message,
       cause: error,
     });
   }

@@ -254,7 +254,8 @@ describe('MysqlControlAdapter', () => {
       adapter.updateSignature(driver, 'app', 'sha256:old', destination),
     ).rejects.toMatchObject({
       code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      meta: { spaceId: 'app', detail: expect.any(String) },
+      meta: { spaceId: 'app' },
+      cause: expect.objectContaining({ meta: { detail: expect.any(String) } }),
     });
   });
 
