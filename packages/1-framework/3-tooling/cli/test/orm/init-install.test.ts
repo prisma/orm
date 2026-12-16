@@ -430,6 +430,39 @@ describe('init installs', () => {
     );
 
     it(
+      'pins a Composer package listed in devDependencies there, exactly',
+      async () => {
+        composerProject();
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({
+            ...manifest,
+            devDependencies: { '@prisma/composer-cli': '^0.43.0' },
+          })}\n`,
+          'utf-8',
+        );
+        installedAt('@prisma/composer-cli', '0.43.0');
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          dev: listed('devDependencies', '@prisma/composer-cli'),
+          runtime: listed('dependencies', '@prisma/composer-cli'),
+          devInstall: calls.at(-1)?.args,
+        }).toEqual({
+          exitCode: 0,
+          dev: '0.43.0',
+          runtime: undefined,
+          devInstall: ['add', '-D', '@prisma/composer-cli@0.43.0', 'prisma@8.1.2'],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
       'leaves a peer it left at another version out of the extra install',
       async () => {
         composerProject();

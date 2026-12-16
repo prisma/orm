@@ -533,8 +533,16 @@ function manifestChanges(
   };
 }
 
-/** Every package the project's `package.json` declares, in any dependency field, with its range. */
-export function declaredPackages(cwd: string): ReadonlyMap<string, string> {
+/** Every package the project's `package.json` declares in `fields`, by default any dependency field, with its range. */
+export function declaredPackages(
+  cwd: string,
+  fields: readonly string[] = [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ],
+): ReadonlyMap<string, string> {
   let manifest: unknown;
   try {
     manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));
@@ -544,12 +552,7 @@ export function declaredPackages(cwd: string): ReadonlyMap<string, string> {
   if (!isRecord(manifest)) {
     return new Map();
   }
-  const entries = [
-    'dependencies',
-    'devDependencies',
-    'optionalDependencies',
-    'peerDependencies',
-  ].flatMap((field) => {
+  const entries = fields.flatMap((field) => {
     const section = manifest[field];
     return isRecord(section)
       ? Object.entries(section).map(([name, range]) => [name, String(range)] as const)

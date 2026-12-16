@@ -447,9 +447,10 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             ]);
             const before = declaredPackages(ctx.cwd);
             const toWrite = [...wanted].filter(([name, version]) => before.get(name) !== version);
+            const listedAsDev = declaredPackages(ctx.cwd, ['devDependencies']);
             const specifiers = (dev: boolean) =>
               toWrite
-                .filter(([name]) => (name === 'prisma') === dev)
+                .filter(([name]) => (name === 'prisma' || listedAsDev.has(name)) === dev)
                 .map(([name, version]) => `${name}@${version}`);
             if (toWrite.length > 0) {
               const pinFailure = await installProjectDependencies({
