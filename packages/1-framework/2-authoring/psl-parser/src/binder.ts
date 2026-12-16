@@ -153,10 +153,10 @@ export type Resolution =
   | { readonly kind: 'unresolved'; readonly name: string };
 
 export interface Binder {
-  /** The capability mixins the binder was built with, which inclusions resolve to. Absent means none. */
-  readonly capabilityMixins?: readonly CapabilityMixin[];
+  /** The capability mixins the binder was built with, which inclusions resolve to. */
+  readonly capabilityMixins: readonly CapabilityMixin[];
   /** The supplied mixin the name of an inclusion, `node`, resolves to. `symbolForNode` has no resolution for such a name. */
-  suppliedMixinOf?(node: SyntaxNode): CapabilityMixin | undefined;
+  suppliedMixinOf(node: SyntaxNode): CapabilityMixin | undefined;
   declaredSymbol(node: SyntaxNode): PslSymbol | undefined;
   symbolForNode(node: SyntaxNode): Resolution | undefined;
   scopeAt(node: SyntaxNode): Scope;
@@ -169,7 +169,7 @@ export function assertBinderSuppliesCapabilityMixins(
   binder: Binder,
   capabilityMixins: readonly CapabilityMixin[] | undefined,
 ): void {
-  if (sameCapabilityMixins(binder.capabilityMixins ?? [], capabilityMixins ?? [])) return;
+  if (sameCapabilityMixins(binder.capabilityMixins, capabilityMixins ?? [])) return;
   throw new InvariantError(
     "The binder was built without the capability mixins of the contract source it is interpreted for; pass the source's capabilityMixins to createBinder",
   );
@@ -512,6 +512,7 @@ function bind(options: BindingInputs): BinderResult {
       symbolTable,
       sources,
       mixinOf: (inclusion) => included.get(inclusion.syntax),
+      suppliedMixinNames: capabilityMixins.map(({ name }) => name),
     }),
   );
 
@@ -735,7 +736,8 @@ function bindHolderInclusions(holder: InclusionHolder, scope: Scope, ctx: Inclus
       reportInclusion(
         ctx,
         PSL_UNRESOLVED_REFERENCE,
-        hiddenSuppliedMixinMessage(reference, resolution, ctx) ?? `Cannot find mixin "${name}"`,
+        hiddenSuppliedMixinMessage(reference, resolution, ctx) ??
+          mixinNotFoundMessage(name, holder, ctx),
         inclusion,
       );
       continue;
@@ -754,6 +756,20 @@ function bindHolderInclusions(holder: InclusionHolder, scope: Scope, ctx: Inclus
       inclusion,
     );
   }
+}
+
+/** In a `capabilities` block, the message lists the mixins the contract source supplies, the names a typo most likely meant. */
+function mixinNotFoundMessage(
+  name: string,
+  holder: InclusionHolder,
+  ctx: InclusionContext,
+): string {
+  const notFound = `Cannot find mixin "${name}"`;
+  if (holder.kind !== 'capabilities' || ctx.suppliedMixins.size === 0) return notFound;
+  const names = Array.from(ctx.suppliedMixins.keys());
+  const last = names.pop();
+  const supplied = names.length === 0 ? last : `${names.join(', ')} and ${last}`;
+  return `${notFound}; the mixins this schema's source supplies are ${supplied}`;
 }
 
 function includedMixin(resolution: Resolution): IncludedMixin | undefined {

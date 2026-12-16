@@ -93,7 +93,7 @@ describe('createBinder() given supplied capability mixins', () => {
     const [first] = inclusions(result);
 
     expect(result.diagnostics).toEqual([]);
-    expect(result.binder.suppliedMixinOf?.(first!.name()!.syntax)).toBe(postgres17);
+    expect(result.binder.suppliedMixinOf(first!.name()!.syntax)).toBe(postgres17);
     expect(result.binder.symbolForNode(first!.name()!.syntax)).toBeUndefined();
     expect(keysOf(result)).toEqual([
       'db.checkConstraint',
@@ -205,12 +205,14 @@ describe('createBinder() looking up an inclusion in a capabilities block', () =>
 
   it('reports a name that is neither declared nor supplied as a mixin it cannot find', () => {
     expect(messages(bind('capabilities {\n  +postgres9\n}'))).toEqual([
-      'Cannot find mixin "postgres9"',
+      'Cannot find mixin "postgres9"; the mixins this schema\'s source supplies are postgres17, postgres18 and postgresDriver',
     ]);
   });
 
   it('does not find a contributed type as a mixin', () => {
-    expect(messages(bind('capabilities {\n  +Int\n}'))).toEqual(['Cannot find mixin "Int"']);
+    expect(messages(bind('capabilities {\n  +Int\n}'))).toEqual([
+      'Cannot find mixin "Int"; the mixins this schema\'s source supplies are postgres17, postgres18 and postgresDriver',
+    ]);
   });
 
   it('does not find a supplied mixin as a field type', () => {
@@ -266,7 +268,7 @@ describe('createBinder() placing the keys of a capabilities block', () => {
       {
         code: 'PSL_DUPLICATE_DECLARATION',
         message:
-          'Mixin "postgres18" provides "db.checkConstraint", "db.jsonAgg" and "db.returning", which this capabilities block already has',
+          'Mixin "postgres18" provides "db.checkConstraint", "db.jsonAgg" and "db.returning", which mixin "postgres17" already provides. Include only one version\'s list: each version\'s list holds what the versions before it provide',
         filename: '/project/0.prisma',
         range: rangeOf(source, '+postgres18'),
       },
@@ -281,7 +283,7 @@ describe('createBinder() placing the keys of a capabilities block', () => {
 
   it('reports an inclusion that repeats a key written before it', () => {
     expect(messages(bind('capabilities {\n  db.returning\n  +postgres17\n}'))).toEqual([
-      'Mixin "postgres17" provides "db.returning", which this capabilities block already has',
+      'Mixin "postgres17" provides "db.returning", which this capabilities block lists itself',
     ]);
   });
 
@@ -313,7 +315,7 @@ describe('createBinder() placing the keys of a capabilities block', () => {
           'capabilities mixin Mine {\n  db.returning\n}\ncapabilities {\n  +postgres17\n  +Mine\n}',
         ),
       ),
-    ).toEqual(['Mixin "Mine" provides "db.returning", which this capabilities block already has']);
+    ).toEqual(['Mixin "Mine" provides "db.returning", which mixin "postgres17" already provides']);
   });
 });
 
@@ -327,6 +329,12 @@ describe('createBinder() deciding whether a capabilities block is complete', () 
       false,
     ],
     ['no keys', 'capabilities {\n}', false],
+    ['a key the parser refused', 'capabilities {\n  returning\n  db.lateral\n}', false],
+    [
+      'a refused key in a mixin it includes',
+      'capabilities mixin M {\n  db.a.b\n}\ncapabilities {\n  +M\n  db.lateral\n}',
+      false,
+    ],
   ])('with %s', (_label, source, complete) => {
     expect(bind(source).symbolTable.capabilities?.complete).toBe(complete);
   });
@@ -340,7 +348,8 @@ describe('createBinder() given a capabilities block with no keys', () => {
     expect(result.diagnostics).toEqual([
       {
         code: 'PSL_INVALID_DECLARATION',
-        message: 'A capabilities block lists at least one capability key',
+        message:
+          'A capabilities block lists at least one capability: write a key such as "db.returning", or include a list with "+<name>", where <name> is one of postgres17, postgres18 and postgresDriver',
         filename: '/project/0.prisma',
         range: rangeOf(source, 'capabilities'),
       },
@@ -350,12 +359,24 @@ describe('createBinder() given a capabilities block with no keys', () => {
   it('refuses a block whose only inclusion provides no keys', () => {
     expect(
       messages(bind('capabilities mixin Nothing {\n}\ncapabilities {\n  +Nothing\n}')),
-    ).toEqual(['A capabilities block lists at least one capability key']);
+    ).toEqual([
+      'A capabilities block lists at least one capability: write a key such as "db.returning", or include a list with "+<name>", where <name> is one of postgres17, postgres18 and postgresDriver',
+    ]);
+  });
+
+  it('does not add the refusal to a key the parser refused', () => {
+    expect(messages(bind('capabilities {\n  returning\n}'))).toEqual([]);
+  });
+
+  it('names no mixins when the source supplies none', () => {
+    expect(messages(bind('capabilities {\n}', []))).toEqual([
+      'A capabilities block lists at least one capability: write a key such as "db.returning"',
+    ]);
   });
 
   it('does not add the refusal to an inclusion that failed', () => {
     expect(messages(bind('capabilities {\n  +postgres9\n}'))).toEqual([
-      'Cannot find mixin "postgres9"',
+      'Cannot find mixin "postgres9"; the mixins this schema\'s source supplies are postgres17, postgres18 and postgresDriver',
     ]);
   });
 });

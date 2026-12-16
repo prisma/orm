@@ -114,7 +114,9 @@ export interface CapabilitiesSymbol {
   readonly node: CapabilitiesBlockAst;
   readonly span: PslSpan;
   keys: readonly CapabilityKeySymbol[];
-  /** Whether `keys` is the whole list the author meant. False once the binder finds an inclusion it cannot place, or no keys at all; it has reported why, and the list must not be read as the contract's. */
+  /**
+   * Whether `keys` is the whole list the author meant. Meaningful only after `createBinder`, which sets it: false when a key was refused by the parser, an inclusion could not be placed, or the block has no keys. Each case is reported where it is found, and a partial list must not be read as the contract's.
+   */
   complete: boolean;
 }
 
@@ -520,6 +522,8 @@ export interface PlaceMixinMembersInput {
   readonly symbolTable: SymbolTable;
   readonly sources: PslSources;
   readonly mixinOf: (inclusion: MixinInclusionAst) => IncludedMixin | undefined;
+  /** The names of the mixins the contract source supplies, which a message about an empty block offers. */
+  readonly suppliedMixinNames: readonly string[];
 }
 
 export function placeMixinMembers(input: PlaceMixinMembersInput): readonly ParseDiagnostic[] {
@@ -722,7 +726,7 @@ function placeCapabilityKeys(
     const written = new Map(symbol.keys.map((key) => [key.node.syntax, key] as const));
     const keys: CapabilityKeySymbol[] = [];
     const present = new Set<string>();
-    const providedBy = new Map<string, string>();
+    const providedBy = new Map<string, IncludedMixin>();
     const placed = new Set<MixinSymbol | CapabilityMixin>();
 
     for (const member of symbol.node.members()) {
@@ -733,7 +737,7 @@ function placeCapabilityKeys(
         if (provider !== undefined) {
           diagnostics.push({
             code: 'PSL_DUPLICATE_DECLARATION',
-            message: `Duplicate capability "${key.key}": mixin "${provider}" already provides it`,
+            message: `Duplicate capability "${key.key}": mixin "${provider.symbol.name}" already provides it`,
             filename: sources.sourceFileFor(member.syntax).filename,
             range: nodeRange(member.syntax, sources),
           });
@@ -745,21 +749,22 @@ function placeCapabilityKeys(
       }
       const included = mixinToPlace(member, symbol, placed, input, diagnostics);
       if (included === undefined) continue;
-      const repeated: string[] = [];
+      const repeated = new Map<IncludedMixin | undefined, string[]>();
       for (const key of includedKeys(included, member, sources)) {
         if (present.has(key.key)) {
-          repeated.push(key.key);
+          const provider = providedBy.get(key.key);
+          repeated.set(provider, [...(repeated.get(provider) ?? []), key.key]);
           continue;
         }
         present.add(key.key);
-        providedBy.set(key.key, included.symbol.name);
+        providedBy.set(key.key, included);
         keys.push(key);
       }
-      if (repeated.length > 0) {
+      if (repeated.size > 0) {
         diagnostics.push(
           inclusionDiagnostic(
             'PSL_DUPLICATE_DECLARATION',
-            `Mixin "${included.symbol.name}" provides ${listed(repeated.map((key) => `"${key}"`))}, which this capabilities block already has`,
+            repeatedKeysMessage(included, repeated),
             member,
             sources,
           ),
@@ -770,15 +775,59 @@ function placeCapabilityKeys(
   }
 
   const everyPlaced = everyInclusionPlaced(symbol, input);
-  symbol.complete = everyPlaced && symbol.keys.length > 0;
-  if (symbol.keys.length === 0 && everyPlaced) {
+  const everyKeyRead = everyKeyReadIn(symbol, input);
+  symbol.complete = everyPlaced && everyKeyRead && symbol.keys.length > 0;
+  if (symbol.keys.length === 0 && everyPlaced && everyKeyRead) {
     diagnostics.push({
       code: 'PSL_INVALID_DECLARATION',
-      message: 'A capabilities block lists at least one capability key',
+      message: emptyBlockMessage(input.suppliedMixinNames),
       filename: input.sources.sourceFileFor(symbol.node.syntax).filename,
       range: keywordRange(symbol.node, input.sources),
     });
   }
+}
+
+/** Whether the parser read every key written in the block and in each mixin the schema declares that it includes; a key it refused is one the author meant, so without it the list is partial. */
+function everyKeyReadIn(symbol: CapabilitiesSymbol, input: PlaceMixinMembersInput): boolean {
+  for (const key of symbol.node.keys()) {
+    if (key.key() === undefined) return false;
+  }
+  for (const inclusion of symbol.node.inclusions()) {
+    const included = input.mixinOf(inclusion);
+    if (included?.kind !== 'mixin') continue;
+    for (const key of capabilityKeysOf(included.symbol.node)) {
+      if (key.key() === undefined) return false;
+    }
+  }
+  return true;
+}
+
+function emptyBlockMessage(suppliedMixinNames: readonly string[]): string {
+  const key =
+    'A capabilities block lists at least one capability: write a key such as "db.returning"';
+  return suppliedMixinNames.length === 0
+    ? key
+    : `${key}, or include a list with "+<name>", where <name> is one of ${listed(suppliedMixinNames)}`;
+}
+
+/** Says, for each earlier provider, which keys an inclusion repeats; two lists the source supplies that overlap are versions of one database, so the message says to keep one. */
+function repeatedKeysMessage(
+  included: IncludedMixin,
+  repeated: ReadonlyMap<IncludedMixin | undefined, readonly string[]>,
+): string {
+  const parts = Array.from(repeated, ([provider, keys]) => {
+    const quoted = listed(keys.map((key) => `"${key}"`));
+    return provider === undefined
+      ? `${quoted}, which this capabilities block lists itself`
+      : `${quoted}, which mixin "${provider.symbol.name}" already provides`;
+  });
+  const bothSupplied =
+    included.kind === 'suppliedMixin' &&
+    Array.from(repeated.keys()).every((provider) => provider?.kind === 'suppliedMixin');
+  const advice = bothSupplied
+    ? ". Include only one version's list: each version's list holds what the versions before it provide"
+    : '';
+  return `Mixin "${included.symbol.name}" provides ${parts.join('; and ')}${advice}`;
 }
 
 function everyInclusionPlaced(symbol: CapabilitiesSymbol, input: PlaceMixinMembersInput): boolean {
