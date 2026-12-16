@@ -1058,6 +1058,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       reported_typtype: string;
       reported_type_schema: string;
       reported_type_name: string;
+      reported_type_quoted_schema: string;
+      reported_type_name_is_shared: boolean;
     }>(
       `SELECT
            c.table_name,
@@ -1074,7 +1076,22 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            format_type(COALESCE(et.oid, t.oid), a.atttypmod) AS reported_text,
            COALESCE(et.typtype, t.typtype) AS reported_typtype,
            tns.nspname AS reported_type_schema,
-           COALESCE(et.typname, t.typname) AS reported_type_name
+           COALESCE(et.typname, t.typname) AS reported_type_name,
+           quote_ident(tns.nspname) AS reported_type_quoted_schema,
+           EXISTS (
+             SELECT 1
+             FROM pg_catalog.pg_type other
+             LEFT JOIN pg_catalog.pg_class other_class ON other_class.oid = other.typrelid
+             WHERE other.typname = COALESCE(et.typname, t.typname)
+               AND other.oid <> COALESCE(et.oid, t.oid)
+               AND (
+                 other.typtype = 'b'
+                 OR (
+                   pg_type_is_visible(other.oid)
+                   AND (other.typtype <> 'c' OR other_class.relkind = 'c')
+                 )
+               )
+           ) AS reported_type_name_is_shared
          FROM information_schema.columns c
          JOIN pg_catalog.pg_class cl
            ON cl.relname = c.table_name
@@ -1354,6 +1371,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
               typtype: colRow.reported_typtype,
               schema: colRow.reported_type_schema,
               name: colRow.reported_type_name,
+              quotedSchema: colRow.reported_type_quoted_schema,
+              nameIsShared: colRow.reported_type_name_is_shared,
             })
           : undefined;
         const { typeText, many } = introspectedTypeText({

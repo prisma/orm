@@ -283,6 +283,9 @@ export function sequenceNameAvailableAst(options: {
  * Typed column-type check: EXISTS over `pg_attribute` joined to `pg_class`
  * and `pg_namespace`, comparing `format_type(a.atttypid, a.atttypmod)`
  * against the bound expected display type and excluding dropped columns.
+ * `format_type` prints a type's schema only when that schema is off the
+ * search path, so an expected type that names its schema also matches the
+ * type of that schema printed without it.
  */
 export function columnTypeAst(options: {
   readonly schema: string;
@@ -297,6 +300,18 @@ export function columnTypeAst(options: {
     args: [cfExpr.columnRef('a', 'atttypmod')],
     returns: { codecId: PG_TEXT_CODEC_ID, nullable: false },
   });
+  const qualifiedFormatType = cfExpr.fn({
+    method: 'qualified_format_type',
+    template:
+      '(SELECT quote_ident("tn"."nspname") || \'.\' || format_type("t"."oid", {{arg0}}) FROM "pg_catalog"."pg_type" AS "t" JOIN "pg_catalog"."pg_namespace" AS "tn" ON "tn"."oid" = "t"."typnamespace" WHERE "t"."oid" = {{self}} AND "tn"."nspname" <> \'pg_catalog\')',
+    self: cfExpr.columnRef('a', 'atttypid'),
+    args: [cfExpr.columnRef('a', 'atttypmod')],
+    returns: { codecId: PG_TEXT_CODEC_ID, nullable: true },
+  });
+  const isPrinted = formatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID);
+  const hasExpectedType = options.expectedType.includes('.')
+    ? isPrinted.or(qualifiedFormatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID))
+    : isPrinted;
   const inner = exprSelect()
     .from(cfTable('pg_attribute', 'a'))
     .join(
@@ -315,7 +330,7 @@ export function columnTypeAst(options: {
           .eqExpr(checkNamespace(options.schema).schemaFilterExpression()),
         cfExpr.columnRef('c', 'relname').eqParam(options.table, PG_TEXT_CODEC_ID),
         cfExpr.columnRef('a', 'attname').eqParam(options.column, PG_TEXT_CODEC_ID),
-        formatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID),
+        hasExpectedType,
         cfExpr.columnRef('a', 'attisdropped').not(),
       ]),
     );
