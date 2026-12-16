@@ -25,6 +25,7 @@
     "@internal/cli": "workspace:8.0.0-rc.28",
     "@internal/config": "workspace:8.0.0-rc.28",
     "@internal/contract": "workspace:8.0.0-rc.28",
+    "@internal/contract-authoring": "workspace:8.0.0-rc.28",
     "@internal/driver-postgres": "workspace:8.0.0-rc.28",
     "@internal/family-sql": "workspace:8.0.0-rc.28",
     "@internal/framework-components": "workspace:8.0.0-rc.28",

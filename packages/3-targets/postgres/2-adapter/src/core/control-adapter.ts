@@ -26,9 +26,11 @@ import {
 } from '@internal/family-sql/control';
 import {
   resolveIntrospectedColumnType,
+  type SqlContractStore,
   type SqlControlAdapter,
 } from '@internal/family-sql/control-adapter';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
+import type { CodecRef } from '@internal/framework-components/codec';
 import {
   type CodecLookupWithDescriptors,
   codecForRef,
@@ -51,7 +53,6 @@ import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { SqlQueryError } from '@internal/sql-errors';
 import type {
   AnyQueryAst,
-  CodecRef,
   ContractCodecRegistry,
   ContractSignatureReadResult,
   DdlColumn,
@@ -178,6 +179,39 @@ function releaseCandidateMarkerExists(driver: PostgresSignatureDriver): () => Pr
       RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
     );
 }
+
+/** The contract store in the table `prisma.contract`, keyed by storage hash. */
+export const postgresContractStore: SqlContractStore<'postgres'> = {
+  async storeContract({ adapter, driver, storageHash, contractJson }) {
+    await execute(
+      (query) => adapter.lower(query, { contract: undefined }),
+      driver,
+      ledgerContract
+        .upsert({ core_hash: storageHash, contract_json: contractJson })
+        .onConflict(ledgerContract.core_hash)
+        .doNothing()
+        .build(),
+    );
+  },
+
+  async readContract({ adapter, driver, storageHash }) {
+    if (!(await prismaTableExists(driver, PRISMA_TABLE_NAMES.contract))) {
+      if (await releaseCandidateMarkerExists(driver)()) {
+        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
+      }
+      return undefined;
+    }
+    const rows = await execute(
+      (query) => adapter.lower(query, { contract: undefined }),
+      driver,
+      ledgerContract
+        .select(ledgerContract.contract_json)
+        .where(ledgerContract.core_hash.eq(storageHash))
+        .build(),
+    );
+    return rows[0]?.['contract_json'];
+  },
+};
 
 function signatureRowDecodeWhy(detail: string): string {
   return `Invalid contract signature row: ${detail}`;
@@ -721,9 +755,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     await driver.query(SIGNATURE_LOCK_SQL, [SIGNATURE_LOCK_KEY]);
   }
 
-  /**
-   * Appends a ledger entry for `space`. When the edge carries a destination contract snapshot, the content-addressed `prisma.contract` store is populated first (keyed by the destination hash, DO NOTHING on revisit) so a reader never sees a ledger row whose stored destination contract is missing. See the `SqlControlAdapter.writeLedgerEntry` contract.
-   */
+  /** Appends a ledger entry for `space`. See the `SqlControlAdapter.writeLedgerEntry` contract. */
   async writeLedgerEntry(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
@@ -734,21 +766,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       readonly migrationName: string;
       readonly migrationHash: string;
       readonly operations: readonly unknown[];
-      readonly destinationContractJson?: unknown;
     },
   ): Promise<void> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
-    if (entry.destinationContractJson !== undefined) {
-      await execute(
-        lower,
-        driver,
-        ledgerContract
-          .upsert({ core_hash: entry.to, contract_json: entry.destinationContractJson })
-          .onConflict(ledgerContract.core_hash)
-          .doNothing()
-          .build(),
-      );
-    }
     await execute(
       lower,
       driver,

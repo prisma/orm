@@ -1,12 +1,12 @@
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type * as configLoader from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeFormat, resolveNewline } from '../../src/control-api/operations/format';
 
 function mockConfig(overrides: Record<string, unknown>) {
-  return overrides as unknown as configLoader.PrismaConfig;
+  return overrides as unknown as PrismaConfig;
 }
 
 function pslConfig(

@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateLowering } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import {
@@ -7,7 +8,6 @@ import {
   type AnyJsonValueProjection,
   BinaryExpr,
   CodecJsonValueProjection,
-  type CodecRef,
   ColumnRef,
   DerivedTableSource,
   JoinAst,

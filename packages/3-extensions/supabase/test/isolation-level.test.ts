@@ -1,16 +1,9 @@
-import { IsolationLevel as PostgresIsolationLevel } from '@internal/postgres/runtime';
-import { expect, expectTypeOf, test } from 'vitest';
-import { IsolationLevel, type RoleBoundDb, type SupabaseOptions } from '../src/exports/runtime';
+import type { IsolationLevel } from '@internal/postgres/runtime';
+import { expectTypeOf, test } from 'vitest';
+import type { RoleBoundDb, SupabaseOptions } from '../src/exports/runtime';
 import type { Contract } from './fixtures/example-app/contract';
 
-test('reuses the PostgreSQL isolation object for factory and callback options', () => {
-  expect(IsolationLevel).toBe(PostgresIsolationLevel);
-  expect(IsolationLevel).toEqual({
-    ReadUncommitted: 'ReadUncommitted',
-    ReadCommitted: 'ReadCommitted',
-    RepeatableRead: 'RepeatableRead',
-    Serializable: 'Serializable',
-  });
+test('takes the PostgreSQL isolation levels for factory and callback options', () => {
   expectTypeOf<{ isolationLevel: typeof IsolationLevel.Serializable }>().toExtend<
     NonNullable<SupabaseOptions<Contract>['transactionOptions']>
   >();

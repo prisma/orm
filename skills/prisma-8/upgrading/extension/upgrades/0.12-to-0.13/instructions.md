@@ -179,6 +179,8 @@ then confirm `prisma-next migration check` passes. The `contract.json` diff shou
 
 Starting at the 0.13 release, every model/table sits in an explicit namespace, and the column-bound codec-resolution SPI in `@prisma/orm-family-sql/relational-core` carries that namespace as a leading, required coordinate. If your extension stamps `codec: CodecRef` onto AST nodes at build time (the "CodecRef invariant for AST authors" path — `descriptors.codecRefForColumn(...)`), or calls the free `codecRefForStorageColumn(...)` against `SqlStorage` directly, you must thread the namespace coordinate through.
 
+Prisma 8.0 no longer publishes `CodecRef` on `@prisma/orm-family-sql/relational-core`. Import it from `@prisma/orm-framework/components/codec`.
+
 ### `CodecDescriptorRegistry.codecRefForColumn`
 
 The registry method exported from `@prisma/orm-family-sql/relational-core/query-lane-context` (the `CodecDescriptorRegistry` interface) and built by `buildCodecDescriptorRegistry` (`@prisma/orm-family-sql/relational-core/codec-descriptor-registry`) gained a leading `namespaceId` parameter.

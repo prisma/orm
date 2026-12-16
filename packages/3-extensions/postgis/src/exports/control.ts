@@ -60,6 +60,15 @@ import searchPathInstallOps from '../../migrations/20261106T1401_install_postgis
   type: 'json',
 };
 import headRef from '../../migrations/refs/head.json' with { type: 'json' };
+import endContract0cc9fd1e from '../../migrations/snapshots/0cc9fd1e768ae2bed8508dec1b3b4557b532fbe5b0e22a161ae4925c214ac2df/contract.json' with {
+  type: 'json',
+};
+import endContractc8b738c6 from '../../migrations/snapshots/c8b738c6ac989804dc38bbf1cafb83394dc63a63fd30fd6c5938c1cd436d61cd/contract.json' with {
+  type: 'json',
+};
+import endContractf8dfae5e from '../../migrations/snapshots/f8dfae5efbc2dc743759647b8178393275aec011f51d684a37c3d1112c99566e/contract.json' with {
+  type: 'json',
+};
 import contractJson from '../contract.json' with { type: 'json' };
 import { POSTGIS_GEOMETRY_CODEC_ID } from '../core/constants';
 import {
@@ -83,18 +92,35 @@ const postgisContractSpace = contractSpaceFromJson<Contract<SqlStorage>>({
   spaceId: POSTGIS_SPACE_ID,
   contractJson,
   migrations: [
-    { dirName: POSTGIS_BASELINE_MIGRATION_NAME, metadata: baselineMetadata, ops: baselineOps },
-    { dirName: POSTGIS_UPGRADE_MIGRATION_NAME, metadata: upgradeMetadata, ops: upgradeOps },
-    { dirName: POSTGIS_INSTALL_MIGRATION_NAME, metadata: installMetadata, ops: installOps },
+    {
+      dirName: POSTGIS_BASELINE_MIGRATION_NAME,
+      metadata: baselineMetadata,
+      ops: baselineOps,
+      endContractJson: endContract0cc9fd1e,
+    },
+    {
+      dirName: POSTGIS_UPGRADE_MIGRATION_NAME,
+      metadata: upgradeMetadata,
+      ops: upgradeOps,
+      endContractJson: endContractc8b738c6,
+    },
+    {
+      dirName: POSTGIS_INSTALL_MIGRATION_NAME,
+      metadata: installMetadata,
+      ops: installOps,
+      endContractJson: endContractc8b738c6,
+    },
     {
       dirName: POSTGIS_SEARCH_PATH_MIGRATION_NAME,
       metadata: searchPathMetadata,
       ops: searchPathOps,
+      endContractJson: endContractf8dfae5e,
     },
     {
       dirName: POSTGIS_SEARCH_PATH_INSTALL_MIGRATION_NAME,
       metadata: searchPathInstallMetadata,
       ops: searchPathInstallOps,
+      endContractJson: endContractf8dfae5e,
     },
   ],
   headRef,

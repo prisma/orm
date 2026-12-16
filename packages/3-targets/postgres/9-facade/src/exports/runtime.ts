@@ -10,6 +10,7 @@ export {
   isPgPool,
   type PostgresBinding,
   type PostgresBindingRules as Ea_PostgresBindingRules,
+  type PostgresPassword,
   resolveOptionalPostgresBinding as ea_resolveOptionalPostgresBinding,
 } from '../runtime/binding';
 export { buildNamespacedNativeEnums, type NamespacedNativeEnums } from '../runtime/native-enums';

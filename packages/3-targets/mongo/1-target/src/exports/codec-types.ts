@@ -3,8 +3,6 @@ import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
 import type { BigNumber } from '@internal/type-implementations/big-number';
 import type { Temporal } from 'temporal-spec';
 
-export type { BsonInputValue, BsonScalar, BsonValue } from '@internal/mongo-value';
-
 export type Vector<N extends number = number> = readonly number[] & {
   readonly __vectorLength?: N;
 };

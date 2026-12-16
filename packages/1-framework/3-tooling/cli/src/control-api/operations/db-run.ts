@@ -5,6 +5,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -82,6 +83,7 @@ import { reportTemporaryValues, type TemporaryValueReport } from '../statements/
 import type {
   AskedAccessChange,
   AskedDataLoss,
+  ContractStoringOption,
   DbInitResult,
   DbInitSuccess,
   DbUpdateResult,
@@ -101,6 +103,7 @@ import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
+import { checkContractsToStore, contractStoringOf } from './contract-storing';
 import {
   checkRunPolicies,
   databasePoliciesInForce,
@@ -123,7 +126,6 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
-import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
  * Span IDs emitted via `onProgress` during the run flow.
@@ -146,7 +148,8 @@ const SPAN_IDS = {
  */
 export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId extends string>
   extends PlannerWarningsListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly adapter: ControlAdapterInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
@@ -158,6 +161,8 @@ export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId ext
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   readonly migrationsDir: string;
   readonly extensions: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   readonly targetId: TTargetId;
@@ -234,6 +239,10 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     action,
     onProgress,
   } = options;
+
+  const storing = contractStoringOf(options.ledgerContracts, familyInstance, targetId);
+  if (!storing.ok) return storing;
+  const contractStoring = storing.value;
 
   // 1. Load aggregate from descriptors + on-disk state.
   const loadInputs: BuildAggregateInputs<TFamilyId, TTargetId> = {
@@ -630,12 +639,15 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   // differs (planFromDiff + resolveRecordedPath via planMigration here;
   // resolveRecordedPath only for migrate). Each caller produces
   // perSpacePlans differently; this helper handles the shared run tail.
-  await reportUnrecordedSnapshots(
-    orderedResolutions,
+  const contractsChecked = await checkContractsToStore({
+    storing: contractStoring,
+    resolutions: orderedResolutions,
     migrationsDir,
-    options.verifySnapshotContent,
-    options.onUnrecordedSnapshot,
-  );
+    verifySnapshotContent: options.verifySnapshotContent,
+    onUnrecordedSnapshot: options.onUnrecordedSnapshot,
+    invocation: options.invocation,
+  });
+  if (!contractsChecked.ok) return contractsChecked;
   const applied = await runMigration({
     aggregate,
     perSpacePlans: planned.perSpace,
@@ -648,6 +660,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
     expectedDatabasePolicies: checkedPolicies.inForce,
     action,
+    contractStoring,
+    contractSerializer: options.contractSerializer,
     ...ifDefined('onProgress', onProgress),
   });
   if (!applied.ok) {

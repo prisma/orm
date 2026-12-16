@@ -389,6 +389,7 @@ describe('planMigration', () => {
         from: '',
         to: EMPTY_CONTRACT_HASH,
         operationCount: 0,
+        destinationContractJson: extension.contract(),
       },
     ]);
 

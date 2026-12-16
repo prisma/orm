@@ -54,7 +54,7 @@ changes:
         - '\{(?:[^{}]*,)?\s*driver(?![\w$])[^{}]*\}\s*=\s*(?:createSqlExecutionStack\s*\(|(?:this\.)?[\w$]*[sS]tack(?![\w$]))'
   - id: runtime-mode-from-framework-components
     summary: |
-      No action is needed. `RuntimeMode` is now declared in `@prisma/orm-framework/components/runtime` and still exported from `@prisma/orm-family-sql/runtime`.
+      No action is needed. `RuntimeMode` is now declared in `@prisma/orm-framework/components/runtime` and, until Prisma 8.0, still exported from `@prisma/orm-family-sql/runtime`; from 8.0, import it from `@prisma/orm-framework/components/runtime`.
   - id: declare-postgres-extension-in-pack-contract
     summary: |
       A Postgres pack whose migration installs an extension with `installExtension(...)` and an invariant cannot be adopted by `prisma db sign`, which refuses a space whose head ref requires an invariant its marker does not record. Declare the extension in the pack's contract instead, with `extension pg_trgm {}` in PSL or `entities: [extension('pg_trgm')]` in a TypeScript contract, re-run `prisma contract emit` for the pack, and plan two migrations with `prisma migration plan`: one from the old head (`--from <old head hash>`), whose one operation creates the extension if it is missing, and one from the empty contract (`--from @empty`). Wire both into the descriptor's `contractSpace.migrations`, keep the old install migration, and set `migrations/refs/head.json` to the new storage hash with no invariants.

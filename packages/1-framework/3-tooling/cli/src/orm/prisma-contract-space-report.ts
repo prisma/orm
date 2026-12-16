@@ -5,6 +5,6 @@ export function reportPrismaContractSpaceApplied(report: (event: EngineEvent) =>
   report({
     kind: 'message',
     severity: 'info',
-    text: 'Prisma contract space updated.',
+    text: 'The records Prisma keeps for itself in this database were brought up to date.',
   });
 }

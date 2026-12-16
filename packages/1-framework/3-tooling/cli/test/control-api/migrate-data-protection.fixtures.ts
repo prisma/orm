@@ -29,6 +29,7 @@ import { join } from 'pathe';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_CONTRACT: Contract = createSqlContract();
 export const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -245,6 +246,7 @@ export async function migrate(args: {
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: args.withAuditSpace === true ? [auditExtension] : [],
     targetId: 'postgres',

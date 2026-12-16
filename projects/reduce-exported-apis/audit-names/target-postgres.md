@@ -8,7 +8,7 @@ The census read this repository at `1d7f3d21620e5bf8e1a003921782ba5d028b1f8e` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 280, ea 0, remove 101.
+Totals, without those paths: keep 276, ea 0, remove 105.
 
 ### `adapter/adapter` (keep 2, ea 0, remove 2)
 
@@ -74,9 +74,9 @@ Totals, without those paths: keep 280, ea 0, remove 101.
 | `default` | keep | 3 | our packages: extension-supabase (ea), postgres |
 | `SqlRuntimeAdapter` | keep | 5: `default` names it | nobody |
 
-### `driver` (keep 8, ea 0, remove 1)
+### `driver` (keep 7, ea 0, remove 2)
 
-This path re-exports `driver/runtime`, `driver/control`, `driver/capabilities` whole, so each of those names follows its module's row. Removed: `QueryResult`.
+This path re-exports `driver/runtime`, `driver/control`, `driver/capabilities` whole, so each of those names follows its module's row. Removed: `QueryResult`, `suppressIdleConnectionErrors`.
 
 ### `driver/capabilities` (keep 1, ea 0, remove 0)
 
@@ -91,7 +91,7 @@ This path re-exports `driver/runtime`, `driver/control`, `driver/capabilities` w
 | `default` | keep | 3 | upgrade guides and release notes (2); our packages: extension-supabase (ea), postgres |
 | `PostgresControlDriver` | keep | 5: `default` names it | nobody |
 
-### `driver/runtime` (keep 7, ea 0, remove 1)
+### `driver/runtime` (keep 6, ea 0, remove 2)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -102,7 +102,7 @@ This path re-exports `driver/runtime`, `driver/control`, `driver/capabilities` w
 | `PostgresDriverCreateOptions` | keep | 3 | our packages: postgres |
 | `PostgresRuntimeDriver` | keep | 5: `default` names it | nobody |
 | `QueryResult` | remove | nothing imports it | nobody |
-| `suppressIdleConnectionErrors` | keep | 3 | upgrade guides and release notes (1); our packages: postgres |
+| `suppressIdleConnectionErrors` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (1); our packages: postgres; the same declaration stays on `@prisma/orm-framework/utils/suppress-idle-connection-errors` |
 
 ### `target/codec-descriptor` (keep 7, ea 0, remove 2)
 
@@ -118,7 +118,7 @@ This path re-exports `driver/runtime`, `driver/control`, `driver/capabilities` w
 | `PostgresCodecDescriptorRegistry` | keep | 5: `PostgresCodecRegistry` names it | nobody |
 | `PostgresCodecOptions` | keep | 5: `postgresCodec` names it | nobody |
 
-### `target/codec-ids` (keep 41, ea 0, remove 7)
+### `target/codec-ids` (keep 38, ea 0, remove 10)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -164,12 +164,12 @@ This path re-exports `driver/runtime`, `driver/control`, `driver/capabilities` w
 | `PG_VARBIT_CODEC_ID` | keep | 5: `varbitColumn` names it | nobody |
 | `PG_VARCHAR_CODEC_ID` | remove | only its own workspace package uses it | its own workspace package |
 | `PG_XML_CODEC_ID` | keep | 5: `PgXmlDescriptor` names it | nobody |
-| `SQL_CHAR_CODEC_ID` | keep | 5: `charColumn` names it | nobody |
-| `SQL_FLOAT_CODEC_ID` | remove | only its own workspace package uses it | its own workspace package; the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
-| `SQL_INT_CODEC_ID` | remove | only its own workspace package uses it | its own workspace package; the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
-| `SQL_RAW_CODEC_ID` | keep | 5: `rawColumn` names it | nobody |
-| `SQL_TEXT_CODEC_ID` | remove | nothing imports it | the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
-| `SQL_VARCHAR_CODEC_ID` | keep | 5: `varcharColumn` names it | nobody |
+| `SQL_CHAR_CODEC_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | inside this package: @internal/adapter-postgres; the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
+| `SQL_FLOAT_CODEC_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
+| `SQL_INT_CODEC_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
+| `SQL_RAW_CODEC_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | inside this package: @internal/adapter-postgres; the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
+| `SQL_TEXT_CODEC_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
+| `SQL_VARCHAR_CODEC_ID` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | inside this package: @internal/adapter-postgres; the same declaration stays on `@prisma/orm-family-sql/relational-core/ast` |
 
 ### `target/codec-types` (keep 13, ea 0, remove 0)
 

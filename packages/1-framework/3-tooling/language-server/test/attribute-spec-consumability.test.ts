@@ -1,4 +1,4 @@
-import type { PrismaConfig } from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import * as configLoader from '@internal/config-loader';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { assembleAuthoringContributions } from '@internal/framework-components/control';

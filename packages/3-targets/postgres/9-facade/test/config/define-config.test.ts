@@ -162,10 +162,13 @@ describe('defineConfig facade', () => {
         path: './prisma/contract.prisma',
         requiredCapabilities: [...postgres18, ...postgresDriver],
       },
-      db: { connection: 'postgres://localhost:5432/db' },
+      db: { connection: 'postgres://localhost:5432/db', ledgerContracts: false },
     });
 
-    expect(config.db?.connection).toBe('postgres://localhost:5432/db');
+    expect(config.db).toEqual({
+      connection: 'postgres://localhost:5432/db',
+      ledgerContracts: false,
+    });
   });
 
   it('passes migrations config through', () => {

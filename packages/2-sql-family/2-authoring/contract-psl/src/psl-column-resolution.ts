@@ -4,6 +4,7 @@ import type {
   ExecutionMutationDefaultValue,
   ValueSetRef,
 } from '@internal/contract/types';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import type {
   AuthoringArgumentDescriptor,
   AuthoringContributions,
@@ -77,10 +78,7 @@ import {
   sqlTextFromStored,
 } from '@internal/sql-contract/sql-expression';
 import { checkSqlDefaultText, reservedSqlDefaultText } from '@internal/sql-contract/validators';
-import type {
-  AuthoredColumnDefault,
-  EnumTypeHandle,
-} from '@internal/sql-contract-ts/contract-builder';
+import type { AuthoredColumnDefault } from '@internal/sql-contract-ts/contract-builder';
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';

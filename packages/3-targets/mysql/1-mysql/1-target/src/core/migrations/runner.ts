@@ -1,7 +1,6 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
-  type MigrationOperationPolicy,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
   runnerFailure,
@@ -21,6 +20,7 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type MigrationOperationPolicy,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
   migrationRunnerFailure,
@@ -605,6 +605,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           migrationName: edge.dirName,
           migrationHash: edge.migrationHash,
           operations,
+          destinationContractJson: edge.destinationContractJson,
         },
       });
     }

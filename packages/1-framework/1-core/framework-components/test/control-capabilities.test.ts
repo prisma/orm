@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hasContractStore,
   hasOperationPreview,
   hasPslContractBuild,
   hasPslContractInfer,
@@ -104,5 +105,29 @@ describe('hasOperationPreview', () => {
     } as unknown as ControlFamilyInstance<'sql', unknown>;
 
     expect(hasOperationPreview(instance)).toBe(false);
+  });
+});
+
+describe('hasContractStore', () => {
+  it('returns true when instance exposes readContract function', () => {
+    const instance = {
+      ...baseInstance,
+      readContract: async () => undefined,
+    } as ControlFamilyInstance<'sql', unknown>;
+
+    expect(hasContractStore(instance)).toBe(true);
+  });
+
+  it('returns false when instance does not declare readContract', () => {
+    expect(hasContractStore(baseInstance)).toBe(false);
+  });
+
+  it('returns false when readContract is present but not a function', () => {
+    const instance = {
+      ...baseInstance,
+      readContract: 'not a function',
+    } as unknown as ControlFamilyInstance<'sql', unknown>;
+
+    expect(hasContractStore(instance)).toBe(false);
   });
 });

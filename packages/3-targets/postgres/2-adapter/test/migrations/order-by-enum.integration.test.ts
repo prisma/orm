@@ -1,10 +1,11 @@
 import type { Contract } from '@internal/contract/types';
+import { enumType, member } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { buildBoundContract, enumType, member } from '@internal/sql-contract-ts/contract-builder';
+import { buildBoundContract } from '@internal/sql-contract-ts/contract-builder';
 import {
   ColumnRef,
   IdentifierRef,
