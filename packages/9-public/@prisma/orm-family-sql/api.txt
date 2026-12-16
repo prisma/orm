@@ -308,6 +308,16 @@
 (not exported) interface RelationMutationUpdateFirst, readonly required property kind: 'updateFirst'
 (not exported) interface RelationMutationUpdateFirst, readonly required property state: CollectionState
 (not exported) interface RelationMutationUpdateFirst<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never>
+(not exported) interface ReservedNameUse
+(not exported) interface ReservedNameUse, readonly required property location: SqlPlannerConflictLocation
+(not exported) interface ReservedNameUse, readonly required property meta: Readonly<Record<string, string>>
+(not exported) interface ReservedNameUse, readonly required property summary: string
+(not exported) interface ReservedNameUse, readonly required property why: string
+(not exported) interface ReservedTables
+(not exported) interface ReservedTables, readonly required property prismaTables: readonly string[]
+(not exported) interface ReservedTables, readonly required property releaseCandidateTables: readonly string[]
+(not exported) interface ReservedTables, readonly required property renameStatement: (name: string) => string
+(not exported) interface ReservedTables, readonly required property sameName: SameName
 (not exported) interface RuntimeConnection_2 extends RuntimeScope
 (not exported) interface RuntimeConnection_2, required method release(): Promise<void>
 (not exported) interface RuntimeConnection_2, required method transaction(options?: SqlTransactionOptions): Promise<RuntimeTransaction_2>
@@ -915,6 +925,7 @@
 (not exported) type RelationWritesOf<Context extends 'create' | 'update', Cardinality> = Context extends 'create' ? 'none' : Cardinality extends '1:1' | 'N:1' ? 'one' : 'many'
 (not exported) type RequiredCreateFieldNames<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = { [K in CreateFieldNames<TContract, ModelName, NsId>]-?: IsOptionalCreateField<TContract, ModelName, K, NsId> extends true ? never : K; }[CreateFieldNames<TContract, ModelName, NsId>]
 (not exported) type RequiredRowOptions<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? never : Argument['name'] : never]: RowValue<Row, Argument['name']>; }
+(not exported) type ReservedNamesFrom = null | undefined | { readonly storage: SqlStorage; }
 (not exported) type ResolveField<F extends ScopeField, CodecTypes extends Record<string, { readonly output: unknown; }>> = F['codecId'] extends keyof CodecTypes ? F['nullable'] extends true ? ResolveValue<F, CodecTypes[F['codecId']]['output']> | null : ResolveValue<F, CodecTypes[F['codecId']]['output']> : unknown
 (not exported) type ResolveFieldColumnTypeParams<FieldState> = DescriptorTypeParams<FieldDescriptorOf<FieldState>>
 (not exported) type ResolveFieldDescriptor<FieldState> = [EnumFieldHandle<FieldState>] extends [never] ? FieldDescriptorOf<FieldState> : EnumHandleDescriptor<EnumFieldHandle<FieldState>>
@@ -2379,17 +2390,6 @@
 ./family/control: interface RequiredColumnMark, readonly required property operationIndex: number
 ./family/control: interface RequiredColumnMark, readonly required property required: RequiredColumn
 ./family/control: interface RequiredColumnMark<TOperation>
-./family/control: interface ReservedNameUse
-./family/control: interface ReservedNameUse, readonly required property location: SqlPlannerConflictLocation
-./family/control: interface ReservedNameUse, readonly required property meta: Readonly<Record<string, string>>
-./family/control: interface ReservedNameUse, readonly required property summary: string
-./family/control: interface ReservedNameUse, readonly required property why: string
-./family/control: interface ReservedTables
-./family/control: interface ReservedTables, readonly required property prismaTables: readonly string[]
-./family/control: interface ReservedTables, readonly required property releaseCandidateTables: readonly string[]
-./family/control: interface ReservedTables, readonly required property renameStatement: (name: string) => string
-./family/control: interface ReservedTables, readonly required property sameName: SameName
-./family/control: interface ReservedTables, readonly required property saysAnyLetterCase: boolean
 ./family/control: interface ResolveIdentityValueInput
 ./family/control: interface ResolveIdentityValueInput, readonly optional property codecId?: string
 ./family/control: interface ResolveIdentityValueInput, readonly optional property typeParams?: Record<string, unknown>
@@ -2683,7 +2683,6 @@
 ./family/control: type ReadReportedDefault = { readonly defaultUnreadable: string; } | { readonly resolvedDefault: ColumnDefault; readonly defaultValue: SqlDefaultValue; }
 ./family/control: type ReportedBody = Uint8Array | number | string
 ./family/control: type ReportedLiteralDefault = { readonly kind: 'list'; readonly elements: readonly (ReportedBody | null)[]; } | { readonly kind: 'value'; readonly body: ReportedBody; }
-./family/control: type ReservedNamesFrom = null | undefined | { readonly storage: SqlStorage; }
 ./family/control: type SameName = (left: string, right: string) => boolean
 ./family/control: type SqlDatabaseCapabilitiesNotProvidedFn = (input: { readonly contract: Contract<SqlStorage>; readonly schema: SqlSchemaIRNode; }) => DatabaseCapabilitiesNotProvided | undefined
 ./family/control: type SqlDefaultFunctionName = 'autoincrement' | 'now'

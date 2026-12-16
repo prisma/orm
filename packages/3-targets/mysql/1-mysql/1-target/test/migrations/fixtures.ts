@@ -97,3 +97,12 @@ export function createMysqlPlanner(lowerer: ExecuteRequestLowerer = stubLowerer)
     targetId: mysqlTargetDescriptorMeta.targetId,
   });
 }
+
+/** The explanation that opens every refusal of a reserved table name, and its advice for a table a database may hold rows in. */
+export const RESERVED_TABLES =
+  "Prisma keeps its own records in the tables prisma_signatures, prisma_config, prisma_ledger, and the release candidates of Prisma 8 kept them in _prisma_marker and _prisma_ledger. A project's own table never takes one of these names, in any letter case, so that Prisma's tables are never mixed with it. This command has changed none of the project's tables.";
+export const THROUGH_MIGRATION =
+  'rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app say, and not by hand, which would leave the contract signature at a table that no longer exists; a database that records no contract signature for the contract space whose model maps to it may have it renamed by hand';
+export function reservedTableWhyUnknown(table: string): string {
+  return `${RESERVED_TABLES} If the contract a database is at maps a model to table "${table}", ${THROUGH_MIGRATION}. Otherwise, map the model to another table name in the contract, emit the contract, and run the command again; if a database has a table "${table}" that the application created itself, rename it by hand first, with RENAME TABLE \`${table}\` TO <new name>.`;
+}

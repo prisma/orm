@@ -7,5 +7,4 @@ export const MYSQL_RESERVED_TABLES: PrismaReservedNames = prismaReservedTables({
   releaseCandidateTables: Object.values(RELEASE_CANDIDATE_TABLE_NAMES),
   sameName: (left, right) => left.toLowerCase() === right.toLowerCase(),
   renameStatement: (name) => `RENAME TABLE \`${name}\` TO <new name>`,
-  saysAnyLetterCase: true,
 });

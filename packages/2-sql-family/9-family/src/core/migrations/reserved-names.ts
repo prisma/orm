@@ -77,12 +77,10 @@ export function ensureNoSpaceDeclaresReservedName<TTargetDetails>(
 export interface ReservedTables {
   readonly prismaTables: readonly string[];
   readonly releaseCandidateTables: readonly string[];
-  /** Whether the database takes two table names for the same table. */
+  /** Whether the database takes two table names for the same table. It ignores the case of letters, as SQLite and MySQL do, and the refusal says so. */
   readonly sameName: SameName;
   /** The statement that renames table `name` by hand, ending where the new name goes. */
   readonly renameStatement: (name: string) => string;
-  /** Whether the refusal says that the names are reserved in any letter case. */
-  readonly saysAnyLetterCase: boolean;
 }
 
 /** The reserved names of a target that keeps Prisma's own records in tables. */
@@ -117,8 +115,7 @@ function reservedTableWhy(
   name: string,
   mappedBefore: boolean | undefined,
 ): string {
-  const letterCase = tables.saysAnyLetterCase ? ', in any letter case' : '';
-  const reserved = `Prisma keeps its own records in the tables ${tables.prismaTables.join(', ')}, and the release candidates of Prisma 8 kept them in ${tables.releaseCandidateTables.join(' and ')}. A project's own table never takes one of these names${letterCase}, so that Prisma's tables are never mixed with it. This command has changed none of the project's tables.`;
+  const reserved = `Prisma keeps its own records in the tables ${tables.prismaTables.join(', ')}, and the release candidates of Prisma 8 kept them in ${tables.releaseCandidateTables.join(' and ')}. A project's own table never takes one of these names, in any letter case, so that Prisma's tables are never mixed with it. This command has changed none of the project's tables.`;
   const throughMigration = `rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, and not by hand, which would leave the contract signature at a table that no longer exists; a database that records no contract signature for the contract space whose model maps to it may have it renamed by hand`;
   const byHand = `rename it by hand first, with ${tables.renameStatement(name)}`;
   const remap =

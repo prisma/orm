@@ -18,7 +18,6 @@ const reservedTables = prismaReservedTables({
   releaseCandidateTables: ['_prisma_marker'],
   sameName: (left, right) => left.toLowerCase() === right.toLowerCase(),
   renameStatement: (name) => `RENAME "${name}" TO <new name>`,
-  saysAnyLetterCase: true,
 });
 
 function storageWith(tables: readonly string[]): SqlStorage {

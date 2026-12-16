@@ -108,9 +108,6 @@ export {
   ensureNoSpaceDeclaresReservedName,
   type PrismaReservedNames,
   prismaReservedTables,
-  type ReservedNamesFrom,
-  type ReservedNameUse,
-  type ReservedTables,
   reservedNameConflicts,
 } from '../core/migrations/reserved-names';
 export type {

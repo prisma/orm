@@ -8,5 +8,4 @@ export const SQLITE_RESERVED_TABLES: PrismaReservedNames = prismaReservedTables(
   releaseCandidateTables: Object.values(RELEASE_CANDIDATE_TABLE_NAMES),
   sameName: sqliteIdentifiersCollide,
   renameStatement: (name) => `ALTER TABLE "${name}" RENAME TO <new name>`,
-  saysAnyLetterCase: false,
 });
