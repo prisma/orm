@@ -677,11 +677,14 @@ function parseDocument(cursor: Cursor, options: PslParserOptions): GreenNode {
   return cursor.finishNode();
 }
 
+const CAPABILITIES_KEYWORD = 'capabilities';
+
 const RESERVED_BLOCK_KEYWORDS: ReadonlySet<string> = new Set([
   'model',
   'namespace',
   'type',
   'types',
+  CAPABILITIES_KEYWORD,
 ]);
 
 const MIXIN_KEYWORD = 'mixin';
@@ -728,6 +731,12 @@ function parseDeclaration(
       '`types` blocks must be declared at the document top level, not inside a namespace block',
       cursor.mark(),
     );
+  } else if (insideNamespace && keywordIs(cursor, CAPABILITIES_KEYWORD)) {
+    cursor.diagnostic(
+      'PSL_INVALID_NAMESPACE_BLOCK',
+      'A capabilities block lists what the whole contract requires, so it is written at the top level, not inside a namespace',
+      cursor.mark(),
+    );
   } else if (keywordIs(cursor, 'namespace') && name === UNSPECIFIED_PSL_NAMESPACE_ID) {
     cursor.diagnostic(
       'PSL_INVALID_NAMESPACE_BLOCK',
@@ -741,6 +750,7 @@ function parseDeclaration(
     parseNamespace(cursor, options) ??
     parseCompositeType(cursor) ??
     parseTypesBlock(cursor) ??
+    parseCapabilitiesBlock(cursor) ??
     parseGenericBlock(cursor, options);
   if (!node) {
     parseUnsupportedTopLevel(cursor);
@@ -831,6 +841,7 @@ function parseMixinDeclaration(cursor: Cursor, options: PslParserOptions): Green
 function mixinMemberParser(keyword: string, options: PslParserOptions): MemberParser {
   if (keyword === 'namespace') return (inner) => parseDeclaration(inner, true, options);
   if (keyword === 'types') return parseNamedTypeMember;
+  if (keyword === CAPABILITIES_KEYWORD) return parseCapabilitiesMember;
   if (keyword === 'model' || keyword === 'type') return parseModelMember;
   return genericBlockMemberParser(keyword, options);
 }
@@ -881,6 +892,34 @@ export function parseCompositeType(cursor: Cursor): GreenNode | undefined {
 export function parseTypesBlock(cursor: Cursor): GreenNode | undefined {
   if (!keywordIs(cursor, 'types')) return undefined;
   return parseBlock(cursor, 'TypesBlock', false, parseNamedTypeMember);
+}
+
+/** `capabilities` takes no name: a name followed by `{` is read and reported, so the body still parses. */
+export function parseCapabilitiesBlock(cursor: Cursor): GreenNode | undefined {
+  if (!keywordIs(cursor, CAPABILITIES_KEYWORD)) return undefined;
+  cursor.startNode('CapabilitiesBlock');
+  cursor.bump();
+  if (cursor.peekKind() === 'Ident' && cursor.peekKind(1) === 'LBrace') {
+    const nameMark = cursor.mark();
+    const name = cursor.peekToken().text;
+    parseIdentifier(cursor);
+    cursor.diagnostic(
+      'PSL_INVALID_DECLARATION',
+      `A capabilities block has no name; remove "${name}"`,
+      nameMark,
+    );
+  }
+  if (cursor.peekKind() === 'LBrace') {
+    parseBlockBody(cursor, parseCapabilitiesMember);
+  } else {
+    cursor.diagnostic(
+      'PSL_INVALID_DECLARATION',
+      `Expected "{" to open the "${CAPABILITIES_KEYWORD}" block`,
+      cursor.markAfterLastToken(),
+    );
+    cursor.recoverToSyncPoint();
+  }
+  return cursor.finishNode();
 }
 
 /** Every `parseMember` consumes at least one significant token, so the loop always terminates. */
@@ -993,6 +1032,67 @@ function parseEnumMember(cursor: Cursor): void {
   if (!node) {
     invalidMember(cursor, 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', 'Invalid block entry');
   }
+}
+
+function parseCapabilitiesMember(cursor: Cursor): void {
+  const node =
+    parseMixinInclusion(cursor, 'PSL_INVALID_CAPABILITIES_MEMBER') ?? parseCapabilityKey(cursor);
+  if (!node) {
+    invalidMember(
+      cursor,
+      'PSL_INVALID_CAPABILITIES_MEMBER',
+      `Invalid capabilities member "${cursor.peekToken().text}"; write a capability key such as "db.returning", or include a mixin with "+Name"`,
+    );
+  }
+}
+
+/**
+ * A capability key `prefix.name` on one line. A chain of another length is kept in the node and
+ * reported, and so is a value after `=`, which a key never has.
+ */
+function parseCapabilityKey(cursor: Cursor): GreenNode | undefined {
+  if (cursor.peekKind() !== 'Ident') return undefined;
+  const start = cursor.mark();
+  const diagnosticsBefore = cursor.diagnostics.length;
+  cursor.startNode('CapabilityKey');
+  let written = cursor.peekToken().text;
+  let names = 1;
+  let trailingDot = false;
+  parseIdentifier(cursor);
+  while (cursor.peekKind() === 'Dot' && !cursor.newlineBefore()) {
+    cursor.bump();
+    written += '.';
+    if (cursor.peekKind() !== 'Ident' || cursor.newlineBefore()) {
+      trailingDot = true;
+      break;
+    }
+    written += cursor.peekToken().text;
+    names++;
+    parseIdentifier(cursor);
+  }
+  if (names !== 2 || trailingDot) {
+    cursor.diagnostic(
+      'PSL_INVALID_CAPABILITIES_MEMBER',
+      `"${written}" is not a capability key; write a prefix and a name joined by a dot, as in "db.returning"`,
+      { offset: start.offset, length: cursor.markAfterLastToken().offset - start.offset },
+    );
+  }
+  if (cursor.peekKind() === 'Equals' && !cursor.newlineBefore()) {
+    cursor.diagnostic(
+      'PSL_INVALID_CAPABILITIES_MEMBER',
+      `Write the capability key alone, as "${written}", with no "=" and value`,
+      cursor.mark(),
+    );
+    cursor.recoverToSyncPoint();
+  } else {
+    consumeLeftover(
+      cursor,
+      'PSL_INVALID_CAPABILITIES_MEMBER',
+      'the capabilities block',
+      diagnosticsBefore,
+    );
+  }
+  return cursor.finishNode();
 }
 
 function invalidMember(cursor: Cursor, code: PslDiagnosticCode, message: string): void {

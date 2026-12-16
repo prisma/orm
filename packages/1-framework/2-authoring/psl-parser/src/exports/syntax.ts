@@ -10,11 +10,14 @@ export {
 export type {
   AttributeAst,
   BlockMemberAst,
+  CapabilitiesMemberAst,
   DeclarationAst,
   GenericBlockMemberAst,
   NamespaceMemberAst,
 } from '../syntax/ast/declarations';
 export {
+  CapabilitiesBlockAst,
+  CapabilityKeyAst,
   CompositeTypeDeclarationAst,
   DocumentAst,
   FieldDeclarationAst,
