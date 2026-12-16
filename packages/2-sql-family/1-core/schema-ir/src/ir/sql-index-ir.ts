@@ -202,12 +202,9 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     },
   ): boolean {
     const columnsEqual =
-      strictness.columnPresence === 'matching'
-        ? (this.columns === undefined) === (other.columns === undefined) &&
-          (this.columns === undefined || indexColumnsEqual(this.columns, other.columns ?? []))
-        : this.columns === undefined ||
-          other.columns === undefined ||
-          indexColumnsEqual(this.columns, other.columns);
+      this.columns === undefined || other.columns === undefined
+        ? strictness.columnPresence !== 'matching' || this.columns === other.columns
+        : indexColumnsEqual(this.columns, other.columns);
     const structurallyEqual =
       this.unique === other.unique &&
       normalizeIndexType(this.type) === normalizeIndexType(other.type) &&
