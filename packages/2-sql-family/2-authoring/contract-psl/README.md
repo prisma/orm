@@ -133,8 +133,12 @@ Integer representation authoring surface:
 @@index(expression: sql`eql_v3.eq_term(email)`, name: "users_email_eq")
 @@index(expression: sql`lower(email)`, unique: true, name: "users_email_lower_key")
 @@index([email], type: "hash", name: "users_email_hash")
+@@index([userId, sort(createdAt, Desc)], name: "posts_user_recent")
+@@index([sort(score, Desc, nulls: Last)], name: "posts_score")
 @@check(expression: sql`length(email) > 3`, name: "users_email_length")
 ```
+
+A field in an `@@index` list is written as itself or as `sort(field, Asc|Desc)`, `sort(field, Asc|Desc, nulls: First|Last)` or `sort(field, nulls: First|Last)`, which stores the column with that direction and nulls placement. The contract keeps what was written, so `sort(x, Asc)` is a different index definition, with a different wire name, from `x`; the two compare equal against a database, which stores no explicit ascending order. `sort(...)` is accepted only in `@@index`: `@@unique` and `@@id` take plain fields. A `sort(...)` with neither a direction nor `nulls` is `PSL_INDEX_SORT_NEEDS_ORDER`, and a field listed twice in one `@@index` is refused.
 
 - Every argument that holds raw SQL takes a `sql` literal and nothing else: `@@index(where:)`, `@@index(expression:)`, `@@check(expression:)`, and on Postgres `@@fullTextIndex(where:)` and a policy's `using` and `withCheck`. Each receives the data type `sql/expression`, which casts from nothing, so a plain string is `PSL_VALUE_TYPE_INCOMPATIBLE` with the rewrite, ``Expected sql`...`; write sql`(archived_at IS NULL)` ``. A number, a boolean or another tag is refused the same way, and an identifier is `PSL_INVALID_ATTRIBUTE_SYNTAX`. The literal's canonical text is stored. See [ADR 268](../../../../docs/architecture%20docs/adrs/ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md).
 - Exactly one of a fields list or `expression:` (the whole CREATE INDEX element list as one opaque SQL text); violating this raises `PSL_INDEX_FIELDS_XOR_EXPRESSION`.
