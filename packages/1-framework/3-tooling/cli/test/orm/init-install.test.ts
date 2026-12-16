@@ -241,7 +241,7 @@ describe('init installs', () => {
   );
 
   it(
-    'writes prisma exactly in an application that uses Composer',
+    'writes prisma, the toolchain and the framework exactly in an application that uses Composer',
     async () => {
       listsBefore({ '@prisma/composer': '0.43.0', '@prisma/composer-prisma-cloud': '0.43.0' });
       cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
@@ -252,12 +252,14 @@ describe('init installs', () => {
       expect({
         exitCode: run.exitCode,
         toolchain: listed('dependencies', '@prisma/orm-toolchain'),
+        framework: listed('dependencies', '@prisma/orm-framework'),
         line: cliLine(),
         cli: cliCalls().map((call) => call.args),
         warnings: cliWarnings(run),
       }).toEqual({
         exitCode: 0,
-        toolchain: '^8.1.0',
+        toolchain: '8.1.0',
+        framework: '8.1.0',
         line: '8.1.2',
         cli: [
           ['add', '-D', 'prisma@latest', '@types/node'],

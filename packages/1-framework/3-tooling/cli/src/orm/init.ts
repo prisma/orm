@@ -28,6 +28,7 @@ import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
   installedCliVersion,
+  installedManifests,
   requiredPeerSpecifier,
   requiredPeersForSetup,
 } from './init-required-peers';
@@ -356,13 +357,31 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (installFailure !== undefined) {
           return notOk(findings.failure(installFailedError(installFailure, scaffold)));
         }
+        const pinOrmLinesForComposer = (cwd: string, facade: string) => {
+          const { installedVersion } = installedManifests(cwd, facade);
+          const declared = declaredPackages(cwd);
+          const pins = PINNED_BY_CLI.flatMap((name) => {
+            const version = installedVersion(name);
+            return version === undefined || declared.get(name) === version
+              ? []
+              : [`${name}@${version}`];
+          });
+          return pins.length === 0
+            ? Promise.resolve(undefined)
+            : installProjectDependencies({ packages: ctx.packages, cwd, deps: pins, devDeps: [] });
+        };
         const cliVersion = installedCliVersion(ctx.cwd);
         if (cliVersion !== undefined) {
+          const usesComposer = [...declaredPackages(ctx.cwd).keys()].some(isComposerPackage);
+          if (usesComposer) {
+            const pinFailure = await pinOrmLinesForComposer(ctx.cwd, inputs.target.packageName);
+            if (pinFailure !== undefined) {
+              return notOk(findings.failure(installFailedError(pinFailure, scaffold)));
+            }
+          }
           const declared = declaredPackages(ctx.cwd);
           const pinned = PINNED_BY_CLI.map((name) => declared.get(name));
-          const cliLine = [...declared.keys()].some(isComposerPackage)
-            ? cliVersion
-            : cliLineBeside(pinned, cliVersion);
+          const cliLine = usesComposer ? cliVersion : cliLineBeside(pinned, cliVersion);
           if (cliLine === undefined) {
             warn(cliLineUndecided(pinned, cliVersion));
           } else if (declared.get('prisma') !== cliLine) {
