@@ -44,7 +44,7 @@ async function interpretInEditor(configPath: string) {
   const bound = bindPslSchema(schema, {
     sourceId: uri,
     context: interpretation.context,
-    capabilityMixins: interpretation.source.capabilityMixins,
+    capabilityMixins: interpretation.source.capabilityMixins ?? [],
   });
   return interpretation.source.interpret(bound, interpretation.context);
 }
