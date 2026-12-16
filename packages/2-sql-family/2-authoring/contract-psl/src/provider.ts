@@ -102,24 +102,25 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
     capabilityMixins,
     interpret(input, context) {
       assertBinderSuppliesCapabilityMixins(input.binder, capabilityMixins);
-      const requiredCapabilities = requiredCapabilitiesOfSchema({
-        capabilities: input.symbolTable.capabilities,
-        documents: input.documents,
-        sources: input.sources,
-        listed: options.requiredCapabilities,
-        missing: options.missingRequiredCapabilities,
-        schemaPath,
-      });
-      if (!requiredCapabilities.ok) {
+      const { requiredCapabilities, diagnostics: capabilityDiagnostics } =
+        requiredCapabilitiesOfSchema({
+          capabilities: input.symbolTable.capabilities,
+          documents: input.documents,
+          sources: input.sources,
+          listed: options.requiredCapabilities,
+          missing: options.missingRequiredCapabilities,
+          schemaPath,
+        });
+      if (requiredCapabilities === undefined) {
         return notOk({
           summary: 'The contract does not say which capabilities it requires',
-          diagnostics: requiredCapabilities.failure,
+          diagnostics: capabilityDiagnostics,
         });
       }
       const scalarColumnDescriptors = collectScalarTypeConstructors(
         context.authoringContributions.type,
       );
-      return interpretPslDocumentToSqlContract({
+      const interpreted = interpretPslDocumentToSqlContract({
         documents: input.documents,
         symbolTable: input.symbolTable,
         sources: input.sources,
@@ -140,12 +141,13 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         controlMutationDefaults: context.controlMutationDefaults,
         generatorFunctions: context.generatorFunctions,
         createNamespace: options.createNamespace,
-        requiredCapabilities: requiredCapabilities.value,
+        requiredCapabilities,
         codecLookup: context.codecLookup,
         dataTypes: context.dataTypes,
         ...ifDefined('enumInferenceCodecs', options.enumInferenceCodecs),
         ...ifDefined('reportWarning', context.reportWarning),
       });
+      return withSeedDiagnostics(interpreted, capabilityDiagnostics);
     },
     async load(context) {
       const candidates = [...new Set(context.resolvedInputs)].sort();

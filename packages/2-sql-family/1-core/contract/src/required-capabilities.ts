@@ -78,3 +78,19 @@ export function requiredCapabilitiesFor<const Required extends RequiredCapabilit
   }
   return required;
 }
+
+/**
+ * `required`, the list a config entry writes beside a Prisma schema's path, refused as `requiredCapabilitiesFor` refuses it. An empty list is refused with the `capabilities` block to add to the schema in its place, including `lists`.
+ */
+export function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(
+  required: Required,
+  where: string,
+  lists: readonly string[],
+): Required {
+  if (Array.isArray(required) && required.length === 0) {
+    refuseList(
+      `State the capabilities your contract requires in requiredCapabilities ${where}. The list is empty. List them in a capabilities block in your schema instead: delete requiredCapabilities ${where}, and add this to your schema:\n\n${capabilitiesBlockFix(lists)}`,
+    );
+  }
+  return requiredCapabilitiesFor(required, where);
+}

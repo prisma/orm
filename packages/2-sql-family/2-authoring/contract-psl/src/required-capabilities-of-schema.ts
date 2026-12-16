@@ -6,7 +6,6 @@ import type { Contract } from '@internal/contract/types';
 import type { CapabilitiesSymbol } from '@internal/psl-parser';
 import type { DocumentAst, PslSources } from '@internal/psl-parser/syntax';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { notOk, ok, type Result } from '@internal/utils/result';
 import { basename } from 'pathe';
 
 /**
@@ -41,31 +40,47 @@ export function takesDefaultRequiredCapabilities(
   );
 }
 
+/** The list to interpret a schema with, and what is wrong with where the list is written. */
+export interface RequiredCapabilitiesOfSchema {
+  /** `undefined` when there is no list to interpret the schema with: the target refuses a schema that lists none, or the block is incomplete, which the binder has already reported. Interpreting with a partial list would report models that are fine. */
+  readonly requiredCapabilities: readonly string[] | undefined;
+  readonly diagnostics: readonly ContractSourceDiagnostic[];
+}
+
 /**
- * The capabilities a Prisma schema's contract requires: the keys of its `capabilities` block, or the list in the config, but not both; when it has neither, the target's rule for a missing list. A source with no rule, built by the author with `prismaContract`, requires nothing.
+ * The capabilities a Prisma schema's contract requires: the keys of its `capabilities` block, or the list in the config, but not both; when it has neither, the target's rule for a missing list. A source with no rule, built by the author with `prismaContract`, requires nothing. A block beside a list in the config is reported, and the block's keys are still the list, so the schema's other errors show too.
  */
 export function requiredCapabilitiesOfSchema(
   input: RequiredCapabilitiesOfSchemaInput,
-): Result<readonly string[], readonly ContractSourceDiagnostic[]> {
+): RequiredCapabilitiesOfSchema {
   const { capabilities, listed, missing } = input;
   if (capabilities !== undefined) {
-    if (listed !== undefined) return notOk([listedTwice(capabilities, input)]);
-    return ok(capabilities.keys.map((key) => key.key));
+    return {
+      requiredCapabilities: capabilities.complete
+        ? capabilities.keys.map((key) => key.key)
+        : undefined,
+      diagnostics: listed === undefined ? [] : [listedTwice(capabilities, input)],
+    };
   }
-  if (listed !== undefined) return ok(listed);
-  if (missing === undefined) return ok([]);
-  if (missing.kind === 'default') return ok(missing.requiredCapabilities);
-  return notOk([
-    {
-      code: 'CONTRACT.ARGUMENT_INVALID',
-      message: missing.message,
-      sourceId: firstSchemaFile(input) ?? input.schemaPath,
-      span: {
-        start: { offset: 0, line: 1, column: 1 },
-        end: { offset: 0, line: 1, column: 1 },
+  if (listed !== undefined) return { requiredCapabilities: listed, diagnostics: [] };
+  if (missing === undefined) return { requiredCapabilities: [], diagnostics: [] };
+  if (missing.kind === 'default') {
+    return { requiredCapabilities: missing.requiredCapabilities, diagnostics: [] };
+  }
+  return {
+    requiredCapabilities: undefined,
+    diagnostics: [
+      {
+        code: 'CONTRACT.ARGUMENT_INVALID',
+        message: missing.message,
+        sourceId: firstSchemaFile(input) ?? input.schemaPath,
+        span: {
+          start: { offset: 0, line: 1, column: 1 },
+          end: { offset: 0, line: 1, column: 1 },
+        },
       },
-    },
-  ]);
+    ],
+  };
 }
 
 function listedTwice(

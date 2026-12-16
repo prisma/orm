@@ -153,6 +153,27 @@ describe('prismaContract capabilities', () => {
     ]);
   });
 
+  it("interprets with the block beside a list in the config, so the schema's other errors show too", () => {
+    const schema = `// use prisma-8\ncapabilities {\n  db.returning\n}\nmodel Order {\n  id Int @id\n  @@check(expression: sql\`id > 0\`, name: "order_id_positive")\n}\n`;
+
+    expect(
+      diagnostics(schema, { requiredCapabilities: ['db.checkConstraint'] }).map(({ code }) => code),
+    ).toEqual(['CONTRACT.ARGUMENT_INVALID', 'PSL_CHECK_UNSUPPORTED_TARGET']);
+  });
+
+  it.each([
+    ['an inclusion it cannot find', 'capabilities {\n  +postgres71\n  +postgresDriver\n}'],
+    ['no keys', 'capabilities {\n}'],
+  ])(
+    'reports nothing of its own for a block with %s, whose list is incomplete',
+    (_label, block) => {
+      const schema = `// use prisma-8\n${block}\nmodel Order {\n  id Int @id\n  @@check(expression: sql\`id > 0\`, name: "order_id_positive")\n}\n`;
+      const result = interpret(schema, { capabilityMixins });
+
+      expect(result.ok ? 'ok' : result.failure.diagnostics).toEqual([]);
+    },
+  );
+
   it('refuses even an equal list in both places', () => {
     expect(
       diagnostics(usualBlock, { capabilityMixins, requiredCapabilities: listedRoute }).map(
