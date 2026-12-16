@@ -341,6 +341,6 @@ describe('the record of sources given no capabilities', () => {
     if (rebuild?.kind !== 'schema') throw new Error('expected a Prisma schema source');
     const rebuilt = rebuild.rebuild({ capabilityMixins, missingRequiredCapabilities: refusal });
 
-    expect(rebuilt.source.capabilityMixins).toEqual([own, extra, postgresDriver]);
+    expect(rebuilt.source).toMatchObject({ capabilityMixins: [own, extra, postgresDriver] });
   });
 });
