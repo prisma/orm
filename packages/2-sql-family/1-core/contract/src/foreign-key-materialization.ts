@@ -155,7 +155,7 @@ export function defaultForeignKeyIndex(
   const [foreignKey] = materializeForeignKeysAndIndexes({
     tableName,
     foreignKeys: [{ source: reference, target: reference, constraint: true, index: true }],
-    declaredIndexes: table.indexes.map((index) => ({ index, namedByUser: true })),
+    declaredIndexes: table.indexes.map((index) => ({ index, origin: 'named' })),
     uniques: table.uniques,
     primaryKey: table.primaryKey,
     warnings: [],
@@ -175,8 +175,7 @@ function derivedBackingIndex(tableName: string, columns: readonly string[]): Ind
       type: undefined,
       options: undefined,
     }),
-    namedByUser: false,
-    derived: true,
+    origin: 'derived',
   };
 }
 
@@ -205,7 +204,7 @@ function namedBackingObject(
   };
   const indexes = table.declaredIndexes.filter(
     (candidate) =>
-      (candidate.namedByUser && writtenName(candidate.index) === name) ||
+      (candidate.origin === 'named' && writtenName(candidate.index) === name) ||
       nameOf(candidate.index.naming) === name,
   );
   const keys = [

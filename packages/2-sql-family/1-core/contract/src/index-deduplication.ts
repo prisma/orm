@@ -21,10 +21,10 @@ import type { UniqueConstraintInput } from './ir/unique-constraint';
 /** An index of a table as the contract source gives it, before duplicates are removed. */
 export interface IndexCandidate {
   readonly index: IndexInput;
-  /** The source gave the index a `name` or `map`. A derived backing index, and an index without either, are not named by the user. */
-  readonly namedByUser: boolean;
-  /** The index is the backing index the build derives for a foreign key. A declared index on exactly its columns replaces it whatever the ordering of those columns. */
-  readonly derived?: boolean;
+  /**
+   * Where the index comes from: `named` when the source gave it a `name` or `map`, `unnamed` when it declared it without either, and `derived` for the backing index the build derives for a foreign key. A declared index on exactly the columns of a derived one replaces it whatever the ordering of those columns.
+   */
+  readonly origin: 'named' | 'unnamed' | 'derived';
 }
 
 /** What backs a foreign key, or serves the lookups of an index the pass removed. */
@@ -72,14 +72,14 @@ export function deduplicateIndexes(input: {
     else groups[position] = [...group, candidate];
   }
   for (const group of groups) {
-    const named = group.filter((candidate) => candidate.namedByUser);
+    const named = group.filter((candidate) => candidate.origin === 'named');
     const wireNamed = named.filter((candidate) => candidate.index.naming.kind === 'wire');
     if (wireNamed.length > 1) {
       throw identicalWireNamedIndexesError(tableName, wireNamed);
     }
     const kept = named[0] ?? group[0];
     for (const candidate of group) {
-      if (candidate !== kept && !candidate.namedByUser) {
+      if (candidate !== kept && candidate.origin !== 'named') {
         replacements.set(candidate, { kind: 'index', index: kept });
       }
     }
@@ -97,7 +97,7 @@ export function deduplicateIndexes(input: {
       primaryKey: input.primaryKey,
     });
     if (servedBy === undefined) continue;
-    if (candidate.namedByUser) {
+    if (candidate.origin === 'named') {
       warnings.push(redundantIndexWarning(tableName, candidate, servedBy));
     } else {
       replacements.set(candidate, servedBy);
@@ -105,11 +105,11 @@ export function deduplicateIndexes(input: {
   }
 
   for (const candidate of input.indexes) {
-    if (candidate.derived !== true || replacements.has(candidate)) continue;
+    if (candidate.origin !== 'derived' || replacements.has(candidate)) continue;
     const columns = nodeOf(candidate).columns?.map(indexColumnName);
     const declared = input.indexes.find(
       (other) =>
-        other.derived !== true &&
+        other.origin !== 'derived' &&
         !replacements.has(other) &&
         columns !== undefined &&
         plainIndexOnColumns(nodeOf(other), columns),

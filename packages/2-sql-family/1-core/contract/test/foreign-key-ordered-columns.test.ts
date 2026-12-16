@@ -44,7 +44,7 @@ function declared(
       type: undefined,
       options: undefined,
     }),
-    namedByUser: names.map !== undefined || names.name !== undefined,
+    origin: names.map !== undefined || names.name !== undefined ? 'named' : 'unnamed',
   };
 }
 
