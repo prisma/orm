@@ -141,7 +141,7 @@ These are the facade's required peers. Under a package manager that installs no 
 
 *Which version or range it writes.* This depends on how the installed facade lists its `@prisma/orm-*` peers.
 
-- **The facade lists them at exact versions,** as every `8.0.0-rc.N` and every development build does. Every `@prisma/orm-*` line gets that same version, exactly.
+- **The facade lists them at exact versions,** as every `8.0.0-rc.N` and every development build does. Every `@prisma/orm-*` line init writes gets that same version, exactly. A peer the project already lists keeps its own line, such as a caret the package manager wrote on an earlier release candidate, when it counts as listing the peer (see the table below).
 - **The facade lists them with ranges,** as every release from 8.0 does, **and init adds the facade itself.** Every line is written the same way, so an update moves them together.
   - *A GA facade,* such as `8.1.2`: a caret on every line. The facade gets `^8.1.0`, and so does a peer that the facade lists at `~8.1.0`. The caret is wider than what the facade lists, and that is safe because the facade's own line moves with it.
   - *A facade below GA,* such as `8.1.0-ea.1`: a tilde on every line. The facade gets `~8.1.0-ea.1`, and each peer gets the range the facade lists, such as `~8.1.0` or `~8.1.0-ea.0`.
@@ -154,7 +154,7 @@ These are the facade's required peers. Under a package manager that installs no 
   - *In an application that uses Prisma Composer,* which `package.json` shows by listing `@prisma/composer` or another package whose name starts with `@prisma/composer-`, init writes every Prisma line exactly instead, at the installed versions: the facade, each `@prisma/orm-*` line the facade needs or the project lists (extensions such as `@prisma/orm-extension-pgvector` included), the Composer lines, and `prisma`. A line init reported as left at another version stays as it is. Init warns about a listed Prisma package whose installed version it cannot read, and when the installed `prisma` depends on another Composer version than the one `package.json` lists.
   - The `--json` document reports the lines in `package.json` once init has written them.
 
-`pnpm update` writes a line for a package below GA exactly, such as `8.1.0-ea.0` in place of `~8.1.0-ea.0`, and the same for `prisma` at a pre-release version. Init does not change that afterwards. To take a fix to that package, such as `8.1.0-ea.1`, the user changes the line.
+`pnpm update` leaves a line for a package below GA exact on disk, such as `8.1.0-ea.0` in place of `~8.1.0-ea.0`, and the same for `prisma` at a pre-release version. Such an exact line never moves, so to take a fix to that package, such as `8.1.0-ea.1`, the user changes the line. Running init again writes its own lines afresh: for example `prisma` gets a tilde again when the toolchain and framework lines have tildes.
 
 *When the project already lists a required peer.* Init never changes a line the project already has. It decides whether the line counts as listing the peer:
 

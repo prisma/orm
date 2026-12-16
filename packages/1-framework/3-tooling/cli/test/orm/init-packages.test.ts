@@ -1,7 +1,7 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { writeDependencyLines } from '../../src/orm/init-packages';
+import { replaceFile, writeDependencyLines } from '../../src/orm/init-packages';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 let projectDir: string;
@@ -83,5 +83,18 @@ describe('writing the Prisma lines into package.json', () => {
     const changed = write({ '@prisma/orm-postgres': '8.1.0' });
 
     expect({ changed, text: manifestText() }).toEqual({ changed: false, text });
+  });
+});
+
+describe('replacing a file', () => {
+  it('removes its temporary file and leaves the target as it was when the replace fails', () => {
+    const target = join(projectDir, 'package.json');
+    mkdirSync(join(target, 'occupied'), { recursive: true });
+
+    expect(() => replaceFile(target, '{}')).toThrow();
+    expect({
+      temporary: existsSync(`${target}.${process.pid}.tmp`),
+      target: existsSync(join(target, 'occupied')),
+    }).toEqual({ temporary: false, target: true });
   });
 });

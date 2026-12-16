@@ -24,7 +24,12 @@ import {
   type ResolvedInitInputs,
   resolveInitInputs,
 } from './init-inputs';
-import { installProjectDependencies, PROVIDED_BY_CLI, writeDependencyLines } from './init-packages';
+import {
+  installProjectDependencies,
+  PROVIDED_BY_CLI,
+  readDependencyLines,
+  writeDependencyLines,
+} from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
   installedCliDependencies,
@@ -125,6 +130,23 @@ function specifierName(specifier: string): string {
 function specifierLine(specifier: string): string | undefined {
   const at = specifier.indexOf('@', 1);
   return at === -1 ? undefined : specifier.slice(at + 1);
+}
+
+/**
+ * The lines init wrote, when `package.json` still holds every one of them after a failed install,
+ * which a `postinstall` script can change; `undefined` otherwise, or when the file cannot be read.
+ */
+function linesStillWritten(
+  cwd: string,
+  wanted: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string> | undefined {
+  let onDisk: ReadonlyMap<string, string>;
+  try {
+    onDisk = readDependencyLines(cwd);
+  } catch {
+    return undefined;
+  }
+  return [...wanted].every(([name, line]) => onDisk.get(name) === line) ? wanted : undefined;
 }
 
 function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): string {
@@ -442,7 +464,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           }
         } else {
           const facadeLine = specifierLine(inputs.requiredPeers.facade);
-          if (facadeLine !== undefined) wanted.set(inputs.target.packageName, facadeLine);
+          if (inputs.facadeAdded && facadeLine !== undefined) {
+            wanted.set(inputs.target.packageName, facadeLine);
+          }
           for (const peer of ormPeers.filter((peer) => peer.outcome === 'installed')) {
             wanted.set(peer.name, peer.line);
           }
@@ -457,7 +481,13 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           const linesFailure = await ctx.packages.installDependencies({ cwd: ctx.cwd });
           if (!linesFailure.ok) {
             return notOk(
-              findings.failure(installFailedError(linesFailure.failure, scaffold, wanted)),
+              findings.failure(
+                installFailedError(
+                  linesFailure.failure,
+                  scaffold,
+                  linesStillWritten(ctx.cwd, wanted),
+                ),
+              ),
             );
           }
         }

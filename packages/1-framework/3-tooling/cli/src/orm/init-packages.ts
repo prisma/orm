@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { PackageOperations } from '@prisma/cli-engine';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
@@ -75,7 +75,7 @@ export function writeDependencyLines(
     const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? 2;
     const newline = text.includes('\r\n') ? '\r\n' : '\n';
     const body = JSON.stringify(manifest, null, indent).replaceAll('\n', newline);
-    writeFileSync(path, `${body}${/\r?\n$/.test(text) ? newline : ''}`);
+    replaceFile(path, `${body}${/\r?\n$/.test(text) ? newline : ''}`);
   }
   return changed;
 }
@@ -85,4 +85,38 @@ function sectionOf(manifest: Record<string, unknown>, field: string): Record<str
   return typeof section === 'object' && section !== null && !Array.isArray(section)
     ? { ...section }
     : {};
+}
+
+/**
+ * Writes `content` to a temporary file beside `path`, then renames it over `path`, so a failed write
+ * leaves the original file whole. The temporary file is removed when the write fails.
+ */
+export function replaceFile(path: string, content: string): void {
+  const temporary = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, content);
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+/**
+ * The lines the project's `package.json` lists in its dependency fields; `dependencies` wins over
+ * the others. Throws when the file cannot be read or parsed.
+ */
+export function readDependencyLines(cwd: string): ReadonlyMap<string, string> {
+  const manifest: Record<string, unknown> = JSON.parse(
+    readFileSync(join(cwd, 'package.json'), 'utf-8'),
+  );
+  return new Map(
+    [...DEPENDENCY_FIELDS]
+      .reverse()
+      .flatMap((field) =>
+        Object.entries(sectionOf(manifest, field)).flatMap(([name, line]) =>
+          typeof line === 'string' ? [[name, line] as const] : [],
+        ),
+      ),
+  );
 }

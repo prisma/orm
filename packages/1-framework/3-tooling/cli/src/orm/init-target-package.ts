@@ -113,6 +113,8 @@ export function installCommand(
 export interface PreparedTargetPackage {
   readonly contribution: InitContribution;
   readonly requiredPeers: RequiredPeers;
+  /** Whether init added the facade, so its line is init's to write; a facade the project listed keeps its own. */
+  readonly facadeAdded: boolean;
   /** Every package the step installed or found in place, so the install phase skips them. */
   readonly installed: readonly string[];
   /** The installed packages the project did not declare before; `undefined` when there are none. */
@@ -272,6 +274,7 @@ export function createTargetPackagePreparation(ctx: {
       return {
         contribution,
         requiredPeers,
+        facadeAdded: installsTarget && !declaredBefore.has(packageName),
         installed,
         added,
         warnings,
@@ -533,14 +536,17 @@ function manifestChanges(
   };
 }
 
-/** Every package the project's `package.json` declares in `fields`, by default any dependency field, with its range. */
+/**
+ * Every package the project's `package.json` declares in `fields`, by default any dependency field,
+ * with its range. A later field wins, so a package's installed line is preferred to its peer range.
+ */
 export function declaredPackages(
   cwd: string,
   fields: readonly string[] = [
-    'dependencies',
-    'devDependencies',
-    'optionalDependencies',
     'peerDependencies',
+    'optionalDependencies',
+    'devDependencies',
+    'dependencies',
   ],
 ): ReadonlyMap<string, string> {
   let manifest: unknown;
