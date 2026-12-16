@@ -10,6 +10,8 @@ import {
 import type { PslSources, Range } from './source-file';
 import { type FieldAttributeAst, ModelAttributeAst } from './syntax/ast/attributes';
 import {
+  CapabilitiesBlockAst,
+  type CapabilityKeyAst,
   CompositeTypeDeclarationAst,
   type DocumentAst,
   FieldDeclarationAst,
@@ -35,6 +37,8 @@ export interface SymbolTable {
   readonly defaultNamespace: NamespaceSymbol;
   readonly namespaces: Record<string, NamespaceSymbol>;
   readonly namedTypes: Record<string, NamedTypeSymbol>;
+  /** The contract's `capabilities` block. When the contract has more than one, each is reported and this is the first. */
+  readonly capabilities?: CapabilitiesSymbol;
 }
 
 interface NamespaceDeclaration {
@@ -94,7 +98,29 @@ export interface MixinSymbol {
   readonly span: PslSpan;
   readonly fields: Record<string, FieldSymbol>;
   readonly entries: readonly KeyValuePairAst[];
+  /** The keys of a `capabilities` mixin; empty for every other mixin. */
+  readonly keys: readonly CapabilityKeySymbol[];
   readonly attributes: readonly ResolvedAttribute<ModelAttributeAst>[];
+}
+
+/**
+ * The contract's `capabilities` block. Its `keys` are the keys written in it until the binder is created; from then on they are every key the block provides, its inclusions placed.
+ */
+export interface CapabilitiesSymbol {
+  readonly kind: 'capabilities';
+  readonly node: CapabilitiesBlockAst;
+  readonly span: PslSpan;
+  keys: readonly CapabilityKeySymbol[];
+}
+
+/**
+ * A capability key a block provides, and where it is written: the key itself, in the block or in a mixin the schema declares, or, for a key of a mixin the source supplies, the inclusion that placed it.
+ */
+export interface CapabilityKeySymbol {
+  readonly kind: 'capabilityKey';
+  readonly key: string;
+  readonly node: CapabilityKeyAst | MixinInclusionAst;
+  readonly span: PslSpan;
 }
 
 export interface ResolvedNamedTypeBinding {
@@ -171,6 +197,7 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
     mixins,
   };
   namespaces[defaultNamespaceId] = defaultNamespace;
+  const capabilitiesBlocks: CapabilitiesBlockAst[] = [];
 
   for (const document of documents) {
     const sourceFile = sources.sourceFileFor(document.syntax);
@@ -242,6 +269,8 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
           sources,
           namespace === defaultNamespace ? topLevelNames : new Set(),
         );
+      } else if (declaration instanceof CapabilitiesBlockAst) {
+        capabilitiesBlocks.push(declaration);
       } else if (declaration instanceof TypesBlockAst) {
         for (const binding of declaration.declarations()) {
           const name = claim(topLevelNames, binding.name());
@@ -254,10 +283,106 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
     }
   }
 
+  diagnostics.push(...moreThanOneCapabilitiesBlock(capabilitiesBlocks, sources));
+  const [capabilitiesBlock] = capabilitiesBlocks;
+  const capabilities =
+    capabilitiesBlock === undefined
+      ? undefined
+      : buildCapabilities(capabilitiesBlock, sources, diagnostics);
+
   return {
-    symbolTable: { defaultNamespace, namespaces, namedTypes },
+    symbolTable: {
+      defaultNamespace,
+      namespaces,
+      namedTypes,
+      ...(capabilities === undefined ? {} : { capabilities }),
+    },
     diagnostics,
   };
+}
+
+function buildCapabilities(
+  node: CapabilitiesBlockAst,
+  sources: PslSources,
+  diagnostics: ParseDiagnostic[],
+): CapabilitiesSymbol {
+  return {
+    kind: 'capabilities',
+    node,
+    span: nodePslSpan(node.syntax, sources),
+    keys: buildCapabilityKeys(node.keys(), sources, diagnostics),
+  };
+}
+
+function buildCapabilityKeys(
+  keys: Iterable<CapabilityKeyAst>,
+  sources: PslSources,
+  diagnostics: ParseDiagnostic[],
+): CapabilityKeySymbol[] {
+  const result: CapabilityKeySymbol[] = [];
+  const present = new Set<string>();
+  for (const node of keys) {
+    const key = node.key();
+    if (key === undefined) continue;
+    if (present.has(key)) {
+      diagnostics.push({
+        code: 'PSL_DUPLICATE_DECLARATION',
+        message: `Duplicate capability "${key}"`,
+        filename: sources.sourceFileFor(node.syntax).filename,
+        range: nodeRange(node.syntax, sources),
+      });
+      continue;
+    }
+    present.add(key);
+    result.push({ kind: 'capabilityKey', key, node, span: nodePslSpan(node.syntax, sources) });
+  }
+  return result;
+}
+
+/** Each block is reported with the files of the others, so the diagnostics do not depend on the order the files are read in. */
+function moreThanOneCapabilitiesBlock(
+  blocks: readonly CapabilitiesBlockAst[],
+  sources: PslSources,
+): ParseDiagnostic[] {
+  if (blocks.length < 2) return [];
+  return blocks.map((block, index) => {
+    const others = [
+      ...new Set(
+        blocks
+          .filter((_, other) => other !== index)
+          .map((other) => fileName(sources.sourceFileFor(other.syntax).filename)),
+      ),
+    ];
+    const where =
+      blocks.length === 2
+        ? `there is another in ${others[0]}`
+        : `there are others in ${listed(others)}`;
+    const keyword = block.keyword();
+    const sourceFile = sources.sourceFileFor(block.syntax);
+    return {
+      code: 'PSL_DUPLICATE_DECLARATION',
+      message: `A contract has one capabilities block, but ${where}`,
+      filename: sourceFile.filename,
+      range:
+        keyword === undefined
+          ? nodeRange(block.syntax, sources)
+          : {
+              start: sourceFile.positionAt(keyword.offset),
+              end: sourceFile.positionAt(keyword.offset + keyword.text.length),
+            },
+    };
+  });
+}
+
+function fileName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+function listed(names: readonly string[]): string {
+  const last = names.at(-1);
+  return names.length < 2 || last === undefined
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${last}`;
 }
 
 function buildModel(
@@ -309,6 +434,7 @@ function buildBlock(
 }
 
 const FIELD_BLOCK_KEYWORDS: ReadonlySet<string> = new Set(['model', 'type']);
+const CAPABILITIES_KEYWORD = 'capabilities';
 
 function buildMixin(
   name: string,
@@ -328,6 +454,10 @@ function buildMixin(
       ? buildFields(name, node.fields(), sources, diagnostics)
       : Object.create(null),
     entries: hasFields ? [] : Array.from(node.entries()),
+    keys:
+      keyword === CAPABILITIES_KEYWORD
+        ? buildCapabilityKeys(node.keys(), sources, diagnostics)
+        : [],
     attributes: readResolvedAttributes(node.attributes(), sources),
   };
 }

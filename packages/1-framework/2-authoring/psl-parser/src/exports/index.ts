@@ -175,6 +175,8 @@ export { isNamespaceLike, memberEntries } from '../scope';
 export type {
   BlockSymbol,
   BuildSymbolTableOptions,
+  CapabilitiesSymbol,
+  CapabilityKeySymbol,
   CompositeTypeSymbol,
   FieldSymbol,
   MixinSymbol,
