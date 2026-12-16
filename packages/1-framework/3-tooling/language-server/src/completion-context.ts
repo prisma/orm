@@ -97,6 +97,8 @@ export interface CapabilityKeyCompletionContext {
   readonly kind: 'capabilityKey';
   readonly offset: number;
   readonly replacementStartOffset: number;
+  /** The end of the key under the cursor, or the cursor when there is none. */
+  readonly replacementEndOffset: number;
 }
 
 export interface GenericBlockKeyCompletionContext {
@@ -1007,6 +1009,7 @@ function classifyCapabilityKey(input: {
     kind: 'capabilityKey',
     offset,
     replacementStartOffset: continuesKey ? written.start : input.replacementStartOffset,
+    replacementEndOffset: continuesKey ? written.end : offset,
   };
 }
 

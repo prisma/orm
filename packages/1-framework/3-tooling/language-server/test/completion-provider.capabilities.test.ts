@@ -122,6 +122,19 @@ describe('providePslCompletionItems given a capabilities block', () => {
     ]);
   });
 
+  it.each([
+    ['the block', 'capabilities {', 17],
+    ['a capabilities mixin', 'capabilities mixin Reporting {', 33],
+  ])('replaces the whole key when the cursor is inside it, in %s', (_label, header, start) => {
+    const { items, sourceFile } = complete([header, '  db.re|turning', '}']);
+    const item = items.find(({ label }) => label === 'db.returning');
+
+    expect(item?.textEdit).toEqual({
+      range: { start: sourceFile.positionAt(start), end: sourceFile.positionAt(start + 12) },
+      newText: 'db.returning',
+    });
+  });
+
   it('replaces the whole key written so far', () => {
     const { items, sourceFile } = complete(['capabilities {', '  db.re|', '}']);
     const item = items.find(({ label }) => label === 'db.returning');

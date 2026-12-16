@@ -721,7 +721,7 @@ function provideCapabilityKeyCompletionItems(
 ): readonly CompletionItem[] {
   const range = {
     start: sourceFile.positionAt(context.replacementStartOffset),
-    end: sourceFile.positionAt(context.offset),
+    end: sourceFile.positionAt(context.replacementEndOffset),
   };
   const providers = new Map<string, string[]>();
   for (const mixin of source.binder.capabilityMixins) {
