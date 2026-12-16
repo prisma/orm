@@ -1,0 +1,87 @@
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'pathe';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeDependencyLines } from '../../src/orm/init-packages';
+import { createTestProjectDir } from '../utils/test-project-dir';
+
+let projectDir: string;
+
+beforeEach(() => {
+  projectDir = createTestProjectDir('init-packages');
+});
+
+afterEach(() => {
+  rmSync(projectDir, { recursive: true, force: true });
+});
+
+function writeManifest(text: string): void {
+  writeFileSync(join(projectDir, 'package.json'), text, 'utf-8');
+}
+
+const manifestText = () => readFileSync(join(projectDir, 'package.json'), 'utf-8');
+
+const write = (lines: Record<string, string>) =>
+  writeDependencyLines(projectDir, new Map(Object.entries(lines)), new Set(['prisma']));
+
+describe('writing the Prisma lines into package.json', () => {
+  it('keeps tab indentation and the final newline', () => {
+    writeManifest('{\n\t"dependencies": {\n\t\t"@prisma/orm-postgres": "^8.1.0"\n\t}\n}\n');
+
+    const changed = write({ '@prisma/orm-postgres': '8.1.0' });
+
+    expect({ changed, text: manifestText() }).toEqual({
+      changed: true,
+      text: '{\n\t"dependencies": {\n\t\t"@prisma/orm-postgres": "8.1.0"\n\t}\n}\n',
+    });
+  });
+
+  it('keeps Windows line endings', () => {
+    writeManifest(
+      '{\r\n  "dependencies": {\r\n    "@prisma/orm-postgres": "^8.1.0"\r\n  }\r\n}\r\n',
+    );
+
+    write({ '@prisma/orm-postgres': '8.1.0' });
+
+    expect(manifestText()).toBe(
+      '{\r\n  "dependencies": {\r\n    "@prisma/orm-postgres": "8.1.0"\r\n  }\r\n}\r\n',
+    );
+  });
+
+  it('updates a package in every dependency field that lists it, and leaves its peer range alone', () => {
+    writeManifest(
+      `${JSON.stringify({
+        dependencies: { '@prisma/orm-toolchain': '^8.1.0' },
+        devDependencies: { '@prisma/orm-toolchain': '^8.1.0' },
+        peerDependencies: { '@prisma/orm-toolchain': '^8.0.0' },
+      })}`,
+    );
+
+    write({ '@prisma/orm-toolchain': '8.1.0' });
+
+    expect(JSON.parse(manifestText())).toEqual({
+      dependencies: { '@prisma/orm-toolchain': '8.1.0' },
+      devDependencies: { '@prisma/orm-toolchain': '8.1.0' },
+      peerDependencies: { '@prisma/orm-toolchain': '^8.0.0' },
+    });
+  });
+
+  it('puts a package no field lists in devDependencies or dependencies, as given', () => {
+    writeManifest('{}');
+
+    write({ prisma: '^8.1.2', '@prisma/orm-postgres': '^8.1.0' });
+
+    expect(JSON.parse(manifestText())).toEqual({
+      devDependencies: { prisma: '^8.1.2' },
+      dependencies: { '@prisma/orm-postgres': '^8.1.0' },
+    });
+  });
+
+  it('leaves the file untouched when every line is already written', () => {
+    const text = '{ "dependencies": { "@prisma/orm-postgres": "8.1.0" }, "files": ["dist"] }';
+    writeManifest(text);
+
+    const changed = write({ '@prisma/orm-postgres': '8.1.0' });
+
+    expect({ changed, text: manifestText() }).toEqual({ changed: false, text });
+  });
+});

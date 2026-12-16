@@ -43,9 +43,11 @@ export async function installProjectDependencies(ctx: {
 }
 
 /**
- * Writes each line into the project's `package.json`, in the field that already lists the package,
- * else `devDependencies` for a name in `devNames` and `dependencies` for the rest. Returns whether
- * the file changed.
+ * Writes each line into the project's `package.json`, in every dependency field that already lists
+ * the package, else `devDependencies` for a name in `devNames` and `dependencies` for the rest. A
+ * `peerDependencies` line is a range the package accepts, not the one installed, so it is left
+ * alone. Keeps the file's indentation, line endings and final newline. Returns whether the file
+ * changed.
  */
 export function writeDependencyLines(
   cwd: string,
@@ -57,20 +59,23 @@ export function writeDependencyLines(
   const manifest: Record<string, unknown> = JSON.parse(text);
   let changed = false;
   for (const [name, line] of lines) {
-    const field =
-      DEPENDENCY_FIELDS.find((candidate) => sectionOf(manifest, candidate)[name] !== undefined) ??
-      (devNames.has(name) ? 'devDependencies' : 'dependencies');
-    const section = sectionOf(manifest, field);
-    if (section[name] === line) continue;
-    manifest[field] = { ...section, [name]: line };
-    changed = true;
+    const listing = DEPENDENCY_FIELDS.filter(
+      (field) => sectionOf(manifest, field)[name] !== undefined,
+    );
+    const fields =
+      listing.length > 0 ? listing : [devNames.has(name) ? 'devDependencies' : 'dependencies'];
+    for (const field of fields) {
+      const section = sectionOf(manifest, field);
+      if (section[name] === line) continue;
+      manifest[field] = { ...section, [name]: line };
+      changed = true;
+    }
   }
   if (changed) {
     const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? 2;
-    writeFileSync(
-      path,
-      `${JSON.stringify(manifest, null, indent)}${text.endsWith('\n') ? '\n' : ''}`,
-    );
+    const newline = text.includes('\r\n') ? '\r\n' : '\n';
+    const body = JSON.stringify(manifest, null, indent).replaceAll('\n', newline);
+    writeFileSync(path, `${body}${/\r?\n$/.test(text) ? newline : ''}`);
   }
   return changed;
 }

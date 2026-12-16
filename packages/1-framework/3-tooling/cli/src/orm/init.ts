@@ -454,9 +454,11 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           }
         }
         if (writeDependencyLines(ctx.cwd, wanted, new Set(['prisma']))) {
-          const linesFailure = await ctx.packages.installDependencies();
+          const linesFailure = await ctx.packages.installDependencies({ cwd: ctx.cwd });
           if (!linesFailure.ok) {
-            return notOk(findings.failure(installFailedError(linesFailure.failure, scaffold)));
+            return notOk(
+              findings.failure(installFailedError(linesFailure.failure, scaffold, wanted)),
+            );
           }
         }
         const listed = declaredPackages(ctx.cwd);

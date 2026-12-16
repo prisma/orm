@@ -270,13 +270,72 @@ describe('init installs', () => {
         envelope: run.envelope,
         line: cliLine(),
         toolchain: listed('dependencies', '@prisma/orm-toolchain'),
+        installCwd: plainInstalls().map((call) => call.cwd),
       }).toMatchObject({
         exitCode: 2,
-        envelope: { ok: false, error: { code: 'CLI.INIT_INSTALL_FAILED' } },
+        envelope: {
+          ok: false,
+          error: {
+            code: 'CLI.INIT_INSTALL_FAILED',
+            why: expect.stringContaining('package.json already holds the lines init wrote'),
+            nextActions: expect.arrayContaining([
+              expect.objectContaining({ command: expect.stringMatching(/ install$/) }),
+            ]),
+            meta: {
+              linesWritten: {
+                '@prisma/orm-postgres': '~8.1.0-ea.0',
+                '@prisma/orm-toolchain': '~8.1.0',
+                '@prisma/orm-framework': '~8.1.0',
+                prisma: '~8.1.2',
+              },
+            },
+          },
+        },
         line: '~8.1.2',
         toolchain: '~8.1.0',
+        installCwd: [projectDir],
       });
       expect(emit).not.toHaveBeenCalled();
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'reports no prisma entry when the toolchain and framework lines do not decide it and package.json lists none',
+    async () => {
+      listsBefore({
+        '@prisma/orm-postgres': '^8.1.0',
+        '@prisma/orm-toolchain': 'catalog:',
+        '@prisma/orm-framework': '^8.1.0',
+      });
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+      const writeLines = onRun;
+      onRun = (args) => {
+        writeLines(args);
+        const manifest = readManifest();
+        const { prisma: _dropped, ...devDependencies } = {
+          ...(manifest['devDependencies'] as Record<string, string>),
+        };
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ ...manifest, devDependencies })}\n`,
+          'utf-8',
+        );
+        return undefined;
+      };
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        line: cliLine(),
+        devDeps: run.presented?.data,
+      }).toMatchObject({
+        exitCode: 0,
+        line: undefined,
+        devDeps: { packagesInstalled: { devDeps: ['@types/node'] } },
+      });
     },
     timeouts.coldTransformImport,
   );
