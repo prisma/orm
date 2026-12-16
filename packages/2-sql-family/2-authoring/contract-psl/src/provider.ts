@@ -111,12 +111,6 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
           missing: options.missingRequiredCapabilities,
           schemaPath,
         });
-      if (requiredCapabilities === undefined) {
-        return notOk({
-          summary: 'The contract does not say which capabilities it requires',
-          diagnostics: capabilityDiagnostics,
-        });
-      }
       const scalarColumnDescriptors = collectScalarTypeConstructors(
         context.authoringContributions.type,
       );

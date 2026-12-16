@@ -42,7 +42,7 @@ export function takesDefaultRequiredCapabilities(
 
 /** The list to interpret a schema with, and what is wrong with where the list is written. */
 export interface RequiredCapabilitiesOfSchema {
-  /** `undefined` when there is no list to interpret the schema with: the target refuses a schema that lists none, or the block is incomplete, which the binder has already reported. Interpreting with a partial list would report models that are fine. */
+  /** `undefined` when the list is not known: the target refuses a schema that lists none, or the block is incomplete. The schema is still interpreted, without the checks that read the list, so its other errors show; a partial list would report models that are fine. */
   readonly requiredCapabilities: readonly string[] | undefined;
   readonly diagnostics: readonly ContractSourceDiagnostic[];
 }
@@ -55,11 +55,15 @@ export function requiredCapabilitiesOfSchema(
 ): RequiredCapabilitiesOfSchema {
   const { capabilities, listed, missing } = input;
   if (capabilities !== undefined) {
+    const diagnostics = [
+      ...(listed === undefined ? [] : [listedTwice(capabilities, input)]),
+      ...(capabilities.complete ? [] : [incomplete(capabilities, input)]),
+    ];
     return {
       requiredCapabilities: capabilities.complete
         ? capabilities.keys.map((key) => key.key)
         : undefined,
-      diagnostics: listed === undefined ? [] : [listedTwice(capabilities, input)],
+      diagnostics,
     };
   }
   if (listed !== undefined) return { requiredCapabilities: listed, diagnostics: [] };
@@ -83,6 +87,20 @@ export function requiredCapabilitiesOfSchema(
   };
 }
 
+/** Said beside the errors that made the block incomplete, which the parser and the binder report, so that the result of `interpret` alone is never a failure with nothing to show. */
+function incomplete(
+  capabilities: CapabilitiesSymbol,
+  input: RequiredCapabilitiesOfSchemaInput,
+): ContractSourceDiagnostic {
+  return {
+    code: 'PSL_CAPABILITIES_UNKNOWN',
+    message:
+      'The capabilities block has errors, so the capabilities this contract requires are not known. Fix them; until then, the checks that need the list are skipped.',
+    sourceId: input.sources.sourceFileFor(capabilities.node.syntax).filename,
+    span: capabilities.span,
+  };
+}
+
 function listedTwice(
   capabilities: CapabilitiesSymbol,
   input: RequiredCapabilitiesOfSchemaInput,
@@ -90,7 +108,7 @@ function listedTwice(
   const file = input.sources.sourceFileFor(capabilities.node.syntax).filename;
   return {
     code: 'CONTRACT.ARGUMENT_INVALID',
-    message: `Your contract lists the capabilities it requires twice: in the capabilities block of ${basename(file)}, and in requiredCapabilities beside the contract path '${input.schemaPath}' in the config. List them in one place. To keep the block, delete the requiredCapabilities line beside the contract path '${input.schemaPath}' in the config.`,
+    message: `Your contract lists the capabilities it requires twice: in the capabilities block of ${basename(file)}, and in requiredCapabilities beside the contract path '${input.schemaPath}' in the config. List them in one place: to keep the block, delete that requiredCapabilities line from the config.`,
     sourceId: file,
     span: capabilities.span,
   };

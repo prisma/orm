@@ -213,7 +213,8 @@ export interface InterpretPslDocumentToSqlContractInput {
   readonly seedDiagnostics?: readonly ContractSourceDiagnostic[];
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  readonly requiredCapabilities: readonly string[];
+  /** The capabilities the contract requires; `undefined` when they are not known, because the schema's `capabilities` block has errors or the target refuses a schema that lists none. Then the checks that read the list are skipped, and the contract is built with no list: the source reports why it fails. */
+  readonly requiredCapabilities: readonly string[] | undefined;
   /** Receives a warning for each field or type alias typed with a deprecated type name. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
@@ -528,7 +529,8 @@ interface BuildModelNodeInput {
   readonly symbolTable: SymbolTable;
   readonly diagnostics: PslDiagnosticCollector;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: readonly string[];
+  /** `undefined` when the list is not known; the checks that read it are then skipped. */
+  readonly capabilities: readonly string[] | undefined;
   /**
    * Extension entities already lowered per namespace (the exact shape
    * `lowerExtensionBlocksForNamespace` produces), keyed by namespace id then
@@ -1007,7 +1009,10 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     if (modelAttribute.name === 'check') {
       const node = modelAttribute.node;
-      if (!input.capabilities.includes(`${DATABASE}.checkConstraint`)) {
+      if (
+        input.capabilities !== undefined &&
+        !input.capabilities.includes(`${DATABASE}.checkConstraint`)
+      ) {
         diagnostics.push({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(`\`@@check\` on model "${model.name}"`, [
@@ -3163,7 +3168,7 @@ export function interpretPslDocumentToSqlContract(
     contract = buildSqlContractFromDefinition(
       {
         target: input.target,
-        requiredCapabilities: input.requiredCapabilities,
+        requiredCapabilities: input.requiredCapabilities ?? [],
         warnings: authoringWarnings.length > 0 ? authoringWarnings : undefined,
         ...ifDefined(
           'extensions',

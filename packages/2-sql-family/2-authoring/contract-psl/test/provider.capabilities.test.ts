@@ -143,7 +143,7 @@ describe('prismaContract capabilities', () => {
       {
         code: 'CONTRACT.ARGUMENT_INVALID',
         message:
-          "Your contract lists the capabilities it requires twice: in the capabilities block of schema.prisma, and in requiredCapabilities beside the contract path './schema.prisma' in the config. List them in one place. To keep the block, delete the requiredCapabilities line beside the contract path './schema.prisma' in the config.",
+          "Your contract lists the capabilities it requires twice: in the capabilities block of schema.prisma, and in requiredCapabilities beside the contract path './schema.prisma' in the config. List them in one place: to keep the block, delete that requiredCapabilities line from the config.",
         sourceId: './schema.prisma',
         span: {
           start: { offset: 16, line: 2, column: 1 },
@@ -164,15 +164,38 @@ describe('prismaContract capabilities', () => {
   it.each([
     ['an inclusion it cannot find', 'capabilities {\n  +postgres71\n  +postgresDriver\n}'],
     ['no keys', 'capabilities {\n}'],
+    ['a key the parser refused', 'capabilities {\n  checkConstraint\n  db.returning\n}'],
   ])(
-    'reports nothing of its own for a block with %s, whose list is incomplete',
+    'interprets the schema without the checks that need the list for a block with %s, whose list is incomplete',
     (_label, block) => {
-      const schema = `// use prisma-8\n${block}\nmodel Order {\n  id Int @id\n  @@check(expression: sql\`id > 0\`, name: "order_id_positive")\n}\n`;
+      const schema = `// use prisma-8\n${block}\nmodel Order {\n  id Int @id\n  count Int @default("many")\n  @@check(expression: sql\`id > 0\`, name: "order_id_positive")\n}\n`;
       const result = interpret(schema, { capabilityMixins });
 
-      expect(result.ok ? 'ok' : result.failure.diagnostics).toEqual([]);
+      expect(result.ok ? 'ok' : result.failure.diagnostics.map(({ code }) => code).sort()).toEqual([
+        'PSL_CAPABILITIES_UNKNOWN',
+        'PSL_VALUE_TYPE_INCOMPATIBLE',
+      ]);
     },
   );
+
+  it('says at the block that the list is not known', () => {
+    const result = interpret('// use prisma-8\ncapabilities {\n  +postgres71\n}\n', {
+      capabilityMixins,
+    });
+
+    expect(result.ok ? [] : result.failure.diagnostics).toEqual([
+      {
+        code: 'PSL_CAPABILITIES_UNKNOWN',
+        message:
+          'The capabilities block has errors, so the capabilities this contract requires are not known. Fix them; until then, the checks that need the list are skipped.',
+        sourceId: './schema.prisma',
+        span: {
+          start: { offset: 16, line: 2, column: 1 },
+          end: { offset: 46, line: 4, column: 2 },
+        },
+      },
+    ]);
+  });
 
   it('refuses even an equal list in both places', () => {
     expect(
