@@ -196,7 +196,7 @@ describe('publicShells', () => {
   });
 
   // Every path a facade publishes is promised for a major version, so a change to these lists is a
-  // decision; projects/reduce-exported-apis/audit.md gives the reason each path is there.
+  // decision judged against the tests of ADR 345.
   it('publishes from each facade exactly the paths the audit keeps', () => {
     const published = (shellDir: string): string[] => {
       const manifest: unknown = JSON.parse(
@@ -371,7 +371,7 @@ describe('publicShells', () => {
   });
 
   // Nothing outside its own package imports these paths, so the platform packages stop publishing them;
-  // projects/reduce-exported-apis/audit.md lists who imported each one.
+  // ADR 345 gives the tests a published path must pass.
   it('publishes from no GA platform package a path the audit removes', () => {
     const removed: Record<string, readonly string[]> = {
       '@prisma/orm-framework': [

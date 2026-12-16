@@ -75,8 +75,7 @@ export interface ShellPackageMapping {
    * or, for a package without one, the aggregate synthesized from the listed
    * subpaths. A subpath left off stays importable by the other packages of
    * this shell, which bundle it, but neither it nor its names are published.
-   * `projects/reduce-exported-apis/audit.md` gives the reason for each path a
-   * GA package keeps.
+   * ADR 345 gives the tests a path must pass to be published.
    */
   readonly subpaths?: readonly string[];
   /**
@@ -177,7 +176,7 @@ export type ShellName =
  *
  * Every entry lists its subpaths, so a subpath a platform package adds stays
  * off the facade until someone decides an application needs it.
- * `projects/reduce-exported-apis/audit.md` gives the reason for each.
+ * ADR 345 gives the tests a path must pass to be published.
  */
 const COMMON_FACADE_REEXPORTS: readonly ShellReexportMapping[] = [
   { package: '@internal/contract', entry: 'contract', subpaths: ['types'] },
