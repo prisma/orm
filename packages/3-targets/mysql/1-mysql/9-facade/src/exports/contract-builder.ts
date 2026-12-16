@@ -9,6 +9,7 @@ export type {
   NamespaceId,
   StorageHashBase,
 } from '@internal/contract/types';
+export { member } from '@internal/contract-authoring';
 export type { CodecDescriptor, DataType } from '@internal/framework-components/codec';
 export type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 export type { IndexTypeBuilder, IndexTypeRegistration } from '@internal/sql-contract/index-types';
@@ -32,7 +33,6 @@ export type {
 export {
   autoincrement,
   field,
-  member,
   model,
   now,
   rel,

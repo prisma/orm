@@ -5,7 +5,7 @@
  * notOk(CliStructuredError) — never as an unhandled rejection past the Result
  * contract.
  */
-import type { PrismaConfig } from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { errorInvalidJson } from '@internal/migration-tools/errors';
 import { ok } from '@internal/utils/result';
 import { afterAll, describe, expect, it, vi } from 'vitest';

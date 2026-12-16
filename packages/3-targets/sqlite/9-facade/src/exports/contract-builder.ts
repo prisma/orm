@@ -9,6 +9,7 @@ export type {
   NamespaceId,
   StorageHashBase,
 } from '@internal/contract/types';
+export { member } from '@internal/contract-authoring';
 export type { CodecDescriptor, DataType } from '@internal/framework-components/codec';
 export type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 export type { IndexTypeBuilder, IndexTypeRegistration } from '@internal/sql-contract/index-types';
@@ -29,14 +30,7 @@ export type {
   SqlExpression,
   UniqueConstraintNode,
 } from '@internal/sql-contract-ts/contract-builder';
-export {
-  autoincrement,
-  member,
-  model,
-  now,
-  rel,
-  sql,
-} from '@internal/sql-contract-ts/contract-builder';
+export { autoincrement, model, now, rel, sql } from '@internal/sql-contract-ts/contract-builder';
 export type {
   NumericOperationEntry,
   SameCodecIds,

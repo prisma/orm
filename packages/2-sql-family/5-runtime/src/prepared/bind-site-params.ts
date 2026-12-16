@@ -1,4 +1,5 @@
-import type { AnyExpression as AstExpression, CodecRef } from '@internal/sql-relational-core/ast';
+import type { CodecRef } from '@internal/framework-components/codec';
+import type { AnyExpression as AstExpression } from '@internal/sql-relational-core/ast';
 import { PreparedParamRef } from '@internal/sql-relational-core/ast';
 import type {
   Expression,

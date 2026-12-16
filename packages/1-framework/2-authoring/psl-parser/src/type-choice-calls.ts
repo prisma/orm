@@ -3,11 +3,11 @@ import {
   instantiateAuthoringTypeConstructor,
   resolveAuthoringTypeChoice,
   type ScalarTypeConstructorOutput,
-  unknownTypeChoiceArgumentMessage,
   validateAuthoringTypeChoiceParams,
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
+import { unknownTypeChoiceArgumentMessage } from '@internal/framework-components/type-choice-messages';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { mapPslHelperArgs } from './authoring-arguments';
 import type { ContributedTypeChoiceSymbol } from './contributed-type-scope';

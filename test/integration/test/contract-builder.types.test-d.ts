@@ -6,20 +6,14 @@ import {
   textColumn,
   timestamptzTemporalColumn,
 } from '@internal/adapter-postgres/column-types';
+import { enumType, member } from '@internal/contract-authoring';
 import { arktypeJson } from '@internal/extension-arktype-json/column-types';
 import arktypeJsonRuntime from '@internal/extension-arktype-json/runtime';
 import pgvectorPack from '@internal/extension-pgvector/pack';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import type { ResultType } from '@internal/framework-components/runtime';
 import { sql } from '@internal/sql-builder/runtime';
-import {
-  autoincrement,
-  enumType,
-  field,
-  member,
-  model,
-  rel,
-} from '@internal/sql-contract-ts/contract-builder';
+import { autoincrement, field, model, rel } from '@internal/sql-contract-ts/contract-builder';
 import { defineContract } from '@internal/sql-contract-ts/test';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { createStubAdapter, createTestContext } from '@internal/sql-runtime/test/utils';

@@ -38,7 +38,6 @@
 ./runtime: class SupabaseRuntimeImpl, required method forRole(binding: SupabaseRoleBinding): SupabaseRoleScope & ActivitySourceTarget
 ./runtime: class SupabaseRuntimeImpl, required method openRoleSession(binding: SupabaseRoleBinding): Promise<RoleSession>
 ./runtime: class SupabaseRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends Ea_PostgresRuntimeImpl<TContract>
-./runtime: export IsolationLevel from @prisma/orm-postgres/runtime
 ./runtime: export default = const supabaseRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types

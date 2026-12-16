@@ -1,10 +1,9 @@
-import {
-  createSqlTextSources,
-  type MigrationOperationClass,
-  type SqlTextSources,
-} from '@internal/family-sql/control';
+import { createSqlTextSources, type SqlTextSources } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import type { OpFactoryCall } from '@internal/framework-components/control';
+import type {
+  MigrationOperationClass,
+  OpFactoryCall,
+} from '@internal/framework-components/control';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import type {
   AnyDdlColumnDefault,

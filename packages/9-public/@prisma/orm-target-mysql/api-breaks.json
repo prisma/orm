@@ -3427,5 +3427,59 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "756bcc8a019d98c4",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./target",
+    "export": "SQL_CHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-target-mysql/target` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target",
+    "export": "SQL_RAW_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-target-mysql/target` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target",
+    "export": "SQL_VARCHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-target-mysql/target` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_CHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-target-mysql/target/codec-ids` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_RAW_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-target-mysql/target/codec-ids` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_VARCHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-target-mysql/target/codec-ids` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   }
 ]

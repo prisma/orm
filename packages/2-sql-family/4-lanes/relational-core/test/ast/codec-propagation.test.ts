@@ -1,8 +1,8 @@
+import type { CodecRef } from '@internal/framework-components/codec';
 import { describe, expect, it } from 'vitest';
 import {
   AndExpr,
   BinaryExpr,
-  type CodecRef,
   ColumnRef,
   ParamRef,
   ProjectionItem,

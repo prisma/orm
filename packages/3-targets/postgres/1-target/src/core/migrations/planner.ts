@@ -9,7 +9,6 @@ import {
   detectTableNameCaseChanges,
   extractCodecControlHooks,
   fieldStatementColumns,
-  type MigrationOperationPolicy,
   type NamespaceRename,
   otherSpaceDeclaring,
   type PlannedStatements,
@@ -45,7 +44,11 @@ import type {
   SchemaDiffIssue,
   SchemaOwnership,
 } from '@internal/framework-components/control';
-import { isRenameStatement, issueOutcome } from '@internal/framework-components/control';
+import {
+  isRenameStatement,
+  issueOutcome,
+  type MigrationOperationPolicy,
+} from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';

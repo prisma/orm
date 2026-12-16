@@ -1,5 +1,5 @@
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { ExtractCodecTypes } from '@internal/sql-contract/types';
-import type { CodecRef } from '@internal/sql-relational-core/ast';
 import type {
   Expression,
   ListScopeField,

@@ -1958,7 +1958,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8d8b9b6ea7fc2c1f",
+    "fingerprint": "8b231db3ef3f1586",
     "reason": "The codec map in its type gains `pg/numeric-bignumber@1`, the codec a bare `Decimal` now uses; calls to it do not change."
   },
   {
@@ -2076,7 +2076,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
   },
   {
     "path": "./family/control",
@@ -2085,7 +2085,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
   },
   {
     "path": "./family/control",
@@ -2157,7 +2157,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/control, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
   },
   {
     "path": "./family/control",
@@ -2301,7 +2301,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -2346,7 +2346,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -2355,7 +2355,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-framework/components/runtime, which exports the same declaration."
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration."
   },
   {
     "path": "./family-runtime",
@@ -3697,6 +3697,294 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d21d320bbe6a4253",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-types",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationOperationClass",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationOperationPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlanOperation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlannerConflict",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "TargetMigrationsCapability",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract/types",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract/types",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "Activity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityEndedResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityFinalizedResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityInterceptResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityParent",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityEnd",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityKind",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ExecuteInterceptResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "Log",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` no longer publishes it: it was `RuntimeLog` of `@prisma/orm-framework/components/runtime` under another name. Import `RuntimeLog` from `@prisma/orm-postgres/components/runtime` instead. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "QueryInterceptResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "RuntimeMode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StartActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/migration-tools/spaces` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecCallContext",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecDescriptor",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/contract-builder`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecTrait",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_CHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/target/codec-ids` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_RAW_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/target/codec-ids` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_VARCHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/target/codec-ids` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
   },
   {
     "path": "./contract/types",

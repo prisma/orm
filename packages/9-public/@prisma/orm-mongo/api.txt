@@ -47,15 +47,15 @@
 ./contract-builder: const gen: MongoHelpers['gen']
 ./contract-builder: const type: MongoHelpers['type']
 ./contract-builder: export index from @prisma/orm-family-mongo/contract-ts/contract-builder
-./contract-builder: export member from @prisma/orm-family-mongo/contract-ts/contract-builder
+./contract-builder: export member from @prisma/orm-framework/contract-authoring
 ./contract-builder: export model from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type ContractFactory from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ContractInput from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ContractScaffold from @prisma/orm-family-mongo/contract-ts/contract-builder
-./contract-builder: export type EnumMember from @prisma/orm-family-mongo/contract-ts/contract-builder
-./contract-builder: export type EnumTypeHandle from @prisma/orm-family-mongo/contract-ts/contract-builder
+./contract-builder: export type EnumMember from @prisma/orm-framework/contract-authoring
+./contract-builder: export type EnumTypeHandle from @prisma/orm-framework/contract-authoring
 ./contract-builder: export type FieldBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type FieldReference from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type FutureCase from @prisma/orm-framework/utils/types

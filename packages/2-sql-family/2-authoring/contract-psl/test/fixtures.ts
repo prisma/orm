@@ -5,6 +5,7 @@ import type {
 } from '@internal/config/config-types';
 import type { Contract, JsonValue } from '@internal/contract/types';
 import { type ContractValueObject, domainModelsAtDefaultNamespace } from '@internal/contract/types';
+import { type EnumTypeHandle, enumType } from '@internal/contract-authoring';
 import {
   type AuthoringContributions,
   type AuthoringEntityContext,
@@ -36,7 +37,6 @@ import { parse } from '@internal/psl-parser/syntax';
 import { bindPslSchema } from '@internal/psl-parser/test';
 import type { CheckExpressionInput } from '@internal/sql-contract/check-expressions';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
-import { type EnumTypeHandle, enumType } from '@internal/sql-contract-ts/contract-builder';
 import type { Result } from '@internal/utils/result';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import type { InterpretPslDocumentToSqlContractInput } from '../src/interpreter';

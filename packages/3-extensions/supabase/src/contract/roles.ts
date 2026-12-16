@@ -1,5 +1,5 @@
+import { enumType, member } from '@internal/contract-authoring';
 import { role } from '@internal/postgres/contract-builder';
-import { enumType, member } from '@internal/sql-contract-ts/contract-builder';
 
 /**
  * Supabase's three standard Postgres roles as a Prisma 8 enum — the

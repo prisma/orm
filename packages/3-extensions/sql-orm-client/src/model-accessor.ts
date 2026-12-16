@@ -1,11 +1,11 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationEntry } from '@internal/sql-operations';
 import {
   AndExpr,
   type AnyExpression,
   BinaryExpr,
-  type CodecRef,
   ExistsExpr,
   JoinAst,
   ProjectionItem,
