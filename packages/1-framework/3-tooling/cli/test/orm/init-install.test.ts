@@ -318,7 +318,37 @@ describe('init installs', () => {
         exitCode: run.exitCode,
         facade: listed('dependencies', '@prisma/orm-postgres'),
         peer: listed('peerDependencies', '@prisma/orm-postgres'),
-      }).toEqual({ exitCode: 0, facade: '~8.1.0', peer: '^8.1.0' });
+        reported: run.presented?.data,
+      }).toMatchObject({
+        exitCode: 0,
+        facade: '~8.1.0',
+        peer: '^8.1.0',
+        reported: {
+          packagesInstalled: { deps: expect.arrayContaining(['@prisma/orm-postgres@~8.1.0']) },
+        },
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'writes no dependencies line for a facade the project lists only as a peer',
+    async () => {
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({ name: 'app', peerDependencies: { '@prisma/orm-postgres': '^8.1.0' } })}\n`,
+        'utf-8',
+      );
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        facade: listed('dependencies', '@prisma/orm-postgres'),
+        peer: listed('peerDependencies', '@prisma/orm-postgres'),
+      }).toEqual({ exitCode: 0, facade: undefined, peer: '^8.1.0' });
     },
     timeouts.coldTransformImport,
   );

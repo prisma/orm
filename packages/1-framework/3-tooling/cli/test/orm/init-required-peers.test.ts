@@ -371,6 +371,35 @@ describe('init lists the packages the facade names as peers', () => {
   );
 
   it(
+    'judges a peer listed in both peerDependencies and devDependencies by its devDependencies line',
+    async () => {
+      installedPostgresStack();
+      installed('@prisma/orm-framework', {}, '8.0.4');
+      writeProjectFile(
+        'package.json',
+        JSON.stringify({
+          name: 'app',
+          private: true,
+          type: 'module',
+          peerDependencies: { '@prisma/orm-framework': '^8.0.0' },
+          devDependencies: { '@prisma/orm-framework': '8.0.4' },
+        }),
+      );
+
+      const run = await (await harness('@prisma/orm-postgres')).run(POSTGRES, {
+        cwd: projectDir,
+      });
+
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('package.json lists @prisma/orm-framework at 8.0.4,'),
+        ]),
+      );
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'adds nothing on a second run when every package is listed at its version',
     async () => {
       installedPostgresStack();

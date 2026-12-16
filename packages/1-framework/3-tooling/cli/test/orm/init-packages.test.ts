@@ -1,4 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { replaceFile, writeDependencyLines } from '../../src/orm/init-packages';
@@ -87,6 +97,34 @@ describe('writing the Prisma lines into package.json', () => {
 });
 
 describe('replacing a file', () => {
+  it('keeps the file mode', () => {
+    const target = join(projectDir, 'package.json');
+    writeFileSync(target, '{}');
+    chmodSync(target, 0o600);
+
+    replaceFile(target, '{ "name": "app" }');
+
+    expect({ mode: statSync(target).mode & 0o777, text: readFileSync(target, 'utf-8') }).toEqual({
+      mode: 0o600,
+      text: '{ "name": "app" }',
+    });
+  });
+
+  it('replaces the file a symlink points to and keeps the link', () => {
+    const real = join(projectDir, 'shared', 'package.json');
+    mkdirSync(join(projectDir, 'shared'));
+    writeFileSync(real, '{}');
+    const link = join(projectDir, 'package.json');
+    symlinkSync(real, link);
+
+    replaceFile(link, '{ "name": "app" }');
+
+    expect({
+      link: lstatSync(link).isSymbolicLink(),
+      text: readFileSync(real, 'utf-8'),
+    }).toEqual({ link: true, text: '{ "name": "app" }' });
+  });
+
   it('removes its temporary file and leaves the target as it was when the replace fails', () => {
     const target = join(projectDir, 'package.json');
     mkdirSync(join(target, 'occupied'), { recursive: true });

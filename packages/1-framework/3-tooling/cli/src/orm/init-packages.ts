@@ -1,4 +1,12 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import type { PackageOperations } from '@prisma/cli-engine';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
@@ -88,14 +96,17 @@ function sectionOf(manifest: Record<string, unknown>, field: string): Record<str
 }
 
 /**
- * Writes `content` to a temporary file beside `path`, then renames it over `path`, so a failed write
- * leaves the original file whole. The temporary file is removed when the write fails.
+ * Writes `content` to a temporary file beside the file `path` names, then renames it over that file,
+ * so a failed write leaves the original whole. A symlink at `path` stays a link: the file it points
+ * to is replaced. The file keeps its mode. The temporary file is removed when the write fails.
  */
 export function replaceFile(path: string, content: string): void {
-  const temporary = `${path}.${process.pid}.tmp`;
+  const target = realpathSync(path);
+  const temporary = `${target}.${process.pid}.tmp`;
   try {
     writeFileSync(temporary, content);
-    renameSync(temporary, path);
+    chmodSync(temporary, statSync(target).mode & 0o7777);
+    renameSync(temporary, target);
   } catch (error) {
     rmSync(temporary, { force: true });
     throw error;
