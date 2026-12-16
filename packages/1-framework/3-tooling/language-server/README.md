@@ -91,4 +91,4 @@ Enum members, attributes, argument keys, functions, supplied mixins, contributed
 
 ## Folding and semantic tokens
 
-Every braced block folds: models, composite types, namespaces, generic blocks, mixins, the `types` block and the `capabilities` block. Semantic tokens mark the `capabilities` keyword as a keyword, an inclusion as a type, and a capability key's prefix (`db`) as a namespace and its name (`returning`) as a property, in the block and in a `capabilities` mixin.
+Every braced block folds: models, composite types, namespaces, generic blocks, mixins, the `types` block and the `capabilities` block. Semantic tokens mark the `capabilities` keyword as a keyword, an inclusion as a type, and both parts of a capability key (`db` and `returning`) as `enumMember`, a type no reference uses, because a key names a capability and never refers to a declaration; this holds in the block and in a `capabilities` mixin.

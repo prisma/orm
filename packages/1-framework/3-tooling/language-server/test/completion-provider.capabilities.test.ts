@@ -87,6 +87,17 @@ describe('providePslCompletionItems given a capabilities block', () => {
     ).toEqual([]);
   });
 
+  it('offers a supplied mixin whose name a contributed type also has', () => {
+    const labels = completeWithSource({
+      markedSource: ['capabilities {', '  +|', '}'].join('\n'),
+      pslBlockDescriptors,
+      capabilityMixins,
+      scalarTypes: ['Int', 'postgres17'],
+    }).items.map(({ label }) => label);
+
+    expect(labels).toContain('postgres17');
+  });
+
   it("documents a supplied mixin's keys", () => {
     const item = complete(['capabilities {', '  +|', '}']).items.find(
       ({ label }) => label === 'postgres17',

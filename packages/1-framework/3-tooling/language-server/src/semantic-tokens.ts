@@ -53,7 +53,8 @@ export type SemanticTokenType =
   | 'decorator'
   | 'string'
   | 'number'
-  | 'comment';
+  | 'comment'
+  | 'enumMember';
 
 export type SemanticTokenModifier = 'declaration' | 'defaultLibrary';
 
@@ -68,6 +69,7 @@ export const semanticTokenTypes: readonly SemanticTokenType[] = [
   SemanticTokenTypes.string,
   SemanticTokenTypes.number,
   SemanticTokenTypes.comment,
+  SemanticTokenTypes.enumMember,
 ];
 
 export const semanticTokenModifiers = [
@@ -243,8 +245,8 @@ function collectDeclarations(source: SemanticTokenSource, tokens: PendingSemanti
 }
 
 function collectCapabilityKey(key: CapabilityKeyAst, tokens: PendingSemanticToken[]): void {
-  addIdentifier(key.prefix(), 'namespace', tokens);
-  addIdentifier(key.name(), 'property', tokens);
+  addIdentifier(key.prefix(), 'enumMember', tokens);
+  addIdentifier(key.name(), 'enumMember', tokens);
 }
 
 function collectDeclaration(

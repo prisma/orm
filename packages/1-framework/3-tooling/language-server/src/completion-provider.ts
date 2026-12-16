@@ -43,6 +43,7 @@ import {
   attributeSpecResolver,
   type EntryBlockAst,
 } from './attribute-spec-resolution';
+import { capabilityKeyList } from './capability-key-list';
 import type {
   AttributeNameCompletionContext,
   CapabilityKeyCompletionContext,
@@ -681,7 +682,7 @@ function provideMixinInclusionCompletionItems(
   if (keyword !== 'capabilities' || namespaceId !== undefined) return declared;
   const supplied = source.binder.capabilityMixins.filter(
     (mixin) =>
-      scope.lookup(mixin.name) === undefined &&
+      scope.lookup(mixin.name, 'inclusion') === undefined &&
       !includedSuppliedMixins(block, context.inclusion, source).has(mixin),
   );
   return [...declared, ...supplied.map((mixin) => suppliedMixinItem(mixin, range))];
@@ -711,10 +712,6 @@ function suppliedMixinItem(mixin: CapabilityMixin, range: Range): CompletionItem
     filterText: mixin.name,
     textEdit: { range, newText: mixin.name },
   };
-}
-
-export function capabilityKeyList(keys: readonly string[]): string {
-  return keys.map((key) => `- \`${key}\``).join('\n');
 }
 
 function provideCapabilityKeyCompletionItems(

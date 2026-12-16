@@ -42,7 +42,7 @@ import {
 } from '@internal/psl-parser/syntax';
 import { type Hover, MarkupKind } from 'vscode-languageserver';
 import type { PslCursorInput } from './attribute-syntax-context';
-import { capabilityKeyList } from './completion-provider';
+import { capabilityKeyList } from './capability-key-list';
 import { identTokenAt, resolvedNodeAt } from './cursor-resolution';
 import {
   namedParameterText,

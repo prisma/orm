@@ -63,6 +63,7 @@ const pslSemanticThemeExtension = {
           string: ['string.quoted'],
           number: ['constant.numeric'],
           comment: ['comment.line'],
+          enumMember: ['variable.other.enummember', 'constant.other'],
         },
       },
     ],
