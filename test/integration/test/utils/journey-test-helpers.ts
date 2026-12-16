@@ -21,7 +21,7 @@ import {
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { EngineEvent, PresentedResult, StreamEvent } from '@prisma/cli-engine';
+import type { EngineEvent, Envelope, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { isAbsolute, join } from 'pathe';
@@ -322,7 +322,7 @@ export interface RunCommandOptions {
  */
 export interface EngineCommandResult extends CommandResult {
   readonly events: readonly EngineEvent[];
-  readonly json: readonly StreamEvent[];
+  readonly envelope: Envelope | undefined;
   readonly presented: PresentedResult<unknown> | undefined;
 }
 
@@ -700,25 +700,23 @@ export async function runDbVerifyWithDb(
  * The `--json` document a step produced. A step run through the engine
  * carries it as the presented result when the handler presented; a step that
  * settled without presenting (a config or orchestration error) carries the
- * document in the terminal `result` frame's envelope — under `result` when
- * the command completed and under `error` when it did not.
+ * document in its envelope — under `result` when the command completed and
+ * under `error` when it did not.
  */
 export function parseJsonOutput<T = Record<string, unknown>>(result: EngineCommandResult): T {
   if (result.presented !== undefined) {
     return (result.presented.presentation.json ?? result.presented.data) as T;
   }
-  const terminal = result.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result') {
-    throw new Error(
-      `Step produced no terminal result frame (exit ${result.exitCode}):\n${result.stderr}`,
-    );
+  const envelope = result.envelope;
+  if (envelope === undefined) {
+    throw new Error(`Step produced no envelope (exit ${result.exitCode}):\n${result.stderr}`);
   }
-  return (terminal.envelope.ok ? terminal.envelope.result : terminal.envelope.error) as T;
+  return (envelope.ok ? envelope.result : envelope.error) as T;
 }
 
 /**
- * The document an engine-run step presented — what `--json` would print inside
- * the result frame — without going back through the frame stream.
+ * The document an engine-run step presented — what `--json` would print as the
+ * envelope's `result` — without parsing stdout.
  */
 export function engineDocument<T = Record<string, unknown>>(run: EngineCommandResult): T {
   const presented = run.presented;
@@ -821,15 +819,15 @@ export function readEmittedContractStorageHash(ctx: JourneyContext): string {
 
 /**
  * The primary error an errored engine run settled with. An errored run
- * presents nothing, so its envelope is read from the terminal stream frame
- * rather than from a presented document.
+ * presents nothing, so its error is read from the envelope rather than from
+ * a presented document.
  */
 export function engineError(result: EngineCommandResult): Diagnostic | undefined {
-  const terminal = result.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+  const envelope = result.envelope;
+  if (envelope === undefined || envelope.ok) {
     return undefined;
   }
-  return terminal.envelope.error;
+  return envelope.error;
 }
 
 export function parseMigrationStatusJson(result: EngineCommandResult): MigrationStatusJson {

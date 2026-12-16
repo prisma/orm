@@ -49,7 +49,7 @@ describe('migration status', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
     expect(run.presented?.data).toMatchObject({
       ok: true,
       summary: 'Up to date',
@@ -78,9 +78,10 @@ describe('migration status', () => {
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
       { code: 'CONTRACT.UNREADABLE', severity: 'warn' },
     ]);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: true, exitCode: 0, diagnostics: [{ code: 'CONTRACT.UNREADABLE' }] },
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      exitCode: 0,
+      diagnostics: [{ code: 'CONTRACT.UNREADABLE' }],
     });
   });
 
@@ -525,12 +526,9 @@ describe('migration status', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: ['--db'] } },
-      },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: ['--db'] } },
     });
   });
 
@@ -544,21 +542,16 @@ describe('migration status', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONFIG.DB_CONNECTION_REQUIRED',
-          meta: { missingFlags: ['--db'] },
-          nextActions: [
-            expect.objectContaining({
-              label: expect.stringContaining(
-                `migration status --from <contract> --to ${HASH_HEAD}`,
-              ),
-            }),
-          ],
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.DB_CONNECTION_REQUIRED',
+        meta: { missingFlags: ['--db'] },
+        nextActions: [
+          expect.objectContaining({
+            label: expect.stringContaining(`migration status --from <contract> --to ${HASH_HEAD}`),
+          }),
+        ],
       },
     });
   });
@@ -573,12 +566,9 @@ describe('migration status', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: [] } },
-      },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: [] } },
     });
   });
 
@@ -591,10 +581,7 @@ describe('migration status', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } });
   });
 
   it('prints the glyph key as its own drawing under --legend', async () => {
@@ -645,10 +632,7 @@ describe('migration status', () => {
 
     expect(db.counters.closes).toBe(1);
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.UNEXPECTED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
   });
 
   it('prints the whole advice of a corrupt signature row in plain text, not only a command that fails the same way', async () => {

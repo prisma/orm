@@ -1,5 +1,5 @@
 import { databasePolicyValueText } from '@internal/framework-components/control';
-import type { Block, Presentations, Span, Text, Tone } from '@prisma/cli-engine';
+import type { Block, DataLine, Presentations, Span, Text, Tone } from '@prisma/cli-engine';
 import { relative } from 'pathe';
 import type {
   RefPoliciesOutcome,
@@ -12,7 +12,6 @@ import {
   type PolicySetting,
   type PolicySettingValue,
 } from '../../../utils/policy-settings';
-import { fieldLines } from '../../data-lines';
 
 const EFFECT_TONE: Readonly<Record<RefPolicyChange['effect'], Tone>> = {
   tightens: 'ok',
@@ -20,13 +19,11 @@ const EFFECT_TONE: Readonly<Record<RefPolicyChange['effect'], Tone>> = {
   unchanged: 'muted',
 };
 
-function dataLines(outcome: RefPoliciesOutcome): readonly string[] {
-  return fieldLines(
-    declaredEntries(outcome.declared).map(([setting, value]) => [
-      setting,
-      typeof value === 'string' ? value : value.join(','),
-    ]),
-  );
+function dataLines(outcome: RefPoliciesOutcome): readonly DataLine[] {
+  return declaredEntries(outcome.declared).map(([setting, value]) => [
+    setting,
+    typeof value === 'string' ? value : value.join(','),
+  ]);
 }
 
 /** A value before the change: one the ref did not declare is shown as the default it stood for. */

@@ -69,14 +69,11 @@ describe('a read command meets a migration.json it cannot read', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-          why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
       },
     });
   });
@@ -227,14 +224,11 @@ describe('a command that acts on the migrations meets a migration.json it cannot
       { cwd: project.dir },
     );
 
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-          why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
       },
     });
   });
@@ -262,14 +256,11 @@ describe('a command that resolves a ref it could not read says so, instead of ca
       ).run(['migration', 'status', flag, 'production', '--json'], { cwd: project.dir });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.INVALID_REF_FILE',
-            why: expect.stringMatching(/refs\/production\.json.*zzz/),
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.INVALID_REF_FILE',
+          why: expect.stringMatching(/refs\/production\.json.*zzz/),
         },
       });
     },

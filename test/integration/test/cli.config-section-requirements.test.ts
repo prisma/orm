@@ -71,20 +71,17 @@ describe('commands declare the config sections they read', () => {
       ]);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          diagnostics: expect.arrayContaining([
-            expect.objectContaining({
-              code: 'CLI.CONFIG_FIELD_INVALID',
-              meta: expect.objectContaining({
-                section: 'orm',
-                field: expect.stringMatching(/^contract(\.|$)/),
-              }),
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        diagnostics: expect.arrayContaining([
+          expect.objectContaining({
+            code: 'CLI.CONFIG_FIELD_INVALID',
+            meta: expect.objectContaining({
+              section: 'orm',
+              field: expect.stringMatching(/^contract(\.|$)/),
             }),
-          ]),
-        },
+          }),
+        ]),
       });
     },
     timeouts.typeScriptCompilation,
@@ -99,20 +96,17 @@ describe('commands declare the config sections they read', () => {
       ]);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          diagnostics: expect.arrayContaining([
-            expect.objectContaining({
-              code: 'CLI.CONFIG_FIELD_INVALID',
-              meta: expect.objectContaining({
-                section: 'orm',
-                field: expect.stringMatching(/^migrations(\.|$)/),
-              }),
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        diagnostics: expect.arrayContaining([
+          expect.objectContaining({
+            code: 'CLI.CONFIG_FIELD_INVALID',
+            meta: expect.objectContaining({
+              section: 'orm',
+              field: expect.stringMatching(/^migrations(\.|$)/),
             }),
-          ]),
-        },
+          }),
+        ]),
       });
     },
     timeouts.typeScriptCompilation,

@@ -27,13 +27,6 @@ function harness() {
   return createTestCli({ commands: BIN_COMMANDS, groups: BIN_GROUPS });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function writeProjectFile(relative: string, content: string): void {
   mkdirSync(join(projectDir, dirname(relative)), { recursive: true });
   writeFileSync(join(projectDir, relative), content, 'utf-8');
@@ -96,7 +89,7 @@ describe('init on a Prisma 7 project', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_FLAG_CONFLICT' },
         });
@@ -126,7 +119,7 @@ describe('init on a Prisma 7 project', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code } });
+        expect(run.envelope).toMatchObject({ ok: false, error: { code } });
         expectNothingWritten();
       },
       timeouts.coldTransformImport,
@@ -145,7 +138,7 @@ describe('init on a Prisma 7 project', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_PRISMA7_SCHEMA_INVALID' },
         });
@@ -169,7 +162,7 @@ describe('init on a Prisma 7 project', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_PRISMA7_CONFIG_COLLISION' },
         });
@@ -234,7 +227,7 @@ describe('init on a Prisma 7 project', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_MISSING_FLAGS', meta: { missingFlags: ['authoring'] } },
         });
@@ -264,7 +257,7 @@ describe('init on a Prisma 7 project', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.CONSENT_REQUIRED' },
         });

@@ -31,13 +31,6 @@ function harness() {
   return createTestCli({ commands: BIN_COMMANDS, groups: BIN_GROUPS });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function scaffoldArgv(...extra: string[]): string[] {
   return ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', ...extra];
 }
@@ -82,7 +75,7 @@ describe('re-scaffolding over an existing project', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code: 'CLI.PROMPT_INVALID' } });
+        expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.PROMPT_INVALID' } });
         expect(readProjectFile('prisma.config.ts')).toBe(HAND_WRITTEN_CONFIG);
       },
       timeouts.coldTransformImport,
@@ -98,7 +91,7 @@ describe('re-scaffolding over an existing project', () => {
         });
 
         expect(run.exitCode).toBe(3);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.PROMPT_CANCELLED' },
         });
@@ -128,7 +121,7 @@ describe('re-scaffolding over an existing project', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.CONSENT_REQUIRED',
@@ -149,7 +142,7 @@ describe('re-scaffolding over an existing project', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.CONSENT_REQUIRED' },
         });
@@ -166,7 +159,7 @@ describe('re-scaffolding over an existing project', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_INVALID_FLAG_VALUE' },
         });
@@ -260,7 +253,7 @@ describe('re-scaffolding over an existing project', () => {
           cwd: projectDir,
         });
 
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           error: { code: 'CLI.CONSENT_REQUIRED', why: expect.stringContaining(SCHEMA_PATH) },
         });
       },
@@ -280,7 +273,7 @@ describe('re-scaffolding over an existing project', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           error: {
             code: 'CLI.CONSENT_REQUIRED',
             why: expect.stringContaining('src/prisma/db.ts'),
@@ -324,7 +317,7 @@ describe('re-scaffolding over an existing project', () => {
           cwd: spacedDir,
         });
 
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           error: { code: 'CLI.CONSENT_REQUIRED', meta: { consentToken: 'my app' } },
         });
       },

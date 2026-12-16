@@ -32,12 +32,6 @@ import { refPolicyShowCommand } from './ref/policy/show';
 import { refSetCommand } from './ref/set';
 
 /**
- * The engine derives each diagnostic's docs link from this base plus the
- * dotted code.
- */
-const DOCS_BASE_URL = `${DOCS_BASE}/`;
-
-/**
  * The ORM's commands by name, with the control client factory the database commands use, so tests can mount the
  * same commands over a control-client double. The family holds them over the real client.
  */
@@ -228,6 +222,6 @@ const redirects: readonly RedirectSpec[] = [
 export const ormCommandFamily = defineCommandFamily({
   configSection: ormConfigSection,
   commands: createOrmCommands(createControlClient),
-  docsBaseUrl: DOCS_BASE_URL,
+  docsBaseUrl: DOCS_BASE,
   redirects,
 });

@@ -88,9 +88,7 @@ withTempDir(({ createTempDir }) => {
         expect(emit.exitCode, 'emit').toBe(0);
 
         const graph = await runMigrationGraph(ctx, ['--dot', '--legend', '--json']);
-        const terminal = graph.json.at(-1);
-        const envelope =
-          terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+        const envelope = graph.envelope;
 
         expect(graph.exitCode, 'graph exit code').toBe(2);
         expect(envelope).toMatchObject({

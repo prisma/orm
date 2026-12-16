@@ -2118,6 +2118,9 @@
 ./family/control-adapter: interface ExecuteRequestLowerer, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
 ./family/control-adapter: interface Lowerer
 ./family/control-adapter: interface Lowerer, required method lower(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): LoweredStatement
+./family/control-adapter: interface SqlContractStore, required method readContract(options: { readonly adapter: SqlControlAdapter<TTarget>; readonly driver: SqlControlDriverInstance<TTarget>; readonly storageHash: string; }): Promise<unknown>
+./family/control-adapter: interface SqlContractStore, required method storeContract(options: { readonly adapter: SqlControlAdapter<TTarget>; readonly driver: SqlControlDriverInstance<TTarget>; readonly storageHash: string; readonly contractJson: unknown; }): Promise<void>
+./family/control-adapter: interface SqlContractStore<TTarget extends string = string>
 ./family/control-adapter: interface SqlControlAdapter, optional method holdSignatureLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
 ./family/control-adapter: interface SqlControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface SqlControlAdapter, readonly required property signatureLocation: string
@@ -2132,7 +2135,7 @@
 ./family/control-adapter: interface SqlControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<TTarget>, policies: DatabasePolicies): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<TTarget>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./family/control-adapter: interface SqlControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<TTarget>, fn: () => Promise<T>): Promise<T>
-./family/control-adapter: interface SqlControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<TTarget>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }): Promise<void>
+./family/control-adapter: interface SqlControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<TTarget>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'sql', TTarget>, ExecuteRequestLowerer
 ./family/control: class StorageRenames
 ./family/control: class StorageRenames, constructor(statements: readonly ResolvedRenameStatement[], fromContract: Contract<SqlStorage>, contract: Contract<SqlStorage>, sameName: SameName)
@@ -2389,12 +2392,14 @@
 ./family/control: interface SchemaTables, required method tablesNamed(namespaceId: string, table: string): readonly string[]
 ./family/control: interface SingleOperationCall
 ./family/control: interface SingleOperationCall, readonly required property operationClass: MigrationOperationClass
+./family/control: interface SqlControlAdapterDescriptor, readonly optional property contractStore?: SqlContractStore<TTargetId>
 ./family/control: interface SqlControlAdapterDescriptor, readonly optional property queryOperations?: () => SqlOperationDescriptors
 ./family/control: interface SqlControlAdapterDescriptor<TTargetId extends string> extends ControlAdapterDescriptor<'sql', TTargetId, SqlControlAdapter<TTargetId>>
 ./family/control: interface SqlControlExtensionDescriptor, readonly optional property contractSpace?: ContractSpace<Contract<SqlStorage>>
 ./family/control: interface SqlControlExtensionDescriptor, readonly optional property queryOperations?: () => SqlOperationDescriptors
 ./family/control: interface SqlControlExtensionDescriptor<TTargetId extends string> extends ControlExtensionDescriptor<'sql', TTargetId>
 ./family/control: interface SqlControlFamilyInstance extends ControlFamilyInstance<'sql', SqlSchemaIRNode>, SchemaViewCapable<SqlSchemaIRNode>, PslContractInferCapable<SqlSchemaIRNode>, PslContractBuildCapable<Contract<SqlStorage>>, OperationPreviewCapable, SqlFamilyInstanceState
+./family/control: interface SqlControlFamilyInstance, optional method readContract?(options: { readonly driver: SqlControlDriverInstance<string>; readonly storageHash: string; }): Promise<unknown>
 ./family/control: interface SqlControlFamilyInstance, required method classifyEntityKind(issue: SchemaDiffIssue): string | undefined
 ./family/control: interface SqlControlFamilyInstance, required method classifySubjectGranularity(issue: SchemaDiffIssue): DiffSubjectGranularity | undefined
 ./family/control: interface SqlControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
@@ -2408,7 +2413,7 @@
 ./family/control: interface SqlControlFamilyInstance, required method updateSignature(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly expectedFrom: string; readonly destination: ContractSignatureDestination; }): Promise<boolean>
 ./family/control: interface SqlControlFamilyInstance, required method verify(options: { readonly driver: SqlControlDriverInstance<string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./family/control: interface SqlControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: SqlSchemaIRNode; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>; }): VerifyDatabaseSchemaResult
-./family/control: interface SqlControlFamilyInstance, required method writeLedgerEntry(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }; }): Promise<void>
+./family/control: interface SqlControlFamilyInstance, required method writeLedgerEntry(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson: unknown; }; }): Promise<void>
 ./family/control: interface SqlControlTargetDescriptor, readonly optional property buildPslContract?: (contract: TContract, context: SqlPslBuildContext) => PslDocumentAst
 ./family/control: interface SqlControlTargetDescriptor, readonly optional property databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn
 ./family/control: interface SqlControlTargetDescriptor, readonly optional property inferPslContract?: (schema: SqlSchemaIRNode, context: SqlPslBuildContext, describedContracts?: readonly SqlDescribedContractSpace[]) => Promise<PslDocumentAst>

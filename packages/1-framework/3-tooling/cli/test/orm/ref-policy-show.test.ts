@@ -96,6 +96,6 @@ describe('ref policy show', () => {
     const run = await runPolicy(dir, ['show', ref, '--json']);
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ envelope: { ok: false, error: { code } } });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code } });
   });
 });

@@ -278,7 +278,7 @@ describe('ref policy set', () => {
       const run = await runPolicy(dir, ['set', 'production', ...flags, '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({ envelope: { ok: false, error: { code } } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code } });
       expect(await readText(path)).toBe(before);
     });
 
@@ -287,16 +287,14 @@ describe('ref policy set', () => {
 
       const run = await runPolicy(dir, ['set', 'production', '--data-loss', 'never', '--json']);
 
-      expect(run.json.at(-1)).toMatchObject({
-        envelope: {
-          error: {
-            summary: '--data-loss does not accept "never"',
-            why: '--data-loss takes forbidden, with-consent or permitted, or the same with data-loss- in front.',
-            meta: {
-              flag: '--data-loss',
-              value: 'never',
-              allowed: ['forbidden', 'with-consent', 'permitted'],
-            },
+      expect(run.envelope).toMatchObject({
+        error: {
+          summary: '--data-loss does not accept "never"',
+          why: '--data-loss takes forbidden, with-consent or permitted, or the same with data-loss- in front.',
+          meta: {
+            flag: '--data-loss',
+            value: 'never',
+            allowed: ['forbidden', 'with-consent', 'permitted'],
           },
         },
       });
@@ -308,9 +306,7 @@ describe('ref policy set', () => {
       const run = await runPolicy(dir, ['set', 'staging', '--change', 'migrate', '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        envelope: { ok: false, error: { code: 'MIGRATION.UNKNOWN_REF' } },
-      });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.UNKNOWN_REF' } });
     });
 
     it('for the head ref', async () => {
@@ -320,21 +316,19 @@ describe('ref policy set', () => {
       const run = await runPolicy(dir, ['set', 'head', '--change', 'migrate', '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CLI.INVALID_ARGUMENTS',
-            summary: 'The head ref cannot declare policies',
-            why: 'head is the ref the CLI keeps at the newest contract; a team does not declare policies for it.',
-          },
-          nextActions: [
-            {
-              kind: 'user-choice',
-              label: 'Name a ref your team keeps for a database, such as staging or production.',
-            },
-          ],
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CLI.INVALID_ARGUMENTS',
+          summary: 'The head ref cannot declare policies',
+          why: 'head is the ref the CLI keeps at the newest contract; a team does not declare policies for it.',
         },
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Name a ref your team keeps for a database, such as staging or production.',
+          },
+        ],
       });
       expect(await readText(path)).toBe(before);
     });
@@ -346,20 +340,18 @@ describe('ref policy set', () => {
       const run = await runPolicy(dir, ['set', 'production', '--data-loss', 'forbidden', '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.INVALID_REF_FILE',
-            why: expect.stringContaining('extra must be removed'),
-          },
-          nextActions: [
-            {
-              kind: 'user-choice',
-              label: expect.stringContaining('{ "formatVersion": 1, "hash"'),
-            },
-          ],
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.INVALID_REF_FILE',
+          why: expect.stringContaining('extra must be removed'),
         },
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: expect.stringContaining('{ "formatVersion": 1, "hash"'),
+          },
+        ],
       });
       expect(await readText(path)).toBe(unknownField);
     });
@@ -371,8 +363,9 @@ describe('ref policy set', () => {
       const run = await runPolicy(dir, ['set', 'production', '--data-loss', 'forbidden', '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        envelope: { ok: false, error: { code: 'MIGRATION.INVALID_REF_FILE' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.INVALID_REF_FILE' },
       });
       expect(await readText(path)).toBe(invalid);
     });

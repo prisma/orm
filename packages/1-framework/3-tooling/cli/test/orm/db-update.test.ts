@@ -8,7 +8,7 @@ import {
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { notOk, ok } from '@internal/utils/result';
 import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
-import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
+import type { EngineEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { errorMigrationPlanningFailed } from '../../src/utils/cli-errors';
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
-import { stdoutErrorMeta, stdoutFrames } from '../helpers/json-frames';
+import { stdoutEnvelope, stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { NOT_RECORDED, reference, toEmitted } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
@@ -166,11 +166,6 @@ function planSuccess(): Record<string, unknown> {
 
 function harness(config: Record<string, unknown> = ormConfig()) {
   return createOrmTestCli({ commands, groups, orm: config });
-}
-
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
 }
 
 function stepEvents(events: readonly EngineEvent[]): readonly EngineEvent[] {
@@ -1010,7 +1005,7 @@ describe('db update', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
     });
@@ -1029,7 +1024,7 @@ describe('db update', () => {
     ).run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CLI.FILE_NOT_FOUND' },
     });
@@ -1042,7 +1037,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.PLANNING_FAILED' },
     });
@@ -1055,7 +1050,7 @@ describe('db update', () => {
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CONTRACT.DEFAULT_INVALID',
@@ -1129,7 +1124,7 @@ describe('db update', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.EXECUTION_FAILED',
@@ -1150,24 +1145,19 @@ describe('db update', () => {
     });
 
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-    const frames = stdoutFrames(run.stdout);
+    const envelope = stdoutEnvelope(run.stdout);
 
     expect({
       exitCode: run.exitCode,
-      messages: frames.filter((frame) => frame['kind'] === 'message'),
-      result: (frames.at(-1) as { envelope: { result: Record<string, unknown> } }).envelope.result,
+      result: envelope.ok ? envelope.result : undefined,
     }).toEqual({
       exitCode: 0,
-      messages: [],
       result: expect.not.objectContaining({ warnings: expect.anything() }),
     });
-    expect(
-      (frames.at(-1) as { envelope: { result: { plannerWarnings: unknown } } }).envelope.result
-        .plannerWarnings,
-    ).toEqual([WARNING]);
+    expect(envelope).toMatchObject({ result: { plannerWarnings: [WARNING] } });
   });
 
-  it('writes the planner`s warnings of a failed run as warn frames before the --json error', async () => {
+  it('prints one errored envelope under --json when an apply with planner warnings fails', async () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([WARNING]);
       return notOk(
@@ -1183,18 +1173,15 @@ describe('db update', () => {
     });
 
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-    const frames = stdoutFrames(run.stdout);
+    const envelope = stdoutEnvelope(run.stdout);
 
-    expect({
-      exitCode: run.exitCode,
-      kinds: frames.map((frame) => frame['kind']),
-      first: frames[0],
-    }).toEqual({
+    expect({ exitCode: run.exitCode, envelope }).toMatchObject({
       exitCode: 2,
-      kinds: ['message', 'result'],
-      first: expect.objectContaining({ kind: 'message', severity: 'warn', text: WARNING.summary }),
+      envelope: { ok: false, exitCode: 2 },
     });
   });
+
+  it.todo('carries the planner`s warnings of a failed run in the --json error envelope');
 
   it('reports a contract the client refuses as a contract validation failure at the contract path', async () => {
     mocks.dbUpdate.mockRejectedValue(
@@ -1204,7 +1191,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'CONTRACT.VALIDATION_FAILED',
@@ -1257,7 +1244,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
@@ -1296,7 +1283,7 @@ describe('db update', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({ ok: false, error: { code: expect.any(String) } });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: expect.any(String) } });
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 
@@ -1305,7 +1292,7 @@ describe('db update', () => {
       mocks.connect.mockRejectedValue(new Error(`connect ECONNREFUSED for ${CONNECTION}`));
 
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).not.toContain('secret');
@@ -1317,7 +1304,7 @@ describe('db update', () => {
       mocks.close.mockRejectedValue(new Error('close on an unconnected client'));
 
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).toContain('ECONNREFUSED 127.0.0.1:5432');
@@ -1353,11 +1340,11 @@ describe('db update', () => {
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
       });
-      expect(JSON.stringify(run.json.at(-1))).toContain('relation author must declare nullability');
+      expect(JSON.stringify(run.envelope)).toContain('relation author must declare nullability');
       expect(mocks.connect).not.toHaveBeenCalled();
       expect(mocks.dbUpdate).not.toHaveBeenCalled();
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);

@@ -63,7 +63,7 @@ describe('migrate --show', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+    expect(run.envelope).toMatchObject({ ok: false });
   });
 
   it('requires a connection when --from is omitted and the live signature must be read', async () => {
@@ -75,14 +75,11 @@ describe('migrate --show', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONFIG.DB_CONNECTION_REQUIRED',
-          why: expect.stringContaining('db migrate --show'),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.DB_CONNECTION_REQUIRED',
+        why: expect.stringContaining('db migrate --show'),
       },
     });
   });
@@ -96,19 +93,16 @@ describe('migrate --show', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONFIG.DB_CONNECTION_REQUIRED',
-          meta: { missingFlags: ['--db'] },
-          nextActions: [
-            expect.objectContaining({
-              label: expect.stringContaining('db migrate --show --from @db --db $DATABASE_URL'),
-            }),
-          ],
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.DB_CONNECTION_REQUIRED',
+        meta: { missingFlags: ['--db'] },
+        nextActions: [
+          expect.objectContaining({
+            label: expect.stringContaining('db migrate --show --from @db --db $DATABASE_URL'),
+          }),
+        ],
       },
     });
   });
@@ -247,9 +241,9 @@ describe('migrate --show', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH' } },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH' },
       });
     });
 
@@ -264,14 +258,11 @@ describe('migrate --show', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-            meta: { spaceId: 'app', signatureHash: C2, targetHash: C2, missingMigrations: [] },
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+          meta: { spaceId: 'app', signatureHash: C2, targetHash: C2, missingMigrations: [] },
         },
       });
     });
@@ -308,21 +299,18 @@ describe('migrate --show', () => {
       );
 
       expect(run.exitCode).not.toBe(0);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CONFIG.DB_CONNECTION_REQUIRED',
-            meta: { missingFlags: ['--db'] },
-            nextActions: [
-              expect.objectContaining({
-                label: expect.stringContaining(
-                  `db migrate --show --from ${EMPTY} --to @db --db $DATABASE_URL`,
-                ),
-              }),
-            ],
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CONFIG.DB_CONNECTION_REQUIRED',
+          meta: { missingFlags: ['--db'] },
+          nextActions: [
+            expect.objectContaining({
+              label: expect.stringContaining(
+                `db migrate --show --from ${EMPTY} --to @db --db $DATABASE_URL`,
+              ),
+            }),
+          ],
         },
       });
     });

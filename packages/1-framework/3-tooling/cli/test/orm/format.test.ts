@@ -92,10 +92,7 @@ describe('format', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: true, exitCode: 0, result: { formatted: true } },
-    });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0, result: { formatted: true } });
     expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(FORMATTED_PSL);
   });
 
@@ -112,9 +109,10 @@ describe('format', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: true, exitCode: 0, result: { formatted: true, paths: [first, second] } },
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      exitCode: 0,
+      result: { formatted: true, paths: [first, second] },
     });
     expect(await readFile(first, 'utf-8')).toBe(FORMATTED_PSL);
     expect(await readFile(second, 'utf-8')).toBe(FORMATTED_PSL);
@@ -199,10 +197,7 @@ describe('format', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'PSL.PARSE_FAILED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'PSL.PARSE_FAILED' } });
     expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(broken);
   });
 
@@ -216,9 +211,7 @@ describe('format', () => {
         cwd: dir,
       },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(envelope?.ok).toBe(false);
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
@@ -237,9 +230,9 @@ describe('format', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.SOURCE_LOAD_FAILED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.SOURCE_LOAD_FAILED' },
     });
   });
 
@@ -271,9 +264,9 @@ describe('format', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.CONFIG_SECTION_INVALID' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.CONFIG_SECTION_INVALID' },
     });
   });
 });

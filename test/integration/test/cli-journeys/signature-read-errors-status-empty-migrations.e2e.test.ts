@@ -33,15 +33,12 @@ withTempDir(({ createTempDir }) => {
         const statusFail = await runMigrationStatus(ctx, ['--json', '--no-color']);
         expect(statusFail.exitCode).not.toBe(0);
 
-        const terminal = statusFail.json.at(-1);
-        expect(terminal).toMatchObject({
-          kind: 'result',
-          envelope: {
-            ok: false,
-            error: {
-              code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-              summary: 'Contract signature row is corrupt or incompatible',
-            },
+        const envelope = statusFail.envelope;
+        expect(envelope).toMatchObject({
+          ok: false,
+          error: {
+            code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+            summary: 'Contract signature row is corrupt or incompatible',
           },
         });
       },

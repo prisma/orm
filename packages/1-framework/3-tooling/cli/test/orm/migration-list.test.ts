@@ -113,8 +113,8 @@ describe('migration list', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    const terminal = run.json.at(-1);
-    expect(terminal).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+    const envelope = run.envelope;
+    expect(envelope).toMatchObject({ ok: true, exitCode: 0 });
   });
 
   it('reports the migration it found', async () => {
@@ -259,10 +259,7 @@ describe('migration list', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } });
   });
 
   it('gives the errored envelope typed next actions and no fix prose', async () => {
@@ -272,9 +269,7 @@ describe('migration list', () => {
     const run = await harness(ormConfig()).run(['migration', 'list', '--space', 'nope', '--json'], {
       cwd: dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(envelope?.ok).toBe(false);
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
@@ -290,9 +285,9 @@ describe('migration list', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.CONFIG_SECTION_INVALID' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.CONFIG_SECTION_INVALID' },
     });
   });
 

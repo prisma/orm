@@ -9,6 +9,7 @@ export {
   storageHashHex,
 } from '../control/contract-snapshot-layout';
 export type {
+  ContractStoreCapable,
   DiffSubjectGranularity,
   MigratableTargetDescriptor,
   OperationPreviewCapable,
@@ -20,6 +21,7 @@ export type {
   SchemaViewCapable,
 } from '../control/control-capabilities';
 export {
+  hasContractStore,
   hasMigrations,
   hasOperationPreview,
   hasPslContractBuild,

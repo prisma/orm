@@ -1041,6 +1041,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
           migrationName: edge.dirName,
           migrationHash: edge.migrationHash,
           operations: edgeOps,
+          destinationContractJson: edge.destinationContractJson,
         },
       });
     }

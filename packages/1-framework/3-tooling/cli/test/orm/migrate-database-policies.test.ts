@@ -274,16 +274,14 @@ describe('db migrate --permit-policy-change without a ref', () => {
       exitCode: 2,
       connected: 0,
     });
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.INVALID_ARGUMENTS',
-          summary: '--permit-policy-change needs --to <ref>',
-          why,
-          nextActions: [{ kind: 'user-choice', label: recovery }],
-          meta: { command: 'db migrate', ...(to === undefined ? {} : { to }) },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.INVALID_ARGUMENTS',
+        summary: '--permit-policy-change needs --to <ref>',
+        why,
+        nextActions: [{ kind: 'user-choice', label: recovery }],
+        meta: { command: 'db migrate', ...(to === undefined ? {} : { to }) },
       },
     });
   });

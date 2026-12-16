@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
-import type { StreamEvent } from '@prisma/cli-engine';
+import type { Envelope } from '@prisma/cli-engine';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
@@ -50,22 +50,22 @@ function noRefFilesUnder(refsDir: string): boolean {
 }
 
 /** The words of the first command the run's first diagnostic suggests, after `<bin> db <command>`. */
-function suggestedArgs(json: readonly StreamEvent[]): readonly string[] {
-  const terminal = json.at(-1);
-  if (terminal?.kind !== 'result' || !terminal.envelope.ok) {
+function suggestedArgs(run: { readonly envelope: Envelope | undefined }): readonly string[] {
+  const envelope = run.envelope;
+  if (envelope === undefined || !envelope.ok) {
     throw new Error('the run did not complete');
   }
-  const command = terminal.envelope.diagnostics?.[0]?.nextActions?.find(
+  const command = envelope.diagnostics?.[0]?.nextActions?.find(
     (action) => action.kind === 'run-command',
   )?.command;
   if (command === undefined) throw new Error('no command to run');
   return command.replaceAll("'", '').split(' ').slice(3);
 }
 
-function diagnosticCodes(json: readonly StreamEvent[]): readonly string[] {
-  const terminal = json.at(-1);
-  if (terminal?.kind !== 'result' || !terminal.envelope.ok) return [];
-  return (terminal.envelope.diagnostics ?? []).map((diagnostic) => diagnostic.code);
+function diagnosticCodes(run: { readonly envelope: Envelope | undefined }): readonly string[] {
+  const envelope = run.envelope;
+  if (envelope === undefined || !envelope.ok) return [];
+  return (envelope.diagnostics ?? []).map((diagnostic) => diagnostic.code);
 }
 
 /** Runs `write` with the refs directory read-only, then makes it writable again. */
@@ -97,10 +97,10 @@ withTempDir(({ createTempDir }) => {
           );
 
           expect(run.exitCode).toBe(0);
-          expect(diagnosticCodes(run.json)).toEqual(['MIGRATION.REF_NOT_WRITTEN']);
+          expect(diagnosticCodes(run)).toEqual(['MIGRATION.REF_NOT_WRITTEN']);
           expect(refFilesAbsent(refsDir, 'db')).toBe(true);
 
-          const again = await runDbInit(testSetup, [...suggestedArgs(run.json), '--json']);
+          const again = await runDbInit(testSetup, [...suggestedArgs(run), '--json']);
 
           expect(again.exitCode).toBe(0);
           expect(again.document).toMatchObject({ execution: { operationsExecuted: 0 } });
@@ -147,7 +147,7 @@ withTempDir(({ createTempDir }) => {
 
           expect(run.exitCode).toBe(0);
           expect(noRefFilesUnder(refsDir)).toBe(true);
-          expect(JSON.stringify(run.json)).toContain('MIGRATION.REF_NOT_ADVANCED_IN_CI');
+          expect(JSON.stringify(run.envelope)).toContain('MIGRATION.REF_NOT_ADVANCED_IN_CI');
         });
       },
       timeouts.spinUpPpgDev,
@@ -381,10 +381,10 @@ withTempDir(({ createTempDir }) => {
           );
 
           expect(run.exitCode).toBe(0);
-          expect(diagnosticCodes(run.json)).toEqual(['MIGRATION.REF_NOT_WRITTEN']);
+          expect(diagnosticCodes(run)).toEqual(['MIGRATION.REF_NOT_WRITTEN']);
           expect(refFilesAbsent(refsDir, 'db')).toBe(true);
 
-          const again = await runDbUpdate(testSetup, [...suggestedArgs(run.json), '--json']);
+          const again = await runDbUpdate(testSetup, [...suggestedArgs(run), '--json']);
 
           expect(again.exitCode).toBe(0);
           expect(again.document).toMatchObject({ execution: { operationsExecuted: 0 } });
@@ -412,7 +412,7 @@ withTempDir(({ createTempDir }) => {
 
           expect(run.exitCode).toBe(0);
           expect(noRefFilesUnder(refsDir)).toBe(true);
-          expect(JSON.stringify(run.json)).toContain('MIGRATION.REF_NOT_ADVANCED_IN_CI');
+          expect(JSON.stringify(run.envelope)).toContain('MIGRATION.REF_NOT_ADVANCED_IN_CI');
         });
       },
       timeouts.spinUpPpgDev,

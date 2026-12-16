@@ -1,11 +1,11 @@
 import { CliStructuredError } from '@internal/errors/control';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import type { ErroredEnvelope, StreamEvent } from '@prisma/cli-engine';
 import { ok } from '@prisma/cli-engine/protocol';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { describe, expect, it } from 'vitest';
 import { defineOrmCommand } from '../../src/orm/define-command';
+import { erroredEnvelope } from '../helpers/envelope';
 
 function cliThatThrows(thrown: unknown) {
   return createTestCli({
@@ -20,19 +20,6 @@ function cliThatThrows(thrown: unknown) {
   });
 }
 
-function terminalEnvelope(run: { readonly json: readonly StreamEvent[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
-}
-
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const envelope = terminalEnvelope(run);
-  if (envelope === undefined || envelope.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return envelope;
-}
-
 describe('defineOrmCommand', () => {
   describe('a handler that throws a prisma/prisma structured error', () => {
     const thrown = new CliStructuredError('MIGRATION.SPACE_NOT_FOUND', 'Unknown contract space', {
@@ -44,7 +31,7 @@ describe('defineOrmCommand', () => {
       const run = await cliThatThrows(thrown).run(['boom', '--json'], { cwd: process.cwd() });
 
       expect(run.exitCode).toBe(2);
-      expect(terminalEnvelope(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.SPACE_NOT_FOUND' },
       });
@@ -67,7 +54,7 @@ describe('defineOrmCommand', () => {
 
       const run = await cliThatThrows(thrown).run(['boom', '--json'], { cwd: process.cwd() });
 
-      expect(terminalEnvelope(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.VALIDATION_FAILED' },
       });
@@ -95,7 +82,7 @@ describe('defineOrmCommand', () => {
 
       const run = await cli.run(['wait', '--json'], { cwd: process.cwd(), abort: cancel.signal });
 
-      expect(terminalEnvelope(run)).toMatchObject({ ok: false, error: { code: 'CLI.ABORTED' } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.ABORTED' } });
     });
   });
 
@@ -106,7 +93,7 @@ describe('defineOrmCommand', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(terminalEnvelope(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.UNEXPECTED', summary: 'connection reset' },
         nextActions: [],
@@ -122,7 +109,7 @@ describe('defineOrmCommand', () => {
       );
 
       expect(run.exitCode).toBe(1);
-      expect(terminalEnvelope(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INTERNAL_ERROR', summary: 'the per-space map was empty' },
       });
@@ -154,7 +141,7 @@ describe('defineOrmCommand', () => {
       const run = await cli.run(['fine', '--json'], { cwd: process.cwd() });
 
       expect(run.exitCode).toBe(0);
-      expect(terminalEnvelope(run)).toMatchObject({ ok: true });
+      expect(run.envelope).toMatchObject({ ok: true });
     });
   });
 });

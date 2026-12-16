@@ -101,6 +101,45 @@ Rules:
 - **`/init` loads without the driver.** A driver your manifest does not declare as a required peer is installed only after `/init` is loaded, so import the driver inside `probe`, when it runs, and report `driver-missing` if that import fails.
 - **The probe** resolves to the server's version, `driver-missing`, `driver-failed`, or `version-unreadable` once connected, and rejects only when it cannot connect. Bound its connect and query with your driver's own timeouts. `init` aborts `signal` after 60 seconds; close your client when it fires.
 
+## Storing contracts in the database (SQL targets)
+
+A database can keep each migration's destination contract, once per storage hash, in a contract store. PostgreSQL keeps one in the table `prisma.contract`, which Prisma Studio and the Console read directly, with SQL, to show what each migration changed. A target is not required to keep one: without one, migrations apply as usual, and a project that sets `db.ledgerContracts: true` in `prisma.config.ts` is refused with `MIGRATION.CONTRACT_STORE_UNSUPPORTED`. So far only the SQL family implements a contract store; another family can provide one by implementing `ContractStoreCapable`.
+
+Once you declare a store, a project that leaves `db.ledgerContracts` unset stores its contracts in it from its next command. A destination contract is the contract a database is at once a migration has run; its storage hash is 64 lowercase hex characters.
+
+To keep one, declare it on your control adapter descriptor as `contractStore`, with both methods:
+
+```ts
+// src/control.ts
+import type { SqlControlAdapterDescriptor } from '@prisma/orm-family-sql/family/control';
+import type { SqlContractStore } from '@prisma/orm-family-sql/family/control-adapter';
+
+const acmeContractStore: SqlContractStore<'acmedb'> = {
+  async storeContract({ adapter, driver, storageHash, contractJson }) {
+    // Insert contractJson under storageHash, keeping the copy already stored under it,
+    // for example with INSERT ... ON CONFLICT DO NOTHING.
+  },
+  async readContract({ adapter, driver, storageHash }) {
+    // Return the JSON stored under storageHash, as stored, or undefined when none is.
+  },
+};
+
+export const acmeAdapterDescriptor: SqlControlAdapterDescriptor<'acmedb'> = {
+  // ...
+  contractStore: acmeContractStore,
+  create(stack) { /* ... */ },
+};
+```
+
+- **The family stores, not your adapter.** The SQL family calls `storeContract` with the runner's driver, just before it calls your adapter's `writeLedgerEntry` for the same migration, and only when the project stores contracts. Run your statement on that driver and open no transaction of your own: the runner's transaction, where your target has one, covers both writes. `adapter` is your control adapter, for building and lowering the statement. `writeLedgerEntry` is not given the contract.
+- **`contractJson` is a parsed JSON value**, not a string. Store it as JSON and return the value from `readContract`. PostgreSQL's store, `postgresContractStore` in `packages/3-targets/postgres/2-adapter/src/core/control-adapter.ts` of the prisma/orm repository, is a complete example: an upsert with `ON CONFLICT DO NOTHING` built with the adapter and run on the driver.
+- **One copy per hash.** A migration path can reach the same contract twice, and two commands can run at once; storing a hash that is already stored must succeed and keep the existing copy.
+- **`readContract` returns `undefined` for an unknown hash**, not an error, and returns the stored JSON value, without deserializing it: a contract an earlier release stored may not deserialize in this one.
+- **Create the table in the migrations of your Prisma contract space**, the contract space your target descriptor carries as `contractSpace` for the tables Prisma keeps for itself, beside the signature, config and ledger tables. Then it exists whatever the project's setting, and the commands that change the database (`db init`, `db update`, `db migrate` and `db sign`) bring it up to date before they run; dry runs and read-only commands do not. Do not create it from `storeContract`.
+- **Declare it only if both methods work.** The family instance has `readContract`, and stores contracts, only when `contractStore` is present.
+- **Your migration runner passes each edge's contract on.** When it writes a ledger row through the family's `writeLedgerEntry`, it sets `destinationContractJson` to the edge's `destinationContractJson`, which is `undefined` when the run stores none. The family stores it before the row.
+- **The table's layout is yours.** Prisma's own code reads your store only through `readContract`.
+
 ## Package rules
 
 - Name the package `prisma-orm-<name>`, under your scope if you have one, and add the keyword `prisma-orm-extension` to its `package.json`. The keyword is required: `prisma orm init --target` reads it before installing your package and refuses a package without it. `init` checks the copy it is about to load: the registry's `latest` version when it will install your package, and the installed `package.json` when it will not: under `--skip-install`, or when the project already declares your package and has it on disk. It asks the registry without credentials, so a user of a package on a registry that needs them, or on a scope's own registry, installs the package first and then runs `init`.

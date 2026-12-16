@@ -17,7 +17,7 @@ The database is updated. No ref is written, and the run says why, in one line:
 
 ```text
 ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.
-  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.REF_NOT_ADVANCED_IN_CI
+  docs: https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.REF_NOT_ADVANCED_IN_CI
 ```
 
 The checkout's `migrations/app/refs/db.json` stays as committed. A job that does need the ref passes `--advance-ref db`; one that wants no notice passes `--no-advance-ref`.

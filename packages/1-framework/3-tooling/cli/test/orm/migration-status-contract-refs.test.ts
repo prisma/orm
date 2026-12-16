@@ -279,22 +279,19 @@ describe('migration status with reserved contract references', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONFIG.DB_CONNECTION_REQUIRED',
-          why: expect.stringContaining('@db'),
-          meta: { missingFlags: ['--db'] },
-          nextActions: [
-            expect.objectContaining({
-              label: expect.stringContaining(
-                `migration status --from ${HASH_HEAD} --to @db --db $DATABASE_URL`,
-              ),
-            }),
-          ],
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.DB_CONNECTION_REQUIRED',
+        why: expect.stringContaining('@db'),
+        meta: { missingFlags: ['--db'] },
+        nextActions: [
+          expect.objectContaining({
+            label: expect.stringContaining(
+              `migration status --from ${HASH_HEAD} --to @db --db $DATABASE_URL`,
+            ),
+          }),
+        ],
       },
     });
   });
@@ -309,12 +306,9 @@ describe('migration status with reserved contract references', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: ['--db'] } },
-      },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONFIG.DB_CONNECTION_REQUIRED', meta: { missingFlags: ['--db'] } },
     });
   });
 });

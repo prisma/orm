@@ -74,13 +74,10 @@ function words(command: string): readonly string[] {
 
 /** The advice of a failed command run with `--json`. */
 function adviceOf(result: { readonly stdout: string }): string {
-  const line = result.stdout.split('\n').find((text) => text.includes('"kind":"result"')) ?? '{}';
-  const envelope = JSON.parse(line) as {
-    readonly envelope?: {
-      readonly error?: { readonly nextActions?: readonly { label: string }[] };
-    };
+  const envelope = JSON.parse(result.stdout) as {
+    readonly error?: { readonly nextActions?: readonly { label: string }[] };
   };
-  return (envelope.envelope?.error?.nextActions ?? []).map(({ label }) => label).join('\n');
+  return (envelope.error?.nextActions ?? []).map(({ label }) => label).join('\n');
 }
 
 /** The commands and paths the text prints between backticks. */

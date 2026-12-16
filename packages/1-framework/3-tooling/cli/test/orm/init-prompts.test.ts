@@ -27,13 +27,6 @@ function harness() {
   return createTestCli({ commands: BIN_COMMANDS, groups: BIN_GROUPS });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 describe('init prompts', () => {
   describe('an interactive run with no flags', () => {
     it(
@@ -88,7 +81,7 @@ describe('init prompts', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_AUTHORING_SCHEMA_PATH_MISMATCH' },
         });
@@ -135,7 +128,7 @@ describe('init prompts', () => {
         });
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.INIT_MISSING_FLAGS',
@@ -190,7 +183,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_MISSING_FLAGS', meta: { missingFlags: ['target'] } },
         });
@@ -208,7 +201,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.INIT_INVALID_FLAG_VALUE',
@@ -238,7 +231,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_STRICT_PROBE_WITHOUT_PROBE' },
         });
@@ -268,7 +261,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_INVALID_MANIFEST' },
         });
@@ -297,7 +290,7 @@ describe('init prompts', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: { code: 'CLI.INIT_INVALID_TSCONFIG' },
         });

@@ -38,7 +38,7 @@ describe('runnerFailureError', () => {
 
       expect({ code: error.code, why: error.why, meta: error.meta }).toEqual({
         code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-        why: 'Only the Prisma contract space was updated.',
+        why: 'Only the records Prisma keeps for itself in this database were brought up to date.',
         meta: { failingSpace: 'app', prismaContractSpaceApplied: true },
       });
     });
@@ -47,7 +47,7 @@ describe('runnerFailureError', () => {
       expect(
         runnerFailureError(failed('audit'), [], { prismaContractSpaceApplied: true }).why,
       ).toBe(
-        'Table already exists. The operations that ran before the failure stay applied. The Prisma contract space was also updated. The apply stopped in contract space "audit".',
+        'Table already exists. The operations that ran before the failure stay applied. The records Prisma keeps for itself in this database were also brought up to date. The apply stopped in contract space "audit".',
       );
     });
 
@@ -59,7 +59,7 @@ describe('runnerFailureError', () => {
       );
 
       expect({ why: error.why, meta: error.meta }).toEqual({
-        why: 'Only the Prisma contract space was updated.',
+        why: 'Only the records Prisma keeps for itself in this database were brought up to date.',
         meta: { failingSpace: 'app', prismaContractSpaceApplied: true },
       });
     });
@@ -77,8 +77,8 @@ describe('runnerFailureError', () => {
         runnerFailureError(unpunctuated, [], { prismaContractSpaceApplied: true }).why,
         runnerFailureError(withoutWhy, [], { prismaContractSpaceApplied: true }).why,
       ]).toEqual([
-        'Boom. Only the Prisma contract space was updated.',
-        'The Prisma contract space was updated.',
+        'Boom. Only the records Prisma keeps for itself in this database were brought up to date.',
+        'The records Prisma keeps for itself in this database were brought up to date.',
       ]);
     });
   });

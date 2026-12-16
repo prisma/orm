@@ -22,7 +22,7 @@
     "@prisma/orm-toolchain": "workspace:8.0.0-rc.28"
   },
   "devDependencies": {
-    "@prisma/cli-engine": "0.10.4",
+    "@prisma/cli-engine": "0.11.0",
     "@repo/prisma-bin": "workspace:8.0.0-rc.28",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",

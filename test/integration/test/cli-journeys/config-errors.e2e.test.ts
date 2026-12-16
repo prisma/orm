@@ -9,7 +9,6 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { StreamEvent } from '@prisma/cli-engine';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
@@ -19,13 +18,13 @@ import {
   setupJourney,
 } from '../utils/journey-test-helpers';
 
-/** The dotted code the run settled with, read off the terminal stream frame. */
+/** The dotted code the run settled with, read off its envelope. */
 function settledCode(result: EngineCommandResult): string | undefined {
-  const terminal: StreamEvent | undefined = result.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+  const envelope = result.envelope;
+  if (envelope === undefined || envelope.ok) {
     return undefined;
   }
-  return terminal.envelope.error.code;
+  return envelope.error.code;
 }
 
 withTempDir(({ createTempDir }) => {

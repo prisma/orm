@@ -56,35 +56,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The child ran with `--json`, so its settlement is a `result` event on
- * stdout whose envelope carries the structured error. That is the cause worth
- * quoting; stderr ends with whatever the child said last, which is often an
- * unrelated notice.
+ * The child ran with `--json`, so its stdout is one envelope carrying the
+ * structured error. That is the cause worth quoting; stderr ends with
+ * whatever the child said last, which is often an unrelated notice.
  */
 function errorFromEnvelope(stdout: string): string | undefined {
-  for (const line of stdout.split('\n').reverse()) {
-    let event: unknown;
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!isRecord(event) || event['kind'] !== 'result' || !isRecord(event['envelope'])) {
-      continue;
-    }
-    const error = event['envelope']['error'];
-    if (!isRecord(error)) {
-      continue;
-    }
-    const code = typeof error['code'] === 'string' ? error['code'] : undefined;
-    const summary = typeof error['summary'] === 'string' ? error['summary'] : undefined;
-    const why = typeof error['why'] === 'string' ? ` — ${error['why']}` : '';
-    if (code === undefined && summary === undefined) {
-      continue;
-    }
-    return `${[code, summary].filter((part) => part !== undefined).join(': ')}${why}`;
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(stdout);
+  } catch {
+    return undefined;
   }
-  return undefined;
+  const error = isRecord(envelope) ? envelope['error'] : undefined;
+  if (!isRecord(error)) {
+    return undefined;
+  }
+  const code = typeof error['code'] === 'string' ? error['code'] : undefined;
+  const summary = typeof error['summary'] === 'string' ? error['summary'] : undefined;
+  const why = typeof error['why'] === 'string' ? ` — ${error['why']}` : '';
+  if (code === undefined && summary === undefined) {
+    return undefined;
+  }
+  return `${[code, summary].filter((part) => part !== undefined).join(': ')}${why}`;
 }
 
 function resolveProjectBin(cwd: string, overrides: EmitOverrides): string {

@@ -1,6 +1,5 @@
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import type { StreamEvent } from '@prisma/cli-engine';
 import stripAnsi from 'strip-ansi';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
@@ -126,11 +125,6 @@ function ormConfig(overrides: Record<string, unknown> = {}): Record<string, unkn
 
 function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups: BIN_GROUPS, orm: config });
-}
-
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
 }
 
 describe('db schema', () => {
@@ -378,7 +372,7 @@ describe('db schema', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
     });
@@ -390,7 +384,7 @@ describe('db schema', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DRIVER_REQUIRED' },
     });
@@ -402,7 +396,7 @@ describe('db schema', () => {
     );
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
-    const settled = JSON.stringify(run.json.at(-1));
+    const settled = JSON.stringify(run.envelope);
 
     expect(run.exitCode).toBe(2);
     expect(mocks.close).toHaveBeenCalled();
@@ -421,7 +415,7 @@ describe('db schema', () => {
     );
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
-    const settled = JSON.stringify(run.json.at(-1));
+    const settled = JSON.stringify(run.envelope);
 
     expect(run.exitCode).toBe(2);
     expect(settled).toContain('DRIVER.CONNECTION_FAILED');
@@ -434,7 +428,7 @@ describe('db schema', () => {
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: reportedRefusedConnection('db schema'),
     });
@@ -445,12 +439,12 @@ describe('db schema', () => {
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'DRIVER.CONNECTION_FAILED' },
       diagnostics: reportedDiagnostics,
     });
-    expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+    expect(JSON.stringify(run.envelope)).not.toContain('secret');
   });
 
   it('lets an internal error reach the engine as a bug at exit 1', async () => {
@@ -459,7 +453,7 @@ describe('db schema', () => {
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(1);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CLI.INTERNAL_ERROR' },
     });
@@ -473,7 +467,7 @@ describe('db schema', () => {
       const run = await harness(ormConfig()).run(['db', 'schema', '--json'], {
         cwd: '/tmp',
       });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).toContain('ECONNREFUSED 127.0.0.1:5432');
@@ -488,7 +482,7 @@ describe('db schema', () => {
       });
 
       expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run.json)).toMatchObject({ ok: true });
+      expect(run.envelope).toMatchObject({ ok: true });
     });
   });
 });

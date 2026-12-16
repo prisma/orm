@@ -104,6 +104,7 @@ describe('db update with statements on MongoDB', () => {
         ControlFamilyInstance<'mongo', unknown>
       >,
       frameworkComponents: [],
+      contractSerializer: mongoTargetDescriptor.contractSerializer,
       migrationsDir,
       targetId: 'mongo',
       statements: [{ verb: 'rename', text: 'Profile:User' }],
@@ -174,6 +175,7 @@ describe('db update with statements on MongoDB', () => {
         ControlFamilyInstance<'mongo', unknown>
       >,
       frameworkComponents: [],
+      contractSerializer: mongoTargetDescriptor.contractSerializer,
       migrationsDir,
       targetId: 'mongo',
       statements: [{ verb: 'delete', text: 'User.name' }],
@@ -250,6 +252,7 @@ describe('db update with statements on MongoDB', () => {
           ControlFamilyInstance<'mongo', unknown>
         >,
         frameworkComponents: [],
+        contractSerializer: mongoTargetDescriptor.contractSerializer,
         migrationsDir,
         targetId: 'mongo',
         statements: [],

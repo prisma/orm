@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -152,6 +153,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
       mode: 'apply',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir,
       answerQuestions: async (questions) =>
         questions.map(() => ({ verb: 'rename', text: 'Profile:User' })),

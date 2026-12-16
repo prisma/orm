@@ -86,13 +86,6 @@ async function postgresWith(
   return loadsAs({ kind: 'loaded', module: { default: contribution } });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function writeProjectFile(relative: string, content: string): void {
   mkdirSync(join(projectDir, dirname(relative)), { recursive: true });
   writeFileSync(join(projectDir, relative), content, 'utf-8');
@@ -136,7 +129,7 @@ describe('init takes the project from the facade', () => {
       });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
       });
       expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
@@ -152,7 +145,7 @@ describe('init takes the project from the facade', () => {
       const run = await harness().run(STARTER, { cwd: projectDir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: true,
         exitCode: 4,
         diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } }],
@@ -189,7 +182,7 @@ describe('init takes the project from the facade', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
@@ -218,7 +211,7 @@ describe('init takes the project from the facade', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
@@ -227,7 +220,7 @@ describe('init takes the project from the facade', () => {
           meta: { packageName: '@prisma/orm-postgres' },
         },
       });
-      expect(JSON.stringify(envelopeOf(run))).not.toContain('--skip-install');
+      expect(JSON.stringify(run.envelope)).not.toContain('--skip-install');
       expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
     },
     timeouts.coldTransformImport,
@@ -247,7 +240,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_AUTHORING_UNSUPPORTED',
@@ -305,7 +298,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.INIT_AUTHORING_UNSUPPORTED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.INIT_AUTHORING_UNSUPPORTED' } });
       expect(installs).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -321,7 +314,7 @@ describe('init takes the project from the facade', () => {
         cwd: projectDir,
       });
 
-      const envelope = envelopeOf(run);
+      const envelope = run.envelope;
       expect(envelope).toMatchObject({ error: { code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE' } });
       expect(JSON.stringify(envelope)).not.toContain('packagesAdded');
       expect(JSON.stringify(envelope)).not.toContain('remove them with');
@@ -343,7 +336,7 @@ describe('init takes the project from the facade', () => {
         const run = await harness().run(STARTER, { cwd: outside });
 
         expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
@@ -373,7 +366,7 @@ describe('init takes the project from the facade', () => {
 
       const run = await harness().run([...STARTER, '--skip-install'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -393,7 +386,7 @@ describe('init takes the project from the facade', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -424,7 +417,7 @@ describe('init takes the project from the facade', () => {
       ).run(STARTER, { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -480,7 +473,7 @@ describe('init takes the project from the facade', () => {
       const run = await harness().run([...STARTER, '--skip-install'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -501,7 +494,7 @@ describe('init takes the project from the facade', () => {
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INIT_AUTHORING_SCHEMA_PATH_MISMATCH' },
       });
@@ -543,7 +536,7 @@ describe('init takes the project from the facade', () => {
     async (_case, makeHarness, argv, code) => {
       const run = await (await makeHarness()).run(argv, { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code,
@@ -566,7 +559,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -601,7 +594,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INIT_INVALID_FLAG_VALUE', meta: { flag: 'schema-path' } },
       });
@@ -677,7 +670,7 @@ describe('init takes the project from the facade', () => {
         ],
         { cwd: projectDir, env },
       );
-      expect(envelopeOf(strict)).toMatchObject({
+      expect(strict.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PROBE_FAILED',
@@ -696,7 +689,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_AUTHORING_UNSUPPORTED',
@@ -768,7 +761,7 @@ describe('init takes the project from the facade', () => {
         ],
         { cwd: projectDir, env },
       );
-      expect(envelopeOf(strict)).toMatchObject({
+      expect(strict.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INIT_PROBE_FAILED' },
       });

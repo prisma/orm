@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { ok } from '@internal/utils/result';
-import type { ErroredEnvelope, MountedTree, StreamEvent } from '@prisma/cli-engine';
+import type { MountedTree } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { join } from 'pathe';
 import { afterEach, beforeEach, type Mock, vi } from 'vitest';
@@ -95,14 +95,6 @@ export function harnessWithConfigIn(configDir: string, config: Record<string, un
       diagnostics: [],
     }),
   });
-}
-
-export function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return terminal.envelope;
 }
 
 /** Resets the doubles before each test and removes the project directories after it. */

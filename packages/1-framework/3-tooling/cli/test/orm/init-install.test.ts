@@ -71,13 +71,6 @@ function scaffoldArgv(...extra: string[]): string[] {
   return ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', ...extra];
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function skillCalls(): readonly RunnerCall[] {
   return calls.filter((call) => call.args.includes('skills'));
 }
@@ -224,7 +217,7 @@ describe('init installs', () => {
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: true,
         exitCode: 4,
         diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', severity: 'error' }],
@@ -254,7 +247,7 @@ describe('init installs', () => {
         filesWritten: expect.arrayContaining(['prisma.config.ts', 'src/prisma/contract.prisma']),
         packagesInstalled: { status: 'failed' },
       });
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [
           {
             code: 'CLI.INIT_INSTALL_FAILED',
@@ -296,7 +289,7 @@ describe('init installs', () => {
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(5);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: true,
         exitCode: 5,
         diagnostics: [{ code: 'CLI.INIT_EMIT_FAILED', severity: 'error' }],
@@ -328,7 +321,7 @@ describe('init installs', () => {
       const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
       });
       expect(calls.map((call) => `${call.file} ${call.args.join(' ')}`)).toEqual([
@@ -576,7 +569,7 @@ describe('init installs', () => {
         });
 
         expect(run.exitCode).toBe(4);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
         });
       },

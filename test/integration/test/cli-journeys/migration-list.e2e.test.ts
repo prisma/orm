@@ -40,10 +40,10 @@ withTempDir(({ createTempDir }) => {
         const ctx = await projectWithTwoMigrations();
 
         const listed = await runMigrationList(ctx, ['--json']);
-        const terminal = listed.json.at(-1);
+        const envelope = listed.envelope;
 
         expect(listed.exitCode).toBe(0);
-        expect(terminal).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+        expect(envelope).toMatchObject({ ok: true, exitCode: 0 });
         const list = listed.presented?.data as {
           spaces: ReadonlyArray<{ space: string; migrations: ReadonlyArray<{ name: string }> }>;
         };
@@ -95,9 +95,7 @@ withTempDir(({ createTempDir }) => {
         const ctx = await projectWithTwoMigrations();
 
         const listed = await runMigrationList(ctx, ['--space', 'nope', '--json']);
-        const terminal = listed.json.at(-1);
-        const envelope =
-          terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+        const envelope = listed.envelope;
 
         expect(listed.exitCode).toBe(2);
         expect(envelope).toMatchObject({
