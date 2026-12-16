@@ -209,7 +209,7 @@ withTempDir(({ createTempDir }) => {
           summary: 'Contract signature of space "app" changed while db sign ran',
           meta: {
             reason: 'storageHash',
-            spaceId: 'app',
+            space: 'app',
             expectedStorageHash: OLD_APP_HASH,
             foundStorageHash: MOVED_APP_HASH,
             destinationStorageHash: appHash,

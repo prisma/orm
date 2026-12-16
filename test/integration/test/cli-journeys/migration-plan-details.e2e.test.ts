@@ -57,14 +57,14 @@ withTempDir(({ createTempDir }) => {
           noOp: boolean;
           from?: string;
           to: string;
-          dir: string;
+          path: string;
           operations: readonly { id: string; label: string; operationClass: string }[];
         }>(plan);
 
         expect(result.noOp, 'H.02: not a noop').toBe(false);
         expect(result, 'H.02: a baseline has no from').not.toHaveProperty('from');
         expect(result.to, 'H.02: to is defined').toBeDefined();
-        expect(result.dir, 'H.02: dir is defined').toBeDefined();
+        expect(result.path, 'H.02: path is defined').toBeDefined();
         expect(result.operations.length, 'H.02: has operations').toBeGreaterThan(0);
 
         const tableOp = result.operations.find((op) => op.id.includes('user'));

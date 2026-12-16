@@ -39,7 +39,7 @@ export default definePrismaConfig({
 | `false` | Store no contract |
 | `true` | Store the contract of every migration of the project. If the target cannot store contracts, refuse before reading or changing the database |
 
-With `true` on SQLite, which cannot store contracts, `db init`, `db update` and `db migrate`, the dry runs of the first two, and `db migrate --show` refuse at their start:
+With `true` on SQLite, which cannot store contracts, `db init`, `db update` and `db migrate`, the dry runs of the first two, and `db migrate --dry-run` refuse at their start:
 
 ```text
 $ prisma db migrate
@@ -108,11 +108,11 @@ The control client is the programmatic interface the commands are built on. It a
 | The client's `dbInit`, `dbUpdate` and `migrate` | the option `ledgerContracts` |
 | The client's `bringPrismaContractSpaceUpToDate` | the option `ledgerContracts`, only so it can refuse under `true` before it changes the database; it stores nothing |
 | The operations `executeDbInit` and `executeDbUpdate` (internal) | the option `ledgerContracts` |
-| The operation `executeMigrateShowPlan` (`db migrate --show`, internal) | reads `db.ledgerContracts` from the config it is given, which it already receives whole |
+| The operation `executeMigrateShowPlan` (`db migrate --dry-run`, internal) | reads `db.ledgerContracts` from the config it is given, which it already receives whole |
 
 What each value does:
 
-- **`true` refuses at the start.** Where the family has no contract store, each of those refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it brings the Prisma contract space up to date, and before anything else reads or changes the database. It refuses in every mode, including dry runs, `db migrate --show` and runs with nothing to apply. So a project learns at its first command, not at the first deploy that happens to apply a migration.
+- **`true` refuses at the start.** Where the family has no contract store, each of those refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it brings the Prisma contract space up to date, and before anything else reads or changes the database. It refuses in every mode, including dry runs, `db migrate --dry-run` and runs with nothing to apply. So a project learns at its first command, not at the first deploy that happens to apply a migration.
 - **Which contract is stored.** `db init` and `db update` store the contract they apply. `db migrate` takes each migration's contract from its snapshot.
 - **`true` also refuses a contract it cannot store.** A migration whose snapshot is missing, or present but malformed (not JSON, the JSON `null`, or content that does not match its hash), has no contract to store, so the run refuses with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE`, naming the migration. It refuses before it applies any of the project's migrations, though it may already have brought the Prisma contract space up to date. `db init` and `db update` refuse the same way for a migration of an extension's contract space, which they apply from the repository, whose snapshot is missing or malformed.
 - **Unset applies such a migration without storing its contract.** When the snapshot is malformed, the run warns that the database records no contract for that migration. When the snapshot is missing, it does not warn: a missing snapshot is a state the apply already accepts, since the runner needs only `migration.json` and `ops.json`, whereas a malformed one is a damaged file. A snapshot that exists but that the command cannot read from disk, for example because of a permission error, is neither: the migration cannot be loaded, so the command fails whatever the setting.
@@ -160,7 +160,7 @@ Five things are new for an ADR 207 capability:
 - **Its presence depends on the target's adapter, not only on the family.** The SQL family has the capability on PostgreSQL and not on SQLite. The adapter descriptor's declaration decides it, because the family must answer `hasContractStore` before the adapter exists.
 - **It is absent where unsupported, not present and throwing.** The SQL family instance's methods for PSL contracts (inferring and building one) exist on every SQL target and throw where the target cannot serve them. `readContract` exists only where a store is declared, so the type guard gives the true answer.
 - **The client's method says "unsupported" in its result.** ADR 207's client methods return `undefined` when the capability is absent. From the family, `undefined` already means "nothing stored under this hash", so the client returns `{ kind: 'unsupported' }` instead.
-- **The operations call the type guard themselves.** ADR 207 has commands go through the client. The operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` call `hasContractStore` through their shared helper `contractStoringOf`, not through the client, so each applies the setting wherever it is called from; `db migrate --show` calls `executeMigrateShowPlan` without the client.
+- **The operations call the type guard themselves.** ADR 207 has commands go through the client. The operations `executeDbInit`, `executeDbUpdate` and `executeMigrateShowPlan` call `hasContractStore` through their shared helper `contractStoringOf`, not through the client, so each applies the setting wherever it is called from; `db migrate --dry-run` calls `executeMigrateShowPlan` without the client.
 
 ## Consequences
 

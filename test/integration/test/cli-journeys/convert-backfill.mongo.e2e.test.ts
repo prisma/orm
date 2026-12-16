@@ -457,10 +457,7 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
 
     const planned = await throughMigrationPlan('mongo_w2_plan', journey, 'W2');
     const updated = await throughDbUpdate('mongo_w2_update', journey, 'W2');
-    expect([
-      Reflect.get(planned.planned, 'plannerWarnings'),
-      Reflect.get(updated.updated, 'plannerWarnings'),
-    ]).toEqual([[warning], [warning]]);
+    expect([planned.plannerWarnings, updated.plannerWarnings]).toEqual([[warning], [warning]]);
   });
 
   it('W1: a field that gains an enum is not rewritten, and db update warns', async () => {

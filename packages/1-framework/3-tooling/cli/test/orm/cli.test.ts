@@ -325,6 +325,25 @@ describe('a retired invocation', () => {
     }
   });
 
+  it('answers db migrate --show with db migrate --dry-run, at exit 2', async () => {
+    const loader = recordingLoader();
+
+    const run = await harness(loader.loadConfig).run(['db', 'migrate', '--show', '--json']);
+
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.COMMAND_MOVED' },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Use the replacement',
+          command: 'prisma-test db migrate --dry-run',
+        },
+      ],
+    });
+  });
+
   it('answers a retired status flag with the command that replaced it', async () => {
     const loader = recordingLoader();
 
