@@ -10870,5 +10870,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Removed: one constant, `UNBOUND_NAMESPACE_ID` from `@prisma/orm-framework/contract`, holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
+  },
+  {
+    "path": "./utils/structured-error",
+    "export": "DOCS_BASE",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3df90ea6d641720d",
+    "reason": "Error links move from docs.prisma.io to the error reference on www.prisma.io, so the base is now `https://www.prisma.io/docs/orm/reference/error-reference`, and `docsUrlFor(code)` appends the code as a path segment, which www.prisma.io redirects to the code's entry on the page."
   }
 ]
