@@ -132,6 +132,7 @@ export function preparedTarget(
       unread: [],
       warnings: [],
     },
+    facadeAdded: false,
     installed: [],
     added: undefined,
     warnings: [],

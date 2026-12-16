@@ -121,6 +121,8 @@ export interface ResolvedInitInputs {
   readonly warnings: readonly string[];
   readonly install: boolean;
   readonly requiredPeers: RequiredPeers;
+  /** Whether init added the facade, so its line is init's to write. */
+  readonly facadeAdded: boolean;
   /** Packages installed with the facade, so the install phase skips them. */
   readonly preinstalled: readonly string[];
   readonly writeEnv: boolean;
@@ -688,6 +690,7 @@ async function confirmPrisma7Inputs(ctx: {
     warnings: [...detection.warnings, ...prepared.warnings],
     install: !flags.skipInstall,
     requiredPeers: prepared.requiredPeers,
+    facadeAdded: prepared.facadeAdded,
     preinstalled: prepared.installed,
     writeEnv,
     probeDb: flags.probeDb,
@@ -837,6 +840,7 @@ async function confirmStarterInputs(ctx: {
     warnings: [...ctx.warnings, ...prepared.warnings],
     install: !flags.skipInstall,
     requiredPeers: prepared.requiredPeers,
+    facadeAdded: prepared.facadeAdded,
     preinstalled: prepared.installed,
     writeEnv,
     probeDb: flags.probeDb,

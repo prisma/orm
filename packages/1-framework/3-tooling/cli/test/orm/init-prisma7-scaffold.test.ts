@@ -136,6 +136,7 @@ function prisma7Inputs(overrides: Partial<ResolvedInitInputs> = {}): ResolvedIni
       unread: [],
       warnings: [],
     },
+    facadeAdded: false,
     preinstalled: [],
     writeEnv: false,
     probeDb: false,

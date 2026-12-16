@@ -44,7 +44,7 @@
     "@internal/errors": "workspace:8.0.0-rc.28",
     "@internal/mongo-contract-psl": "workspace:8.0.0-rc.28",
     "@internal/psl-parser": "workspace:8.0.0-rc.28",
-    "@prisma/cli-engine": "0.11.0",
+    "@prisma/cli-engine": "0.12.1",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",

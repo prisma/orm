@@ -102,7 +102,7 @@ export const migrationGraphCommand = defineOrmCommand({
   args: {
     flags: {
       space: flag.string({ brief: 'Narrow output to a single contract space', placeholder: 'id' }),
-      dot: flag.boolean({ brief: 'Emit Graphviz DOT for the app graph' }),
+      dot: flag.boolean({ brief: 'Emit Graphviz DOT for the app graph', printsDocument: true }),
       ascii: flag.boolean({ brief: 'Use ASCII glyphs (pipe-friendly)' }),
       legend: flag.boolean({ brief: 'Print a key for the tree glyphs and lane colors' }),
     },
