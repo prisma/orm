@@ -1331,6 +1331,36 @@
       "type": "PrismaViteDevServerPayload.type",
       "status": "input",
       "reason": "The messages the Vite plugin sends to Vite's dev server; Vite reads them, and nothing hands a value of it to users."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "LookupPlace",
+      "status": "input",
+      "reason": "Users pass it to `Scope.lookup` to say whether a name is looked up as a type or as a mixin's inclusion; only the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "LookupPlace",
+      "status": "input",
+      "reason": "Users pass it to `Scope.lookup` to say whether a name is looked up as a type or as a mixin's inclusion; only the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "LookupPlace",
+      "status": "input",
+      "reason": "Users pass it to `Scope.lookup` to say whether a name is looked up as a type or as a mixin's inclusion; only the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "MissingRequiredCapabilities",
+      "status": "input",
+      "reason": "A target's config passes it to `prismaContract` to say what a schema that lists no capabilities gets; only the provider reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "SourceRebuild",
+      "status": "closed",
+      "reason": "A contract source given no list is a Prisma 8 schema, rebuilt with a target's options, or a Prisma 7 schema, rebuilt with a list; the stopgap that records it ends at Prisma 9.0, so no kind is added."
     }
   ]
 }

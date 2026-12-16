@@ -5209,7 +5209,6 @@
 ./psl-parser: type EntitySelector = { readonly kind: 'block'; readonly keyword: string; } | { readonly kind: 'compositeType'; } | { readonly kind: 'model'; } | { readonly kind: 'namedType'; }
 ./psl-parser: type FieldAttributeSpecFactory = (ctx: FieldAttributeSpecContext) => AttributeSpec<never, FieldAttributeCtx>
 ./psl-parser: type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
-./psl-parser: type IncludedMixin = { readonly kind: 'mixin'; readonly symbol: MixinSymbol; } | { readonly kind: 'suppliedMixin'; readonly symbol: CapabilityMixin; }
 ./psl-parser: type InferAttr<S> = S extends AttributeSpec<infer Out, never> ? Out : never
 ./psl-parser: type InferBlock<S> = S extends BlockSpec<infer Out> ? Out : never
 ./psl-parser: type LookupPlace = 'inclusion' | 'type'

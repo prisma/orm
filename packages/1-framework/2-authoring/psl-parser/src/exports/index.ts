@@ -180,7 +180,6 @@ export type {
   CapabilityKeySymbol,
   CompositeTypeSymbol,
   FieldSymbol,
-  IncludedMixin,
   MixinSymbol,
   ModelSymbol,
   NamedTypeSymbol,
