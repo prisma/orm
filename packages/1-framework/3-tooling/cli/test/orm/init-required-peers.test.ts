@@ -442,12 +442,12 @@ describe('init lists the packages the facade names as peers', () => {
   );
 
   it(
-    'warns about nothing on a second run after the package manager wrote carets',
+    'writes the lines exactly though the package manager writes carets, and warns about nothing on a second run',
     async () => {
       installedPostgresStack();
       declares = declareWithCaret;
       await (await harness('@prisma/orm-postgres')).run(POSTGRES, { cwd: projectDir });
-      expect(declared()['@prisma/orm-framework']).toBe(`^${VERSION}`);
+      expect(declared()['@prisma/orm-framework']).toBe(VERSION);
       installs = [];
 
       const second = await (await harness('@prisma/orm-postgres')).run(
