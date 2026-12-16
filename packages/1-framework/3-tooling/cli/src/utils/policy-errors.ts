@@ -54,7 +54,7 @@ export function errorPolicyMismatch(args: {
       why,
       fix: report,
       nextActions: [chooseAction(report)],
-      meta: { spaceId, refName, differences },
+      meta: { spaceId, ref: { name: refName }, differences },
     },
   );
 }

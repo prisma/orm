@@ -197,7 +197,7 @@ withTempDir(({ createTempDir }) => {
 
         const planned = await runMigrationPlan(ctx, [...from, '--convert', 'User.age', '--json']);
         expect(planned.exitCode, `plan: ${planned.stderr}`).toBe(0);
-        expect(parseJsonOutput(planned)).toMatchObject({ pendingPlaceholders: true });
+        expect(parseJsonOutput(planned)).toMatchObject({ placeholderPaths: [expect.any(String)] });
 
         const slot = /placeholder\((['"])User\.age:convert\1\)/;
         await fillAndApply(ctx, plannedDir(ctx, 'age_to_int'), (scaffold) => {
@@ -626,7 +626,7 @@ withTempDir(({ createTempDir }) => {
           '--json',
         ]);
         expect(planned.exitCode, `plan: ${planned.stderr}`).toBe(0);
-        expect(parseJsonOutput(planned)).not.toHaveProperty('pendingPlaceholders');
+        expect(parseJsonOutput(planned)).not.toHaveProperty('placeholderPaths');
         expect(parseJsonOutput(planned)).toMatchObject({
           temporaryValues: [{ field: 'User.name', value: "''" }],
         });

@@ -96,7 +96,7 @@ function databaseState(dbPath: string): Record<string, unknown> {
 
 const COMMANDS = [
   ['db', 'migrate'],
-  ['db', 'migrate', '--show'],
+  ['db', 'migrate', '--dry-run'],
   ['db', 'init'],
   ['db', 'init', '--dry-run'],
   ['db', 'update'],

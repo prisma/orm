@@ -137,8 +137,15 @@ withTempDir(({ createTempDir }) => {
         const deleted = await runDbUpdate(ctx, ['--json', '--delete', 'User.email']);
         expect(deleted.exitCode, 'E.06: --delete applies').toBe(0);
         expect(parseJsonOutput(deleted), 'E.06: the delete is applied').toMatchObject({
-          ok: true,
-          appliedStatements: [{ verb: 'delete', description: 'delete field "User.email"' }],
+          mode: 'apply',
+          appliedStatements: [
+            {
+              statement: {
+                kind: 'delete',
+                subject: { kind: 'field', model: 'User', field: 'email' },
+              },
+            },
+          ],
         });
       },
       timeouts.spinUpPpgDev,

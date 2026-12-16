@@ -6,6 +6,7 @@ import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import {
+  engineDiagnostics,
   type JourneyContext,
   migrationStatusAppSpace,
   parseJsonOutput,
@@ -29,21 +30,20 @@ const CREATE_USER_TABLE = `
 const ADD_NAME_COLUMN = `ALTER TABLE "user" ADD COLUMN name text;`;
 
 interface PlanJson {
-  readonly from: string | null;
+  readonly from?: string;
   readonly to: string;
-  readonly dir?: string;
-  readonly baselineDir?: string;
+  readonly path?: string;
+  readonly baselinePath?: string;
   readonly operations: readonly { readonly id: string; readonly label: string }[];
 }
 
 interface SignJson {
-  readonly ok: boolean;
   readonly spaces: readonly {
-    readonly space: string;
+    readonly spaceId: string;
     readonly contract: { readonly storageHash: string };
   }[];
   readonly advancedRefs: readonly {
-    readonly space: string;
+    readonly spaceId: string;
     readonly name: string;
     readonly hash: string;
   }[];
@@ -108,7 +108,7 @@ withTempDir(({ createTempDir }) => {
           const signedHash = emittedStorageHash(ctx);
 
           const signed = await signJson(ctx);
-          expect(signed.advancedRefs).toEqual([{ space: 'app', name: 'db', hash: signedHash }]);
+          expect(signed.advancedRefs).toEqual([{ spaceId: 'app', name: 'db', hash: signedHash }]);
           expect(refHash(ctx, 'db')).toBe(signedHash);
           expect(snapshotExists(ctx, signedHash)).toBe(true);
 
@@ -122,7 +122,7 @@ withTempDir(({ createTempDir }) => {
           const planJson = parseJsonOutput<PlanJson>(plan);
           expect(planJson.from).toBe(signedHash);
           expect(planJson.to).toBe(targetHash);
-          expect(planJson.baselineDir).toBeDefined();
+          expect(planJson.baselinePath).toBeDefined();
           expect(planJson.operations).toHaveLength(1);
           expect(planJson.operations[0]?.label).toMatch(/name/);
           expect(planJson.operations.map((operation) => operation.label)).not.toContainEqual(
@@ -142,7 +142,7 @@ withTempDir(({ createTempDir }) => {
 
           const signed = await signJson(ctx, ['--db', connectionString]);
 
-          expect(signed.advancedRefs).toEqual([{ space: 'app', name: 'db', hash: signedHash }]);
+          expect(signed.advancedRefs).toEqual([{ spaceId: 'app', name: 'db', hash: signedHash }]);
           expect(refHash(ctx, 'db')).toBe(signedHash);
           expect(snapshotExists(ctx, signedHash)).toBe(true);
         });
@@ -163,12 +163,14 @@ withTempDir(({ createTempDir }) => {
           const statusJson = parseMigrationStatusJson(status);
           const app = migrationStatusAppSpace(statusJson);
           expect(app).toEqual({
-            space: 'app',
+            spaceId: 'app',
+            origin: 'signed',
+            state: 'up-to-date',
             currentContract: signedHash,
             targetContract: signedHash,
             migrations: [],
           });
-          expect(statusJson.diagnostics ?? []).toEqual([]);
+          expect(engineDiagnostics(status)).toEqual([]);
         });
       },
       timeouts.spinUpPpgDev,
@@ -212,7 +214,7 @@ withTempDir(({ createTempDir }) => {
           const signed = await signJson(ctx, ['--advance-ref', 'staging']);
 
           expect(signed.advancedRefs).toEqual([
-            { space: 'app', name: 'staging', hash: signedHash },
+            { spaceId: 'app', name: 'staging', hash: signedHash },
           ]);
           expect(refHash(ctx, 'staging')).toBe(signedHash);
           expect(refHash(ctx, 'db')).toBeUndefined();
@@ -231,7 +233,7 @@ withTempDir(({ createTempDir }) => {
 
           const refused = await runDbSign(ctx);
 
-          expect(refused.exitCode).toBe(4);
+          expect(refused.exitCode).toBe(2);
           expect(existsSync(refsDir(ctx))).toBe(false);
         });
       },

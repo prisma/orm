@@ -149,7 +149,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
 
       expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({ ok: false });
+      expect(run.presented?.data).toMatchObject({ outcome: 'signature-mismatch' });
       expect(run.presented?.diagnostics).toEqual(
         expect.arrayContaining([expect.objectContaining({ code: 'CONTRACT.SIGNATURE_MISSING' })]),
       );
@@ -174,10 +174,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: expect.any(String),
-      });
+      expect(run.presented?.data).toMatchObject({ mode: 'full', outcome: 'match' });
     });
 
     it('runs schema-only verification with matching schema', async () => {
@@ -196,9 +193,9 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: expect.stringContaining('matches contract'),
-        meta: { strict: false },
+        mode: 'schema-only',
+        outcome: 'match',
+        strict: false,
       });
     });
 
@@ -216,7 +213,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--schema-only', '--json']);
 
       expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({ ok: false });
+      expect(run.presented?.data).toMatchObject({ outcome: 'schema-drift' });
     });
 
     it('runs signature-only verification with matching signature', async () => {
@@ -237,8 +234,8 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
         mode: 'signature-only',
+        outcome: 'match',
       });
     });
   });

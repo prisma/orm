@@ -97,13 +97,15 @@ describe('the dependency warning of contract emit', () => {
       { emit },
     );
 
-    for (const pkg of [
+    const missing = [
       '@missing/codec-package',
       '@missing/type-import-package',
       '@missing/parameterized-package',
       '@missing/query-operation-package',
-    ]) {
+    ];
+    for (const pkg of missing) {
       expect(result.validationWarning).toContain(`  - ${pkg}\n`);
     }
+    expect([...(result.missingTypePackages ?? [])].sort()).toEqual([...missing].sort());
   });
 });

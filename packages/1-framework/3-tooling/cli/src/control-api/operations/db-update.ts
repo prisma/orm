@@ -105,7 +105,10 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
           why: `db update was given ref "${options.ref.name}" at ${options.ref.hash}, but the contract it reconciles to is ${contractStorageHash}.`,
           fix,
           nextActions: [chooseAction(fix)],
-          meta: { refName: options.ref.name, refHash: options.ref.hash, contractStorageHash },
+          meta: {
+            ref: { name: options.ref.name, hash: options.ref.hash },
+            contractStorageHash,
+          },
         },
       ),
     );

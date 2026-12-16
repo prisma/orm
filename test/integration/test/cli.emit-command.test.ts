@@ -51,15 +51,10 @@ describe('emit command', () => {
     expect(contractDts).toContain('CodecTypes');
 
     expect(run.presented?.data).toMatchObject({
-      ok: true,
-      storageHash: expect.any(String),
-      outDir: expect.any(String),
+      contract: { storageHash: expect.any(String) },
       files: {
         json: expect.any(String),
         dts: expect.any(String),
-      },
-      timings: {
-        total: expect.any(Number),
       },
     });
   });
@@ -215,16 +210,10 @@ describe('emit command', () => {
     expect(existsSync(contractJsonPath)).toBe(true);
 
     expect(run.presented?.data).toMatchObject({
-      ok: true,
-      storageHash: expect.any(String),
-      profileHash: expect.any(String),
-      outDir: expect.any(String),
+      contract: { storageHash: expect.any(String), profileHash: expect.any(String) },
       files: {
         json: expect.any(String),
         dts: expect.any(String),
-      },
-      timings: {
-        total: expect.any(Number),
       },
     });
   });
@@ -284,15 +273,10 @@ withTempDir(({ createTempDir }) => {
         expect(run.exitCode).toBe(0);
 
         expect(run.presented?.data).toMatchObject({
-          ok: true,
-          storageHash: expect.any(String),
-          outDir: expect.any(String),
+          contract: { storageHash: expect.any(String) },
           files: {
             json: expect.any(String),
             dts: expect.any(String),
-          },
-          timings: {
-            total: expect.any(Number),
           },
         });
 
@@ -320,7 +304,7 @@ withTempDir(({ createTempDir }) => {
 
         // Verify the result document matches the actual files
         expect(run.presented?.data).toMatchObject({
-          storageHash: contractJson.storage.storageHash,
+          contract: { storageHash: contractJson.storage.storageHash },
           files: {
             json: contractJsonPath,
             dts: contractDtsPath,
@@ -343,15 +327,10 @@ withTempDir(({ createTempDir }) => {
         expect(run.exitCode).toBe(0);
 
         expect(run.presented?.data).toMatchObject({
-          ok: true,
-          storageHash: expect.any(String),
-          outDir: expect.any(String),
+          contract: { storageHash: expect.any(String) },
           files: {
             json: expect.any(String),
             dts: expect.any(String),
-          },
-          timings: {
-            total: expect.any(Number),
           },
         });
       },
@@ -772,8 +751,7 @@ model Post {
       expect(contractDts).toContain('CodecTypes');
 
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        storageHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        contract: { storageHash: expect.stringMatching(/^[a-f0-9]{64}$/) },
         files: {
           json: expect.stringContaining('contract.json'),
           dts: expect.stringContaining('contract.d.ts'),
@@ -867,8 +845,7 @@ model Post {
       expect(contractDts).toContain('readonly strength: 2');
 
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        storageHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        contract: { storageHash: expect.stringMatching(/^[a-f0-9]{64}$/) },
         files: {
           json: expect.stringContaining('contract.json'),
           dts: expect.stringContaining('contract.d.ts'),

@@ -45,7 +45,7 @@ describe('a read command meets a migration.json it cannot read', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toEqual([unreadableHead]);
     expect(run.presented?.data).toMatchObject({
-      spaces: [{ space: 'app', migrations: [expect.objectContaining({ name: DIR_BASE })] }],
+      spaces: [{ spaceId: 'app', migrations: [expect.objectContaining({ dirName: DIR_BASE })] }],
     });
   });
 
@@ -287,9 +287,9 @@ describe('migration status with a migration it could not read', () => {
 
     const run = await harness(
       driverConfig(project, fakeDatabase({ signatures: signaturesAt(HASH_BASE) })),
-    ).run(['migration', 'status', '--json'], { cwd: project.dir });
+    ).run(['migration', 'status'], { cwd: project.dir, isTty: { stdout: true } });
 
-    const summary = String((run.presented?.data as { summary?: unknown } | undefined)?.summary);
+    const summary = JSON.stringify(run.presented?.presentation.human.at(-1));
     expect(summary).not.toContain('to author');
     expect(summary).toContain('could not be read');
   });

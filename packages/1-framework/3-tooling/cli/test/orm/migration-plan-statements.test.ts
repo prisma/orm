@@ -60,11 +60,20 @@ async function renamingProject(options: { readonly history: boolean } = { histor
   return project;
 }
 
-const profileToUser = {
+/** The rename as the planner receives it. */
+const profileToUserResolved = {
   kind: 'rename',
   entity: 'model',
   from: { namespaceId: 'app', model: 'Profile' },
   to: { namespaceId: 'app', model: 'User' },
+};
+
+/** The rename as the result reports it. */
+const profileToUser = {
+  kind: 'rename',
+  entity: 'model',
+  fromCoordinate: { namespaceId: 'app', model: 'Profile' },
+  toCoordinate: { namespaceId: 'app', model: 'User' },
 };
 
 describe('migration plan --rename', () => {
@@ -79,7 +88,7 @@ describe('migration plan --rename', () => {
     expect(run.exitCode).toBe(0);
     expect(statementsReceived).toEqual([
       [
-        profileToUser,
+        profileToUserResolved,
         {
           kind: 'rename',
           entity: 'model',
@@ -101,7 +110,6 @@ describe('migration plan --rename', () => {
       appliedStatements: [
         {
           statement: profileToUser,
-          description: 'rename model "Profile" to "User"',
           operationIndexes: [0],
         },
       ],
@@ -236,7 +244,7 @@ describe('migration plan --rename', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(statementsReceived).toEqual([[], [profileToUser]]);
+    expect(statementsReceived).toEqual([[], [profileToUserResolved]]);
     expect(run.presented?.data).toMatchObject({
       appliedStatements: [{ statement: profileToUser }],
     });
@@ -266,7 +274,7 @@ describe('migration plan --rename', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      pendingPlaceholders: true,
+      placeholderPaths: [expect.any(String)],
       operations: [{ id: ADDITIVE_OP.id }],
       appliedStatements: [{ statement: profileToUser, operationIndexes: [0] }],
     });
@@ -290,7 +298,9 @@ describe('migration plan --rename', () => {
     }).run(['migration', 'plan', '--name', 'delta'], { cwd: project.dir });
 
     const [baseline, delta] = await plannedDirs(project);
-    expect(run.presented?.data).toMatchObject({ pendingPlaceholders: true });
+    expect(run.presented?.data).toMatchObject({
+      placeholderPaths: [expect.stringContaining(delta ?? '')],
+    });
     const edit = run.presented?.presentation.next?.find((action) => action.kind === 'edit-file');
     expect(edit?.label).toContain(`${delta}/migration.ts`);
     expect(edit?.label).not.toContain(`${baseline}`);
@@ -314,7 +324,6 @@ describe('migration plan --rename', () => {
       appliedStatements: [
         {
           statement: profileToUser,
-          description: 'rename model "Profile" to "User"',
           operationIndexes: [],
         },
       ],
@@ -496,9 +505,7 @@ describe('migration plan --convert and --backfill', () => {
     );
 
     expect(run.presented?.data).toMatchObject({
-      appliedStatements: [
-        { verb: 'delete', description: 'accept lossy type change of field "User.age"' },
-      ],
+      appliedStatements: [{ statement: expect.objectContaining({ kind: 'delete' }) }],
     });
   });
 });

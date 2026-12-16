@@ -169,9 +169,10 @@ describe('init emit through the project-local prisma bin (process e2e)', () => {
 
       const run = await runInit();
 
-      expect(run.exitCode, `stdout:\n${run.stdout}\nstderr:\n${run.stderr}`).toBe(5);
-      const printed = JSON.stringify(stdoutEnvelope(run.stdout));
-      expect(printed).toContain('CLI.INIT_EMIT_FAILED');
+      expect(run.exitCode, `stdout:\n${run.stdout}\nstderr:\n${run.stderr}`).toBe(2);
+      const settled = stdoutEnvelope(run.stdout);
+      expect(settled).toMatchObject({ ok: false, error: { code: 'CLI.INIT_EMIT_FAILED' } });
+      const printed = JSON.stringify(settled);
       expect(printed).toContain('emit-e2e-sentinel: scaffolded emit exploded');
       expect(printed).toContain('exited with code 3');
     },

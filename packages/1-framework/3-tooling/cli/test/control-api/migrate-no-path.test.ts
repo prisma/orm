@@ -185,7 +185,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        signatureHash: DELETED,
+        signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         lastGraphHash: APP_HEAD,
@@ -231,7 +231,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        signatureHash: DELETED,
+        signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         missingMigrations: [],

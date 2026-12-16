@@ -143,14 +143,19 @@ withTempDir(({ createTempDir }) => {
         expect(plan.exitCode, `S1.04: plan: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
           operations: readonly { label: string }[];
-          appliedStatements: readonly { description: string; operationIndexes: number[] }[];
+          appliedStatements: readonly { statement: object; operationIndexes: number[] }[];
         }>(plan);
         expect(planned.operations.map(({ label }) => label)[0]).toBe(
           'Replace value "archived" with "retired" in column "status" of "task"',
         );
         expect(planned.appliedStatements).toMatchObject([
           {
-            description: 'rename enum value "Status.ARCHIVED" to "Status.RETIRED"',
+            statement: {
+              kind: 'rename',
+              entity: 'enumValue',
+              fromCoordinate: { enum: 'Status', member: 'ARCHIVED' },
+              toCoordinate: { enum: 'Status', member: 'RETIRED' },
+            },
             operationIndexes: [0],
           },
         ]);
@@ -171,7 +176,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S1.08: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+          parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
           'S1.08: nothing left to plan',
         ).toEqual([]);
       },
@@ -214,7 +219,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `S2.07: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+          parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
           'S2.07: nothing left to plan',
         ).toEqual([]);
       },

@@ -534,11 +534,10 @@ export interface MigrationPlanResult {
   readonly preview?: OperationPreview;
   readonly summary: string;
   /**
-   * Origin-resolution caveats the user must see, e.g. the default `db` ref
-   * sitting behind the graph tip. Rendered as warn summaries by the human
-   * presentation and carried verbatim for JSON consumers.
+   * Present when the plan starts from the default origin ref and that ref's contract already has
+   * migrations leading from it, so planning from it forks the migration graph.
    */
-  readonly warnings?: readonly string[];
+  readonly originForks?: DefaultOriginForks;
   /** What the planner flagged without refusing to plan it, as `db update` and `db init` list it. */
   readonly plannerWarnings?: readonly MigrationPlannerConflict[];
   /** Present when the `db` ref points at a contract that no migration, this plan's included, ends at. */
@@ -729,21 +728,10 @@ async function executeMigrationPlanCommandInner(
   }
   const fromResolution = resolutionResult.value;
 
-  const warnings: string[] = [];
   const plannerWarnings: MigrationPlannerConflict[] = [];
-  const warnForks = (forks: {
-    readonly refName: string;
-    readonly refHash: string;
-    readonly outgoingTo: readonly string[];
-  }): void => {
-    warnings.push(
-      `The default origin ref '${forks.refName}' points at ${forks.refHash}, which already has a migration leading to ${forks.outgoingTo.join(', ')}. Planning from it forks the migration graph; pass --from to choose the origin explicitly.`,
-    );
-  };
 
   const { fromHash, fromContract, fromContractInStore, isAutoBaseline, fromDefaulted, forks } =
     planOrigin(fromResolution);
-  if (forks !== undefined) warnForks(forks);
   const resolvedFrom = resolutionResult.value;
   const fromOrigin: PlanLegOrigin =
     resolvedFrom.fromContract === null
@@ -844,7 +832,7 @@ async function executeMigrationPlanCommandInner(
       to: toStorageHash,
       operations: [],
       emittedExtensionDirs,
-      ...(warnings.length > 0 ? { warnings } : {}),
+      ...ifDefined('originForks', forks),
       ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
       appliedStatements: [],
       temporaryValues: [],
@@ -1081,7 +1069,7 @@ async function executeMigrationPlanCommandInner(
             baselineDir,
             operations: baselineLeg.value.listedOps,
             emittedExtensionDirs,
-            ...(warnings.length > 0 ? { warnings } : {}),
+            ...ifDefined('originForks', forks),
             ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
             pendingPlaceholders: true,
             placeholderDirs: [baselineDir],
@@ -1110,7 +1098,7 @@ async function executeMigrationPlanCommandInner(
           })),
           emittedExtensionDirs,
           ...(preview !== undefined ? { preview } : {}),
-          ...(warnings.length > 0 ? { warnings } : {}),
+          ...ifDefined('originForks', forks),
           ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
           appliedStatements: [...statementsWithoutOperations, ...deletes],
           temporaryValues: baselineLeg.value.temporaryValues,
@@ -1145,7 +1133,7 @@ async function executeMigrationPlanCommandInner(
           operations: deltaLeg.listedOps,
           baselineOperations: baselineLeg.value.listedOps,
           emittedExtensionDirs,
-          ...(warnings.length > 0 ? { warnings } : {}),
+          ...ifDefined('originForks', forks),
           ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
           pendingPlaceholders: true,
           placeholderDirs: [
@@ -1189,7 +1177,7 @@ async function executeMigrationPlanCommandInner(
         })),
         emittedExtensionDirs,
         ...(preview !== undefined ? { preview } : {}),
-        ...(warnings.length > 0 ? { warnings } : {}),
+        ...ifDefined('originForks', forks),
         ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
         appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
         temporaryValues: deltaLeg.temporaryValues,
@@ -1256,7 +1244,7 @@ async function executeMigrationPlanCommandInner(
         to: toStorageHash,
         operations: [],
         emittedExtensionDirs,
-        ...(warnings.length > 0 ? { warnings } : {}),
+        ...ifDefined('originForks', forks),
         ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
         appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
         temporaryValues: deltaLeg.temporaryValues,
@@ -1280,7 +1268,7 @@ async function executeMigrationPlanCommandInner(
         dir,
         operations: deltaLeg.listedOps,
         emittedExtensionDirs,
-        ...(warnings.length > 0 ? { warnings } : {}),
+        ...ifDefined('originForks', forks),
         ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
         pendingPlaceholders: true,
         placeholderDirs: [relative(cwd, packageDir)],
@@ -1312,7 +1300,7 @@ async function executeMigrationPlanCommandInner(
       emittedExtensionDirs,
       ...(preview !== undefined ? { preview } : {}),
       ...(fromDefaulted ? { fromDefaulted } : {}),
-      ...(warnings.length > 0 ? { warnings } : {}),
+      ...ifDefined('originForks', forks),
       ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
       appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
       temporaryValues: deltaLeg.temporaryValues,

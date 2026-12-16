@@ -58,8 +58,7 @@ describe('init on a Prisma 7 project', () => {
 
         expect(run.exitCode).toBe(0);
         expect(run.presented?.data).toMatchObject({
-          ok: true,
-          target: 'postgres',
+          targetPackage: expect.objectContaining({ shortName: 'postgres' }),
           schemaPath: 'prisma/schema.prisma',
         });
         expect(readProjectFile('prisma/schema.prisma')).toBe(PRISMA7_SCHEMA);
@@ -187,7 +186,7 @@ describe('init on a Prisma 7 project', () => {
 
         expect(run.exitCode).toBe(0);
         expect(run.presented?.data).toMatchObject({
-          target: 'postgres',
+          targetPackage: expect.objectContaining({ shortName: 'postgres' }),
           schemaPath: 'prisma/schema.prisma',
         });
         expect(readProjectFile('prisma/schema.prisma')).toBe(PRISMA7_SCHEMA);
@@ -275,7 +274,7 @@ describe('init on a Prisma 7 project', () => {
         );
 
         expect(run.exitCode).toBe(0);
-        expect(run.presented?.data).toMatchObject({ ok: true });
+        expect(run.presented?.data).toBeDefined();
       },
       timeouts.coldTransformImport,
     );

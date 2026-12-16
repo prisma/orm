@@ -155,9 +155,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'created' }],
+        spaces: [{ spaceId: 'app', outcome: 'created' }],
       });
 
       const signature = await controlAdapter.readSignature(
@@ -188,9 +186,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(secondSign.exitCode).toBe(0);
       expect(secondSign.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'unchanged' }],
+        spaces: [{ spaceId: 'app', outcome: 'unchanged' }],
       });
     });
 
@@ -222,9 +218,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(secondSign.exitCode).toBe(0);
       expect(secondSign.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'updated' }],
+        spaces: [{ spaceId: 'app', outcome: 'updated' }],
       });
 
       const signature = await controlAdapter.readSignature(

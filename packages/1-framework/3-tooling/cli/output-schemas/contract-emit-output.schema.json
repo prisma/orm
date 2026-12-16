@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma contract emit --json",
+  "type": "object",
+  "properties": {
+    "contract": {
+      "type": "object",
+      "properties": {
+        "profileHash": {
+          "type": "string"
+        },
+        "storageHash": {
+          "type": "string"
+        },
+        "executionHash": {
+          "type": "string"
+        }
+      },
+      "required": ["profileHash", "storageHash"]
+    },
+    "files": {
+      "type": "object",
+      "properties": {
+        "dts": {
+          "type": "string"
+        },
+        "json": {
+          "type": "string"
+        }
+      },
+      "required": ["dts", "json"]
+    },
+    "pinnedFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["path", "spaceId"]
+      }
+    },
+    "rewrittenSnapshot": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The snapshot directory whose contract.json was updated"
+        },
+        "previousProfileHash": {
+          "type": "string"
+        },
+        "profileHash": {
+          "type": "string"
+        }
+      },
+      "required": ["path", "previousProfileHash", "profileHash"]
+    }
+  },
+  "required": ["contract", "files", "pinnedFiles"]
+}

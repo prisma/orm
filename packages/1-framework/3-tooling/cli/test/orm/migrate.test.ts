@@ -31,6 +31,7 @@ import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
 import { databaseConfig } from '../helpers/database-config';
 import { stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { reference } from '../utils/plan-origins';
 import { onDisk } from '../utils/runner-failure-errors';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
@@ -248,12 +249,10 @@ describe('migrate', () => {
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
-      migrationsApplied: 2,
-      migrationsTotal: 1,
-      signatureHash: C2,
-      summary: 'Applied 2 migration(s)',
+    expect(resultMatchingOutputSchema('db migrate', run.envelope)).toMatchObject({
+      mode: 'apply',
+      migrations: [expect.objectContaining({ to: C1, operationsExecuted: expect.any(Number) })],
+      signature: { storageHash: C2 },
       advancedRef: { name: 'db', hash: C2 },
     });
   });
@@ -286,7 +285,8 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
@@ -300,7 +300,8 @@ describe('migrate', () => {
       });
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(run.envelope).toMatchObject({
         ok: true,
@@ -325,7 +326,8 @@ describe('migrate', () => {
         env: { BUILD_NUMBER: '17' },
       });
 
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(run.envelope).toMatchObject({
         diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }],
       });
@@ -414,7 +416,8 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
@@ -446,7 +449,8 @@ describe('migrate', () => {
         .finally(() => chmod(snapshotsDir, 0o755));
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ ok: true, advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(run.envelope).toMatchObject({
         ok: true,
         diagnostics: [
@@ -641,7 +645,8 @@ describe('migrate', () => {
         );
 
         expect(run.exitCode).toBe(0);
-        expect(run.presented?.data).toMatchObject({ advancedRef: null });
+        expect(run.presented?.data).toBeDefined();
+        expect(run.presented?.data).not.toHaveProperty('advancedRef');
         expect(await dbRefHash(cwd)).toBe(C2);
         expect(run.envelope).toMatchObject({
           diagnostics: [
@@ -781,9 +786,7 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        advancedRef: { name: 'staging', hash: C2 },
-      });
+      expect(run.presented?.data).toMatchObject({ advancedRef: { name: 'staging', hash: C2 } });
       expect(mocks.renderContractDts).toHaveBeenCalledWith({
         contract: expect.objectContaining({ storage: { storageHash: C2, namespaces: {} } }),
         typesModule: '@acme/orm-db/contract-types',

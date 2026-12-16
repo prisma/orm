@@ -205,8 +205,7 @@ describe('migration tamper detection', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      ok: true,
-      dir: expect.stringMatching(/migrations[/\\]app[/\\]/),
+      path: expect.stringMatching(/migrations[/\\]app[/\\]/),
     });
   });
 
@@ -219,6 +218,6 @@ describe('migration tamper detection', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ ok: true });
+    expect(run.presented?.data).toMatchObject({ migration: { dirName: PACKAGE_DIR_NAME } });
   });
 });

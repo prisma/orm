@@ -1,5 +1,8 @@
 import { ormConfigSection } from '@internal/config-loader';
-import type { VerifyDatabaseResult } from '@internal/framework-components/control';
+import type {
+  VerifyDatabaseResult,
+  VerifyDatabaseSchemaResult,
+} from '@internal/framework-components/control';
 import {
   VERIFY_CODE_SIGNATURE_MISMATCH,
   VERIFY_CODE_SIGNATURE_MISSING,
@@ -31,6 +34,9 @@ import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
+import { type DbVerifyOutput, spaceSchemaOf } from '../output/db-check';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { type TargetOutput, targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
 import {
   readEmittedContract,
@@ -236,6 +242,55 @@ function errorProfileHashMismatch(
   );
 }
 
+function verifyOutput(inputs: {
+  readonly mode: DbVerifyMode;
+  readonly outcome: DbVerifyOutput['outcome'];
+  readonly strict: boolean;
+  readonly target: TargetOutput;
+  readonly contract: { readonly storageHash: string; readonly profileHash?: string };
+  readonly verified: VerifyDatabaseResult | undefined;
+  readonly schema:
+    | {
+        readonly results: ReadonlyMap<string, VerifyDatabaseSchemaResult>;
+        readonly unclaimed: readonly string[];
+      }
+    | undefined;
+}): DbVerifyOutput {
+  const { verified, schema } = inputs;
+  const signature = verified?.signature;
+  return {
+    mode: inputs.mode,
+    outcome: inputs.outcome,
+    contract: {
+      storageHash: inputs.contract.storageHash,
+      ...ifDefined('profileHash', inputs.contract.profileHash),
+    },
+    target: inputs.target,
+    ...ifDefined(
+      'signature',
+      signature === undefined
+        ? undefined
+        : {
+            ...ifDefined('storageHash', signature.storageHash),
+            ...ifDefined('profileHash', signature.profileHash),
+          },
+    ),
+    schemaVerification: schema === undefined ? 'skipped' : 'performed',
+    ...(schema === undefined
+      ? {}
+      : {
+          strict: inputs.strict,
+          spaces: [...schema.results].map(([spaceId, result]) => spaceSchemaOf(spaceId, result)),
+          unclaimed: [...schema.unclaimed],
+        }),
+    ...ifDefined(
+      'missingCodecs',
+      verified?.missingCodecs === undefined ? undefined : [...verified.missingCodecs],
+    ),
+    ...ifDefined('codecCoverageSkipped', verified?.codecCoverageSkipped),
+  };
+}
+
 function verifyDocument(inputs: {
   readonly ok: boolean;
   readonly mode: Extract<DbVerifyMode, 'full' | 'signature-only'>;
@@ -294,6 +349,7 @@ function headerBlock(inputs: {
 
 function verifyPresentations(inputs: {
   readonly document: DbVerifyDocument;
+  readonly output: DbVerifyOutput;
   readonly header: Block;
 }): Presentations {
   const document = inputs.document;
@@ -357,12 +413,13 @@ function verifyPresentations(inputs: {
         ? []
         : [{ kind: 'summary' as const, status: 'warn' as const, text: document.warning }]),
     ],
-    json: () => document,
+    json: () => inputs.output,
   };
 }
 
 function schemaPresentations(inputs: {
   readonly document: SchemaVerifyDocument;
+  readonly output: DbVerifyOutput;
   readonly header: Block;
   readonly strict: boolean;
 }): Presentations {
@@ -384,7 +441,7 @@ function schemaPresentations(inputs: {
         text: inputs.document.summary,
       },
     ],
-    json: () => inputs.document,
+    json: () => inputs.output,
   };
 }
 
@@ -464,6 +521,7 @@ export function createDbVerifyCommand(
         'db verify --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('db verify'),
     args: {
       flags: {
         db: dbFlag,
@@ -529,6 +587,10 @@ export function createDbVerifyCommand(
         extensions: ctx.config.extensions ?? [],
       });
       const onProgress = controlProgressReporter(ctx.report);
+      const target = targetOf({
+        familyId: ctx.config.family.familyId,
+        targetId: ctx.config.target.targetId,
+      });
       const startedAt = Date.now();
 
       try {
@@ -556,10 +618,19 @@ export function createDbVerifyCommand(
             ...combined.result,
             unclaimed: combined.unclaimed,
           };
+          const output = verifyOutput({
+            mode,
+            outcome: combined.result.ok ? 'match' : 'schema-drift',
+            strict,
+            target,
+            contract: combined.result.contract,
+            verified: undefined,
+            schema: { results: aggregate.value.schemaResults, unclaimed: combined.unclaimed },
+          });
           return ok(
             ctx.present(
               {
-                data: document,
+                data: output,
                 exitCode: combined.result.ok ? 0 : FINDINGS_EXIT_CODE,
                 diagnostics: combined.result.ok
                   ? []
@@ -569,7 +640,7 @@ export function createDbVerifyCommand(
                       invocation,
                     }),
               },
-              schemaPresentations({ document, header, strict }),
+              schemaPresentations({ document, output, header, strict }),
             ),
           );
         }
@@ -596,14 +667,23 @@ export function createDbVerifyCommand(
             warning: undefined,
             elapsed: Date.now() - startedAt,
           });
+          const output = verifyOutput({
+            mode,
+            outcome: 'signature-mismatch',
+            strict,
+            target,
+            contract: verified.contract,
+            verified,
+            schema: undefined,
+          });
           return ok(
             ctx.present(
               {
-                data: document,
+                data: output,
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: [signatureFindingDiagnostic(verified, invocation)],
               },
-              verifyPresentations({ document, header }),
+              verifyPresentations({ document, output, header }),
             ),
           );
         }
@@ -650,10 +730,22 @@ export function createDbVerifyCommand(
             warning: undefined,
             elapsed: Date.now() - startedAt,
           });
+          const output = verifyOutput({
+            mode,
+            outcome: 'signature-mismatch',
+            strict,
+            target,
+            contract: verified.contract,
+            verified,
+            schema:
+              driftCombined === undefined
+                ? undefined
+                : { results: aggregate.value.schemaResults, unclaimed: driftCombined.unclaimed },
+          });
           return ok(
             ctx.present(
               {
-                data: document,
+                data: output,
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: [
                   signatureDriftDiagnostic(drift),
@@ -666,7 +758,7 @@ export function createDbVerifyCommand(
                     : []),
                 ],
               },
-              verifyPresentations({ document, header }),
+              verifyPresentations({ document, output, header }),
             ),
           );
         }
@@ -683,8 +775,20 @@ export function createDbVerifyCommand(
             warning: 'Schema verification skipped because --signature-only was provided',
             elapsed: Date.now() - startedAt,
           });
+          const output = verifyOutput({
+            mode,
+            outcome: 'match',
+            strict,
+            target,
+            contract: verified.contract,
+            verified,
+            schema: undefined,
+          });
           return ok(
-            ctx.present({ data: document, exitCode: 0 }, verifyPresentations({ document, header })),
+            ctx.present(
+              { data: output, exitCode: 0 },
+              verifyPresentations({ document, output, header }),
+            ),
           );
         }
 
@@ -699,10 +803,19 @@ export function createDbVerifyCommand(
             ...combined.result,
             unclaimed: combined.unclaimed,
           };
+          const output = verifyOutput({
+            mode,
+            outcome: 'schema-drift',
+            strict,
+            target,
+            contract: verified.contract,
+            verified,
+            schema: { results: aggregate.value.schemaResults, unclaimed: combined.unclaimed },
+          });
           return ok(
             ctx.present(
               {
-                data: document,
+                data: output,
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: driftDiagnostics({
                   perSpace: aggregate.value.schemaResults,
@@ -710,7 +823,7 @@ export function createDbVerifyCommand(
                   invocation,
                 }),
               },
-              schemaPresentations({ document, header, strict }),
+              schemaPresentations({ document, output, header, strict }),
             ),
           );
         }
@@ -726,8 +839,20 @@ export function createDbVerifyCommand(
           warning: undefined,
           elapsed: Date.now() - startedAt,
         });
+        const output = verifyOutput({
+          mode,
+          outcome: 'match',
+          strict,
+          target,
+          contract: verified.contract,
+          verified,
+          schema: { results: aggregate.value.schemaResults, unclaimed: combined.unclaimed },
+        });
         return ok(
-          ctx.present({ data: document, exitCode: 0 }, verifyPresentations({ document, header })),
+          ctx.present(
+            { data: output, exitCode: 0 },
+            verifyPresentations({ document, output, header }),
+          ),
         );
       } catch (error) {
         return notOk(verificationThrow({ error, commandLine: command, connection: dbConnection }));

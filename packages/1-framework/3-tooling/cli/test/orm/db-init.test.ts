@@ -21,6 +21,7 @@ import {
 } from '../../src/utils/db-init-failure';
 import { stdoutEnvelope, stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
@@ -175,15 +176,13 @@ describe('db init', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
+    expect(resultMatchingOutputSchema('db init', run.envelope)).toMatchObject({
       mode: 'apply',
-      plan: { targetId: 'postgres', destination: { storageHash: DEST_HASH } },
+      target: { familyId: 'sql', id: 'postgres' },
+      to: DEST_HASH,
       execution: { operationsPlanned: 2, operationsExecuted: 2 },
       signature: { storageHash: SIGNATURE_HASH },
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
-      plannedAdvanceRef: null,
-      summary: 'Database initialized',
     });
     expect(run.presented?.data).not.toHaveProperty('appliedStatements');
   });
@@ -585,45 +584,36 @@ describe('db init', () => {
     });
   }
 
-  it('shows the planner`s warnings as warnings when the apply succeeds', async () => {
+  it('shows the planner`s warnings when the apply succeeds', async () => {
     succeedWithPlannerWarning();
 
     const run = await harness(ormConfig()).run(['db', 'init'], {
       cwd: projectDir,
-      isTty: { stdout: true },
+      isTty: { stdout: true, stderr: true },
     });
-    const blocks = run.presented?.presentation.human ?? [];
 
-    expect({
-      exitCode: run.exitCode,
-      messages: run.events.filter((event) => event.kind === 'message' && event.severity === 'warn'),
-      warnings: blocks.filter(
-        (block) =>
-          block.kind === 'summary' &&
-          block.status === 'warn' &&
-          block.text !== 'This migration contains destructive operations that may cause data loss.',
-      ),
-    }).toEqual({
-      exitCode: 0,
-      messages: [],
-      warnings: [{ kind: 'summary', status: 'warn', text: WARNING.summary }],
-    });
+    expect(run.exitCode).toBe(0);
+    expect(stripAnsi(run.stderr)).toContain(WARNING.summary);
   });
 
-  it('lists the planner`s warnings in the --json result of a successful apply as plannerWarnings', async () => {
+  it('reports the planner`s warnings of a successful apply as warn diagnostics, with their data in meta', async () => {
     succeedWithPlannerWarning();
 
     const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
     const envelope = stdoutEnvelope(run.stdout);
 
-    expect({
-      exitCode: run.exitCode,
-      result: envelope.ok ? envelope.result : undefined,
-    }).toEqual({
-      exitCode: 0,
-      result: expect.not.objectContaining({ warnings: expect.anything() }),
+    expect(envelope).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          code: 'MIGRATION.PLANNER_WARNING',
+          severity: 'warn',
+          summary: WARNING.summary,
+          meta: { kind: WARNING.kind },
+        },
+      ],
     });
-    expect(envelope).toMatchObject({ result: { plannerWarnings: [WARNING] } });
+    expect(envelope.ok ? envelope.result : undefined).not.toHaveProperty('plannerWarnings');
   });
 
   it('shows the planner`s warnings when the apply fails', async () => {
@@ -634,7 +624,6 @@ describe('db init', () => {
       isTty: { stdout: true, stderr: true },
     });
 
-    expect(run.events).toContainEqual({ kind: 'message', severity: 'warn', text: WARNING.summary });
     expect(stripAnsi(run.stderr)).toContain(WARNING.summary);
   });
 
@@ -650,7 +639,17 @@ describe('db init', () => {
     });
   });
 
-  it.todo('carries the planner`s warnings of a failed apply in the --json error envelope');
+  it('carries the planner`s warnings of a failed apply in the --json error envelope', async () => {
+    failWithPlannerWarning();
+
+    const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
+
+    expect(stdoutEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.EXECUTION_FAILED' },
+      diagnostics: [{ code: 'MIGRATION.PLANNER_WARNING', summary: WARNING.summary }],
+    });
+  });
 
   it('reports a runner failure with the runner code and meta, and the advice', async () => {
     const runnerFailure = migrationRunnerFailure(
@@ -777,7 +776,8 @@ describe('db init', () => {
 
       expect(run.exitCode).toBe(0);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
     });
   });
 });

@@ -33,7 +33,7 @@ import {
  * - both tables exist in the live DB and both signatures match the
  *   pinned contracts
  *
- * Expected: `db verify` exits 0 with `ok: true` and zero schema issues.
+ * Expected: `db verify` exits 0 with `outcome: 'match'` and zero schema issues in either space.
  */
 
 const EXT = testContractSpaceExtension;
@@ -136,13 +136,21 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
           expect(run.exitCode).toBe(0);
 
-          expect(run.presented?.data).toMatchObject({
-            ok: true,
+          const data = run.presented?.data as {
+            readonly spaces?: readonly { readonly spaceId: string; readonly issues: unknown[] }[];
+          };
+          expect(data).toMatchObject({
             mode: 'full',
-            schema: {
-              summary: 'Database schema satisfies contract',
-            },
+            outcome: 'match',
+            schemaVerification: 'performed',
           });
+          expect(
+            (data.spaces ?? [])
+              .map(({ spaceId, issues }) => ({ spaceId, issues }))
+              .sort((a, b) => a.spaceId.localeCompare(b.spaceId)),
+          ).toEqual(
+            [APP_SPACE_ID, EXT_SPACE_ID].sort().map((spaceId) => ({ spaceId, issues: [] })),
+          );
         });
       },
       timeouts.spinUpPpgDev,

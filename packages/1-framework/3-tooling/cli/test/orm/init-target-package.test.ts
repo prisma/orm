@@ -21,6 +21,7 @@ import {
   importFromProject,
   type ProjectImport,
 } from '../../src/orm/project-modules';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -128,9 +129,9 @@ describe('init takes the project from the facade', () => {
         answers: ['postgres'],
       });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(run.envelope).toMatchObject({
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+        error: { code: 'CLI.INIT_INSTALL_FAILED' },
       });
       expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
     },
@@ -144,31 +145,14 @@ describe('init takes the project from the facade', () => {
 
       const run = await harness().run(STARTER, { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(run.envelope).toMatchObject({
-        ok: true,
-        exitCode: 4,
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } }],
-      });
-      expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        authoring: 'psl',
-        filesWritten: [],
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
-        prisma7: null,
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
       expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
       expect(projectEntries()).toEqual([]);
-      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
-      const human = await harness().run(
-        STARTER.filter((arg) => arg !== '--json'),
-        { cwd: projectDir },
-      );
-      expect(human.presented?.presentation.human).toContainEqual({
-        kind: 'summary',
-        status: 'warn',
-        text: 'Nothing was written. Finish the steps above, then run `prisma orm init` again.',
-      });
     },
     timeouts.coldTransformImport,
   );
@@ -651,13 +635,13 @@ describe('init takes the project from the facade', () => {
         env,
       });
       expect(warned.exitCode).toBe(0);
-      expect(warned.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
+      expect(initWarnings(warned)).toEqual(
+        expect.arrayContaining([
           expect.stringContaining(
             'Skipped --probe-db: the probe of @prisma/orm-postgres gave a malformed answer',
           ),
         ]),
-      });
+      );
 
       const strict = await harness(loadInit).run(
         [
@@ -744,11 +728,11 @@ describe('init takes the project from the facade', () => {
         cwd: projectDir,
         env,
       });
-      expect(warned.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
+      expect(initWarnings(warned)).toEqual(
+        expect.arrayContaining([
           'Skipped --probe-db: @prisma/orm-postgres cannot check the server.',
         ]),
-      });
+      );
 
       const strict = await harness(loadInit).run(
         [

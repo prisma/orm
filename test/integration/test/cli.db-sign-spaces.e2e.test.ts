@@ -15,6 +15,7 @@ import {
   createPgvectorSchema,
   createPostgresTables,
   expectProjectWorksAgainstDatabase,
+  expectSpacesNotSigned,
   JOURNEY_TIMEOUT,
   MOVED_APP_HASH,
   OLD_APP_HASH,
@@ -60,10 +61,10 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
+            { spaceId: 'app', outcome: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
             {
-              space: PGVECTOR_SPACE_ID,
-              status: 'updated',
+              spaceId: PGVECTOR_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },
@@ -82,7 +83,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'keeps the signature of a space that fails verification, signs the other and exits 4',
+      'keeps the signature of a space that fails verification, signs the other and fails',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -105,17 +106,22 @@ withTempDir(({ createTempDir }) => {
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
-          expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
+          expectSpacesNotSigned(sign);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
-            { space: TEST_SPACE_ID, status: 'failed', storageHash: extHash, previous: undefined },
+            { spaceId: 'app', outcome: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
+            {
+              spaceId: TEST_SPACE_ID,
+              outcome: 'failed',
+              storageHash: extHash,
+              previous: undefined,
+            },
           ]);
-          expect(sign.presented?.diagnostics).toEqual([
+          expect(sign.envelope?.diagnostics).toEqual([
             expect.objectContaining({
               code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
               severity: 'error',
               meta: expect.objectContaining({
-                space: TEST_SPACE_ID,
+                spaceId: TEST_SPACE_ID,
                 schemaIssues: expect.arrayContaining([
                   expect.objectContaining({ path: expect.arrayContaining(['test_box']) }),
                 ]),
@@ -163,10 +169,10 @@ withTempDir(({ createTempDir }) => {
 
           expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(0);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
+            { spaceId: 'app', outcome: 'updated', storageHash: appHash, previous: OLD_APP_HASH },
             {
-              space: TEST_SPACE_ID,
-              status: 'updated',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },
@@ -196,7 +202,7 @@ withTempDir(({ createTempDir }) => {
       sign: Awaited<ReturnType<typeof runOnEngine>>,
       appHash: string,
     ) {
-      expect(sign.presented?.diagnostics).toEqual([
+      expect(sign.envelope?.diagnostics).toEqual([
         expect.objectContaining({
           code: 'MIGRATION.CONCURRENT_CHANGE',
           severity: 'error',
@@ -213,7 +219,7 @@ withTempDir(({ createTempDir }) => {
     }
 
     it(
-      'leaves the signature it did not verify on PGlite, signs the other space and exits 4',
+      'leaves the signature it did not verify on PGlite, signs the other space and fails',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -236,12 +242,12 @@ withTempDir(({ createTempDir }) => {
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
-          expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
+          expectSpacesNotSigned(sign);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'conflict', storageHash: appHash, previous: undefined },
+            { spaceId: 'app', outcome: 'conflict', storageHash: appHash, previous: undefined },
             {
-              space: TEST_SPACE_ID,
-              status: 'updated',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },
@@ -257,7 +263,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'leaves the signature it did not verify on SQLite, signs the other space and exits 4',
+      'leaves the signature it did not verify on SQLite, signs the other space and fails',
       async () => {
         const project = setupTestDirectoryFromFixtures(
           createTempDir,
@@ -287,12 +293,12 @@ withTempDir(({ createTempDir }) => {
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
-          expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
+          expectSpacesNotSigned(sign);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'conflict', storageHash: appHash, previous: undefined },
+            { spaceId: 'app', outcome: 'conflict', storageHash: appHash, previous: undefined },
             {
-              space: TEST_SPACE_ID,
-              status: 'updated',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'updated',
               storageHash: extHash,
               previous: OLD_EXT_HASH,
             },

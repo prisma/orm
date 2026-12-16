@@ -31,7 +31,6 @@ const FIXTURES_DIR = join(fixtureAppDir, 'fixtures/mongo-cli-journeys');
 interface NoOperationsPlan {
   readonly operations: readonly unknown[];
   readonly changedStorageEntities: readonly unknown[];
-  readonly summary: string;
 }
 
 function withDatabase(baseUri: string, dbName: string): string {
@@ -131,7 +130,6 @@ describe('Journeys (MongoDB): a plan with no operations', {
       changedStorageEntities: [
         expect.objectContaining({ entityKind: 'collection', entityName: 'auth_users' }),
       ],
-      summary: expect.stringContaining('collection "'),
     });
     const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
     expect(JSON.parse(readFileSync(join(dir, 'ops.json'), 'utf-8')), 'N1.05: ops.json').toEqual([]);

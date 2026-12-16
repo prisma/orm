@@ -43,7 +43,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 - **`migration.ts` shape.** Framework-rendered. A class `M extends Migration<Start, End>` (from `@prisma/orm-postgres/migration` on Postgres, `@prisma/orm-mongo/target/migration` on Mongo — see the framing block below) that assigns the two snapshot imports to `startContractJson` / `endContractJson` (`Start` is `never` and there is no `startContractJson` on a baseline) and has an `operations` getter returning an array of operation values. **On Postgres the operation factories are methods on the base class** (`this.addColumn({...})`, `this.setNotNull({...})`, `this.dataTransform(...)`) taking one options object; free helpers like `col(...)` build the column descriptors they take. **On Mongo they are free factories** (`createIndex(...)`, `dataTransform(...)`) imported beside `Migration`. The file ends with `MigrationCLI.run(import.meta.url, M)` so executing it self-emits.
 - **`placeholder(slot)`.** A sentinel the planner emits into the rendered `migration.ts` (from the same `.../migration` import as `Migration`) wherever a data transform is needed. Calling `placeholder(...)` at emit time throws `MIGRATION.UNFILLED_PLACEHOLDER` with `meta.slot` naming the hole. The user replaces the `() => placeholder(...)` arrow with a real query-plan closure (Postgres) or fills `dataTransform({ check, run })` sources (Mongo — see *Fill a placeholder*), then self-emits.
 - **`this.dataTransform(contract, name, { check, run })`.** The Postgres data-transform factory. `check` is a rowset query whose presence-of-any-row signals "work remains"; `run` is one or more mutation queries that perform the backfill. Both are lazy closures returning query plans built with the SQL query builder over the end contract. `contract` is the `contract` that `postgres({ contract: contractFromJson<End>(endContract) })` returns, not the imported `endContract` JSON the planner renders (see *Fill a placeholder*). The runner wraps `check` as `EXISTS(...)` for precheck and `NOT EXISTS(...)` for postcheck, so the same closure asserts both "there is work" and "the work is done".
-- **`pendingPlaceholders`.** A boolean field on the JSON result of `migration plan`. `true` means the package was written but contains unfilled placeholders — `db migrate` will throw `MIGRATION.UNFILLED_PLACEHOLDER` until you edit `migration.ts` and self-emit.
+- **`placeholderPaths`.** A field on the JSON result of `migration plan`, present when a package was written with unfilled placeholders: it lists those package directories. `db migrate` will throw `MIGRATION.UNFILLED_PLACEHOLDER` until you edit each `migration.ts` and self-emit.
 - **`migrationHash`.** Content-addressed identity of a migration package. `MIGRATION.HASH_MISMATCH` fires when the stored hash in `migration.json` disagrees with the hash recomputed from the on-disk files (almost always: someone edited `migration.ts` without self-emitting).
 - **Contract signature.** Records "this database is at contract hash X for space Y". **Postgres:** a row in `prisma.signatures`. **Mongo:** a document in the `prisma_signatures` collection (keyed by space). Prisma's own records on MongoDB are the collections `prisma_signatures`, `prisma_config` and `prisma_ledger`; a project's contract may not declare a collection of those names or `_prisma_migrations`, and `migration plan` refuses one that does. Each successful migration advances the signature once schema verification passes for that space. `db sign` writes the signature from the current contract hash, but only after a schema-verification pass succeeds (it will not sign a database whose live schema disagrees with the contract).
 - **Apply atomicity.** **Postgres:** one `db migrate` run is one transaction — the runner issues a single `BEGIN`, applies every pending migration for every contract space, then one `COMMIT`; any failure issues `ROLLBACK` for the whole run, so the signature stays where it was before the command. **Mongo:** DDL ops (`createCollection`, `createIndex`, `collMod`, `setValidation`, …) are not wrapped in a multi-document transaction; the runner applies ops, verifies the live schema against the destination contract, and advances the signature only on verify-pass (resumable across spaces — see the MongoDB family doc). Ordinary DDL + `dataTransform` flows stay consistent; partial state from failed mid-migration runs is diagnosed with `db verify` / `db schema`, not assumed away.
@@ -213,10 +213,10 @@ pnpm prisma migration plan --name <snake_slug>
 
 Read the result. The JSON shape exposes the queryable signals:
 
-- `dir` — the path of the new package (e.g. `migrations/app/20260515T1200_add_user_email/`).
-- `pendingPlaceholders` — `true` if `migration.ts` still contains `placeholder(...)` calls.
+- `path` — the path of the new package (e.g. `migrations/app/20260515T1200_add_user_email`).
+- `placeholderPaths` — present, listing the package directories, when a `migration.ts` still contains `placeholder(...)` calls.
 - `operations[].operationClass` — for spotting `destructive` and `data` ops.
-- `preview.statements` — family-agnostic textual preview.
+- `preview.statements[].body` — the statements, as the database runs them, each with its `language`.
 
 Inspect the package (the `<target>` positional is required — a directory name, hash or hash prefix, ref, or path):
 
@@ -225,17 +225,17 @@ pnpm prisma migration show <dirName-or-migrationHash-prefix>
 pnpm prisma migration show migrations/app/20260515T1200_add_user_email
 ```
 
-`migration show` displays a single migration package. To see the ordered list of migrations that would run — across all contract spaces — use `db migrate --show`:
+`migration show` displays a single migration package. To see the ordered list of migrations that would run — across all contract spaces — use `db migrate --dry-run`:
 
 ```bash
 # Online: reads the database's contract signature as the origin.
-pnpm prisma db migrate --show --db $DATABASE_URL
+pnpm prisma db migrate --dry-run --db $DATABASE_URL
 
 # Offline: hypothetical path from any ref or hash.
-pnpm prisma db migrate --show --from <hash-or-ref> --to <hash-or-ref>
+pnpm prisma db migrate --dry-run --from <hash-or-ref> --to <hash-or-ref>
 ```
 
-`db migrate --show` is read-only and never writes to the DB or the migration graph. Use it before applying to confirm the execution order.
+`db migrate --dry-run` is read-only and never writes to the DB or the migration graph. Use it before applying to confirm the execution order.
 
 Fill in any data transforms (see *Fill a placeholder*), self-emit if you edited `migration.ts`, then:
 
@@ -605,7 +605,7 @@ Write the field by hand, or with the `migration ref policy` commands, which chan
 | `prisma migration ref policy set <ref> --change <strategy> --data-loss <level> --access-widening <level>` | Writes the settings named and leaves the rest. `--change` is repeatable and replaces the declared list. A level is `forbidden`, `with-consent` or `permitted`. An invalid value is refused before the file is touched. |
 | `prisma migration ref policy delete <ref> <setting>...` | Removes settings (`change`, `dataProtection.dataLoss`, `dataProtection.accessWidening`, or `data-loss`, `access-widening`), so the ref declares nothing about them. |
 
-`set` and `delete` print each changed setting before and after, labelled `tightens`, `loosens` or `unchanged`, and `--json` returns `{ ok, ref, policies, changes }`. A ref's policies record what the team decided about how that database may change, and a change to them is reviewed like code.
+`set` and `delete` print each changed setting before and after, labelled `tightens`, `loosens` or `unchanged`, and `--json` returns `{ ref: { name }, policies, changes }`, leaving out every setting the ref does not declare. A ref's policies record what the team decided about how that database may change, and a change to them is reviewed like code.
 
 No other command changes a ref's policies. Commands that rewrite a ref (`migration ref set`, `db update`, `db sign`, `db migrate`, and the `migration ref policy` commands) keep the `hash`, `invariants` and `policies` they do not change, and write `formatVersion` themselves. A ref file with any other field is refused with `MIGRATION.INVALID_REF_FILE`, and the file is left as it was: remove the field by hand.
 

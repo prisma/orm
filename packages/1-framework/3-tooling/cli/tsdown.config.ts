@@ -8,7 +8,6 @@ export default defineConfig({
     'src/exports/index.ts',
     'src/exports/config-types.ts',
     'src/exports/init-contribution.ts',
-    'src/exports/init-output.ts',
     'src/migration-cli.ts',
     'src/exports/control-api.ts',
     'src/exports/control-api-testing.ts',

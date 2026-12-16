@@ -35,7 +35,7 @@ export function mergeMigrationEdgeAnnotations(
 }
 
 /**
- * Translate `migrate --show` per-edge path-highlight annotations into a
+ * Translate `migrate --dry-run` per-edge path-highlight annotations into a
  * {@link Highlight}. With any `pathHighlight` present the result is focus mode
  * (on-path lifted green, off-path dim); otherwise flat (lane-rotation colour).
  */

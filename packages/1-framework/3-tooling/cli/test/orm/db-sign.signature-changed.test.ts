@@ -5,6 +5,7 @@ import {
   CONNECTION,
   cleanupProjectDirs,
   conflictSpace,
+  conflictSpaceResult,
   diagnosticsOf,
   failedSpace,
   HASH_A,
@@ -13,11 +14,14 @@ import {
   HASH_PREVIOUS,
   harness,
   mocks,
+  notSignedErrorOf,
   ormConfig,
   projectDir,
   refsDirOf,
   resetMocks,
   signedSpace,
+  signedSpaceResult,
+  signSummaryOf,
 } from './db-sign-fixtures';
 
 beforeEach(resetMocks);
@@ -33,19 +37,22 @@ describe('db sign when a signature changes while it runs', () => {
     );
   }
 
-  it('completes at exit 4, signs the other spaces and advances only their refs', async () => {
+  it('fails at exit 2, signs the other spaces, advances only their refs and lists how every space ended', async () => {
     const dir = await projectDir();
     appChangedExtensionSigns();
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-    expect(run.exitCode).toBe(4);
-    expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
-    expect(run.presented?.data).toEqual({
-      ok: false,
-      summary: 'Contract signature of space "app" changed while db sign ran; signed "pgvector"',
-      spaces: [conflictSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
-      advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
+    expect(signSummaryOf(run)).toBe(
+      'Contract signature of space "app" changed while db sign ran; signed "pgvector"',
+    );
+    expect(notSignedErrorOf(run)).toEqual({
+      exitCode: 2,
+      code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+      meta: {
+        spaces: [conflictSpaceResult('app', HASH_A), signedSpaceResult('pgvector', HASH_EXT)],
+        advancedRefs: [{ spaceId: 'pgvector', name: 'db', hash: HASH_EXT }],
+      },
     });
   });
 
@@ -60,12 +67,11 @@ describe('db sign when a signature changes while it runs', () => {
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-    expect(run.exitCode).toBe(4);
-    expect(run.presented?.data).toMatchObject({
-      summary:
-        'Database schema does not satisfy contract for space "app"; contract signature of space "pgvector" changed while db sign ran; signed nothing',
-      advancedRefs: [],
-    });
+    expect(run.exitCode).toBe(2);
+    expect(signSummaryOf(run)).toBe(
+      'Database schema does not satisfy contract for space "app"; contract signature of space "pgvector" changed while db sign ran; signed nothing',
+    );
+    expect(notSignedErrorOf(run).meta).toMatchObject({ advancedRefs: [] });
   });
 
   it('carries an error diagnostic that says what changed and to sign again', async () => {
@@ -119,8 +125,10 @@ describe('db sign when a signature changes while it runs', () => {
         why: 'Another process changed the contract signature and changed it back while db sign was writing it, so db sign did not sign the space.',
         meta: {
           reason: 'signatureChanged',
+          space: 'app',
           expectedStorageHash: HASH_PREVIOUS,
           foundStorageHash: HASH_PREVIOUS,
+          destinationStorageHash: HASH_A,
         },
       },
     ]);
@@ -145,8 +153,17 @@ describe('db sign when a signature changes while it runs', () => {
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-    expect(diagnosticsOf(run)).toMatchObject([
-      { code: 'MIGRATION.CONCURRENT_CHANGE', meta: { reason: 'storageHash' } },
+    expect(diagnosticsOf(run).map(({ code, meta }) => ({ code, meta }))).toEqual([
+      {
+        code: 'MIGRATION.CONCURRENT_CHANGE',
+        meta: {
+          reason: 'storageHash',
+          space: 'app',
+          expectedStorageHash: HASH_PREVIOUS,
+          foundStorageHash: HASH_PREVIOUS,
+          destinationStorageHash: HASH_A,
+        },
+      },
     ]);
   });
 
@@ -203,7 +220,7 @@ describe('db sign when a signature changes while it runs', () => {
     ]);
   });
 
-  it('draws the signature it verified and the signature it found under the space', async () => {
+  it('prints the signature it verified and the signature it found in the human output', async () => {
     const dir = await projectDir();
     appChangedExtensionSigns();
 
@@ -212,20 +229,8 @@ describe('db sign when a signature changes while it runs', () => {
       isTty: { stdout: true },
     });
 
-    expect(run.presented?.presentation.human[1]).toMatchObject({
-      kind: 'tree',
-      roots: [
-        {
-          label: 'app: not signed, its contract signature changed after the schema was verified',
-          status: 'error',
-          children: [
-            { label: `signature when verified: ${HASH_PREVIOUS}`, status: 'error' },
-            { label: `signature now: ${HASH_MOVED}`, status: 'error' },
-          ],
-        },
-        { status: 'ok' },
-      ],
-    });
+    expect(run.exitCode).toBe(2);
+    expect(run.stderr).toContain(`from ${HASH_PREVIOUS} to ${HASH_MOVED}`);
   });
 
   it('spells the changed-signature exit code in --help', async () => {
@@ -233,9 +238,7 @@ describe('db sign when a signature changes while it runs', () => {
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--help'], { cwd: dir });
 
-    expect(`${run.stdout}${run.stderr}`).toContain(
-      'changed while db sign ran; that space was not signed',
-    );
+    expect(`${run.stdout}${run.stderr}`).toContain('its signature changed while db sign ran');
   });
 
   it('hands the control client the invocation, so a refusal repeats the --db the user gave', async () => {

@@ -14,8 +14,8 @@ import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  dbVerifyIssues,
   type JourneyContext,
-  parseJsonOutput,
   runContractEmit,
   runDbInit,
   runDbVerify,
@@ -123,10 +123,6 @@ function sampleCodecIds(ctx: JourneyContext): ReadonlySet<string> {
   return new Set(columns.map((column) => column.codecId));
 }
 
-interface SchemaVerifyResult {
-  readonly schema: { readonly issues: readonly { readonly path: readonly string[] }[] };
-}
-
 function output(result: { stdout: string; stderr: string }): string {
   return `${stripAnsi(result.stderr)}\n${stripAnsi(result.stdout)}`;
 }
@@ -144,9 +140,7 @@ function sqliteJourney(createTempDir: () => string): JourneyContext & { readonly
 
 async function issuePaths(ctx: JourneyContext): Promise<readonly string[]> {
   const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
-  return parseJsonOutput<SchemaVerifyResult>(verify).schema.issues.map((issue) =>
-    issue.path.join('/'),
-  );
+  return dbVerifyIssues(verify).map((issue) => issue.path.join('/'));
 }
 
 /** SQLite cannot alter a column's default, so the table is created again with one default changed. */

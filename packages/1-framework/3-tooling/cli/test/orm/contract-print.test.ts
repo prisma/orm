@@ -6,6 +6,7 @@ import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { erroredEnvelope } from '../helpers/envelope';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   harness,
   harnessWithConfigIn,
@@ -99,14 +100,11 @@ describe('contract print', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'print', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Contract printed successfully',
+    expect(resultMatchingOutputSchema('contract print', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { text: PSL },
-      source: ['prisma/schema.prisma'],
+      sourcePaths: ['prisma/schema.prisma'],
       sourceSettings: {},
-      timings: { total: expect.any(Number) },
     });
     expect(await readdir(dir)).toEqual([]);
   });
@@ -120,14 +118,11 @@ describe('contract print', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Contract printed successfully',
+    expect(resultMatchingOutputSchema('contract print', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { path: 'generated/contract.prisma' },
-      source: ['prisma/schema.prisma'],
+      sourcePaths: ['prisma/schema.prisma'],
       sourceSettings: {},
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -218,13 +213,11 @@ describe('contract print', () => {
       { cwd: dir },
     );
 
-    expect(run1.events).not.toContainEqual(expect.objectContaining({ severity: 'warn' }));
+    expect(run1.envelope?.diagnostics).toEqual([]);
     expect(run2.exitCode).toBe(0);
-    expect(run2.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'Overwriting existing file: contract.prisma',
-    });
+    expect(run2.envelope?.diagnostics).toMatchObject([
+      { code: 'CLI.OUTPUT_FILE_OVERWRITTEN', severity: 'warn', where: { path: 'contract.prisma' } },
+    ]);
     expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(PSL);
   });
 
@@ -275,11 +268,16 @@ describe('contract print', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: "The contract's default control policy is 'external', and a PSL file cannot carry it. Set defaultControlPolicy: 'external' on the PSL source in prisma.config.ts. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed.",
-    });
+    expect(run.envelope?.diagnostics).toEqual([
+      {
+        code: 'CONTRACT.DEFAULT_CONTROL_POLICY_NOT_IN_PSL',
+        severity: 'warn',
+        summary: "A PSL file cannot carry the contract's default control policy 'external'",
+        why: "The contract's default control policy is 'external', and a PSL file cannot carry it. Set defaultControlPolicy: 'external' on the PSL source in prisma.config.ts. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed.",
+        nextActions: [],
+        meta: { defaultControlPolicy: 'external' },
+      },
+    ]);
     expect(run.presented?.data).toMatchObject({
       sourceSettings: { defaultControlPolicy: 'external' },
     });

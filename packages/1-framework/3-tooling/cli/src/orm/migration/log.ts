@@ -4,7 +4,6 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations, Text } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import type { MigrationLogResult } from '../../commands/json/schemas';
 import { createControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import { errorTargetMigrationNotSupported, requireLiveDatabase } from '../../utils/cli-errors';
@@ -26,6 +25,8 @@ import type { GlyphMode } from '../../utils/glyph-mode';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import type { MigrationLogOutput } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 
 const HEADING_APPLIED_AT = 'Applied at';
 const HEADING_SPACE = 'Space';
@@ -72,7 +73,7 @@ function ledgerGrid(
 }
 
 function logPresentations(inputs: {
-  readonly document: MigrationLogResult;
+  readonly document: MigrationLogOutput;
   readonly grid: LedgerGrid | undefined;
   readonly database: string | undefined;
 }): Presentations {
@@ -81,10 +82,10 @@ function logPresentations(inputs: {
     stdout: () =>
       inputs.document.records.map((record) => [
         record.appliedAt,
-        record.space,
-        record.name,
-        record.fromContract,
-        record.toContract,
+        record.spaceId,
+        record.dirName,
+        record.from,
+        record.to,
         record.operationCount,
       ]),
     next: () => [],
@@ -121,6 +122,7 @@ export const migrationLogCommand = defineOrmCommand({
       'migration log --json',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration log'),
   args: {
     flags: {
       db: dbFlag,
@@ -174,12 +176,7 @@ export const migrationLogCommand = defineOrmCommand({
       await closeQuietly(client);
     }
 
-    const records = serializeLedgerEntriesForJson(entries);
-    const document: MigrationLogResult = {
-      ok: true,
-      records,
-      summary: `${records.length} migration(s) applied`,
-    };
+    const document: MigrationLogOutput = { records: serializeLedgerEntriesForJson(entries) };
     const glyphMode: GlyphMode = args.flags.ascii ? 'ascii' : 'unicode';
 
     return ok(

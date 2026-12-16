@@ -12,16 +12,17 @@ import { renderMigrationGraphLegend } from '../../utils/formatters/migration-gra
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../../utils/formatters/migration-graph-palette';
 import { renderMigrationListWithStyle } from '../../utils/formatters/migration-list-render';
 import { createToneMigrationListStyler } from '../../utils/formatters/migration-list-styler';
-import type { MigrationListResult } from '../../utils/formatters/migration-list-types';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import { type MigrationListOutput, migrationListOutputOf } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { displayPath, migrationsDirFor } from './paths';
 import { contractRefusalDiagnostics, unreadableFileDiagnostics } from './unreadable-files';
 
 function listPresentations(inputs: {
-  readonly list: MigrationListResult;
+  readonly list: MigrationListOutput;
   readonly tree: string;
   readonly migrationsDir: string;
   readonly space: string | undefined;
@@ -32,10 +33,10 @@ function listPresentations(inputs: {
     stdout: () =>
       inputs.list.spaces.flatMap((space) =>
         space.migrations.map((migration) => [
-          space.space,
-          migration.name,
-          migration.fromContract,
-          migration.toContract,
+          space.spaceId,
+          migration.dirName,
+          migration.from,
+          migration.to,
           migration.operationCount,
         ]),
       ),
@@ -74,6 +75,7 @@ export const migrationListCommand = defineOrmCommand({
       'migration list --json',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration list'),
   args: {
     flags: {
       space: flag.string({ brief: 'Narrow output to a single contract space', placeholder: 'id' }),
@@ -119,17 +121,18 @@ export const migrationListCommand = defineOrmCommand({
         })
       : undefined;
 
+    const document = migrationListOutputOf(listed.value);
     return ok(
       ctx.present(
         {
-          data: listed.value,
+          data: document,
           diagnostics: [
             ...contractRefusalDiagnostics(loaded.value.contractRefusal),
             ...unreadableFileDiagnostics(aggregate, migrationsDir, ctx.cwd),
           ],
         },
         listPresentations({
-          list: listed.value,
+          list: document,
           tree,
           migrationsDir: displayPath(migrationsDir, ctx.cwd),
           space: args.flags.space,

@@ -44,7 +44,7 @@ function paintOverrides(options: PaintOptions): {
 }
 
 /**
- * What `migrate --show` draws: the whole topology with the chosen route lifted
+ * What `migrate --dry-run` draws: the whole topology with the chosen route lifted
  * out of it, plus the widths the ordered run-list has to share so every `→` in
  * the output lands in the same column.
  */

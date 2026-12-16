@@ -2,8 +2,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MigrationCheckResult } from '../../src/commands/json/schemas';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { checkReportOf } from '../helpers/check-findings';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   contractJson,
@@ -91,9 +91,7 @@ async function corruptStoredHash(packageDir: string): Promise<void> {
   );
 }
 
-function documentOf(run: { readonly presented: { readonly data: unknown } | undefined }) {
-  return run.presented?.data as MigrationCheckResult;
-}
+const documentOf = checkReportOf;
 
 describe('migration check across spaces', () => {
   it('surfaces a dangling ref planted in a non-app space on the no-arg check', async () => {
@@ -126,7 +124,7 @@ describe('migration check across spaces', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toEqual({ ok: true, failures: [], summary: 'All checks passed' });
+    expect(documentOf(run)).toEqual({ outcome: 'passed', failures: [] });
   });
 
   it('reports an unreadable extension migration alone, not the head ref it leaves outside the graph', async () => {
@@ -251,7 +249,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toMatchObject({ ok: true, failures: [] });
+    expect(documentOf(run)).toMatchObject({ outcome: 'passed', failures: [] });
   });
 
   it('resolves the target inside the named space under --space', async () => {
@@ -263,7 +261,7 @@ describe('migration check with a single target across spaces', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toMatchObject({ ok: true });
+    expect(documentOf(run)).toMatchObject({ outcome: 'passed' });
   });
 
   it('errors when --space narrows to a space that does not hold the target', async () => {
@@ -343,7 +341,7 @@ describe('migration check with a path target', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(documentOf(run)).toMatchObject({ ok: true, failures: [] });
+    expect(documentOf(run)).toMatchObject({ outcome: 'passed', failures: [] });
   });
 
   it('errors on a path naming no package on disk', async () => {

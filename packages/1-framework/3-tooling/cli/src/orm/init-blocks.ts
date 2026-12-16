@@ -2,18 +2,18 @@ import type { Block, Presentations, TreeNode } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import {
   DB_SIGN_STEP,
-  type InitOutput,
   PRISMA7_LOOP_STEP,
   PRISMA7_QUICK_REFERENCE_STEP,
 } from '../commands/init/output';
 import { chooseAction, runCommandAction } from '../utils/next-actions';
 import { DB_SIGN_COMMAND, EMIT_COMMAND } from './init-diagnostics';
+import type { OrmInitOutput } from './output/init';
 
 function fileNodes(paths: readonly string[]): readonly TreeNode[] {
   return paths.map((path) => ({ label: path, tone: 'identifier' }));
 }
 
-function scaffoldTree(document: InitOutput): Block {
+function scaffoldTree(document: OrmInitOutput): Block {
   const roots: TreeNode[] = [
     { label: 'written', tone: 'heading', children: fileNodes(document.filesWritten) },
   ];
@@ -56,11 +56,7 @@ function scaffoldTree(document: InitOutput): Block {
   return { kind: 'tree', roots };
 }
 
-/**
- * The scaffold's follow-up steps, typed. `nextSteps` in the result document
- * keeps its numbered prose for consumers that already read it; these are the
- * same advice in the shape an agent can act on.
- */
+/** The scaffold's follow-up steps, as next actions. */
 export function buildInitNextActions(inputs: {
   readonly contractEmitted: boolean;
   readonly schemaPath: string;
@@ -104,13 +100,9 @@ export function buildInitNextActions(inputs: {
 }
 
 const DONE_TEXT = 'Done. Open prisma-8.md to get started.';
-const INCOMPLETE_TEXT = 'Scaffold written. Finish the steps above to complete setup.';
-const NOTHING_WRITTEN_TEXT =
-  'Nothing was written. Finish the steps above, then run `prisma orm init` again.';
 
 export function initPresentations(inputs: {
-  readonly document: InitOutput;
-  readonly complete: boolean;
+  readonly document: OrmInitOutput;
   readonly nextActions: readonly NextAction[];
 }): Presentations {
   const { document } = inputs;
@@ -121,19 +113,16 @@ export function initPresentations(inputs: {
         kind: 'fields',
         rail: true,
         rows: [
-          { label: 'target', value: document.target },
+          {
+            label: 'target',
+            value: document.targetPackage.shortName ?? document.targetPackage.name,
+          },
           { label: 'authoring', value: document.authoring },
           { label: 'schema', value: document.schemaPath },
         ],
       },
       scaffoldTree(document),
-      inputs.complete
-        ? { kind: 'summary', status: 'ok', text: DONE_TEXT }
-        : {
-            kind: 'summary',
-            status: 'warn',
-            text: document.filesWritten.length === 0 ? NOTHING_WRITTEN_TEXT : INCOMPLETE_TEXT,
-          },
+      { kind: 'summary', status: 'ok', text: DONE_TEXT },
     ],
     json: () => document,
     next: () => inputs.nextActions,

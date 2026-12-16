@@ -271,7 +271,7 @@ export function schemaVerdictDiagnostic(inputs: {
     ...ifDefined('why', schemaVerdictWhy(issues, inputs.refusingSpaces)),
     nextActions: inputs.nextActions,
     meta: {
-      ...(inputs.space === undefined ? {} : { space: inputs.space }),
+      ...(inputs.space === undefined ? {} : { spaceId: inputs.space }),
       schemaIssues: issues,
       ...(dotted || code === undefined ? {} : { code }),
     },

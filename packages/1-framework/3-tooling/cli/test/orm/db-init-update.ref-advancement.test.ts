@@ -202,7 +202,6 @@ describe.each([
     expect(settled.exitCode).toBe(0);
     expect(settled.presented?.data).toMatchObject({
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
-      plannedAdvanceRef: null,
     });
     expect(settled.envelope).toMatchObject({ ok: true, diagnostics: [] });
     expect(await refHash('db')).toBe(SIGNATURE_HASH);
@@ -218,7 +217,8 @@ describe.each([
     const settled = await run(db, { CI: 'true' });
 
     expect(settled.exitCode).toBe(0);
-    expect(settled.presented?.data).toMatchObject({ advancedRef: null });
+    expect(settled.presented?.data).toBeDefined();
+    expect(settled.presented?.data).not.toHaveProperty('advancedRef');
     expect(existsSync(refsDir())).toBe(false);
     expect(settled.envelope).toMatchObject({
       ok: true,
@@ -246,7 +246,8 @@ describe.each([
 
     expect(previewed.exitCode).toBe(0);
     expect(previewed.presented?.data).toMatchObject({
-      plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
+      mode: 'plan',
+      advancedRef: { name: 'db', hash: DEST_HASH },
     });
     expect(applied.exitCode).toBe(0);
     expect(applied.envelope).toMatchObject({
@@ -264,7 +265,8 @@ describe.each([
   it('writes no ref when a CI service variable is set without CI', async () => {
     const settled = await run(db, { BUILD_NUMBER: '17' });
 
-    expect(settled.presented?.data).toMatchObject({ advancedRef: null });
+    expect(settled.presented?.data).toBeDefined();
+    expect(settled.presented?.data).not.toHaveProperty('advancedRef');
     expect(settled.envelope).toMatchObject({
       diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }],
     });
@@ -305,7 +307,8 @@ describe.each([
   it('writes no ref with --db, and says nothing about CI', async () => {
     const settled = await run([...db, '--db', OTHER_DATABASE], { CI: 'true' });
 
-    expect(settled.presented?.data).toMatchObject({ advancedRef: null });
+    expect(settled.presented?.data).toBeDefined();
+    expect(settled.presented?.data).not.toHaveProperty('advancedRef');
     expect(settled.envelope).toMatchObject({ ok: true, diagnostics: [] });
     expect(mocks.renderContractDts).not.toHaveBeenCalled();
   });
@@ -332,7 +335,8 @@ describe.each([
     const settled = await run([...db, '--no-advance-ref'], { CI: 'true' });
 
     expect(settled.exitCode).toBe(0);
-    expect(settled.presented?.data).toMatchObject({ advancedRef: null });
+    expect(settled.presented?.data).toBeDefined();
+    expect(settled.presented?.data).not.toHaveProperty('advancedRef');
     expect(settled.envelope).toMatchObject({ ok: true, diagnostics: [] });
     expect(existsSync(refsDir())).toBe(false);
     expect(mocks.renderContractDts).not.toHaveBeenCalled();
@@ -368,7 +372,8 @@ describe.each([
     const settled = await run(db).finally(() => chmod(snapshotsDir, 0o755));
 
     expect(settled.exitCode).toBe(0);
-    expect(settled.presented?.data).toMatchObject({ ok: true, advancedRef: null });
+    expect(settled.presented?.data).toBeDefined();
+    expect(settled.presented?.data).not.toHaveProperty('advancedRef');
     expect(settled.envelope).toMatchObject({
       ok: true,
       diagnostics: [
@@ -459,8 +464,8 @@ describe.each([
       const settled = await run([...db, '--dry-run']);
 
       expect(settled.presented?.data).toMatchObject({
-        advancedRef: null,
-        plannedAdvanceRef: { name: 'db', hash: DEST_HASH },
+        mode: 'plan',
+        advancedRef: { name: 'db', hash: DEST_HASH },
       });
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
     });
@@ -468,7 +473,8 @@ describe.each([
     it('reports no ref in CI, and says in one line that an apply would not advance one', async () => {
       const settled = await run([...db, '--dry-run'], { CI: 'true' });
 
-      expect(settled.presented?.data).toMatchObject({ plannedAdvanceRef: null });
+      expect(settled.presented?.data).toBeDefined();
+      expect(settled.presented?.data).not.toHaveProperty('advancedRef');
       expect(settled.envelope).toMatchObject({
         ok: true,
         diagnostics: [
@@ -506,14 +512,16 @@ describe.each([
       const settled = await run([...db, '--dry-run', '--advance-ref', 'staging'], { CI: 'true' });
 
       expect(settled.presented?.data).toMatchObject({
-        plannedAdvanceRef: { name: 'staging', hash: DEST_HASH },
+        mode: 'plan',
+        advancedRef: { name: 'staging', hash: DEST_HASH },
       });
     });
 
     it('reports no ref with --no-advance-ref', async () => {
       const settled = await run([...db, '--dry-run', '--no-advance-ref']);
 
-      expect(settled.presented?.data).toMatchObject({ plannedAdvanceRef: null });
+      expect(settled.presented?.data).toBeDefined();
+      expect(settled.presented?.data).not.toHaveProperty('advancedRef');
     });
   });
 });

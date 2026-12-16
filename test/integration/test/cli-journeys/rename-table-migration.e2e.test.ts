@@ -174,7 +174,7 @@ async function expectLaterChangesApply(
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}.01: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
     `${label}.01: nothing left to plan`,
   ).toEqual([]);
 

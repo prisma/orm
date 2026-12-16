@@ -109,7 +109,7 @@ describe('a contract space whose signature is outside its migration graph', () =
         ],
         meta: {
           spaceId: 'pgvector',
-          signatureHash: UNKNOWN,
+          signature: { storageHash: UNKNOWN },
           targetHash: EXT_C1,
           lastGraphHash: EXT_C1,
           missingMigrations: ['20260102_100000_dddddd'],
@@ -118,12 +118,12 @@ describe('a contract space whose signature is outside its migration graph', () =
     });
   });
 
-  it('refuses db migrate --show with the same envelope as db migrate', async () => {
+  it('refuses db migrate --dry-run with the same envelope as db migrate', async () => {
     const cwd = await projectWithExtensionOffItsGraph();
     const cli = harness(ormConfig(cwd, { extensions: [pgvectorExtension()] }));
 
     const applied = await cli.run(['db', 'migrate', '--json'], { cwd });
-    const shown = await cli.run(['db', 'migrate', '--show', '--json'], { cwd });
+    const shown = await cli.run(['db', 'migrate', '--dry-run', '--json'], { cwd });
 
     expect(shown.exitCode).toBe(2);
     expect(errorOf(shown)).toEqual(errorOf(applied));
@@ -201,7 +201,12 @@ describe('a contract space whose signature is outside its migration graph', () =
     expect(errorOf(run)).toMatchObject({
       error: {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-        meta: { spaceId: 'app', signatureHash: UNKNOWN, targetHash: C2, missingMigrations: [] },
+        meta: {
+          spaceId: 'app',
+          signature: { storageHash: UNKNOWN },
+          targetHash: C2,
+          missingMigrations: [],
+        },
       },
     });
   });
@@ -245,7 +250,7 @@ describe('a contract space whose signature is outside its migration graph', () =
             label: `The database is already at the target, but no migration ends there: author a migration from the nearest contract in the migration graph to ${UNKNOWN}, commit it, and deploy again.`,
           },
         ],
-        meta: { spaceId: 'app', signatureHash: UNKNOWN, targetHash: UNKNOWN },
+        meta: { spaceId: 'app', signature: { storageHash: UNKNOWN }, targetHash: UNKNOWN },
       },
     });
   });

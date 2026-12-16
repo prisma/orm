@@ -12,6 +12,7 @@ function cliThatThrows(thrown: unknown) {
     commands: {
       boom: defineOrmCommand({
         help: { summary: 'Throws whatever the test handed it' },
+        outputSchema: 'test-output.schema.json',
         handler: async () => {
           throw thrown;
         },
@@ -68,6 +69,7 @@ describe('defineOrmCommand', () => {
         commands: {
           wait: defineOrmCommand({
             help: { summary: 'Waits until the run is cancelled' },
+            outputSchema: 'test-output.schema.json',
             handler: (_args, ctx) => {
               setTimeout(() => cancel.abort(), 0);
               return new Promise<never>((_, reject) => {
@@ -122,6 +124,7 @@ describe('defineOrmCommand', () => {
         commands: {
           fine: defineOrmCommand({
             help: { summary: 'Returns a result' },
+            outputSchema: 'test-output.schema.json',
             handler: async (_args, ctx) =>
               ok(
                 ctx.present(

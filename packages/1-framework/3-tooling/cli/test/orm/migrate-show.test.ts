@@ -3,6 +3,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   addExtensionSpace,
   buildProject,
@@ -25,17 +26,17 @@ import {
 afterEach(removeMigrateShowProjects);
 beforeEach(resetMigrateShowMocks);
 
-describe('migrate --show', () => {
+describe('migrate --dry-run', () => {
   it('shows nothing to run when the from-state is already the target', async () => {
     const cwd = await buildProject();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--from', C2.slice(7, 13), '--json'],
+      ['db', 'migrate', '--dry-run', '--from', C2.slice(7, 13), '--json'],
       { cwd },
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ ok: true, migrations: [] });
+    expect(run.presented?.data).toMatchObject({ migrations: [] });
   });
 
   it('resolves --from and --to given as paths to a migration directory', async () => {
@@ -43,13 +44,12 @@ describe('migrate --show', () => {
     const headDir = `migrations/app/20260101_100000_${C2.slice(7, 13)}`;
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--from', `${headDir}^`, '--to', headDir, '--json'],
+      ['db', 'migrate', '--dry-run', '--from', `${headDir}^`, '--to', headDir, '--json'],
       { cwd },
     );
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      ok: true,
       migrations: [expect.objectContaining({ from: C1, to: C2 })],
     });
   });
@@ -58,7 +58,7 @@ describe('migrate --show', () => {
     const cwd = await buildProject();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--from', C2.slice(7, 13), '--to', C1.slice(7, 13), '--json'],
+      ['db', 'migrate', '--dry-run', '--from', C2.slice(7, 13), '--to', C1.slice(7, 13), '--json'],
       { cwd },
     );
 
@@ -70,7 +70,7 @@ describe('migrate --show', () => {
     const cwd = await buildProject();
 
     const run = await harness(ormConfig(cwd, { db: undefined })).run(
-      ['db', 'migrate', '--show', '--json'],
+      ['db', 'migrate', '--dry-run', '--json'],
       { cwd },
     );
 
@@ -79,7 +79,7 @@ describe('migrate --show', () => {
       ok: false,
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
-        why: expect.stringContaining('db migrate --show'),
+        why: expect.stringContaining('db migrate --dry-run'),
       },
     });
   });
@@ -88,7 +88,7 @@ describe('migrate --show', () => {
     const cwd = await buildProject();
 
     const run = await harness(ormConfig(cwd, { db: undefined })).run(
-      ['db', 'migrate', '--show', '--from', '@db', '--json'],
+      ['db', 'migrate', '--dry-run', '--from', '@db', '--json'],
       { cwd },
     );
 
@@ -100,7 +100,7 @@ describe('migrate --show', () => {
         meta: { missingFlags: ['--db'] },
         nextActions: [
           expect.objectContaining({
-            label: expect.stringContaining('db migrate --show --from @db --db $DATABASE_URL'),
+            label: expect.stringContaining('db migrate --dry-run --from @db --db $DATABASE_URL'),
           }),
         ],
       },
@@ -123,15 +123,14 @@ describe('migrate --show', () => {
     });
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--from', EMPTY, '--to', 'prod', '--json'],
+      ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', 'prod', '--json'],
       { cwd },
     );
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      ok: true,
       migrations: [
-        expect.objectContaining({ from: EMPTY, to: C1 }),
+        expect.objectContaining({ to: C1 }),
         expect.objectContaining({ from: C1, to: C2 }),
       ],
     });
@@ -142,7 +141,7 @@ describe('migrate --show', () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--show', '--from', EMPTY, '--to', C1.slice(7, 13)],
+        ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', C1.slice(7, 13)],
         { cwd, isTty: { stdout: true } },
       );
       const lines = drawingLines(run.presented?.presentation.human ?? []);
@@ -159,7 +158,7 @@ describe('migrate --show', () => {
       await addExtensionSpace(cwd);
 
       const run = await harness(ormConfig(cwd, { extensions: [pgvectorExtension()] })).run(
-        ['db', 'migrate', '--show', '--from', EMPTY],
+        ['db', 'migrate', '--dry-run', '--from', EMPTY],
         { cwd, isTty: { stdout: true } },
       );
       const lines = drawingLines(run.presented?.presentation.human ?? []);
@@ -179,15 +178,26 @@ describe('migrate --show', () => {
       );
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--show', '--from', EMPTY, '--to', '@db', '--json'],
+        ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', '@db', '--json'],
         { cwd },
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toEqual({
-        ok: true,
-        migrations: [expect.objectContaining({ from: EMPTY, to: C1 })],
-        summary: '1 migration will run',
+      expect(resultMatchingOutputSchema('db migrate', run.envelope)).toEqual({
+        mode: 'plan',
+        migrations: [expect.objectContaining({ to: C1 })],
+        perSpace: [
+          {
+            spaceId: 'app',
+            kind: 'app',
+            operations: [expect.objectContaining({ id: 'table.users' })],
+          },
+        ],
+        pathDecision: expect.objectContaining({
+          to: C1,
+          selectedPath: [expect.objectContaining({ to: C1, providedInvariants: [] })],
+        }),
+        advancedRef: { name: 'db', hash: C1 },
       });
     });
 
@@ -198,12 +208,12 @@ describe('migrate --show', () => {
       );
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--show', '--to', '@db', '--json'],
+        ['db', 'migrate', '--dry-run', '--to', '@db', '--json'],
         { cwd },
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ ok: true, migrations: [] });
+      expect(run.presented?.data).toMatchObject({ migrations: [] });
     });
 
     it('labels the target @db for --from @empty --to @db', async () => {
@@ -213,7 +223,7 @@ describe('migrate --show', () => {
       );
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--show', '--from', '@empty', '--to', '@db'],
+        ['db', 'migrate', '--dry-run', '--from', '@empty', '--to', '@db'],
         { cwd, isTty: { stdout: true } },
       );
       const dbLines = drawingLines(run.presented?.presentation.human ?? []).filter((line) =>
@@ -236,7 +246,7 @@ describe('migrate --show', () => {
       );
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--show', ...argv, '--json'],
+        ['db', 'migrate', '--dry-run', ...argv, '--json'],
         { cwd },
       );
 
@@ -253,7 +263,7 @@ describe('migrate --show', () => {
         new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]),
       );
 
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', '--json'], {
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
         cwd,
       });
 
@@ -262,7 +272,12 @@ describe('migrate --show', () => {
         ok: false,
         error: {
           code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-          meta: { spaceId: 'app', signatureHash: C2, targetHash: C2, missingMigrations: [] },
+          meta: {
+            spaceId: 'app',
+            signature: { storageHash: C2 },
+            targetHash: C2,
+            missingMigrations: [],
+          },
         },
       });
     });
@@ -279,7 +294,7 @@ describe('migrate --show', () => {
           new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
         );
 
-        const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', ...argv], {
+        const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', ...argv], {
           cwd,
           isTty: { stdout: true },
         });
@@ -294,7 +309,7 @@ describe('migrate --show', () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd, { db: undefined })).run(
-        ['db', 'migrate', '--show', '--from', EMPTY, '--to', '@db', '--json'],
+        ['db', 'migrate', '--dry-run', '--from', EMPTY, '--to', '@db', '--json'],
         { cwd },
       );
 
@@ -307,7 +322,7 @@ describe('migrate --show', () => {
           nextActions: [
             expect.objectContaining({
               label: expect.stringContaining(
-                `db migrate --show --from ${EMPTY} --to @db --db $DATABASE_URL`,
+                `db migrate --dry-run --from ${EMPTY} --to @db --db $DATABASE_URL`,
               ),
             }),
           ],
@@ -320,16 +335,15 @@ describe('migrate --show', () => {
     it('previews the route without applying anything', async () => {
       const cwd = await buildProject();
 
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', '--json'], {
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
         cwd,
       });
 
       expect(run.exitCode).toBe(0);
       expect(mocks.migrate).not.toHaveBeenCalled();
       expect(run.presented?.data).toMatchObject({
-        ok: true,
         migrations: [
-          expect.objectContaining({ spaceId: 'app', from: EMPTY, to: C1 }),
+          expect.objectContaining({ spaceId: 'app', to: C1 }),
           expect.objectContaining({ spaceId: 'app', from: C1, to: C2 }),
         ],
       });
@@ -338,21 +352,24 @@ describe('migrate --show', () => {
     it('keeps the human-only rendering out of the result document', async () => {
       const cwd = await buildProject();
 
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', '--json'], {
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
         cwd,
       });
 
+      expect(resultMatchingOutputSchema('db migrate', run.envelope)).toBeDefined();
       expect(Object.keys(run.presented?.data ?? {}).sort()).toEqual([
+        'advancedRef',
         'migrations',
-        'ok',
-        'summary',
+        'mode',
+        'pathDecision',
+        'perSpace',
       ]);
     });
 
     it('ships the topology as a drawing whose spans carry tone', async () => {
       const cwd = await buildProject();
 
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], {
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], {
         cwd,
         isTty: { stdout: true },
       });
@@ -368,7 +385,7 @@ describe('migrate --show', () => {
     it('announces how many migrations will run', async () => {
       const cwd = await buildProject();
 
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], {
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], {
         cwd,
         isTty: { stdout: true },
       });
@@ -383,7 +400,7 @@ describe('migrate --show', () => {
     it('prints one data line per migration that will run: space, name, from and to', async () => {
       const cwd = await buildProject();
 
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], { cwd });
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], { cwd });
 
       expect(run.stdout).toBe(
         `app\t20260101_100000_111111\t\t${C1}\n` + `app\t20260101_100000_222222\t${C1}\t${C2}\n`,
@@ -393,7 +410,7 @@ describe('migrate --show', () => {
     it('keeps every arrow in the run list in one column', async () => {
       const cwd = await buildProject();
 
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], {
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], {
         cwd,
         isTty: { stdout: true, stderr: true },
       });
@@ -412,7 +429,7 @@ describe('migrate --show', () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--show', '--from', C1, '--json'],
+        ['db', 'migrate', '--dry-run', '--from', C1, '--json'],
         {
           cwd,
         },
@@ -429,7 +446,7 @@ describe('migrate --show', () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--show', '--from', C1, '--to', C2],
+        ['db', 'migrate', '--dry-run', '--from', C1, '--to', C2],
         {
           cwd,
           isTty: { stdout: true },

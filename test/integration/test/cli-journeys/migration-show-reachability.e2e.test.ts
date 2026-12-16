@@ -119,7 +119,7 @@ withTempDir(({ createTempDir }) => {
         expect(
           show.presented?.data,
           'the presented document describes the migration',
-        ).toMatchObject({ ok: true, migration: { space: 'app', name: dirName } });
+        ).toMatchObject({ migration: { spaceId: 'app', dirName } });
       },
       timeouts.typeScriptCompilation,
     );

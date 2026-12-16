@@ -48,7 +48,6 @@ const TO_PSL = FROM_PSL.replace(
 interface NoOperationsPlan {
   readonly operations: readonly unknown[];
   readonly changedStorageEntities: readonly unknown[];
-  readonly summary: string;
 }
 
 type SqliteJourney = JourneyContext & { readonly dbPath: string };
@@ -100,7 +99,6 @@ withTempDir(({ createTempDir }) => {
           {
             operations: planned.operations,
             changedStorageEntities: planned.changedStorageEntities,
-            summary: planned.summary,
           },
           'N1.05: no operations',
         ).toEqual({
@@ -108,7 +106,6 @@ withTempDir(({ createTempDir }) => {
           changedStorageEntities: [
             { plane: 'storage', entityKind: 'valueSet', entityName: 'Role' },
           ],
-          summary: expect.stringContaining('What changed: value set "Role".'),
         });
         const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
         expect(JSON.parse(readFileSync(join(dir, 'ops.json'), 'utf-8')), 'N1.05: ops.json').toEqual(

@@ -109,7 +109,7 @@ function mismatch(
 
 const META = {
   spaceId: 'app',
-  signatureHash: HASH_DELETED,
+  signature: { storageHash: HASH_DELETED },
   targetHash: HASH_B,
   change: DEFAULT_CHANGE,
 };
@@ -421,7 +421,7 @@ describe('errorSignatureOutsideGraph', () => {
       ],
       meta: {
         spaceId: 'pgvector',
-        signatureHash: HASH_DELETED,
+        signature: { storageHash: HASH_DELETED },
         targetHash: HASH_B,
         change: DEFAULT_CHANGE,
         lastGraphHash: HASH_A,

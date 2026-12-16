@@ -428,7 +428,7 @@ export function declaredBins(manifest) {
 /**
  * Import specifiers for every subpath the manifest exports, sorted, as a
  * consumer would write them: `@prisma/orm-toolchain/cli/control-api`, not a file
- * path. Skips `./package.json` (data, not a module), wildcard subpaths
+ * path. Skips `./package.json` and other JSON files (data, not modules), wildcard subpaths
  * (they name no single module), and any export whose resolved target is
  * not importable.
  *
@@ -470,7 +470,7 @@ export function packedEntrySpecifiers(manifest) {
  * @returns {boolean}
  */
 function importableTarget(target) {
-  if (typeof target === 'string') return true;
+  if (typeof target === 'string') return !target.endsWith('.json');
   if (!target || typeof target !== 'object') return false;
   if (Array.isArray(target)) return target.some(importableTarget);
   return ['node-addons', 'node', 'import', 'module', 'default'].some((condition) =>
