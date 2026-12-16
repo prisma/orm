@@ -93,3 +93,40 @@ test('a contract without execution defaults has no create defaults', () => {
     HasExecutionCreateDefault<{ readonly execution?: undefined }, 'public', 'user', 'id'>
   >().toEqualTypeOf<false>();
 });
+
+test('a table and column whose names join to the same path as a defaulted column do not count', () => {
+  type ContractWithSlashes = {
+    readonly execution: {
+      readonly mutations: {
+        readonly defaults: readonly [
+          {
+            readonly ref: {
+              readonly entry: 'a/b';
+              readonly field: 'c';
+              readonly namespace: 'public';
+            };
+            readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
+          },
+        ];
+      };
+    };
+  };
+  expectTypeOf<
+    HasExecutionCreateDefault<ContractWithSlashes, 'public', 'a/b', 'c'>
+  >().toEqualTypeOf<true>();
+  expectTypeOf<
+    HasExecutionCreateDefault<ContractWithSlashes, 'public', 'a', 'b/c'>
+  >().toEqualTypeOf<false>();
+  expectTypeOf<
+    HasExecutionCreateDefault<ContractWithSlashes, never, 'a', 'b/c'>
+  >().toEqualTypeOf<false>();
+});
+
+test('a table name that is not a literal has no create default', () => {
+  expectTypeOf<
+    HasExecutionCreateDefault<ContractWithDefaults, 'public', string, 'id'>
+  >().toEqualTypeOf<false>();
+  expectTypeOf<
+    HasExecutionCreateDefault<ContractWithDefaults, never, string, 'id'>
+  >().toEqualTypeOf<false>();
+});
