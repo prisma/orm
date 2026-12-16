@@ -1097,17 +1097,17 @@ Per-repo stop conditions beyond the canonical ones:
 
 **Reference incident.** Reduce exports, 2026-12: the toolchain's `cli/config-types` path was removed and its generic `defineConfig` sent applications to the facade's `defineConfig`. A bot review pointed out that the facade's helper supplies its own driver, takes only a string connection, requires a contract and rejects `migrations.module`, so a config that names its own family, target, adapter and driver could not move. The path was restored and kept as a listed exception (TML-4078).
 
-### F67. An error gets a field of its own to tell its cases apart, or a case gets a name the project invented
+### F67. An error's payload names its cases after one target's mechanism, when every case needs the same action
 
-**Symptom.** One error code covers several situations, and its `--json` payload carries a new field (`situation: 'releaseCandidateSchema'`) that says which one. Or a message, note or name calls an existing concept by a new name ("Prisma's space", "the release candidates' tables") when the project's vocabulary already has one ("the Prisma contract space").
+**Symptom.** An error code's `--json` payload carries a field whose values name situations (`situation: 'releaseCandidateSchema'`), and each value is named after how one target happens to be built. A caller has nothing to do differently for each value.
 
-**Root cause.** The writer needed to tell two things apart and added the nearest new word, without asking whether the system already distinguishes them. Error codes are how this repository tells failures apart, and the glossary names the concepts; an extra field or name adds a second scheme that callers and readers must learn, and that freezes at `8.0.0`.
+**Root cause.** The writer described what the code saw, not what the caller must do. A payload field with several values is right when callers act differently on each, as `reason` does on `MIGRATION.INSTALLED_SPACE_UNREACHABLE` ([ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When every case has one remedy, the field only adds a value set that freezes at `8.0.0`, and a name tied to one target misleads on the others.
 
-**Detection signal.** A new key in an error's `meta` whose values name cases; a noun phrase in a message or doc that does not appear in the glossary or the code's type names.
+**Detection signal.** A new key in an error's `meta` whose values are named after a target's internals, or whose values all lead to the same advice.
 
-**Mitigation.** If callers must act differently on two cases, give each its own error code. If they act the same, use one code with no case field. Name a concept with the word the glossary or the code already uses for it, and if the concept is the same as an existing one with a new implementation, keep the existing name.
+**Mitigation.** For each value, write down what the caller does. If the actions differ, keep the field (or split the code) and name the values after what the caller must know. If they are the same, drop the field.
 
-**Reference incident.** Prisma's own tables, 2026-12: `CONTRACT.PRISMA_SPACE_BEHIND` carried `meta.situation`, a value named after PostgreSQL's schema rename, and notes called the space "the Prisma space" and the release candidates' layout "the release candidates' tables". prisma/orm#31429 renamed the code to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload, and prisma/orm#31450 reworded the messages to "the records Prisma keeps for itself in this database".
+**Reference incident.** Prisma's own tables, 2026-12: `CONTRACT.PRISMA_SPACE_BEHIND` carried `meta.situation`, named after PostgreSQL's schema rename, though every case was handled by running the project's usual command. prisma/orm#31429 renamed the code to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload.
 
 ### F68. A reader is designed to explain a state that its data cannot tell apart
 

@@ -1,6 +1,6 @@
 # ADR 344 — Storing contracts in the database is a family capability that a project setting controls
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-15
 **Domain:** Migration System, Adapters & Targets
 **Changes:** [ADR 207](ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md) (a new capability, the first that reads the database and whose presence depends on the target's adapter), [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md), [ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md) and [ADR 240](ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md) (PostgreSQL's table of contracts is filled only while the project stores contracts; the table itself stays). Each is updated in place.
@@ -172,6 +172,7 @@ Five things are new for an ADR 207 capability:
 
 ## Consequences
 
+- A migration whose contract is not stored leaves two gaps in a reader such as Prisma Studio: the schema it leads to, and the change made by the next migration, which starts from it.
 - A reader of stored contracts handles three cases: a target that never stores contracts, a migration whose contract is missing for whatever reason, and a found contract.
 - A target author who adds a contract store declares `contractStore` on the adapter descriptor, implements both methods, and creates the table in the migrations of the target's Prisma contract space, so it exists whatever the setting. Its migration runner hands each edge's `destinationContractJson` to the family's `writeLedgerEntry`, which takes it as a required key so a runner cannot leave it out by accident; every SQL runner in this repository already does. The store keeps one copy per storage hash, returns the stored JSON value, and returns `undefined` for an unknown hash.
 - A target that stored contracts inside its adapter's `writeLedgerEntry` stops storing them once it is built against this release, without any error: the contract is no longer passed to that method, and an implementation whose own parameter type still declares the optional field type-checks and finds it `undefined`. It stores again once it declares the store.

@@ -128,7 +128,7 @@ const NEVER_RELEASED = NAMES.neverReleased;
 const NEVER_RELEASED_NAME = wholeWord(NEVER_RELEASED);
 
 /** Error codes that existed only between two commits of the rename: banned everywhere outside history, even in backticks. */
-export const NEVER_RELEASED_CODES = NAMES.neverReleasedCodes;
+const NEVER_RELEASED_CODES = NAMES.neverReleasedCodes;
 const NEVER_RELEASED_CODE = wholeWord(NEVER_RELEASED_CODES);
 
 const IMPORTS_PRISMA = /(?:\bfrom\s*|\bimport\s*\(\s*)['"]@(?:prisma\/orm-|internal\/)/;

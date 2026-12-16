@@ -13,7 +13,7 @@ Store the current contract identity in a small, reserved table, `prisma.signatur
 - The SQL runtime checks the signature once per runtime, before its first use of the database, and warns on a difference (see Verification). The MongoDB runtime does not check it
 - Cross-environment drift is reported with structured errors and remediation guidance, never auto-patched
 
-The record is called the contract signature because `db sign` writes it, and it says which contract a contract space was signed with. In prose it is "contract signature", which keeps it apart from a cryptographic signature and from a PostgreSQL function signature. The release candidates called it the marker, a word that says nothing to someone who finds the table in their database. "State" was rejected because everything Prisma stores is state, and "history" because the ledger, not the signature, is the record of what happened.
+The record is called the contract signature because `db sign` writes it, and it says which contract a contract space was signed with. In prose it is "contract signature", which keeps it apart from a cryptographic signature and from a PostgreSQL function signature.
 
 ## Contract signature schema
 
@@ -163,6 +163,9 @@ createRunner({
 - **Storing the hash outside the database in an app config store**: rejected because it breaks the invariant that the database can self-describe its contract
 - **The policies under the application row's `meta`, in the contract signature**, as the release candidates did. Rejected on every target: the policies govern every space in the database, so a row that belongs to one space is the wrong place for them, and a reader had to know which space's row held them.
 - **The contract's JSON in the signature**, for drift analysis. Rejected: nothing read it, every writer wrote `NULL`, and a contract is large. Where contracts are kept, PostgreSQL's `prisma.contract` keeps them once per hash, unless the project turns storing off ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)).
+- **"Marker", the release candidates' name for the record.** Rejected: it says nothing to someone who finds the table in their database.
+- **"State" for the record.** Rejected: everything Prisma stores is state, so the word tells the reader nothing.
+- **"History" for the ledger.** Rejected: a ledger means exactly what the table is, an append-only record of what was applied.
 - **Recording a full migration history as the source of truth**: retained as an optional ledger for audit, but the signature remains the authoritative state
 
 ## Consequences

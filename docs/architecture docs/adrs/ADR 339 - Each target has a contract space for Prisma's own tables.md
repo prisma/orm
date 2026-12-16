@@ -1,6 +1,6 @@
 # ADR 339 — Each target has a contract space for Prisma's own tables
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-27
 **Domain:** Migration System, Adapters & Targets
 **Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `prisma.config`). Each is updated in place. On PostgreSQL the contract signature is split into `prisma.signatures` and `prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)). Supersedes [ADR 042](ADR%20042%20-%20Contract%20Signature%20Evolution.md).
@@ -80,7 +80,7 @@ The migrating role must own Prisma's tables, since a later migration that adds a
 
 A database records the hash of each migration of this space it ran and of the contract each one reached. A later release finds the database's form only through those hashes. So once a release has shipped a migration of this space, its hash and the hash of the contract it reaches stay as they are for every later release. A change to the emitter or to the hashing rules that would change them must keep the released ones.
 
-The release candidates shipped migrations of this space that `8.0.0` does not need to keep as steps. At `8.0.0` they are squashed into the fewest migrations possible, and `8.0.0` still recognises every hash a release candidate's database may have recorded, treating it as a database that must run the first migration again. That is safe because each step of the first migration skips what already holds.
+The release candidates shipped migrations of this space that `8.0.0` does not need to keep as steps. At `8.0.0` they are to be squashed into the fewest migrations possible, and `8.0.0` must still recognise every hash a release candidate's database may have recorded, treating it as a database that must run the first migration again. That is safe because each step of the first migration skips what already holds.
 
 ### A database that is ahead of the installed release
 
@@ -124,6 +124,8 @@ The runner takes its lock before it applies anything, and the phase read the spa
 
 - On the first migration, the second then finds `prisma.signatures` in place, so the schema counts as Prisma's; every step's result already holds and is skipped, and it writes a second ledger row for the Prisma contract space. The tables and the user's data are correct.
 - On a later migration, the runner refuses the second because the row moved under it. The phase reads the row again, finds it up to date, and carries on.
+
+The second row on the first migration is left as it is. The cause is that a plan from the empty contract has no starting signature, and every runner skips its check of the starting signature in that case. Preventing it would mean passing the runner the signature the caller read, `null` included, and checking it under the lock, a change to the runner interface of every target. A second identical ledger row changes no table and no data; the only visible effect is that the Prisma contract space's history lists its first migration twice. `db migrate` on a database with no application signature has the same race, with the same result.
 
 ## Where this stands
 

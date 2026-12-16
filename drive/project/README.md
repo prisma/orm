@@ -33,7 +33,7 @@ A defect a slice's review or QA finds and does not fix becomes a slice of the sa
 
 ## Slices built in other repositories
 
-A session that builds a slice in another repository follows that repository's review rules, so its brief says who must approve the pull request before it merges. A bot reviewer's approval is not that approval unless the repository says so. (Added 2026-12-16, Prisma's own tables: a Studio slice merged on a bot's approval.) When the slice merges, read it against this repository's docs ([F63](../calibration/failure-modes.md#f63-a-slice-built-in-another-repository-departs-from-the-design-and-our-decision-record-and-skill-keep-describing-the-design)).
+A session that builds a slice in another repository follows that repository's review rules, so its brief says who must approve the pull request before it merges. A bot reviewer's approval is not that approval unless the repository says so. (Added 2026-12-16, Prisma's own tables: a Studio slice merged on a bot's approval, so no person had read it before it reached Studio's main branch.) When the slice merges, read it against this repository's docs ([F63](../calibration/failure-modes.md#f63-a-slice-built-in-another-repository-departs-from-the-design-and-our-decision-record-and-skill-keep-describing-the-design)).
 
 ## Status-update cadence
 
