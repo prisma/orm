@@ -65,6 +65,15 @@ export function detectIndexNaming(index: IndexAttributeSource): AttributeNaming 
     : { kind: 'exact' };
 }
 
+function indexFieldText(fieldName: string, column: IndexColumn | undefined): string {
+  if (column === undefined || typeof column === 'string') return fieldName;
+  const direction =
+    column.direction === undefined ? [] : [column.direction === 'desc' ? 'Desc' : 'Asc'];
+  const nulls =
+    column.nulls === undefined ? [] : [`nulls: ${column.nulls === 'first' ? 'First' : 'Last'}`];
+  return `sort(${[fieldName, ...direction, ...nulls].join(', ')})`;
+}
+
 function namingArg(naming: AttributeNaming, exactName: string): PslAttributeArgument {
   return naming.kind === 'wire'
     ? namedArg('name', `"${escapePslString(naming.prefix)}"`)
@@ -82,7 +91,11 @@ export function buildIndexAttribute(
 ): PslModelAttribute {
   const args: PslAttributeArgument[] = [];
   if (fieldNames !== undefined) {
-    args.push(positionalArg(`[${fieldNames.join(', ')}]`));
+    args.push(
+      positionalArg(
+        `[${fieldNames.map((fieldName, position) => indexFieldText(fieldName, index.columns?.[position])).join(', ')}]`,
+      ),
+    );
   } else {
     assertDefined(
       index.expression,
