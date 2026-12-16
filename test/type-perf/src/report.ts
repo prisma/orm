@@ -53,8 +53,6 @@ function updateRow(update: BudgetUpdate): string[] {
         formatted(update.anchor),
         'remove the anchor of a deleted case',
       ];
-    case 'stopsGrowing':
-      return [update.caseName, '', '', '', 'remove from `growsWithSchema`'];
   }
 }
 
@@ -64,7 +62,7 @@ export function report(input: ReportInput): string {
     input.overBudget.length > 0 || input.scaling.length > 0 || input.updates.length > 0;
   if (!failed) {
     lines.push(
-      'Every case is within its budget and grows with the schema only where allowed, and `budgets.json` is up to date.',
+      'Every case is within its budget and costs the same on every schema size, and `budgets.json` is up to date.',
       '',
     );
   }
@@ -101,21 +99,14 @@ export function report(input: ReportInput): string {
     lines.push(
       '### Grows with the schema',
       '',
-      'A query must cost the same number of instantiations on every schema size. Only the cases listed in `growsWithSchema` in `budgets.json` may grow, and only by `maxGrowthWithSchema`.',
+      'A query must cost the same number of instantiations on every schema size.',
       '',
       ...table(
-        ['Case', 'TypeScript', 'Small schema', 'Large schema', 'Limit', 'Rule'],
-        input.scaling.map((s) => [
-          s.caseName,
-          s.compiler,
-          formatted(s.small),
-          formatted(s.large),
-          formatted(s.limit),
-          s.allowedToGrow ? 'listed in growsWithSchema' : 'must cost the same',
-        ]),
+        ['Case', 'TypeScript', 'Small schema', 'Large schema'],
+        input.scaling.map((s) => [s.caseName, s.compiler, formatted(s.small), formatted(s.large)]),
       ),
       '',
-      'Look for a type that walks every model, relation or default of the contract for each query, and make the query read only what belongs to its own model. Never add a case to `growsWithSchema`; only a person edits that list.',
+      'Look for a type that walks every model, relation or default of the contract for each query, and make the query read only what belongs to its own model.',
       '',
       `Run \`pnpm type-perf:explain ${input.scaling[0]?.caseName} --models ${input.scaling[0]?.largeModels}\` to see which types depend on the size of the schema.`,
       '',

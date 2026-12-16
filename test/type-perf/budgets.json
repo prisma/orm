@@ -1,8 +1,6 @@
 {
   "margin": 0.15,
   "minimumHeadroom": 1000,
-  "maxGrowthWithSchema": 1.5,
-  "growsWithSchema": [],
   "anchors": {
     "client": {
       "10": {
