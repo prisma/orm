@@ -54,12 +54,12 @@ export function errorPolicyMismatch(args: {
       why,
       fix: report,
       nextActions: [chooseAction(report)],
-      meta: { spaceId, refName, differences },
+      meta: { spaceId, ref: { name: refName }, differences },
     },
   );
 }
 
-export type ChangePolicyCheckedCommand = 'db update' | 'db sign' | 'db migrate';
+export type ChangePolicyCheckedCommand = 'db init' | 'db update' | 'db sign' | 'db migrate';
 
 /** Where a refused policy comes from: the database, or the ref a run consents to record or a plan is made for. */
 export type PolicySource =

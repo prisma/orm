@@ -15,7 +15,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -24,18 +25,11 @@ const FAKE_MIGRATIONS_DIR = '/tmp/__test-db-update-migrations';
 const noQuestions = async (questions: readonly PlanQuestion[]) =>
   questions.map((question) => ({ verb: 'delete' as const, text: question.subject }));
 
-function signatureRecord(
-  meta: Record<string, unknown>,
-  storageHash = 'origin',
-): ContractSignatureRecord {
+function signatureRecord(storageHash = 'origin'): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta,
     invariants: [],
   };
 }
@@ -58,9 +52,7 @@ function createMockFamilyInstance(overrides?: {
     familyId: 'sql',
     signatureLocation: 'prisma.signatures',
     readAllSignatures: overrides?.readAllSignatures ?? (async () => new Map()),
-    readDatabaseConfig: async () =>
-      overrides?.config ??
-      configOfAppSignature((overrides?.readAllSignatures ?? (async () => new Map()))()),
+    readDatabaseConfig: async () => overrides?.config ?? databaseConfig(),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -159,6 +151,7 @@ function update(args: {
       args.executeSpy === undefined ? undefined : { executeSpy: args.executeSpy },
     ),
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: FAKE_MIGRATIONS_DIR,
     answerQuestions: noQuestions,
     targetId: 'postgres',
@@ -179,7 +172,8 @@ describe('executeDbUpdate, database policies', () => {
       const execute = vi.fn();
       const result = await update({
         mode,
-        signatures: new Map([['app', signatureRecord(MIGRATE_ONLY)]]),
+        signatures: new Map([['app', signatureRecord()]]),
+        config: MIGRATE_ONLY,
         executeSpy: execute,
       });
 
@@ -232,23 +226,11 @@ describe('executeDbUpdate, database policies', () => {
     expect(envelope?.fix).not.toContain('cannot adopt it');
   });
 
-  it("refuses by the change policy the database's config records, whatever the signatures record", async () => {
-    const result = await update({
-      mode: 'plan',
-      signatures: new Map([['app', signatureRecord({})]]),
-      config: MIGRATE_ONLY,
-    });
-
-    expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-      code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
-      meta: { command: 'db update', change: ['migrate'] },
-    });
-  });
-
   it('ends the plan it advises at the ref db update was given', async () => {
     const result = await update({
       mode: 'plan',
-      signatures: new Map([['app', signatureRecord(MIGRATE_ONLY, EMPTY_CONTRACT_HASH)]]),
+      signatures: new Map([['app', signatureRecord(EMPTY_CONTRACT_HASH)]]),
+      config: MIGRATE_ONLY,
       ref: { name: 'dev', hash: 'dummy', invariants: [] },
     });
 
@@ -268,7 +250,7 @@ describe('executeDbUpdate, database policies', () => {
       code: 'MIGRATION.POLICY_MISMATCH',
       meta: {
         spaceId: 'app',
-        refName: 'dev',
+        ref: { name: 'dev' },
         differences: [
           { setting: 'change', declared: ['reconcile'], inForce: ['migrate', 'reconcile'] },
         ],
@@ -364,6 +346,7 @@ describe('executeDbUpdate, database policies', () => {
       mode: 'plan',
       migrations: createMockMigrations(),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -383,7 +366,7 @@ describe('executeDbUpdate, database policies', () => {
           label: 'Pass the contract the ref names, or a ref whose hash is dummy.',
         },
       ],
-      meta: { refName: 'dev', refHash: 'elsewhere', contractStorageHash: 'dummy' },
+      meta: { ref: { name: 'dev', hash: 'elsewhere' }, contractStorageHash: 'dummy' },
     });
     expect(readAllSignatures).not.toHaveBeenCalled();
   });

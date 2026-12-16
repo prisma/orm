@@ -53,7 +53,7 @@ export interface InstalledContractSpaceApplied {
 }
 
 /**
- * Brings a contract space that an installed package carries up to date: reads the space's own signature row, classifies it with {@link classifyInstalledSpaceRow}, and when it is behind, applies the path from it to the head with the target's runner, in one call for this space alone. Reads nothing from the user's repository. A database without the signature table reads as having no row, so the path then starts from the empty contract.
+ * Brings the Prisma contract space, the `_prisma` space a target carries, up to date; its errors, such as `MIGRATION.INSTALLED_SPACE_UNREACHABLE`, describe that space to the user as the records Prisma keeps for itself in the database. It reads the space's own signature row, classifies it with {@link classifyInstalledSpaceRow}, and when it is behind, applies the path from it to the head with the target's runner, in one call for this space alone. Reads nothing from the user's repository. A database without the signature table reads as having no row, so the path then starts from the empty contract.
  *
  * When the runner fails because another command moved the row after it was read (`MIGRATION.SIGNATURE_ORIGIN_MISMATCH`), it reads the row again and classifies it again, once: at or ahead of the head it returns that, still behind it plans and runs again, and a second such failure is returned.
  *
@@ -145,7 +145,9 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
         destinationContract,
         policy: EVERY_OPERATION_CLASS,
         frameworkComponents: inputs.frameworkComponents,
-        migrationEdges,
+        migrationEdges: migrationEdges.map(
+          ({ destinationContractJson: _releaseContract, ...edge }) => edge,
+        ),
         strictVerification: false,
       },
     ],

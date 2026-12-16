@@ -7,7 +7,7 @@
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "__unbound__",
+        "schema": "unbound",
         "objectType": "table",
         "name": "telemetry_event"
       }
@@ -38,7 +38,7 @@
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "__unbound__",
+        "schema": "unbound",
         "objectType": "index",
         "name": "telemetry_event_ingestedAt_idx",
         "table": "telemetry_event"

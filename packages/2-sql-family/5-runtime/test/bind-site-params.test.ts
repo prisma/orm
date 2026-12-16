@@ -1,4 +1,4 @@
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { PreparedParamRef } from '@internal/sql-relational-core/ast';
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
 import { createFunctions } from '@internal/sql-relational-core/functions';

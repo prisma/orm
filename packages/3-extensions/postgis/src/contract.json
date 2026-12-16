@@ -13,7 +13,14 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "public": {
+        "entries": {
+          "table": {}
+        },
+        "id": "public",
+        "kind": "postgres-schema"
+      },
+      "unbound": {
         "entries": {
           "extension": {
             "postgis": {
@@ -23,18 +30,11 @@
           },
           "table": {}
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "postgres-unbound-schema"
-      },
-      "public": {
-        "entries": {
-          "table": {}
-        },
-        "id": "public",
-        "kind": "postgres-schema"
       }
     },
-    "storageHash": "d0532f55e658eb96bc3a3b8d60dfbc43d62ca19a98c180dcd36f57e55fc54f46",
+    "storageHash": "f8dfae5efbc2dc743759647b8178393275aec011f51d684a37c3d1112c99566e",
     "types": {
       "geometry": {
         "codecId": "pg/geometry@1",

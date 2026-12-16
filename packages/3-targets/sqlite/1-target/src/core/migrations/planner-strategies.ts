@@ -15,15 +15,17 @@
 import {
   extractCodecControlHooks,
   type FieldStatementColumns,
-  type MigrationOperationClass,
-  type MigrationOperationPolicy,
   type SqlSlot,
   type StatementColumn,
 } from '@internal/family-sql/control';
 import type { TypeLookups } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
-import { issueOutcome } from '@internal/framework-components/control';
+import {
+  issueOutcome,
+  type MigrationOperationClass,
+  type MigrationOperationPolicy,
+} from '@internal/framework-components/control';
 import {
   RelationalSchemaNodeKind,
   type SqlColumnIR,

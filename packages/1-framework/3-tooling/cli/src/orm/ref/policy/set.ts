@@ -7,6 +7,8 @@ import {
 } from '../../../control-api/operations/ref-policies';
 import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
+import { refPolicyEditOutputOf } from '../../output/ref';
+import { outputSchemaSpecifier } from '../../output/schema-files';
 import { editPresentations } from './presentation';
 import { NOT_A_REASON_TO_CHANGE, planCheckSentence, refPositional } from './text';
 
@@ -36,6 +38,7 @@ export function createRefPolicySetCommand(
         'migration ref policy set staging --change migrate --change reconcile --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration ref policy set'),
     args: {
       positionals: { ref: positional.string(refPositional) },
       flags: {
@@ -68,10 +71,11 @@ export function createRefPolicySetCommand(
         { config: ctx.config, cwd: ctx.cwd },
       );
       if (!result.ok) return notOk(normalizeError(result.failure));
+      const output = refPolicyEditOutputOf(result.value.result);
       return ok(
         ctx.present(
-          { data: result.value.result },
-          editPresentations(result.value, ctx.cwd, {
+          { data: output },
+          editPresentations(result.value, output, ctx.cwd, {
             nothingChanged: 'already declares these policies',
             closing: (changes) => closing(ref, changes),
           }),

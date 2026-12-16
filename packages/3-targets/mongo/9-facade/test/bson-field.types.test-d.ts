@@ -1,6 +1,6 @@
 import type { InferModelRow } from '@internal/mongo-contract';
 import type { CreateInput } from '@internal/mongo-orm';
-import type { BsonInputValue, BsonValue } from '@internal/target-mongo/codec-types';
+import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
 import type { BSONSymbol, Code, MaxKey, MinKey } from 'mongodb';
 import { expectTypeOf, test } from 'vitest';
 import { defineContract } from '../src/exports/contract-builder';

@@ -9,7 +9,7 @@ import type {
   ControlTargetDescriptor,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
-import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { notOk, ok } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
 import { createContract, timeouts } from '@repo/test-utils';
@@ -932,15 +932,11 @@ describe('ControlClient progress emission', () => {
     });
   });
 
-  describe('the Prisma space', () => {
+  describe('the Prisma contract space', () => {
     const prismaRow = {
       storageHash: 'prisma-head',
       profileHash: 'profile',
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: new Date('2026-12-02T00:00:00.000Z'),
-      appTag: null,
-      meta: {},
       invariants: [],
     };
     const appRow = { ...prismaRow, storageHash: 'app-head' };
@@ -950,7 +946,7 @@ describe('ControlClient progress emission', () => {
         createMockComponents();
       mockFamilyInstance.readAllSignatures = async () =>
         new Map([
-          [PRISMA_SPACE_ID, prismaRow],
+          [PRISMA_CONTRACT_SPACE_ID, prismaRow],
           ['app', appRow],
         ]);
       const client = createControlClient({
@@ -979,7 +975,7 @@ describe('ControlClient progress emission', () => {
         operationCount: 1,
       };
       mockFamilyInstance.readLedger = async () => [
-        { ...entry, space: PRISMA_SPACE_ID },
+        { ...entry, space: PRISMA_CONTRACT_SPACE_ID },
         { ...entry, space: 'app' },
       ];
       const client = createControlClient({
@@ -1000,7 +996,7 @@ describe('ControlClient progress emission', () => {
       const { mockFamily, mockTarget, mockAdapter, mockDriverDescriptor, mockFamilyInstance } =
         createMockComponents();
       const entry = {
-        space: PRISMA_SPACE_ID,
+        space: PRISMA_CONTRACT_SPACE_ID,
         migrationName: '20261126T1200_create_prisma_tables',
         migrationHash: 'mig',
         from: null,
@@ -1009,7 +1005,7 @@ describe('ControlClient progress emission', () => {
         operationCount: 1,
       };
       mockFamilyInstance.readLedger = async ({ space }) =>
-        space === PRISMA_SPACE_ID ? [entry] : [];
+        space === PRISMA_CONTRACT_SPACE_ID ? [entry] : [];
       const client = createControlClient({
         family: mockFamily,
         target: mockTarget,
@@ -1018,7 +1014,7 @@ describe('ControlClient progress emission', () => {
       });
 
       await client.connect('postgres://test');
-      const entries = await client.readLedger(PRISMA_SPACE_ID);
+      const entries = await client.readLedger(PRISMA_CONTRACT_SPACE_ID);
       await client.close();
 
       expect(entries).toEqual([entry]);
@@ -1033,11 +1029,7 @@ describe('ControlClient progress emission', () => {
       const expectedSignature = {
         storageHash: 'abc',
         profileHash: 'def',
-        contractJson: null,
-        canonicalVersion: 1,
         updatedAt: new Date(),
-        appTag: null,
-        meta: {},
         invariants: [],
       };
       mockFamilyInstance.readSignature = async () => expectedSignature;

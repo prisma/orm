@@ -1,11 +1,11 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   type AggregateExpr,
   AndExpr,
   type AnyExpression,
   BinaryExpr,
-  type CodecRef,
   LiteralExpr,
   NotExpr,
   NullCheckExpr,
@@ -14,7 +14,7 @@ import {
   ProjectionItem,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { plainAggregateExpr, resolveAggregate } from './aggregate-codecs';

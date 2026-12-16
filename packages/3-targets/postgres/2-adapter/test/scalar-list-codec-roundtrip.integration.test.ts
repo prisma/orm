@@ -9,10 +9,14 @@
  * as booleans or numbers.
  */
 
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import postgresRuntimeDriverDescriptor from '@internal/driver-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {
   BinaryExpr,

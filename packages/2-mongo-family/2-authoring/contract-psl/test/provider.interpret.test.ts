@@ -7,13 +7,7 @@ import type {
 import type { AuthoringEntityContext } from '@internal/framework-components/authoring';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
-import {
-  buildSymbolTable,
-  createBinder,
-  jsonValue,
-  mapBlock,
-  mapPslDiagnostics,
-} from '@internal/psl-parser';
+import { buildSymbolTable, createBinder, mapBlock, mapPslDiagnostics } from '@internal/psl-parser';
 import {
   hasPslInterpreter,
   type PslInterpretCapable,
@@ -21,6 +15,7 @@ import {
   withSeedDiagnostics,
 } from '@internal/psl-parser/interpret';
 import { PslSources, parse } from '@internal/psl-parser/syntax';
+import { jsonValue } from '@internal/psl-parser/test';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeUnresolvedMongoType } from '../src/describe-unresolved-type';
@@ -45,7 +40,7 @@ const mongoScalarAuthoringTypes = {
 function createMongoTestContext(overrides?: Partial<ContractSourceContext>): ContractSourceContext {
   return {
     composedExtensions: [],
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     composedExtensionContracts: new Map(),
     authoringContributions: {
       dataTypes: {},
@@ -80,7 +75,7 @@ function buildInterpretInput(
   const { symbolTable } = buildSymbolTable({
     documents: [document],
     sources,
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
   });
   const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
   return {
@@ -373,7 +368,7 @@ it('attributes multi-document semantic failures to the owning file, not the entr
     [owned.document.syntax, owned.sources.sourceFileFor(owned.document.syntax)],
   ]);
   const { symbolTable } = buildSymbolTable({
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     documents: [entry.document, owned.document],
     sources,
   });

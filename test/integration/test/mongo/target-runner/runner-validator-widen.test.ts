@@ -1,10 +1,8 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import type { MigrationPlan } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
@@ -21,6 +19,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -58,6 +57,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 function makeContractWithValidator(
@@ -84,8 +84,8 @@ function makeContractWithValidator(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: { [collectionName]: collection } },
         },
@@ -159,6 +159,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -234,6 +235,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -285,6 +287,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: staleOriginIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

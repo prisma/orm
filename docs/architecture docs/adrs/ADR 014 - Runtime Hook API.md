@@ -8,8 +8,8 @@ We support multiple authoring lanes that all emit a Plan: SQL DSL, ORM over DSL,
 
 ## Decision
 
-Ship a lane-neutral hook API v1 with execution mode selection (per ADR 125):
-- Execution returns `AsyncIterable<Row>` immediately with runtime-managed buffering/streaming
+Ship a lane-neutral hook API v1:
+- Execution returns `AsyncIterable<Row>` immediately; how rows arrive is the driver's business ([ADR 124](ADR%20124%20-%20Unified%20Async%20Iterable%20Execution%20Surface.md))
 - Four main hooks: `beforeCompile`, `beforeExecute`, `afterExecute`, `onError`, plus optional per-row `onRow`
 - Per-row `onRow` enables light, incremental observation without buffering the entire result
 - Hooks operate on immutable inputs and return derived outputs; plugins must not mutate provided objects

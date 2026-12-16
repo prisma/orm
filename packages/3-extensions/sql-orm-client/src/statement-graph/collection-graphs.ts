@@ -4,11 +4,11 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   type AnyExpression,
   ColumnRef,
-  checkLimitOffset,
   type ProjectionItem,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   hasContractCapability,

@@ -48,6 +48,7 @@
     "@internal/emitter": "workspace:8.0.0-rc.28",
     "@internal/mongo-codec": "workspace:8.0.0-rc.28",
     "@internal/mongo-emitter": "workspace:8.0.0-rc.28",
+    "@internal/mongo-value": "workspace:8.0.0-rc.28",
     "@internal/psl-parser": "workspace:8.0.0-rc.28",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",

@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 
 /** A declared namespace coordinate, where an omitted or empty one means the target's default namespace. */
 export function namespaceIdOrDefault(

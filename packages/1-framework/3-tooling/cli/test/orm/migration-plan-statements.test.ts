@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { errorMigrationPlanningFailed, errorUnfilledPlaceholder } from '../../src/utils/cli-errors';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   ADDITIVE_OP,
@@ -59,11 +60,20 @@ async function renamingProject(options: { readonly history: boolean } = { histor
   return project;
 }
 
-const profileToUser = {
+/** The rename as the planner receives it. */
+const profileToUserResolved = {
   kind: 'rename',
   entity: 'model',
   from: { namespaceId: 'app', model: 'Profile' },
   to: { namespaceId: 'app', model: 'User' },
+};
+
+/** The rename as the result reports it. */
+const profileToUser = {
+  kind: 'rename',
+  entity: 'model',
+  fromCoordinate: { namespaceId: 'app', model: 'Profile' },
+  toCoordinate: { namespaceId: 'app', model: 'User' },
 };
 
 describe('migration plan --rename', () => {
@@ -78,7 +88,7 @@ describe('migration plan --rename', () => {
     expect(run.exitCode).toBe(0);
     expect(statementsReceived).toEqual([
       [
-        profileToUser,
+        profileToUserResolved,
         {
           kind: 'rename',
           entity: 'model',
@@ -100,7 +110,6 @@ describe('migration plan --rename', () => {
       appliedStatements: [
         {
           statement: profileToUser,
-          description: 'rename model "Profile" to "User"',
           operationIndexes: [0],
         },
       ],
@@ -133,9 +142,9 @@ describe('migration plan --rename', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.STATEMENT_UNRESOLVED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.STATEMENT_UNRESOLVED' },
     });
     expect(statementsReceived).toEqual([]);
     expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
@@ -146,9 +155,9 @@ describe('migration plan --rename', () => {
     const run = await harness(project).run(['migration', 'plan', '--rename', 'Profile', '--json'], {
       cwd: project.dir,
     });
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.STATEMENT_INVALID' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.STATEMENT_INVALID' },
     });
   });
 
@@ -158,14 +167,11 @@ describe('migration plan --rename', () => {
       ['migration', 'plan', '--from', '@empty', '--rename', 'Profile:User', '--json'],
       { cwd: project.dir },
     );
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.STATEMENT_UNRESOLVED',
-          why: expect.stringContaining('origin contract has no model "Profile" (models: (none))'),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.STATEMENT_UNRESOLVED',
+        why: expect.stringContaining('origin contract has no model "Profile" (models: (none))'),
       },
     });
   });
@@ -238,7 +244,7 @@ describe('migration plan --rename', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(statementsReceived).toEqual([[], [profileToUser]]);
+    expect(statementsReceived).toEqual([[], [profileToUserResolved]]);
     expect(run.presented?.data).toMatchObject({
       appliedStatements: [{ statement: profileToUser }],
     });
@@ -252,10 +258,7 @@ describe('migration plan --rename', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } });
     expect(await plannedDirs(project)).toEqual([]);
   });
 
@@ -271,7 +274,7 @@ describe('migration plan --rename', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      pendingPlaceholders: true,
+      placeholderPaths: [expect.any(String)],
       operations: [{ id: ADDITIVE_OP.id }],
       appliedStatements: [{ statement: profileToUser, operationIndexes: [0] }],
     });
@@ -295,7 +298,9 @@ describe('migration plan --rename', () => {
     }).run(['migration', 'plan', '--name', 'delta'], { cwd: project.dir });
 
     const [baseline, delta] = await plannedDirs(project);
-    expect(run.presented?.data).toMatchObject({ pendingPlaceholders: true });
+    expect(run.presented?.data).toMatchObject({
+      placeholderPaths: [expect.stringContaining(delta ?? '')],
+    });
     const edit = run.presented?.presentation.next?.find((action) => action.kind === 'edit-file');
     expect(edit?.label).toContain(`${delta}/migration.ts`);
     expect(edit?.label).not.toContain(`${baseline}`);
@@ -319,7 +324,6 @@ describe('migration plan --rename', () => {
       appliedStatements: [
         {
           statement: profileToUser,
-          description: 'rename model "Profile" to "User"',
           operationIndexes: [],
         },
       ],
@@ -348,11 +352,8 @@ describe('migration plan --rename', () => {
     );
 
     const conflictKind = (run: typeof refused) => {
-      const terminal = run.json.at(-1);
-      const error =
-        terminal !== undefined && terminal.kind === 'result' && !terminal.envelope.ok
-          ? terminal.envelope.error
-          : undefined;
+      const envelope = run.envelope;
+      const error = envelope !== undefined && !envelope.ok ? envelope.error : undefined;
       const conflicts = error?.meta?.['conflicts'];
       return Array.isArray(conflicts) ? conflicts[0]?.kind : undefined;
     };
@@ -398,13 +399,6 @@ describe('migration plan --convert and --backfill', () => {
     loss: 'typeChange',
   } as const;
 
-  function envelopeOf(run: { readonly json: readonly unknown[] }) {
-    const terminal = run.json.at(-1) as
-      | { readonly kind: string; readonly envelope?: unknown }
-      | undefined;
-    return terminal?.kind === 'result' ? terminal.envelope : undefined;
-  }
-
   it('hands the planner the resolved convert and backfill statements with the renames, in the order given', async () => {
     const project = await typeChangeProject();
     const statementsReceived: unknown[][] = [];
@@ -430,9 +424,7 @@ describe('migration plan --convert and --backfill', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const actions = JSON.stringify(
-      (envelopeOf(run) as { readonly error: { readonly nextActions: unknown } }).error.nextActions,
-    );
+    const actions = JSON.stringify(erroredEnvelope(run).error.nextActions);
     expect(actions).toContain('--convert User.age');
     expect(actions).toContain('--delete User.age');
     expect(actions).not.toContain('--rename');
@@ -500,7 +492,7 @@ describe('migration plan --convert and --backfill', () => {
         alsoThrowOnOperations: rejection,
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
-      expect(envelopeOf(run)).toMatchObject({ ok: false, error: { code } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     },
   );
@@ -513,9 +505,7 @@ describe('migration plan --convert and --backfill', () => {
     );
 
     expect(run.presented?.data).toMatchObject({
-      appliedStatements: [
-        { verb: 'delete', description: 'accept lossy type change of field "User.age"' },
-      ],
+      appliedStatements: [{ statement: expect.objectContaining({ kind: 'delete' }) }],
     });
   });
 });

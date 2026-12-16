@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type * as configLoader from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,8 +14,8 @@ function spec(pkg: string, named: string) {
   return { package: `${pkg}/types`, named, alias: named };
 }
 
-function configDeclaringTypesFrom(output: string): configLoader.PrismaConfig {
-  return blindCast<configLoader.PrismaConfig, 'a config of stub components'>({
+function configDeclaringTypesFrom(output: string): PrismaConfig {
+  return blindCast<PrismaConfig, 'a config of stub components'>({
     family: {
       id: 'family:test',
       version: '0.0.1',
@@ -97,13 +97,15 @@ describe('the dependency warning of contract emit', () => {
       { emit },
     );
 
-    for (const pkg of [
+    const missing = [
       '@missing/codec-package',
       '@missing/type-import-package',
       '@missing/parameterized-package',
       '@missing/query-operation-package',
-    ]) {
+    ];
+    for (const pkg of missing) {
       expect(result.validationWarning).toContain(`  - ${pkg}\n`);
     }
+    expect([...(result.missingTypePackages ?? [])].sort()).toEqual([...missing].sort());
   });
 });

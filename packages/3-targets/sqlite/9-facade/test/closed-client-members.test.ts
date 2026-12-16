@@ -35,7 +35,7 @@ const contract: Contract<SqlStorage> = createContract<SqlStorage>({
   storage: new SqlStorage({
     storageHash: coreHash('sqlite-closed-client-members'),
     namespaces: {
-      __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
 });

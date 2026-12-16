@@ -7,7 +7,6 @@
  */
 
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import {
   AggregateExpr,
   type BinaryExpr,
@@ -15,8 +14,9 @@ import {
   ColumnRef,
 } from '@internal/sql-relational-core/ast';
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { ExpressionImpl } from '@internal/sql-relational-core/expression';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import type { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { createAggregateFunctions } from '../../src/runtime/functions';
 import { sql } from '../../src/runtime/sql';
@@ -80,7 +80,7 @@ function db() {
       operations: {},
       codecs: {},
       codecDescriptors: booleanCodecDescriptors,
-      queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+      queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       aggregateDescriptors: loweringAggregateRegistry(),
       types: {},
       applyMutationDefaults: () => [],
@@ -104,7 +104,7 @@ type LoweringQC = Omit<QueryContext, 'aggregateTypes'> & {
 describe('aggregate() with a lowering descriptor', () => {
   it('builds the plain aggregate and carries the lowered form for projection', () => {
     const fns = createAggregateFunctions<LoweringQC>(
-      { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+      { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       stubInferer,
       loweringAggregateRegistry(),
       'pg/bool@1',

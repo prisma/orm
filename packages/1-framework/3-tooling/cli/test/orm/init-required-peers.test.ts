@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -328,9 +329,6 @@ describe('init lists the packages the facade names as peers', () => {
       );
       expect(declared()['@prisma/orm-framework']).toBe('8.0.0');
       expect(run.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
-          `package.json lists @prisma/orm-framework at 8.0.0, installed at 8.0.0, but @prisma/orm-postgres needs ${VERSION}; init left it as it is. Install @prisma/orm-framework@${VERSION} so every Prisma ORM package is at one version.`,
-        ]),
         packagesInstalled: {
           deps: [
             ...POSTGRES_STACK.filter((spec) => !spec.startsWith('@prisma/orm-framework@')),
@@ -362,6 +360,11 @@ describe('init lists the packages the facade names as peers', () => {
           ],
         },
       });
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
+          `package.json lists @prisma/orm-framework at 8.0.0, installed at 8.0.0, but @prisma/orm-postgres needs ${VERSION}; init left it as it is. Install @prisma/orm-framework@${VERSION} so every Prisma ORM package is at one version.`,
+        ]),
+      );
     },
     timeouts.coldTransformImport,
   );
@@ -418,8 +421,8 @@ describe('init lists the packages the facade names as peers', () => {
         cwd: projectDir,
       });
 
-      const terminal = run.json.at(-1);
-      expect(terminal === undefined ? undefined : Reflect.get(terminal, 'envelope')).toMatchObject({
+      const envelope = run.envelope;
+      expect(envelope).toMatchObject({
         ok: false,
         error: {
           meta: expect.objectContaining({
@@ -457,9 +460,9 @@ describe('init lists the packages the facade names as peers', () => {
           .flat()
           .filter((arg) => arg.startsWith('@prisma/orm-')),
       ).toEqual([]);
-      expect(second.presented?.data).toMatchObject({
-        warnings: expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
-      });
+      expect(initWarnings(second)).toEqual(
+        expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
+      );
     },
     timeouts.coldTransformImport,
   );
@@ -477,7 +480,6 @@ describe('init lists the packages the facade names as peers', () => {
       const run = await (await harness('@prisma/orm-postgres')).run(POSTGRES, { cwd: projectDir });
 
       expect(run.presented?.data).toMatchObject({
-        warnings: expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
         packagesInstalled: {
           requiredPeers: expect.arrayContaining([
             {
@@ -488,6 +490,9 @@ describe('init lists the packages the facade names as peers', () => {
           ]),
         },
       });
+      expect(initWarnings(run)).toEqual(
+        expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
+      );
       expect(declared()['@prisma/orm-framework']).toBe(line);
     },
     timeouts.coldTransformImport,

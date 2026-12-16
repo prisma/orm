@@ -8,17 +8,17 @@ import postgresControlDriver, {
 } from '@internal/driver-postgres/control';
 import sqliteDriver from '@internal/driver-sqlite/control';
 import sql, {
-  INIT_ADDITIVE_POLICY,
   type SqlMigrationPlanner,
   type SqlMigrationRunner,
   type SqlPlanTargetDetails,
 } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import postgres from '@internal/target-postgres/control';
 import sqlite from '@internal/target-sqlite/control';

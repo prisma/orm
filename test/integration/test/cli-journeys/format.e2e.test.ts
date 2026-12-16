@@ -131,9 +131,9 @@ export default definePrismaConfig({
         const result = await runFormat(ctx, ['--json']);
 
         expect(result.exitCode, 'F.03: unparseable PSL non-zero exit').toBe(2);
-        expect(result.json.at(-1), 'F.03: settles as an errored envelope').toMatchObject({
-          kind: 'result',
-          envelope: { ok: false, error: { code: 'PSL.PARSE_FAILED' } },
+        expect(result.envelope, 'F.03: settles as an errored envelope').toMatchObject({
+          ok: false,
+          error: { code: 'PSL.PARSE_FAILED' },
         });
 
         const after = readFileSync(sourcePath, 'utf-8');

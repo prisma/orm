@@ -14,8 +14,8 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { isDdlNode } from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import { createPostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codec-registry';
 import type { PostgresCodecRegistry } from '@internal/target-postgres/codecs';
-import { createPostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import type { PostgresDdlNode } from '@internal/target-postgres/ddl';
 import { adapterError } from './adapter-errors';

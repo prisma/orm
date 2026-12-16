@@ -1,5 +1,4 @@
-import { effectiveControlPolicy } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { effectiveControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { SqlStorage, StorageColumn, StorageTable } from '@internal/sql-contract/types';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

@@ -5,13 +5,12 @@ import type {
   PostgresDriverCreateOptions,
 } from '@internal/driver-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import type { RuntimeLog, RuntimeMode } from '@internal/framework-components/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type {
-  Log,
   Runtime,
-  RuntimeMode,
   SqlMiddleware,
   SqlRuntimeExtensionDescriptor,
   VerifyContractSignatureOption,
@@ -27,7 +26,7 @@ export interface CreateTestRuntimeOptions {
   readonly extensions?: readonly SqlRuntimeExtensionDescriptor<'postgres'>[];
   readonly middleware?: readonly SqlMiddleware[];
   readonly mode?: RuntimeMode;
-  readonly log?: Log;
+  readonly log?: RuntimeLog;
 }
 
 interface IntegrationDriverOptions {

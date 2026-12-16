@@ -3,7 +3,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../../src/orm/cli';
-import { configOfAppSignature } from '../../helpers/database-config';
+import { databaseConfig } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import {
   contractJson,
@@ -25,12 +25,11 @@ interface FakeDatabaseScript {
     {
       readonly storageHash: string;
       readonly invariants: readonly string[];
-      readonly meta?: Record<string, unknown>;
     }
   >;
   readonly ledger?: ReadonlyArray<{ readonly migrationHash: string }>;
   readonly readSignaturesError?: Error;
-  /** The database's config, when it is not what the application signature records. */
+  /** The database's config; when absent, the database records no policies. */
   readonly config?: DatabaseConfigRecord;
   /** Thrown by the read of the database's config, as a role that may not read it gets. */
   readonly readConfigError?: Error;
@@ -59,7 +58,7 @@ export function fakeDatabase(script: FakeDatabaseScript = {}) {
       if (script.readConfigError !== undefined) {
         throw script.readConfigError;
       }
-      return script.config ?? configOfAppSignature(script.signatures);
+      return script.config ?? databaseConfig();
     },
     readLedger: async () => script.ledger ?? [],
   };
@@ -141,7 +140,7 @@ export async function projectWithTwoMigrations(): Promise<
 }
 
 export function signaturesAt(storageHash: string) {
-  return new Map([['app', { storageHash, meta: {}, invariants: [] as readonly string[] }]]);
+  return new Map([['app', { storageHash, invariants: [] as readonly string[] }]]);
 }
 
 export const EXTERNAL_SPACE = 'external';
@@ -181,7 +180,7 @@ export function withAllExternalExtension(config: Record<string, unknown>): Recor
 
 export function signaturesWithExternalAtHead(appHash: string) {
   return new Map([
-    ['app', { storageHash: appHash, meta: {}, invariants: [] as readonly string[] }],
+    ['app', { storageHash: appHash, invariants: [] as readonly string[] }],
     [EXTERNAL_SPACE, { storageHash: HASH_EXTERNAL_HEAD, invariants: [] as readonly string[] }],
   ]);
 }

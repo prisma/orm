@@ -1,11 +1,10 @@
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { AuthoringWarningSink } from '@internal/framework-components/authoring';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   defaultIndexName,
-  nameOf,
   truncateToWireNamePrefixBytes,
-} from '@internal/sql-schema-ir/naming';
+} from '@internal/sql-schema-ir/family-wiring';
+import { nameOf } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import {
   type BackingObject,

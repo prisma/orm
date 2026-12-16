@@ -1,5 +1,9 @@
-import { asNamespaceId, coreHash, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  asNamespaceId,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { namingOfLiveName, parseNaming } from '@internal/sql-schema-ir/naming';
 import { SqlForeignKeyIR } from '@internal/sql-schema-ir/types';

@@ -1,10 +1,10 @@
+export type { EnumMember, EnumTypeHandle } from '@internal/contract-authoring';
+export { member } from '@internal/contract-authoring';
 export type { MongoFamilyPack } from '@internal/family-mongo/pack';
 export type {
   ContractFactory,
   ContractInput,
   ContractScaffold,
-  EnumMember,
-  EnumTypeHandle,
   FieldBuilder,
   FieldReference,
   ModelBuilder,
@@ -12,13 +12,7 @@ export type {
   RelationBuilder,
   ValueObjectBuilder,
 } from '@internal/mongo-contract-ts/contract-builder';
-export {
-  index,
-  member,
-  model,
-  rel,
-  valueObject,
-} from '@internal/mongo-contract-ts/contract-builder';
+export { index, model, rel, valueObject } from '@internal/mongo-contract-ts/contract-builder';
 export type { MongoTargetPack } from '@internal/target-mongo/pack';
 export type { BigNumber } from '@internal/type-implementations/big-number';
 export { defineContract } from '../contract/define-contract';

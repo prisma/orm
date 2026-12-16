@@ -1,13 +1,12 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   ColumnRename,
-  MigrationOperationPolicy,
   TableRename,
   TableRenameByHand,
   TableRenameRequest,
 } from '@internal/family-sql/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { assertDefined } from '@internal/utils/assertions';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';

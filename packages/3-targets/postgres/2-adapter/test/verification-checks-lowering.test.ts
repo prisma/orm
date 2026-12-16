@@ -1,5 +1,5 @@
 import { cfExpr, cfTable, exprSelect } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import {
   columnDefaultAst,
   columnDefaultSequenceAst,
@@ -17,7 +17,7 @@ import {
   tableIsEmptyAst,
   tablePrimaryKeyAst,
 } from '@internal/target-postgres/contract-free';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../src/core/types';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';
@@ -44,7 +44,7 @@ describe('tableExistsAst lowering — to_regclass verification checks', () => {
   });
 
   it('binds the unqualified name for the unbound namespace', async () => {
-    const ast = tableExistsAst('__unbound__', 'users').tableAbsent();
+    const ast = tableExistsAst('unbound', 'users').tableAbsent();
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe('SELECT (to_regclass($1)) IS NULL AS "result"');
     expect(result.params).toEqual(['"users"']);
@@ -88,7 +88,7 @@ describe('constraintExistsAst lowering — pg_constraint EXISTS checks', () => {
   it('uses current_schema() for the unbound namespace', async () => {
     const ast = constraintExistsAst({
       constraintName: 'user_pkey',
-      schema: '__unbound__',
+      schema: 'unbound',
     }).constraintPresent();
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
@@ -327,7 +327,7 @@ describe('D3 catalog check builders — lowering pins', () => {
   });
 
   it('tableIsEmptyAst — unbound namespace renders an unqualified table', async () => {
-    const ast = tableIsEmptyAst('__unbound__', 'user');
+    const ast = tableIsEmptyAst('unbound', 'user');
     const result = await adapter.lowerToExecuteRequest(ast, ctx);
     expect(result.sql).toBe(
       'SELECT NOT EXISTS (SELECT 1 AS "one" FROM "user" LIMIT 1) AS "result"',

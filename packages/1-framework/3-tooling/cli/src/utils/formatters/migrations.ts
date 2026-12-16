@@ -1,6 +1,5 @@
 import type {
   DatabasePolicyDifference,
-  MigrationPlannerConflict,
   MigrationSubjectJson,
   OperationPreview,
 } from '@internal/framework-components/control';
@@ -37,7 +36,9 @@ export function renderPreviewStatement(text: string, language: string): string |
  * empty arrays, but we have no evidence the preview is SQL-only when no
  * statements are present, so the family-agnostic label is the safer default.
  */
-export function previewBlockHeader(preview: OperationPreview): string {
+export function previewBlockHeader(preview: {
+  readonly statements: readonly { readonly language: string }[];
+}): string {
   const allSql =
     preview.statements.length > 0 && preview.statements.every((s) => s.language === 'sql');
   return allSql ? 'DDL preview' : 'Operation preview';
@@ -62,6 +63,8 @@ export interface PlannedSubjectJson {
   readonly answeredBy?: { readonly verb: 'delete' | 'allow'; readonly text: string };
   /** The subject's namespace when the destination removed it: `--delete` of it answers the question. */
   readonly removedNamespace?: string;
+  /** How the operation loses the subject's data, in a data-loss entry; absent when the operation does not say. */
+  readonly loss?: string;
 }
 
 /** A namespace the plan removes, as a dry run lists it, with the `--delete` given for it, if any. */
@@ -71,10 +74,8 @@ export interface RemovedNamespaceJson {
 }
 
 export interface MigrationCommandResult {
-  readonly ok: true;
   readonly mode: 'plan' | 'apply';
   readonly plan: {
-    readonly targetId: string;
     readonly destination: {
       readonly storageHash: string;
       readonly profileHash?: string;
@@ -127,10 +128,6 @@ export interface MigrationCommandResult {
   readonly addedNamespaces?: readonly string[];
   readonly advancedRef?: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef?: { readonly name: string; readonly hash: string } | null;
+  /** The run's one-line outcome, for people. */
   readonly summary: string;
-  /** What the planner flagged without refusing to plan it. */
-  readonly plannerWarnings?: readonly MigrationPlannerConflict[];
-  readonly timings: {
-    readonly total: number;
-  };
 }

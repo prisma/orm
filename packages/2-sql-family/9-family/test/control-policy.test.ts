@@ -1,5 +1,9 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { SqlStorage, type StorageTableInput } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -87,6 +91,19 @@ describe('partitionCallsByControlPolicy', () => {
       policy: 'external',
       factoryName: 'createTable',
       createsNewObject: true,
+    });
+  });
+
+  it('keeps no call for a policy this release does not know, even a creation', () => {
+    const { kept, suppressions } = partitionCallsByControlPolicy({
+      calls: [call('createTable', tableSubject('archived', true))],
+      contract: makeContract({ users: tableInput }),
+      resolveControlPolicySubject: (c) => c.subject,
+      resolveFactoryName: (c) => c.name,
+    });
+    expect({ kept, policies: suppressions.map((s) => s.policy) }).toEqual({
+      kept: [],
+      policies: ['archived'],
     });
   });
 });

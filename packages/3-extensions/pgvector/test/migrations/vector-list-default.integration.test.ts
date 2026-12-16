@@ -10,17 +10,18 @@ import {
   type Contract,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
-import sqlFamilyDescriptor, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyDescriptor from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
   type MigrationOperationPolicy,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import { SqlStorage, type StorageColumnInput } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
@@ -132,7 +133,7 @@ describe('a vector(3)[] literal default', { concurrent: false }, () => {
     await driver.query('create schema public');
     await driver.query('CREATE EXTENSION IF NOT EXISTS vector');
     const prismaTables = await applyInstalledContractSpace({
-      spaceId: PRISMA_SPACE_ID,
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
       contractSpace: postgresTargetDescriptor.contractSpace!,
       driver,
       familyInstance,

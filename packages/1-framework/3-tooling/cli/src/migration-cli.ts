@@ -57,7 +57,8 @@ import {
   type MigrationMetadata,
   parseMigrationMetadataDocument,
 } from '@internal/migration-tools/metadata';
-import { buildMigrationArtifacts, type Migration } from '@internal/migration-tools/migration';
+import type { Migration } from '@internal/migration-tools/migration';
+import { buildMigrationArtifacts } from '@internal/migration-tools/migration-writing';
 import { blindCast } from '@internal/utils/casts';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { Cli, Command, Option, UsageError } from 'clipanion';

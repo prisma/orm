@@ -16,6 +16,7 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
+    "@internal/contract": "workspace:8.0.0-rc.28",
     "@internal/framework-components": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28"
   },
@@ -40,6 +41,7 @@
   ],
   "exports": {
     "./control": "./dist/control.mjs",
+    "./enum-codec-errors": "./dist/enum-codec-errors.mjs",
     "./execution": "./dist/execution.mjs",
     "./migration": "./dist/migration.mjs",
     "./package.json": "./package.json"

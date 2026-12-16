@@ -141,7 +141,7 @@ interface VerifyIssue {
 }
 
 interface SchemaVerifyResult {
-  readonly schema: { readonly issues: readonly VerifyIssue[] };
+  readonly spaces: readonly { readonly issues: readonly VerifyIssue[] }[];
 }
 
 function readContractPsl(ctx: JourneyContext): string {
@@ -262,7 +262,7 @@ withTempDir(({ createTempDir }) => {
 
           const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
           expect(
-            parseJsonOutput<SchemaVerifyResult>(verify).schema.issues,
+            parseJsonOutput<SchemaVerifyResult>(verify).spaces.flatMap((space) => space.issues),
             `db verify\n${output(verify)}`,
           ).toEqual([]);
         },
@@ -291,7 +291,7 @@ withTempDir(({ createTempDir }) => {
             '--json',
           ]);
           expect(
-            parseJsonOutput<SchemaVerifyResult>(verify).schema.issues,
+            parseJsonOutput<SchemaVerifyResult>(verify).spaces.flatMap((space) => space.issues),
             `db verify\n${output(verify)}`,
           ).toEqual([]);
         },

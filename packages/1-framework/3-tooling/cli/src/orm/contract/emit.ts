@@ -3,46 +3,60 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { type Diagnostic, ok } from '@prisma/cli-engine/protocol';
-import { dirname, relative, resolve } from 'pathe';
+import { relative, resolve } from 'pathe';
 import { executeContractEmit as executeContractEmitOperation } from '../../control-api/operations/contract-emit';
 import { sourceWarningDiagnostic } from '../../control-api/operations/load-contract-source';
 import type { RewrittenSnapshot, SnapshotLeftAlone } from '../../control-api/types';
 import { chooseAction } from '../../utils/next-actions';
-import { valueLines } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
+import type { ContractEmitOutput } from '../output/contract';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { controlProgressReporter } from '../progress';
 
-interface EmitDocument {
-  readonly ok: true;
-  readonly storageHash: string;
-  readonly executionHash?: string;
-  readonly profileHash: string;
-  readonly outDir: string;
-  readonly files: { readonly json: string; readonly dts: string };
-  readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
-  readonly rewrittenSnapshot?: RewrittenSnapshot;
-  readonly timings: { readonly total: number };
+type EmitDocument = ContractEmitOutput;
+
+/** The packages `contract.d.ts` imports types from that are not installed, as a finding, with the packages in `meta`. */
+function typePackagesMissingDiagnostic(packages: readonly string[]): Diagnostic {
+  return {
+    code: 'CONTRACT.TYPE_PACKAGES_MISSING',
+    severity: 'warn',
+    summary: 'contract.d.ts imports types from packages that are not installed',
+    why: `The packages are ${packages.join(', ')}. TypeScript cannot read the contract's types until they are installed.`,
+    nextActions: [{ kind: 'user-choice', label: 'Install them with your package manager' }],
+    meta: { packages: [...packages] },
+  };
 }
 
-function hashRows(document: EmitDocument): Block {
+function hashRows({ contract }: EmitDocument): Block {
   return {
     kind: 'fields',
     rows: [
-      { label: 'storageHash', value: [{ text: document.storageHash, tone: 'identifier' }] },
-      ...(document.executionHash === undefined
+      { label: 'storageHash', value: [{ text: contract.storageHash, tone: 'identifier' }] },
+      ...(contract.executionHash === undefined
         ? []
         : [
             {
               label: 'executionHash',
-              value: [{ text: document.executionHash, tone: 'identifier' as const }],
+              value: [{ text: contract.executionHash, tone: 'identifier' as const }],
             },
           ]),
-      { label: 'profileHash', value: [{ text: document.profileHash, tone: 'identifier' }] },
+      { label: 'profileHash', value: [{ text: contract.profileHash, tone: 'identifier' }] },
     ],
   };
 }
 
-function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Block[] {
+function rewrittenSnapshotOf({
+  dir,
+  previousProfileHash,
+  profileHash,
+}: RewrittenSnapshot): NonNullable<EmitDocument['rewrittenSnapshot']> {
+  return { path: dir, previousProfileHash, profileHash };
+}
+
+function rewrittenSnapshotBlocks(
+  snapshot: NonNullable<EmitDocument['rewrittenSnapshot']>,
+  cwd: string,
+): Block[] {
   return [
     {
       kind: 'summary',
@@ -52,7 +66,7 @@ function rewrittenSnapshotBlocks(snapshot: RewrittenSnapshot, cwd: string): Bloc
     {
       kind: 'fields',
       rows: [
-        { label: 'snapshot', value: relative(cwd, snapshot.dir) },
+        { label: 'snapshot', value: relative(cwd, snapshot.path) },
         {
           label: 'old profileHash',
           value: [{ text: snapshot.previousProfileHash, tone: 'identifier' }],
@@ -125,14 +139,14 @@ function emitPresentations(inputs: {
         : rewrittenSnapshotBlocks(document.rewrittenSnapshot, cwd)),
     ],
     stdout: () =>
-      valueLines([
+      [
         relative(cwd, document.files.json),
         relative(cwd, document.files.dts),
         ...document.pinnedFiles.map(({ path }) => relative(cwd, path)),
         ...(document.rewrittenSnapshot === undefined
           ? []
-          : [relative(cwd, document.rewrittenSnapshot.dir)]),
-      ]),
+          : [relative(cwd, document.rewrittenSnapshot.path)]),
+      ].map((value) => [value]),
     json: () => document,
   };
 }
@@ -160,6 +174,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         'contract emit --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('contract emit'),
     args: {
       flags: {
         outputPath: flag.string({
@@ -183,7 +198,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         ...ifDefined('outputPath', outputPath),
       });
 
-      const diagnostics = [
+      const diagnostics: Diagnostic[] = [
         ...(result.sourceWarnings ?? []).flatMap(
           (warning) => sourceWarningDiagnostic(warning, ctx.cwd) ?? [],
         ),
@@ -191,25 +206,29 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
           ? []
           : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
       ];
-      if (result.validationWarning !== undefined) {
-        ctx.report({ kind: 'message', severity: 'warn', text: result.validationWarning });
+      if (result.missingTypePackages !== undefined) {
+        diagnostics.push(typePackagesMissingDiagnostic(result.missingTypePackages));
       }
 
       const document: EmitDocument = {
-        ok: true,
-        storageHash: result.storageHash,
-        ...ifDefined('executionHash', result.executionHash),
-        profileHash: result.profileHash,
-        outDir: dirname(result.files.json),
-        files: result.files,
-        pinnedFiles: result.pinnedFiles,
-        ...ifDefined('rewrittenSnapshot', result.rewrittenSnapshot),
-        timings: { total: Date.now() - startedAt },
+        contract: {
+          storageHash: result.storageHash,
+          ...ifDefined('executionHash', result.executionHash),
+          profileHash: result.profileHash,
+        },
+        files: { json: result.files.json, dts: result.files.dts },
+        pinnedFiles: result.pinnedFiles.map(({ spaceId, path }) => ({ spaceId, path })),
+        ...ifDefined(
+          'rewrittenSnapshot',
+          result.rewrittenSnapshot === undefined
+            ? undefined
+            : rewrittenSnapshotOf(result.rewrittenSnapshot),
+        ),
       };
       ctx.report({
         kind: 'message',
         severity: 'verbose',
-        text: `Total time: ${document.timings.total}ms`,
+        text: `Total time: ${Date.now() - startedAt}ms`,
       });
 
       return ok(

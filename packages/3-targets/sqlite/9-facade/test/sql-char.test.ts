@@ -49,7 +49,7 @@ const tokenSchema = 'model Token {\n  id   Int @id\n  code sql.Char(36)\n}\n';
 describe('sql.Char on SQLite', () => {
   it('stores a sql/char@1 column of the sqlite/character data type, in PSL', () => {
     const { storage } = JSON.parse(JSON.stringify(interpret(tokenSchema)));
-    expect(storage.namespaces.__unbound__.entries.table.Token.columns).toEqual({
+    expect(storage.namespaces.unbound.entries.table.Token.columns).toEqual({
       id: { codecId: 'sqlite/integer@1', dataType: 'sqlite/integer', many: false, nullable: false },
       code: {
         codecId: 'sql/char@1',
@@ -83,7 +83,7 @@ describe('sql.Char on SQLite', () => {
     const contract = interpret('model Token {\n  id sql.Char(36) @id @onCreate(uuid())\n}\n');
     expect(contract.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'Token', field: 'id' },
+        ref: { namespace: 'unbound', entry: 'Token', field: 'id' },
         onCreate: { kind: 'generator', id: 'uuidv4' },
       },
     ]);

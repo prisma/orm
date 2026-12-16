@@ -1,5 +1,5 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
 import { int4Column } from '@internal/adapter-postgres/column-types';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { field } from '@internal/sql-contract-ts/contract-builder';

@@ -1,4 +1,5 @@
 import type { ExecutionMutationDefaultPhases } from '@internal/contract/types';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import type {
   AuthoringContributions,
   DataTypeSupport,
@@ -25,11 +26,8 @@ import {
 import type { PslSources } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
-import {
-  type AuthoredColumnDefault,
-  type EnumTypeHandle,
-  storedAsListColumn,
-} from '@internal/sql-contract-ts/contract-builder';
+import type { AuthoredColumnDefault } from '@internal/sql-contract-ts/contract-builder';
+import { storedAsListColumn } from '@internal/sql-contract-ts/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';

@@ -1,7 +1,7 @@
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import { requireSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
+import { SQL_RAW_CODEC_ID } from '@internal/sql-relational-core/ast';
 import {
-  SQL_RAW_CODEC_ID,
   SQLITE_BIGINT_CODEC_ID,
   SQLITE_BLOB_CODEC_ID,
   SQLITE_BOOLEAN_CODEC_ID,

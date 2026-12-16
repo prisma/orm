@@ -84,8 +84,7 @@ withTempDir(({ createTempDir }) => {
             expect(existsSync(join(testSetup.testDir, 'output/contract.prisma'))).toBe(false);
 
             expect(run.presented?.data).toMatchObject({
-              ok: true,
-              summary: 'Schema read successfully',
+              target: { familyId: 'sql', id: 'postgres' },
               schema: expect.any(Object),
             });
           });
@@ -165,8 +164,7 @@ model User {
             expect(run.exitCode).toBe(0);
 
             expect(run.presented?.data).toMatchObject({
-              ok: true,
-              summary: 'Contract inferred successfully',
+              target: { familyId: 'sql', id: 'postgres' },
               psl: { path: 'output/contract.prisma' },
             });
           });

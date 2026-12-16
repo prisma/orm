@@ -17,6 +17,7 @@ import type { ExecuteDbSignResult } from '../operations/db-sign';
 import type { ExecuteDbVerifyResult } from '../operations/db-verify';
 import type { RenderContractDtsOptions, RenderContractDtsResult } from '../render-contract-dts';
 import type {
+  ContractStoringOption,
   ControlClient,
   DbInitOptions,
   DbInitResult,
@@ -29,6 +30,7 @@ import type {
   IntrospectOptions,
   MigrateOptions,
   MigrateResult,
+  ReadContractResult,
   SchemaVerifyOptions,
   VerifyOptions,
 } from '../types';
@@ -59,11 +61,12 @@ export interface ControlClientFixtures {
   readonly dbUpdate: DbUpdateResult;
   readonly dbVerify: ExecuteDbVerifyResult;
   readonly dbSign: ExecuteDbSignResult;
-  readonly bringPrismaSpaceUpToDate: InstalledContractSpaceApplied | undefined;
+  readonly bringPrismaContractSpaceUpToDate: InstalledContractSpaceApplied | undefined;
   readonly readSignature: ContractSignatureRecord | null;
   readonly readAllSignatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly readDatabaseConfig: DatabaseConfigRecord;
   readonly readLedger: readonly LedgerEntryRecord[];
+  readonly readContract: ReadContractResult;
   readonly migrate: MigrateResult;
   readonly introspect: unknown;
   readonly toSchemaView: CoreSchemaView | undefined;
@@ -102,11 +105,7 @@ function fixtureSignature(): ContractSignatureRecord {
   return {
     storageHash: FIXTURE_STORAGE_HASH,
     profileHash: FIXTURE_PROFILE_HASH,
-    contractJson: null,
-    canonicalVersion: 1,
     updatedAt: new Date(FIXTURE_TIMESTAMP),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -176,7 +175,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
       ],
       changePolicy: ['migrate', 'reconcile'],
     }),
-    bringPrismaSpaceUpToDate: undefined,
+    bringPrismaContractSpaceUpToDate: undefined,
     readSignature: fixtureSignature(),
     readAllSignatures: new Map([[APP_SPACE_ID, fixtureSignature()]]),
     readDatabaseConfig: { policies: undefined },
@@ -191,6 +190,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
         operationCount: 1,
       },
     ],
+    readContract: { kind: 'missing' },
     migrate: ok({
       migrationsApplied: 1,
       signatureHash: FIXTURE_STORAGE_HASH,
@@ -316,11 +316,13 @@ class FixtureControlClientImpl implements FixtureControlClient {
     return this.recordConnected('dbSign', options, this.fixtures.dbSign);
   }
 
-  async bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined> {
+  async bringPrismaContractSpaceUpToDate(
+    options?: ContractStoringOption,
+  ): Promise<InstalledContractSpaceApplied | undefined> {
     return this.recordConnected(
-      'bringPrismaSpaceUpToDate',
-      undefined,
-      this.fixtures.bringPrismaSpaceUpToDate,
+      'bringPrismaContractSpaceUpToDate',
+      options,
+      this.fixtures.bringPrismaContractSpaceUpToDate,
     );
   }
 
@@ -338,6 +340,10 @@ class FixtureControlClientImpl implements FixtureControlClient {
 
   async readLedger(space?: string): Promise<readonly LedgerEntryRecord[]> {
     return this.recordConnected('readLedger', space, this.fixtures.readLedger);
+  }
+
+  async readContract(storageHash: string): Promise<ReadContractResult> {
+    return this.recordConnected('readContract', storageHash, this.fixtures.readContract);
   }
 
   async migrate(options: MigrateOptions): Promise<MigrateResult> {

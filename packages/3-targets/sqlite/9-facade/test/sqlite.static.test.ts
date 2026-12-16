@@ -15,7 +15,7 @@ const contract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('sqlite-static-test'),
     namespaces: {
-      __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},

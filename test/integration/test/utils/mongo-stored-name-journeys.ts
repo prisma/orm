@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
@@ -96,11 +97,9 @@ export async function useSchema(journey: MongoJourney, schema: string, label: st
 
 /** The labels of the operations a `migration plan --json` or `db update --json` reports. */
 export function operationLabels(result: EngineCommandResult): readonly string[] {
-  const output = parseJsonOutput<{
-    readonly operations?: readonly { readonly label: string }[];
-    readonly plan?: { readonly operations: readonly { readonly label: string }[] };
-  }>(result);
-  return (output.operations ?? output.plan?.operations ?? []).map(({ label }) => label);
+  return parseJsonOutput<{
+    readonly operations: readonly { readonly label: string }[];
+  }>(result).operations.map(({ label }) => label);
 }
 
 /** Plans the change with `migration plan` from the last migration, applies it with `db migrate`, and returns the labels of its operations. */
@@ -203,7 +202,7 @@ export async function documents(db: Db, collection: string) {
 export async function collections(db: Db): Promise<readonly string[]> {
   return (await db.listCollections().toArray())
     .map(({ name }) => name)
-    .filter((name) => !name.startsWith('_prisma'))
+    .filter((name) => !isReservedCollectionName(name))
     .sort();
 }
 

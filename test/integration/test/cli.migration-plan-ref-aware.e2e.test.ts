@@ -31,11 +31,10 @@ interface MigrationManifest {
 }
 
 interface PlanJsonResult {
-  readonly ok?: boolean;
-  readonly from: string | null;
+  readonly from?: string;
   readonly to: string;
-  readonly dir?: string;
-  readonly baselineDir?: string;
+  readonly path?: string;
+  readonly baselinePath?: string;
   readonly noOp?: boolean;
 }
 
@@ -185,9 +184,9 @@ withTempDir(({ createTempDir }) => {
             ]);
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
-            expect(planJson.baselineDir).toBeDefined();
-            expect(planJson.dir).toBeDefined();
-            expect(planJson.baselineDir! < planJson.dir!).toBe(true);
+            expect(planJson.baselinePath).toBeDefined();
+            expect(planJson.path).toBeDefined();
+            expect(planJson.baselinePath! < planJson.path!).toBe(true);
 
             const dirs = listAppMigrationBundleDirs(ctx);
             expect(dirs).toHaveLength(2);
@@ -204,14 +203,12 @@ withTempDir(({ createTempDir }) => {
             const apply = await runMigrate(ctx, ['--advance-ref', 'db', '--json']);
             expect(apply.exitCode).toBe(0);
             const applyJson = parseJsonOutput<{
-              ok: boolean;
-              migrationsApplied: number;
-              signatureHash: string;
-              advancedRef: { name: string; hash: string } | null;
+              migrations: readonly unknown[];
+              signature: { storageHash: string };
+              advancedRef?: { name: string; hash: string };
             }>(apply);
-            expect(applyJson.ok).toBe(true);
-            expect(applyJson.migrationsApplied).toBeGreaterThanOrEqual(1);
-            expect(applyJson.signatureHash).toBe(planJson.to);
+            expect(applyJson.migrations.length).toBeGreaterThanOrEqual(1);
+            expect(applyJson.signature.storageHash).toBe(planJson.to);
             expect(applyJson.advancedRef).toEqual({
               name: 'db',
               hash: planJson.to,
@@ -243,7 +240,8 @@ withTempDir(({ createTempDir }) => {
             ).toBe(0);
             const applied = await runMigrate(ctx, ['--json']);
             expect(applied.exitCode).toBe(0);
-            const appliedHash = parseJsonOutput<{ signatureHash: string }>(applied).signatureHash;
+            const appliedHash = parseJsonOutput<{ signature: { storageHash: string } }>(applied)
+              .signature.storageHash;
 
             swapContract(ctx, 'contract-phone-bio');
             expect((await runContractEmit(ctx)).exitCode).toBe(0);
@@ -251,7 +249,7 @@ withTempDir(({ createTempDir }) => {
             const plan = await runMigrationPlan(ctx, ['--json']);
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
-            expect(planJson.baselineDir).toBeUndefined();
+            expect(planJson.baselinePath).toBeUndefined();
             expect(listAppMigrationBundleDirs(ctx)).toHaveLength(3);
             expect(readDbRefHash(ctx)).toBe(appliedHash);
             expect(planJson.from).toBe(appliedHash);
@@ -300,7 +298,7 @@ withTempDir(({ createTempDir }) => {
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
             expect(planJson.from).toBe(stagingHash);
-            expect(planJson.baselineDir).toBeUndefined();
+            expect(planJson.baselinePath).toBeUndefined();
           });
         });
       },
@@ -330,15 +328,47 @@ withTempDir(({ createTempDir }) => {
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
             expect(planJson.from).toBe(c1Hash);
-            expect(planJson.baselineDir).toBeUndefined();
+            expect(planJson.baselinePath).toBeUndefined();
           });
         });
       },
       timeouts.spinUpPpgDev,
     );
 
+    /** The refusal `migration plan` gives with the db ref off the graph, and the commands it prints. */
+    /** The refusal of `migration plan` with `args`, whose origin is the ref `refName` off the graph at `refHash`. */
+    async function refusedPlan(
+      ctx: JourneyContext,
+      refHash: string,
+      args: readonly string[] = [],
+      refName = 'db',
+    ) {
+      const plan = await runMigrationPlan(ctx, [...args, '--json']);
+      expect(plan.exitCode).toBe(2);
+      const envelope = plan.envelope;
+      expect(envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+          summary: `The \`${refName}\` ref points at contract \`${refHash}\`, which is not present in your migration graph`,
+        },
+      });
+      const failed = envelope !== undefined && !envelope.ok ? envelope : undefined;
+      const nextActions = failed?.nextActions ?? [];
+      return {
+        labels: nextActions.map((action) => action.label),
+        commands: nextActions.map((action) => action.command ?? ''),
+      };
+    }
+
+    const argsOf = (command: string, verb: string) =>
+      command
+        .slice(command.indexOf(verb) + verb.length)
+        .split(' ')
+        .filter(Boolean);
+
     it(
-      'refuses forgot-the-flag when db hash is past the graph tip',
+      'refuses when db update moved the db ref off the migration graph to the emitted contract, and its plan gets it back',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -347,19 +377,144 @@ withTempDir(({ createTempDir }) => {
               (await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json'])).exitCode,
             ).toBe(0);
             expect((await runMigrate(ctx)).exitCode).toBe(0);
+            const [initDir] = listAppMigrationBundleDirs(ctx);
 
             swapContract(ctx, 'contract-additive');
             expect((await runContractEmit(ctx)).exitCode).toBe(0);
             expect((await runDbUpdate(ctx)).exitCode).toBe(0);
+            const dbHash = readDbRefHash(ctx);
+
+            const refused = await refusedPlan(ctx, dbHash);
+            expect(refused.commands).toHaveLength(1);
+            const [command = ''] = refused.commands;
+            expect(command).toMatch(new RegExp(`migration plan --from ${initDir}$`));
+            expect(refused.labels).toEqual(['Plan a migration to the emitted contract']);
+
+            const catchUp = await planMigrationAndSelfEmit(ctx, [
+              ...argsOf(command, 'migration plan '),
+              '--name',
+              'catch-up',
+              '--json',
+            ]);
+            expect(catchUp.exitCode, JSON.stringify(engineError(catchUp))).toBe(0);
+            expect(parseJsonOutput<PlanJsonResult>(catchUp).to).toBe(dbHash);
+
+            const next = await runMigrationPlan(ctx, ['--json']);
+            expect(next.exitCode, JSON.stringify(engineError(next))).toBe(0);
+            expect(parseJsonOutput<PlanJsonResult>(next)).toMatchObject({ noOp: true });
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'refuses when the contract changed after db update moved the db ref off the migration graph, and plans to the emitted contract, then db update',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            expect(
+              (await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json'])).exitCode,
+            ).toBe(0);
+            expect((await runMigrate(ctx)).exitCode).toBe(0);
+            const [initDir] = listAppMigrationBundleDirs(ctx);
+
+            swapContract(ctx, 'contract-additive');
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            expect((await runDbUpdate(ctx)).exitCode).toBe(0);
+            const intermediate = readDbRefHash(ctx);
 
             swapContract(ctx, 'contract-phone');
             expect((await runContractEmit(ctx)).exitCode).toBe(0);
 
-            const plan = await runMigrationPlan(ctx, ['--json']);
-            expect(plan.exitCode).toBe(2);
-            const err = engineError(plan);
-            expect(err?.code).toBe('MIGRATION.HASH_NOT_IN_GRAPH');
-            expect(JSON.stringify(err?.nextActions)).toMatch(/--from/);
+            const refused = await refusedPlan(ctx, intermediate, ['--name', 'phone']);
+            expect(refused.commands).toHaveLength(2);
+            const [plan = '', update = ''] = refused.commands;
+            expect(plan).toMatch(new RegExp(`migration plan --from ${initDir} --name=phone$`));
+            expect(update).toMatch(/db update --advance-ref db$/);
+            expect(refused.labels).toEqual([
+              'Plan a migration to the emitted contract',
+              'Then bring the development database and the db ref to the emitted contract',
+            ]);
+
+            const planned = await planMigrationAndSelfEmit(ctx, [
+              ...argsOf(plan, 'migration plan '),
+              '--json',
+            ]);
+            expect(planned.exitCode, JSON.stringify(engineError(planned))).toBe(0);
+            expect(planned.envelope?.nextActions.at(-1)?.command).toBe(update);
+            const emitted = parseJsonOutput<PlanJsonResult>(planned).to;
+            expect(emitted).not.toBe(intermediate);
+            expect(
+              listAppMigrationBundleDirs(ctx).map((dir) => readManifest(ctx, dir).to),
+            ).not.toContain(intermediate);
+
+            const updated = await runDbUpdate(ctx, [
+              ...argsOf(update, 'db update'),
+              '--delete',
+              'User.name',
+            ]);
+            expect(updated.exitCode, JSON.stringify(engineError(updated))).toBe(0);
+            expect(readDbRefHash(ctx)).toBe(emitted);
+
+            const next = await runMigrationPlan(ctx, ['--json']);
+            expect(next.exitCode, JSON.stringify(engineError(next))).toBe(0);
+            expect(parseJsonOutput<PlanJsonResult>(next)).toMatchObject({ noOp: true });
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'refuses --from a ref other than db off the migration graph, plans the migration that reaches it, then runs the command again',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            expect(
+              (await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json'])).exitCode,
+            ).toBe(0);
+            expect((await runMigrate(ctx)).exitCode).toBe(0);
+            const [initDir] = listAppMigrationBundleDirs(ctx);
+
+            swapContract(ctx, 'contract-additive');
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            expect((await runDbUpdate(ctx)).exitCode).toBe(0);
+            const stagingHash = readDbRefHash(ctx);
+            copyFileSync(join(refsDir(ctx), 'db.json'), join(refsDir(ctx), 'staging.json'));
+
+            swapContract(ctx, 'contract-phone');
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+
+            const userArgs = ['--from', 'staging', '--delete', 'User.name', '--name', 'phone'];
+            const refused = await refusedPlan(ctx, stagingHash, userArgs, 'staging');
+            const [catchUp = '', again = ''] = refused.commands;
+            expect(refused.labels).toEqual([
+              'Plan a migration to the contract the staging ref points at',
+              'Then run the command again',
+            ]);
+            expect(catchUp).toMatch(
+              new RegExp(`migration plan --from ${initDir} --to staging --name=staging$`),
+            );
+            expect(again).toMatch(
+              /migration plan --from staging --delete User\.name --name=phone$/,
+            );
+
+            const caughtUp = await planMigrationAndSelfEmit(ctx, [
+              ...argsOf(catchUp, 'migration plan '),
+              '--json',
+            ]);
+            expect(caughtUp.exitCode, JSON.stringify(engineError(caughtUp))).toBe(0);
+            expect(parseJsonOutput<PlanJsonResult>(caughtUp).to).toBe(stagingHash);
+
+            const rerun = await planMigrationAndSelfEmit(ctx, [
+              ...argsOf(again, 'migration plan '),
+              '--json',
+            ]);
+            expect(rerun.exitCode, JSON.stringify(engineError(rerun))).toBe(0);
+            expect(parseJsonOutput<PlanJsonResult>(rerun).from).toBe(stagingHash);
           });
         });
       },
@@ -398,10 +553,10 @@ withTempDir(({ createTempDir }) => {
 
           const plan = await runMigrationPlan(ctx, ['--name', 'initial', '--json']);
           expect(plan.exitCode).toBe(0);
-          const planJson = parseJsonOutput<PlanJsonResult & { emittedExtensionDirs?: unknown[] }>(
-            plan,
-          );
-          expect(planJson.emittedExtensionDirs).toEqual([]);
+          const planJson = parseJsonOutput<
+            PlanJsonResult & { emittedExtensionMigrations?: unknown[] }
+          >(plan);
+          expect(planJson.emittedExtensionMigrations).toEqual([]);
           expect(listAppMigrationBundleDirs(ctx)).toHaveLength(1);
         });
       },
@@ -446,8 +601,8 @@ withTempDir(({ createTempDir }) => {
             expect(plan.exitCode).toBe(0);
             const planJson = parseJsonOutput<PlanJsonResult>(plan);
             expect(planJson.noOp).toBe(false);
-            expect(planJson.baselineDir).toBeDefined();
-            expect(planJson.dir).toBeUndefined();
+            expect(planJson.baselinePath).toBeDefined();
+            expect(planJson.path).toBeUndefined();
             expect(planJson.from).toBe(dbRefHash);
             expect(planJson.to).toBe(dbRefHash);
 
@@ -461,14 +616,12 @@ withTempDir(({ createTempDir }) => {
             const apply = await runMigrate(ctx, ['--advance-ref', 'db', '--json']);
             expect(apply.exitCode).toBe(0);
             const applyJson = parseJsonOutput<{
-              ok: boolean;
-              migrationsApplied: number;
-              signatureHash: string;
-              advancedRef: { name: string; hash: string } | null;
+              migrations: readonly unknown[];
+              signature: { storageHash: string };
+              advancedRef?: { name: string; hash: string };
             }>(apply);
-            expect(applyJson.ok).toBe(true);
-            expect(applyJson.migrationsApplied).toBe(0);
-            expect(applyJson.signatureHash).toBe(dbRefHash);
+            expect(applyJson.migrations.length).toBe(0);
+            expect(applyJson.signature.storageHash).toBe(dbRefHash);
             expect(applyJson.advancedRef).toEqual({ name: 'db', hash: dbRefHash });
             expect(readDbRefHash(ctx)).toBe(dbRefHash);
             expect(dbRefSnapshotExists(ctx)).toBe(true);
@@ -511,7 +664,7 @@ withTempDir(({ createTempDir }) => {
 
             expect(explicitJson.from).toBe(implicitJson.from);
             expect(explicitJson.to).toBe(implicitJson.to);
-            expect(Boolean(explicitJson.baselineDir)).toBe(Boolean(implicitJson.baselineDir));
+            expect(Boolean(explicitJson.baselinePath)).toBe(Boolean(implicitJson.baselinePath));
           });
         });
       },

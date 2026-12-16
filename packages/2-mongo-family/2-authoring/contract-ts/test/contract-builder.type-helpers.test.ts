@@ -1,8 +1,8 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   singleGeneratorBinding,
   type TargetPackRef,
 } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { createContractAuthoringHelpers, defineContract } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, mongoTestScalarTypes } from './mongo-test-packs';

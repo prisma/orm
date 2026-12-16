@@ -97,7 +97,7 @@ describe('validating a contract once', () => {
       storage: new SqlStorage({
         storageHash: coreHash('sqlite-validate-once-test'),
         namespaces: {
-          __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+          unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
         },
       }),
     });

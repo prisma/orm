@@ -6,7 +6,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { PRISMA_SPACE_ID } from '@prisma/orm-framework/components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@prisma/orm-framework/components/control';
 import sqliteTargetDescriptor from '@prisma/orm-target-sqlite/target/control';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -30,7 +30,7 @@ import {
 } from '../utils/journey-test-helpers';
 
 const PRISMA_TABLES_HEAD = sqliteTargetDescriptor.contractSpace!.headRef.hash;
-const FIRST_PRISMA_TABLES_MIGRATION = sqliteTargetDescriptor.contractSpace!.migrations[0]!.dirName;
+const PRISMA_TABLES_MIGRATIONS = sqliteTargetDescriptor.contractSpace!.migrations;
 const BROUGHT_UP_TO_DATE =
   'The records Prisma keeps for itself in this database were brought up to date.';
 
@@ -192,7 +192,7 @@ withTempDir(({ createTempDir }) => {
           tables: NEW_TABLES,
           policies: [MIGRATE_ONLY],
           signatures: [
-            { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+            { space: PRISMA_CONTRACT_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: second.to },
           ],
           ledger: [
@@ -202,12 +202,12 @@ withTempDir(({ createTempDir }) => {
               origin_core_hash: EMPTY_CONTRACT_HASH,
               destination_core_hash: first.to,
             },
-            {
-              space: PRISMA_SPACE_ID,
-              migration_name: FIRST_PRISMA_TABLES_MIGRATION,
-              origin_core_hash: EMPTY_CONTRACT_HASH,
-              destination_core_hash: PRISMA_TABLES_HEAD,
-            },
+            ...PRISMA_TABLES_MIGRATIONS.map(({ dirName, metadata }) => ({
+              space: PRISMA_CONTRACT_SPACE_ID,
+              migration_name: dirName,
+              origin_core_hash: metadata.from ?? EMPTY_CONTRACT_HASH,
+              destination_core_hash: metadata.to,
+            })),
             {
               space: 'app',
               migration_name: second.dirName,
@@ -245,9 +245,9 @@ withTempDir(({ createTempDir }) => {
 
         for (const [name, run] of Object.entries(runs)) {
           expect(engineError(run), name).toMatchObject({
-            code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+            code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
             why: expect.stringContaining('`_prisma_marker`'),
-            meta: { spaceId: PRISMA_SPACE_ID },
+            meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
           });
         }
         expect(

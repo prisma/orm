@@ -179,7 +179,7 @@ withTempDir(({ createTempDir }) => {
               unanswered: [{ subject: 'User.nick', verbs: ['rename', 'delete'] }],
             },
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+              'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
           });
 
           const planned = await planAndApply(journey, ['--delete', 'User.nick'], 'M4.04');
@@ -227,8 +227,7 @@ withTempDir(({ createTempDir }) => {
               },
             ],
             meta: { unused: [{ verb: 'delete', values: ['User'] }] },
-            docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_UNUSED',
+            docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_UNUSED',
           });
           expect(await tableNames(journey), 'M5.03: nothing changed').toEqual(['users']);
 

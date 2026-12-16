@@ -4,9 +4,8 @@
  * when it has only the new one, left to the storage diff when it has neither, and refused when it
  * has both.
  */
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ResolvedMigrationStatement } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from './fixtures/runner-fixtures';

@@ -412,11 +412,9 @@ function emitMigrationContract(exampleDir, migrationDir, realConfigAbsPath, cont
     }
   }
 
-  // With --json the engine bin emits NDJSON events; the last line is the result envelope.
   let parsed;
   try {
-    const lines = emitOutput.trim().split('\n');
-    parsed = JSON.parse(lines[lines.length - 1]);
+    parsed = JSON.parse(emitOutput);
   } catch {
     rmSync(tmpEmitDir, { recursive: true, force: true });
     throw new Error(
@@ -424,7 +422,7 @@ function emitMigrationContract(exampleDir, migrationDir, realConfigAbsPath, cont
     );
   }
 
-  const storageHash = parsed?.envelope?.result?.storageHash ?? parsed?.storageHash;
+  const storageHash = parsed?.result?.contract?.storageHash;
   if (typeof storageHash !== 'string' || !/^(?:[0-9a-f]{64}|empty)$/.test(storageHash)) {
     rmSync(tmpEmitDir, { recursive: true, force: true });
     throw new Error(

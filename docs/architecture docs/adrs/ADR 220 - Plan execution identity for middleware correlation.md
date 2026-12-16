@@ -108,7 +108,7 @@ const operationCtx: RuntimeMiddlewareContext = {
 // Execute: runBeforeExecuteChain → runExecuteWithMiddleware.
 ```
 
-`SqlRuntime.queryAgainstQueryable` and `runPreparedQueryAgainstQueryable` construct a per-query middleware context (`execMiddlewareCtx`) that spreads the stored runtime-level ctx with `signal` and `scope`. They gain `planExecutionId: crypto.randomUUID()` in the same spread. The context is shared by the query lifecycle — `beforeQuery`, `interceptQuery`, `onRow`, and `afterQuery` — for both ordinary and prepared queries.
+`SqlRuntime.ea_queryAgainstQueryable` and `ea_runPreparedQueryAgainstQueryable` construct a per-query middleware context (`execMiddlewareCtx`) that spreads the stored runtime-level ctx with `signal` and `scope`. They gain `planExecutionId: crypto.randomUUID()` in the same spread. The context is shared by the query lifecycle — `beforeQuery`, `interceptQuery`, `onRow`, and `afterQuery` — for both ordinary and prepared queries.
 
 `MongoRuntimeImpl.query` and `execute` construct their own per-operation contexts with the same shape. The pattern is uniform across runtimes; family-specific detail is that SQL and Mongo override these operations and do not delegate to `super`, so the assignment happens at each entry point.
 

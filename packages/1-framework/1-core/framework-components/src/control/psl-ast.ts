@@ -38,21 +38,6 @@ export interface PslDiagnostic {
   readonly span: PslSpan;
 }
 
-export interface PslDefaultFunctionValue {
-  readonly kind: 'function';
-  readonly name: NonExhaustive<'autoincrement' | 'now'>;
-}
-
-export interface PslDefaultLiteralValue {
-  readonly kind: 'literal';
-  readonly value: string | number | boolean;
-}
-
-export type PslDefaultValue = NonExhaustive<
-  PslDefaultFunctionValue | PslDefaultLiteralValue,
-  'kind'
->;
-
 export type PslAttributeTarget = NonExhaustive<'field' | 'model' | 'enum' | 'namedType'>;
 
 export interface PslAttributePositionalArgument {
@@ -88,8 +73,6 @@ export interface PslAttribute {
   readonly span: PslSpan;
 }
 
-export type PslReferentialAction = string;
-
 export type PslFieldAttribute = PslAttribute;
 
 export interface PslField {
@@ -113,18 +96,6 @@ export interface PslField {
   readonly list: boolean;
   readonly elementOptional?: boolean;
   readonly attributes: readonly PslFieldAttribute[];
-  readonly span: PslSpan;
-}
-
-export interface PslUniqueConstraint {
-  readonly kind: 'unique';
-  readonly fields: readonly string[];
-  readonly span: PslSpan;
-}
-
-export interface PslIndexConstraint {
-  readonly kind: 'index';
-  readonly fields: readonly string[];
   readonly span: PslSpan;
 }
 
@@ -186,18 +157,12 @@ export interface PslTypesBlock {
  * synthesised and never appears in user-authored PSL source — writing
  * `namespace __unspecified__ { … }` is a parse error.
  *
- * Distinct from the IR sentinel `__unbound__`: the PSL bucket describes
+ * Distinct from the IR sentinel `unbound`: the PSL bucket describes
  * syntactic absence at the parser layer; the IR sentinel describes a late-
  * bound storage slot at the IR layer. Per-target interpreters decide how
  * (or whether) to map the PSL bucket to the IR sentinel.
  */
 export const UNSPECIFIED_PSL_NAMESPACE_ID = '__unspecified__';
-
-/**
- * The name the unbound namespace is written under in PSL: `namespace unbound { … }`. Readers map it
- * to the IR's `__unbound__` namespace id, and writers map that id back to it.
- */
-export const UNBOUND_PSL_NAMESPACE_NAME = 'unbound';
 
 /** A value in {@link PslNamespace.entries}: a built-in entity node or an extension-contributed {@link PslExtensionBlock}. */
 export type PslNamespaceEntry = PslModel | PslCompositeType | PslExtensionBlock;
@@ -330,18 +295,6 @@ export function flatPslModels(ast: PslDocumentAst): readonly PslModel[] {
     blindCast<PslModel[], 'model kind map contains only PslModel by construction'>(
       Object.values(ns.entries['model'] ?? {}),
     ),
-  );
-}
-
-/**
- * Returns all composite types from every namespace in document order.
- */
-export function flatPslCompositeTypes(ast: PslDocumentAst): readonly PslCompositeType[] {
-  return ast.namespaces.flatMap((ns) =>
-    blindCast<
-      PslCompositeType[],
-      'compositeType kind map contains only PslCompositeType by construction'
-    >(Object.values(ns.entries['compositeType'] ?? {})),
   );
 }
 

@@ -17,7 +17,8 @@ import {
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -33,11 +34,7 @@ function signatureRecord(fields: {
   return {
     storageHash: fields.storageHash,
     profileHash: fields.profileHash ?? '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -58,8 +55,7 @@ function createMockFamilyInstance(overrides?: {
   return {
     familyId: 'sql',
     readAllSignatures: overrides?.readAllSignatures ?? (async () => new Map()),
-    readDatabaseConfig: async () =>
-      configOfAppSignature((overrides?.readAllSignatures ?? (async () => new Map()))()),
+    readDatabaseConfig: async () => databaseConfig(),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -145,6 +141,7 @@ describe('executeDbUpdate', () => {
       mode: 'plan',
       migrations: createMockMigrations(),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -180,6 +177,7 @@ describe('executeDbUpdate', () => {
         },
       }),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -241,6 +239,7 @@ describe('executeDbUpdate', () => {
       mode: 'plan',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -279,6 +278,7 @@ describe('executeDbUpdate', () => {
         runnerResult: notOk(runnerFailure),
       }),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -340,6 +340,7 @@ describe('executeDbUpdate', () => {
         runnerResult: notOk(runnerFailure),
       }),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -385,6 +386,7 @@ describe('executeDbUpdate', () => {
         },
       }),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -423,6 +425,7 @@ describe('executeDbUpdate', () => {
         ),
       }),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -467,6 +470,7 @@ describe('executeDbUpdate', () => {
         }),
       }),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -527,6 +531,7 @@ describe('executeDbUpdate', () => {
         }),
       }),
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -586,6 +591,7 @@ describe('executeDbUpdate', () => {
       mode: 'plan',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -643,6 +649,7 @@ describe('executeDbUpdate', () => {
       mode: 'plan',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -717,6 +724,7 @@ describe('executeDbUpdate', () => {
         mode: 'apply' as const,
         migrations: createDestructiveMigrations(),
         frameworkComponents: [],
+        contractSerializer: stubContractSerializer,
         migrationsDir: FAKE_MIGRATIONS_DIR,
         targetId: 'postgres' as const,
         answerQuestions: noQuestions,
@@ -1083,6 +1091,7 @@ describe('executeDbUpdate', () => {
       acceptDataLoss: true,
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       answerQuestions: noQuestions,
       targetId: 'postgres',
@@ -1116,6 +1125,7 @@ describe('executeDbUpdate', () => {
         mode: 'plan',
         migrations: createMockMigrations(),
         frameworkComponents: [],
+        contractSerializer: stubContractSerializer,
         migrationsDir: FAKE_MIGRATIONS_DIR,
         answerQuestions: noQuestions,
         targetId: 'postgres',
@@ -1145,6 +1155,7 @@ describe('executeDbUpdate', () => {
         acceptDataLoss: true,
         migrations: createMockMigrations(),
         frameworkComponents: [],
+        contractSerializer: stubContractSerializer,
         migrationsDir: FAKE_MIGRATIONS_DIR,
         answerQuestions: noQuestions,
         targetId: 'postgres',
@@ -1180,6 +1191,7 @@ describe('executeDbUpdate', () => {
           planResult: { kind: 'failure', conflicts: [] },
         }),
         frameworkComponents: [],
+        contractSerializer: stubContractSerializer,
         migrationsDir: FAKE_MIGRATIONS_DIR,
         answerQuestions: noQuestions,
         targetId: 'postgres',
@@ -1210,6 +1222,7 @@ describe('executeDbUpdate', () => {
           ),
         }),
         frameworkComponents: [],
+        contractSerializer: stubContractSerializer,
         migrationsDir: FAKE_MIGRATIONS_DIR,
         answerQuestions: noQuestions,
         targetId: 'postgres',

@@ -6,6 +6,7 @@ import type {
   Handler,
   HelpSpec,
   NeedsSpec,
+  OutputDeclarations,
   PositionalSpec,
   SpawnDeclarations,
   StatementSpec,
@@ -49,8 +50,11 @@ export function defineOrmCommand<
     readonly installsPackages?: TInstallsPackages;
     /** The statement verbs the command may ask with; see the engine README § Statement prompts. */
     readonly statements?: Readonly<Record<string, StatementSpec>>;
+    /** The result schema `@prisma/orm-toolchain` publishes for the command; see `src/orm/output/`. */
+    readonly outputSchema: string;
     readonly handler: Handler<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages>;
-  } & SpawnDeclarations,
+  } & SpawnDeclarations &
+    Pick<OutputDeclarations, 'printsDocument'>,
 ): CommandDefinition<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages> {
   return defineCommand<TFlags, TPositionals, TConfig, TCode, false, TInstallsPackages>({
     ...def,

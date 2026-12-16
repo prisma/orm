@@ -8,7 +8,6 @@ function crossRef(model: string, namespace = 'default') {
 
 import {
   type CanonicalizeContractOptions,
-  canonicalizeContract as canonicalizeContractRaw,
   canonicalizeContractToObject as canonicalizeContractToObjectRaw,
   orderTopLevel,
 } from '../src/canonicalization';
@@ -30,13 +29,6 @@ function canonicalizeContractToObject(
   options?: Partial<Omit<CanonicalizeContractOptions, 'serializeContract'>>,
 ): Record<string, unknown> {
   return canonicalizeContractToObjectRaw(contract, { ...identityOptions, ...options });
-}
-
-function canonicalizeContract(
-  contract: Contract,
-  options?: Partial<Omit<CanonicalizeContractOptions, 'serializeContract'>>,
-): string {
-  return canonicalizeContractRaw(contract, { ...identityOptions, ...options });
 }
 
 const sqlSortTargets = [
@@ -76,7 +68,7 @@ function minimal(overrides?: Record<string, unknown>): Contract {
   };
 }
 
-const UNBOUND = '__unbound__';
+const UNBOUND = 'unbound';
 
 function unboundStorage(tables: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -208,7 +200,7 @@ describe('canonicalizeContractToObject', () => {
               name: { type: { kind: 'scalar', codecId: 'text' }, nullable: false },
               age: { type: { kind: 'scalar', codecId: 'int' }, nullable: false },
             },
-            storage: { namespaceId: '__unbound__', table: 'users', fields: {} },
+            storage: { namespaceId: 'unbound', table: 'users', fields: {} },
             relations: {},
           },
         },
@@ -300,7 +292,7 @@ describe('values the canonicalizer keeps', () => {
             fields: {
               name: { type: { kind: 'scalar', codecId: 'text' }, nullable: false, many: false },
             },
-            storage: { namespaceId: '__unbound__', table: 'users', fields: {} },
+            storage: { namespaceId: 'unbound', table: 'users', fields: {} },
             relations: {},
           },
         },
@@ -401,7 +393,7 @@ describe('index and unique sorting', () => {
                 default: isoString,
               },
             },
-            storage: { namespaceId: '__unbound__', table: 'users', fields: {} },
+            storage: { namespaceId: 'unbound', table: 'users', fields: {} },
             relations: {},
           },
         },
@@ -489,28 +481,6 @@ describe('index and unique sorting', () => {
     expect(ns).not.toHaveProperty('tables');
     expect(ns).not.toHaveProperty('collections');
     expect(drill(ns, 'entries', 'collection')).toEqual({ posts: { columns: {} } });
-  });
-});
-
-describe('canonicalizeContract', () => {
-  it('serializes number values in meta', () => {
-    const result = canonicalizeContract(
-      minimal({
-        meta: { limit: 42 } as Record<string, unknown>,
-      }),
-    );
-    const parsed = JSON.parse(result) as Record<string, unknown>;
-    expect(drill(parsed, 'meta')['limit']).toBe(42);
-  });
-
-  it('produces identical output as JSON.stringify of canonicalizeContractToObject', () => {
-    const input = minimal({
-      storage: { storageHash: 'test', namespaces: {} },
-      profileHash: 'profile',
-    });
-    const objResult = canonicalizeContractToObject(input);
-    const strResult = canonicalizeContract(input);
-    expect(JSON.parse(strResult)).toEqual(objResult);
   });
 });
 

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { PerSpacePlan } from '@internal/migration-tools/aggregate';
+import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { join } from 'pathe';
 
 /**

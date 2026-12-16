@@ -16,6 +16,7 @@
     "lint:fix": "biome check --write .",
     "lint:fix:unsafe": "biome check --write --unsafe .",
     "gallery": "tsx scripts/gallery.ts",
+    "schemas:write": "tsx scripts/write-output-schemas.ts && biome format --write output-schemas",
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
@@ -52,7 +53,7 @@
     "@internal/sql-contract-ts": "workspace:8.0.0-rc.28",
     "@internal/sql-operations": "workspace:8.0.0-rc.28",
     "@internal/sql-runtime": "workspace:8.0.0-rc.28",
-    "@prisma/cli-engine": "0.10.4",
+    "@prisma/cli-engine": "0.11.0",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",
@@ -63,7 +64,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@prisma/cli-engine": "0.10.4",
+    "@prisma/cli-engine": "0.11.0",
     "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
@@ -88,10 +89,6 @@
       "types": "./dist/exports/init-contribution.d.mts",
       "import": "./dist/exports/init-contribution.mjs"
     },
-    "./init-output": {
-      "types": "./dist/exports/init-output.d.mts",
-      "import": "./dist/exports/init-output.mjs"
-    },
     "./migration-cli": {
       "types": "./dist/migration-cli.d.mts",
       "import": "./dist/migration-cli.mjs"
@@ -103,6 +100,14 @@
     "./control-api/testing": {
       "types": "./dist/exports/control-api-testing.d.mts",
       "import": "./dist/exports/control-api-testing.mjs"
+    },
+    "./contract-emit": {
+      "types": "./dist/exports/contract-emit.d.mts",
+      "import": "./dist/exports/contract-emit.mjs"
+    },
+    "./test": {
+      "types": "./dist/exports/test.d.mts",
+      "import": "./dist/exports/test.mjs"
     }
   },
   "imports": {

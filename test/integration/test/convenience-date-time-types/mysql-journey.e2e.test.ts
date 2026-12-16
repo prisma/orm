@@ -12,10 +12,10 @@ import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  dbVerifyIssues,
   type JourneyContext,
   latestMigrationDirName,
   mysqlPslConfigFixture,
-  parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
   runDbVerify,
@@ -95,7 +95,7 @@ const COLUMN_TYPES = {
 type EmittedColumns = Readonly<Record<string, { codecId: string; typeParams?: JsonValue }>>;
 
 function emittedColumns(contractJson: string): EmittedColumns {
-  return JSON.parse(contractJson).storage.namespaces.__unbound__.entries.table.event.columns;
+  return JSON.parse(contractJson).storage.namespaces.unbound.entries.table.event.columns;
 }
 
 /** A parameter with the codec reference the emitted contract gives its column, as the ORM writes it, so a value is written rounded down to its column's precision. */
@@ -216,9 +216,7 @@ withTempDir(({ createTempDir }) => {
 
           const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
           expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
-          expect(
-            parseJsonOutput<{ schema: { issues: readonly unknown[] } }>(verify).schema.issues,
-          ).toEqual([]);
+          expect(dbVerifyIssues(verify)).toEqual([]);
 
           const db = client(ctx, url);
           try {
@@ -367,7 +365,7 @@ withTempDir(({ createTempDir }) => {
         );
 
         expect(emittedBare).toBe(emittedExplicit);
-        const columns = JSON.parse(emittedBare).storage.namespaces.__unbound__.entries.table.event
+        const columns = JSON.parse(emittedBare).storage.namespaces.unbound.entries.table.event
           .columns as Record<string, { codecId: string; typeParams: unknown }>;
         expect(
           Object.fromEntries(

@@ -1,18 +1,16 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
-import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
 import { createSqliteBuiltinCodecLookup } from '@internal/adapter-sqlite/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MongoContract } from '@internal/mongo-contract';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
 import { createCollection, createIndex } from '@internal/target-mongo/migration';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -45,6 +43,7 @@ import {
   frameworkComponents as sqliteFrameworkComponents,
   sqliteTargetDescriptor,
 } from '../../../../packages/3-targets/sqlite/2-adapter/test/migrations/fixtures/runner-fixtures';
+import { createPrismaCollections } from '../mongo/prisma-collections';
 import { createPrismaTables } from '../postgres-bootstrap';
 
 const controlAdapter = new MongoControlAdapterImpl();
@@ -150,8 +149,8 @@ function bareMongoContract(storageHash: string): MongoContract {
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: {} },
         },
@@ -197,6 +196,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
     for (const col of collections) {
       await mongoDb.dropCollection(col['name'] as string);
     }
+    await createPrismaCollections(mongoDb);
   }, timeouts.databaseOperation);
 
   afterEach(async () => {

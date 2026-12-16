@@ -20,6 +20,7 @@ import { OperationExpr, ParamRef, RawExpr, RawQueryAst } from './ast/types';
 import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import type { Subquery } from './functions';
 import { planFromAst, type SqlQueryPlan } from './plan';
+import type { RowReturningStatementMarker } from './row-returning-statement-marker';
 
 export type ScopeField = {
   codecId: string;
@@ -373,8 +374,6 @@ export type RawSqlStatementTag = (
 
 /** Interpolations that occupy a single position in the parts list. */
 type RawExprInterpolation = Expression<ScopeField> | ParamRef | RawSqlLiteral;
-
-export declare const RowReturningStatementMarker: unique symbol;
 
 export type RowReturningStatement<RowType extends Record<string, ScopeField>> = {
   readonly [RowReturningStatementMarker]?: RowType;

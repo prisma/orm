@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ResolvedMigrationStatement } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { NextAction } from '@internal/utils/structured-error';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
@@ -17,13 +17,12 @@ import {
   errorEnumCodecNotInPackStack,
   errorFileNotFound,
   errorInvalidOutputFormat,
-  errorJsonFormatNotSupported,
   errorMigrationCliConfigNotFound,
   errorMigrationCliInvalidConfigArg,
   errorMigrationCliUnknownFlag,
   errorMigrationPlanningFailed,
   errorOutputFormatMutex,
-  errorPrismaSpaceBehind,
+  errorPrismaContractSpaceBehind,
   errorQueryRunnerFactoryRequired,
   errorTargetMigrationNotSupported,
   errorUnexpected,
@@ -400,22 +399,6 @@ describe('Config Errors', () => {
     expect(error.why).toBe('Custom reason');
   });
 
-  it('errorJsonFormatNotSupported creates correct error', () => {
-    const error = errorJsonFormatNotSupported({
-      command: 'db verify',
-      format: 'unknown',
-      supportedFormats: ['compact', 'detailed'],
-    });
-    expect(error.code).toBe('CLI.JSON_FORMAT_UNSUPPORTED');
-    expect(error.message).toBe('Unsupported JSON format');
-    expect(error.why).toContain('db verify');
-    expect(error.why).toContain('unknown');
-    expect(error.fix).toContain('compact or detailed');
-    expect(error.meta?.['command']).toBe('db verify');
-    expect(error.meta?.['format']).toBe('unknown');
-    expect(error.meta?.['supportedFormats']).toEqual(['compact', 'detailed']);
-  });
-
   it('errorContractMissingExtensions with single pack', () => {
     const error = errorContractMissingExtensions({
       missingExtensions: ['pgvector'],
@@ -632,11 +615,11 @@ describe('Generic Error', () => {
   });
 });
 
-describe('errorPrismaSpaceBehind', () => {
-  it('says the records are not up to date, keeps the explanation and situation it is given, and names the command for each way a project changes its database', () => {
-    const error = errorPrismaSpaceBehind({
+describe('errorPrismaContractSpaceBehind', () => {
+  it('says the records are not up to date, keeps the explanation it is given, and names the command for each way a project changes its database', () => {
+    const error = errorPrismaContractSpaceBehind({
       why: 'The row records an earlier contract.',
-      meta: { spaceId: '_prisma', situation: 'olderContract' },
+      meta: { spaceId: '_prisma' },
     });
 
     expect({
@@ -647,30 +630,32 @@ describe('errorPrismaSpaceBehind', () => {
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+      code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
-        'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
+        'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
       why: 'The row records an earlier contract.',
       fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Bring the records up to date, in a project that applies migrations',
+          label:
+            'Bring the records Prisma keeps for itself up to date, in a project that applies migrations',
           command: '{bin} db migrate',
         },
         {
           kind: 'run-command',
           label:
-            'Bring the records up to date, in a project that changes its database with db update',
+            'Bring the records Prisma keeps for itself up to date, in a project that changes its database with db update',
           command: '{bin} db update',
         },
         {
           kind: 'run-command',
-          label: 'Bring the records up to date, in a project that only signs its database',
+          label:
+            'Bring the records Prisma keeps for itself up to date, in a project that only signs its database',
           command: '{bin} db sign',
         },
       ],
-      meta: { spaceId: '_prisma', situation: 'olderContract' },
+      meta: { spaceId: '_prisma' },
     });
   });
 });

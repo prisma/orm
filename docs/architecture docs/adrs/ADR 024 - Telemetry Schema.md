@@ -31,7 +31,7 @@ Common fields across all runtime telemetry events:
 - **lane**: dsl|orm|typed-sql|raw
 - **target**: adapter target postgres|mysql|sqlite|mongo|...
 - **coreHash**: core contract hash
-- **profileHash**: adapter profile hash
+- **profileHash**: the contract's profile hash, the hash of the capabilities it requires
 - **sqlFingerprint**: normalized SQL with placeholders, hashed with algorithm and salt id
 - **annotations**: subset of Plan annotations deemed safe to emit
 - **traceId**: optional distributed trace correlation id
@@ -39,7 +39,7 @@ Common fields across all runtime telemetry events:
 ### Notes
 - sqlFingerprint is derived from normalized SQL and a per-deployment salt so it groups similar queries without leaking text
 - planId is not globally unique across processes but is stable for the lifetime of a Plan in a single runtime
-- Consistency: error envelopes per ADR 027; sqlFingerprint normalization per ADR 092; capability/profile semantics per ADR 065
+- Consistency: error envelopes per ADR 027; sqlFingerprint normalization per ADR 092; capability and profile-hash semantics per [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) and [ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md)
 
 ## Event types
 

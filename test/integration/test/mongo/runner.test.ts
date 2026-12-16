@@ -25,6 +25,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -106,8 +107,8 @@ function buildAppContract(): MongoContract {
     }),
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__' as const,
+        unbound: {
+          id: 'unbound' as const,
           kind: 'mongo-namespace' as const,
           entries: {
             collection: {
@@ -184,8 +185,8 @@ function buildAppContractMissingPosts(): MongoContract {
     }),
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__' as const,
+        unbound: {
+          id: 'unbound' as const,
           kind: 'mongo-namespace' as const,
           entries: {
             collection: {
@@ -221,8 +222,8 @@ function buildExtContract(): MongoContract {
     domain: applicationDomainOf({ models: {} }),
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__' as const,
+        unbound: {
+          id: 'unbound' as const,
           kind: 'mongo-namespace' as const,
           entries: {
             collection: {
@@ -253,6 +254,7 @@ function buildExtContract(): MongoContract {
 function planFor(contract: MongoContract, fromContract: MongoContract | null) {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: contractToMongoSchemaIR(fromContract),
     policy: ALL_POLICY,
@@ -300,6 +302,7 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   it('runs both spaces in caller order under strict per-space verify', async () => {

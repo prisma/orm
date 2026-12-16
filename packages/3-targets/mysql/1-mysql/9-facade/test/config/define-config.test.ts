@@ -17,7 +17,7 @@ describe('defineConfig for MySQL', () => {
         path: './prisma/contract.prisma',
         requiredCapabilities: [...mysql8_4, ...mysqlDriverCapabilities],
       },
-      db: { connection: 'mysql://root@localhost:3306/app' },
+      db: { connection: 'mysql://root@localhost:3306/app', ledgerContracts: true },
       migrations: { dir: './migrations' },
     });
     expect({
@@ -37,7 +37,7 @@ describe('defineConfig for MySQL', () => {
       extensions: [],
       output: './prisma/contract.json',
       inputs: ['./prisma/contract.prisma'],
-      db: { connection: 'mysql://root@localhost:3306/app' },
+      db: { connection: 'mysql://root@localhost:3306/app', ledgerContracts: true },
     });
   });
 

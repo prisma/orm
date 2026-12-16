@@ -1,4 +1,5 @@
 import type { Contract, JsonValue } from '@internal/contract/types';
+import { enumType, member } from '@internal/contract-authoring';
 import type { DataTypeAuthoringEntry } from '@internal/framework-components/authoring';
 import {
   type Codec,
@@ -7,13 +8,8 @@ import {
   dataTypeId,
 } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  defineContract,
-  enumType,
-  field,
-  member,
-  model,
-} from '@internal/sql-contract-ts/contract-builder';
+import { field, model } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testSqlTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
@@ -555,11 +551,11 @@ namespace public {
 
   it('names the namespace of a namespaced enum as it is written', () => {
     const result = interpret(
-      '\nnamespace __unbound__ {\n  enum Priority {\n    @@type("pg/text@1")\n    Low = "low"\n  }\n}\n',
+      '\nnamespace unbound {\n  enum Priority {\n    @@type("pg/text@1")\n    Low = "low"\n  }\n}\n',
     );
 
     expect(result.ok ? [] : result.failure.diagnostics.map(({ message }) => message)).toEqual([
-      'enum "Priority" inside namespace "__unbound__" is not supported; declare enum at the top level',
+      'enum "Priority" inside namespace "unbound" is not supported; declare enum at the top level',
     ]);
   });
 

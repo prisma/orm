@@ -157,16 +157,12 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
   it('says nothing about the copy when the apply fails after its last operation', async () => {
     const harness = makeHarness({
-      signatureOps: {
+      prismaCollectionOps: {
         ...NOOP_SIGNATURE_OPS,
         readSignature: async () => ({
           storageHash: 'origin',
           profileHash: 'origin',
-          contractJson: null,
-          canonicalVersion: null,
           updatedAt: new Date(0),
-          appTag: null,
-          meta: {},
           invariants: [],
         }),
         updateSignature: async () => false,

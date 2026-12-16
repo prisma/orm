@@ -1,9 +1,12 @@
-import { asNamespaceId, type ContractValueObjectField } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type ContractValueObjectField,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   MigrationOperationPolicy,
   ResolvedValueObjectFieldBackfillStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import {
   ALL_CLASSES,

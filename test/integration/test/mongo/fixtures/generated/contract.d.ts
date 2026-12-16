@@ -19,7 +19,7 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'c3396245c81f314814af8b0ec0657a1ccc5719685ac154b4cecb5e59aa81b424'>;
+  StorageHashBase<'a08cf57850bbd82926d87bce136f4f842fe479ff5f19945d704d501056f9f966'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -48,49 +48,49 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Address = {
-    city: FieldOutputTypes['__unbound__']['Address']['city'];
-    street: FieldOutputTypes['__unbound__']['Address']['street'];
-    zip: FieldOutputTypes['__unbound__']['Address']['zip'];
+    city: FieldOutputTypes['unbound']['Address']['city'];
+    street: FieldOutputTypes['unbound']['Address']['street'];
+    zip: FieldOutputTypes['unbound']['Address']['zip'];
   };
   export type unbound_Bug = {
-    _id: FieldOutputTypes['__unbound__']['Task']['_id'];
-    assigneeId: FieldOutputTypes['__unbound__']['Task']['assigneeId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    _id: FieldOutputTypes['unbound']['Task']['_id'];
+    assigneeId: FieldOutputTypes['unbound']['Task']['assigneeId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'bug';
-    severity: FieldOutputTypes['__unbound__']['Bug']['severity'];
+    severity: FieldOutputTypes['unbound']['Bug']['severity'];
     comments: unbound_Comment[];
     assignee: unbound_User;
     readonly [RelationKeys]?: 'assignee';
   };
   export type unbound_Comment = {
-    _id: FieldOutputTypes['__unbound__']['Comment']['_id'];
-    createdAt: FieldOutputTypes['__unbound__']['Comment']['createdAt'];
-    text: FieldOutputTypes['__unbound__']['Comment']['text'];
+    _id: FieldOutputTypes['unbound']['Comment']['_id'];
+    createdAt: FieldOutputTypes['unbound']['Comment']['createdAt'];
+    text: FieldOutputTypes['unbound']['Comment']['text'];
   };
   export type unbound_Feature = {
-    _id: FieldOutputTypes['__unbound__']['Task']['_id'];
-    assigneeId: FieldOutputTypes['__unbound__']['Task']['assigneeId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    _id: FieldOutputTypes['unbound']['Task']['_id'];
+    assigneeId: FieldOutputTypes['unbound']['Task']['assigneeId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'feature';
-    priority: FieldOutputTypes['__unbound__']['Feature']['priority'];
-    targetRelease: FieldOutputTypes['__unbound__']['Feature']['targetRelease'];
+    priority: FieldOutputTypes['unbound']['Feature']['priority'];
+    targetRelease: FieldOutputTypes['unbound']['Feature']['targetRelease'];
     comments: unbound_Comment[];
     assignee: unbound_User;
     readonly [RelationKeys]?: 'assignee';
   };
   export type unbound_Task = {
-    _id: FieldOutputTypes['__unbound__']['Task']['_id'];
-    assigneeId: FieldOutputTypes['__unbound__']['Task']['assigneeId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    _id: FieldOutputTypes['unbound']['Task']['_id'];
+    assigneeId: FieldOutputTypes['unbound']['Task']['assigneeId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'bug' | 'feature';
     comments: unbound_Comment[];
     assignee: unbound_User;
     readonly [RelationKeys]?: 'assignee';
   };
   export type unbound_User = {
-    _id: FieldOutputTypes['__unbound__']['User']['_id'];
-    email: FieldOutputTypes['__unbound__']['User']['email'];
-    name: FieldOutputTypes['__unbound__']['User']['name'];
+    _id: FieldOutputTypes['unbound']['User']['_id'];
+    email: FieldOutputTypes['unbound']['User']['email'];
+    name: FieldOutputTypes['unbound']['User']['name'];
     addresses: unbound_Address[];
     readonly [RelationKeys]?: never;
   };
@@ -98,7 +98,7 @@ export namespace Models {
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Address: Models.unbound_Address;
     Bug: Models.unbound_Bug;
     Comment: Models.unbound_Comment;
@@ -114,8 +114,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -259,12 +259,12 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly tasks: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
-    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly tasks: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
+    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Address: {
             readonly fields: {
@@ -303,10 +303,7 @@ type ContractBase = Omit<
               readonly collection: 'tasks';
               readonly fields: { readonly severity: { readonly field: 'severity' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Task';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
           };
           readonly Comment: {
             readonly fields: {
@@ -352,10 +349,7 @@ type ContractBase = Omit<
                 readonly targetRelease: { readonly field: 'targetRelease' };
               };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Task';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
           };
           readonly Task: {
             readonly fields: {
@@ -379,7 +373,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly assignee: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -391,7 +385,7 @@ type ContractBase = Omit<
               };
               readonly comments: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Comment';
                 };
                 readonly cardinality: '1:N';
@@ -409,12 +403,9 @@ type ContractBase = Omit<
             };
             readonly discriminator: { readonly field: 'type' };
             readonly variants: {
-              readonly bug: {
-                readonly namespace: '__unbound__' & NamespaceId;
-                readonly model: 'Bug';
-              };
+              readonly bug: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Bug' };
               readonly feature: {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'Feature';
               };
             };
@@ -437,7 +428,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly addresses: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Address';
                 };
                 readonly cardinality: '1:N';

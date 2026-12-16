@@ -5,11 +5,9 @@ import type {
   ControlTargetDescriptor,
 } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
+import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
-import {
-  SQL_EXPRESSION_DATA_TYPE_ID,
-  sqlExpressionRegistration,
-} from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_DATA_TYPE_ID } from '@internal/sql-contract/sql-expression';
 import { describe, expect, it } from 'vitest';
 import { createSqlFamilyInstance } from '../src/core/control-instance';
 import type { SqlControlExtensionDescriptor } from '../src/core/migrations/types';

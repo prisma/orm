@@ -6,6 +6,7 @@ import type { Contract, LedgerEntryRecord } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ChangeStrategy,
+  ContractSerializer,
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
@@ -16,20 +17,24 @@ import type {
   MigrationPlanOperation,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import type {
+  AggregateContractSpace,
+  ContractSpaceAggregate,
+} from '@internal/migration-tools/aggregate-loading';
 import {
-  type AggregateContractSpace,
-  type AggregateMigrationEdgeRef,
   allStorageElementsExternal,
   buildFabricatedMigrationEdge,
-  type ContractSignatureRecordLike,
-  type ContractSpaceAggregate,
-  contractHashAtSignature,
   type PerSpacePlan,
   type ResolveRecordedPathOutcome,
   requireHeadRef,
   resolveRecordedPath,
   spacesInApplyOrder,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-planning';
+import {
+  type ContractSignatureRecordLike,
+  contractHashAtSignature,
+} from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
@@ -61,6 +66,7 @@ import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
 import type {
+  ContractStoringOption,
   MigratePathDecision,
   MigrateResult,
   MigrateSuccess,
@@ -73,6 +79,7 @@ import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
+import { checkContractsToStore, contractStoringOf } from './contract-storing';
 import {
   type CheckedDatabasePolicies,
   checkRunPolicies,
@@ -99,7 +106,6 @@ import {
   runnerFailureFacts,
 } from './run-migration';
 import { migrationWithUnfilledPlaceholders } from './unfilled-placeholders';
-import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
  * Inputs for the aggregate-walking `migrate` control-api
@@ -111,7 +117,8 @@ import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
  * aggregate runtime.
  */
 export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId extends string>
-  extends UnrecordedSnapshotListener {
+  extends UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
@@ -122,6 +129,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   readonly migrationsDir: string;
   readonly extensions: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   readonly targetId: TTargetId;
@@ -131,6 +140,8 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
   readonly target?: MigrateTarget;
   /** See {@link MigrateOptions.permitPolicyChange}. */
   readonly permitPolicyChange?: boolean;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
   readonly onProgress?: OnControlProgress;
@@ -176,6 +187,9 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     target,
     onProgress,
   } = options;
+  const storing = contractStoringOf(options.ledgerContracts, familyInstance, targetId);
+  if (!storing.ok) return storing;
+  const contractStoring = storing.value;
   const ref = target?.kind === 'ref' ? target.ref : undefined;
   if (options.permitPolicyChange === true && ref === undefined) {
     return notOk(
@@ -396,12 +410,15 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, options.invocation));
   }
 
-  await reportUnrecordedSnapshots(
-    collectOrdered(applyOrder, perSpacePlans),
+  const contractsChecked = await checkContractsToStore({
+    storing: contractStoring,
+    resolutions: collectOrdered(applyOrder, perSpacePlans),
     migrationsDir,
-    options.verifySnapshotContent,
-    options.onUnrecordedSnapshot,
-  );
+    verifySnapshotContent: options.verifySnapshotContent,
+    onUnrecordedSnapshot: options.onUnrecordedSnapshot,
+    invocation: options.invocation,
+  });
+  if (!contractsChecked.ok) return contractsChecked;
   const applied = await runMigration({
     aggregate,
     perSpacePlans,
@@ -414,12 +431,18 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
     expectedDatabasePolicies: inForce,
     action: 'migrate',
+    contractStoring,
+    contractSerializer: options.contractSerializer,
     ...ifDefined('onProgress', onProgress),
   });
 
   if (!applied.ok) {
     const facts = await withEditsAsWritten(
-      runnerFailureFacts(applied.failure, collectOrdered(applyOrder, perSpacePlans)),
+      runnerFailureFacts(
+        applied.failure,
+        collectOrdered(applyOrder, perSpacePlans),
+        options.prismaContractSpaceApplied,
+      ),
     );
     return notOk(
       migrateRunnerFailureError(
@@ -517,7 +540,7 @@ function recordedOperations(
 
 /**
  * Refuses a run whose pending migrations, in any space, lose data or change who can read or write
- * data where the run's data protection policy forbids it. `db migrate`, `db migrate --show` and the
+ * data where the run's data protection policy forbids it. `db migrate`, `db migrate --dry-run` and the
  * control API's `migrate` all decide it here.
  */
 export function refuseForbiddenMigrations(args: {
@@ -581,10 +604,16 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     databasePolicies: policiesToWrite.policies,
     expectedDatabasePolicies: args.inForce,
     action: 'migrate',
+    contractStoring: 'none',
+    contractSerializer: args.contractSerializer,
     ...ifDefined('onProgress', args.onProgress),
   });
   if (!applied.ok) {
-    const facts = runnerFailureFacts(applied.failure, collectOrdered([appSpaceId], perSpacePlans));
+    const facts = runnerFailureFacts(
+      applied.failure,
+      collectOrdered([appSpaceId], perSpacePlans),
+      args.prismaContractSpaceApplied,
+    );
     return notOk(
       migrateRunnerFailureError(
         applied.failure,
@@ -873,7 +902,7 @@ export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePat
 /**
  * Plans every contract space from the database's signatures and refuses with
  * `MIGRATION.SIGNATURE_NOT_IN_GRAPH` for the first space, the application space first, whose signature is
- * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --show`
+ * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --dry-run`
  * and the control API's `migrate` all decide it here, so they refuse the same database with the
  * same envelope.
  */
@@ -954,6 +983,7 @@ function buildAtHeadResolution(args: {
     migrationEdges: [
       buildFabricatedMigrationEdge({
         currentSignatureStorageHash: liveSignature?.storageHash,
+        destinationContractJson: space.contract(),
         destinationStorageHash: targetHash,
         operationCount: 0,
       }),
@@ -987,6 +1017,28 @@ interface BuildSuccessArgs {
   readonly summary: string;
 }
 
+/** How the application space's path was chosen, as `db migrate` reports it; `--dry-run` reports the same. */
+export function migratePathDecisionOf(plan: PerSpacePlan): MigratePathDecision | undefined {
+  const decision = plan.pathDecision;
+  if (decision === undefined) return undefined;
+  return {
+    fromHash: decision.fromHash,
+    toHash: decision.toHash,
+    alternativeCount: decision.alternativeCount,
+    tieBreakReasons: decision.tieBreakReasons,
+    ...(decision.refName !== undefined ? { refName: decision.refName } : {}),
+    requiredInvariants: decision.requiredInvariants ?? [],
+    satisfiedInvariants: decision.satisfiedInvariants ?? [],
+    selectedPath: decision.selectedPath.map((entry) => ({
+      dirName: entry.dirName,
+      migrationHash: entry.migrationHash,
+      from: entry.from,
+      to: entry.to,
+      invariants: entry.invariants,
+    })),
+  };
+}
+
 function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
   // The signature hash surfaced at the top level is the **app space's**
   // post-migrate signature (the top-level `signatureHash` field).
@@ -997,12 +1049,11 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
   const appSignatureHash =
     appResolution?.entry.plan.destination.storageHash ?? requireHeadRef(args.aggregate.app).hash;
 
-  // Per-migration entries (one per authored edge) preserve the
-  // `migrationsApplied` count semantics for back-compat with existing
-  // JSON-shape consumers (e.g. `parsed.applied.length` in integration
-  // tests). The aggregate per-space breakdown lives on `perSpace[]`.
+  // One entry per migration directory that ran. A space with no migration directory, such as an
+  // all-external one, moves its signature through a fabricated edge with no `dirName`; that is not
+  // a migration, and `perSpace[]` reports it.
   const applied = args.orderedResolutions.flatMap((r) => {
-    const edges = r.entry.migrationEdges;
+    const edges = r.entry.migrationEdges.filter((edge) => edge.dirName !== '');
     return edges.map((edge) => ({
       spaceId: r.spaceId,
       dirName: edge.dirName,
@@ -1013,27 +1064,8 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
     }));
   });
 
-  const appPlan = appResolution?.entry;
-  const pathDecision: MigratePathDecision | undefined = appPlan?.pathDecision
-    ? {
-        fromHash: appPlan.pathDecision.fromHash,
-        toHash: appPlan.pathDecision.toHash,
-        alternativeCount: appPlan.pathDecision.alternativeCount,
-        tieBreakReasons: appPlan.pathDecision.tieBreakReasons,
-        ...(appPlan.pathDecision.refName !== undefined
-          ? { refName: appPlan.pathDecision.refName }
-          : {}),
-        requiredInvariants: appPlan.pathDecision.requiredInvariants ?? [],
-        satisfiedInvariants: appPlan.pathDecision.satisfiedInvariants ?? [],
-        selectedPath: appPlan.pathDecision.selectedPath.map((entry) => ({
-          dirName: entry.dirName,
-          migrationHash: entry.migrationHash,
-          from: entry.from,
-          to: entry.to,
-          invariants: entry.invariants,
-        })),
-      }
-    : undefined;
+  const pathDecision =
+    appResolution === undefined ? undefined : migratePathDecisionOf(appResolution.entry);
 
   return {
     migrationsApplied: applied.length,

@@ -12,6 +12,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { bringPrismaContractSpaceUpToDate } from './mongo/prisma-collections';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 
 const controlAdapter = new MongoControlAdapterImpl();
@@ -32,7 +33,7 @@ const testContract: MongoContract = withItsStorageHash({
   roots: { users: crossRef('User') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           User: {
             fields: {
@@ -59,8 +60,8 @@ const testContract: MongoContract = withItsStorageHash({
   },
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {
@@ -130,6 +131,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
   withTempDir(({ createTempDir }) => {
     beforeEach(async () => {
       await db.dropDatabase();
+      await bringPrismaContractSpaceUpToDate(db, client);
     });
 
     it('reports error when signature is missing', async () => {
@@ -147,7 +149,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
 
       expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({ ok: false });
+      expect(run.presented?.data).toMatchObject({ outcome: 'signature-mismatch' });
       expect(run.presented?.diagnostics).toEqual(
         expect.arrayContaining([expect.objectContaining({ code: 'CONTRACT.SIGNATURE_MISSING' })]),
       );
@@ -172,10 +174,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--json']);
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: expect.any(String),
-      });
+      expect(run.presented?.data).toMatchObject({ mode: 'full', outcome: 'match' });
     });
 
     it('runs schema-only verification with matching schema', async () => {
@@ -194,9 +193,9 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: expect.stringContaining('matches contract'),
-        meta: { strict: false },
+        mode: 'schema-only',
+        outcome: 'match',
+        strict: false,
       });
     });
 
@@ -214,7 +213,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const run = await runOnEngine(testSetup, ['db', 'verify', '--schema-only', '--json']);
 
       expect(run.exitCode).toBe(4);
-      expect(run.presented?.data).toMatchObject({ ok: false });
+      expect(run.presented?.data).toMatchObject({ outcome: 'schema-drift' });
     });
 
     it('runs signature-only verification with matching signature', async () => {
@@ -235,8 +234,8 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
         mode: 'signature-only',
+        outcome: 'match',
       });
     });
   });

@@ -1,5 +1,5 @@
-import type { Contract, StorageBase } from '@internal/contract/types';
-import type { Namespace, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import type { Contract, StorageBase, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import type { Namespace } from '@internal/framework-components/ir';
 import type { MongoIndexOptionsInput } from './ir/mongo-index-options';
 
 export type MongoIndexFieldValue = 1 | -1 | 'text' | '2dsphere' | '2d' | 'hashed';

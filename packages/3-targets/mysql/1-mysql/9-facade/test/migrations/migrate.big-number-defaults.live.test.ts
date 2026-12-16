@@ -2,7 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { MysqlControlDriver } from '@internal/driver-mysql/control';
 import mysqlDriver from '@internal/driver-mysql/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import mysql from '@internal/target-mysql/control';
 import { timeouts } from '@repo/test-utils';
@@ -10,7 +10,13 @@ import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
 import { emitFixture } from '../emit';
 import { frameworkComponents } from '../example-contract';
-import { controlStack, createAdapter, EVERY_CLASS, operationSql } from './planner-harness';
+import {
+  applyPrismaContractSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+  operationSql,
+} from './planner-harness';
 
 async function withDriver<T>(
   url: string,
@@ -18,7 +24,9 @@ async function withDriver<T>(
 ): Promise<T> {
   const driver = await mysqlDriver.create(url);
   try {
-    return await fn(driver, sql.create(controlStack));
+    const family = sql.create(controlStack);
+    await applyPrismaContractSpace(driver, family);
+    return await fn(driver, family);
   } finally {
     await driver.close();
   }

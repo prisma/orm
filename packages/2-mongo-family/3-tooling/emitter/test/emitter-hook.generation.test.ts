@@ -106,10 +106,10 @@ describe('mongoEmission.generateContractTypes', () => {
     });
     const types = generateContractDts(contract, mongoEmission, [], testHashes, TYPES_MODULE);
     expect(types).toContain(
-      'readonly users: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "User" }',
+      'readonly users: { readonly namespace: "unbound" & NamespaceId; readonly model: "User" }',
     );
     expect(types).toContain(
-      'readonly posts: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" }',
+      'readonly posts: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" }',
     );
   });
 
@@ -244,7 +244,7 @@ describe('mongoEmission.generateContractTypes', () => {
       });
       const types = generateContractDts(contract, mongoEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain(
-        'readonly to: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Post" }',
+        'readonly to: { readonly namespace: "unbound" & NamespaceId; readonly model: "Post" }',
       );
       expect(types).toContain('readonly cardinality: "1:N"');
       expect(types).toContain('readonly localFields: readonly ["_id"]');
@@ -433,13 +433,13 @@ describe('mongoEmission.generateContractTypes', () => {
       const types = generateContractDts(contract, mongoEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain('discriminator: { readonly field: "type" }');
       expect(types).toContain(
-        'readonly bug: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Bug" }',
+        'readonly bug: { readonly namespace: "unbound" & NamespaceId; readonly model: "Bug" }',
       );
       expect(types).toContain(
-        'readonly feature: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Feature" }',
+        'readonly feature: { readonly namespace: "unbound" & NamespaceId; readonly model: "Feature" }',
       );
       expect(types).toContain(
-        'base: { readonly namespace: "__unbound__" & NamespaceId; readonly model: "Task" }',
+        'base: { readonly namespace: "unbound" & NamespaceId; readonly model: "Task" }',
       );
     });
 
@@ -603,7 +603,7 @@ describe('mongoEmission.generateContractTypes', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'Address',
                 },
@@ -631,7 +631,7 @@ describe('mongoEmission.generateContractTypes', () => {
       });
       const types = generateContractDts(contract, mongoEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain(
-        'readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "Address" } }',
+        'readonly homeAddress: { readonly nullable: true; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "Address" } }',
       );
     });
 
@@ -650,7 +650,7 @@ describe('mongoEmission.generateContractTypes', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'Address',
                 },
@@ -679,7 +679,7 @@ describe('mongoEmission.generateContractTypes', () => {
       });
       const types = generateContractDts(contract, mongoEmission, [], testHashes, TYPES_MODULE);
       expect(types).toContain(
-        'readonly previousAddresses: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "Address" }; readonly many: { readonly elementNullable: false } }',
+        'readonly previousAddresses: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "Address" }; readonly many: { readonly elementNullable: false } }',
       );
     });
 
@@ -698,7 +698,7 @@ describe('mongoEmission.generateContractTypes', () => {
                 type: {
                   kind: 'valueObject',
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueObject',
                   entityName: 'NavItem',
                 },
@@ -712,10 +712,10 @@ describe('mongoEmission.generateContractTypes', () => {
       expect(types).toContain('export type NavItemOutput =');
       expect(types).toContain('export type NavItemInput =');
       expect(types).toContain(
-        'export type NavItemOutput = ValueObjectOutputTypes["__unbound__"]["NavItem"];',
+        'export type NavItemOutput = ValueObjectOutputTypes["unbound"]["NavItem"];',
       );
       expect(types).toContain(
-        'readonly children: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "__unbound__"; readonly entityKind: "valueObject"; readonly entityName: "NavItem" }; readonly many: { readonly elementNullable: false } }',
+        'readonly children: { readonly nullable: false; readonly type: { readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: "unbound"; readonly entityKind: "valueObject"; readonly entityName: "NavItem" }; readonly many: { readonly elementNullable: false } }',
       );
     });
 
@@ -731,8 +731,8 @@ describe('mongoEmission.generateContractTypes', () => {
         storage: {
           ...storage,
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: {
                 collection: {},
                 valueSet: { Kind: { kind: 'valueSet', values: ['home', 'work'] } },
@@ -750,7 +750,7 @@ describe('mongoEmission.generateContractTypes', () => {
                 valueSet: {
                   plane: 'storage',
                   entityKind: 'valueSet',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityName: 'Kind',
                 },
               },
@@ -773,7 +773,7 @@ describe('mongoEmission.generateContractTypes', () => {
         },
       );
       expect(types).toContain(
-        'type FieldTypeOverrides = { readonly __unbound__: { readonly valueObjects: { readonly Address: { readonly kind: { readonly output: "home" | "work"; readonly input: "home" | "work" } } } } };',
+        'type FieldTypeOverrides = { readonly unbound: { readonly valueObjects: { readonly Address: { readonly kind: { readonly output: "home" | "work"; readonly input: "home" | "work" } } } } };',
       );
     });
 
@@ -796,7 +796,7 @@ describe('mongoEmission.generateContractTypes', () => {
         'readonly zip: { readonly nullable: true; readonly type: { readonly kind: "scalar"; readonly codecId: "mongo/string@1" } }',
       );
       expect(types).toContain(
-        'export type AddressOutput = ValueObjectOutputTypes["__unbound__"]["Address"];',
+        'export type AddressOutput = ValueObjectOutputTypes["unbound"]["Address"];',
       );
     });
 

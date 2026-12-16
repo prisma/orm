@@ -1,11 +1,9 @@
 import type { Contract } from '@internal/contract/types';
-import {
-  type AggregateContractSpace,
-  createAggregateContractSpace,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import type { Refs } from '@internal/migration-tools/refs';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type DatabasePosition,
@@ -16,6 +14,7 @@ import {
   migrationPlanFromForStatements,
   migrationPlanFromRun,
   migrationPlanReplacing,
+  migrationPlansFromHistoryEnds,
   migrationPlanTo,
   type PlanEnd,
 } from '../../src/control-api/operations/plan-arguments';
@@ -392,6 +391,24 @@ describe('migrationPlanTo names a --to migration plan resolves to the intended e
         })
       ).ok,
     ).toBe(false);
+  });
+});
+
+describe('migrationPlansFromHistoryEnds names plans migration plan resolves, from each end of the history to the emitted contract', () => {
+  it('starts each plan at an end of a forked history, by its directory, and leaves --to out', async () => {
+    const first = pkg(E, A);
+    const left = pkg(A, B);
+    const right = pkg(A, C);
+    const aggregateSpace = space([first, left, right], { db: ref(OFF_GRAPH) });
+    const plans = migrationPlansFromHistoryEnds(planSpaceOf(aggregateSpace));
+
+    expect(plans.map(({ end, plan }) => [end, plan.to])).toEqual([
+      [left.dirName, { kind: 'default' }],
+      [right.dirName, { kind: 'default' }],
+    ]);
+    expect(
+      await Promise.all(plans.map(({ plan }) => resolvedStart(aggregateSpace, plan.from))),
+    ).toEqual([B, C]);
   });
 });
 

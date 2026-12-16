@@ -23,12 +23,12 @@ import type { MigrationMetadata, MigrationPlanOperation } from './control-migrat
 export const APP_SPACE_ID = 'app' as const;
 
 /**
- * The Prisma space: the contract space of what Prisma itself stores in a user's database, which a target's control descriptor carries. It is never one of the spaces of the user's repository: it is not listed, not an undeclared space, and is brought up to date before anything else. Every check for it goes through {@link isPrismaSpace}.
+ * The Prisma contract space: the contract space of what Prisma itself stores in a user's database, which a target's control descriptor carries. It is never one of the spaces of the user's repository: it is not listed, not an undeclared space, and is brought up to date before anything else. Every check for it goes through {@link isPrismaContractSpace}.
  */
-export const PRISMA_SPACE_ID = '_prisma' as const;
+export const PRISMA_CONTRACT_SPACE_ID = '_prisma' as const;
 
-export function isPrismaSpace(spaceId: string): spaceId is typeof PRISMA_SPACE_ID {
-  return spaceId === PRISMA_SPACE_ID;
+export function isPrismaContractSpace(spaceId: string): spaceId is typeof PRISMA_CONTRACT_SPACE_ID {
+  return spaceId === PRISMA_CONTRACT_SPACE_ID;
 }
 
 /**

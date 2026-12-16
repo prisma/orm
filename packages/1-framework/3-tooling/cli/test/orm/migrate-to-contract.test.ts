@@ -9,11 +9,12 @@ import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { writeRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
+import type { Envelope } from '@prisma/cli-engine';
 import { join, relative } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -37,9 +38,9 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      bringPrismaSpaceUpToDate: async () => undefined,
+      bringPrismaContractSpaceUpToDate: async () => undefined,
       readAllSignatures: mocks.readAllSignatures,
-      readDatabaseConfig: async () => configOfAppSignature(mocks.readAllSignatures()),
+      readDatabaseConfig: async () => databaseConfig(),
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,
@@ -194,17 +195,8 @@ function appliedContractHash(): string {
   return arg.contract.storage.storageHash;
 }
 
-function errorOf(run: { readonly json: ReadonlyArray<{ readonly kind: string }> }) {
-  const terminal = run.json.at(-1) as
-    | {
-        kind: string;
-        envelope?: {
-          ok: boolean;
-          error?: { code: string; summary: string; why?: string; where?: { path?: string } };
-        };
-      }
-    | undefined;
-  return terminal?.envelope?.error;
+function errorOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope?.ok === false ? run.envelope.error : undefined;
 }
 
 describe('migrate --to resolves the apply contract', () => {
@@ -349,10 +341,9 @@ describe('migrate --to reserved references and refs', () => {
     );
     expect(mocks.migrate.mock.calls[0]?.[0]).not.toHaveProperty('ref');
     expect(run.presented?.data).toMatchObject({
-      ok: true,
-      migrationsApplied: 0,
-      signatureHash: C1,
-      summary: 'Already up to date',
+      mode: 'apply',
+      migrations: [],
+      signature: { storageHash: C1 },
     });
   });
 
@@ -408,19 +399,16 @@ describe('migrate --to reserved references and refs', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CONFIG.DB_CONNECTION_REQUIRED',
-            meta: { missingFlags: ['--db'] },
-            nextActions: [
-              expect.objectContaining({
-                label: expect.stringContaining(`Run \`prisma-test ${retry}\``),
-              }),
-            ],
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CONFIG.DB_CONNECTION_REQUIRED',
+          meta: { missingFlags: ['--db'] },
+          nextActions: [
+            expect.objectContaining({
+              label: expect.stringContaining(`Run \`prisma-test ${retry}\``),
+            }),
+          ],
         },
       });
       expect(mocks.connect).not.toHaveBeenCalled();
@@ -437,10 +425,7 @@ describe('migrate --to reserved references and refs', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } });
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 });

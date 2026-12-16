@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateLowering } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import {
@@ -7,7 +8,6 @@ import {
   type AnyJsonValueProjection,
   BinaryExpr,
   CodecJsonValueProjection,
-  type CodecRef,
   ColumnRef,
   DerivedTableSource,
   JoinAst,
@@ -23,7 +23,7 @@ import {
   SubqueryExpr,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { assertDefined, invariant } from '@internal/utils/assertions';

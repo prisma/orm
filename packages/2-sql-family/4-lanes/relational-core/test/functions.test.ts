@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs';
-import {
-  createSqlOperationRegistry,
-  type SqlOperationDescriptors,
-  type SqlQueryOperations,
-} from '@internal/sql-operations';
+import type { SqlOperationDescriptors, SqlQueryOperations } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AndExpr,
@@ -492,7 +489,7 @@ describe('one operation name from two packages', () => {
         },
         size: { self: { many: true }, impl: distanceBy('cardinality({{self}})') },
       },
-      pgvector: {
+      acme: {
         distance: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('{{self}} <-> {{arg0}}') },
         size: { self: { codecId: 'pg/vector@1' }, impl: distanceBy('vector_dims({{self}})') },
       },
@@ -587,6 +584,39 @@ describe('an extension operation called with a value first, after the target add
     expect(similarity(afterTheTargetAddsIt)(column('t', 'a', float8)).by).toBe('postgres');
   });
 
+  it.each(['pgvector', 'postgis'])(
+    'keeps calling the extension operation after %s adds its name',
+    (packId) => {
+      const afterOurExtensionAddsIt = createFunctions(
+        settled({
+          [packId]: { similarity: { self: { codecId: 'pg/vector@1' }, impl: marker(packId) } },
+          acme: { similarity: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+        }),
+        stubInferer,
+        booleanCodecId,
+      );
+
+      expect(similarity(afterOurExtensionAddsIt)([1, 2, 3]).by).toBe('acme');
+    },
+  );
+
+  it("is refused when an extension's operation has a name pgvector has in 8.0", () => {
+    const beside8Name = createFunctions(
+      settled({
+        pgvector: {
+          cosineDistance: { self: { codecId: 'pg/vector@1' }, impl: marker('pgvector') },
+        },
+        acme: { cosineDistance: { self: { codecId: 'acme/vec@1' }, impl: marker('acme') } },
+      }),
+      stubInferer,
+      booleanCodecId,
+    );
+
+    expect(() =>
+      (Reflect.get(beside8Name, 'cosineDistance') as (...args: unknown[]) => unknown)([1, 2, 3]),
+    ).toThrow(expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }));
+  });
+
   it('is refused when two extensions provide the name, naming what each applies to', () => {
     const twoExtensions = createFunctions(
       settled({
@@ -668,7 +698,7 @@ describe('the refusal of a first argument that chooses no operation', () => {
           ['pg/text@1', new Map([['near', { impl: marker }]])],
         ]),
         byName: new Map([['near', [{ impl: marker }, { impl: marker }]]]),
-        fromExtensions: new Map(),
+        fnsFallback: new Map(),
       },
       stubInferer,
       booleanCodecId,
@@ -687,7 +717,7 @@ describe('an operation named like a built-in function added after 8.0', () => {
       {
         byCodecId: new Map(),
         byName: new Map([['exists', [{ impl }]]]),
-        fromExtensions: new Map([['exists', [{ impl }]]]),
+        fnsFallback: new Map([['exists', [{ impl }]]]),
       },
       stubInferer,
       booleanCodecId,

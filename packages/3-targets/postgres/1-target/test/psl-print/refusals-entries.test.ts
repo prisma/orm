@@ -107,7 +107,7 @@ describe('enums', () => {
 
 describe('row-level security entries the PSL source would file differently', () => {
   const unboundRoles = (roles: Record<string, unknown>) => ({
-    __unbound__: { id: '__unbound__', entries: { table: {}, role: roles } },
+    unbound: { id: 'unbound', entries: { table: {}, role: roles } },
   });
 
   it('refuses a row-level security entry not keyed by its table name', () => {
@@ -132,10 +132,10 @@ describe('row-level security entries the PSL source would file differently', () 
     expect(
       printingWidget({
         storageNamespaces: unboundRoles({
-          app: { kind: 'role', name: 'app_user', namespaceId: '__unbound__', control: 'external' },
+          app: { kind: 'role', name: 'app_user', namespaceId: 'unbound', control: 'external' },
         }),
       }),
-    ).toThrow(refusal({ namespaceId: '__unbound__', kind: 'role', name: 'app' }));
+    ).toThrow(refusal({ namespaceId: 'unbound', kind: 'role', name: 'app' }));
   });
 
   it('refuses an extension carrying its own control policy', () => {
@@ -176,7 +176,7 @@ describe('row-level security entries the PSL source would file differently', () 
           app_user: {
             kind: 'role',
             name: 'app_user',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             control: 'external',
           },
         }),

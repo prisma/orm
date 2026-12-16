@@ -27,8 +27,9 @@ import {
   sqlite3_38,
   sqliteDriver,
 } from '@internal/sqlite/contract-builder';
-import postgresControl, { postgresScalarTypes } from '@internal/target-postgres/control';
+import postgresControl from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
+import { postgresScalarTypes } from '@internal/target-postgres/test';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import sqliteControl, { sqliteScalarTypeConstructors } from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';

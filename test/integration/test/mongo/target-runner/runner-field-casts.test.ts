@@ -5,7 +5,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import {
   type AnyMongoMigrationOperation,
@@ -23,6 +23,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -53,6 +54,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
   await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
@@ -79,7 +81,7 @@ function usersContract(properties: Record<string, Record<string, unknown>>): Mon
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: Object.fromEntries(Object.keys(properties).map((field) => [field, {}])),
@@ -98,8 +100,8 @@ function usersContract(properties: Record<string, Record<string, unknown>>): Mon
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {
@@ -230,7 +232,7 @@ describe('MongoMigrationRunner, a cast of a field', () => {
           failedTypeChange: {
             field: {
               kind: 'field',
-              namespaceId: asNamespaceId('__unbound__'),
+              namespaceId: asNamespaceId('unbound'),
               model: 'User',
               field: 'age',
             },
@@ -312,10 +314,15 @@ describe('MongoMigrationRunner, a data transform filled in by the user', () => {
       const contract = usersContract(properties);
 
       const first = await run(operations, contract);
-      await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
-        storageHash: 'origin',
-        profileHash: 'p1',
-      });
+      await controlAdapter.updateSignature(
+        new MongoControlDriver(db, client),
+        'app',
+        { storageHash: 'dest' },
+        {
+          storageHash: 'origin',
+          profileHash: 'p1',
+        },
+      );
       const again = await run(operations, contract);
 
       expect({

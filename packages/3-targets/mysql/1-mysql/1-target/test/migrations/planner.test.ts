@@ -8,7 +8,16 @@ import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import mysqlControlTarget from '../../src/core/migrations/control-target';
-import { contractOf, createMysqlPlanner, frameworkComponents, int, text } from './fixtures';
+import {
+  contractOf,
+  createMysqlPlanner,
+  frameworkComponents,
+  int,
+  RESERVED_TABLES,
+  reservedTableWhyUnknown,
+  THROUGH_MIGRATION,
+  text,
+} from './fixtures';
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -19,8 +28,8 @@ const EVERY_CLASS: MigrationOperationPolicy = {
 
 function fk(name: string) {
   return {
-    source: { namespaceId: '__unbound__', tableName: 'Post', columns: ['authorId'] },
-    target: { namespaceId: '__unbound__', tableName: 'User', columns: ['id'] },
+    source: { namespaceId: 'unbound', tableName: 'Post', columns: ['authorId'] },
+    target: { namespaceId: 'unbound', tableName: 'User', columns: ['id'] },
     name,
     index: false,
   };
@@ -38,6 +47,7 @@ function plan(
     readonly policy?: MigrationOperationPolicy;
     readonly ownership?: SchemaOwnership;
     readonly schema?: unknown;
+    readonly spaceId?: string;
   } = {},
 ) {
   return createMysqlPlanner().plan({
@@ -49,7 +59,7 @@ function plan(
     origin: from === null ? null : { storageHash: from.storage.storageHash },
     statements: [],
     frameworkComponents,
-    spaceId: 'app',
+    spaceId: options.spaceId ?? 'app',
     snapshotsImportPath: '../../snapshots',
     ...(options.ownership === undefined ? {} : { ownership: options.ownership }),
   });
@@ -162,7 +172,7 @@ describe('MysqlMigrationPlanner', () => {
       foreignKeys: [
         {
           ...fk('Post_authorId_fkey'),
-          target: { namespaceId: '__unbound__', tableName: target, columns: ['id'] },
+          target: { namespaceId: 'unbound', tableName: target, columns: ['id'] },
         },
       ],
     });
@@ -249,16 +259,64 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
-  it('never drops the signature and ledger tables', async () => {
+  it('sends a table the starting contract already maps, in any letter case, through a migration with the earlier release', () => {
+    const result = plan(
+      contractOf('from', { Prisma_Config: user }),
+      contractOf('to', { prisma_config: user }),
+    );
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toBe(
+      `${RESERVED_TABLES} The contract the plan starts from already maps a model to table "prisma_config", so a database may hold the project's rows there: ${THROUGH_MIGRATION}.`,
+    );
+  });
+
+  it('lets a table the starting contract does not map be renamed by hand', () => {
+    const result = plan(
+      contractOf('from', { orders: user }),
+      contractOf('to', { prisma_config: user }),
+    );
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toBe(
+      `${RESERVED_TABLES} The contract the plan starts from maps no model to table "prisma_config", so map the model to another table name in the contract, emit the contract, and run the command again. If a database has a table "prisma_config" that the application created itself, rename it by hand first, with RENAME TABLE \`prisma_config\` TO <new name>.`,
+    );
+  });
+
+  it.each(['prisma_signatures', 'PRISMA_LEDGER', '_prisma_ledger'])(
+    'refuses a contract whose model takes the name %s, reserved for Prisma',
+    (table) => {
+      const result = plan(null, contractOf('to', { [table]: user }));
+      expect(result.kind === 'failure' ? result.conflicts : result.kind).toEqual([
+        expect.objectContaining({
+          kind: 'unsupportedOperation',
+          summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
+          why: reservedTableWhyUnknown(table),
+          location: { entityKind: 'table', entityName: table },
+        }),
+      ]);
+    },
+  );
+
+  it("plans Prisma's own tables for the _prisma space", () => {
+    expect(plan(null, contractOf('to', { prisma_config: user }), { spaceId: '_prisma' }).kind).toBe(
+      'success',
+    );
+  });
+
+  it("never drops Prisma's own tables, or the release candidates', in any letter case", async () => {
+    const table = (name: string) => ({
+      name,
+      columns: {},
+      foreignKeys: [],
+      uniques: [],
+      indexes: [],
+    });
     const withControlTables = new SqlSchemaIR({
       tables: {
-        _prisma_marker: {
-          name: '_prisma_marker',
-          columns: {},
-          foreignKeys: [],
-          uniques: [],
-          indexes: [],
-        },
+        prisma_signatures: table('prisma_signatures'),
+        Prisma_Config: table('Prisma_Config'),
+        _prisma_marker: table('_prisma_marker'),
       },
     });
     expect(await sqlOf(plan(null, contractOf('to', {}), { schema: withControlTables }))).toEqual(

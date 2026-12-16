@@ -1,5 +1,5 @@
 import { asNamespaceId } from '@internal/contract/types';
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { mergeTables } from '../src/merge-tables';
 import type { TableDescription } from '../src/storage-description';

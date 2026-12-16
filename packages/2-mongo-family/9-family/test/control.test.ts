@@ -1,7 +1,5 @@
 import {
-  compareDatabasePolicies,
   createControlStack,
-  type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   hasSchemaView,
 } from '@internal/framework-components/control';
@@ -165,6 +163,7 @@ describe('createMongoFamilyInstance', () => {
       { storageHash: 'moved', profileHash: 'moved-profile' },
     ];
     const adapter = {
+      missingPrismaCollections: async () => [],
       readSignature: async () => reads.shift() ?? null,
       updateSignature: async () => false,
     } as unknown as MongoControlAdapter<'mongo'>;
@@ -206,10 +205,12 @@ describe('createMongoFamilyInstance', () => {
   it('signSpaces() writes the signature of each space it is given', async () => {
     const writes: string[] = [];
     const adapter = {
+      missingPrismaCollections: async () => [],
       readSignature: async (_driver: unknown, space: string) =>
         space === 'app' ? null : { storageHash: 'old', profileHash: 'old' },
       initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
+        return true;
       },
       updateSignature: async (_driver: unknown, space: string) => {
         writes.push(`update ${space}`);
@@ -253,9 +254,11 @@ describe('createMongoFamilyInstance', () => {
   it('signSpaces() leaves a signature that changed after verification as it was', async () => {
     const writes: string[] = [];
     const adapter = {
+      missingPrismaCollections: async () => [],
       readSignature: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
       initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
+        return true;
       },
       updateSignature: async (_driver: unknown, space: string) => {
         writes.push(`update ${space}`);
@@ -301,21 +304,21 @@ describe('createMongoFamilyInstance', () => {
     function policiesStore(options: { readonly policiesAfterCheck?: unknown } = {}) {
       const writes: unknown[][] = [];
       let policies: unknown = recorded;
-      let changed = false;
       const adapter = {
-        readSignature: async () => ({ ...expected, meta: { policies } }),
-        readDatabaseConfig: async () => ({ policies }),
+        missingPrismaCollections: async () => [],
+        readSignature: async () => expected,
+        readDatabaseConfig: async () => {
+          const read = { policies };
+          if (options.policiesAfterCheck !== undefined) policies = options.policiesAfterCheck;
+          return read;
+        },
         initSignature: async (...args: unknown[]) => {
           writes.push(['init', ...args.slice(1)]);
+          return true;
         },
         updateSignature: async (...args: unknown[]) => {
           writes.push(['update', ...args.slice(1)]);
-          if (options.policiesAfterCheck !== undefined && !changed) {
-            policies = options.policiesAfterCheck;
-            changed = true;
-          }
-          const held = args[4] as DatabasePolicies | undefined;
-          return held === undefined || compareDatabasePolicies({ policies }, held).kind === 'held';
+          return true;
         },
       } as unknown as MongoControlAdapter<'mongo'>;
       const instance = createMongoFamilyInstance(
@@ -360,7 +363,7 @@ describe('createMongoFamilyInstance', () => {
       });
     });
 
-    it('swaps the application signature only while it stores the policies read', async () => {
+    it('writes the application signature unguarded by the policies, which it checked before the first write', async () => {
       const { instance, contract, driver, contractHashes, writes } = policiesStore();
 
       const [signature] = await instance.signSpaces({
@@ -371,25 +374,38 @@ describe('createMongoFamilyInstance', () => {
 
       expect({ status: signature?.status, writes }).toEqual({
         status: 'updated',
-        writes: [['update', 'app', 'old', contractHashes, migrateOnly]],
+        writes: [['update', 'app', expected, contractHashes]],
       });
     });
 
-    it('reports a swap that fails while the hashes hold as moved policies', async () => {
-      const { instance, contract, driver } = policiesStore({
+    it('puts the application signature back and reports the change when the policies change between its check and its write', async () => {
+      const { instance, contract, driver, contractHashes, writes } = policiesStore({
         policiesAfterCheck: { change: ['reconcile'] },
       });
 
-      const [signature] = await instance.signSpaces({
+      const signatures = await instance.signSpaces({
         driver,
         spaces: [{ space: 'app', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
       });
 
-      expect(signature).toMatchObject({
-        status: 'conflict',
-        reason: 'databasePolicies',
-        comparison: { kind: 'moved', found: { change: ['reconcile'] } },
+      expect({ signatures, writes }).toEqual({
+        signatures: [
+          {
+            status: 'conflict',
+            reason: 'databasePolicies',
+            space: 'app',
+            checked: migrateOnly,
+            comparison: {
+              kind: 'moved',
+              found: { ...DEFAULT_DATABASE_POLICIES, change: ['reconcile'] },
+            },
+          },
+        ],
+        writes: [
+          ['update', 'app', expected, contractHashes],
+          ['update', 'app', contractHashes, expected],
+        ],
       });
     });
 
@@ -406,7 +422,7 @@ describe('createMongoFamilyInstance', () => {
         signatures: [
           { status: 'updated', space: 'audit', contract: contractHashes, previous: expected },
         ],
-        writes: [['update', 'audit', 'old', contractHashes, undefined]],
+        writes: [['update', 'audit', expected, contractHashes]],
       });
     });
 
@@ -430,39 +446,6 @@ describe('createMongoFamilyInstance', () => {
           },
         ],
         writes: [],
-      });
-    });
-
-    it('reports policies that become unreadable while the hashes hold as unreadable, not as a moved hash', async () => {
-      const { instance, contract, driver } = policiesStore({ policiesAfterCheck: 'strict' });
-
-      const [signature] = await instance.signSpaces({
-        driver,
-        spaces: [{ space: 'app', contract, expected }],
-        expectedDatabasePolicies: migrateOnly,
-      });
-
-      expect(signature).toMatchObject({
-        status: 'conflict',
-        reason: 'databasePolicies',
-        comparison: { kind: 'unreadable' },
-      });
-    });
-
-    it('signs when another process stored the same policies in another form', async () => {
-      const { instance, contract, driver, contractHashes, writes } = policiesStore({
-        policiesAfterCheck: migrateOnly,
-      });
-
-      const [signature] = await instance.signSpaces({
-        driver,
-        spaces: [{ space: 'app', contract, expected }],
-        expectedDatabasePolicies: migrateOnly,
-      });
-
-      expect({ status: signature?.status, writes }).toEqual({
-        status: 'updated',
-        writes: [['update', 'app', 'old', contractHashes, migrateOnly]],
       });
     });
   });

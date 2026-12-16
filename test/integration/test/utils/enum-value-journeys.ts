@@ -53,7 +53,7 @@ export async function expectSettled(ctx: JourneyContext, label: string): Promise
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }

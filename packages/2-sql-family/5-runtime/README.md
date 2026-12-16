@@ -81,6 +81,8 @@ This is not a bound on cleanup time or JavaScript execution. Running transport w
 
 ## Exports
 
+The package root exports these. Its `test` subpath holds `lowerSqlPlan` and `RuntimeParameterizedCodecDescriptor` for other packages' tests, and its `family-wiring` subpath what only other packages of the SQL family import.
+
 ### Runtime
 
 - `SqlRuntime` - Abstract family-layer base class; subclass to build a target runtime (construction happens via target factories — `postgres()` from `@internal/postgres`, `sqlite()` from `@internal/sqlite`)
@@ -104,13 +106,9 @@ This is not a bound on cleanup time or JavaScript execution. Running transport w
 - `SqlRuntimeAdapterInstance`, `SqlRuntimeDriverInstance`, `SqlRuntimeExtensionInstance` - Instance types
 - `SqlExecutionStack` - Stack with no driver, for the query surface, static entries and `toSql`
 - `SqlExecutionStackWithDriver` - Stack whose driver is required, for clients that connect
-- `RuntimeParameterizedCodecDescriptor` - Parameterized codec descriptor type
 
 ### Codecs
 
-- `validateCodecRegistryCompleteness` - Codec validation
-- `extractCodecIds` - Extract codec IDs from a contract
-- `validateContractCodecMappings` - Validate contract codec mappings against registry
 - `createAstCodecRegistry` - Contract-free codec registry that resolves codecs from AST-supplied `CodecRef`s
 - `deriveParamMetadata` - Walk a control DML AST and collect per-value codec metadata for encoding
 - `encodeParamsWithMetadata` - Encode lowered control DML parameters through their codecs
@@ -121,18 +119,13 @@ This is not a bound on cleanup time or JavaScript execution. Running transport w
 
 Signature reads and writes go through the control adapter SPI (`adapter.readSignature`, `adapter.initSignature`, `adapter.updateSignature`, `adapter.writeLedgerEntry`).
 
-### Plan Lowering
-
-- `lowerSqlPlan` - SQL plan lowering via adapter
-
 ### Middleware
 
 - `budgets` - **AST-first budget middleware** (canonical in SQL domain), inspects `plan.ast` when present for row estimation
 - `lints` - **AST-first lint middleware** (canonical in SQL domain), inspects `plan.ast` when present
 - `SqlMiddleware`, `SqlMiddlewareContext` - SQL-family middleware interface and per-activity context
 - `BudgetsOptions`, `LintsOptions` - Middleware option types
-- `ActivityEndedResult`, `ActivityFinalizedResult`, `Activity`, `StatementActivity`, `TransactionActivity`, `StatementEnded`, `TransactionEnded`, `QueryInterceptResult`, `ExecuteInterceptResult`, `ActivityInterceptResult`, `ActivityParent`, `ClientActivity`, `ClientActivityKind`, `ClientActivityEnd`, `ClientActivityEnded`, `ClientActivityResult` - Activity and lifecycle result types (re-exported from `@internal/framework-components/runtime`). Register client kinds by augmenting `ClientActivityRegistry` in `@internal/framework-components/runtime`
-- `Log` - Log entry type (re-exported from `@internal/framework-components/runtime`)
+- The activity, lifecycle result and log types (`Activity`, `ActivityEndedResult`, `ClientActivity`, `RuntimeLog` and the rest) are the framework's: import them from `@internal/framework-components/runtime`, where `ClientActivityRegistry` is augmented to register client kinds
 
 #### Lints middleware (SQL domain)
 

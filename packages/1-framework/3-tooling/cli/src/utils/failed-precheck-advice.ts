@@ -27,7 +27,7 @@ export function migrateFailedPrecheckAdvice(
   ];
 }
 
-/** The way out of a failed check before an operation of `db init`, which runs only on a database with no signature. */
+/** The way out of a failed check before an operation of `db init`. */
 export function dbInitFailedPrecheckAdvice(invocation: CliInvocation): RunnerAdvice {
   return [
     runCommandAction(

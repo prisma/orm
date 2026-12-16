@@ -6,20 +6,20 @@
   "roots": {
     "accounts": {
       "model": "Account",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "counters": {
       "model": "Counter",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "docs": {
       "model": "Doc",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Account": {
             "fields": {
@@ -107,7 +107,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "accounts": {
@@ -172,11 +172,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "edeaa556d9f5a7eff1f8d68c67514e9273952ad8940b98ea4fa12e51bcc60ec9"
+    "storageHash": "9b94c44ac533a7ed7d6d31e33536860c126fed914c02a5258f83b9ee98516b32"
   },
   "requiredCapabilities": [],
   "extensions": {},

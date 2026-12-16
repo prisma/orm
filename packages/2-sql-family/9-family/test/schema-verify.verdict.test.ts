@@ -446,7 +446,7 @@ describe('differ verdict — primary keys', () => {
 });
 
 describe('differ verdict — foreign keys', () => {
-  const NS = '__unbound__';
+  const NS = 'unbound';
   const contractWithFk = (actions?: { onDelete?: 'cascade' | 'noAction' }) =>
     createTestContract({
       user: createContractTable(
@@ -920,6 +920,25 @@ describe('differ verdict — control policies', () => {
     const { strict } = runBothModes({ contract, schema });
     expect(strict.ok).toBe(true);
     expect(strict.warnings.length).toBeGreaterThan(0);
+  });
+
+  it('fails an observed table under a contract default this release does not know', () => {
+    const contract = createTestContract(
+      {
+        user: createContractTable(
+          { id: { dataType: 'pg/int4', nullable: false } },
+          { control: 'observed' },
+        ),
+      },
+      {},
+      undefined,
+      { defaultControlPolicy: 'archived' },
+    );
+    const schema = createTestSchemaIR({
+      user: createSchemaTable('user', { id: { typeText: 'int8', nullable: false } }),
+    });
+    const { lenient } = runBothModes({ contract, schema });
+    expect(lenient.ok).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import mongoControlDriver from '@internal/driver-mongo/control';
 import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import {
@@ -14,7 +14,6 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { planOriginOf } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { MongoContract } from '@internal/mongo-contract';
 import {
   describeUnsupportedMongoAttribute,
@@ -38,6 +37,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildFabricatedMigrationEdges } from './fabricated-migration-edges';
+import { createPrismaCollections } from './prisma-collections';
 
 const mongoDataTypeLookup = createDataTypeLookup(mongoDataTypes);
 
@@ -101,7 +101,7 @@ function pslToContract(schema: string): MongoContract {
     sourceId: 'mongo-migration-schema.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: scalarTypeConstructors,
@@ -143,6 +143,7 @@ async function planAndApply(
   const planner = new MongoMigrationPlanner();
   const schema = contractToMongoSchemaIR(origin);
   const result = planner.plan({
+    spaceId: 'app',
     contract: destination,
     schema,
     policy: ALL_POLICY,
@@ -207,6 +208,7 @@ describe('PSL authoring → migration E2E', { timeout: timeouts.spinUpMongoMemor
 
   beforeEach(async () => {
     await db.dropDatabase();
+    await createPrismaCollections(db);
   });
 
   afterAll(async () => {

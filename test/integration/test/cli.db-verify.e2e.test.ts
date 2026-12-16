@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { computeStorageHash } from '@internal/contract/hashing';
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { seedTestSignature } from '@internal/sql-runtime/test/utils';
@@ -124,13 +123,13 @@ function writeSyntheticContract(testDir: string, contractJson: unknown): void {
   );
 }
 
-/** The run's error envelope, read off the terminal frame of the json stream. */
+/** The run's error, read off its envelope. */
 function settledError(run: EngineRunResult): unknown {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+  const envelope = run.envelope;
+  if (envelope === undefined || envelope.ok) {
     return undefined;
   }
-  return terminal.envelope.error;
+  return envelope.error;
 }
 
 async function writeMatchingSignature(
@@ -189,22 +188,17 @@ withTempDir(({ createTempDir }) => {
             expect(run.exitCode).toBe(0);
 
             expect(run.presented?.data).toMatchObject({
-              ok: true,
               mode: 'full',
-              summary: expect.any(String),
+              outcome: 'match',
               contract: {
                 storageHash: contract.storage.storageHash,
               },
               signature: {
                 storageHash: contract.storage.storageHash,
               },
-              target: {
-                expected: expect.any(String),
-              },
-              schema: {
-                summary: expect.any(String),
-                strict: expect.any(Boolean),
-              },
+              target: { familyId: 'sql', id: 'postgres' },
+              schemaVerification: 'performed',
+              strict: expect.any(Boolean),
             });
           },
           // Use random ports to avoid conflicts in CI (no options = random ports)
@@ -235,9 +229,8 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
 
           expect(run.presented?.data).toMatchObject({
-            ok: false,
-            summary: expect.stringContaining('does not satisfy contract'),
-            schema: expect.anything(),
+            outcome: 'schema-drift',
+            spaces: [{ spaceId: 'app', issues: expect.arrayContaining([expect.anything()]) }],
           });
         });
       },
@@ -266,10 +259,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
 
           expect(run.presented?.data).toMatchObject({
-            ok: false,
             mode: 'full',
-            summary: 'Contract signature missing',
+            outcome: 'signature-mismatch',
           });
+          expect(run.presented?.data).not.toHaveProperty('signature');
           expect(run.presented?.diagnostics).toEqual(
             expect.arrayContaining([
               expect.objectContaining({
@@ -319,12 +312,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('satisfies contract'),
-            schema: expect.anything(),
-            meta: {
-              strict: false,
-            },
+            mode: 'schema-only',
+            outcome: 'match',
+            schemaVerification: 'performed',
+            strict: false,
           });
         });
       },
@@ -365,10 +356,7 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, ['db', 'verify', '--schema-only', '--json']);
           expect(run.exitCode).toBe(0);
 
-          expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('satisfies contract'),
-          });
+          expect(run.presented?.data).toMatchObject({ mode: 'schema-only', outcome: 'match' });
         });
       },
       timeouts.spinUpPpgDev,
@@ -452,12 +440,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: expect.stringContaining('satisfies contract'),
-            schema: expect.anything(),
-            meta: {
-              strict: true,
-            },
+            mode: 'schema-only',
+            outcome: 'match',
+            schemaVerification: 'performed',
+            strict: true,
           });
         });
       },
@@ -531,11 +517,8 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(FINDINGS_EXIT_CODE);
 
           expect(run.presented?.data).toMatchObject({
-            ok: false,
-            summary: expect.stringContaining('does not satisfy contract'),
-            meta: {
-              strict: true,
-            },
+            outcome: 'schema-drift',
+            strict: true,
           });
         });
       },
@@ -564,26 +547,16 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
             mode: 'signature-only',
-            summary: expect.any(String),
+            outcome: 'match',
             contract: {
               storageHash: expect.any(String),
             },
             signature: {
               storageHash: expect.any(String),
             },
-            target: {
-              expected: expect.any(String),
-            },
-            meta: {
-              contractPath: expect.any(String),
-              schemaVerification: 'skipped',
-            },
-            timings: {
-              total: expect.any(Number),
-            },
-            warning: expect.stringContaining('Schema verification skipped'),
+            target: { familyId: 'sql', id: 'postgres' },
+            schemaVerification: 'skipped',
           });
         });
       },

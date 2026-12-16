@@ -1,3 +1,4 @@
-import { type ContractSignatureRow, parseContractSignatureRow } from '@prisma/orm-family-sql/family/verify';
+import { type ContractMarkerRow } from '@prisma/orm-family-sql/family';
+import { parseContractSignatureRow } from '@prisma/orm-family-sql/family/verify';
 
-export const read = (row: unknown): ContractSignatureRow => parseContractSignatureRow(row);
+export const read = (row: unknown): ContractMarkerRow => parseContractSignatureRow(row);

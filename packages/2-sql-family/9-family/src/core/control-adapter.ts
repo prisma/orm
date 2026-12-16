@@ -62,12 +62,12 @@ export interface SqlControlAdapter<TTarget extends string = string>
   readonly databaseConfigLocation: string;
 
   /**
-   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. A target that keeps its policies in the application space's signature builds the record from that signature. See `ControlFamilyInstance.readDatabaseConfig`.
+   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. See `ControlFamilyInstance.readDatabaseConfig`.
    */
   readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>;
 
   /**
-   * Records the database's policies in its config without signing any space, as a run that changes only the policies does. A target that keeps the policies in the application space's signature sets them there, keeping the rest of that signature, and refuses when the database has no application signature.
+   * Records the database's policies in its config without signing any space, as a run that changes only the policies does.
    */
   recordDatabasePolicies(
     driver: SqlControlDriverInstance<TTarget>,
@@ -85,7 +85,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
    * `space` is required so callers cannot accidentally fall through to
    * the app's signature row when reading per-extension signatures.
    *
-   * A target whose tables an earlier release left in another form, which a command that changes the database brings up to date, throws `CONTRACT.PRISMA_SPACE_BEHIND` here and in {@link readAllSignatures} and {@link readLedger}, except for the `_prisma` space, whose row no earlier release wrote.
+   * A target whose tables an earlier release left in another form, which a command that changes the database brings up to date, throws `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` here and in {@link readAllSignatures} and {@link readLedger}, except for the `_prisma` space, whose row no earlier release wrote.
    *
    * @param driver - ControlDriverInstance for executing queries (target-specific)
    * @param space - Contract space id whose signature row to read (e.g. `'app'`)
@@ -155,7 +155,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
-   * Appends a ledger entry for `space`. Mirrors `MongoControlAdapter.writeLedgerEntry`.
+   * Appends a ledger entry for `space`.
    * The SQL ledger table keys rows by an autoincrement id and partitions reads
    * by `space`, so `entry.edgeId` carries no dedicated column; `from` / `to`
    * land in `origin_core_hash` / `destination_core_hash`.
@@ -170,7 +170,6 @@ export interface SqlControlAdapter<TTarget extends string = string>
       readonly migrationName: string;
       readonly migrationHash: string;
       readonly operations: readonly unknown[];
-      readonly destinationContractJson?: unknown;
     },
   ): Promise<void>;
 
@@ -185,7 +184,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   lockSignature(driver: SqlControlDriverInstance<TTarget>): Promise<void>;
 
   /**
-   * For a target whose DDL ends an open transaction: takes the signature lock outside any transaction, runs `work`, and releases the lock when `work` ends. `signSpaces` then creates the signature table inside `work`, under the lock, before the transaction that writes the signatures. Without it, `signSpaces` takes the lock with {@link lockSignature} and creates the signature table inside that transaction.
+   * For a target whose signature lock lives for the session, not the transaction: takes the lock outside any transaction, runs `work`, and releases the lock when `work` ends. `signSpaces` then writes the signatures in a transaction inside `work`. Without it, `signSpaces` takes the lock with {@link lockSignature} inside that transaction.
    */
   holdSignatureLock?<T>(
     driver: SqlControlDriverInstance<TTarget>,
@@ -204,6 +203,8 @@ export interface SqlControlAdapter<TTarget extends string = string>
    * `PostgresDatabaseSchemaNode` tree root. Consumers `ensure` the concrete
    * target type before walking it.
    *
+   * The result leaves out Prisma's own tables, and the tables another migration tool keeps beside the application's (`isUndeclaredOtherMigrationToolTable`) unless the contract declares a table of that name: on PostgreSQL, in the schema being read; on SQLite, MySQL and MariaDB, whose contracts have one namespace, anywhere in the contract.
+   *
    * @param driver - ControlDriverInstance instance for executing queries (target-specific)
    * @param contract - Optional contract for contract-guided introspection (filtering, optimization)
    * @param schema - Schema name to introspect (defaults to 'public')
@@ -214,20 +215,26 @@ export interface SqlControlAdapter<TTarget extends string = string>
     contract?: unknown,
     schema?: string,
   ): Promise<SqlSchemaIRNode>;
+}
 
-  /**
-   * Ordered DDL queries that create the signature and ledger tables before a migration runner
-   * runs, on a target whose tables are not created by its Prisma space. A target with a Prisma
-   * space (PostgreSQL, SQLite) returns none.
-   */
-  bootstrapControlTableQueries(): readonly DdlNode[];
+/**
+ * A contract store the database keeps: each migration's destination contract, under its storage hash, as Prisma Studio and the Console read it. A target whose adapter provides one declares it on its adapter descriptor (`SqlControlAdapterDescriptor.contractStore`), so the family knows before it creates the adapter. The family stores a migration's contract through it, on the runner's driver, before that migration's ledger row.
+ */
+export interface SqlContractStore<TTarget extends string = string> {
+  /** Stores `contractJson` under `storageHash`; a hash already stored keeps its one copy. */
+  storeContract(options: {
+    readonly adapter: SqlControlAdapter<TTarget>;
+    readonly driver: SqlControlDriverInstance<TTarget>;
+    readonly storageHash: string;
+    readonly contractJson: unknown;
+  }): Promise<void>;
 
-  /**
-   * Ordered DDL queries that create the signature table for `sign`, without the ledger table, on a
-   * target whose tables are not created by its Prisma space. A target with a Prisma space
-   * (PostgreSQL, SQLite) returns none.
-   */
-  bootstrapSignQueries(): readonly DdlNode[];
+  /** The contract JSON stored under `storageHash`, as stored, or `undefined` when none is. */
+  readContract(options: {
+    readonly adapter: SqlControlAdapter<TTarget>;
+    readonly driver: SqlControlDriverInstance<TTarget>;
+    readonly storageHash: string;
+  }): Promise<unknown>;
 }
 
 /**

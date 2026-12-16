@@ -41,6 +41,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  engineDiagnosticCodes,
   type JourneyContext,
   latestMigrationToHash,
   migrationStatusAppSpace,
@@ -467,14 +468,14 @@ MigrationCLI.run(import.meta.url, M);
     const apply1 = await runMigrate(ctx, ['--to', 'prod', '--json']);
     expect(apply1.exitCode, `migrate additive: ${apply1.stdout}\n${apply1.stderr}`).toBe(0);
     const apply1Result = parseJsonOutput<{
-      ok: boolean;
-      signatureHash: string;
+      mode: string;
+      signature: { storageHash: string };
       pathDecision?: {
         requiredInvariants: readonly string[];
         satisfiedInvariants: readonly string[];
       };
     }>(apply1);
-    expect(apply1Result.ok, 'apply ok').toBe(true);
+    expect(apply1Result.mode, 'applied').toBe('apply');
     expect(apply1Result.pathDecision?.requiredInvariants, 'required reflects the ref').toEqual([
       INVARIANT_ID,
     ]);
@@ -508,11 +509,10 @@ MigrationCLI.run(import.meta.url, M);
       0,
     );
     const statusResult = parseMigrationStatusJson(statusRef);
-    expect(
-      statusResult.diagnostics?.some((d) => d.code === 'MIGRATION.MISSING_INVARIANTS'),
-      'no missing-invariants diagnostic',
-    ).toBeFalsy();
-    expect(statusResult.summary, 'status up to date').toMatch(/up to date/i);
+    expect(engineDiagnosticCodes(statusRef), 'no missing-invariants diagnostic').not.toContain(
+      'MIGRATION.MISSING_INVARIANTS',
+    );
+    expect(migrationStatusAppSpace(statusResult).state, 'status up to date').toBe('up-to-date');
     expect(
       migrationStatusAppSpace(statusResult).migrations.every((m) => m.status === 'applied'),
       'path migrations applied',
@@ -524,12 +524,16 @@ MigrationCLI.run(import.meta.url, M);
     // postcheck sees all names already lower-case so data is byte-identical.
     const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
     expect(apply2.exitCode, `re-apply: ${apply2.stdout}\n${apply2.stderr}`).toBe(0);
-    const apply2Result = parseJsonOutput<{ ok: boolean; signatureHash: string; summary: string }>(
-      apply2,
+    const apply2Result = parseJsonOutput<{
+      mode: string;
+      signature: { storageHash: string };
+      migrations: readonly unknown[];
+    }>(apply2);
+    expect(apply2Result.mode, 're-apply applied').toBe('apply');
+    expect(apply2Result.signature.storageHash, 'signature unchanged').toBe(
+      apply1Result.signature.storageHash,
     );
-    expect(apply2Result.ok, 're-apply ok').toBe(true);
-    expect(apply2Result.signatureHash, 'signature unchanged').toBe(apply1Result.signatureHash);
-    expect(apply2Result.summary, 'noop summary').toMatch(/up to date/i);
+    expect(apply2Result.migrations, 'nothing to apply').toEqual([]);
 
     const usersAfterReApply = await client
       .db(dbName)

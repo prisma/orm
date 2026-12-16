@@ -1,30 +1,27 @@
-import postgresAdapterDescriptor, {
-  createPostgresBuiltinCodecLookup,
-} from '@internal/adapter-postgres/control';
+import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
 import {
   asNamespaceId,
   type ColumnDefaultLiteralInputValue,
   type Contract,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
-import { type CodecControlHooks, INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import type { CodecControlHooks, SqlMigrationPlanOperation } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import type { AnyCodecDescriptor, DataType } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import { SqlStorage, type SqlStorageInput, type StorageTable } from '@internal/sql-contract/types';
 import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';
 import postgresTargetDescriptor from '@internal/target-postgres/control';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import { buildBuiltinIdentityValue } from '@internal/target-postgres/planner-identity-values';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -739,7 +736,7 @@ function planAddColumn(
   );
   const usesAddColumnCall = columnDef.nullable || columnDef.default !== undefined;
   const opId = usesAddColumnCall
-    ? `column.__unbound__.user.${columnName}`
+    ? `column.unbound.user.${columnName}`
     : `column.user.${columnName}`;
   return getRequiredOperation(operationsPromise, opId);
 }

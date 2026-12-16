@@ -51,7 +51,6 @@ import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
-import { signatureSwapFailure } from './signature-policies';
 
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
@@ -239,7 +238,6 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   async function signSpace(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     { space, contract, expected }: SpaceToSign,
-    checkedPolicies: DatabasePolicies | undefined,
   ): Promise<SpaceSignOutcome> {
     const { storageHash, profileHash } = contractHashesOf(contract);
     const signed = { space, contract: { storageHash, profileHash } };
@@ -254,29 +252,20 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
-      await controlAdapter.initSignature(driver, space, { storageHash, profileHash });
-      return { ...signed, status: 'created' };
-    }
-    if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
+      if (await controlAdapter.initSignature(driver, space, { storageHash, profileHash })) {
+        return { ...signed, status: 'created' };
+      }
+    } else if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
+    } else if (
+      await controlAdapter.updateSignature(driver, space, existing, {
+        storageHash,
+        profileHash,
+      })
+    ) {
+      return { ...signed, status: 'updated', previous: existing };
     }
-    const guardedBy = space === APP_SPACE_ID ? checkedPolicies : undefined;
-    const updated = await controlAdapter.updateSignature(
-      driver,
-      space,
-      existing.storageHash,
-      { storageHash, profileHash },
-      guardedBy,
-    );
-    if (updated) return { ...signed, status: 'updated', previous: existing };
     const found = await controlAdapter.readSignature(driver, space);
-    const failure = signatureSwapFailure(found, existing.storageHash, guardedBy);
-    if (guardedBy !== undefined && failure.kind === 'policiesMoved') {
-      return databasePoliciesConflict(guardedBy, { kind: 'moved', found: failure.found });
-    }
-    if (guardedBy !== undefined && failure.kind === 'policiesUnreadable') {
-      return databasePoliciesConflict(guardedBy, { kind: 'unreadable', why: failure.why });
-    }
     return {
       ...signed,
       status: 'conflict',
@@ -285,6 +274,29 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       found:
         found === null ? null : { storageHash: found.storageHash, profileHash: found.profileHash },
     };
+  }
+
+  /**
+   * Puts back, while each still holds what this sign wrote, the signatures it moved from an earlier contract, when the policies changed between its check and its writes: under the changed policies it would have been refused. A signature it created has no earlier contract to go back to, and stays.
+   */
+  async function undoUpdatedSignatures(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    outcomes: readonly SpaceSignOutcome[],
+  ): Promise<readonly SpaceSignOutcome[]> {
+    const kept: SpaceSignOutcome[] = [];
+    for (const outcome of outcomes) {
+      if (outcome.status !== 'updated') {
+        kept.push(outcome);
+        continue;
+      }
+      await getControlAdapter().updateSignature(
+        driver,
+        outcome.space,
+        outcome.contract,
+        outcome.previous,
+      );
+    }
+    return kept;
   }
 
   async function databasePoliciesHeld(
@@ -420,9 +432,14 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of options.spaces) {
-        outcomes.push(await signSpace(mongoDriver, space, checked));
+        outcomes.push(await signSpace(mongoDriver, space));
       }
-      return outcomes;
+      if (checked === undefined || !outcomes.some(({ status }) => status !== 'conflict')) {
+        return outcomes;
+      }
+      const moved = await databasePoliciesHeld(mongoDriver, checked);
+      if (moved === undefined) return outcomes;
+      return [...(await undoUpdatedSignatures(mongoDriver, outcomes)), moved];
     },
 
     async readSignature(options): Promise<ContractSignatureRecord | null> {

@@ -4,8 +4,9 @@
  * value, the failed one first.
  */
 import type { Contract } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { enumType, member } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
@@ -13,7 +14,7 @@ import {
   planOriginOf,
 } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { buildBoundContract, enumType, member } from '@internal/sql-contract-ts/contract-builder';
+import { buildBoundContract } from '@internal/sql-contract-ts/contract-builder';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
 import sqlitePack from '@internal/target-sqlite/pack';

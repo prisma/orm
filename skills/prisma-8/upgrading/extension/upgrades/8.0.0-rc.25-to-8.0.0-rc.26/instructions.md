@@ -352,6 +352,8 @@ changes:
   - id: extension-middleware-handles-later-activities
     summary: |
       A middleware's hooks can now receive an activity, an ended result or a value of a kind a later 8.x release adds. `Activity` and `ActivityEndedResult` gain a member whose `kind` is a `FutureCase`, and `ActivityContext.mode` and `.scope`, `TransactionEnded.outcome`, `StatementEnded.outcome` and `.source`, `ClientActivityEnded.outcome` and `.source` and `ActivityFinalizedResult.outcome` accept any string beside their named values. Where a middleware checks every kind or value, with a `switch` or a `never` assignment, give it a branch for the rest, and act there as for a value it does not know: for example, cache nothing or pass the activity on. A middleware that narrows away `'statement'` and `'transaction'` and then reads a client activity's `contentHash` must instead check that the kind is a client kind, whose name always contains a hyphen (such as `orm-call`). `FutureCase` (from `@prisma/orm-framework/utils/types`) only stands for a later kind in the type, and no code can write it; at run time a later kind arrives under its own name, so check for the kinds the middleware knows. Likewise `StatementActivity.returns` accepts any string beside `'rows'` and `'stats'`, and `StatementEnded` gains a member whose `returns` is a `FutureCase`: read `rowCount` after `returns === 'rows'` and `stats` after `returns === 'stats'`, not in an `else` branch.
+
+      Prisma 8.0 publishes `ClientActivityEnded`, `TransactionActivity` and `TransactionEnded` on `@prisma/orm-framework/components/runtime` only; `@prisma/orm-family-sql/runtime` no longer re-exports them.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -379,6 +381,8 @@ changes:
       - why `readWrittenScalar()` read no value (`WrittenScalarResult`'s `reason`, and its `found`), and why a generator function did not resolve (`GeneratorFunctionResolution`'s `reason`);
       - what a family's `signSpaces()` returns (`SpaceSignOutcome`'s `status`, and `SpaceSignConflict`'s `reason`), the `by` of a `FailedTypeChange` a target's runner reports, and the `setting` of a `DatabasePolicyDifference`;
       - the `format` of a contract source (`ContractSourceProvider`, as the config loaders return it).
+
+      Prisma 8.0 no longer publishes `ArgTypeKind`, `InspectableArgType`, `PslDefaultValue`, `PslDefaultFunctionValue`, `WrittenScalarResult` or `readWrittenScalar`. Switch on the value's `kind` or `reason` without importing the union type. Write `ArgType<unknown, Ctx>` where the code wrote `InspectableArgType<Ctx>`. Read a tagged literal with the `writtenScalar` argument type: its `ParsedWrittenScalar` has no `written` value and carries the `reason` when the text cannot be read.
 
       What to do:
 
@@ -419,6 +423,8 @@ changes:
   - id: canonicalize-contract-takes-version-from-serializer
     summary: |
       `canonicalizeContract` and `canonicalizeContractToObject`, from `@prisma/orm-framework/contract/hashing` (and `contract/hashing` in each facade), no longer take a `schemaVersion` option and write no version of their own. The canonical contract carries the `formatVersion` that the `serializeContract` you pass returns.
+
+      Prisma 8.0 no longer publishes `canonicalizeContract`: write `JSON.stringify(canonicalizeContractToObject(contract, { serializeContract, normalizeStorage }), null, 2)`, with the same options it took.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -807,6 +813,8 @@ Some names were also renamed, because "internal" says "not for you" while every 
 | `SupabaseInternalDb` from `@prisma/orm-extension-supabase/runtime` | `SupabaseSchemasDb` |
 | `SupabaseExtensionContract` from `@prisma/orm-extension-supabase/runtime` | `SupabaseSchemasContract` |
 
+Prisma 8.0 no longer publishes `SqlRuntimeParamRefMutator`: only the SQL runtime uses it.
+
 An `InvariantError` from this release has only the new field, and its `name` is `'InvariantError'`, so a check for `isPrismaInternalError` or for `error.name === 'InternalError'` no longer recognises it. To recognise it, call `isInvariantError(error)`.
 
 #### Run the scripts
@@ -1033,6 +1041,8 @@ The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm
 | `VerifyMarkerOption` | `VerifyContractSignatureOption` |
 | `withMarkerLock` | `withSignatureLock` |
 | `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
+
+Prisma 8.0 no longer publishes nine of these new names: `buildSignBootstrapQueries`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureOperations`, `ContractSignatureReader`, `ContractSignatureRecordLike`, `ContractSignatureRow` and `SpaceSignatureRecord`. The script leaves an import of the old name as it is and lists it under `Not renamed:`. Remove that import and what uses it: these are steps of Prisma's own migration commands and signature checks, which the `prisma` command and the control client's `dbVerify` run. A row you read passes to `parseContractSignatureRow`, which takes `unknown`, so it needs no type.
 
 The client option `verifyMarker` is now `verifyContractSignature`, and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`. The option turns on or off the check the client makes, on its first use of the database, of the database's contract signature against the contract the application carries. It is not named `verifySignature`, because beside options such as `jwtSecret` on `supabase()` that would read as checking a cryptographic signature.
 
@@ -1395,6 +1405,8 @@ Change these, if the extension has them. The old import paths and the ignored la
 
 `postgresAdapterCapabilities` is now an empty list. The driver's list, `postgresDriverCapabilities`, `['conn.interactiveTransactions']`, is in `@prisma/orm-target-postgres/driver/capabilities`. `POSTGRES_MIN_SERVER_VERSION` is still `'15'`. It is the oldest entry in the list of supported PostgreSQL versions, which `@prisma/orm-target-postgres/target/server-version-range` exports with `POSTGRES_NEWEST_VERSION` and `PostgresVersion`; that entry point imports nothing. The version table in `@prisma/orm-target-postgres/target/server-version` has one row for each of those versions, and a test checks that its first row is `POSTGRES_MIN_SERVER_VERSION`.
 
+Prisma 8.0 no longer publishes `PostgresVersion`: only the target's own code keys its version table by it. `POSTGRES_MIN_SERVER_VERSION` and `POSTGRES_NEWEST_VERSION` stay on `@prisma/orm-target-postgres/target/server-version-range`.
+
 ## Data types declare their parameter keys
 
 ### `data-type-param-keys`
@@ -1617,6 +1629,8 @@ resolveContractRef(input, {
 });
 ```
 
+Prisma 8.0 no longer publishes `resolveContractRef`, `resolveContractRefToSnapshot`, `resolveFromForPlan` or `resolveToForPlan`: only the toolchain's own commands use them, and the `prisma` command resolves contract references itself. If your code resolves them directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 The same field goes in the options of `resolveContractRefToSnapshot`, `resolveFromForPlan` and `resolveToForPlan`.
 
 ## Commands read the database's policies as its config
@@ -1706,11 +1720,13 @@ Search the extension's code, scripts and tests for `prisma_contract`, outside `n
 
 These changes reach code that uses the platform packages, or a facade's paths that re-export them, such as `@prisma/orm-postgres/target/contract-free`. Code that only builds and queries with a facade's client is not affected.
 
-- **`buildControlTableBootstrapQueries` and `buildSignMarkerBootstrapQueries` are removed.** Prisma's own tables are now created by the Prisma space's migration. Code that ran these statements to prepare a database calls `bringPrismaSpaceUpToDate()` on the control client instead, or `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` without a client.
+- **`buildControlTableBootstrapQueries` and `buildSignMarkerBootstrapQueries` are removed.** Prisma's own tables are now created by the Prisma contract space's migration. Code that ran these statements to prepare a database calls `bringPrismaSpaceUpToDate()` on the control client instead, or `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` without a client.
 - **`PostgresControlAdapter.signatureLocation` is typed `string`.** It was the literal type `"prisma_contract.marker"`. Code that compared it with that literal compares with `"prisma.signatures"`, or uses the value it holds.
+  Prisma 8.0 no longer publishes `PostgresControlAdapter`. The default export of `@prisma/orm-target-postgres/adapter/control` is the adapter's descriptor, a `SqlControlAdapterDescriptor<'postgres'>`; call its `create(stack)` to get the control adapter, a `SqlControlAdapter<'postgres'>`, whose `signatureLocation` is the same `string`.
 - **`ContractSignatureReadResult` has a new kind, `earlier-release`.** A contract signature read returns it when Prisma's own tables are still in a release candidate's schema. Code that switches over the kinds exhaustively handles it, for example by reporting that the database needs `prisma db migrate`.
 - **`SqlMigrationRunnerErrorCode` includes `MIGRATION.PRISMA_TABLES_MISSING`.** The runner returns it when asked to apply a space before Prisma's own tables exist. Code that switches over the codes exhaustively handles it.
-- **`ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.** Code that only calls a control client is not affected. Code that implements `ControlClient` itself, such as a test double or a `createClient` factory passed to `executeMigrateShowPlan`, adds the method; it may return `undefined` when the target carries no Prisma space.
+- **`ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.** Code that only calls a control client is not affected. Code that implements `ControlClient` itself, such as a test double or a `createClient` factory passed to `executeMigrateShowPlan`, adds the method; it may return `undefined` when the target carries no Prisma contract space.
+  Prisma 8.0 no longer publishes `executeMigrateShowPlan`; `prisma db migrate --show` previews a migration route.
 
 ## Prisma's own tables on SQLite have new names
 
@@ -1857,6 +1873,8 @@ More sets of values that a later 8.x release may grow now say so in their types.
 - what a family's `signSpaces()` returns (`SpaceSignOutcome`'s `status`, and `SpaceSignConflict`'s `reason`), the `by` of a `FailedTypeChange` a target's runner reports, and the `setting` of a `DatabasePolicyDifference`;
 - the `format` of a contract source (`ContractSourceProvider`, as the config loaders return it).
 
+Prisma 8.0 no longer publishes `ArgTypeKind`, `InspectableArgType`, `PslDefaultValue`, `PslDefaultFunctionValue`, `WrittenScalarResult` or `readWrittenScalar`. Switch on the value's `kind` or `reason` without importing the union type. Write `ArgType<unknown, Ctx>` where the code wrote `InspectableArgType<Ctx>`. Read a tagged literal with the `writtenScalar` argument type: its `ParsedWrittenScalar` has no `written` value and carries the `reason` when the text cannot be read.
+
 What to do:
 
 - Where code checks every value, with a `switch` or a `const unreachable: never = value` assignment, add a `default` branch. To keep the compiler's check that every kind the code knows is handled, assign the value there to `FutureCase` in place of `never`, as in `const later: FutureCase = value.kind`: a kind the code forgets is still a compile error. If your extension hands applications any of these sets, re-export the two helper types from every entry of the extension, as Prisma's own extensions do, since an entry can reach a set through types it does not name: `export type { FutureCase, NonExhaustive } from '@prisma/orm-framework/utils/types'`. Without it, an application file that imports only your extension and exports a value taken from such a set fails declaration emit with TS2742 under pnpm.
@@ -1955,10 +1973,17 @@ const canonical = canonicalizeContract(contract, {
 });
 
 // after
-const canonical = canonicalizeContract(contract, {
-  serializeContract: (c) => serializer.serializeContract(c),
-});
+const canonical = JSON.stringify(
+  canonicalizeContractToObject(contract, {
+    serializeContract: (c) => serializer.serializeContract(c),
+    normalizeStorage: serializer.normalizeStorage,
+  }),
+  null,
+  2,
+);
 ```
+
+The "after" code calls `canonicalizeContractToObject` from `@prisma/orm-framework/contract/hashing`, because Prisma 8.0 no longer publishes `canonicalizeContract`. In this release `canonicalizeContract` takes the same options and returns exactly this string, so the code works in this release and in 8.0. Replace each call of `canonicalizeContract` with it.
 
 A `serializeContract` of your own that returns no `formatVersion` now produces a canonical contract without one, which this release refuses to read.
 
@@ -2045,7 +2070,7 @@ import { Migration, MigrationCLI, rawSql } from '@prisma/orm-postgres/migration'
 
 Then run `node <migration directory>/migration.ts`, which writes the migration's `ops.json` and its hash into `migration.json`.
 
-A family or target built outside Prisma that computes hashes itself changes its calls. `computeStorageHash`, `computeProfileHash`, `computeExecutionHash` and `buildExecutionSection`, from `@prisma/orm-framework/contract/hashing`, no longer take `target` or `targetFamily`; remove both from each call. `computeProfileHash` takes `requiredCapabilities` in place of `capabilities`. `computeStorageHash`, `canonicalizeContract` and `canonicalizeContractToObject` take a required `normalizeStorage`, the family's normal form of `storage`: a SQL target passes `normalizeSqlStorage` from `@prisma/orm-family-sql/contract/normal-form`.
+A family or target built outside Prisma that computes hashes itself changes its calls. `computeStorageHash`, `computeProfileHash`, `computeExecutionHash` and `buildExecutionSection`, from `@prisma/orm-framework/contract/hashing`, no longer take `target` or `targetFamily`; remove both from each call. Prisma 8.0 no longer publishes `computeExecutionHash`: `buildExecutionSection` hashes the section it builds, so build the section with it and read its `executionHash` (it returns `undefined` when there are no defaults). `computeProfileHash` takes `requiredCapabilities` in place of `capabilities`. `computeStorageHash`, `canonicalizeContract` and `canonicalizeContractToObject` take a required `normalizeStorage`, the family's normal form of `storage`: a SQL target passes `normalizeSqlStorage` from `@prisma/orm-family-sql/contract/normal-form`.
 
 ```ts
 // Before

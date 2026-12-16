@@ -1,8 +1,9 @@
-import sqlFamilyDescriptor, {
+import sqlFamilyDescriptor from '@internal/family-sql/control';
+import sqlFamilyPack from '@internal/family-sql/pack';
+import {
   INIT_ADDITIVE_POLICY,
   VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
-} from '@internal/family-sql/control';
-import sqlFamilyPack from '@internal/family-sql/pack';
+} from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';

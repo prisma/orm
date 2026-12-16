@@ -7,10 +7,9 @@ import {
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, Document } from 'mongodb';
-
-const PRISMA_MIGRATIONS_COLLECTION = '_prisma_migrations';
 
 function parseIndexKeys(keySpec: Record<string, unknown>): MongoIndexKey[] {
   const keys: MongoIndexKey[] = [];
@@ -109,7 +108,7 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     const name = info['name'] as string;
     const type = info['type'] as string | undefined;
 
-    if (name === PRISMA_MIGRATIONS_COLLECTION) continue;
+    if (isReservedCollectionName(name)) continue;
     if (name.startsWith('system.')) continue;
     if (type === 'view') continue;
 

@@ -14,10 +14,10 @@ import type { JsonValue } from '@internal/contract/types';
 import { type DataTypeValue, dataType } from '@internal/framework-components/codec';
 import { col, fn, lit } from '@internal/sql-relational-core/contract-free';
 import type { AnyPostgresCodecDescriptor } from '@internal/target-postgres/codec-descriptor';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { addColumnAction, alterTable } from '@internal/target-postgres/contract-free';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
 import { PostgresAlterTable } from '@internal/target-postgres/ddl';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';
 

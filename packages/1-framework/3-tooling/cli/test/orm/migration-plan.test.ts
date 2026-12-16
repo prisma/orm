@@ -14,6 +14,7 @@ import type { AnswerPlanQuestions } from '../../src/control-api/statements/plan-
 import type { StatementText } from '../../src/control-api/statements/statement-text';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { errorUnfilledPlaceholder } from '../../src/utils/cli-errors';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   HASH_FROM,
   HASH_TO,
@@ -94,7 +95,6 @@ describe('migration plan --config naming a file in a subdirectory', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      ok: true,
       noOp: false,
       from: HASH_FROM,
       to: HASH_TO,
@@ -105,23 +105,22 @@ describe('migration plan --config naming a file in a subdirectory', () => {
 });
 
 describe('migration plan', () => {
-  it('settles as a completed envelope carrying the plan document', async () => {
+  it('settles as a completed envelope carrying the plan, in a result its published schema describes', async () => {
     const project = await plannableProject();
 
-    const run = await harness(project).run(['migration', 'plan', '--name', 'add-users'], {
+    const run = await harness(project).run(['migration', 'plan', '--name', 'add-users', '--json'], {
       cwd: project.dir,
     });
     const dirs = await plannedDirs(project);
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
+    expect(resultMatchingOutputSchema('migration plan', run.envelope)).toMatchObject({
       noOp: false,
       from: HASH_FROM,
       to: HASH_TO,
-      dir: join('migrations', 'app', dirs.at(-1) ?? ''),
+      path: join('migrations', 'app', dirs.at(-1) ?? ''),
       operations: [{ id: 'table.user', label: 'Create table "user"', operationClass: 'additive' }],
-      emittedExtensionDirs: [],
+      emittedExtensionMigrations: [],
     });
     expect(dirs.at(-1)).toMatch(/_add_users$/);
   });
@@ -217,6 +216,96 @@ describe('migration plan', () => {
     });
   });
 
+  it('says to run db update next, not db migrate, when the db ref is still outside the migration graph', async () => {
+    const offGraph = 'f'.repeat(64);
+    const nextOf = async (connected: boolean) => {
+      const project = await plannableProject();
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: offGraph });
+      const run = await harness(
+        project,
+        connected ? { overrides: { db: { connection: 'postgres://localhost/app' } } } : {},
+      ).run(['migration', 'plan', '--from', '20260101T0000_initial'], {
+        cwd: project.dir,
+        isTty: { stdout: true },
+      });
+      return run.presented?.presentation.next?.at(-1);
+    };
+
+    expect([await nextOf(true), await nextOf(false)]).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Bring the development database and the db ref to the emitted contract',
+        command: 'prisma-test db update --advance-ref db',
+      },
+      {
+        kind: 'run-command',
+        label: 'Bring the development database and the db ref to the emitted contract',
+        command: 'prisma-test db update --advance-ref db --db <url>',
+      },
+    ]);
+  });
+
+  it('reports dbRefOutsideGraph in --json when the db ref is outside the migration graph', async () => {
+    const project = await plannableProject();
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: 'f'.repeat(64) });
+
+    const run = await harness(project).run(
+      ['migration', 'plan', '--from', '20260101T0000_initial', '--json'],
+      { cwd: project.dir },
+    );
+
+    expect(resultMatchingOutputSchema('migration plan', run.envelope)).toMatchObject({
+      dbRefOutsideGraph: true,
+    });
+  });
+
+  it("says to run db update next with the plan's --to, left out when it names the emitted contract, while the db ref stays outside the graph", async () => {
+    const nextFor = async (productionHash: string) => {
+      const project = await plannableProject();
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: 'f'.repeat(64) });
+      await seedContractSnapshot({ migrationsDir: project.migrationsDir, storageHash: HASH_TO });
+      await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
+        hash: productionHash,
+        invariants: [],
+      });
+      const run = await harness(project, {
+        overrides: { db: { connection: 'postgres://localhost/app' } },
+      }).run(['migration', 'plan', '--from', '20260101T0000_initial', '--to', 'production'], {
+        cwd: project.dir,
+        isTty: { stdout: true },
+      });
+      return run.presented?.presentation.next?.at(-1)?.command;
+    };
+
+    expect([await nextFor(HASH_TO), await nextFor(HASH_FROM)]).toEqual([
+      'prisma-test db update --advance-ref db',
+      'prisma-test db update --to production --advance-ref db',
+    ]);
+  });
+
+  it('says to run db update next when the plan changes nothing and the db ref is still outside the migration graph', async () => {
+    const project = await upToDateProject();
+    await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: 'f'.repeat(64) });
+
+    const run = await harness(project, {
+      overrides: { db: { connection: 'postgres://localhost/app' } },
+    }).run(['migration', 'plan', '--from', '20260101T0000_initial'], {
+      cwd: project.dir,
+      isTty: { stdout: true },
+    });
+
+    expect({ exitCode: run.exitCode, next: run.presented?.presentation.next }).toEqual({
+      exitCode: 0,
+      next: [
+        {
+          kind: 'run-command',
+          label: 'Bring the development database and the db ref to the emitted contract',
+          command: 'prisma-test db update --advance-ref db',
+        },
+      ],
+    });
+  });
+
   it('repeats --config in the db migrate command it says to run next', async () => {
     const project = await plannableProject();
 
@@ -265,8 +354,8 @@ describe('migration plan', () => {
     expect(run.exitCode).toBe(0);
     expect(dirs.map((entry) => entry.replace(/^\d+T\d+_/, ''))).toEqual(['baseline', 'delta']);
     expect(run.presented?.data).toMatchObject({
-      baselineDir: join('migrations', 'app', dirs[0] ?? ''),
-      dir: join('migrations', 'app', dirs[1] ?? ''),
+      baselinePath: join('migrations', 'app', dirs[0] ?? ''),
+      path: join('migrations', 'app', dirs[1] ?? ''),
     });
   });
 
@@ -322,20 +411,18 @@ describe('migration plan', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    const data = run.presented?.data as { warnings?: readonly string[] } | undefined;
-    const warnings = data?.warnings ?? [];
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain("'db'");
-    expect(warnings[0]).toContain(HASH_FROM);
-    expect(warnings[0]).toContain(HASH_MID);
-    expect(run.presented?.presentation.human).toContainEqual({
-      kind: 'summary',
-      status: 'warn',
-      text: warnings[0],
+    const warnings = run.presented?.diagnostics ?? [];
+    expect(warnings.map(({ code, severity }) => ({ code, severity }))).toEqual([
+      { code: 'MIGRATION.PLAN_ORIGIN_FORKS', severity: 'warn' },
+    ]);
+    expect(warnings[0]?.meta).toEqual({
+      ref: { name: 'db', hash: HASH_FROM },
+      outgoingTo: [HASH_MID],
     });
+    expect(run.presented?.data).not.toHaveProperty('warnings');
   });
 
-  it('prints each planner warning with its why, and lists the warnings themselves in --json', async () => {
+  it('reports each planner warning with its why as a warn diagnostic, with its data in meta', async () => {
     const project = await plannableProject();
     const jsonProject = await plannableProject();
     const warning = {
@@ -355,22 +442,21 @@ describe('migration plan', () => {
 
     expect({
       exitCode: human.exitCode,
-      shown: human.presented?.presentation.human.filter(
-        (block) => block.kind === 'summary' && block.status === 'warn',
-      ),
-      data: json.presented?.data,
+      diagnostics: json.envelope?.diagnostics,
     }).toEqual({
       exitCode: 0,
-      shown: [
+      diagnostics: [
         {
-          kind: 'summary',
-          status: 'warn',
-          text: 'Field "User.status" gains enum "Status". Write a dataTransform before the validator change.',
+          code: 'MIGRATION.PLANNER_WARNING',
+          severity: 'warn',
+          summary: 'Field "User.status" gains enum "Status"',
+          why: 'Write a dataTransform before the validator change.',
+          nextActions: [],
+          meta: { kind: 'documentsNotRewritten' },
         },
       ],
-      data: expect.objectContaining({ plannerWarnings: [warning] }),
     });
-    expect(json.presented?.data).not.toHaveProperty('warnings');
+    expect(json.presented?.data).not.toHaveProperty('plannerWarnings');
   });
 
   it('does not warn when the default origin ref has no outgoing edges', async () => {
@@ -496,13 +582,6 @@ describe('migration plan', () => {
       return project;
     }
 
-    function envelopeOf(run: { readonly json: readonly unknown[] }) {
-      const terminal = run.json.at(-1) as
-        | { readonly kind: string; readonly envelope?: unknown }
-        | undefined;
-      return terminal?.kind === 'result' ? terminal.envelope : undefined;
-    }
-
     function planThroughControlApi(
       project: OfflineProject,
       statements: readonly StatementText[],
@@ -543,8 +622,8 @@ describe('migration plan', () => {
       );
 
       expect(result.ok && result.value.appliedStatements).toMatchObject([
-        { verb: 'delete', description: 'delete model "Legacy"' },
-        { verb: 'delete', description: 'delete storage "audit_log"' },
+        { verb: 'delete' },
+        { verb: 'delete' },
       ]);
       expect(answerQuestions).toHaveBeenCalledWith([], []);
     });
@@ -651,7 +730,7 @@ describe('migration plan', () => {
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
       expect(run.exitCode).toBe(2);
-      const envelope = envelopeOf(run) as {
+      const envelope = run.envelope as {
         readonly error: { readonly code: string; readonly nextActions: readonly unknown[] };
       };
       expect(envelope.error.code).toBe('CLI.CONSENT_REQUIRED');
@@ -678,13 +757,11 @@ describe('migration plan', () => {
       expect(run.presented?.data).toMatchObject({
         appliedStatements: [
           {
-            verb: 'delete',
             statement: {
               kind: 'delete',
               subject: { kind: 'model', namespaceId: 'app', model: 'Legacy' },
             },
             operationIndexes: [1],
-            description: 'delete model "Legacy"',
           },
         ],
       });
@@ -749,7 +826,7 @@ describe('migration plan', () => {
       expect(run.exitCode).toBe(0);
       expect(statementsReceived.map((statements) => statements.length)).toEqual([0, 1]);
       expect(run.presented?.data).toMatchObject({
-        appliedStatements: [{ verb: 'rename', description: 'rename model "Legacy" to "Archive"' }],
+        appliedStatements: [{ statement: { kind: 'rename' } }],
       });
       expect((await plannedDirs(project)).length).toBe(2);
     });
@@ -767,7 +844,7 @@ describe('migration plan', () => {
       );
 
       expect(run.exitCode).not.toBe(0);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS',
           meta: { statement: 'Legacy:Archive', subject: 'Legacy' },
@@ -790,7 +867,7 @@ describe('migration plan', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        appliedStatements: [{ verb: 'delete', description: 'delete model "Legacy"' }],
+        appliedStatements: [{ statement: { kind: 'delete' } }],
       });
     });
 
@@ -806,7 +883,7 @@ describe('migration plan', () => {
         },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.PROMPT_INVALID' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.PROMPT_INVALID' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -817,7 +894,7 @@ describe('migration plan', () => {
         cwd: project.dir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -829,7 +906,7 @@ describe('migration plan', () => {
         { cwd: project.dir, isTty: { stdin: true } },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -841,7 +918,7 @@ describe('migration plan', () => {
         { cwd: project.dir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
@@ -855,7 +932,7 @@ describe('migration plan', () => {
       const refused = await harness(project, { script }).run(['migration', 'plan', '--json'], {
         cwd: project.dir,
       });
-      expect(envelopeOf(refused)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(refused.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
       expect(await plannedDirs(project)).toEqual([]);
 
       const answered = await harness(project, { script }).run(
@@ -880,21 +957,17 @@ describe('migration plan', () => {
 
       expect(run.exitCode).toBe(0);
       const data = run.presented?.data as {
-        readonly pendingPlaceholders: boolean;
-        readonly dir: string;
-        readonly baselineDir: string;
-        readonly summary: string;
+        readonly path: string;
+        readonly baselinePath: string;
+        readonly placeholderPaths: readonly string[];
         readonly operations: readonly { readonly id: string }[];
         readonly appliedStatements: readonly { readonly operationIndexes: readonly number[] }[];
       };
-      expect(data.pendingPlaceholders).toBe(true);
-      expect([data.baselineDir, data.dir]).toEqual([
+      expect([data.baselinePath, data.path]).toEqual([
         expect.stringMatching(/^migrations\/app\/[^/]+$/),
         expect.stringMatching(/^migrations\/app\/[^/]+$/),
       ]);
-      expect(data.summary).toBe(
-        `Planned baseline + migration with placeholder(s) — edit migration.ts, then run \`node ${data.baselineDir}/migration.ts\` and \`node ${data.dir}/migration.ts\` to self-emit`,
-      );
+      expect(data.placeholderPaths).toEqual([data.baselinePath, data.path]);
       expect(
         data.appliedStatements.map(({ operationIndexes }) =>
           operationIndexes.map((index) => data.operations[index]?.id),
@@ -914,19 +987,16 @@ describe('migration plan', () => {
       const refused = await harness(project, { script }).run(['migration', 'plan', '--json'], {
         cwd: project.dir,
       });
-      expect(envelopeOf(refused)).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(refused.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_REQUIRED' } });
 
       const answered = await harness(project, { script }).run(
         ['migration', 'plan', '--delete', 'Legacy', '--json'],
         { cwd: project.dir },
       );
       expect(answered.exitCode).toBe(0);
-      const data = answered.presented?.data as { readonly dir: string };
-      expect(data.dir).toMatch(/^migrations\/app\/[^/]+$/);
-      expect(data).toMatchObject({
-        pendingPlaceholders: true,
-        summary: `Planned migration with placeholder(s) — edit migration.ts, then run \`node ${data.dir}/migration.ts\` to self-emit`,
-      });
+      const data = answered.presented?.data as { readonly path: string };
+      expect(data.path).toMatch(/^migrations\/app\/[^/]+$/);
+      expect(data).toMatchObject({ placeholderPaths: [data.path] });
     });
 
     it('repeats the --config it was given in the commands that run the stub', async () => {
@@ -941,16 +1011,14 @@ describe('migration plan', () => {
         ['migration', 'plan', '--delete', 'Legacy', '--config', 'prisma.config.ts', '--json'],
         { cwd: project.dir },
       );
-      const data = answered.presented?.data as { readonly dir: string; readonly summary: string };
+      const data = answered.presented?.data as { readonly path: string };
       expect({
-        summary: data.summary,
         next: answered.presented?.presentation.next?.at(-1),
       }).toEqual({
-        summary: `Planned migration with placeholder(s) — edit migration.ts, then run \`node ${data.dir}/migration.ts --config prisma.config.ts\` to self-emit`,
         next: {
           kind: 'run-command',
           label: 'Run it to self-emit ops.json and attest the package',
-          command: `node ${data.dir}/migration.ts --config prisma.config.ts`,
+          command: `node ${data.path}/migration.ts --config prisma.config.ts`,
         },
       });
     });
@@ -965,7 +1033,7 @@ describe('migration plan', () => {
         },
       }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
-      expect(JSON.stringify(envelopeOf(refused))).toContain('Drop table \\"legacy\\" would lose');
+      expect(JSON.stringify(refused.envelope)).toContain('Drop table \\"legacy\\" would lose');
     });
 
     it('asks a question a re-plan brings up in a second batch', async () => {
@@ -985,8 +1053,8 @@ describe('migration plan', () => {
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
         appliedStatements: [
-          { verb: 'rename', description: 'rename model "Legacy" to "Archive"' },
-          { verb: 'delete', description: 'delete storage "audit_log"', operationIndexes: [2] },
+          { statement: { kind: 'rename' } },
+          { statement: { kind: 'delete' }, operationIndexes: [2] },
         ],
       });
     });
@@ -1024,7 +1092,7 @@ describe('migration plan', () => {
         { cwd: project.dir },
       );
       const actions = JSON.stringify(
-        (envelopeOf(refused) as { readonly error: { readonly nextActions: unknown } }).error
+        (refused.envelope as { readonly error: { readonly nextActions: unknown } }).error
           .nextActions,
       );
       expect(actions).toContain('--delete User.nickname');
@@ -1035,10 +1103,7 @@ describe('migration plan', () => {
         { cwd: project.dir },
       );
       expect(deleted.presented?.data).toMatchObject({
-        appliedStatements: [
-          { verb: 'rename' },
-          { verb: 'delete', description: 'delete field "User.nickname"' },
-        ],
+        appliedStatements: [{ statement: { kind: 'rename' } }, { statement: { kind: 'delete' } }],
       });
       for (const dir of await plannedDirs(project)) {
         if (dir !== '20260101T0000_initial') {
@@ -1076,8 +1141,8 @@ describe('migration plan', () => {
 
     expect(run.exitCode).toBe(0);
     const data = run.presented?.data as {
-      baselineDir: string;
-      dir: string;
+      baselinePath: string;
+      path: string;
       operations: readonly { id: string; operationClass: string }[];
       baselineOperations?: readonly { id: string; operationClass: string }[];
     };
@@ -1086,7 +1151,7 @@ describe('migration plan', () => {
     const tree = (run.presented?.presentation.human ?? []).find(
       (block) => block.kind === 'tree',
     ) as { roots: readonly { label: string; children: readonly unknown[] }[] };
-    expect(tree.roots.map((root) => root.label)).toEqual([data.baselineDir, data.dir]);
+    expect(tree.roots.map((root) => root.label)).toEqual([data.baselinePath, data.path]);
     expect(tree.roots.map((root) => root.children.length)).toEqual([2, 2]);
     expect(run.presented?.presentation.human).toContainEqual({
       kind: 'summary',
@@ -1144,7 +1209,7 @@ describe('migration plan', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      emittedExtensionDirs: [{ spaceId: 'cipherstash', dirName: '0001_seed' }],
+      emittedExtensionMigrations: [{ spaceId: 'cipherstash', dirName: '0001_seed' }],
     });
     const extensionDir = join('db-migrations', 'cipherstash', '0001_seed');
     const fieldRows = (run.presented?.presentation.human ?? []).flatMap((block) =>
@@ -1225,10 +1290,7 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
   });
 
   it('repeats --config in the contract emit it advises when the contract has not been emitted', async () => {
@@ -1266,10 +1328,7 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.PLANNING_FAILED' } });
   });
 
   it('reports a contract default the planner refuses as CONTRACT.DEFAULT_INVALID', async () => {
@@ -1286,15 +1345,12 @@ describe('migration plan', () => {
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONTRACT.DEFAULT_INVALID',
-          summary: refusal,
-          meta: { reason: 'default-not-canonical', column: 'at' },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONTRACT.DEFAULT_INVALID',
+        summary: refusal,
+        meta: { reason: 'default-not-canonical', column: 'at' },
       },
     });
   });
@@ -1311,9 +1367,7 @@ describe('migration plan', () => {
     const run = await harness(project).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.PLAN_ORIGIN_UNKNOWN' },
@@ -1337,7 +1391,8 @@ describe('migration plan', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ ok: true, from: null, to: HASH_TO });
+    expect(run.presented?.data).toMatchObject({ to: HASH_TO });
+    expect(run.presented?.data).not.toHaveProperty('from');
   });
 
   it('errors when --from names a hash outside the graph', async () => {
@@ -1349,9 +1404,7 @@ describe('migration plan', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({ ok: false });
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
     expect(envelope?.ok).toBe(false);
@@ -1372,7 +1425,8 @@ describe('migration plan greenfield notice', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ from: null, to: HASH_TO, fromDefaulted: true });
+    expect(run.presented?.data).toMatchObject({ to: HASH_TO, fromDefaulted: true });
+    expect(run.presented?.data).not.toHaveProperty('from');
     expect(run.presented?.presentation.human.at(2)).toEqual({
       kind: 'summary',
       status: 'info',
@@ -1390,7 +1444,8 @@ describe('migration plan greenfield notice', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ from: null, to: HASH_TO });
+    expect(run.presented?.data).toMatchObject({ to: HASH_TO });
+    expect(run.presented?.data).not.toHaveProperty('from');
     expect(run.presented?.data).not.toHaveProperty('fromDefaulted');
     expect(run.presented?.presentation.human).not.toContainEqual(
       expect.objectContaining({ text: NOTICE }),
@@ -1444,9 +1499,9 @@ describe('migration plan destination snapshot', () => {
     const run = await harness(project).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.TYPES_RENDER_FAILED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
     });
     expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     expect(existsSync(contractSnapshotDir(project.migrationsDir, HASH_TO))).toBe(false);

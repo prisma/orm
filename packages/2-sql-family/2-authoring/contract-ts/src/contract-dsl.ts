@@ -20,7 +20,8 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { readSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
+import { readSqlExpression } from '@internal/sql-contract/family-wiring';
+import type { SqlExpression } from '@internal/sql-contract/sql-expression';
 import type {
   AuthoredStorageTypeInstance,
   ReferentialAction,
@@ -2234,11 +2235,10 @@ export type ContractInput<
    * `namespace` references must reference an entry in this list (or the
    * Postgres-specific late-binding keyword `unbound`). Reserved values:
    *
-   * - `__unbound__` — IR sentinel for the late-binding slot.
+   * - `unbound` — the late-binding namespace (the PSL surface uses
+   *   `namespace unbound { … }` to opt into it).
    * - `__unspecified__` — parser-synthesised AST bucket for top-level
    *   declarations (not a real namespace).
-   * - `unbound` — Postgres-specific reserved keyword (the PSL surface
-   *   uses `namespace unbound { … }` to opt into late binding).
    *
    * SQLite contracts must declare an empty list (or omit the field) —
    * SQLite has no schema concept and emits unqualified DDL.

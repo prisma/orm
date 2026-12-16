@@ -32,12 +32,18 @@ For the architectural view of the CLI (distribution, command surface, init pipel
 The CLI follows the Unix convention of separating human-readable decoration from machine-readable data. `@prisma/cli-engine` renders every command, and the output format depends only on flags, never on whether stdout is a terminal:
 
 - **Without `--json`**: the human card (fields, trees, summaries, spinners, warnings, errors) goes to stderr, and the command's data lines go to stdout. A pipe, a file or `$(…)` receives only the data lines. When stdout and stderr are the same terminal, the engine leaves the data lines out so the screen does not show the result twice.
-- **With `--json`**: stdout carries the JSON frames, ending in the result envelope. A pipe never switches to JSON on its own.
+- **With `--json`**: stdout carries one JSON envelope, and nothing else. `--quiet` and `--verbose` do not change it. A pipe never switches to JSON on its own.
 
 ### Rules
 
 1. **Each command declares its data lines** in its presentation's `stdout`. A command that prints none declares `noDataLines(reason)` and says why. `test/orm/command-stdout.test.ts` fails on an empty `stdout` without a reason.
-2. **Data lines are a stable interface.** Fields are tab-separated and come in the order the [CLI README](../packages/1-framework/3-tooling/cli/README.md#piped-output) documents. Build them with `dataLine` and `fieldLines` from `src/orm/data-lines.ts`, which leave an absent value as an empty field and escape a backslash, tab, newline or carriage return inside a value. Paths are relative to the working directory. New fields are only appended; changing or reordering a field is a breaking change.
+2. **Data lines are a stable interface.**
+   - Fields are tab-separated and come in the order the [CLI README](../packages/1-framework/3-tooling/cli/README.md#piped-output) documents.
+   - A command's `stdout` presentation gives each line as an array of fields. `@prisma/cli-engine` writes an absent value as an empty field, escapes a backslash, tab, newline or carriage return inside a value, and joins the fields with tabs.
+   - A command that prints a document, such as `contract print`, declares `printsDocument: true` and gives its lines as strings, written as they are.
+   - One exception for now: `migration graph --dot` prints DOT text as string lines without declaring `printsDocument`, because the declaration covers a whole command and `migration graph` prints data lines without `--dot`. It declares it once the engine lets a flag declare `printsDocument`.
+   - Paths are relative to the working directory.
+   - New fields are only appended; changing or reordering a field is a breaking change.
 3. **Never write data to stderr** — the human card is context for a person.
 4. **Never write decoration to stdout** — it breaks pipes, `$(...)` captures, and `> file` redirects.
 5. **`--help` and `--version` are data when explicitly requested.** When the user invokes `prisma --help` (or any subcommand `--help`) or `prisma --version`, the rendered text **is** the data the caller asked for and goes to **stdout** with exit code 0. This makes `prisma --help | less`, `prisma --help > usage.txt`, and `diff <(prisma --help) <(prisma --version)` all work as expected — matching POSIX, GNU coreutils, git, and npm. **Help printed as part of an error** (unknown command, missing subcommand, bad flag) is decoration around that error and goes to **stderr** with the corresponding non-zero exit code. The user did not invoke `--help` in those cases — the CLI is voluntarily showing usage to help them recover, which is decoration. Same printed bytes; different invocation intent; different stream.
@@ -82,8 +88,8 @@ The engine's own convention is in the `@prisma/cli-engine` README.
   - Why: one line cause
   - Next: one `→` line per entry in `nextActions`, label first, command after it. Until the `fix` → `nextActions` sweep completes, the human renderer still prints the single `Fix:` prose line instead; the `→` block replaces it once every raise site carries actions.
   - Where: `file:line` when applicable
-  - More: hint to rerun with `-v`/`--trace`; docs link by code (`docs.prisma.io/docs/orm/v8/reference/error-reference#<CODE>`)
-- JSON schema (single object): `{ code, severity, summary, why, nextActions, where: { path, line }, meta, docsUrl }`. Each `nextActions` entry is `{ kind: 'run-command' | 'open-url' | 'user-choice' | 'edit-file' | 'done', label, command?, commands?, url?, reason? }`. It replaces the freeform `fix` string — see [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md#remediation-is-typed-not-prose). The field is always present in JSON output and is `[]` when there is nothing to suggest, so a consumer never has to tell an absent field from an empty array. Omitting `nextActions` is raise-side behaviour only: a producer that has not converted yet carries prose in `fix` and no actions, and the CLI normalizes that to `nextActions: []` when it serializes the envelope, so consumers should keep reading `fix` until the sweep completes ([which surface guarantees what](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md#which-surface-guarantees-nextactions)).
+  - More: hint to rerun with `-v`/`--trace`; docs link by code (`www.prisma.io/docs/orm/reference/error-reference/<CODE>`)
+- JSON shape: the envelope's `error` (and each entry of `diagnostics`) is one diagnostic, `{ code, severity, summary, why, nextActions, where: { path, line }, meta, docsUrl }`, inside `{ formatVersion, ok: false, commandId, exitCode, error, diagnostics, nextActions }`. Each `nextActions` entry is `{ kind: 'run-command' | 'open-url' | 'user-choice' | 'edit-file' | 'done', label, command?, commands?, url?, reason? }`. It replaces the freeform `fix` string — see [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md#remediation-is-typed-not-prose). The field is always present in JSON output and is `[]` when there is nothing to suggest, so a consumer never has to tell an absent field from an empty array. Omitting `nextActions` is raise-side behaviour only: a producer that has not converted yet carries prose in `fix` and no actions, and the CLI normalizes that to `nextActions: []` when it serializes the envelope, so consumers should keep reading `fix` until the sweep completes ([which surface guarantees what](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md#which-surface-guarantees-nextactions)).
 - A `command` is authored with a `{bin}` placeholder (`{bin} ref set <name> <hash>`) because the library that raises the error does not know which binary the user ran. The CLI substitutes the running binary's name before the envelope is serialized, so `{bin}` never reaches a consumer. Angle-bracket placeholders are different and are left in place: they mark a value only the user can supply.
 - Exit code: a structured failure exits `2` (precondition; see [Exit Codes](#exit-codes)), except a user-declined prompt which exits `3`. Only an internal bug or uncaught error exits `1`. A command that **ran to its end and found problems** is not a failure: its findings are diagnostics on a completed result with a documented `4`–`99` exit code, never a thrown error.
 - **Missing-input failures**: when a command fails because required flags are missing in non-interactive mode, the envelope MUST set `meta.missingFlags: string[]` listing each missing flag's long form (e.g. `["--target", "--authoring"]`) so callers can react programmatically. `nextActions` SHOULD carry a `run-command` action whose `command` is the same invocation with those flags supplied, copy-pasteable.
@@ -127,7 +133,7 @@ This is a deliberate divergence from clig.dev §Arguments §Confirmation. AI age
 - Non-interactively (closed stdin, CI, `--no-interactive`) without `--confirm`: no prompt is shown; the command fails with the engine's `CLI.CONSENT_REQUIRED` (exit `2`), whose `meta.consentToken` and `nextActions` name the token to pass. A cancelled prompt is `CLI.PROMPT_CANCELLED` (exit `3`); a mistyped token is `CLI.PROMPT_INVALID` (exit `2`).
 - `--confirm` is read only when the run is non-interactive or `--yes` is set. A script that runs from a terminal must pass `--no-interactive --confirm <token>`, or it will stop at the prompt.
 - Each `--confirm` value grants at most one consent; a command that asks twice needs two.
-- The control API takes the same consent programmatically: `migration plan` and `db update` take an answer callback for their questions, and `db update`'s `acceptDataLoss: true` answers every data-loss question and `acceptAccessChanges: true` every access question.
+- The control client takes the same consent programmatically: its `dbUpdate` takes an answer callback for its questions, and its `acceptDataLoss: true` answers every data-loss question and `acceptAccessChanges: true` every access question.
 
 #### Examples
 
@@ -169,11 +175,12 @@ These codes have a fixed meaning across every Prisma 8 CLI command. Specific com
 
 Codes `4`–`99` are available for command-specific outcome codes. Each command:
 
-- MUST define its codes in a co-located, exported module (e.g. `src/commands/<command>/exit-codes.ts`) so consumers can import them by name rather than literal.
+- MUST declare its codes in its definition's `exitCodes`, the one place they are declared; `prisma --help --json` lists them. No module exports them per command.
 - MUST document each code in its `--help`, package `README.md`, or both.
+- SHOULD claim one only when a script would act on that outcome differently from other failures; any other failure exits `2`.
 - SHOULD pick names that describe an **outcome shape** (`INSTALL_FAILED`, `VERIFY_DRIFT`, `PLAN_HAS_DESTRUCTIVE_OPS`), not a specific cause.
 
-The same numeric value MAY mean different things in different commands (e.g. `init`'s `4 = INSTALL_FAILED` is unrelated to `migration check`'s `4 = INTEGRITY_FAILED`). Exit codes are always interpreted in the context of the command that produced them; the error code disambiguates within the class.
+The same numeric value MAY mean different things in different commands (e.g. `db verify`'s `4` is drift or a signature finding, `migration check`'s `4` is an integrity failure). Exit codes are always interpreted in the context of the command that produced them; the error code disambiguates within the class.
 
 Codes `100` and above are reserved for runtime-environment signals (POSIX `128 + N`) and MUST NOT be claimed by a command.
 
@@ -181,7 +188,7 @@ Codes `100` and above are reserved for runtime-environment signals (POSIX `128 +
 
 A command settles one of two ways: it **completes** — it ran to its end and has a result, good news or bad — or it **errors**, meaning it could not do its job. The `4`–`99` band belongs to the first case.
 
-When a command was asked to look for problems and found some, those problems are its **result**, not an error. `migration check` finding integrity violations, `db verify` finding drift, a lint pass finding hits — each of these completes, exits its own documented code in the `4`–`99` band, and carries the individual problems as **diagnostics** in the completed envelope. A diagnostic has the same fields as an error envelope (dotted `code`, `severity`, `summary`, `why`, `nextActions`, `where`, `meta`, `docsUrl`) minus `ok`. It is pure data: never thrown, no stack.
+When a command was asked to look for problems and found some, those problems are its **result**, not an error. `migration check` finding integrity violations, `db verify` finding drift, a lint pass finding hits — each of these completes, exits its own documented code in the `4`–`99` band, reports what it found in its result's `outcome` (named values, such as `db verify`'s `match`, `signature-mismatch` or `schema-drift`), and carries the individual problems as **diagnostics** in the completed envelope. A result never has an `ok` of its own. A diagnostic has the same fields as an error envelope (dotted `code`, `severity`, `summary`, `why`, `nextActions`, `where`, `meta`, `docsUrl`) minus `ok`. It is pure data: never thrown, no stack.
 
 Rules:
 
@@ -222,12 +229,16 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
 | `migration status` with `--ref X` | `migration status --to X` |
 
 ## JSON Semantics
-- `--json` outputs a single JSON object for the command result to stdout regardless of TTY mode.
-- Without `--json`, a pipe receives only the command's data lines on stdout: tab-separated fields for a list, `key<TAB>value` lines for a show, or a bare value. The human card still goes to stderr. Piping does not enable JSON; JSON needs `--json`.
-- **Each command's `--json` success shape MUST be defined as a schema** (arktype or equivalent) co-located with the command (e.g. `src/commands/<command>/output.ts`) and exported on the package's public surface, so downstream consumers can validate the output. The error envelope schema is shared (see [Errors](#errors)). Hand-writing JSON without a co-located schema is not allowed.
-- Success and error documents on the same command SHOULD share a discriminator field (typically `ok: boolean`) so consumers can branch without inspecting the structure.
 
-> **Future**: When streaming commands are implemented, NDJSON event streams (`--json=ndjson`) will be supported for long-running commands like `migrate`.
+The rules are prisma/prisma-cli's ADR 0008 (What a script may depend on). In short:
+
+- `--json` prints one envelope on stdout, whatever the TTY: `{ formatVersion, ok, commandId, exitCode, result | error, diagnostics, nextActions }`. `ok: true` carries the command's `result`; `ok: false` carries `error`, one diagnostic nested in the envelope (`code`, `severity`, `summary`, `nextActions`, and optionally `why`, `where`, `meta`, `docsUrl`). It is never a flat `{ ok: false, code }` object. `--quiet` and `--verbose` do not change it.
+- Without `--json`, a pipe receives only the command's data lines on stdout: tab-separated fields for a list, `key<TAB>value` lines for a show, or a bare value. The human card still goes to stderr. Piping does not enable JSON; JSON needs `--json`.
+- A `result` is an object of data. It has no `ok` of its own, no sentence (`summary`, warnings as text), no timings, and does not repeat its input. An absent value is left out, never `null`; where a reader needs to know why, a field with named values says so (such as `migration status`'s `origin`).
+- One concept has one name in every command: a space is `spaceId`, a migration `{ dirName, migrationHash, from, to }`, the database target `{ familyId, id }`, a ref `{ name, hash, invariants, policies }`, a contract's hashes `contract: { storageHash, profileHash }`, a signature `signature: { storageHash, profileHash }`, and a path is named as a path (`path`, `sourcePaths`), never `dir`. New names go into prisma-cli's output names list in the same change.
+- A fixed set of values is a closed `enum` in the schema, also when it has a description, unless the code marks it open (`NonExhaustive`); an open set is a string whose description lists the known values. The known values are read from the constant or type that owns them, so a new value cannot leave the schema behind.
+- One command has one result type; a flag may add fields but never swaps the shape. Findings and warnings are diagnostics in the envelope, each with a dotted code listed in the [error reference](reference/error-reference.md) with its `meta`.
+- **Each command's result MUST have a schema.** It is an arktype type in `packages/1-framework/3-tooling/cli/src/orm/output/`; `pnpm --filter @internal/cli schemas:write` writes it as a JSON Schema to `output-schemas/`, `@prisma/orm-toolchain` publishes it as `cli/<command>-output.schema.json`, and the command declares that path as its `outputSchema`. Each command's tests check its real `--json` result against the type.
 
 ## Database Commands
 - `db verify` (canonical):
@@ -239,12 +250,12 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
   - `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
   - Non‑interactive; single JSON with `--json`.
 - `db sign` (canonical):
-  - For every contract space (the application's and each extension's), runs the schema verification that `db verify --schema-only` runs (non-strict) and skips the signature checks, since the database being signed usually has no signature yet. A space that fails is not signed and is reported with its findings; the other spaces are still signed, and the command exits 4.
+  - For every contract space (the application's and each extension's), runs the schema verification that `db verify --schema-only` runs (non-strict) and skips the signature checks, since the database being signed usually has no signature yet. A space that fails is not signed; the other spaces are still signed, and the run fails at exit 2 with `MIGRATION.SIGN_SPACES_NOT_SIGNED`, whose `meta` lists how every space ended, with each unsigned space's finding beside it as a diagnostic.
   - Writes or updates the signature of every space that verified, in one transaction on PostgreSQL and SQLite: missing signature → insert; same hash → no‑op; different hash → overwrite, reporting the previous hash.
-  - Then writes each signed space's contract into its snapshot store and advances its `db` ref to the signed hash (`--advance-ref <name>` picks another ref). Unlike `db init` / `db update`, `--db` does not suppress this — signing never mutates the schema, and adoption normally runs against the real database via `--db`. `--no-advance-ref` signs without writing any ref or snapshot; combining it with `--advance-ref` is `CLI.ADVANCE_REF_ARG_CONFLICT` (exit code 2). Human output names the advanced ref and, when it existed, the previous hash; JSON is `{ ok, summary, spaces, advancedRefs }`: one outcome per space (`signed`, `unchanged` or `failed`) and one `{ space, name, hash }` per advanced ref.
+  - Then writes each signed space's contract into its snapshot store and advances its `db` ref to the signed hash (`--advance-ref <name>` picks another ref). Unlike `db init` / `db update`, `--db` does not suppress this — signing never mutates the schema, and adoption normally runs against the real database via `--db`. `--no-advance-ref` signs without writing any ref or snapshot; combining it with `--advance-ref` is `CLI.ADVANCE_REF_ARG_CONFLICT` (exit code 2). Human output names the advanced ref and, when it existed, the previous hash; JSON is `{ spaces, advancedRefs }`: each space with its `spaceId`, its `outcome` (`created`, `updated` or `unchanged`), its `contract` hashes and, when `updated`, its `previous` hashes.
   - No migration package is written.
   - Options: `[contract]` positional or `--contract <ref>` (hash, prefix, ref name, migration directory name or path, or `<dir>^`; both accept the same forms; defaults to the emitted `contract.json`; both together is `CLI.CONTRACT_ARG_CONFLICT`), `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`, `--force` (signs a database whose change policy permits only migrations; it overrides only that refusal, still verifies every space, keeps the recorded policies, and no error or advice suggests it).
-  - Exit codes: 0 signed; 2 the command could not run (unresolvable contract reference, no emitted contract, unreachable database, conflicting flags); 4 verification failed for at least one space.
+  - Exit codes: 0 every space signed; 2 the command could not run (unresolvable contract reference, no emitted contract, unreachable database, conflicting flags), or it left a space unsigned. `db sign` changes the database, so it is not a check and claims no finding code.
 
 ## Init Flow
 - `prisma orm init` is the greenfield-app entry point (distinct from `prisma db init`, which adopts an existing database).
@@ -257,7 +268,7 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
   - `contract.json` and `contract.d.ts`, from the emit step.
   - `prisma-8.md`, a short quick reference, and `.env.example` with `DATABASE_URL`.
   - `tsconfig.json`, and idempotent updates to `.gitignore`, `.gitattributes` and the `package.json` scripts.
-- After-init output: a short header and a numbered "Next steps" list.
+- After-init output: a short header, the files written, and the next steps, which `--json` carries as the envelope's `nextActions`. A failed dependency install or contract emit fails the run (`CLI.INIT_INSTALL_FAILED`, `CLI.INIT_EMIT_FAILED`, exit `2`), naming in `meta` what it already changed: `filesWritten`, `filesDeleted`, `filesRenamed`, and on an emit failure `packagesInstalled`.
 - Re-init: when the project already has any file init would replace (`prisma.config.ts`, the starter contract, `db.ts` or the quick reference), init asks the user to type the directory's basename (or `--confirm <name>`) before it overwrites the generated files.
 - `--skip-install` installs nothing: the target package must already be installed. Init writes the files and prints the install and emit commands.
 - Refusals before any file is written: a `--target` that is neither a short name nor a valid package name, a package that does not list the `prisma-orm-extension` keyword (checked before the install), a package with no `init` entrypoint, an authoring mode the package does not offer. A refusal after the install says what the install added to `package.json` and how to remove it.

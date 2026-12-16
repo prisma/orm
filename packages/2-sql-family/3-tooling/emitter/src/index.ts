@@ -1,9 +1,10 @@
 import { compareCodeUnits } from '@internal/contract/hashing-utils';
-import type {
-  Contract,
-  ContractModel,
-  ContractModelBase,
-  JsonValue,
+import {
+  type Contract,
+  type ContractModel,
+  type ContractModelBase,
+  type JsonValue,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   generateValueObjectsDescriptorType,
@@ -20,7 +21,7 @@ import type { AggregateDescriptor } from '@internal/framework-components/compone
 import { settleAggregateOverloads } from '@internal/framework-components/components';
 import type { ImportRequirement } from '@internal/framework-components/control';
 import type { GenerateContractTypesOptions } from '@internal/framework-components/emission';
-import { entityAt, type Namespace, UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { entityAt, type Namespace } from '@internal/framework-components/ir';
 import {
   nonEmptyTypeParams,
   type SqlModelStorage,

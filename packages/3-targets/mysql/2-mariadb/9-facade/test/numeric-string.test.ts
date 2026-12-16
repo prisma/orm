@@ -36,7 +36,7 @@ describe('NumericString on MariaDB without a precision or a scale', () => {
     expect(contractJson).toMatchObject({
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               table: {
                 Price: {
@@ -52,7 +52,7 @@ describe('NumericString on MariaDB without a precision or a scale', () => {
 
   it('builds in TypeScript the storage and storage hash of NumericString(10, 0)', () => {
     const written = storageWith([10, 0]);
-    expect(written.namespaces['__unbound__'].entries.table.Price.columns.v).toMatchObject(tenZero);
+    expect(written.namespaces['unbound'].entries.table.Price.columns.v).toMatchObject(tenZero);
     expect([storageWith([]), storageWith([10])]).toEqual([written, written]);
   });
 });

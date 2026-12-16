@@ -16,12 +16,10 @@
 
 import postgresControlDriverDescriptor from '@internal/driver-postgres/control';
 import type { Codec } from '@internal/framework-components/codec';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { postgresAggregateDescriptors } from '@internal/target-postgres/aggregates';
-import {
-  postgresCodecDescriptorRegistry,
-  postgresCodecRegistry,
-} from '@internal/target-postgres/codecs';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { BigNumber } from '@internal/type-implementations/big-number';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -18,19 +18,13 @@ describe('detectScaffoldRuntime', () => {
     expect(detectScaffoldRuntime()).toBe('bun');
   });
 
-  it('returns "deno" when globalThis.Deno is defined and Bun is not', () => {
-    (globalThis as GlobalWithRuntimes).Deno = {};
-    expect(detectScaffoldRuntime()).toBe('deno');
-  });
-
-  it('returns "node" when neither Bun nor Deno are defined', () => {
+  it('returns "node" when Bun is not defined', () => {
     expect(detectScaffoldRuntime()).toBe('node');
   });
 
-  it('prefers "bun" over "deno" when both globals exist', () => {
-    (globalThis as GlobalWithRuntimes).Bun = {};
+  it('returns "node" under Deno, which Prisma does not support', () => {
     (globalThis as GlobalWithRuntimes).Deno = {};
-    expect(detectScaffoldRuntime()).toBe('bun');
+    expect(detectScaffoldRuntime()).toBe('node');
   });
 });
 
@@ -43,15 +37,11 @@ describe('shebangLineFor', () => {
     expect(shebangLineFor('bun')).toBe('#!/usr/bin/env -S bun');
   });
 
-  it('emits the deno shebang with run -A', () => {
-    expect(shebangLineFor('deno')).toBe('#!/usr/bin/env -S deno run -A');
-  });
-
-  it('refuses a runtime it writes no shebang for', () => {
-    expect(() => shebangLineFor('workerd')).toThrow(
+  it.each(['deno', 'workerd'])('refuses %s, a runtime it writes no shebang for', (runtime) => {
+    expect(() => shebangLineFor(runtime)).toThrow(
       expect.objectContaining({
         code: 'MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN',
-        meta: { runtime: 'workerd' },
+        meta: { runtime },
       }),
     );
   });

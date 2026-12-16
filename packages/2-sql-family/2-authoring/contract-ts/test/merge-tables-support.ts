@@ -1,5 +1,5 @@
 import { asNamespaceId } from '@internal/contract/types';
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import type { ColumnDescription, ModelStorage, TableDescription } from '../src/storage-description';
 
 export function column(modelName: string, columnName: string, nullable = true): ColumnDescription {

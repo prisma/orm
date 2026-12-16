@@ -8,6 +8,7 @@
   "description": "MongoDB adapter for Prisma 8 (lowers commands to wire format)",
   "scripts": {
     "build": "tsdown",
+    "emit:prisma-collections": "prisma contract emit --config prisma-collections.config.ts",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit",
     "lint": "biome check . --error-on-warnings",
@@ -38,14 +39,16 @@
     "arktype": "catalog:"
   },
   "devDependencies": {
-    "mongodb": "catalog:",
+    "@internal/cli": "workspace:8.0.0-rc.28",
     "@internal/driver-mongo": "workspace:8.0.0-rc.28",
     "@internal/errors": "workspace:8.0.0-rc.28",
     "@internal/mongo-contract-psl": "workspace:8.0.0-rc.28",
     "@internal/psl-parser": "workspace:8.0.0-rc.28",
+    "@prisma/cli-engine": "0.11.0",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",
+    "mongodb": "catalog:",
     "mongodb-memory-server": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

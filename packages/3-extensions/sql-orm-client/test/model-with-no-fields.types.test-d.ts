@@ -1,6 +1,6 @@
 import type { Contract, StorageHashBase } from '@internal/contract/types';
 import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type {
@@ -19,8 +19,8 @@ type LegacyCodecTypes = {
 type LegacyStorage = {
   storageHash: StorageHashBase<string>;
   namespaces: {
-    __unbound__: {
-      id: '__unbound__';
+    unbound: {
+      id: 'unbound';
       kind: 'schema';
       entries: {
         table: {
@@ -47,7 +47,7 @@ type EmittedLegacyContract = ContractWithTypeMaps<
   Omit<Contract<LegacyStorage>, 'domain'> & {
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly Legacy: {
               readonly fields: Record<never, never>;
@@ -65,8 +65,8 @@ type EmittedLegacyContract = ContractWithTypeMaps<
   TypeMaps<
     LegacyCodecTypes,
     Record<string, never>,
-    { readonly __unbound__: { readonly Legacy: Record<never, never> } },
-    { readonly __unbound__: { readonly Legacy: Record<string, never> } }
+    { readonly unbound: { readonly Legacy: Record<never, never> } },
+    { readonly unbound: { readonly Legacy: Record<string, never> } }
   >
 >;
 
@@ -75,7 +75,7 @@ const emittedLegacy = new Collection(
   { runtime: createMockRuntime(), context: emittedContext },
   'Legacy',
   {
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
   },
 );
 

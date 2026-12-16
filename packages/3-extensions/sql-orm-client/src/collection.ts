@@ -7,26 +7,28 @@ import type {
 import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
 import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
-import { objectMemberNames } from '@internal/sql-operations';
+import { objectMemberNames } from '@internal/sql-operations/family-wiring';
 import {
   BinaryExpr,
-  isWhereExpr,
   LockingClause,
   type LockOptionCapabilities,
   type LockStrength,
   type LockStrengthCapabilities,
   type LockWaitOptions,
-  type LockWaitRequest,
-  lockIncompatible,
   lockOptionCapabilities,
   lockStrengthCapabilities,
-  lockWaitPolicyOf,
   type OrderByItem,
   type ToWhereExpr,
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodReceiver } from '@internal/sql-relational-core/collection-methods';
 import { type TraitExpression, toExpr } from '@internal/sql-relational-core/expression';
+import {
+  isWhereExpr,
+  type LockWaitRequest,
+  lockIncompatible,
+  lockWaitPolicyOf,
+} from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';

@@ -25,12 +25,8 @@ const signatureRow = {
   space: 'app',
   core_hash: 'sha256:core',
   profile_hash: 'sha256:profile',
-  contract_json: null,
-  canonical_version: '1',
-  updated_at: '2024-01-02 03:04:05.678',
-  app_tag: null,
-  meta: {},
   invariants: '[]',
+  signed_at: '2024-01-02 03:04:05.678',
 };
 
 function queryable(tables: readonly string[], signatures: readonly Record<string, unknown>[]) {
@@ -134,32 +130,30 @@ describe('the MySQL runtime adapter', () => {
     );
   });
 
-  it('reads the signature from the control tables 2b writes', async () => {
+  it("reads the application's signature from prisma_signatures, and says the Prisma contract space is at its earlier contract while a release candidate's table is there", async () => {
     const adapter = createAdapter();
-    const present = queryable(['_prisma_marker'], [signatureRow]);
+    const present = queryable(['prisma_signatures'], [signatureRow]);
     expect({
       noTable: await adapter.profile.readSignature(queryable([], [])),
-      absent: await adapter.profile.readSignature(queryable(['_prisma_marker'], [])),
+      releaseCandidate: await adapter.profile.readSignature(queryable(['_prisma_marker'], [])),
+      absent: await adapter.profile.readSignature(queryable(['prisma_signatures'], [])),
       present: await adapter.profile.readSignature(present),
       read: present.requests.at(-1),
     }).toEqual({
       noTable: { kind: 'no-table' },
+      releaseCandidate: { kind: 'earlier-contract', tablesLeft: ['_prisma_marker'] },
       absent: { kind: 'absent' },
       present: {
         kind: 'present',
         record: {
           storageHash: 'sha256:core',
           profileHash: 'sha256:profile',
-          contractJson: null,
-          canonicalVersion: 1,
           updatedAt: new Date('2024-01-02T03:04:05.678Z'),
-          appTag: null,
-          meta: {},
           invariants: [],
         },
       },
       read: {
-        sql: 'SELECT space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants FROM `_prisma_marker` WHERE space = ?',
+        sql: 'SELECT `space`, `core_hash`, `profile_hash`, `invariants`, `signed_at` FROM `prisma_signatures` WHERE `space` = ?',
         params: ['app'],
       },
     });

@@ -4,7 +4,7 @@ import mongoAdapter, {
   introspectSchema,
   MongoControlAdapterImpl,
 } from '@internal/adapter-mongo/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
@@ -15,10 +15,8 @@ import {
   type MigrationPlanOperation,
   planOriginOf,
 } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { MongoContract, MongoIndexInput } from '@internal/mongo-contract';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import type {
@@ -38,6 +36,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { dirname, join } from 'pathe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const mongoStack = createControlStack({
@@ -86,6 +85,7 @@ beforeEach(async () => {
   for (const collection of await db.listCollections().toArray()) {
     await db.dropCollection(collection['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 function contractWith(
@@ -96,8 +96,8 @@ function contractWith(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: Object.fromEntries(
@@ -112,6 +112,7 @@ function contractWith(
 
 function plan(contract: MongoContract, origin: MongoSchemaIR): MigrationPlan {
   const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

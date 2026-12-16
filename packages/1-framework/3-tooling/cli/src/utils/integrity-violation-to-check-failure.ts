@@ -1,4 +1,4 @@
-import type { IntegrityViolation } from '@internal/migration-tools/aggregate';
+import type { IntegrityViolation } from '@internal/migration-tools/aggregate-loading';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';

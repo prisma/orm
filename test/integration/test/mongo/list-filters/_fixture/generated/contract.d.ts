@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'66c301ee0e00dbb0b57a43de893a9d3a871ad2db40c0442a1ebc6627bd5fb8fc'>;
+  StorageHashBase<'e362f5d54b614409163ac0ddfb1793461394a58bfe8775f94112259bb1fdcba9'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -40,8 +40,8 @@ type ValueObjectInputTypes = ValueObjectTypesFromStorage<
   FieldTypeOverrides,
   'input'
 >;
-export type EntryOutput = ValueObjectOutputTypes['__unbound__']['Entry'];
-export type EntryInput = ValueObjectInputTypes['__unbound__']['Entry'];
+export type EntryOutput = ValueObjectOutputTypes['unbound']['Entry'];
+export type EntryInput = ValueObjectInputTypes['unbound']['Entry'];
 type FieldTypeOverrides = {};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
@@ -62,21 +62,21 @@ export type FieldInputTypes = FieldTypesFromDomain<
 
 export namespace Models {
   export type unbound_Lists = {
-    id: FieldOutputTypes['__unbound__']['Lists']['id'];
-    name: FieldOutputTypes['__unbound__']['Lists']['name'];
-    nickname: FieldOutputTypes['__unbound__']['Lists']['nickname'];
-    nullableStrings: FieldOutputTypes['__unbound__']['Lists']['nullableStrings'];
-    optionalEntries: FieldOutputTypes['__unbound__']['Lists']['optionalEntries'];
-    optionalNullableEntries: FieldOutputTypes['__unbound__']['Lists']['optionalNullableEntries'];
-    optionalNullableStrings: FieldOutputTypes['__unbound__']['Lists']['optionalNullableStrings'];
-    optionalStrings: FieldOutputTypes['__unbound__']['Lists']['optionalStrings'];
-    strings: FieldOutputTypes['__unbound__']['Lists']['strings'];
+    id: FieldOutputTypes['unbound']['Lists']['id'];
+    name: FieldOutputTypes['unbound']['Lists']['name'];
+    nickname: FieldOutputTypes['unbound']['Lists']['nickname'];
+    nullableStrings: FieldOutputTypes['unbound']['Lists']['nullableStrings'];
+    optionalEntries: FieldOutputTypes['unbound']['Lists']['optionalEntries'];
+    optionalNullableEntries: FieldOutputTypes['unbound']['Lists']['optionalNullableEntries'];
+    optionalNullableStrings: FieldOutputTypes['unbound']['Lists']['optionalNullableStrings'];
+    optionalStrings: FieldOutputTypes['unbound']['Lists']['optionalStrings'];
+    strings: FieldOutputTypes['unbound']['Lists']['strings'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  __unbound__: {
+  unbound: {
     Lists: Models.unbound_Lists;
   };
 };
@@ -86,8 +86,8 @@ export type TypeMaps = MongoTypeMaps<CodecTypes, FieldOutputTypes, FieldInputTyp
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
@@ -171,11 +171,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly lists: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Lists' };
+    readonly lists: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Lists' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Lists: {
             readonly fields: {
@@ -201,7 +201,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Entry';
                 };
@@ -212,7 +212,7 @@ type ContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Entry';
                 };

@@ -12,8 +12,8 @@ import type {
   DeclaredExtensionEntry,
   IntegrityQueryOptions,
   IntegrityViolation,
-} from '@internal/migration-tools/aggregate';
-import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
+import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';

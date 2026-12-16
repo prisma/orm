@@ -1,9 +1,9 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import { sql } from '@internal/sql-builder/runtime';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import { AggregateExpr, BinaryExpr, ColumnRef, RawExpr } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from './fixtures/namespaced-contract';
 
@@ -63,7 +63,7 @@ function makeStubContext(): ExecutionContext<Contract> {
         },
       },
     },
-    queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+    queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
     aggregateDescriptors: countOnlyAggregates,
     codecDescriptors: {
       descriptorFor: () => undefined,

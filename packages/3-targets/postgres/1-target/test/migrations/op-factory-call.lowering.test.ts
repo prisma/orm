@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { opaqueSql } from '@internal/sql-relational-core/ast';
 import { col, fn, lit } from '@internal/sql-relational-core/contract-free';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
@@ -115,7 +115,7 @@ describe('DropTableCall', () => {
     expect(new DropTableCall('public', 'user').renderTypeScript()).toBe(
       'this.dropTable({ schema: "public", table: "user" })',
     );
-    expect(new DropTableCall('__unbound__', 'user').renderTypeScript()).toBe(
+    expect(new DropTableCall('unbound', 'user').renderTypeScript()).toBe(
       'this.dropTable({ table: "user" })',
     );
     expect(new DropTableCall('public', 'user').importRequirements()).toEqual([]);

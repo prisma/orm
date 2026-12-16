@@ -1,3 +1,4 @@
+import { type EnumTypeHandle, enumType } from '@internal/contract-authoring';
 import {
   type AuthoringEntityContext,
   type AuthoringEntityTypeDescriptor,
@@ -10,7 +11,6 @@ import {
 import { enumRefusalOf, requiredParamKeys } from '@internal/framework-components/codec';
 import type { InferBlock, PslBlockSpecDescriptor } from '@internal/psl-parser';
 import { blockAttribute, enumMemberValue, mapBlock, str } from '@internal/psl-parser';
-import { type EnumTypeHandle, enumType } from '@internal/sql-contract-ts/contract-builder';
 
 export function sqlFamilyEnumSpec() {
   return mapBlock({

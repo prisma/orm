@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SelectAst } from '@internal/sql-relational-core/ast';
 import {
   type CfExpr,
@@ -35,7 +35,7 @@ export interface TableExistsCheckBuilder {
  * FROM-less `SELECT to_regclass($1) IS [NOT] NULL AS "result"` ASTs with the
  * qualified table name bound as a text parameter — never inlined into the SQL.
  *
- * `schema` is a namespace coordinate: the framework `__unbound__` sentinel
+ * `schema` is a namespace coordinate: the framework `unbound` sentinel
  * elides the qualifier (search_path decides at runtime); any other id
  * qualifies as `"schema"."table"`.
  */
@@ -66,7 +66,7 @@ export interface ConstraintExistsCheckBuilder {
  * When `table` is omitted the check matches by name + schema across all
  * tables. Pass `table` to scope the check to a single table (prevents false
  * matches on identically-named constraints in different tables). `schema`
- * is a namespace coordinate: the `__unbound__` sentinel compares `nspname`
+ * is a namespace coordinate: the `unbound` sentinel compares `nspname`
  * against `current_schema()` instead of a bound parameter.
  */
 export function constraintExistsAst(options: {
@@ -541,7 +541,7 @@ export interface NativeEnumTypeExistsCheckBuilder {
  * Typed native-enum type existence check over `pg_type` joined to
  * `pg_namespace`, restricted to enum types (`typtype = 'e'`). Schema and
  * type name are bound as text parameters; `schema` is a namespace
- * coordinate (the `__unbound__` sentinel compares against
+ * coordinate (the `unbound` sentinel compares against
  * `current_schema()`), matching {@link tableExistsAst} et al.
  */
 export function nativeEnumTypeExistsAst(

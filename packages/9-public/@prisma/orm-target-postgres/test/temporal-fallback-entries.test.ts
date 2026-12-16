@@ -27,8 +27,9 @@ describeTemporalFallbackEntries({
     '@prisma/orm-postgres ./control',
   ],
   decode: {
-    exportName: 'createPostgresBuiltinCodecLookup',
-    codecOf: (codecId) => `createPostgresBuiltinCodecLookup().get(${codecId})`,
+    exportName: 'assemblePostgresCodecRegistryWithBuiltins',
+    codecOf: (codecId) =>
+      `assemblePostgresCodecRegistryWithBuiltins([], { has: () => true }).get(${codecId})`,
     codecId: 'pg/timestamptz-temporal@1',
     contractValue: '2024-01-01T00:00:00Z',
     decoded: '2024-01-01T00:00:00Z',

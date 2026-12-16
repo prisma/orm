@@ -1,6 +1,6 @@
 import type { NamespaceId } from '@internal/contract/types';
 import type { AsyncIterableResult } from '@internal/framework-components/runtime';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import { createCollectionTables } from '../src/collection-tables';
@@ -352,9 +352,9 @@ test('orderBy after variant("feature") on an include refinement exposes the MTI 
 test('createModelAccessor with a selected variant returns a variant-aware accessor', () => {
   const task = createModelAccessor(
     executionContext,
-    '__unbound__',
+    'unbound',
     'Task',
-    createCollectionTables(executionContext.contract, '__unbound__', 'Task'),
+    createCollectionTables(executionContext.contract, 'unbound', 'Task'),
     'feature',
   );
   expectTypeOf(task).toHaveProperty('priority');
@@ -365,9 +365,9 @@ test('createModelAccessor with a selected variant returns a variant-aware access
 test('createModelAccessor without a selected variant returns the base accessor', () => {
   const task = createModelAccessor(
     executionContext,
-    '__unbound__',
+    'unbound',
     'Task',
-    createCollectionTables(executionContext.contract, '__unbound__', 'Task'),
+    createCollectionTables(executionContext.contract, 'unbound', 'Task'),
   );
   expectTypeOf(task).toHaveProperty('title');
   // @ts-expect-error priority is an MTI variant field, absent without a selected variant
@@ -492,7 +492,7 @@ type CollisionModels = Omit<PolyModels, 'Task' | 'Bug' | 'Feature'> & {
     readonly relations: PolyModels['Task']['relations'] & {
       readonly owner: {
         readonly to: {
-          readonly namespace: '__unbound__' & NamespaceId;
+          readonly namespace: 'unbound' & NamespaceId;
           readonly model: 'Assignee';
         };
         readonly cardinality: '1:N';
@@ -503,7 +503,7 @@ type CollisionModels = Omit<PolyModels, 'Task' | 'Bug' | 'Feature'> & {
       };
       readonly blocked: {
         readonly to: {
-          readonly namespace: '__unbound__' & NamespaceId;
+          readonly namespace: 'unbound' & NamespaceId;
           readonly model: 'Assignee';
         };
         readonly cardinality: '1:N';
@@ -517,7 +517,7 @@ type CollisionModels = Omit<PolyModels, 'Task' | 'Bug' | 'Feature'> & {
   readonly Feature: Omit<PolyModels['Feature'], 'relations'> & {
     readonly relations: PolyModels['Feature']['relations'] & {
       readonly owner: {
-        readonly to: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
+        readonly to: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
         readonly cardinality: 'N:1';
         readonly nullable: true;
         readonly on: {
@@ -537,7 +537,7 @@ type CollisionModels = Omit<PolyModels, 'Task' | 'Bug' | 'Feature'> & {
 type CollisionContract = Omit<PolyContract, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: CollisionModels };
+      readonly unbound: { readonly models: CollisionModels };
     };
   };
 };

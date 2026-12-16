@@ -1,69 +1,14 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
-import { blindCast } from '@internal/utils/casts';
-import type { JsonValue } from '@internal/utils/json';
 import { type } from 'arktype';
 import { sqlFamilyError } from './errors';
 
-const MetaSchema = type({ '[string]': 'unknown' });
-
-function parseMeta(meta: unknown): Record<string, unknown> {
-  if (meta === null || meta === undefined) {
-    return {};
-  }
-
-  let parsed: unknown;
-  if (typeof meta === 'string') {
-    try {
-      parsed = JSON.parse(meta);
-    } catch {
-      return {};
-    }
-  } else {
-    parsed = meta;
-  }
-
-  const result = MetaSchema(parsed);
-  if (result instanceof type.errors) {
-    return {};
-  }
-
-  return blindCast<
-    Record<string, unknown>,
-    'MetaSchema validates the value as a string-keyed record before returning it'
-  >(result);
-}
-
 /**
- * SQLite stores `contract_json` as TEXT, so the wire shape is a JSON string;
- * Postgres uses `jsonb` and returns an already-parsed value. Normalize both
- * here so `ContractSignatureRecord.contractJson` is always the structured form.
- */
-function parseContractJson(value: unknown): JsonValue | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== 'string') {
-    return blindCast<JsonValue, 'database JSON column value is already parsed JSON data'>(value);
-  }
-  try {
-    return blindCast<
-      JsonValue,
-      'JSON.parse returns the parsed JSON payload from the signature row'
-    >(JSON.parse(value));
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The normalised signature row that `parseContractSignatureRow` reads. Each SQL target's adapter builds it from the columns it stores; PostgreSQL builds it from `prisma.signatures`, which has no column for several of these fields.
+ * The normalised signature row that `parseContractSignatureRow` reads. Each SQL target's adapter builds it from the columns it stores.
  */
 export type ContractSignatureRow = {
   core_hash: string;
   profile_hash: string;
-  contract_json: unknown | null;
-  canonical_version: number | null;
   updated_at: Date | string;
-  app_tag: string | null;
-  meta: unknown | null;
   // SQLite stores arrays as JSON-TEXT, so this is `string` on the wire from
   // a SQLite driver and `string[]` from a Postgres driver. Targets normalize
   // before passing to `parseContractSignatureRow`.
@@ -73,11 +18,7 @@ export type ContractSignatureRow = {
 const ContractSignatureRowSchema = type({
   core_hash: 'string',
   profile_hash: 'string',
-  'contract_json?': 'unknown | null',
-  'canonical_version?': 'number | null',
   'updated_at?': 'Date | string',
-  'app_tag?': 'string | null',
-  'meta?': 'unknown | null',
   invariants: type('string').array(),
 });
 
@@ -113,11 +54,7 @@ export function parseContractSignatureRow(row: unknown): ContractSignatureRecord
   return {
     storageHash: result.core_hash,
     profileHash: result.profile_hash,
-    contractJson: parseContractJson(result.contract_json),
-    canonicalVersion: result.canonical_version ?? null,
     updatedAt,
-    appTag: result.app_tag ?? null,
-    meta: parseMeta(result.meta),
     invariants: result.invariants,
   };
 }

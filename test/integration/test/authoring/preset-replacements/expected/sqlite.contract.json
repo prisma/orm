@@ -6,108 +6,108 @@
   "roots": {
     "CreatedAt": {
       "model": "CreatedAt",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Cuid2Column": {
       "model": "Cuid2Column",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "DatetimeBothPhases": {
       "model": "DatetimeBothPhases",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "DatetimeOnCreate": {
       "model": "DatetimeOnCreate",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedCuid2": {
       "model": "GeneratedCuid2",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedKsuid": {
       "model": "GeneratedKsuid",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedNanoid": {
       "model": "GeneratedNanoid",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedNanoidSized": {
       "model": "GeneratedNanoidSized",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedUlid": {
       "model": "GeneratedUlid",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedUuidv4": {
       "model": "GeneratedUuidv4",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedUuidv4Id": {
       "model": "GeneratedUuidv4Id",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "GeneratedUuidv7": {
       "model": "GeneratedUuidv7",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "IdCuid2": {
       "model": "IdCuid2",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "IdKsuid": {
       "model": "IdKsuid",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "IdNanoid": {
       "model": "IdNanoid",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "IdNanoidSized": {
       "model": "IdNanoidSized",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "IdUlid": {
       "model": "IdUlid",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "IdUuidv4String": {
       "model": "IdUuidv4String",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "IdUuidv7String": {
       "model": "IdUuidv7String",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "KsuidColumn": {
       "model": "KsuidColumn",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "NanoidColumn": {
       "model": "NanoidColumn",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "NanoidSized": {
       "model": "NanoidSized",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "UlidColumn": {
       "model": "UlidColumn",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "UpdatedAt": {
       "model": "UpdatedAt",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "UuidStringColumn": {
       "model": "UuidStringColumn",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "CreatedAt": {
             "fields": {
@@ -136,7 +136,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "CreatedAt"
             }
           },
@@ -170,7 +170,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Cuid2Column"
             }
           },
@@ -201,7 +201,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "DatetimeBothPhases"
             }
           },
@@ -232,7 +232,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "DatetimeOnCreate"
             }
           },
@@ -266,7 +266,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedCuid2"
             }
           },
@@ -300,7 +300,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedKsuid"
             }
           },
@@ -334,7 +334,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedNanoid"
             }
           },
@@ -368,7 +368,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedNanoidSized"
             }
           },
@@ -402,7 +402,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedUlid"
             }
           },
@@ -436,7 +436,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedUuidv4"
             }
           },
@@ -460,7 +460,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedUuidv4Id"
             }
           },
@@ -494,7 +494,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "GeneratedUuidv7"
             }
           },
@@ -518,7 +518,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "IdCuid2"
             }
           },
@@ -542,7 +542,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "IdKsuid"
             }
           },
@@ -566,7 +566,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "IdNanoid"
             }
           },
@@ -590,7 +590,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "IdNanoidSized"
             }
           },
@@ -614,7 +614,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "IdUlid"
             }
           },
@@ -638,7 +638,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "IdUuidv4String"
             }
           },
@@ -662,7 +662,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "IdUuidv7String"
             }
           },
@@ -696,7 +696,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "KsuidColumn"
             }
           },
@@ -730,7 +730,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "NanoidColumn"
             }
           },
@@ -764,7 +764,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "NanoidSized"
             }
           },
@@ -798,7 +798,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "UlidColumn"
             }
           },
@@ -829,7 +829,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "UpdatedAt"
             }
           },
@@ -863,7 +863,7 @@
                   "column": "value"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "UuidStringColumn"
             }
           }
@@ -873,7 +873,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "CreatedAt": {
@@ -1401,13 +1401,13 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "7578ee0bf72898c12791b879f5e0cd008fc013277ac61fea5f45f206d46f90d7"
+    "storageHash": "119b3dd0041810e5f4efdf98736b7c456609410e34589ac55488e265afac8e48"
   },
   "execution": {
-    "executionHash": "ad34ca0371eafcd1d670245dd5c8a65c99b6dc9dcf58fd600057830e78b973f9",
+    "executionHash": "7f1f7984de48680ed210977620db4125a22139681e371e24cd245b453982efb0",
     "mutations": {
       "defaults": [
         {
@@ -1418,7 +1418,7 @@
           "ref": {
             "entry": "CreatedAt",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1433,7 +1433,7 @@
           "ref": {
             "entry": "DatetimeBothPhases",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1444,7 +1444,7 @@
           "ref": {
             "entry": "DatetimeOnCreate",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1455,7 +1455,7 @@
           "ref": {
             "entry": "GeneratedCuid2",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1466,7 +1466,7 @@
           "ref": {
             "entry": "GeneratedKsuid",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1477,7 +1477,7 @@
           "ref": {
             "entry": "GeneratedNanoid",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1491,7 +1491,7 @@
           "ref": {
             "entry": "GeneratedNanoidSized",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1502,7 +1502,7 @@
           "ref": {
             "entry": "GeneratedUlid",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1513,7 +1513,7 @@
           "ref": {
             "entry": "GeneratedUuidv4",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1524,7 +1524,7 @@
           "ref": {
             "entry": "GeneratedUuidv4Id",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1535,7 +1535,7 @@
           "ref": {
             "entry": "GeneratedUuidv7",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1546,7 +1546,7 @@
           "ref": {
             "entry": "IdCuid2",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1557,7 +1557,7 @@
           "ref": {
             "entry": "IdKsuid",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1568,7 +1568,7 @@
           "ref": {
             "entry": "IdNanoid",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1582,7 +1582,7 @@
           "ref": {
             "entry": "IdNanoidSized",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1593,7 +1593,7 @@
           "ref": {
             "entry": "IdUlid",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1604,7 +1604,7 @@
           "ref": {
             "entry": "IdUuidv4String",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1615,7 +1615,7 @@
           "ref": {
             "entry": "IdUuidv7String",
             "field": "id",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         },
         {
@@ -1630,7 +1630,7 @@
           "ref": {
             "entry": "UpdatedAt",
             "field": "value",
-            "namespace": "__unbound__"
+            "namespace": "unbound"
           }
         }
       ]

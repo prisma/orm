@@ -1,6 +1,5 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
-  MigrationOperationPolicy,
   SqlControlFamilyInstance,
   SqlMigrationPlanContractInfo,
   SqlMigrationPlanOperation,
@@ -15,7 +14,10 @@ import {
   checkDatabasePoliciesHeld,
   checkSpacesDatabaseCapabilities,
   convertedColumnOf,
+  ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
+  prismaTablesMissingSummary,
+  prismaTablesMissingWhy,
   type RequiredColumn,
   removalsOfMigration,
   requiredColumnOf,
@@ -30,6 +32,7 @@ import {
 import type {
   BlockingObject,
   FailedTypeChange,
+  MigrationOperationPolicy,
   MigrationRunnerResult,
 } from '@internal/framework-components/control';
 import {
@@ -37,7 +40,7 @@ import {
   type DatabasePolicies,
   failedPostcheckWhy,
   failedPrecheckWhy,
-  isPrismaSpace,
+  isPrismaContractSpace,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -54,9 +57,9 @@ import { postgresDatabaseCapabilitiesNotProvided } from '../database-capabilitie
 import { postgresError } from '../errors';
 import {
   PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_MISSING_WHY,
+  PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
-  prismaTablesMissingSummary,
+  prismaTableLocation,
   qualifiedPrismaTable,
 } from '../prisma-tables';
 import { postgresCapabilitiesByVersion } from '../server-version';
@@ -73,7 +76,7 @@ import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
-import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
+import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
   SCHEMA_OBJECTS_SQL,
@@ -94,21 +97,6 @@ import {
   unexpectedColumnsParams,
   unexpectedColumnsSummary,
 } from './table-columns';
-
-/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a schema reserved for Prisma's own tables; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
-function ensureNoSpaceDeclaresReservedSchema(
-  perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
-): void {
-  for (const spaceOptions of perSpaceOptions) {
-    const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
-    const [use] = reservedSchemaUses(space, spaceOptions.destinationContract.storage);
-    if (use === undefined) continue;
-    throw postgresError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedSchemaSummary(use), {
-      why: RESERVED_SCHEMA_WHY,
-      meta: { space, namespaceId: use.namespaceId, schema: use.schema },
-    });
-  }
-}
 
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
@@ -242,11 +230,11 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     await this.readMoneyLiteralsInCents(driver);
     await this.acquireLock(driver);
-    if (!isPrismaSpace(space)) {
+    const existingSignature = await this.family.readSignature({ driver, space });
+    if (!isPrismaContractSpace(space)) {
       const tablesCheck = await this.ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
-    const existingSignature = await this.family.readSignature({ driver, space });
 
     const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
     if (!signatureCheck.ok) return signatureCheck;
@@ -369,7 +357,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
     expectedDatabasePolicies: DatabasePolicies | undefined,
   ): Promise<MigrationRunnerResult> {
-    ensureNoSpaceDeclaresReservedSchema(perSpaceOptions);
+    ensureNoSpaceDeclaresReservedName(perSpaceOptions, POSTGRES_RESERVED_SCHEMAS);
     const capabilitiesCheck = await this.ensureDatabaseProvidesCapabilities(
       driver,
       perSpaceOptions,
@@ -476,7 +464,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   }
 
   /**
-   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run and its signature write would then fail, and on a database a release candidate set up, whose tables are in the schema `prisma_contract`, the runner would read no row and plan from an empty database.
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run and its signature write would then fail. Runs after the space's signature read, which reports a database a release candidate set up, whose tables are in the schema `prisma_contract`, as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, so this reports only a database the space was never applied to.
    */
   private async ensurePrismaTablesExist(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
@@ -488,10 +476,14 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     );
     const missing = found.rows.map((row) => row.table);
     if (missing.length === 0) return okVoid();
-    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
-      why: PRISMA_TABLES_MISSING_WHY,
-      meta: { signatureLocation: this.family.signatureLocation },
-    });
+    return runnerFailure(
+      'MIGRATION.PRISMA_TABLES_MISSING',
+      prismaTablesMissingSummary(missing.map(prismaTableLocation)),
+      {
+        why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
+        meta: { signatureLocation: this.family.signatureLocation },
+      },
+    );
   }
 
   private async runExpectationSteps(
@@ -918,9 +910,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   ): Result<void, SqlMigrationRunnerFailure> {
     const origin = plan.origin ?? null;
     if (!origin) {
-      // No origin assertion on the plan — the caller does not want origin validation.
-      // This is the case for `db update`, which introspects the live schema and does not
-      // rely on signature continuity. `db init` handles its own signature checks before the runner.
       return okVoid();
     }
 
@@ -1073,7 +1062,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           migrationName: edge.dirName,
           migrationHash: edge.migrationHash,
           operations: edgeOps,
-          ...ifDefined('destinationContractJson', edge.destinationContractJson),
+          destinationContractJson: edge.destinationContractJson,
         },
       });
     }

@@ -1,6 +1,5 @@
-import type { ExecutionContext } from '@prisma/orm-family-sql/relational-core/query-lane-context';
 import { field, type } from '@prisma/orm-postgres/contract-builder';
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { ExecutionContext, Runtime } from '@prisma/orm-postgres/family-runtime';
 import {
   type CodecField,
   type CodecListField,

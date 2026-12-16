@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import { type CodecLookup, renderTsLiteral } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
 import { createEmitterTestContract as createContract } from './create-emitter-test-contract';
@@ -272,7 +272,7 @@ describe('StorageColumnTypes', () => {
     );
   });
 
-  it('emits the __unbound__ namespace in StorageColumnTypes', () => {
+  it('emits the unbound namespace in StorageColumnTypes', () => {
     const contract = createContract({
       domain: {
         namespaces: {
@@ -321,7 +321,7 @@ describe('StorageColumnTypes', () => {
     const dts = generateContractDts(contract, sqlEmission, [], testHashes, TYPES_MODULE);
 
     expect(dts).toContain('export type StorageColumnTypes =');
-    // __unbound__ is a valid identifier so serializeObjectKey does not quote it.
+    // unbound is a valid identifier so serializeObjectKey does not quote it.
     expect(dts).toContain(`readonly ${UNBOUND_NAMESPACE_ID}:`);
   });
 

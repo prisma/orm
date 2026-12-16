@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef, CodecTrait } from '@internal/framework-components/codec';
 import type {
   ExtractAggregateTypes,
   ExtractCodecTypes,
@@ -17,8 +18,6 @@ import type {
 import {
   type AnyExpression,
   type BinaryOp,
-  type CodecRef,
-  type CodecTrait,
   type LimitOffsetValue,
   ListExpression,
   type LockingClause,
@@ -30,6 +29,7 @@ import {
   type SqlTransactionOptions,
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   type CodecExpression,
   type Expression,
@@ -46,9 +46,9 @@ import type {
   IndexReference,
   TableIndexReferences,
 } from '@internal/sql-relational-core/index-reference';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
-import { type ActivitySourceTarget, listParameterElementsMayBeNull } from '@internal/sql-runtime';
+import type { ActivitySourceTarget } from '@internal/sql-runtime';
+import { listParameterElementsMayBeNull } from '@internal/sql-runtime/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import type { NonExhaustive } from '@internal/utils/types';
 import type { CollectionTables } from './collection-tables';

@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -11,7 +15,6 @@ import type {
   MigrationPlanOperation,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
@@ -24,8 +27,9 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const AUDIT_SPACE = 'audit';
 const AUDIT_MIGRATION = '20260101T0000_audit';
@@ -111,18 +115,12 @@ const migrations = {
   ControlFamilyInstance<'sql', unknown>
 >;
 
-function signatureWith(policies: DeclaredDatabasePolicies | undefined): ContractSignatureRecord {
-  return {
-    storageHash: ORIGIN_HASH,
-    profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
-    updatedAt: new Date(0),
-    appTag: null,
-    meta: policies === undefined ? {} : { policies },
-    invariants: [],
-  };
-}
+const SIGNATURE: ContractSignatureRecord = {
+  storageHash: ORIGIN_HASH,
+  profileHash: '',
+  updatedAt: new Date(0),
+  invariants: [],
+};
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -158,9 +156,8 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     familyInstance: {
       familyId: 'sql',
       signatureLocation: 'prisma.signatures',
-      readAllSignatures: async () => new Map([['app', signatureWith(policies)]]),
-      readDatabaseConfig: async () =>
-        configOfAppSignature(new Map([['app', signatureWith(policies)]])),
+      readAllSignatures: async () => new Map([['app', SIGNATURE]]),
+      readDatabaseConfig: async () => databaseConfig(policies),
       introspect: async () => ({ tables: {} }),
       deserializeContract: (json: unknown) => json as Contract,
       toOperationPreview: () => ({ statements: [] }),
@@ -176,6 +173,7 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     mode: 'apply',
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: [auditExtension],
     targetId: 'postgres',

@@ -1,9 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
 import { writeRef } from '@internal/migration-tools/refs';
-import { ok } from '@internal/utils/result';
-import type { StreamEvent } from '@prisma/cli-engine';
+import { notOk, ok } from '@internal/utils/result';
+import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
+import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessChangeQuestion,
@@ -187,17 +188,12 @@ function harness(config: Record<string, unknown> = ormConfig()) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
-}
-
 describe('db update questions', () => {
   it('refuses where nobody can answer, listing every question across spaces with its flags', async () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    const envelope = envelopeOf(run.json) as {
+    const envelope = run.envelope as {
       readonly error: { readonly code: string; readonly nextActions: unknown };
     };
     expect(envelope.error.code).toBe('CLI.CONSENT_REQUIRED');
@@ -270,7 +266,7 @@ describe('db update questions', () => {
       { cwd: projectDir },
     );
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'CLI.CONSENT_REQUIRED',
         meta: { unanswered: [{ subject: 'User', verbs: ['allow'] }] },
@@ -298,7 +294,7 @@ describe('db update questions', () => {
       isTty: { stdin: true },
     });
 
-    expect([envelopeOf(confirmed.json), envelopeOf(yes.json)]).toMatchObject([
+    expect([confirmed.envelope, yes.envelope]).toMatchObject([
       { error: { code: 'CLI.CONSENT_REQUIRED' } },
       { error: { code: 'CLI.CONSENT_REQUIRED' } },
     ]);
@@ -319,7 +315,7 @@ describe('db update questions', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_INVALID',
         why: '--delete Status.ARCHIVED names what --rename Status.ARCHIVED:Status.RETIRED renames in the same run, so it cannot also be deleted.',
@@ -352,7 +348,7 @@ describe('db update questions', () => {
     );
 
     expect(run.exitCode).not.toBe(0);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         nextActions: [
@@ -378,7 +374,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(JSON.stringify(envelopeOf(run.json))).toContain(
+    expect(JSON.stringify(run.envelope)).toContain(
       `The CLI could not read the migrations: Failed to parse \\"${join(packageDir, 'migration.json')}\\"`,
     );
   });
@@ -399,38 +395,81 @@ describe('db update questions', () => {
     const run = await harness().run(['db', 'update', '--dry-run', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at: zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
-    });
+    expect(run.envelope?.diagnostics).toEqual([
+      {
+        code: 'MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE',
+        severity: 'warn',
+        summary: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at`,
+        why: 'zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.',
+        nextActions: [],
+        where: { path: `migrations/snapshots/${SIGNATURE_HASH}/contract.json` },
+      },
+    ]);
   });
 
-  it('warns about a migration the run applies whose snapshot it cannot read, since the database records no contract for it', async () => {
-    const snapshotPath = join(
-      projectDir,
-      'migrations',
-      'snapshots',
-      SIGNATURE_HASH,
-      'contract.json',
-    );
-    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-      options.onUnrecordedSnapshot?.({
-        spaceId: 'pgvector',
-        dirName: '20260101T0000_init',
-        path: snapshotPath,
-        reason: 'not JSON',
+  describe('a migration the run applies whose snapshot it cannot read', () => {
+    const snapshotPath = () =>
+      join(projectDir, 'migrations', 'snapshots', SIGNATURE_HASH, 'contract.json');
+    const shownPath = `migrations/snapshots/${SIGNATURE_HASH}/contract.json`;
+    const reportUnreadable = (settle: () => Promise<unknown>) =>
+      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+        options.onUnrecordedSnapshot?.({
+          spaceId: 'pgvector',
+          dirName: '20260101T0000_init',
+          path: snapshotPath(),
+          reason: `Failed to parse "${snapshotPath()}": Unexpected token`,
+        });
+        return settle();
       });
-      return ok(applySuccess(options.mode));
+    const warning = {
+      code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+      severity: 'warn',
+      summary: `Could not read the contract snapshot ${shownPath}, where the migration pgvector/20260101T0000_init ends`,
+      why: `Failed to parse "${shownPath}": Unexpected token. When db update applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.`,
+      nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
+      where: { path: shownPath },
+      meta: { spaceId: 'pgvector', dirName: '20260101T0000_init' },
+    };
+
+    it('is a warning of the result of a successful run', async () => {
+      reportUnreadable(async () => ok(applySuccess('apply')));
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).toBe(0);
+      expect(run.envelope?.diagnostics).toEqual([warning]);
     });
 
-    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+    it('is a warning of the error of a run whose call returns a failure', async () => {
+      reportUnreadable(async () =>
+        notOk(structuredError('MIGRATION.EXECUTION_FAILED', 'permission denied')),
+      );
 
-    expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends: not JSON. db update applies that migration, but the database records no contract for it. Restore the file from version control.`,
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(JSON.stringify(run.envelope)).toContain('MIGRATION.SNAPSHOT_UNRECORDED');
+      expect(run.envelope).toMatchObject({ error: { code: 'MIGRATION.EXECUTION_FAILED' } });
+    });
+
+    it('is a warning of the error, once, of a run whose call throws', async () => {
+      reportUnreadable(async () => {
+        throw new Error('COMMIT refused');
+      });
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).not.toBe(0);
+      expect(JSON.stringify(run.envelope).split('MIGRATION.SNAPSHOT_UNRECORDED')).toHaveLength(2);
+    });
+
+    it('is printed with the warning marker and its code', async () => {
+      reportUnreadable(async () => ok(applySuccess('apply')));
+
+      const run = await harness().run(['db', 'update'], { cwd: projectDir });
+
+      const lines = stripAnsi(run.stderr).split('\n');
+      const start = lines.findIndex((line) => line.includes('[MIGRATION.SNAPSHOT_UNRECORDED]'));
+      expect(lines[start]).toBe(`⚠ [MIGRATION.SNAPSHOT_UNRECORDED] ${warning.summary}`);
     });
   });
 
@@ -442,7 +481,7 @@ describe('db update questions', () => {
     });
 
     expect(Date.now() - started).toBeLessThan(5000);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         why: expect.stringContaining(
@@ -459,7 +498,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         why: expect.stringContaining(
@@ -482,7 +521,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
+    expect(run.envelope).toMatchObject({ error: { code: 'CLI.CONSENT_UNUSED' } });
   });
 
   it('hands a --convert with one or two names to the control API, which tells a variant from a field', async () => {
@@ -507,7 +546,7 @@ describe('db update questions', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
         meta: { statements: [{ verb: 'convert', text: 'app.User.age' }] },
@@ -551,7 +590,7 @@ describe('db update questions', () => {
       { cwd: projectDir },
     );
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
         nextActions: [

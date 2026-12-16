@@ -4,7 +4,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
@@ -13,6 +13,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -41,7 +42,7 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: Object.fromEntries(Object.keys(properties).map((field) => [field, {}])),
@@ -60,8 +61,8 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             collection: {
@@ -133,6 +134,7 @@ export function useUsersDatabase(dbName: string) {
     for (const collection of await live().listCollections().toArray()) {
       await live().dropCollection(collection.name);
     }
+    await createPrismaCollections(live());
     await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',

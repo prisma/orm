@@ -283,6 +283,8 @@ If your database commits a transaction when it runs DDL, as MySQL does, give you
 
 A call to `verifyContractSpaces` (from `@prisma/orm-toolchain/migration-tools/spaces`) passes the marker location of the target it verifies, such as `markerLocation: 'prisma_contract.marker'` for Postgres or `'_prisma_marker'` for SQLite.
 
+Prisma 8.0 no longer publishes `verifyContractSpaces`: the control client's `dbVerify` checks every contract space; its `verify` checks only the application's contract signature.
+
 ## A SQL operation's schema is optional
 
 ### `plan-target-details-schema-optional`
@@ -319,6 +321,8 @@ const result = await loadContractSource(config);
 const { warnings } = result.ok ? result.value : result.failure;
 if (result.ok) use(result.value.contract);
 ```
+
+Prisma 8.0 no longer publishes `loadContractSource`: only the toolchain's own commands use it. The control client's `emit` loads the contract source and reports its warnings. If your code loads contract sources directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 ## MongoDB contract sources share one builder
 
@@ -541,7 +545,7 @@ Remove the `field` key from `authoring` on both the pack ref and the control des
 
 ### `preset-builders-removed`
 
-Delete each use of the removed helpers and types with the preset it built or read. `temporalTypeAliases`, `TIMESTAMP_NOW_GENERATOR_ID` and `timestampNowControlDescriptor` stay. `generatedLength` stays in `@prisma/orm-framework/ids`; the spec helpers `uuidv4()` and the others fed only `field.generated(...)`, which is removed too.
+Delete each use of the removed helpers and types with the preset it built or read. `temporalTypeAliases` and `TIMESTAMP_NOW_GENERATOR_ID` stay. Prisma 8.0 no longer publishes `timestampNowControlDescriptor`: write `{ id: TIMESTAMP_NOW_GENERATOR_ID }` where the extension called it, importing `TIMESTAMP_NOW_GENERATOR_ID` from `@prisma/orm-framework/components/authoring`, not `components/control`. `generatedLength` stays in `@prisma/orm-framework/ids`; the spec helpers `uuidv4()` and the others fed only `field.generated(...)`, which is removed too.
 
 `assertNoCrossRegistryCollisions` takes the type namespace, then the entity type, PSL block and model attribute namespaces. Remove the field namespace argument you passed second:
 

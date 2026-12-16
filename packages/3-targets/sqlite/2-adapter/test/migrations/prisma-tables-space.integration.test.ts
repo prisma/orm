@@ -1,4 +1,4 @@
-import { PRISMA_SPACE_ID } from '@internal/framework-components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
 import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -14,7 +14,10 @@ import {
 
 const contractSpace = sqliteTargetDescriptor.contractSpace!;
 const headHash = contractSpace.headRef.hash;
-const firstMigration = contractSpace.migrations[0]!.dirName;
+const firstMigration = contractSpace.migrations[0]!;
+const releaseCandidateContractHash =
+  '9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507';
+const migrationNames = contractSpace.migrations.map((migration) => migration.dirName);
 
 const migrateOnly = {
   change: ['migrate'],
@@ -43,7 +46,7 @@ describe("applying the SQLite target's _prisma contract space", {
 
   function apply(driver: TestDatabase['driver']) {
     return applyInstalledContractSpace({
-      spaceId: PRISMA_SPACE_ID,
+      spaceId: PRISMA_CONTRACT_SPACE_ID,
       contractSpace,
       driver,
       familyInstance,
@@ -121,7 +124,33 @@ describe("applying the SQLite target's _prisma contract space", {
       tables: ['prisma_config', 'prisma_ledger', 'prisma_signatures'],
       signatures: [{ space: '_prisma', core_hash: headHash, invariants: '[]' }],
       config: [],
-      ledger: [{ space: '_prisma', migration_name: firstMigration }],
+      ledger: migrationNames.map((name) => ({ space: '_prisma', migration_name: name })),
+    });
+  });
+
+  it('brings a database at the contract 8.0.0-rc.27 and rc.28 left it at to its head', async () => {
+    const driver = await emptyDatabase();
+    (await apply(driver)).assertOk();
+    driver.db
+      .prepare("UPDATE prisma_signatures SET core_hash = ? WHERE space = '_prisma'")
+      .run(releaseCandidateContractHash);
+    driver.db
+      .prepare("DELETE FROM prisma_ledger WHERE space = '_prisma' AND migration_name <> ?")
+      .run(firstMigration.dirName);
+
+    const result = await apply(driver);
+
+    expect({
+      outcome: result.ok && result.value.outcome,
+      signatures: rows(driver, "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'"),
+      ledger: rows(
+        driver,
+        "SELECT migration_name FROM prisma_ledger WHERE space = '_prisma' ORDER BY id",
+      ),
+    }).toEqual({
+      outcome: 'applied',
+      signatures: [{ core_hash: headHash }],
+      ledger: migrationNames.map((name) => ({ migration_name: name })),
     });
   });
 
@@ -164,9 +193,9 @@ describe("applying the SQLite target's _prisma contract space", {
           ),
         })),
         config: after.config,
-        ledger: after.ledger.slice(0, -1),
+        ledger: after.ledger.slice(0, -migrationNames.length),
         ownLedger: after.ledger
-          .slice(-1)
+          .slice(-migrationNames.length)
           .map((row) => [
             (row as Record<string, unknown>)['space'],
             (row as Record<string, unknown>)['migration_name'],
@@ -198,7 +227,7 @@ describe("applying the SQLite target's _prisma contract space", {
         ],
         config: [{ id: 1, policies: JSON.stringify(migrateOnly) }],
         ledger: ledgerBefore,
-        ownLedger: [['_prisma', firstMigration]],
+        ownLedger: migrationNames.map((name) => ['_prisma', name]),
       });
       await expect(familyInstance.readDatabaseConfig({ driver })).resolves.toEqual({
         policies: migrateOnly,
@@ -221,7 +250,7 @@ describe("applying the SQLite target's _prisma contract space", {
   });
 
   /** Every record but the `_prisma` space's own, which a run of the first migration writes. */
-  function recordsOtherThanPrismaSpace(driver: TestDatabase['driver']) {
+  function recordsOtherThanPrismaContractSpace(driver: TestDatabase['driver']) {
     return {
       tables: tables(driver),
       signatures: rows(
@@ -240,19 +269,22 @@ describe("applying the SQLite target's _prisma contract space", {
     const driver = await emptyDatabase();
     createReleaseCandidateTables(driver, RC_15_DEFAULT);
     (await apply(driver)).assertOk();
-    const before = recordsOtherThanPrismaSpace(driver);
+    const before = recordsOtherThanPrismaContractSpace(driver);
     driver.db.exec("DELETE FROM prisma_signatures WHERE space = '_prisma'");
 
     const again = await apply(driver);
 
     expect({
       outcome: again.ok && again.value.outcome,
-      records: recordsOtherThanPrismaSpace(driver),
-      prismaSpace: rows(driver, "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'"),
+      records: recordsOtherThanPrismaContractSpace(driver),
+      prismaContractSpace: rows(
+        driver,
+        "SELECT core_hash FROM prisma_signatures WHERE space = '_prisma'",
+      ),
     }).toEqual({
       outcome: 'applied',
       records: before,
-      prismaSpace: [{ core_hash: headHash }],
+      prismaContractSpace: [{ core_hash: headHash }],
     });
   });
 

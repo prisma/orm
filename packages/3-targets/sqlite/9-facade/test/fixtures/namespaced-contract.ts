@@ -2,7 +2,7 @@ import type { Contract as ContractType, StorageHashBase } from '@internal/contra
 import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
 
 // A hand-authored stand-in for an emitted `contract.d.ts`, trimmed to the
-// shape the facade reachability tests need: a single `__unbound__` namespace
+// shape the facade reachability tests need: a single `unbound` namespace
 // (real sqlite contracts land in the unbound schema) whose storage carries a
 // `users` table and whose domain carries a `User` model.
 // Mirrors the structural literal an emitted contract produces (so it stays
@@ -37,8 +37,8 @@ type Models = {
 type Storage = {
   readonly storageHash: StorageHashBase<'namespaced-facade-fixture'>;
   readonly namespaces: {
-    readonly __unbound__: {
-      readonly id: '__unbound__';
+    readonly unbound: {
+      readonly id: 'unbound';
       readonly kind: 'sqlite-namespace';
       readonly entries: {
         readonly table: {
@@ -74,7 +74,7 @@ type ContractBase = Omit<ContractType<Storage>, 'roots' | 'domain'> & {
   readonly roots: Record<string, never>;
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: Models };
+      readonly unbound: { readonly models: Models };
     };
   };
 };

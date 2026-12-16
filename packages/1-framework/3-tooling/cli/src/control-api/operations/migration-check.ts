@@ -4,13 +4,13 @@
 
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import type { PrismaConfig } from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
 import type {
   ContractSpaceAggregate,
   IntegrityViolation,
-} from '@internal/migration-tools/aggregate';
-import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
+import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import {
@@ -19,8 +19,8 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
+import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';
 import {
   looksLikePath,
   parseMigrationRef,
@@ -30,9 +30,8 @@ import type { Refs } from '@internal/migration-tools/refs';
 import {
   isValidSpaceId,
   listContractSpaceDirectories,
-  spaceMigrationDirectory,
-  spaceRefsDirectory,
-} from '@internal/migration-tools/spaces';
+} from '@internal/migration-tools/space-directories';
+import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -41,7 +40,6 @@ import type { FutureCase } from '@internal/utils/types';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { basename, join, relative } from 'pathe';
 import type { CheckFailure, MigrationCheckResult } from '../../commands/json/schemas';
-import { INTEGRITY_FAILED, OK, PRECONDITION } from '../../commands/migration-check/exit-codes';
 import {
   type CliStructuredError,
   errorAmbiguousMigrationRef,
@@ -553,6 +551,15 @@ function unreadableRefNamedIn(
     }
   }
   return undefined;
+}
+
+const OK = 0;
+const PRECONDITION = 2;
+const INTEGRITY_FAILED = 4;
+
+/** The check could not run on its target: the target or the space it names does not exist. */
+export function isPreconditionFailure(outcome: MigrationCheckOutcome): boolean {
+  return outcome.exitCode === PRECONDITION;
 }
 
 export interface MigrationCheckOutcome {

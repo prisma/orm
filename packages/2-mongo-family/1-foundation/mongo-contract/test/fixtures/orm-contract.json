@@ -5,17 +5,17 @@
   "roots": {
     "tasks": {
       "model": "Task",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "users": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
-        "id": "__unbound__",
+      "unbound": {
+        "id": "unbound",
         "entries": {
           "collection": {
             "tasks": {},
@@ -50,7 +50,7 @@
   "target": "mongo",
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Task": {
             "storage": {
@@ -113,7 +113,7 @@
               "assignee": {
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 },
                 "cardinality": "N:1",
                 "nullable": false,
@@ -125,7 +125,7 @@
               "comments": {
                 "to": {
                   "model": "Comment",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 },
                 "cardinality": "1:N"
               }
@@ -136,11 +136,11 @@
             "variants": {
               "bug": {
                 "model": "Bug",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               },
               "feature": {
                 "model": "Feature",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               }
             }
           },
@@ -166,7 +166,7 @@
             "relations": {},
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             }
           },
           "Feature": {
@@ -202,7 +202,7 @@
             "relations": {},
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             }
           },
           "User": {
@@ -281,7 +281,7 @@
                 "type": {
                   "kind": "valueObject",
                   "plane": "storage",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "entityKind": "valueObject",
                   "entityName": "HomeAddress"
                 },
@@ -293,14 +293,14 @@
               "addresses": {
                 "to": {
                   "model": "Address",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 },
                 "cardinality": "1:N"
               },
               "tasks": {
                 "to": {
                   "model": "Task",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 },
                 "cardinality": "1:N",
                 "on": {

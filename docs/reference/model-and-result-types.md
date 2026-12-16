@@ -74,7 +74,7 @@ export declare const models: {
 };
 ```
 
-On a database with schemas, such as Postgres, the schema is part of the name: `Models.public_User` and `typeof models.public.User`. A model declared without a schema is in the unbound namespace, written `Models.unbound_User` and `typeof models.__unbound__.User`. This is the same convention as `db.enums.__unbound__.X`. Mongo names its models the same way.
+On a database with schemas, such as Postgres, the schema is part of the name: `Models.public_User` and `typeof models.public.User`. A model declared without a schema is in the unbound namespace, written `Models.unbound_User` and `typeof models.unbound.User`. This is the same convention as `db.enums.unbound.X`. Mongo names its models the same way.
 
 Adding a schema later never renames an existing type.
 

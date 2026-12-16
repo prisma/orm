@@ -19,8 +19,8 @@
 import { sql } from '@internal/sql-contract/sql-expression';
 import { extensionModel } from '@internal/sql-contract-ts/contract-builder';
 import { formatWireName } from '@internal/sql-schema-ir/naming';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
+import { computeContentHash } from '@internal/target-postgres/test';
 import type { PostgresSchema } from '@internal/target-postgres/types';
 import {
   PostgresRlsEnablement,
@@ -98,9 +98,9 @@ describe('entities lowering: every helper lands in entries with PSL-matching key
   });
 
   const ns = () => namespace(contract, 'public');
-  // Roles are cluster-scoped, so they land in `__unbound__`, not the model's
+  // Roles are cluster-scoped, so they land in `unbound`, not the model's
   // namespace — identical to a PSL `role` block.
-  const unbound = () => namespace(contract, '__unbound__');
+  const unbound = () => namespace(contract, 'unbound');
 
   it('TS policy authoring is managed-only and emits no exact-name body warning', () => {
     const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
@@ -211,13 +211,13 @@ describe('entities lowering: every helper lands in entries with PSL-matching key
     });
   });
 
-  it('lowers a declared role to a PostgresRole entity under __unbound__', () => {
+  it('lowers a declared role to a PostgresRole entity under unbound', () => {
     const declared = unbound().role['app_user'];
     expect(declared).toBeInstanceOf(PostgresRole);
     expect(JSON.parse(JSON.stringify(declared))).toEqual({
       kind: 'role',
       name: 'app_user',
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
       control: 'external',
     });
   });
@@ -247,7 +247,7 @@ describe('round-trip through the contract serializer', () => {
     const roundTripped = serializer.deserializeContract(json);
 
     const ns = roundTripped.storage.namespaces['public'] as PostgresSchema;
-    const unbound = roundTripped.storage.namespaces['__unbound__'] as PostgresSchema;
+    const unbound = roundTripped.storage.namespaces['unbound'] as PostgresSchema;
     const original = namespace(contract, 'public');
 
     expect(ns.policy['p_read']).toBeInstanceOf(PostgresRlsPolicy);

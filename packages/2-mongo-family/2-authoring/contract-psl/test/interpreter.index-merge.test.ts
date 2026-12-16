@@ -16,7 +16,7 @@ const lookups = {
 function indexesOf(schema: string, collection = 'users'): unknown {
   const result = interpretMongoContract(schema, lookups);
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
-  return JSON.parse(JSON.stringify(result.value.storage)).namespaces.__unbound__.entries.collection[
+  return JSON.parse(JSON.stringify(result.value.storage)).namespaces.unbound.entries.collection[
     collection
   ].indexes;
 }

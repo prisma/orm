@@ -1,4 +1,4 @@
-import { postgresCodecRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
 import { postgresAdapterContractContributions } from './contract-contributions';
 import { targetModuleBase } from './target-module-base';
 

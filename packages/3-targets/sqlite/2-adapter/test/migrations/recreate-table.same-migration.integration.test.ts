@@ -1,10 +1,9 @@
-import { asNamespaceId, type Contract } from '@internal/contract/types';
+import { asNamespaceId, type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { createSqliteMigrationPlanner } from '@internal/target-sqlite/planner';
 import { timeouts } from '@repo/test-utils';

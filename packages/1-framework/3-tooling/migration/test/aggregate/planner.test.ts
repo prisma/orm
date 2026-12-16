@@ -389,6 +389,7 @@ describe('planMigration', () => {
         from: '',
         to: EMPTY_CONTRACT_HASH,
         operationCount: 0,
+        destinationContractJson: extension.contract(),
       },
     ]);
 
@@ -495,8 +496,8 @@ describe('planMigration', () => {
       target: 'postgres',
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: { table: { widget: {} } },
           },
         },
@@ -552,8 +553,8 @@ describe('planMigration', () => {
         target: 'postgres',
         storage: {
           namespaces: {
-            __unbound__: {
-              id: '__unbound__',
+            unbound: {
+              id: 'unbound',
               entries: { table: { platform_users: {} } },
             },
           },

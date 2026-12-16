@@ -49,7 +49,6 @@ const TO_PSL = FROM_PSL.replace('  id Int @id\n\n', '  id    Int     @id\n  emai
 interface NoOperationsPlan {
   readonly operations: readonly unknown[];
   readonly changedStorageEntities: readonly unknown[];
-  readonly summary: string;
 }
 
 async function emitContract(ctx: JourneyContext, psl: string, label: string): Promise<void> {
@@ -97,7 +96,6 @@ withTempDir(({ createTempDir }) => {
               entityName: 'auth_users',
             },
           ],
-          summary: expect.stringContaining('What changed: table "public.auth_users".'),
         });
         const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
         expect(JSON.parse(readFileSync(join(dir, 'ops.json'), 'utf-8')), 'N1.05: ops.json').toEqual(
@@ -138,7 +136,7 @@ withTempDir(({ createTempDir }) => {
           parseJsonOutput<Record<string, unknown>>(update),
           'N2.04: names the changed table',
         ).toMatchObject({
-          plan: { operations: [] },
+          operations: [],
           changedStorageEntities: [
             {
               plane: 'storage',
@@ -147,7 +145,6 @@ withTempDir(({ createTempDir }) => {
               entityName: 'auth_users',
             },
           ],
-          summary: expect.stringContaining('What changed: table "public.auth_users".'),
         });
         expect(await signatureHash(db.connectionString), 'N2.04: the signature').toBe(
           readEmittedContractStorageHash({ ...ctx, outputDir: ctx.testDir }),

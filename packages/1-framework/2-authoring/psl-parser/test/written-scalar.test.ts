@@ -1,13 +1,16 @@
 import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
-import { readWrittenScalar } from '../src/exports';
 import { Cursor, parseAttribute } from '../src/parse';
 import { FieldAttributeAst } from '../src/syntax/ast/attributes';
 import { type ExpressionAst, NumberLiteralExprAst } from '../src/syntax/ast/expressions';
 import { greenNode } from '../src/syntax/green';
 import { createSyntaxTree } from '../src/syntax/red';
 import { taggedLiteralFailureCode } from '../src/tagged-literal-failure-code';
-import { isWrittenLiteral, type WrittenScalarResult } from '../src/written-scalar';
+import {
+  isWrittenLiteral,
+  readWrittenScalar,
+  type WrittenScalarResult,
+} from '../src/written-scalar';
 
 const LATER = 'later' as unknown as FutureCase;
 

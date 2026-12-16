@@ -49,7 +49,7 @@ return {
 };
 ```
 
-For direct per-column declarations, use `field.column(pgInt8NumberColumn())` or `field.column(pgUnboundedIntColumn())` on PostgreSQL, `field.column(integerNumberColumn)` on SQLite, imported from `@prisma/orm-sqlite/adapter/column-types`, and `field.column(type.Int8Number())` on MySQL and MariaDB. Both forms select the same codecs and application types.
+For direct per-column declarations, use `field.column(type.Int8Number())` or `field.column(type.NumericBigInt())` on PostgreSQL, `field.column(integerNumberColumn)` on SQLite, imported from `@prisma/orm-sqlite/adapter/column-types`, and `field.column(type.Int8Number())` on MySQL and MariaDB. Both forms select the same codecs and application types.
 
 Introspection chooses a codec for a reported type from the target's own table of codecs, which names only the original codecs, so PostgreSQL `int8` and `numeric` and SQLite `integer` in type position keep their existing codecs and introspection remains unambiguous. Authoring availability does not make a reverse-introspection claim.
 

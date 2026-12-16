@@ -34,6 +34,19 @@ describe('importFromProject', () => {
     });
   });
 
+  it('passes a specifier that starts with a dash to the child as a name, not an option', async () => {
+    writeFile(
+      'node_modules/-dash-db/package.json',
+      JSON.stringify({ name: '-dash-db', type: 'module', exports: { './init': './init.mjs' } }),
+    );
+    writeFile('node_modules/-dash-db/init.mjs', 'export default 7;\n');
+
+    await expect(importFromProject(projectDir, '-dash-db/init')).resolves.toMatchObject({
+      kind: 'loaded',
+      module: { default: 7 },
+    });
+  });
+
   it('finds a package installed in a folder above the project, as Node does', async () => {
     writePackage(
       { type: 'module', exports: { './init': './init.mjs' } },

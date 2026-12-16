@@ -32,7 +32,7 @@ const testContract: MongoContract = withItsStorageHash({
   roots: { users: crossRef('User') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           User: {
             fields: {
@@ -59,8 +59,8 @@ const testContract: MongoContract = withItsStorageHash({
   },
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {
@@ -155,9 +155,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'created' }],
+        spaces: [{ spaceId: 'app', outcome: 'created' }],
       });
 
       const signature = await controlAdapter.readSignature(
@@ -188,9 +186,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(secondSign.exitCode).toBe(0);
       expect(secondSign.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'unchanged' }],
+        spaces: [{ spaceId: 'app', outcome: 'unchanged' }],
       });
     });
 
@@ -222,9 +218,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(secondSign.exitCode).toBe(0);
       expect(secondSign.presented?.data).toMatchObject({
-        ok: true,
-        summary: 'Database signed',
-        spaces: [{ space: 'app', status: 'updated' }],
+        spaces: [{ spaceId: 'app', outcome: 'updated' }],
       });
 
       const signature = await controlAdapter.readSignature(

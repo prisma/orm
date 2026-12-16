@@ -30,23 +30,21 @@ async function projectWithProductionRef(): Promise<string> {
   return cwd;
 }
 
-describe('db migrate --show, a ref that declares policies', () => {
+describe('db migrate --dry-run, a ref that declares policies', () => {
   it('previews the refusal db migrate would raise', async () => {
     const cwd = await projectWithProductionRef();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', 'production', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', 'production', '--json'],
       { cwd },
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.POLICY_MISMATCH',
-          why: 'production declares change: migrate; the database has change: migrate, reconcile.',
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.POLICY_MISMATCH',
+        why: 'production declares change: migrate; the database has change: migrate, reconcile.',
       },
     });
   });
@@ -56,7 +54,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', 'production', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', 'production', '--json'],
       { cwd },
     );
 
@@ -70,7 +68,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     const cwd = await buildProjectWithoutMigrations();
     mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
 
-    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], { cwd });
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], { cwd });
 
     const output = run.stdout + run.stderr;
     expect(output).toContain(
@@ -83,7 +81,7 @@ describe('db migrate --show, a ref that declares policies', () => {
     const cwd = await projectWithProductionRef();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', 'production', '--permit-policy-change', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', 'production', '--permit-policy-change', '--json'],
       { cwd },
     );
 
@@ -91,7 +89,7 @@ describe('db migrate --show, a ref that declares policies', () => {
   });
 });
 
-describe('db migrate --show with no path to the target', () => {
+describe('db migrate --dry-run with no path to the target', () => {
   it('advises applying with the flags of the run', async () => {
     const cwd = await buildProject();
     await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'production', {
@@ -103,7 +101,7 @@ describe('db migrate --show with no path to the target', () => {
       [
         'db',
         'migrate',
-        '--show',
+        '--dry-run',
         '--from',
         C2,
         '--to',
@@ -114,53 +112,49 @@ describe('db migrate --show with no path to the target', () => {
       { cwd },
     );
 
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.PATH_UNREACHABLE',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'Plan the missing edge',
-              command: expect.stringContaining(`migration plan --from ${C2} --to production`),
-            }),
-            expect.objectContaining({
-              label: 'Apply it',
-              command: expect.stringContaining('db migrate --to production --permit-policy-change'),
-            }),
-          ]),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.PATH_UNREACHABLE',
+        nextActions: expect.arrayContaining([
+          expect.objectContaining({
+            label: 'Plan the missing edge',
+            command: expect.stringContaining(`migration plan --from ${C2} --to production`),
+          }),
+          expect.objectContaining({
+            label: 'Apply it',
+            command: expect.stringContaining('db migrate --to production --permit-policy-change'),
+          }),
+        ]),
       },
     });
   });
 });
 
-describe('db migrate --show --permit-policy-change without a ref', () => {
+describe('db migrate --dry-run --permit-policy-change without a ref', () => {
   it('refuses the flag before it connects', async () => {
     const cwd = await projectWithProductionRef();
 
     const run = await harness(ormConfig(cwd)).run(
-      ['db', 'migrate', '--show', '--to', C2, '--permit-policy-change', '--json'],
+      ['db', 'migrate', '--dry-run', '--to', C2, '--permit-policy-change', '--json'],
       { cwd },
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.INVALID_ARGUMENTS',
-          summary: '--permit-policy-change needs --to <ref>',
-          why: `${C2} is not a ref, so it declares no policies to write.`,
-          meta: { command: 'db migrate', to: C2 },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.INVALID_ARGUMENTS',
+        summary: '--permit-policy-change needs --to <ref>',
+        why: `${C2} is not a ref, so it declares no policies to write.`,
+        meta: { command: 'db migrate', to: C2 },
       },
     });
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 });
 
-describe('db migrate --show, a database whose data protection policy forbids data loss', () => {
+describe('db migrate --dry-run, a database whose data protection policy forbids data loss', () => {
   it('previews the refusal db migrate would raise for a pending migration that drops a column', async () => {
     const cwd = await buildProject();
     const c3 = '3'.repeat(64);
@@ -177,37 +171,31 @@ describe('db migrate --show, a database whose data protection policy forbids dat
     );
     await writeFile(join(cwd, 'contract.json'), JSON.stringify(contractEnvelope(c3)));
     mocks.readAllSignatures.mockResolvedValue(
-      new Map([
-        [
-          'app',
-          {
-            storageHash: C2,
-            invariants: [],
-            meta: { policies: { dataProtection: { dataLoss: 'data-loss-forbidden' } } },
-          },
-        ],
-      ]),
+      new Map([['app', { storageHash: C2, invariants: [] }]]),
     );
+    mocks.readDatabaseConfig.mockResolvedValue({
+      policies: { dataProtection: { dataLoss: 'data-loss-forbidden' } },
+    });
 
-    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show', '--json'], { cwd });
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
+      cwd,
+    });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
-          meta: {
-            command: 'db migrate',
-            operations: [
-              {
-                setting: 'dataLoss',
-                spaceId: 'app',
-                migration: dirName,
-                operationId: 'column.users.nickname.drop',
-              },
-            ],
-          },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
+        meta: {
+          command: 'db migrate',
+          operations: [
+            {
+              setting: 'dataLoss',
+              spaceId: 'app',
+              migration: dirName,
+              operationId: 'column.users.nickname.drop',
+            },
+          ],
         },
       },
     });

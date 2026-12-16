@@ -9,7 +9,7 @@
  * `codec-conformance/cases.ts`.
  */
 
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ConformanceConnection } from '../src/index';

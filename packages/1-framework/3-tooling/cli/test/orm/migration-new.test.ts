@@ -4,6 +4,7 @@ import type { PrismaConfig } from '@internal/config/config-types';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeMigrationNewCommand } from '../../src/control-api/operations/migration-new';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { harness } from './fixtures/migration-plan-project';
 import {
   createOfflineProject,
@@ -50,18 +51,15 @@ describe('migration new', () => {
   it('settles as a completed envelope carrying the scaffold document', async () => {
     const project = await createOfflineProject({ storageHash: HASH_TO });
 
-    const run = await harness(project).run(['migration', 'new', '--name', 'split-name'], {
+    const run = await harness(project).run(['migration', 'new', '--name', 'split-name', '--json'], {
       cwd: project.dir,
     });
     const dirs = await scaffoldedDirs(project);
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      dir: join('migrations', 'app', dirs[0] ?? ''),
-      from: null,
+    expect(resultMatchingOutputSchema('migration new', run.envelope)).toEqual({
+      path: join('migrations', 'app', dirs[0] ?? ''),
       to: HASH_TO,
-      summary: `Scaffolded migration at ${join('migrations', 'app', dirs[0] ?? '')}`,
     });
     expect(run.presented?.diagnostics).toEqual([]);
   });
@@ -191,9 +189,9 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.PLAN_ORIGIN_UNKNOWN' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.PLAN_ORIGIN_UNKNOWN' },
     });
     expect(await scaffoldedDirs(project)).toEqual(['20260101T0000_initial']);
   });
@@ -273,16 +271,14 @@ describe('migration new', () => {
       cwd: project.dir,
     });
 
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-        meta: { refName: 'db', resolvedHash: HASH_FROM },
+        meta: { ref: { name: 'db' }, resolvedHash: HASH_FROM },
       },
       nextActions: [
         {
@@ -304,9 +300,7 @@ describe('migration new', () => {
       { cwd: project.dir },
     );
 
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(envelope).toMatchObject({
       nextActions: [
@@ -329,14 +323,34 @@ describe('migration new', () => {
     });
     await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_OTHER });
 
-    const run = await harness(project).run(['migration', 'new', '--json'], {
+    const run = await harness(project).run(['migration', 'new', '--name', 'catch_up', '--json'], {
       cwd: project.dir,
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+        summary: `The \`db\` ref points at contract \`${HASH_OTHER}\`, which is not present in your migration graph`,
+        meta: {
+          ref: { name: 'db' },
+          resolvedHash: HASH_OTHER,
+          historyEndDirectories: ['20260101T0000_initial'],
+        },
+      },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Write a migration to the emitted contract',
+          command: 'prisma-test migration new --from 20260101T0000_initial --name=catch_up',
+        },
+        {
+          kind: 'run-command',
+          label: 'Then bring the development database and the db ref to the emitted contract',
+          command: 'prisma-test db update --advance-ref db --db <url>',
+        },
+      ],
     });
   });
 
@@ -365,9 +379,7 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' },
@@ -396,9 +408,7 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
       ok: false,
       error: {
@@ -433,9 +443,9 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.REF_INVALID_FORMAT' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.REF_INVALID_FORMAT' },
     });
   });
 
@@ -476,10 +486,7 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } });
   });
 
   it('refuses when the contract already matches the db ref', async () => {
@@ -497,10 +504,7 @@ describe('migration new', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.NO_CHANGES' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.NO_CHANGES' } });
   });
 
   it('scaffolds on the current hash when --from names it explicitly', async () => {
@@ -534,10 +538,7 @@ describe('migration new', () => {
     }).run(['migration', 'new', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
   });
 
   it('errors when the target ships no migration support', async () => {
@@ -550,9 +551,9 @@ describe('migration new', () => {
     }).run(['migration', 'new', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.TARGET_UNSUPPORTED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.TARGET_UNSUPPORTED' },
     });
   });
 
@@ -568,9 +569,7 @@ describe('migration new', () => {
     const run = await harness(project).run(['migration', 'new', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
     expect(envelope?.ok).toBe(false);

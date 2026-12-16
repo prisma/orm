@@ -303,8 +303,7 @@ function plansChangesTo(policy: ControlPolicy, collectionExists: boolean): boole
       return true;
     case 'tolerated':
       return !collectionExists;
-    case 'external':
-    case 'observed':
+    default:
       return false;
   }
 }

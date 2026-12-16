@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
+import { initWarnings } from '../helpers/init-warnings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -71,13 +72,6 @@ function scaffoldArgv(...extra: string[]): string[] {
   return ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', ...extra];
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function skillCalls(): readonly RunnerCall[] {
   return calls.filter((call) => call.args.includes('skills'));
 }
@@ -134,9 +128,7 @@ describe('init installs', () => {
           ['add', '-D', 'prisma@latest', '@types/node'],
         ],
       });
-      const warnings: unknown = Reflect.get(run.presented?.data ?? {}, 'warnings');
-      expect(Array.isArray(warnings)).toBe(true);
-      expect(JSON.stringify(warnings)).not.toContain('cli-engine');
+      expect(JSON.stringify(initWarnings(run))).not.toContain('cli-engine');
     },
     timeouts.coldTransformImport,
   );
@@ -160,11 +152,11 @@ describe('init installs', () => {
         engine: engineCall(),
         line: manifest.devDependencies?.['@prisma/cli-engine'],
       }).toEqual({ exitCode: 0, engine: undefined, line: '0.9.0' });
-      expect(run.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
           "package.json lists @prisma/cli-engine. The prisma package already brings it, at the version it runs on, so you can remove that line unless the project's own code imports @prisma/cli-engine.",
         ]),
-      });
+      );
     },
     timeouts.coldTransformImport,
   );
@@ -217,17 +209,17 @@ describe('init installs', () => {
   );
 
   it(
-    'completes at exit 4 with the install failure as a finding',
+    'fails at exit 2 with the install failure as its error',
     async () => {
       script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
 
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        ok: true,
-        exitCode: 4,
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', severity: 'error' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_INSTALL_FAILED', severity: 'error' },
       });
       expect(emit).not.toHaveBeenCalled();
       expect(skillCalls()).toEqual([]);
@@ -236,7 +228,7 @@ describe('init installs', () => {
   );
 
   it(
-    'completes at exit 4 with the files on disk when an install after the scaffold fails',
+    'fails at exit 2, naming the files on disk, when an install after the scaffold fails',
     async () => {
       script = [
         { exitCode: 0, stderr: '' },
@@ -245,22 +237,23 @@ describe('init installs', () => {
 
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(calls.map((call) => call.args)).toEqual([
         ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
         ['add', '-D', 'prisma@latest', '@types/node'],
       ]);
-      expect(run.presented?.data).toMatchObject({
-        filesWritten: expect.arrayContaining(['prisma.config.ts', 'src/prisma/contract.prisma']),
-        packagesInstalled: { status: 'failed' },
-      });
-      expect(envelopeOf(run)).toMatchObject({
-        diagnostics: [
-          {
-            code: 'CLI.INIT_INSTALL_FAILED',
-            meta: { filesWritten: expect.arrayContaining(['prisma.config.ts']) },
+      expect(run.envelope).toMatchObject({
+        error: {
+          code: 'CLI.INIT_INSTALL_FAILED',
+          meta: {
+            filesWritten: expect.arrayContaining([
+              'prisma.config.ts',
+              'src/prisma/contract.prisma',
+            ]),
+            filesDeleted: [],
+            filesRenamed: [],
           },
-        ],
+        },
       });
       expect(emit).not.toHaveBeenCalled();
     },
@@ -268,40 +261,32 @@ describe('init installs', () => {
   );
 
   it(
-    'writes a document that says the install failed, not that it was skipped',
-    async () => {
-      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
-
-      const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
-
-      expect(run.presented?.data).toMatchObject({
-        ok: true,
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
-        contractEmitted: false,
-      });
-      expect(run.presented?.presentation.json).toMatchObject({
-        nextSteps: expect.arrayContaining([
-          expect.stringMatching(/Install the project dependencies.*failed/),
-        ]),
-      });
-    },
-    timeouts.coldTransformImport,
-  );
-
-  it(
-    'completes at exit 5 when the contract emit fails after a good install',
+    'fails at exit 2, naming the files on disk, when the contract emit fails after a good install',
     async () => {
       emit.mockRejectedValue(new Error('contract source is not readable'));
 
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(5);
-      expect(envelopeOf(run)).toMatchObject({
-        ok: true,
-        exitCode: 5,
-        diagnostics: [{ code: 'CLI.INIT_EMIT_FAILED', severity: 'error' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_EMIT_FAILED', severity: 'error' },
       });
-      expect(run.presented?.data).toMatchObject({ contractEmitted: false });
+      expect(run.envelope).toMatchObject({
+        error: {
+          meta: {
+            filesWritten: expect.arrayContaining(['prisma.config.ts']),
+            filesDeleted: [],
+            filesRenamed: [],
+            packagesInstalled: {
+              deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
+              devDeps: ['prisma@latest', '@types/node'],
+            },
+            cause: expect.stringContaining('contract source is not readable'),
+          },
+        },
+      });
       expect(skillCalls()).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -327,9 +312,9 @@ describe('init installs', () => {
 
       const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        error: { code: 'CLI.INIT_INSTALL_FAILED' },
       });
       expect(calls.map((call) => `${call.file} ${call.args.join(' ')}`)).toEqual([
         'pnpm add @prisma/orm-postgres dotenv pg',
@@ -575,9 +560,9 @@ describe('init installs', () => {
           cwd: projectDir,
         });
 
-        expect(run.exitCode).toBe(4);
-        expect(envelopeOf(run)).toMatchObject({
-          diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+        expect(run.exitCode).toBe(2);
+        expect(run.envelope).toMatchObject({
+          error: { code: 'CLI.INIT_INSTALL_FAILED' },
         });
       },
       timeouts.coldTransformImport,

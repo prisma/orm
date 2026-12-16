@@ -792,6 +792,7 @@ export interface MigrationRunnerPerSpaceOptions<
     readonly from: string;
     readonly to: string;
     readonly operationCount: number;
+    /** The contract to store for this migration in the database's contract store, where the family keeps one. Absent when the run stores none: the project turned storing off, the migration's snapshot could not be read, or the migration belongs to the Prisma contract space. */
     readonly destinationContractJson?: unknown;
   }>;
 }

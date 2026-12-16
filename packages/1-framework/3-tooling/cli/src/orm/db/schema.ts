@@ -11,17 +11,11 @@ import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import type { DbSchemaOutput } from '../output/db-check';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
 import { partSpan } from './schema-part-span';
-
-interface SchemaDocument {
-  readonly ok: true;
-  readonly summary: string;
-  readonly target: { readonly familyId: string; readonly id: string };
-  readonly schema: unknown;
-  readonly meta: { readonly dbUrl?: string };
-  readonly timings: { readonly total: number };
-}
 
 const SUMMARY = 'Schema read successfully';
 
@@ -43,7 +37,7 @@ function treeNode(node: SchemaTreeNode): TreeNode {
 }
 
 function schemaPresentations(inputs: {
-  readonly document: SchemaDocument;
+  readonly document: DbSchemaOutput;
   readonly schemaView: CoreSchemaView | undefined;
   readonly database: string | undefined;
 }): Presentations {
@@ -64,7 +58,7 @@ function schemaPresentations(inputs: {
             },
           ]),
       schemaView === undefined
-        ? { kind: 'summary', status: 'ok', text: document.summary }
+        ? { kind: 'summary', status: 'ok', text: SUMMARY }
         : { kind: 'tree', roots: [treeNode(schemaView.root)] },
     ],
     json: () => document,
@@ -81,10 +75,10 @@ export function createDbSchemaCommand(createClient: CreateControlClient) {
         'changes the database.',
       examples: ['db schema', 'db schema --db $DATABASE_URL', 'db schema --json'],
     },
+    outputSchema: outputSchemaSpecifier('db schema'),
     args: { flags: { db: dbFlag } },
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
-      const startedAt = Date.now();
       const dbConnection = args.flags.db ?? ctx.config.db?.connection;
       if (dbConnection === undefined) {
         return notOk(
@@ -133,13 +127,12 @@ export function createDbSchemaCommand(createClient: CreateControlClient) {
 
       const database =
         typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined;
-      const document: SchemaDocument = {
-        ok: true,
-        summary: SUMMARY,
-        target: { familyId: ctx.config.family.familyId, id: ctx.config.target.targetId },
-        schema,
-        meta: { ...ifDefined('dbUrl', database) },
-        timings: { total: Date.now() - startedAt },
+      const document: DbSchemaOutput = {
+        target: targetOf({
+          familyId: ctx.config.family.familyId,
+          targetId: ctx.config.target.targetId,
+        }),
+        schema: Object(schema),
       };
 
       return ok(

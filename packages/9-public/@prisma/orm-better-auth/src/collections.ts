@@ -1,5 +1,5 @@
 import { BetterAuthError } from '@better-auth/core/error';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@prisma/orm-framework/contract/default-namespace';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { assertModelName } from './models/identifiers';
 import {
   ambiguousModelMessage,
@@ -24,7 +24,7 @@ export function createModelCollections(
 ): ModelCollections {
   const found = new Map<string, FoundModel>();
   const namespaceIds = Object.keys(contract.domain.namespaces);
-  const flat = namespaceIds.length === 1 && namespaceIds[0] === UNBOUND_DOMAIN_NAMESPACE_ID;
+  const flat = namespaceIds.length === 1 && namespaceIds[0] === UNBOUND_NAMESPACE_ID;
   return {
     model(physicalName) {
       const known = found.get(physicalName);

@@ -1,6 +1,7 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { MongoContract } from '@internal/mongo-contract';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { useStatementsDatabase } from './runner-statements-fixtures';
@@ -17,6 +18,7 @@ describe('db update against a database that does not match the origin contract',
     statements: Parameters<MongoMigrationPlanner['plan']>[0]['statements'] = [],
   ) {
     const result = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -39,7 +41,7 @@ describe('db update against a database that does not match the origin contract',
   async function collections() {
     return (await db().listCollections().toArray())
       .map(({ name }) => name)
-      .filter((name) => !name.startsWith('_prisma'))
+      .filter((name) => !isReservedCollectionName(name))
       .sort();
   }
 
@@ -87,7 +89,7 @@ describe('db update against a database that does not match the origin contract',
       dataLoss: planned.kind === 'success' ? planned.dataLoss.map(({ subject }) => subject) : [],
       documents: await documents('app_users'),
     }).toEqual({
-      dataLoss: [{ kind: 'field', namespaceId: '__unbound__', model: 'User', field: 'name' }],
+      dataLoss: [{ kind: 'field', namespaceId: 'unbound', model: 'User', field: 'name' }],
       documents: [{ email: 'a@example.com' }],
     });
   });

@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { UNBOUND_NAMESPACE_ID } from './namespace';
 import type { Storage } from './storage';
 
 /**

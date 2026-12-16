@@ -2,8 +2,8 @@ import { writeFile } from 'node:fs/promises';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MigrationCheckResult } from '../../src/commands/json/schemas';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { checkReportOf } from '../helpers/check-findings';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import {
   contractJson,
@@ -66,7 +66,7 @@ function driverConfig(project: OfflineProject): Record<string, unknown> {
       ...(base['family'] as Record<string, unknown>),
       create: () => ({
         deserializeContract: (json: unknown) => json,
-        bringPrismaSpaceUpToDate: async () => undefined,
+        bringPrismaContractSpaceUpToDate: async () => undefined,
         readAllSignatures: async () => new Map(),
         readDatabaseConfig: async () => ({ policies: undefined }),
         readLedger: async () => [],
@@ -151,9 +151,7 @@ async function selfEdgeFixture(): Promise<OfflineProject> {
   return project;
 }
 
-function documentOf(run: { readonly presented: { readonly data: unknown } | undefined }) {
-  return run.presented?.data as MigrationCheckResult;
-}
+const documentOf = checkReportOf;
 
 describe('cross-consumer contract-space integrity matrix', () => {
   it('migration check reports the hash mismatch, self-edge and orphan dir in one run', async () => {
@@ -215,18 +213,15 @@ describe('cross-consumer contract-space integrity matrix', () => {
     const run = await harness(driverConfig(project)).run(['db', 'migrate', '--json'], {
       cwd: project.dir,
     });
-    const terminal = run.json.at(-1) as
-      | {
-          kind: string;
-          envelope?: { ok: boolean; error?: { code: string; meta?: Record<string, unknown> } };
-        }
+    const envelope = run.envelope as
+      | { ok: boolean; error?: { code: string; meta?: Record<string, unknown> } }
       | undefined;
-    const violations = (terminal?.envelope?.error?.meta?.['violations'] ?? []) as ReadonlyArray<
+    const violations = (envelope?.error?.meta?.['violations'] ?? []) as ReadonlyArray<
       Record<string, unknown>
     >;
 
     expect(run.exitCode).not.toBe(0);
-    expect(terminal?.envelope?.error?.code).toBe('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION');
+    expect(envelope?.error?.code).toBe('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION');
     expect(violations.some((violation) => violation['kind'] === 'orphanSpaceDir')).toBe(true);
   });
 
@@ -238,7 +233,7 @@ describe('cross-consumer contract-space integrity matrix', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
   });
 
   it('migration show renders the self-edge package at exit 0', async () => {

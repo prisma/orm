@@ -72,7 +72,6 @@ createRuntime({
 ```
 
 - Hosted services may restrict to contractJson only for security
-- Adapters may expose capability negotiation that depends on the contract target
 
 ## Caching and performance
 

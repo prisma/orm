@@ -1,4 +1,4 @@
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { resolveStatements } from '../../../src/control-api/statements/resolve-statements';
 import { renameStatements } from '../../../src/control-api/statements/statement-text';
@@ -161,17 +161,17 @@ describe('resolveStatements, model renames', () => {
 
     it('does not prefer the default namespace for a bare name', () => {
       const origin = contractOf({
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: { User: {} } },
+        [UNBOUND_NAMESPACE_ID]: { models: { User: {} } },
         auth: { models: { User: {} } },
       });
       const destination = contractOf({
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: { Account: {} } },
+        [UNBOUND_NAMESPACE_ID]: { models: { Account: {} } },
         auth: { models: { User: {} } },
       });
       expectFailure(
         resolve(['User:Account'], origin, destination),
         UNRESOLVED,
-        `${UNBOUND_DOMAIN_NAMESPACE_ID}.User`,
+        `${UNBOUND_NAMESPACE_ID}.User`,
         'auth.User',
       );
     });

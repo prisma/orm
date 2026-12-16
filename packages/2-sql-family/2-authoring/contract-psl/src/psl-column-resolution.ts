@@ -4,6 +4,7 @@ import type {
   ExecutionMutationDefaultValue,
   ValueSetRef,
 } from '@internal/contract/types';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import type {
   AuthoringArgumentDescriptor,
   AuthoringContributions,
@@ -71,16 +72,13 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
+import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/family-wiring';
 import {
   SQL_EXPRESSION_DATA_TYPE_ID,
-  SQL_EXPRESSION_TAG,
   sqlTextFromStored,
 } from '@internal/sql-contract/sql-expression';
 import { checkSqlDefaultText, reservedSqlDefaultText } from '@internal/sql-contract/validators';
-import type {
-  AuthoredColumnDefault,
-  EnumTypeHandle,
-} from '@internal/sql-contract-ts/contract-builder';
+import type { AuthoredColumnDefault } from '@internal/sql-contract-ts/contract-builder';
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';

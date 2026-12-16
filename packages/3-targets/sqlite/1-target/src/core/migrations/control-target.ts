@@ -5,7 +5,7 @@ import {
   type ControlTargetInstance,
   type MigrationPlanner,
   type MigrationRunner,
-  PRISMA_SPACE_ID,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
@@ -18,6 +18,12 @@ import createTablesMetadata from '../../../migrations/20261201T1200_create_prism
   type: 'json',
 };
 import createTablesOps from '../../../migrations/20261201T1200_create_prisma_tables/ops.json' with {
+  type: 'json',
+};
+import renameUnboundNamespaceMetadata from '../../../migrations/20261214T1419_rename_unbound_namespace/migration.json' with {
+  type: 'json',
+};
+import renameUnboundNamespaceOps from '../../../migrations/20261214T1419_rename_unbound_namespace/ops.json' with {
   type: 'json',
 };
 import headRef from '../../../migrations/refs/head.json' with { type: 'json' };
@@ -35,13 +41,18 @@ import { createSqliteMigrationRunner } from './runner';
 import { SqliteSchemaVerifier } from './sqlite-schema-verifier';
 
 const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
-  spaceId: PRISMA_SPACE_ID,
+  spaceId: PRISMA_CONTRACT_SPACE_ID,
   contractJson,
   migrations: [
     {
       dirName: '20261201T1200_create_prisma_tables',
       metadata: createTablesMetadata,
       ops: createTablesOps,
+    },
+    {
+      dirName: '20261214T1419_rename_unbound_namespace',
+      metadata: renameUnboundNamespaceMetadata,
+      ops: renameUnboundNamespaceOps,
     },
   ],
   headRef,

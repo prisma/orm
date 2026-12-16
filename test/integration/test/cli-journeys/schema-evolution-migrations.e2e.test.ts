@@ -111,10 +111,10 @@ withTempDir(({ createTempDir }) => {
         expect(statusJson.exitCode, 'B.09: migration status json').toBe(0);
         const statusData = parseJsonOutput(statusJson);
         expect(statusData, 'B.09: json structure').toMatchObject({
-          ok: true,
           spaces: [
             {
-              space: 'app',
+              spaceId: 'app',
+              state: 'up-to-date',
               migrations: expect.arrayContaining([
                 expect.objectContaining({
                   status: expect.stringMatching(/^(applied|pending)$/),
@@ -131,8 +131,8 @@ withTempDir(({ createTempDir }) => {
         expect(applyNoop.exitCode, 'migrate noop').toBe(0);
         const noopApplyData = parseJsonOutput(applyNoop);
         expect(noopApplyData, 'Q.01: 0 applied').toMatchObject({
-          ok: true,
-          migrationsApplied: 0,
+          mode: 'apply',
+          migrations: [],
         });
 
         // --- Merged from Journey R: migration plan noop (contract unchanged) ---

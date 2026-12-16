@@ -24,7 +24,7 @@ model Profile {
 
 const { document, sources } = parse(schema, 'schema.prisma');
 const { symbolTable } = buildSymbolTable({
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   documents: [document],
   sources,
 });
@@ -57,7 +57,7 @@ describe('pairMongoBackRelations', () => {
         foreignKeys: [authorFk],
         candidates: [postsCandidate],
         invalidFkPairings: [],
-        namespaceId: '__unbound__',
+        namespaceId: 'unbound',
       }),
     ).toEqual({
       relations: [
@@ -65,7 +65,7 @@ describe('pairMongoBackRelations', () => {
           modelName: 'User',
           fieldName: 'posts',
           relation: {
-            to: { namespace: '__unbound__', model: 'Post' },
+            to: { namespace: 'unbound', model: 'Post' },
             cardinality: '1:N',
             on: { localFields: ['_id'], targetFields: ['authorId'] },
           },
@@ -80,7 +80,7 @@ describe('pairMongoBackRelations', () => {
       foreignKeys: [],
       candidates: [postsCandidate],
       invalidFkPairings: [],
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
     });
     expect(result.relations).toEqual([]);
     expect(result.diagnostics).toEqual([
@@ -94,7 +94,7 @@ describe('pairMongoBackRelations', () => {
         foreignKeys: [],
         candidates: [postsCandidate],
         invalidFkPairings: [{ pairKey: fkRelationPairKey('Post', 'User') }],
-        namespaceId: '__unbound__',
+        namespaceId: 'unbound',
       }),
     ).toEqual({ relations: [], diagnostics: [] });
   });
@@ -104,7 +104,7 @@ describe('pairMongoBackRelations', () => {
       foreignKeys: [authorFk, { ...authorFk, relationName: 'pinned' }],
       candidates: [postsCandidate],
       invalidFkPairings: [],
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
     });
     expect(result.diagnostics).toEqual([
       expect.objectContaining({ code: 'PSL_AMBIGUOUS_BACKRELATION' }),
@@ -116,7 +116,7 @@ describe('pairMongoBackRelations', () => {
       foreignKeys: [authorFk, { ...authorFk, relationName: 'pinned', localFields: ['pinnedById'] }],
       candidates: [{ ...postsCandidate, field: fieldOf('User', 'pinned'), relationName: 'pinned' }],
       invalidFkPairings: [],
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
     });
     expect(result.relations).toEqual([
       expect.objectContaining({
@@ -148,7 +148,7 @@ describe('pairMongoBackRelations', () => {
         },
       ],
       invalidFkPairings: [],
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
     });
     expect(result).toEqual({
       relations: [
@@ -156,7 +156,7 @@ describe('pairMongoBackRelations', () => {
           modelName: 'User',
           fieldName: 'profile',
           relation: {
-            to: { namespace: '__unbound__', model: 'Profile' },
+            to: { namespace: 'unbound', model: 'Profile' },
             cardinality: '1:1',
             nullable: true,
             on: { localFields: ['_id'], targetFields: ['userId'] },

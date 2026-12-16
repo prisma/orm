@@ -74,9 +74,12 @@ withTempDir(({ createTempDir }) => {
 
         const extractHash = (json: Record<string, unknown> | undefined) => {
           const spaces = json?.['spaces'] as
-            | ReadonlyArray<{ readonly space: string; readonly contract: { storageHash: string } }>
+            | ReadonlyArray<{
+                readonly spaceId: string;
+                readonly contract: { storageHash: string };
+              }>
             | undefined;
-          return spaces?.find((entry) => entry.space === 'app')?.contract.storageHash;
+          return spaces?.find((entry) => entry.spaceId === 'app')?.contract.storageHash;
         };
 
         const h1 = extractHash(signatureDefault);
