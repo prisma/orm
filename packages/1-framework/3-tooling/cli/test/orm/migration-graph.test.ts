@@ -170,6 +170,30 @@ describe('migration graph', () => {
     expect(rendered).toContain(`│↑  ${MIGRATION_DIR}        ∅ → 4cb4256  1 ops`);
   });
 
+  it('declares in the command list that --dot prints a document, and the command otherwise does not', async () => {
+    const dir = await projectDir();
+
+    const run = await harness(ormConfig()).run(['migration', 'graph', '--help', '--json'], {
+      cwd: dir,
+    });
+
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      result: {
+        commands: [
+          expect.objectContaining({
+            commandPath: 'migration graph',
+            printsDocument: false,
+            flags: expect.arrayContaining([
+              expect.objectContaining({ name: '--dot', printsDocument: true }),
+              expect.objectContaining({ name: '--ascii', printsDocument: false }),
+            ]),
+          }),
+        ],
+      },
+    });
+  });
+
   it('puts the DOT text on stdout in human mode', async () => {
     const dir = await projectDir();
     await seedMigration(join(dir, 'migrations'));

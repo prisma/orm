@@ -41,7 +41,7 @@ The CLI follows the Unix convention of separating human-readable decoration from
    - Fields are tab-separated and come in the order the [CLI README](../packages/1-framework/3-tooling/cli/README.md#piped-output) documents.
    - A command's `stdout` presentation gives each line as an array of fields. `@prisma/cli-engine` writes an absent value as an empty field, escapes a backslash, tab, newline or carriage return inside a value, and joins the fields with tabs.
    - A command that prints a document, such as `contract print`, declares `printsDocument: true` and gives its lines as strings, written as they are.
-   - One exception for now: `migration graph --dot` prints DOT text as string lines without declaring `printsDocument`, because the declaration covers a whole command and `migration graph` prints data lines without `--dot`. It declares it once the engine lets a flag declare `printsDocument`.
+   - A command that prints a document only when a flag is given declares `printsDocument: true` on that flag. `migration graph` prints data lines, and under `--dot` a DOT document, so its `--dot` flag declares it.
    - Paths are relative to the working directory.
    - New fields are only appended; changing or reordering a field is a breaking change.
 3. **Never write data to stderr** — the human card is context for a person.
