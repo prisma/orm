@@ -197,7 +197,7 @@ describe('publicShells', () => {
 
   // Every path a facade publishes is promised for a major version, so a change to these lists is a
   // decision judged against the tests of ADR 345.
-  it('publishes from each facade exactly the paths the audit keeps', () => {
+  it('publishes from each facade exactly the paths it lists', () => {
     const published = (shellDir: string): string[] => {
       const manifest: unknown = JSON.parse(
         readFileSync(join(repoRoot, shellDir, 'package.json'), 'utf8'),
@@ -372,7 +372,7 @@ describe('publicShells', () => {
 
   // Nothing outside its own package imports these paths, so the platform packages stop publishing them;
   // ADR 345 gives the tests a published path must pass.
-  it('publishes from no GA platform package a path the audit removes', () => {
+  it('publishes from no GA platform package a path it stopped publishing before 8.0', () => {
     const removed: Record<string, readonly string[]> = {
       '@prisma/orm-framework': [
         'contract/resolve-domain-model',
