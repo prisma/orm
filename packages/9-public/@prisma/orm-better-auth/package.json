@@ -30,7 +30,7 @@
     "@better-auth/scim": "1.7.27",
     "@better-auth/sso": "1.7.27",
     "@better-auth/test-utils": "1.7.27",
-    "@prisma/cli-engine": "0.11.0",
+    "@prisma/cli-engine": "0.12.0",
     "@prisma/dev": "catalog:",
     "@prisma/orm-family-sql": "workspace:8.0.0-rc.28",
     "@prisma/orm-framework": "workspace:8.0.0-rc.28",

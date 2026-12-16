@@ -43,7 +43,7 @@
     "@internal/framework-components": "workspace:8.0.0-rc.28",
     "@internal/migration-tools": "workspace:8.0.0-rc.28",
     "@internal/sql-schema-ir": "workspace:8.0.0-rc.28",
-    "@prisma/cli-engine": "0.11.0",
+    "@prisma/cli-engine": "0.12.0",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",

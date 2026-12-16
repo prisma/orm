@@ -26,7 +26,7 @@
     "tinyglobby": "catalog:"
   },
   "devDependencies": {
-    "@prisma/cli-engine": "0.11.0",
+    "@prisma/cli-engine": "0.12.0",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",
@@ -36,7 +36,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@prisma/cli-engine": "0.11.0",
+    "@prisma/cli-engine": "0.12.0",
     "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
