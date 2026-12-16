@@ -45,7 +45,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { structuredError } from '@internal/utils/structured-error';
+import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { errorContractTypesModuleMissing } from '../utils/cli-errors';
 import { contractValidationMeta } from '../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../utils/framework-components';
@@ -614,13 +614,15 @@ class ControlClientImpl implements ControlClient {
     return ok(applied.value);
   }
 
-  /** Whether an earlier release of Prisma 8 recorded anything in the database: a contract signature, or records still where a release candidate kept them, which the family's read refuses. A read that fails for another reason counts too, since a database with nothing in it has nothing to refuse. */
+  /**
+   * Whether an earlier release of Prisma 8 set up its records in the database: the Prisma contract space has a signature row, or the family refuses the read because the records are still where a release candidate kept them. Any other result, a refused read included, reads as a database getting Prisma's records for the first time: there, a project's own table or schema of one of Prisma's names is what the read meets, and the failed check already says what to do with it.
+   */
   private async holdsEarlierReleaseRecords(): Promise<boolean> {
     const { driver, familyInstance } = await this.ensureConnected();
     try {
-      return (await familyInstance.readAllSignatures({ driver })).size > 0;
-    } catch {
-      return true;
+      return (await familyInstance.readAllSignatures({ driver })).has(PRISMA_CONTRACT_SPACE_ID);
+    } catch (error) {
+      return isStructuredError(error) && error.code === 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND';
     }
   }
 

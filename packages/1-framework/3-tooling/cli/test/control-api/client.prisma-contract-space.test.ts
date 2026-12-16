@@ -14,6 +14,7 @@ import {
 } from '@internal/framework-components/control';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { notOk, ok } from '@internal/utils/result';
+import { structuredError } from '@internal/utils/structured-error';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createControlClient } from '../../src/control-api/client';
@@ -255,37 +256,81 @@ describe('bringing the Prisma contract space up to date', () => {
 
     async function adviceOn(
       signatures: () => Promise<ReadonlyMap<string, ContractSignatureRecord>>,
-    ): Promise<readonly unknown[] | undefined> {
-      const { client } = clientWith(spaceWithAMigration, {
+      failure: MigrationRunnerFailure = failedCheck,
+    ): Promise<{ readonly nextActions: readonly unknown[] | undefined; readonly reads: string[] }> {
+      const { client, reads } = clientWith(spaceWithAMigration, {
         prismaRow: null,
-        runnerFailure: failedCheck,
+        runnerFailure: failure,
         signatures,
       });
       const signed = await client.dbSign({ ...dbSignOptions, connection: 'postgres://test' });
-      return signed.ok ? undefined : signed.failure.nextActions;
+      return { nextActions: signed.ok ? undefined : signed.failure.nextActions, reads };
     }
+    const freshAdvice = [expect.objectContaining({ kind: 'user-choice' })];
+    const upgradeAdvice = [expect.objectContaining({ label: 'Follow the upgrade instructions' })];
 
-    it('does not send a database with no records of an earlier release to the upgrade instructions', async () => {
-      expect(await adviceOn(async () => new Map())).toEqual([
-        expect.objectContaining({ kind: 'user-choice' }),
-      ]);
+    it('gives a database with no records of an earlier release the advice for a first run', async () => {
+      expect((await adviceOn(async () => new Map())).nextActions).toEqual(freshAdvice);
+    });
+
+    it("gives a fresh database whose own table takes one of Prisma's names the advice for a first run", async () => {
+      const ownTable = async (): Promise<ReadonlyMap<string, ContractSignatureRecord>> => {
+        throw structuredError(
+          'CONTRACT.SIGNATURE_READ_FAILED',
+          'column "core_hash" does not exist',
+        );
+      };
+
+      expect((await adviceOn(ownTable)).nextActions).toEqual(freshAdvice);
+    });
+
+    it('gives a database whose signatures cannot be read for another reason the advice for a first run', async () => {
+      expect(
+        (
+          await adviceOn(async () => {
+            throw new Error('connection lost');
+          })
+        ).nextActions,
+      ).toEqual(freshAdvice);
+    });
+
+    it('gives a database whose project an earlier release signed, but not the Prisma contract space, the advice for a first run', async () => {
+      expect(
+        (await adviceOn(async () => new Map([['app', signatureAt('app-head')]]))).nextActions,
+      ).toEqual(freshAdvice);
     });
 
     it('sends a database whose records are still where a release candidate kept them to the upgrade instructions', async () => {
       expect(
-        await adviceOn(async () => {
-          throw errorPrismaContractSpaceBehind({
-            why: 'The database still has the schema prisma_contract.',
-            meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
-          });
-        }),
-      ).toEqual([expect.objectContaining({ label: 'Follow the upgrade instructions' })]);
+        (
+          await adviceOn(async () => {
+            throw errorPrismaContractSpaceBehind({
+              why: 'The database still has the schema prisma_contract.',
+              meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
+            });
+          })
+        ).nextActions,
+      ).toEqual(upgradeAdvice);
     });
 
-    it('sends a signed database to the upgrade instructions', async () => {
-      expect(await adviceOn(async () => new Map([['app', signatureAt('app-head')]]))).toEqual([
-        expect.objectContaining({ label: 'Follow the upgrade instructions' }),
-      ]);
+    it('sends a database where an earlier release set up the Prisma contract space to the upgrade instructions', async () => {
+      expect(
+        (
+          await adviceOn(
+            async () => new Map([[PRISMA_CONTRACT_SPACE_ID, signatureAt('earlier-prisma-head')]]),
+          )
+        ).nextActions,
+      ).toEqual(upgradeAdvice);
+    });
+
+    it('reads no signatures when no check failed', async () => {
+      const failure = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'permission denied', {
+        meta: { failingSpace: PRISMA_CONTRACT_SPACE_ID, databaseUnchanged: true },
+      });
+
+      expect((await adviceOn(async () => new Map(), failure)).reads).not.toContain(
+        'readAllSignatures',
+      );
     });
   });
 });

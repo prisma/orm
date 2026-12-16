@@ -11,13 +11,13 @@ const followTheUpgradeInstructions = {
   url: APP_UPGRADE_GUIDES_URL,
 } as const;
 
-/** What the database held before the failed run: `earlierReleaseRecords` is whether an earlier release of Prisma 8 recorded anything in it, such as a contract signature, or the records a release candidate kept elsewhere. */
+/** What the database held before the failed run: `earlierReleaseRecords` is whether an earlier release of Prisma 8 set up its records there: the Prisma contract space's signature, or the records a release candidate kept elsewhere. */
 export interface PrismaContractSpaceDatabase {
   readonly earlierReleaseRecords: boolean;
 }
 
 /**
- * A failure of the migrations of the Prisma contract space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation. For a database an earlier release of Prisma 8 recorded something in, the upgrade instructions say how to meet it; on a database with no such records, Prisma is setting up its records for the first time, and running the command again once the requirement holds sets them up. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
+ * A failure of the migrations of the Prisma contract space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation. For a database where an earlier release of Prisma 8 set up its records, the upgrade instructions say how to meet it; on a database with no such records, Prisma is setting up its records for the first time, and running the command again once the requirement holds sets them up. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
  */
 export function prismaContractSpaceRunnerFailureError(
   failure: MigrationRunnerFailure,
