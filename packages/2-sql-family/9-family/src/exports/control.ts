@@ -112,7 +112,6 @@ export {
   type ReservedNameUse,
   type ReservedTables,
   reservedNameConflicts,
-  reservedNameUses,
 } from '../core/migrations/reserved-names';
 export type {
   ColumnRename,

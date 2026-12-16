@@ -2191,6 +2191,7 @@
 ./family/control: function databaseCapabilitiesNotProvidedByVersion(input: { readonly database: string; readonly table: CapabilitiesByVersion; readonly required: readonly string[]; readonly databaseVersion: ParsedDatabaseVersion | undefined; readonly versionQuery: string; }): DatabaseCapabilitiesNotProvided | undefined
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
+./family/control: function ensureNoSpaceDeclaresReservedName<TTargetDetails>(perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>, reserved: PrismaReservedNames): void
 ./family/control: function errorPrismaTablesAtEarlierContract(locations: PrismaTablesLocations): CliStructuredError
 ./family/control: function errorPrismaTablesMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaTablesLocations; readonly signatureLocation: string; }): CliStructuredError
 ./family/control: function extractCodecControlHooks(descriptors: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>): Map<string, CodecControlHooks>
@@ -2212,6 +2213,7 @@
 ./family/control: function planStatements<TCall extends CallWithCompanions>(input: { readonly statements: readonly ResolvedRenameStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly policy: MigrationOperationPolicy; readonly target: StatementPlanningTarget<TCall>; readonly ownership?: StatementOwnership; }): Result<PlannedStatements<TCall>, SqlPlannerConflict>
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
+./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
 ./family/control: function prismaTablesMissingSummary(missing: readonly string[]): string
 ./family/control: function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
@@ -2221,6 +2223,7 @@
 ./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason']): { readonly requiredColumn: RequiredColumn; }
 ./family/control: function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredColumn | undefined
 ./family/control: function requiredColumnsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly RequiredColumnMark<TOperation>[]
+./family/control: function reservedNameConflicts(spaceId: string, storage: SqlStorage, from: ReservedNamesFrom, reserved: PrismaReservedNames): readonly SqlPlannerConflict[]
 ./family/control: function resolveColumnRenameAgainst(previous: SchemaTables, endContract: Contract<SqlStorage>, rename: ColumnRenameRequest): Result<ColumnRename, StructuredError>
 ./family/control: function resolveTableRenameAgainst(previous: SchemaTables, endContract: Contract<SqlStorage>, rename: TableRenameRequest): Result<TableRename, StructuredError>
 ./family/control: function rowsHoldingValueFailure<TOperation>(input: { readonly failed: MarkedRemoval<TOperation>; readonly others: readonly MarkedRemoval<TOperation>[]; readonly checkFails: (removal: MarkedRemoval<TOperation>) => Promise<boolean>; readonly count: (removal: MarkedRemoval<TOperation>) => Promise<number>; readonly keepDataEdit: (removal: MarkedRemoval<TOperation>) => KeepDataEdit | undefined; }): Promise<undefined | { readonly summary: string; readonly reports: readonly RowsHoldingValue[]; }>
@@ -2363,6 +2366,8 @@
 ./family/control: interface PlannedStoredRewrites, readonly required property variantRows: ReadonlyMap<OpFactoryCall, ModelCoordinate>
 ./family/control: interface PlannedStoredRewrites, required method operationIndexes(planCalls: readonly OpFactoryCall[], statement: ResolvedMigrationStatement): readonly number[]
 ./family/control: interface PlannedStoredRewrites<TCall extends OpFactoryCall>
+./family/control: interface PrismaReservedNames
+./family/control: interface PrismaReservedNames, readonly required property usesIn: (storage: SqlStorage, from: ReservedNamesFrom) => readonly ReservedNameUse[]
 ./family/control: interface PrismaTablesLocations
 ./family/control: interface PrismaTablesLocations, readonly required property location: string
 ./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateLocation: string
@@ -2374,6 +2379,17 @@
 ./family/control: interface RequiredColumnMark, readonly required property operationIndex: number
 ./family/control: interface RequiredColumnMark, readonly required property required: RequiredColumn
 ./family/control: interface RequiredColumnMark<TOperation>
+./family/control: interface ReservedNameUse
+./family/control: interface ReservedNameUse, readonly required property location: SqlPlannerConflictLocation
+./family/control: interface ReservedNameUse, readonly required property meta: Readonly<Record<string, string>>
+./family/control: interface ReservedNameUse, readonly required property summary: string
+./family/control: interface ReservedNameUse, readonly required property why: string
+./family/control: interface ReservedTables
+./family/control: interface ReservedTables, readonly required property prismaTables: readonly string[]
+./family/control: interface ReservedTables, readonly required property releaseCandidateTables: readonly string[]
+./family/control: interface ReservedTables, readonly required property renameStatement: (name: string) => string
+./family/control: interface ReservedTables, readonly required property sameName: SameName
+./family/control: interface ReservedTables, readonly required property saysAnyLetterCase: boolean
 ./family/control: interface ResolveIdentityValueInput
 ./family/control: interface ResolveIdentityValueInput, readonly optional property codecId?: string
 ./family/control: interface ResolveIdentityValueInput, readonly optional property typeParams?: Record<string, unknown>
@@ -2667,6 +2683,7 @@
 ./family/control: type ReadReportedDefault = { readonly defaultUnreadable: string; } | { readonly resolvedDefault: ColumnDefault; readonly defaultValue: SqlDefaultValue; }
 ./family/control: type ReportedBody = Uint8Array | number | string
 ./family/control: type ReportedLiteralDefault = { readonly kind: 'list'; readonly elements: readonly (ReportedBody | null)[]; } | { readonly kind: 'value'; readonly body: ReportedBody; }
+./family/control: type ReservedNamesFrom = null | undefined | { readonly storage: SqlStorage; }
 ./family/control: type SameName = (left: string, right: string) => boolean
 ./family/control: type SqlDatabaseCapabilitiesNotProvidedFn = (input: { readonly contract: Contract<SqlStorage>; readonly schema: SqlSchemaIRNode; }) => DatabaseCapabilitiesNotProvided | undefined
 ./family/control: type SqlDefaultFunctionName = 'autoincrement' | 'now'
