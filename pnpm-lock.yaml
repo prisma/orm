@@ -219,8 +219,8 @@ importers:
         version: 8.21.3
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -271,8 +271,8 @@ importers:
         version: 2.24.0(express@5.2.1)(hono@4.11.4)(next@16.4.6(@types/node@26.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-router@8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/compute-sdk':
         specifier: ^0.43.0
         version: 0.43.0(@prisma/management-api-sdk@1.76.0)(encoding@0.1.13)(rollup@4.59.0)
@@ -353,8 +353,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
         version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -426,8 +426,8 @@ importers:
         version: 8.22.0
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
         version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -493,8 +493,8 @@ importers:
         version: 7.5.0(socks@2.8.9)
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -551,8 +551,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -612,8 +612,8 @@ importers:
         version: link:../../packages/9-public/@prisma/orm-toolchain
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -667,8 +667,8 @@ importers:
         specifier: 5.20260804.1
         version: 5.20260804.1
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -734,8 +734,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
         version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -816,8 +816,8 @@ importers:
         version: link:../../packages/9-public/@prisma/orm-toolchain
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -853,8 +853,8 @@ importers:
         version: link:../../packages/9-public/@prisma/orm-toolchain
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -896,8 +896,8 @@ importers:
         version: 17.4.2
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -963,8 +963,8 @@ importers:
         version: 5.0.0(leaflet@1.9.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -1106,8 +1106,8 @@ importers:
         version: 8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
         version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1227,8 +1227,8 @@ importers:
         version: 4.3.5
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -1291,8 +1291,8 @@ importers:
         version: 8.22.0
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/prisma-bin':
         specifier: workspace:8.0.0-rc.28
         version: link:../../test/prisma-bin
@@ -1775,8 +1775,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-sql-family/5-runtime
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -1918,8 +1918,8 @@ importers:
         version: 0.2.17
     devDependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -3546,8 +3546,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../2-sql-family/2-authoring/contract-ts
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../test/utils
@@ -3662,8 +3662,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../2-sql-family/2-authoring/contract-ts
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../test/utils
@@ -3744,8 +3744,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../2-sql-family/2-authoring/contract-ts
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../test/utils
@@ -3932,8 +3932,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../2-sql-family/2-authoring/contract-psl
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../test/utils
@@ -4197,8 +4197,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/2-authoring/psl-parser
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -4504,8 +4504,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/1-core/operations
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../test/utils
@@ -4659,8 +4659,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/1-core/schema-ir
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../test/utils
@@ -4888,8 +4888,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../2-sql-family/1-core/schema-ir
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../test/utils
@@ -4966,8 +4966,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/0-foundation/utils
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -5151,8 +5151,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-sql-family/1-core/errors
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -5597,8 +5597,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-sql-family/1-core/errors
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../test/utils
@@ -5837,8 +5837,8 @@ importers:
         specifier: 1.7.27
         version: 1.7.27(@better-auth/core@1.7.27(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.2.8)(kysely@0.29.9)(nanostores@1.5.5))(better-auth@1.7.27(@prisma/client@7.10.1(prisma@7.10.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3))(mongodb@7.5.0(socks@2.8.9))(mysql2@3.15.3)(next@16.4.6(@types/node@26.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.22.0)(prisma@7.10.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.0-rc.2))(vitest@5.0.0-rc.2)
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/dev':
         specifier: 'catalog:'
         version: 0.27.0(typescript@5.9.3)(vite@8.1.4(@types/node@26.1.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -6868,8 +6868,8 @@ importers:
   packages/9-public/@prisma/orm-toolchain:
     dependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@vercel/detect-agent':
         specifier: ^1.2.4
         version: 1.2.4
@@ -7029,8 +7029,8 @@ importers:
   test/e2e/framework/test/fixtures:
     dependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/orm-extension-arktype-json':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../packages/9-public/@prisma/orm-extension-arktype-json
@@ -7059,8 +7059,8 @@ importers:
   test/e2e/framework/test/sqlite/fixtures:
     dependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/orm-family-sql':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../../packages/9-public/@prisma/orm-family-sql
@@ -7270,8 +7270,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../packages/0-shared/publish-surface
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.28
         version: link:../utils
@@ -7423,8 +7423,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../../packages/1-framework/0-foundation/utils
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/orm-extension-pgvector':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../../packages/9-public/@prisma/orm-extension-pgvector
@@ -7513,8 +7513,8 @@ importers:
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../../packages/1-framework/0-foundation/utils
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/orm-extension-pgvector':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../../../../packages/9-public/@prisma/orm-extension-pgvector
@@ -7606,8 +7606,8 @@ importers:
   test/prisma-bin:
     dependencies:
       '@prisma/cli-engine':
-        specifier: 0.12.0
-        version: 0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/orm-framework':
         specifier: workspace:8.0.0-rc.28
         version: link:../../packages/9-public/@prisma/orm-framework
@@ -9640,8 +9640,8 @@ packages:
   '@prisma/adapter-pg@7.10.1':
     resolution: {integrity: sha512-EP9ruPYHjKP80WZlb5qVaEXKgZjJieBFjAxcBtQnDAHD6+16UN4keVmBh6L/RUpuDQT2FQRbvKNgq5d4Ix+IkQ==}
 
-  '@prisma/cli-engine@0.12.0':
-    resolution: {integrity: sha512-HJvsiUSA/xV5vgmdjcl1lErWKdIHv7+O8hwLdFXtopozMtPxCbLvjv4tRsNQvmHTWbsSTMLNWWxKZTtOpJfSzQ==}
+  '@prisma/cli-engine@0.12.1':
+    resolution: {integrity: sha512-EWF2I8tBHFeTHB5++UQK6uEFHSwmKG2+mICwUXr4izqhvcGvxH1lNg/wZJKWsYCUxyIYpPme3gNokhVn4xaqgQ==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@prisma/management-api-sdk': ^1.55.0
@@ -16373,7 +16373,7 @@ snapshots:
     transitivePeerDependencies:
       - pg-native
 
-  '@prisma/cli-engine@0.12.0(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)':
+  '@prisma/cli-engine@0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)':
     dependencies:
       '@clack/prompts': 1.5.0
       '@prisma/management-api-sdk': 1.76.0
