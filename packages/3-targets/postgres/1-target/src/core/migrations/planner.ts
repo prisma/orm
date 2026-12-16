@@ -18,6 +18,7 @@ import {
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  reservedNameConflicts,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
   type SqlPlannerFailureResult,
@@ -112,7 +113,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
-import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
+import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
   resolveDdlSchemaForNamespaceStorage,
@@ -284,19 +285,13 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (policyResult) {
       return policyResult;
     }
-    const reservedSchemas = reservedSchemaUses(options.spaceId, options.contract.storage);
-    if (reservedSchemas.length > 0) {
-      return plannerFailure(
-        reservedSchemas.map(
-          (use): SqlPlannerConflict => ({
-            kind: 'unsupportedOperation',
-            summary: reservedSchemaSummary(use),
-            why: RESERVED_SCHEMA_WHY,
-            location: { namespaceId: use.namespaceId },
-          }),
-        ),
-      );
-    }
+    const reservedSchemas = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      POSTGRES_RESERVED_SCHEMAS,
+    );
+    if (reservedSchemas.length > 0) return plannerFailure(reservedSchemas);
     const packExtensions = extensionsDeclaredByPacks(options);
     if (packExtensions.length > 0) {
       return plannerFailure(packExtensions);
