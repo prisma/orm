@@ -42,7 +42,24 @@ The `contract` section is missing (or incomplete) in `prisma.config.ts` when a c
 
 ### CONFIG.DB_CONNECTION_REQUIRED
 
-A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no database connection available: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. The fix text names the exact retry command when known. Payload: `missingFlags` (optional).
+A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db update`, `db schema`, and the migration scaffold commands) was run with no usable database connection: no `--db <url>` flag and no `db.connection` in `prisma.config.ts`. `migration log`, `migration status` and `db migrate --show` also raise it when a connection is set but the config has no `driver`. The fix text names the exact retry command when known. Payload: `missingFlags` (optional; empty when only the driver is missing).
+
+This error does not mean there is no database. Find out what is missing first:
+
+- **`missingFlags` is empty:** the connection is set, but `prisma.config.ts` has no `driver`. Add it as described under [CONFIG.DRIVER_REQUIRED](#configdriver_required).
+- **A database already exists:** keep it. Check that `db.connection` reads the intended connection string and that the variable it reads is set in the process running the command. A `.env` file is read only if the config loads it, as the scaffolded `import 'dotenv/config'` does.
+- **A provider or local database was already chosen:** finish that setup and use its connection string.
+- **A PostgreSQL project has no database yet:** see [Get a PostgreSQL database](#get-a-postgresql-database).
+
+#### Get a PostgreSQL database
+
+For a PostgreSQL project with no database and no chosen provider, [Prisma Postgres](https://www.prisma.io/docs/postgres) is the hosted option. A coding agent offers it and asks first, unless the user asked it to set up a database, because it creates an external resource the user did not ask for. Create a temporary database without an account:
+
+```bash
+npx create-db@latest
+```
+
+It prints a connection string, a claim URL and the time the database will be deleted. A coding agent shows the user the claim URL and the deletion time, because the user needs both to keep the database. Set the connection string in the variable `db.connection` reads, usually `DATABASE_URL` in `.env`. Save the claim URL next to it as `CLAIM_URL`, so a later session can find it, and do not commit either value. Then retry the original command. The database is deleted after 72 hours unless you open the claim URL and claim it with a free Prisma account; see [create-db](https://www.prisma.io/docs/postgres/npx-create-db). To run PostgreSQL on your own machine instead, see [A database on your machine](https://www.prisma.io/docs/prisma-orm/local-database#postgresql-in-docker).
 
 ### CONFIG.DRIVER_REQUIRED
 
@@ -1698,6 +1715,8 @@ Payload: `bindingKind` (Postgres and SQLite drivers); `extension` (clients). The
 ### DRIVER.CONNECTION_FAILED
 
 A control-plane driver could not establish a database connection (`driver.create(url)` in the SQLite, Postgres, MySQL, and Mongo control drivers), or `connect({ url })` on a serverless Postgres client (`@prisma/orm-postgres/serverless`) could not open its `pg.Client`'s database connection: the database refused the connection, rejected the credentials, or did not answer within the 20 second connect timeout. The `why` carries the underlying driver message and the original error is attached as `cause` (for the serverless client, the driver's connection error, which wraps pg's own); connection URLs in meta are redacted. The MySQL control driver raises it when signing in needs the server's public key: the account uses `caching_sha2_password` or `sha256_password`, the server asks for the full password exchange, and the connection has no TLS, so the `mariadb` package refuses to send the password (its error 45044). This can start after a server restart, when the server no longer has the account cached. The `fix` names the two ways out: `allowPublicKeyRetrieval=true` in the URL, or TLS through `sslmode` or `ssl=true`. The MySQL control driver also raises it when MySQL refuses a session setting the stack passes, which it sets right after connecting. The MySQL runtime driver reports these failures as the Postgres driver reports its own, not with this code: a refused sign-in as the `SqlQueryError` MySQL raised; a missing public key, failing session setup, a refused connection and an unknown or unreachable host as a `SqlConnectionError` that is not transient, failing the statements waiting at that moment at once rather than after `poolOptions.connectionTimeoutMillis`; a later statement waits for the `mariadb` pool's next attempt and fails when that attempt fails: the package retries a refused connection or an unknown host every 500 ms within one attempt, and pauses 200 ms longer after each failed attempt, up to 10 seconds; and a lost connection or a pool that gives no connection in time as a transient `SqlConnectionError`. Payload: `path` (SQLite); `sqlState` plus redacted URL fields (Postgres control driver); redacted URL fields (Mongo, MySQL); `extension: 'postgres'` plus redacted URL fields (serverless `connect`).
+
+On PostgreSQL, read `why` before changing anything. A refused connection on localhost means the local server or container is not running: start it and check the host and port. Wrong credentials, a timeout or an unreachable host point at the existing database's connection string or network. Only when the user has no database yet, and has not chosen a provider or a local-only setup, see [Get a PostgreSQL database](#get-a-postgresql-database).
 
 ### DRIVER.NOT_CONNECTED
 
