@@ -137,7 +137,23 @@ These are the facade's required peers. Under a package manager that installs no 
 
 *What it installs.* Init installs each required peer that the project does not list, as an ordinary dependency. That includes type-only packages such as `@types/pg`, because the `package.json` that requires them does not say where they belong. It then installs the facade again, at the version that was resolved. There are two exceptions. `@prisma/cli-engine` is not installed: `prisma` depends on it at the exact version the CLI runs on, and `@prisma/orm-toolchain` names it as an exact peer. npm, pnpm and Bun install or hoist a copy the toolchain can load, and so does Yarn's `node_modules` layout with its default hoisting (not with `nmHoistingLimits: dependencies`, which keeps the engine inside `node_modules/prisma`); under Yarn Plug'n'Play the toolchain cannot reach it. A line the project already has is left as it is, and init warns that it can be removed. And a driver that the facade's init contribution also names is installed once, not twice.
 
-*How it writes the lines.* Init first installs the packages through the package manager's `add`, which also tells it the versions installed. The package manager may write those lines with its own range prefix: npm adds a caret to an exact version, and pnpm writes a pre-release version exactly where it is given a tilde. So init then writes the Prisma lines it wants into `package.json` itself, and, if that changed the file, runs the package manager's plain install (`npm install`, `pnpm install --no-frozen-lockfile`, `yarn install`, with `--no-immutable` on Yarn 2 and later, or `bun install`) once, which installs `package.json` as written. That install may update the lockfile, so it works in CI too, where pnpm and Yarn otherwise refuse a lockfile that no longer matches `package.json`. It keeps the file's indentation, line endings and final newline, and changes a package's line in every dependency field that lists it, though not its `peerDependencies` range. Other layout is not kept: an array written on one line is spread over several, as a package manager's own `add` does. If that install fails, init stops with `CLI.INIT_INSTALL_FAILED`, which says `package.json` already holds the new lines and lists them in `meta.linesWritten`; the install command it gives finishes the job.
+*How it writes the lines.*
+
+1. Init installs the packages through the package manager's `add`, which also tells it the versions installed. The package manager may write those lines with its own range prefix: npm adds a caret to an exact version, and pnpm writes a pre-release version exactly where it is given a tilde.
+2. Init writes the Prisma lines it wants into `package.json` itself.
+3. If that changed the file, init runs the package manager's plain install once (`npm install`, `pnpm install --no-frozen-lockfile`, `yarn install`, with `--no-immutable` on Yarn 2 and later, or `bun install`), which installs `package.json` as written. That install may update the lockfile, so it works in CI too, where pnpm and Yarn otherwise refuse a lockfile that no longer matches `package.json`.
+
+When it writes `package.json`, init:
+
+- keeps the file's indentation, line endings, final newline and mode, and a `package.json` that is a symlink stays one;
+- changes a package's line in every dependency field that lists it, but never its `peerDependencies` range;
+- writes a temporary file beside it and renames that over it, so a failed write leaves the file whole;
+- does not keep other layout: an array written on one line is spread over several, as a package manager's own `add` does.
+
+If the plain install fails, init stops with `CLI.INIT_INSTALL_FAILED`, and:
+
+- when `package.json` still holds every line init wrote, in every field that lists it, the error says so and lists the lines in `meta.linesWritten`; the install command it gives finishes the job;
+- when a line has changed since, for example because a `postinstall` script rewrote it, or the file cannot be read, the error makes no such claim and has no `linesWritten`; check `package.json` before installing again.
 
 *Which version or range it writes.* This depends on how the installed facade lists its `@prisma/orm-*` peers.
 

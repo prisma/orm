@@ -538,15 +538,16 @@ function manifestChanges(
 
 /**
  * Every package the project's `package.json` declares in `fields`, by default any dependency field,
- * with its range. A later field wins, so a package's installed line is preferred to its peer range.
+ * with its range. A later field wins: an installed line over a peer range, and, as npm reads it,
+ * `optionalDependencies` over `dependencies`.
  */
 export function declaredPackages(
   cwd: string,
   fields: readonly string[] = [
     'peerDependencies',
-    'optionalDependencies',
     'devDependencies',
     'dependencies',
+    'optionalDependencies',
   ],
 ): ReadonlyMap<string, string> {
   let manifest: unknown;

@@ -383,6 +383,42 @@ describe('init installs', () => {
   );
 
   it(
+    'does not claim the lines are written when a failed install changed prisma in one of the two fields that list it',
+    async () => {
+      listsBefore({ prisma: '8.0.4' });
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+      const writeLines = onRun;
+      onRun = (args) => {
+        if (args[0] !== 'install') return writeLines(args);
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ ...manifest, devDependencies: { prisma: '^8.1.2' } })}\n`,
+          'utf-8',
+        );
+        return { exitCode: 1, stderr: 'postinstall failed' };
+      };
+
+      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const error = run.envelope?.ok === false ? run.envelope.error : undefined;
+
+      expect({
+        runtimeLine: listed('dependencies', 'prisma'),
+        code: error?.code,
+        claims: error?.why?.includes('package.json already holds'),
+        linesWritten: JSON.stringify(error?.meta ?? {}).includes('linesWritten'),
+      }).toEqual({
+        runtimeLine: '~8.1.2',
+        code: 'CLI.INIT_INSTALL_FAILED',
+        claims: false,
+        linesWritten: false,
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'reports no prisma entry when the toolchain and framework lines do not decide it and package.json lists none',
     async () => {
       listsBefore({

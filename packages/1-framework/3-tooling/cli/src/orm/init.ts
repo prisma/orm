@@ -26,8 +26,8 @@ import {
 } from './init-inputs';
 import {
   installProjectDependencies,
+  linesStillWritten,
   PROVIDED_BY_CLI,
-  readDependencyLines,
   writeDependencyLines,
 } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
@@ -130,23 +130,6 @@ function specifierName(specifier: string): string {
 function specifierLine(specifier: string): string | undefined {
   const at = specifier.indexOf('@', 1);
   return at === -1 ? undefined : specifier.slice(at + 1);
-}
-
-/**
- * The lines init wrote, when `package.json` still holds every one of them after a failed install,
- * which a `postinstall` script can change; `undefined` otherwise, or when the file cannot be read.
- */
-function linesStillWritten(
-  cwd: string,
-  wanted: ReadonlyMap<string, string>,
-): ReadonlyMap<string, string> | undefined {
-  let onDisk: ReadonlyMap<string, string>;
-  try {
-    onDisk = readDependencyLines(cwd);
-  } catch {
-    return undefined;
-  }
-  return [...wanted].every(([name, line]) => onDisk.get(name) === line) ? wanted : undefined;
 }
 
 function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): string {
@@ -485,7 +468,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                 installFailedError(
                   linesFailure.failure,
                   scaffold,
-                  linesStillWritten(ctx.cwd, wanted),
+                  linesStillWritten(ctx.cwd, wanted) ? wanted : undefined,
                 ),
               ),
             );

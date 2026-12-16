@@ -103,9 +103,10 @@ function sectionOf(manifest: Record<string, unknown>, field: string): Record<str
 export function replaceFile(path: string, content: string): void {
   const target = realpathSync(path);
   const temporary = `${target}.${process.pid}.tmp`;
+  const mode = statSync(target).mode & 0o7777;
   try {
-    writeFileSync(temporary, content);
-    chmodSync(temporary, statSync(target).mode & 0o7777);
+    writeFileSync(temporary, content, { mode });
+    chmodSync(temporary, mode);
     renameSync(temporary, target);
   } catch (error) {
     rmSync(temporary, { force: true });
@@ -114,20 +115,20 @@ export function replaceFile(path: string, content: string): void {
 }
 
 /**
- * The lines the project's `package.json` lists in its dependency fields; `dependencies` wins over
- * the others. Throws when the file cannot be read or parsed.
+ * Whether the project's `package.json` still holds every line, in every dependency field that lists
+ * the package, as `writeDependencyLines` writes it; `false` when the file cannot be read.
  */
-export function readDependencyLines(cwd: string): ReadonlyMap<string, string> {
-  const manifest: Record<string, unknown> = JSON.parse(
-    readFileSync(join(cwd, 'package.json'), 'utf-8'),
-  );
-  return new Map(
-    [...DEPENDENCY_FIELDS]
-      .reverse()
-      .flatMap((field) =>
-        Object.entries(sectionOf(manifest, field)).flatMap(([name, line]) =>
-          typeof line === 'string' ? [[name, line] as const] : [],
-        ),
-      ),
-  );
+export function linesStillWritten(cwd: string, lines: ReadonlyMap<string, string>): boolean {
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));
+  } catch {
+    return false;
+  }
+  return [...lines].every(([name, line]) => {
+    const listed = DEPENDENCY_FIELDS.map((field) => sectionOf(manifest, field)[name]).filter(
+      (value) => value !== undefined,
+    );
+    return listed.length > 0 && listed.every((value) => value === line);
+  });
 }

@@ -11,7 +11,8 @@ import {
 } from 'node:fs';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { replaceFile, writeDependencyLines } from '../../src/orm/init-packages';
+import { linesStillWritten, replaceFile, writeDependencyLines } from '../../src/orm/init-packages';
+import { declaredPackages } from '../../src/orm/init-target-package';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 let projectDir: string;
@@ -110,6 +111,20 @@ describe('replacing a file', () => {
     });
   });
 
+  it('restores mode bits the umask removes', () => {
+    const target = join(projectDir, 'package.json');
+    writeFileSync(target, '{}');
+    chmodSync(target, 0o644);
+    const umask = process.umask(0o077);
+    try {
+      replaceFile(target, '{ "name": "app" }');
+    } finally {
+      process.umask(umask);
+    }
+
+    expect(statSync(target).mode & 0o777).toBe(0o644);
+  });
+
   it('replaces the file a symlink points to and keeps the link', () => {
     const real = join(projectDir, 'shared', 'package.json');
     mkdirSync(join(projectDir, 'shared'));
@@ -134,5 +149,48 @@ describe('replacing a file', () => {
       temporary: existsSync(`${target}.${process.pid}.tmp`),
       target: existsSync(join(target, 'occupied')),
     }).toEqual({ temporary: false, target: true });
+  });
+});
+
+describe('whether package.json still holds the lines init wrote', () => {
+  it('holds them when every field that lists a package has its line', () => {
+    writeManifest(
+      JSON.stringify({ dependencies: { prisma: '8.1.2' }, devDependencies: { prisma: '8.1.2' } }),
+    );
+
+    expect(linesStillWritten(projectDir, new Map([['prisma', '8.1.2']]))).toBe(true);
+  });
+
+  it('does not hold them when one of two fields changed', () => {
+    writeManifest(
+      JSON.stringify({ dependencies: { prisma: '8.1.2' }, devDependencies: { prisma: '^8.1.2' } }),
+    );
+
+    expect(linesStillWritten(projectDir, new Map([['prisma', '8.1.2']]))).toBe(false);
+  });
+
+  it('does not hold them when the file cannot be read', () => {
+    writeManifest('{ not json');
+
+    expect(linesStillWritten(projectDir, new Map([['prisma', '8.1.2']]))).toBe(false);
+  });
+});
+
+describe('the lines package.json declares', () => {
+  it('reads a package in several fields as npm does: optionalDependencies, then dependencies, then devDependencies, then the peer range', () => {
+    writeManifest(
+      JSON.stringify({
+        peerDependencies: { a: '^1.0.0', b: '^1.0.0', c: '^1.0.0' },
+        devDependencies: { a: '1.0.1', b: '1.0.1', c: '1.0.1' },
+        dependencies: { b: '1.0.2', c: '1.0.2' },
+        optionalDependencies: { c: '1.0.3' },
+      }),
+    );
+
+    expect(Object.fromEntries(declaredPackages(projectDir))).toEqual({
+      a: '1.0.1',
+      b: '1.0.2',
+      c: '1.0.3',
+    });
   });
 });
