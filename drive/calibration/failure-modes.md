@@ -1096,3 +1096,27 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** Before pointing users at a different API, compare the two interfaces option by option and list what the replacement does not accept. If anything is missing, keep the old API, or add what is missing first.
 
 **Reference incident.** Reduce exports, 2026-12: the toolchain's `cli/config-types` path was removed and its generic `defineConfig` sent applications to the facade's `defineConfig`. A bot review pointed out that the facade's helper supplies its own driver, takes only a string connection, requires a contract and rejects `migrations.module`, so a config that names its own family, target, adapter and driver could not move. The path was restored and kept as a listed exception (TML-4078).
+
+### F67. An error gets a field of its own to tell its cases apart, or a case gets a name the project invented
+
+**Symptom.** One error code covers several situations, and its `--json` payload carries a new field (`situation: 'releaseCandidateSchema'`) that says which one. Or a message, note or name calls an existing concept by a new name ("Prisma's space", "the release candidates' tables") when the project's vocabulary already has one ("the Prisma contract space").
+
+**Root cause.** The writer needed to tell two things apart and added the nearest new word, without asking whether the system already distinguishes them. Error codes are how this repository tells failures apart, and the glossary names the concepts; an extra field or name adds a second scheme that callers and readers must learn, and that freezes at `8.0.0`.
+
+**Detection signal.** A new key in an error's `meta` whose values name cases; a noun phrase in a message or doc that does not appear in the glossary or the code's type names.
+
+**Mitigation.** If callers must act differently on two cases, give each its own error code. If they act the same, use one code with no case field. Name a concept with the word the glossary or the code already uses for it, and if the concept is the same as an existing one with a new implementation, keep the existing name.
+
+**Reference incident.** Prisma's own tables, 2026-12: `CONTRACT.PRISMA_SPACE_BEHIND` carried `meta.situation`, a value named after PostgreSQL's schema rename, and notes called the space "the Prisma space" and the release candidates' layout "the release candidates' tables". prisma/orm#31429 renamed the code to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload, and prisma/orm#31450 reworded the messages to "the records Prisma keeps for itself in this database".
+
+### F68. A reader is designed to explain a state that its data cannot tell apart
+
+**Symptom.** A spec has a viewer or an API explain why something is missing ("storing is turned off", "the snapshot could not be read"), or a doc comment says the caller can tell those reasons apart. The data the reader has records only that the thing is missing.
+
+**Root cause.** The design listed the causes of the state and gave each its message, without checking what the reader can see. A missing row looks the same whatever caused it.
+
+**Detection signal.** A message or doc that names a cause, where the code that chooses it reads only presence or absence.
+
+**Mitigation.** Before designing messages per cause, list what the reader receives. Where causes cannot be told apart, show one plain, consistent state and say only what is known.
+
+**Reference incident.** Prisma's own tables, 2026-12: the first scope for Prisma Studio and the Console had them explain why a migration's contract was not stored. Neither can know: the ledger row simply has no contract. The slice was cut to one simple, consistent display (prisma/studio#1687, prisma/pdp-control-plane#6574). The doc comment of `ControlClient.readContract` had made the same claim, and prisma/orm#31453 corrected it.
