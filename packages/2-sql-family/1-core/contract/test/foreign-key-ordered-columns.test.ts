@@ -123,6 +123,20 @@ describe('declared indexes that stay separate', () => {
     expect(materialize([], [asc, desc]).indexes).toEqual([asc.index, desc.index]);
   });
 
+  it('keeps an unnamed index beside a unique index that orders the same columns differently', () => {
+    const asc = declared(['author_id', 'created_at']);
+    const unique = declared([DESC('author_id'), 'created_at'], { unique: true });
+    expect(materialize([], [asc, unique]).indexes).toEqual([asc.index, unique.index]);
+  });
+
+  it('removes an unnamed index that a unique index with the same ordering serves', () => {
+    const plain = declared(['author_id', 'created_at']);
+    const unique = declared([{ name: 'author_id', direction: 'asc' }, 'created_at'], {
+      unique: true,
+    });
+    expect(materialize([], [plain, unique]).indexes).toEqual([unique.index]);
+  });
+
   it('merges two identical descending indexes', () => {
     const first = declared([DESC('author_id')]);
     const second = declared([DESC('author_id')]);

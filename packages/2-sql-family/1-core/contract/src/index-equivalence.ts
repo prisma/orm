@@ -1,4 +1,4 @@
-import { indexColumnName } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { SqlIndexIR } from '@internal/sql-schema-ir/types';
 import type { IndexInput } from './ir/sql-index';
 
@@ -19,17 +19,7 @@ export function identicalIndexes(a: SqlIndexIR, b: SqlIndexIR): boolean {
 
 /** The index the contract build derives to back a foreign key on `columns`, as the planner sees it. */
 export function derivedBackingIndexNode(columns: readonly string[]): SqlIndexIR {
-  return new SqlIndexIR({
-    naming: { kind: 'exact', name: 'derived backing index' },
-    columns,
-    where: undefined,
-    unique: false,
-    type: undefined,
-    options: undefined,
-    annotations: undefined,
-    dependsOn: undefined,
-    partial: false,
-  });
+  return plainIndexNode(columns, false);
 }
 
 /** Whether `index` is a plain non-unique index on exactly `columns` by name, in any ordering: it serves the lookups of a foreign key on `columns` as the derived backing index does. */
@@ -70,11 +60,12 @@ export function startsWithColumns(columns: readonly string[], leading: readonly 
 }
 
 /**
- * The key that serves every lookup of `index`, when `index` is a plain non-unique index: one the planner sees as identical to an index derived on its columns. A unique index serves only when it has no predicate.
+ * The key that serves every lookup of `index`, when `index` is a plain non-unique index: one the planner sees as identical to an index derived on its columns. A unique index serves only when it has no predicate. With `uniqueIndexOrdering: 'compared'` it also has to order its columns as `index` does, which a declared index needs, since it can serve an ordered scan; a derived backing index serves only the lookups of its foreign key, which any ordering serves, so it passes `'ignored'`.
  */
 export function servingKey<TIndex, TUnique extends Keyed, TPrimaryKey extends Keyed>(
   index: SqlIndexIR,
   table: KeyedTable<TIndex, TUnique, TPrimaryKey>,
+  uniqueIndexOrdering: 'compared' | 'ignored',
 ): ServingKey<TIndex, TUnique, TPrimaryKey> | undefined {
   if (index.columns === undefined) return undefined;
   const columns = index.columns.map(indexColumnName);
@@ -92,7 +83,9 @@ export function servingKey<TIndex, TUnique extends Keyed, TPrimaryKey extends Ke
       node.unique &&
       node.where === undefined &&
       node.columns !== undefined &&
-      sameColumns(node.columns.map(indexColumnName), columns)
+      (uniqueIndexOrdering === 'ignored'
+        ? sameColumns(node.columns.map(indexColumnName), columns)
+        : identicalIndexes(plainIndexNode(node.columns, false), index))
     );
   });
   return uniqueIndex === undefined ? undefined : { kind: 'index', index: uniqueIndex };
@@ -109,7 +102,7 @@ export function derivedBackingIndexIsRedundant<
   const derived = derivedBackingIndexNode(columns);
   return (
     table.indexes.some((index) => plainIndexOnColumns(table.nodeOf(index), columns)) ||
-    servingKey(derived, table) !== undefined
+    servingKey(derived, table, 'ignored') !== undefined
   );
 }
 
@@ -118,18 +111,21 @@ type NamedKey = Keyed & { readonly name?: string | undefined };
 /** Whether the planner sees `index` as a plain index: its columns, uniqueness and nothing else. */
 function isPlainIndexNode(index: SqlIndexIR): boolean {
   if (index.columns === undefined) return false;
-  const plain = new SqlIndexIR({
+  return identicalIndexes(index, plainIndexNode(index.columns, index.unique));
+}
+
+function plainIndexNode(columns: readonly IndexColumn[], unique: boolean): SqlIndexIR {
+  return new SqlIndexIR({
     naming: { kind: 'exact', name: 'plain index' },
-    columns: index.columns,
+    columns,
     where: undefined,
-    unique: index.unique,
+    unique,
     type: undefined,
     options: undefined,
     annotations: undefined,
     dependsOn: undefined,
     partial: false,
   });
-  return identicalIndexes(index, plain);
 }
 
 /**

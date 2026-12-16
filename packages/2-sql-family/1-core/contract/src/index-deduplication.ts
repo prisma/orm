@@ -90,12 +90,11 @@ export function deduplicateIndexes(input: {
 
   const survivors = input.indexes.filter((candidate) => !replacements.has(candidate));
   for (const candidate of survivors) {
-    const servedBy = servingKey(nodeOf(candidate), {
-      indexes: survivors,
-      nodeOf,
-      uniques: input.uniques,
-      primaryKey: input.primaryKey,
-    });
+    const servedBy = servingKey(
+      nodeOf(candidate),
+      { indexes: survivors, nodeOf, uniques: input.uniques, primaryKey: input.primaryKey },
+      candidate.origin === 'derived' ? 'ignored' : 'compared',
+    );
     if (servedBy === undefined) continue;
     if (candidate.origin === 'named') {
       warnings.push(redundantIndexWarning(tableName, candidate, servedBy));
