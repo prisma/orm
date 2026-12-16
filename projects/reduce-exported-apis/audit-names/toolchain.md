@@ -8,7 +8,7 @@ The census read this repository at `0f913a345b514926ce5cc0d212ba64e861f4d8d4` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 126, ea 0, remove 217.
+Totals, without those paths: keep 128, ea 0, remove 217.
 
 ### `cli` (keep 3, ea 0, remove 4)
 
@@ -31,7 +31,7 @@ Totals, without those paths: keep 126, ea 0, remove 217.
 | `defineConfig` | keep | kept with the re-export rule's exception: a hand-assembled config imports the generic `defineConfig` from here, which a facade's `defineConfig` does not replace, and shipped application guides told such configs to use this path | upgrade guides and release notes (10); our packages: postgres-contrib, extension-pgvector, extension-postgis, extension-supabase (ea) and 4 more |
 | `PrismaConfig` | remove | it re-exports another package's declaration; that package still publishes it, and only a database's facade passes on another package's names | upgrade guides and release notes (5); other packages' tests (1); the same declaration stays on `@prisma/orm-framework/config/config-types` |
 
-### `cli/control-api` (keep 49, ea 0, remove 85)
+### `cli/control-api` (keep 51, ea 0, remove 85)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
@@ -58,6 +58,7 @@ Totals, without those paths: keep 126, ea 0, remove 217.
 | `ContractSpaceSeedPhaseInputs` | remove | nothing imports it | nobody |
 | `ContractSpaceSeedPhaseRecord` | remove | only its own workspace package uses it | its own workspace package |
 | `ContractSpaceSeedPhaseResult` | remove | nothing imports it | nobody |
+| `ContractStoringOption` | keep | 5: `ControlClient` names it | nobody |
 | `ControlActionName` | keep | 5: `ControlProgressEvent` names it | nobody |
 | `ControlClient` | keep | 3 | applications' tests (examples/multi-extension-monorepo, examples/prisma-8-demo and 1 more); upgrade guides and release notes (2); our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more |
 | `ControlClientOptions` | keep | 3 | our packages: mongo (ea), mysql (ea), mariadb (ea), postgres and 1 more |
@@ -131,6 +132,7 @@ Totals, without those paths: keep 126, ea 0, remove 217.
 | `PlanQuestion` | keep | 5: `AnswerPlanQuestions` names it | upgrade guides and release notes (2) |
 | `PlanQuestionVerb` | keep | 5: `PlanQuestion` names it | upgrade guides and release notes (2) |
 | `preflightRefAdvancement` | remove | only its own workspace package uses it | upgrade guides and release notes (2); its own workspace package |
+| `ReadContractResult` | keep | 5: `ControlClient` names it | nobody |
 | `readMigrationRefs` | remove | nothing imports it | nobody |
 | `RefAdvancementFields` | keep | 2 | docs (1) |
 | `refuseContractSpaceIntegrity` | remove | only its own workspace package uses it | its own workspace package |

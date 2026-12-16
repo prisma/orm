@@ -8,7 +8,7 @@ The census read this repository at `7d974720e5200c64aef2bdb935e2f1592d81b6f4` an
 
 Names on paths that re-export a package's subpaths whole, whether the build makes the path or a root module does, are summarised per path; their rows are the modules'.
 
-Totals, without those paths: keep 1008, ea 0, remove 273.
+Totals, without those paths: keep 1009, ea 0, remove 273.
 
 ### `builder/runtime` (keep 5, ea 0, remove 2)
 
@@ -780,13 +780,14 @@ This path re-exports `contract/index-types`, `contract/types`, `contract/sql-exp
 | `VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED` | remove | only tests outside its workspace package use it, so it moves to the workspace package's unpublished `test` subpath | other packages' tests (5) |
 | `WorkingSchemaOrigins` | keep | 5: `NO_RENAMED_ORIGINS` names it | nobody |
 
-### `family/control-adapter` (keep 4, ea 0, remove 1)
+### `family/control-adapter` (keep 5, ea 0, remove 1)
 
 | Name | Decision | Test | Who uses it |
 | --- | --- | --- | --- |
 | `ExecuteRequestLowerer` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
 | `Lowerer` | keep | 3 | our packages: target-postgres, target-sqlite (ea) |
 | `resolveIntrospectedColumnType` | keep | 3 | our packages: target-mysql (ea), target-postgres, target-sqlite (ea) |
+| `SqlContractStore` | keep | 5: `SqlControlAdapterDescriptor` names it | nobody |
 | `SqlControlAdapter` | keep | 3 | upgrade guides and release notes (3); our packages: target-mysql (ea), target-mariadb (ea), target-postgres, target-sqlite (ea) |
 | `SqlControlAdapterDescriptor` | remove | only its own workspace package uses it | its own workspace package |
 
