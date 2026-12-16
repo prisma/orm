@@ -148,7 +148,9 @@ function resolveContractConfig(
 function dbOf(db: PostgresConfigOptions['db']): PostgresConfigOptions['db'] {
   if (db === undefined) return db;
   const { connection, ...rest } = db;
-  return typeof connection === 'object' && connection !== null && connection.url === undefined
+  return typeof connection === 'object' &&
+    connection !== null &&
+    (connection.url === undefined || connection.url === '')
     ? rest
     : db;
 }

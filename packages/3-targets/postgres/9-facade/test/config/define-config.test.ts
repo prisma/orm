@@ -201,6 +201,18 @@ describe('defineConfig facade', () => {
     expect(config.db).toEqual({ ledgerContracts: true });
   });
 
+  it('gives no connection for a connection object whose url is empty, as for an empty url string', () => {
+    const config = defineConfig({
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+      },
+      db: { connection: { url: '', password: 'x' }, ledgerContracts: true },
+    });
+
+    expect(config.db).toEqual({ ledgerContracts: true });
+  });
+
   it('passes migrations config through', () => {
     const config = defineConfig({
       contract: {
