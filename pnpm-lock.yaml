@@ -7618,8 +7618,8 @@ importers:
   test/type-perf:
     dependencies:
       '@prisma/cli-engine':
-        specifier: 0.10.4
-        version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
+        specifier: 0.12.1
+        version: 0.12.1(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/orm-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../../packages/9-public/@prisma/orm-postgres
