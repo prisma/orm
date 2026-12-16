@@ -1,4 +1,5 @@
 import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import { type IndexColumn, nameOf } from '@internal/sql-schema-ir/naming';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,7 @@ import {
   type ForeignKeyAuthoringInput,
   materializeForeignKeysAndIndexes,
 } from '../src/foreign-key-materialization';
-import type { IndexCandidate } from '../src/index-deduplication';
+import { deduplicateIndexes, type IndexCandidate } from '../src/index-deduplication';
 import { lowerAuthoredIndex } from '../src/index-naming';
 import { Index } from '../src/ir/sql-index';
 import type { SqlStorage } from '../src/types';
@@ -141,6 +142,57 @@ describe('declared indexes that stay separate', () => {
     const first = declared([DESC('author_id')]);
     const second = declared([DESC('author_id')]);
     expect(materialize([], [first, second]).indexes).toEqual([first.index]);
+  });
+
+  it('removes an unnamed descending index that a unique descending index serves', () => {
+    const desc = declared([DESC('author_id')]);
+    const unique = declared([DESC('author_id')], { unique: true });
+    expect(materialize([], [desc, unique]).indexes).toEqual([unique.index]);
+  });
+});
+
+describe('a declared index with ordering beside a key on its columns', () => {
+  function deduplicate(
+    indexes: readonly IndexCandidate[],
+    keys: {
+      readonly uniques?: readonly { readonly columns: readonly string[] }[];
+      readonly primaryKey?: { readonly columns: readonly string[] };
+    } = {},
+  ) {
+    const warnings: AuthoringWarning[] = [];
+    const result = deduplicateIndexes({
+      tableName: 'post',
+      indexes,
+      uniques: keys.uniques ?? [],
+      primaryKey: keys.primaryKey,
+      warnings,
+    });
+    return { indexes: result.indexes, warnings: warnings.map((warning) => warning.code) };
+  }
+
+  it('is kept with a redundancy warning when named and served by a unique descending index', () => {
+    const named = declared([DESC('author_id')], { map: 'post_author_desc' });
+    const unique = declared([DESC('author_id')], { unique: true });
+    expect(deduplicate([named, unique])).toEqual({
+      indexes: [named, unique],
+      warnings: ['PN_INDEX_REDUNDANT'],
+    });
+  });
+
+  it('is kept beside a unique constraint on the same columns', () => {
+    const desc = declared([DESC('author_id')]);
+    expect(deduplicate([desc], { uniques: [{ columns: ['author_id'] }] })).toEqual({
+      indexes: [desc],
+      warnings: [],
+    });
+  });
+
+  it('is kept beside a primary key on the same columns', () => {
+    const desc = declared([DESC('author_id')]);
+    expect(deduplicate([desc], { primaryKey: { columns: ['author_id'] } })).toEqual({
+      indexes: [desc],
+      warnings: [],
+    });
   });
 });
 

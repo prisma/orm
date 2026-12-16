@@ -60,7 +60,7 @@ export function startsWithColumns(columns: readonly string[], leading: readonly 
 }
 
 /**
- * The key that serves every lookup of `index`, when `index` is a plain non-unique index: one the planner sees as identical to an index derived on its columns. A unique index serves only when it has no predicate. With `uniqueIndexOrdering: 'compared'` it also has to order its columns as `index` does, which a declared index needs, since it can serve an ordered scan; a derived backing index serves only the lookups of its foreign key, which any ordering serves, so it passes `'ignored'`.
+ * The key that serves every lookup of `index`, when `index` is a plain non-unique index in any ordering. The primary key and a unique constraint have no ordering, so they serve only an index without one. A unique index serves only when it has no predicate. With `uniqueIndexOrdering: 'compared'` it also has to order its columns as `index` does, which a declared index needs, since it can serve an ordered scan; a derived backing index serves only the lookups of its foreign key, which any ordering serves, so it passes `'ignored'`.
  */
 export function servingKey<TIndex, TUnique extends Keyed, TPrimaryKey extends Keyed>(
   index: SqlIndexIR,
@@ -69,14 +69,14 @@ export function servingKey<TIndex, TUnique extends Keyed, TPrimaryKey extends Ke
 ): ServingKey<TIndex, TUnique, TPrimaryKey> | undefined {
   if (index.columns === undefined) return undefined;
   const columns = index.columns.map(indexColumnName);
-  if (!identicalIndexes(index, derivedBackingIndexNode(columns))) {
-    return undefined;
+  if (!plainIndexOnColumns(index, columns)) return undefined;
+  if (identicalIndexes(index, derivedBackingIndexNode(columns))) {
+    if (table.primaryKey !== undefined && sameColumns(table.primaryKey.columns, columns)) {
+      return { kind: 'primaryKey', primaryKey: table.primaryKey };
+    }
+    const unique = table.uniques.find((constraint) => sameColumns(constraint.columns, columns));
+    if (unique !== undefined) return { kind: 'uniqueConstraint', unique };
   }
-  if (table.primaryKey !== undefined && sameColumns(table.primaryKey.columns, columns)) {
-    return { kind: 'primaryKey', primaryKey: table.primaryKey };
-  }
-  const unique = table.uniques.find((constraint) => sameColumns(constraint.columns, columns));
-  if (unique !== undefined) return { kind: 'uniqueConstraint', unique };
   const uniqueIndex = table.indexes.find((candidate) => {
     const node = table.nodeOf(candidate);
     return (
