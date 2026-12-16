@@ -1060,3 +1060,39 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** When a slice merges in another repository, read its pull request description against every document in this repository that names that repository's behaviour (decision records, the `prisma-8` skill, the error reference), and correct them in the project's next pull request.
 
 **Reference incident.** Database change policies, 2026-11: ADR 320 and the plan said a Composer deploy would accept `permitPolicyChange` and pass it to the ORM. prisma/composer#463 chose never to give that consent, because a setting on the deployment would stay in place after the change it was meant for. ADR 320 still described the setting, and the `prisma-8` skill still said deploys migrate to the contract built with the deploy, until the close-out corrected both two weeks later.
+
+### F64. A use found in another repository is counted as an outside user, and it is a copy of our own skill or guide
+
+**Symptom.** A decision keeps a published name, path or re-export because "an outside product imports it". The import is in another repository's copy of our own agent skill or upgrade guide (for example under its `.agents/skills/` folder), not in that product's code.
+
+**Root cause.** A census that scans other repositories for imports of our names counts every file it finds. Our skills and upgrade guides are installed into other repositories as copies, and their code samples import our names, so our own documentation shows up as evidence that someone outside uses them.
+
+**Detection signal.** The only outside evidence for a name is under a folder that holds installed skills or copied guides, or the file is byte-for-byte one of ours.
+
+**Mitigation.** Exclude installed skill folders and copies of our guides when scanning other repositories, and before keeping anything on outside evidence, open the file the evidence names and confirm it is the product's own code.
+
+**Reference incident.** Reduce exports, 2026-12: the MongoDB family's `EnumTypeHandle` re-export, and the SQL family's `Scalars` and `Shape`, were kept as "an outside product imports it". The only hits were copies of the `prisma-8` skill in another repository's `.agents/` folder. A later review found it, and the re-exports left.
+
+### F65. Emptying a module's exports passes typecheck, and a test fixture that loads the module by file path fails at runtime
+
+**Symptom.** A change removes every export of a module, or the module itself, and typecheck and the touched test files pass. CI then fails in unrelated-looking tests, such as a migration that reports "No config found", because a fixture wrote a file that imports the module through a `file://` URL built from its source path.
+
+**Root cause.** A scan for importers of a module searches import specifiers (`@internal/cli/config-types`), and typecheck follows them. A fixture that builds the module's path as a string (`pathToFileURL(resolve(repoRoot, 'packages/.../src/exports/config-types.ts'))`) and writes it into a generated file is seen by neither; the failure only appears when the generated file runs.
+
+**Detection signal.** A module under `src/exports/` that loses its last export, or is deleted.
+
+**Mitigation.** Before emptying or deleting an exported module, search the repository for its file path as text (`src/exports/<name>.ts`), as well as its package specifier, and run the test files that do. Prefer removing a published subpath that would otherwise be empty over leaving it published with nothing in it.
+
+**Reference incident.** Reduce exports, 2026-12: removing the toolchain's re-exports left `packages/1-framework/3-tooling/cli/src/exports/config-types.ts` empty. The render round-trip tests of two adapters and the MongoDB migration test wrote a `prisma.config.ts` importing `defineConfig` from that file by path, and failed in CI with `CLI.MIGRATION_CONFIG_NOT_FOUND`.
+
+### F66. Users are sent to a replacement API that does not accept what they were doing
+
+**Symptom.** A change stops publishing an API and its guide tells users to use another one, described as doing the same job. Users whose code used an option or a shape the replacement does not accept are left with nothing that works.
+
+**Root cause.** The replacement was judged by its name and its common use. Nobody compared its interface with the removed one, so the cases only the removed one served were not seen.
+
+**Detection signal.** A guide or break record that says "use X instead" where X is a different function, not the same declaration at another path.
+
+**Mitigation.** Before pointing users at a different API, compare the two interfaces option by option and list what the replacement does not accept. If anything is missing, keep the old API, or add what is missing first.
+
+**Reference incident.** Reduce exports, 2026-12: the toolchain's `cli/config-types` path was removed and its generic `defineConfig` sent applications to the facade's `defineConfig`. A bot review pointed out that the facade's helper supplies its own driver, takes only a string connection, requires a contract and rejects `migrations.module`, so a config that names its own family, target, adapter and driver could not move. The path was restored and kept as a listed exception (TML-4078).

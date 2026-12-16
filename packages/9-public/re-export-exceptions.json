@@ -1,5 +1,5 @@
 {
-  "$comment": "Re-exports of another published package's names that a package other than a facade keeps, each with its reason; scripts/lint-only-facades-re-export.mjs reads it. A reason gives the test of the name method (projects/reduce-exported-apis/slices/5-framework-names.md) that keeps the path.",
+  "$comment": "Re-exports of another published package's names that a package other than a facade keeps, each with its reason; scripts/lint-only-facades-re-export.mjs reads it. ADR 345 says which reasons keep a re-export.",
   "exceptions": [
     {
       "package": "@prisma/orm-family-mongo",

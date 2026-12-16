@@ -133,6 +133,8 @@ Each removed column helper of `target/codecs` and the column of `@prisma/orm-tar
 
 Where the table says None, no published column has that codec. Declare the column with a column type descriptor that names the codec, such as `field.column({ codecId: 'pg/uuid@1' } as const)`, adding `typeParams` for a parameterized type, such as `{ codecId: 'pg/char@1', typeParams: { length: 10 } }`.
 
+The same applies to a helper called without its precision or length: `pgNumericColumn()`, `pgNumericBigNumberColumn()`, `pgBitColumn()` and `pgVarbitColumn()` declared a column whose `typeParams` is empty, with no precision or length, which `numericStringColumn`, `numericBigNumberColumn`, `bitColumn` and `varbitColumn` cannot, because each requires the precision or length. Keep the column as it is stored with a descriptor that has no `typeParams`, such as `field.column({ codecId: 'pg/numeric@1' } as const)`, `{ codecId: 'pg/numeric-bignumber@1' }`, `{ codecId: 'pg/bit@1' }` or `{ codecId: 'pg/varbit@1' }`.
+
 ### The PostgreSQL facade's forwarded paths
 
 `@prisma/orm-postgres` forwards these target paths whole, so the facade path loses the same names:
