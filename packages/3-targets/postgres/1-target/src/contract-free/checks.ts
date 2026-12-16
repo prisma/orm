@@ -303,7 +303,7 @@ export function columnTypeAst(options: {
   const qualifiedFormatType = cfExpr.fn({
     method: 'qualified_format_type',
     template:
-      '(SELECT quote_ident("tn"."nspname") || \'.\' || format_type("t"."oid", {{arg0}}) FROM "pg_catalog"."pg_type" AS "t" JOIN "pg_catalog"."pg_namespace" AS "tn" ON "tn"."oid" = "t"."typnamespace" WHERE "t"."oid" = {{self}})',
+      '(SELECT quote_ident("tn"."nspname") || \'.\' || format_type("t"."oid", {{arg0}}) FROM "pg_catalog"."pg_type" AS "t" JOIN "pg_catalog"."pg_namespace" AS "tn" ON "tn"."oid" = "t"."typnamespace" WHERE "t"."oid" = {{self}} AND "tn"."nspname" <> \'pg_catalog\')',
     self: cfExpr.columnRef('a', 'atttypid'),
     args: [cfExpr.columnRef('a', 'atttypmod')],
     returns: { codecId: PG_TEXT_CODEC_ID, nullable: true },

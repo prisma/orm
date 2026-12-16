@@ -13,7 +13,7 @@ changes:
 
 ## `type-text-names-its-schema`
 
-Applies to a PostgreSQL extension that declares a type with `sqlDataType` from `@prisma/orm-family-sql/contract/data-type` and writes it with its schema. Mark the text with the schema as the one the catalog prints, and remove the text without the schema if the declaration has it only so that columns are recognised.
+Applies to a PostgreSQL extension that declares a type with `sqlDataType` from `@prisma/orm-family-sql/contract/data-type` and writes it with its schema. Add `catalog: true` to the text with the schema: a text marked only `written` never recognises a column. Remove the text without the schema. Keep it only if users can install the type in a schema other than the one the text names.
 
 Before:
 

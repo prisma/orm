@@ -10,6 +10,7 @@ import {
   type SqlTypeParams,
   sqlDataType,
 } from '@internal/sql-contract/data-type';
+import { columnTypeAst } from '@internal/target-postgres/contract-free';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { AlterColumnTypeCall } from '@internal/target-postgres/op-factory-call';
 import { type as arktype } from 'arktype';
@@ -231,6 +232,23 @@ describe('the ALTER COLUMN TYPE postcheck', { concurrent: false }, () => {
     await driver!.query('DROP SCHEMA "My Ext" CASCADE');
 
     expect({ offPath, onPath }).toEqual({ offPath: true, onPath: true });
+  });
+
+  it('fails for a raw built-in type written with pg_catalog, as verify does', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('DROP TABLE IF EXISTS "t"');
+    await driver!.query('CREATE TABLE "t" (id int4 PRIMARY KEY, c tsvector)');
+    const { sql, params } = await controlAdapter.lowerToExecuteRequest(
+      columnTypeAst({
+        schema: UNBOUND_NAMESPACE_ID,
+        table: 't',
+        column: 'c',
+        expectedType: 'pg_catalog.tsvector',
+      }),
+    );
+    const { rows } = await driver!.query<{ result: boolean }>(sql, params ?? []);
+    expect(rows).toEqual([{ result: false }]);
   });
 
   it('fails for an enum column whose type is another enum of the same name in another schema', {
