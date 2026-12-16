@@ -1,8 +1,8 @@
 import {
-  derivedBackingIndexNode,
   identicalIndexes,
   indexNodeOf,
   lowerAuthoredIndex,
+  plainIndexOnColumns,
 } from '@internal/sql-contract/family-wiring';
 import type { IndexInput } from '@internal/sql-contract/types';
 import { indexColumnName } from '@internal/sql-schema-ir/naming';
@@ -200,9 +200,7 @@ export function mergeSharedTable<ForeignKey>(input: {
             );
           }
           return (
-            view.derivesIndex &&
-            isArrayEqual(view.columns, columnNames) &&
-            identicalIndexes(indexNodeOf(loweredOf(index)), derivedBackingIndexNode(columnNames))
+            view.derivesIndex && plainIndexOnColumns(indexNodeOf(loweredOf(index)), view.columns)
           );
         });
       if (!backing) {

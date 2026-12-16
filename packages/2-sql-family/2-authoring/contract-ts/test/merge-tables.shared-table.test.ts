@@ -124,13 +124,20 @@ describe('mergeTables on a table single-table variants share', () => {
     );
   });
 
-  it("names the columns of an ordered index on the variant's foreign key columns", () => {
+  it("accepts an ordered plain index on exactly the variant's foreign key columns", () => {
+    const indexes = [columnIndex([{ name: 'ownerId', direction: 'desc' }])];
+    expect(
+      mergeTables([ownTable(ownerTable), variantOwning('Bug', 'user', { indexes })], []),
+    ).toEqual([{ ...ownerTable, indexes, foreignKeys: [foreignKey('ownerId', 'user')] }]);
+  });
+
+  it("names the columns of a refused ordered index on the variant's foreign key columns", () => {
     expect(() =>
       mergeTables(
         [
           ownTable(ownerTable),
           variantOwning('Bug', 'user', {
-            indexes: [columnIndex([{ name: 'ownerId', direction: 'desc' }])],
+            indexes: [{ ...columnIndex([{ name: 'ownerId', direction: 'desc' }]), unique: true }],
           }),
         ],
         [],
