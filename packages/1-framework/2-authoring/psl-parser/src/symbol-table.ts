@@ -806,7 +806,7 @@ function everyKeyReadIn(symbol: CapabilitiesSymbol, input: PlaceMixinMembersInpu
 
 const TRIVIA: ReadonlySet<string> = new Set(['Whitespace', 'Newline', 'Comment']);
 
-/** The parser leaves the tokens of a member it refuses directly in the block's body, outside any member node. */
+/** The parser leaves the tokens of a member it refuses directly in the block's body, outside any member node; `parse-capabilities.test.ts` pins that layout. */
 function hasRefusedMember(block: SyntaxNode): boolean {
   let inBody = false;
   for (const child of block.children()) {

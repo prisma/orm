@@ -10,6 +10,7 @@ import {
   NamespaceDeclarationAst,
 } from '../src/syntax/ast/declarations';
 import { type AstNode, printSyntax } from '../src/syntax/ast-helpers';
+import { SyntaxNode, SyntaxToken } from '../src/syntax/red';
 import { printTree } from './support';
 
 function parseSchema(source: string, options: Parameters<typeof parse>[2] = {}): ParseResult {
@@ -254,5 +255,40 @@ describe('a capabilities mixin', () => {
     expect(messages(result)).toEqual([
       'PSL_INVALID_CAPABILITIES_MEMBER: Write the capability key alone, as "db.returning", with no "=" and value',
     ]);
+  });
+});
+
+describe('the layout the symbol table relies on to find a refused capabilities member', () => {
+  function looseBodyTokens(block: SyntaxNode): string[] {
+    const loose: string[] = [];
+    let inBody = false;
+    for (const child of block.children()) {
+      if (!(child instanceof SyntaxToken)) continue;
+      if (child.kind === 'LBrace') inBody = true;
+      else if (child.kind === 'RBrace') break;
+      else if (inBody && !['Whitespace', 'Newline', 'Comment'].includes(child.kind)) {
+        loose.push(child.text);
+      }
+    }
+    return loose;
+  }
+
+  it('leaves the tokens of a refused member directly in the block body, outside any member node', () => {
+    const [block] = capabilitiesBlocksOf(
+      parseSchema('capabilities {\n  "db.scalarList"\n  db.lateral\n}').document,
+    );
+
+    expect(looseBodyTokens(block!.syntax)).toEqual(['"db.scalarList"']);
+  });
+
+  it('leaves the tokens of a refused member directly in the body of a capabilities mixin', () => {
+    const { document } = parseSchema('capabilities mixin M {\n  "db.scalarList"\n  db.lateral\n}');
+    const mixin = Array.from(document.syntax.descendants())
+      .flatMap((element) =>
+        element instanceof SyntaxNode ? [MixinDeclarationAst.cast(element)] : [],
+      )
+      .find((found) => found !== undefined);
+
+    expect(looseBodyTokens(mixin!.syntax)).toEqual(['"db.scalarList"']);
   });
 });
