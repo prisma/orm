@@ -16,9 +16,9 @@ The facade is the package an application installs, such as `@prisma/orm-postgres
 
 The Supabase extension writes a version into each emitted contract. It follows the root version, which from release `8.0` is the release number (`8.0.1` at release `8.0`, `X.Y.0` after) and not the package's own version. Making it the package's version would change every emitted `contract.json`, which belongs to the work on stored files, not here. Documented in `docs/oss/versioning.md`.
 
-## Polymorphism is marked "Experimental" in the scorecard files
+## Polymorphism was marked "Experimental"
 
-About twenty `scorecard*.md` files mark polymorphism as "Experimental". Under the maturity levels there is no such word: an API with a plain name inside a GA package is GA. So either polymorphism is GA with PostgreSQL at release `8.0`, or its API gets a name that carries a lower level before then. That is a decision about one feature, for the operator, and belongs with the work that reduces the packages' exports. Raised when slice 2 was handed over.
+The feature scoreboard, now removed, marked polymorphism as "Experimental". Under the maturity levels there is no such word: an API with a plain name inside a GA package is GA. So either polymorphism is GA with PostgreSQL at release `8.0`, or its API gets a name that carries a lower level before then. That is a decision about one feature, for the operator, and belongs with the work that reduces the packages' exports. Raised when slice 2 was handed over.
 
 ## What a package manager writes when `init` gives it a range
 

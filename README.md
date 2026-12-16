@@ -18,7 +18,7 @@
 
 > **Using Prisma 7?** It is maintained for eighteen months after release 8.0; [supported versions](./docs/oss/versioning.md#supported-versions) says what that covers. Its source lives on the [`v7` branch](https://github.com/prisma/orm/tree/v7) of this repository and its docs at [prisma.io/docs/orm/v7](https://www.prisma.io/docs/orm/v7).
 
-> **Prisma 8 is a release candidate.** Release 8.0 is expected in the next four to eight weeks. Until then a release candidate may include breaking changes, and every release ships with an upgrade recipe that the `prisma-8` skill applies for you. The candidate is a complete implementation we stand behind: we treat bugs in it as urgent, and the risk you take on is a feature that is not built yet rather than churn. The [feature scoreboard](./scorecard.md) names every gap. New projects should start here. Existing Prisma 7 applications can migrate incrementally, and Prisma 7 stays maintained on the [`v7` branch](https://github.com/prisma/orm/tree/v7) for eighteen months after release 8.0. Star the repo, follow [@prisma on X](https://pris.ly/x), or read along on the [Prisma blog](https://www.prisma.io/blog).
+> **Prisma 8 is a release candidate.** Release 8.0 is expected in the next four to eight weeks. Until then a release candidate may include breaking changes, and every release ships with an upgrade recipe that the `prisma-8` skill applies for you. The candidate is a complete implementation we stand behind: we treat bugs in it as urgent, and the risk you take on is a feature that is not built yet rather than churn. New projects should start here. Existing Prisma 7 applications can migrate incrementally, and Prisma 7 stays maintained on the [`v7` branch](https://github.com/prisma/orm/tree/v7) for eighteen months after release 8.0. Star the repo, follow [@prisma on X](https://pris.ly/x), or read along on the [Prisma blog](https://www.prisma.io/blog).
 
 **Prisma 8** is a TypeScript rewrite of Prisma ORM, designed to be **extensible**, **composable**, and **AI-agent friendly** by default. Read the [announcement](https://pris.ly/pn-announcement) or start with the [docs](https://www.prisma.io/docs/orm).
 
@@ -102,8 +102,6 @@ From release 8.0, every package has a [maturity level](https://www.prisma.io/doc
 - **SQLite**: Early Access from release 8.0
 - **MySQL**: Early Access from release 8.0, MySQL 8.4 and later ([`@prisma/orm-mysql`](./packages/9-public/@prisma/orm-mysql/README.md))
 - **MariaDB**: Early Access from release 8.0, MariaDB 10.11 and later ([`@prisma/orm-mariadb`](./packages/9-public/@prisma/orm-mariadb/README.md))
-
-See the [feature scoreboard](./scorecard.md) for what PostgreSQL, SQLite and MongoDB support today; it does not yet cover MySQL or MariaDB.
 
 ## Contributing
 
