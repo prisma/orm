@@ -1,0 +1,41 @@
+---
+changes:
+  - id: error-meta-one-name-per-concept
+    summary: |
+      Every error code's `meta` now has one shape wherever it is raised, and names things as the commands' results do: a contract space is `spaceId`, a ref is `ref: { name }` (or `{ name, hash }`), a database signature is `signature: { storageHash, profileHash? }`, a migration is `dirName`, and a contract hash on its own is `storageHash`. Code that reads the `meta` of these errors must read the new names.
+    detection:
+      glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,snap,json,sh,bash,yml,yaml}"
+      matches:
+        - 'SIGNATURE_READ_FAILED|SIGNATURE_ROW_CORRUPT|CONCURRENT_CHANGE|CONTRACT_SPACE_VIOLATION|INVALID_OPERATION_ENTRY|PRINT_UNSUPPORTED|INSTALLED_SPACE_UNREACHABLE|SIGNATURE_ORIGIN_MISMATCH|INVALID_REF_NAME|UNKNOWN_REF\b|NO_INVARIANT_PATH|UNKNOWN_INVARIANT|REF_NOT_RESOLVABLE|BUNDLE_NOT_FOUND_FOR_GRAPH_NODE|REF_NOT_WRITTEN|REF_TARGET_EMPTY|HASH_NOT_IN_GRAPH|REF_SET_BUNDLE_NOT_FOUND|REF_SET_EMPTY_SENTINEL|SAME_SOURCE_AND_TARGET|DATA_PROTECTION_FORBIDS'
+        - '\bmeta\??\.(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier)\b'
+---
+
+## `error-meta-one-name-per-concept`
+
+For every file matched by `detection` that reads the `meta` of one of the error codes below, from a command's `--json` envelope (`error.meta`, or a diagnostic's `meta`) or from a caught error, rename the keys as the table says. A key not listed keeps its name.
+
+| Code | Before | Now |
+| --- | --- | --- |
+| `CONTRACT.SIGNATURE_READ_FAILED` | `space` | `spaceId` |
+| `CONTRACT.SIGNATURE_ROW_CORRUPT` | `space` | `spaceId` |
+| `MIGRATION.CONCURRENT_CHANGE` | `space` | `spaceId` |
+| `MIGRATION.CONTRACT_SPACE_VIOLATION`, raised by a migration runner | `space` | `spaceId` |
+| `MIGRATION.INVALID_OPERATION_ENTRY` | `migration`, `space` | `dirName`, `spaceId` |
+| `CONTRACT.PRINT_UNSUPPORTED`, for a relation into another contract space | `space` | `spaceId` |
+| `MIGRATION.INSTALLED_SPACE_UNREACHABLE` | `signatureHash` | `signature.storageHash` |
+| `MIGRATION.SIGNATURE_ORIGIN_MISMATCH` | `signatureStorageHash`, `signatureProfileHash` | `signature.storageHash`, `signature.profileHash` |
+| `MIGRATION.INVALID_REF_NAME` | `refName` | `ref.name` |
+| `MIGRATION.UNKNOWN_REF` | `refName` | `ref.name` |
+| `MIGRATION.NO_INVARIANT_PATH` | `refName` | `ref.name` |
+| `MIGRATION.UNKNOWN_INVARIANT` | `refName` | `ref.name` |
+| `MIGRATION.REF_NOT_RESOLVABLE` | `refName`, `identifier` | `ref.name`; `identifier`, which always held the same name, is gone |
+| `MIGRATION.BUNDLE_NOT_FOUND_FOR_GRAPH_NODE` | `hash`, `explicitLabel` | `storageHash`, `ref.name` |
+| `MIGRATION.REF_NOT_WRITTEN` | `name`, `hash` | `ref.name`, `ref.hash` |
+| `MIGRATION.REF_TARGET_EMPTY` | `name` | `ref.name` |
+| `MIGRATION.HASH_NOT_IN_GRAPH` | `resolvedHash`, or `hash` where a command resolved a hash outside `migration plan`, `migration new` and `migration ref set` | `storageHash` |
+| `MIGRATION.REF_SET_BUNDLE_NOT_FOUND` | `hash` | `storageHash` |
+| `MIGRATION.REF_SET_EMPTY_SENTINEL` | `hash` | `storageHash` |
+| `MIGRATION.SAME_SOURCE_AND_TARGET` | `hash` | `storageHash` |
+| `MIGRATION.DATA_PROTECTION_FORBIDS` | `operations[].migration` | `operations[].dirName` |
+
+`ref` is an object, so a key that was a string becomes a nested read: `meta.refName` is `meta.ref.name`, and `meta.ref` is left out where the key was left out before, for example on `MIGRATION.NO_INVARIANT_PATH` raised for a target rather than a ref.
