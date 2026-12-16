@@ -161,20 +161,33 @@ export interface Binder {
 }
 
 /**
- * Throws when `binder` was built with mixins other than the ones a contract source supplies. A binder built without them reports each supplied inclusion as a mixin it cannot find, and an interpreter that read its keys would add misleading errors of its own, so an interpreter checks this first.
+ * Throws when `binder` was built with mixins other than the ones a contract source supplies. A binder built without them reports each supplied inclusion as a mixin it cannot find, and an interpreter that read its keys would add misleading errors of its own, so an interpreter checks this first. The mixins are compared by name and keys, because loading the config copies the source's fields.
  */
 export function assertBinderSuppliesCapabilityMixins(
   binder: Binder,
   capabilityMixins: readonly CapabilityMixin[] | undefined,
 ): void {
-  const given = binder.capabilityMixins;
-  if (given === capabilityMixins) return;
-  if (given.length === 0 && (capabilityMixins === undefined || capabilityMixins.length === 0)) {
-    return;
-  }
+  if (sameCapabilityMixins(binder.capabilityMixins, capabilityMixins ?? [])) return;
   throw new InvariantError(
     "The binder was built without the capability mixins of the contract source it is interpreted for; pass the source's capabilityMixins to createBinder",
   );
+}
+
+function sameCapabilityMixins(
+  given: readonly CapabilityMixin[],
+  expected: readonly CapabilityMixin[],
+): boolean {
+  if (given === expected) return true;
+  if (given.length !== expected.length) return false;
+  return given.every((mixin, index) => {
+    const other = expected[index];
+    return (
+      other !== undefined &&
+      mixin.name === other.name &&
+      mixin.keys.length === other.keys.length &&
+      mixin.keys.every((key, at) => key === other.keys[at])
+    );
+  });
 }
 
 export interface UnsupportedAttribute {

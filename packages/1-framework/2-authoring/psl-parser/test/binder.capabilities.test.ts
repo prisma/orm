@@ -136,6 +136,22 @@ describe('createBinder() given supplied capability mixins', () => {
     );
   });
 
+  it('passes the check for a copy of the mixins, as loading the config makes', () => {
+    const result = bind('model User {\n  id Int\n}');
+    const copy = supplied.map((mixin) => ({ ...mixin, keys: [...mixin.keys] }));
+
+    expect(() => assertBinderSuppliesCapabilityMixins(result.binder, copy)).not.toThrow();
+  });
+
+  it('fails the check when a mixin has other keys', () => {
+    const result = bind('model User {\n  id Int\n}');
+    const changed = supplied.map((mixin) => ({ ...mixin, keys: [...mixin.keys, 'db.other'] }));
+
+    expect(() => assertBinderSuppliesCapabilityMixins(result.binder, changed)).toThrow(
+      'The binder was built without the capability mixins',
+    );
+  });
+
   it('treats a source with no mixins and a binder given none as the same', () => {
     const result = bind('model User {\n  id Int\n}', []);
 
