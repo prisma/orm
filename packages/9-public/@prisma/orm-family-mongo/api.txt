@@ -807,8 +807,6 @@
 ./contract: const defaultMongoDomainNamespaceId: "unbound"
 ./contract: const defaultMongoStorageNamespaceId: "unbound"
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract: export type Scalars from @prisma/orm-framework/components/runtime
-./contract: export type Shape from @prisma/orm-framework/components/runtime
 ./contract: function applyPolymorphicScopeToMongoIndex(index: MongoIndex, scope: PolymorphicIndexScope): ApplyScopeResult
 ./contract: function buildMongoContractView<TContract extends MongoContract>(contract: TContract): MongoContractView<TContract>
 ./contract: function buildMongoNamespace(input: MongoNamespaceCollectionsInput): MongoNamespace

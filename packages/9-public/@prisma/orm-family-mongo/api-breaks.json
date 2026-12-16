@@ -2210,7 +2210,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5ee871d6fe8f5bd9",
+    "fingerprint": "0d5a06297a9ca132",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {
@@ -2354,7 +2354,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5ee871d6fe8f5bd9",
+    "fingerprint": "0d5a06297a9ca132",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
   },
   {
@@ -2860,5 +2860,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1f5767ecd2582eb6",
     "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+  },
+  {
+    "path": "./contract",
+    "export": "Scalars",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "Shape",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   }
 ]
