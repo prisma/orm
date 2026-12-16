@@ -1,4 +1,5 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import { errorPrismaContractSpaceBehind } from '@internal/errors/control';
 import type {
   ContractSpace,
   ControlFamilyDescriptor,
@@ -65,6 +66,7 @@ function clientWith(
   options: {
     readonly prismaRow?: ContractSignatureRecord | null;
     readonly runnerFailure?: MigrationRunnerFailure;
+    readonly signatures?: () => Promise<ReadonlyMap<string, ContractSignatureRecord>>;
   } = {},
 ) {
   const { prismaRow = signatureAt(PRISMA_TABLES_HEAD) } = options;
@@ -81,7 +83,7 @@ function clientWith(
     accessChangesOf: () => [],
     readAllSignatures: async () => {
       reads.push('readAllSignatures');
-      return new Map();
+      return options.signatures === undefined ? new Map() : options.signatures();
     },
     readDatabaseConfig: async () => ({ policies: undefined }),
   } as unknown as ControlFamilyInstance<string, unknown>;
@@ -236,5 +238,54 @@ describe('bringing the Prisma contract space up to date', () => {
     });
 
     expect(applied).toEqual([{ outcome: 'applied', operationsExecuted: 1 }]);
+  });
+
+  describe("the advice after a failed check of the space's first migration", () => {
+    const failedCheck = migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'a check failed', {
+      meta: {
+        failingSpace: PRISMA_CONTRACT_SPACE_ID,
+        databaseUnchanged: true,
+        failedCheck: {
+          operationId: '_prisma.check',
+          phase: 'precheck',
+          description: 'The role must have CREATE on the database.',
+        },
+      },
+    });
+
+    async function adviceOn(
+      signatures: () => Promise<ReadonlyMap<string, ContractSignatureRecord>>,
+    ): Promise<readonly unknown[] | undefined> {
+      const { client } = clientWith(spaceWithAMigration, {
+        prismaRow: null,
+        runnerFailure: failedCheck,
+        signatures,
+      });
+      const signed = await client.dbSign({ ...dbSignOptions, connection: 'postgres://test' });
+      return signed.ok ? undefined : signed.failure.nextActions;
+    }
+
+    it('does not send a database with no records of an earlier release to the upgrade instructions', async () => {
+      expect(await adviceOn(async () => new Map())).toEqual([
+        expect.objectContaining({ kind: 'user-choice' }),
+      ]);
+    });
+
+    it('sends a database whose records are still where a release candidate kept them to the upgrade instructions', async () => {
+      expect(
+        await adviceOn(async () => {
+          throw errorPrismaContractSpaceBehind({
+            why: 'The database still has the schema prisma_contract.',
+            meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
+          });
+        }),
+      ).toEqual([expect.objectContaining({ label: 'Follow the upgrade instructions' })]);
+    });
+
+    it('sends a signed database to the upgrade instructions', async () => {
+      expect(await adviceOn(async () => new Map([['app', signatureAt('app-head')]]))).toEqual([
+        expect.objectContaining({ label: 'Follow the upgrade instructions' }),
+      ]);
+    });
   });
 });

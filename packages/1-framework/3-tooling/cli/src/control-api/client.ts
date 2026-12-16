@@ -603,9 +603,25 @@ class ControlClientImpl implements ControlClient {
       }
       throw error;
     }
-    if (!applied.ok) return notOk(prismaContractSpaceRunnerFailureError(applied.failure));
+    if (!applied.ok) {
+      const earlierReleaseRecords =
+        applied.failure.meta.failedCheck === undefined || (await this.holdsEarlierReleaseRecords());
+      return notOk(
+        prismaContractSpaceRunnerFailureError(applied.failure, { earlierReleaseRecords }),
+      );
+    }
     if (applied.value.outcome === 'applied') onApplied?.(applied.value);
     return ok(applied.value);
+  }
+
+  /** Whether an earlier release of Prisma 8 recorded anything in the database: a contract signature, or records still where a release candidate kept them, which the family's read refuses. A read that fails for another reason counts too, since a database with nothing in it has nothing to refuse. */
+  private async holdsEarlierReleaseRecords(): Promise<boolean> {
+    const { driver, familyInstance } = await this.ensureConnected();
+    try {
+      return (await familyInstance.readAllSignatures({ driver })).size > 0;
+    } catch {
+      return true;
+    }
   }
 
   async readSignature(): Promise<ContractSignatureRecord | null> {

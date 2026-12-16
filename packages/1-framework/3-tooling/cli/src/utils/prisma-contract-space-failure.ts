@@ -11,16 +11,22 @@ const followTheUpgradeInstructions = {
   url: APP_UPGRADE_GUIDES_URL,
 } as const;
 
+/** What the database held before the failed run: `earlierReleaseRecords` is whether an earlier release of Prisma 8 recorded anything in it, such as a contract signature, or the records a release candidate kept elsewhere. */
+export interface PrismaContractSpaceDatabase {
+  readonly earlierReleaseRecords: boolean;
+}
+
 /**
- * A failure of the migrations of the Prisma contract space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation, and the upgrade instructions say how to meet it. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
+ * A failure of the migrations of the Prisma contract space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation. For a database an earlier release of Prisma 8 recorded something in, the upgrade instructions say how to meet it; a database with no such records is getting Prisma's tables for the first time, and running the command again once the requirement holds creates them. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
  */
 export function prismaContractSpaceRunnerFailureError(
   failure: MigrationRunnerFailure,
+  database: PrismaContractSpaceDatabase,
 ): CliStructuredError {
-  const state =
-    failure.meta.databaseUnchanged === false
-      ? 'The operations that ran before the failure stay applied.'
-      : 'The database is unchanged.';
+  const unchanged = failure.meta.databaseUnchanged !== false;
+  const state = unchanged
+    ? 'The database is unchanged.'
+    : 'The operations that ran before the failure stay applied.';
   const { failedCheck, blockingObjects } = failure.meta;
   const foundObjects = blockingObjects !== undefined && blockingObjects.length > 0;
   const inTheWay = foundObjects
@@ -31,8 +37,24 @@ export function prismaContractSpaceRunnerFailureError(
       ? `${failedCheck.description}${inTheWay}`
       : (failure.why ?? failure.message);
   const common = { meta: failure.meta, docsUrl: docsUrlFor(failure.code), cause: failure };
+  const summary =
+    failedCheck !== undefined && foundObjects
+      ? failure.message
+      : 'The Prisma contract space could not be updated';
+  if (failedCheck !== undefined && !database.earlierReleaseRecords) {
+    const rerun = `run the command again, which ${unchanged ? 'creates them' : 'finishes creating them'}.`;
+    const fix = foundObjects
+      ? `${state} Prisma creates its own tables before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then ${rerun}`
+      : `${state} Prisma creates its own tables before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then ${rerun}`;
+    return new ActionableCliError(failure.code, summary, {
+      why,
+      fix,
+      nextActions: [chooseAction(fix)],
+      ...common,
+    });
+  }
   if (failedCheck !== undefined && foundObjects) {
-    return new ActionableCliError(failure.code, failure.message, {
+    return new ActionableCliError(failure.code, summary, {
       why,
       fix: `${state} Prisma updates its contract space before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
       nextActions: [followTheUpgradeInstructions],
@@ -44,7 +66,7 @@ export function prismaContractSpaceRunnerFailureError(
       ? `stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`
       : 'stopped there; correct the cause above and run the command again.';
   const fix = `${state} Prisma updates its contract space before anything else, and ${next}`;
-  return new ActionableCliError(failure.code, 'The Prisma contract space could not be updated', {
+  return new ActionableCliError(failure.code, summary, {
     why,
     fix,
     nextActions: [failedCheck !== undefined ? followTheUpgradeInstructions : chooseAction(fix)],
