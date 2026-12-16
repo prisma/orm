@@ -148,8 +148,7 @@ describe('init installs', () => {
   const npmLine = (asked: string) => (/^[~^]/.test(asked) ? asked : `^${asked}`);
 
   /** The runs of `<manager> install` with no package names, which install package.json as written. */
-  const plainInstalls = () =>
-    calls.filter((call) => call.args.length === 1 && call.args[0] === 'install');
+  const plainInstalls = () => calls.filter((call) => call.args[0] === 'install');
 
   function listsBefore(dependencies: Record<string, string>): void {
     writeFileSync(
@@ -259,11 +258,9 @@ describe('init installs', () => {
       packageManagerWrites(pnpmLine);
       const writeLines = onRun;
       onRun = (args) =>
-        args.length === 1 && args[0] === 'install'
-          ? { exitCode: 1, stderr: 'ENOTFOUND registry' }
-          : writeLines(args);
+        args[0] === 'install' ? { exitCode: 1, stderr: 'ENOTFOUND registry' } : writeLines(args);
 
-      const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
       expect({
         exitCode: run.exitCode,
@@ -279,7 +276,7 @@ describe('init installs', () => {
             code: 'CLI.INIT_INSTALL_FAILED',
             why: expect.stringContaining('package.json already holds the lines init wrote'),
             nextActions: expect.arrayContaining([
-              expect.objectContaining({ command: expect.stringMatching(/ install$/) }),
+              expect.objectContaining({ command: 'pnpm install --no-frozen-lockfile' }),
             ]),
             meta: {
               linesWritten: {
