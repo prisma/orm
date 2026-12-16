@@ -15,4 +15,4 @@ The runner runs an operation's postchecks before the operation. When they all ho
 
 ## `postgres-postcheck-create-index-ordering`
 
-A matched `ops.json` needs action only when its migration is not applied yet. Write its `ops.json` again before you apply it: run its `migration.ts` (`node migration.ts`), or delete the package and run `prisma migration plan` again. An applied migration needs nothing; its operations do not run again.
+A matched `ops.json` needs action only when its migration is not applied yet. Write its `ops.json` again before you apply it: run its `migration.ts` (`node migration.ts`), which keeps every operation it holds, including ones written by hand. An applied migration needs nothing; its operations do not run again.
