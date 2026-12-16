@@ -76,6 +76,12 @@ One thing must stay fixed for longer than a major: where a release finds the spa
 
 The migrating role must own Prisma's tables, since a later migration that adds a column needs ownership of the table; it needs only `USAGE` and `CREATE` on the schema itself. Renaming a release candidate's schema is the exception: it needs ownership of `prisma_contract`. The first migration checks that before it renames, and a later migration that alters a table checks it in its own precheck, so the role gets a message with the statement that fixes it rather than a database error.
 
+### Its released hashes never change
+
+A database records the hash of each migration of this space it ran and of the contract each one reached. A later release finds the database's form only through those hashes. So once a release has shipped a migration of this space, its hash and the hash of the contract it reaches stay as they are for every later release. A change to the emitter or to the hashing rules that would change them must keep the released ones.
+
+The release candidates shipped migrations of this space that `8.0.0` does not need to keep as steps. At `8.0.0` they are squashed into the fewest migrations possible, and `8.0.0` still recognises every hash a release candidate's database may have recorded, treating it as a database that must run the first migration again. That is safe because each step of the first migration skips what already holds.
+
 ### A database that is ahead of the installed release
 
 An earlier release that meets a database a later release has brought further finds a row at a hash it does not know. It decides from two things the database records:

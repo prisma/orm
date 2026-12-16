@@ -13,6 +13,8 @@ Store the current contract identity in a small, reserved table, `prisma.signatur
 - The SQL runtime checks the signature once per runtime, before its first use of the database, and warns on a difference (see Verification). The MongoDB runtime does not check it
 - Cross-environment drift is reported with structured errors and remediation guidance, never auto-patched
 
+The record is called the contract signature because `db sign` writes it, and it says which contract a contract space was signed with. In prose it is "contract signature", which keeps it apart from a cryptographic signature and from a PostgreSQL function signature. The release candidates called it the marker, a word that says nothing to someone who finds the table in their database. "State" was rejected because everything Prisma stores is state, and "history" because the ledger, not the signature, is the record of what happened.
+
 ## Contract signature schema
 
 ### Default for Postgres

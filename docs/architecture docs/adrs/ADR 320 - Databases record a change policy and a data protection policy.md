@@ -87,7 +87,7 @@ A database that records no policy takes the defaults: `change: ["migrate", "reco
 | SQLite, MySQL, MariaDB | The one row of `prisma_config`, in its `policies` column |
 | MongoDB | The one document of the collection `prisma_config`, in its `policies` field |
 
-The signature, the record each database keeps of the contract each space is at, is a row per space, so it is the wrong place for something that describes the whole database; the other targets move to PostgreSQL's tables later. An extension space's signature never carries the policies. A setting the database does not record takes its default.
+The signature, the record each database keeps of the contract each space is at, is a row per space, so it is the wrong place for something that describes the whole database; every target keeps them in its config table or collection, as the table above shows. An extension space's signature never carries the policies. A setting the database does not record takes its default.
 
 **A ref declares the policies its database should have.** A ref is a named pointer at a contract, kept in the repository at `migrations/<space>/refs/<name>.json`. Every key in `policies` is optional, and a ref declares nothing about a key it leaves out. Only a person editing the file changes it; every command that rewrites a ref keeps the fields it does not change.
 
