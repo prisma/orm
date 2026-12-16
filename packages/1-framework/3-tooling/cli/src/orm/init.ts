@@ -35,7 +35,7 @@ import {
 } from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
-import { cliLineBeside, exactVersionOf } from './init-version-lines';
+import { cliLineBeside, exactVersionOf, requirementAdmits } from './init-version-lines';
 import { normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -105,6 +105,23 @@ function composerMismatch(
   cliVersion: string,
 ): string {
   return `prisma ${cliVersion} carries ${composer} ${carried}, but package.json lists ${composer} at ${listed}. Update Composer and prisma together, so that prisma carries the Composer version the project lists.`;
+}
+
+/**
+ * Whether the Composer version `prisma` depends on disagrees with the project's line: compared as
+ * versions when both are exact, otherwise by whether the copy installed satisfies both.
+ */
+function composerDisagrees(
+  carried: string,
+  listed: string,
+  installed: string | undefined,
+): boolean {
+  const [carriedExact, listedExact] = [exactVersionOf(carried), exactVersionOf(listed)];
+  if (carriedExact !== undefined && listedExact !== undefined) return carriedExact !== listedExact;
+  return (
+    installed !== undefined &&
+    [carried, listed].some((range) => requirementAdmits(range, installed) === false)
+  );
 }
 
 function specifierName(specifier: string): string {
@@ -323,6 +340,15 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         const line = ormLinesWritten.get(name);
         return line === undefined ? specifier : `${name}@${line}`;
       };
+      const reportedDeps = () => {
+        const named = new Set(deps.map(specifierName));
+        return [
+          ...deps.map(reported),
+          ...[...ormLinesWritten]
+            .filter(([name]) => !named.has(name) && !ormPeers.some((peer) => peer.name === name))
+            .map(([name, line]) => `${name}@${line}`),
+        ];
+      };
       let contractEmitted = false;
 
       const settle = () => {
@@ -337,7 +363,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           filesRenamed: scaffold.filesRenamed.map(({ from, to }) => ({ from, to })),
           packagesInstalled: {
             status: packagesInstalled,
-            deps: installed ? deps.map(reported) : [...inputs.preinstalled],
+            deps: installed ? reportedDeps() : [...inputs.preinstalled],
             devDeps: installed ? [...devDepsWritten] : [],
             requiredPeers: inputs.requiredPeers.packages.map(({ name, line, outcome }) => ({
               name,
@@ -390,11 +416,19 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (cliVersion !== undefined) {
           if ([...declaredPackages(ctx.cwd).keys()].some(isComposerPackage)) {
             const { installedVersion } = installedManifests(ctx.cwd, inputs.target.packageName);
+            const leftAlone = new Set(
+              inputs.requiredPeers.packages
+                .filter((peer) => peer.outcome === 'left-at-another-version')
+                .map((peer) => peer.name),
+            );
             const ormNames = [
-              inputs.target.packageName,
-              ...inputs.requiredPeers.packages
-                .map((peer) => peer.name)
-                .filter((name) => name.startsWith('@prisma/orm-')),
+              ...new Set([
+                inputs.target.packageName,
+                ...ormPeers.map((peer) => peer.name),
+                ...[...declaredPackages(ctx.cwd).keys()].filter(
+                  (name) => name.startsWith('@prisma/orm-') && !leftAlone.has(name),
+                ),
+              ]),
             ];
             const wanted = new Map([
               ...ormNames.flatMap((name) => {
@@ -443,7 +477,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
               if (
                 isComposerPackage(composer) &&
                 listed !== undefined &&
-                (exactVersionOf(listed) ?? listed) !== carried
+                composerDisagrees(carried, listed, installedVersion(composer))
               ) {
                 warn(composerMismatch(composer, carried, listed, cliVersion));
               }
@@ -498,7 +532,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             findings.failure(
               emitFailedError(causeMessage(error), {
                 ...scaffold,
-                packagesInstalled: { deps, devDeps: devDepsWritten },
+                packagesInstalled: { deps: reportedDeps(), devDeps: devDepsWritten },
               }),
             ),
           );

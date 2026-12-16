@@ -245,8 +245,13 @@ describe('init installs', () => {
       initWarnings(run).filter((warning) => warning.includes('Composer'));
 
     function composerProject(): void {
-      listsBefore({ '@prisma/composer-prisma-cloud': '0.43.0' });
+      listsBefore({
+        '@prisma/composer-prisma-cloud': '0.43.0',
+        '@prisma/orm-extension-pgvector': '^8.1.0',
+      });
       cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      installedAt('@prisma/orm-extension-pgvector', '8.1.0');
+      installedAt('@prisma/composer-prisma-cloud', '0.43.0');
     }
 
     it(
@@ -259,16 +264,19 @@ describe('init installs', () => {
 
         expect({
           exitCode: run.exitCode,
-          lines: ['@prisma/orm-postgres', '@prisma/orm-toolchain', '@prisma/orm-framework'].map(
-            (name) => listed('dependencies', name),
-          ),
+          lines: [
+            '@prisma/orm-postgres',
+            '@prisma/orm-toolchain',
+            '@prisma/orm-framework',
+            '@prisma/orm-extension-pgvector',
+          ].map((name) => listed('dependencies', name)),
           prisma: cliLine(),
           extraInstall: calls.slice(-2).map((call) => call.args),
           output: run.presented?.data,
           warnings: composerWarnings(run),
         }).toMatchObject({
           exitCode: 0,
-          lines: ['8.1.0', '8.1.0', '8.1.0'],
+          lines: ['8.1.0', '8.1.0', '8.1.0', '8.1.0'],
           prisma: '8.1.2',
           extraInstall: [
             [
@@ -276,6 +284,7 @@ describe('init installs', () => {
               '@prisma/orm-postgres@8.1.0',
               '@prisma/orm-framework@8.1.0',
               '@prisma/orm-toolchain@8.1.0',
+              '@prisma/orm-extension-pgvector@8.1.0',
             ],
             ['add', '-D', 'prisma@8.1.2'],
           ],
@@ -284,6 +293,7 @@ describe('init installs', () => {
               deps: expect.arrayContaining([
                 '@prisma/orm-postgres@8.1.0',
                 '@prisma/orm-toolchain@8.1.0',
+                '@prisma/orm-extension-pgvector@8.1.0',
               ]),
               devDeps: ['prisma@8.1.2', '@types/node'],
               requiredPeers: expect.arrayContaining([
@@ -324,7 +334,7 @@ describe('init installs', () => {
           },
           warnings: [
             expect.stringContaining(
-              '"@prisma/orm-postgres": "8.1.0", "@prisma/orm-framework": "8.1.0", "@prisma/orm-toolchain": "8.1.0", "prisma": "8.1.2"',
+              '"@prisma/orm-postgres": "8.1.0", "@prisma/orm-framework": "8.1.0", "@prisma/orm-toolchain": "8.1.0", "@prisma/orm-extension-pgvector": "8.1.0", "prisma": "8.1.2"',
             ),
           ],
         });
@@ -349,7 +359,7 @@ describe('init installs', () => {
           exitCode: run.exitCode,
           envelope: run.envelope,
           advice: JSON.stringify(run.envelope).includes(
-            '\\"@prisma/orm-toolchain\\": \\"8.1.0\\", \\"prisma\\": \\"8.1.2\\"',
+            '\\"@prisma/orm-extension-pgvector\\": \\"8.1.0\\", \\"prisma\\": \\"8.1.2\\"',
           ),
         }).toMatchObject({
           exitCode: 2,
@@ -357,6 +367,25 @@ describe('init installs', () => {
           advice: true,
         });
         expect(emit).not.toHaveBeenCalled();
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'accepts a Composer range in prisma that the installed Composer satisfies',
+      async () => {
+        composerProject();
+        installedAt('prisma', '8.1.2', {
+          dependencies: {
+            '@prisma/cli-engine': '0.1.1',
+            '@prisma/composer-prisma-cloud': '^0.43.0',
+          },
+        });
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect(composerWarnings(run)).toEqual([]);
       },
       timeouts.coldTransformImport,
     );
