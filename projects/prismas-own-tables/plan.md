@@ -20,7 +20,7 @@ Ten slices, one pull request each, in this order. PostgreSQL comes first because
 | 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
 | 9. Remove the contract signature fields no target uses | Merged in [prisma/orm#31434](https://github.com/prisma/orm/pull/31434). `ContractSignatureRecord` has only `storageHash`, `profileHash`, `updatedAt` and `invariants`, and `DATABASE_POLICIES_META_KEY` is gone |
 | 10. Studio and the Console explain a database that stores no contracts | Not started. Starts once slice 7 has defined the setting |
-| 11. Fix the defects recorded during the project | Merged. Fixes the advice after a failed first migration on a fresh database, the unreadable-snapshot warning, and the three copies of the reserved-name check. The duplicate ledger row from two racing commands is being designed |
+| 11. Fix the defects recorded during the project | Merged in [prisma/orm#31450](https://github.com/prisma/orm/pull/31450). Fixes the advice after a failed first migration on a fresh database, the unreadable-snapshot warning, and the three copies of the reserved-name check. The duplicate ledger row from two racing commands is being designed |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename
 
