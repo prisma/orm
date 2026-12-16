@@ -1,6 +1,6 @@
 # Slice: a Prisma schema lists its required capabilities in a `capabilities` block
 
-Status: the first pull request (the block works) is built on branch `iommi-43/capabilities-psl-syntax`; the second (init, `contract print`, the language server's completion and hover, the examples, the PostgreSQL facade README and the rest of the Prisma 8 skill) is not; the first corrected only the facade README and skill sentences it made false. Where the built code differs from the first draft of this spec, the spec below says what was built. The user-facing design, and the framework changes in Mechanism 1 to 3 (the parser keyword, the symbol table and binder, the contract source interface field, the printer and formatter), were agreed with Will on 2026-12-16 ([psl-syntax-design.md](psl-syntax-design.md)). This spec is our best effort: its purpose is fixed, and every mechanism in it is open to challenge with evidence from the code.
+Status: the first pull request (the block works, with the language server's support for it) is built on branch `iommi-43/capabilities-psl-syntax`; the second (init, the examples, the PostgreSQL facade README and the rest of the Prisma 8 skill) is not; the first corrected only the facade README and skill sentences it made false. Where the built code differs from the first draft of this spec, the spec below says what was built. The user-facing design, and the framework changes in Mechanism 1 to 3 (the parser keyword, the symbol table and binder, the contract source interface field, the printer and formatter), were agreed with Will on 2026-12-16 ([psl-syntax-design.md](psl-syntax-design.md)). This spec is our best effort: its purpose is fixed, and every mechanism in it is open to challenge with evidence from the code.
 
 ## Purpose
 
@@ -94,7 +94,7 @@ capabilities {
 - **I1.** `prisma orm init` writes the block into a new Prisma schema (`+<newest version>` and `+<driver>`, the lists it writes today), directly after `// use prisma-8`, and writes no `requiredCapabilities` in the config entry. A kept Prisma 7 schema gets the config option as today.
 - **I2.** The printer prints the block directly after the `// use prisma-8` marker, before `types {}`. `contract print` prints a contract's stored list in the normal form, every key, so a printed schema emits the same profile hash. It prints no block for an empty list, and refuses a key the block cannot write (B3), naming it. A printed schema whose project keeps its list in the config gets C4's error until one of the two is deleted; the printed block is meant to replace the config's list.
 - **I3.** The formatter formats the block, and a formatted schema parses to the same keys.
-- **I4.** The language server completes supplied mixin names after `+` in a `capabilities` block. Hover on an inclusion of a supplied mixin shows its description and lists its keys. Go-to-definition, find-references and rename on it do nothing and do not fail.
+- **I4.** The language server completes `capabilities` and `capabilities mixin` as declarations, and after `+` in a `capabilities` block both the schema's `capabilities` mixins and the supplied mixin names, leaving out those already included and a supplied one the schema hides. On a key's line it completes the keys the supplied mixins hold. Hover on the `capabilities` keyword says what it declares; hover on an inclusion of a supplied mixin shows its description and lists its keys; a mixin the schema declares hovers as any mixin. Go-to-definition, find-references and rename on a supplied mixin do nothing and do not fail. The block folds, and semantic tokens mark its keyword, inclusions and keys. The block is read with `capabilitiesBlocksOf`, outside `DocumentAst.declarations()`, to keep the published syntax types unchanged, so the walkers that read `declarations()` do not see it.
 - **I5.** `contract infer` writing a block is deferred: the schema it reads carries no database version ([deferred.md](deferred.md)).
 
 ### Messages
@@ -115,14 +115,14 @@ The building session confirms each place before changing it.
 4. **SQL family (`contract-psl`).** `prismaContract` takes the supplied mixins and the rule for a missing list (C6) as options. The interpreter reads the block, applies B5 and C2 to C5, and passes the result on as `requiredCapabilities` (`interpreter.ts`, where `input.requiredCapabilities` is read today).
 5. **MongoDB family and the Prisma 7 readers.** Refuse the block (B8).
 6. **SQL facades (`9-facade` of postgres, mysql, mariadb, sqlite).** Pass their mixins and their rule for a missing list to `prismaContract`. The PostgreSQL default moves out of `contractConfigFromEntry` and `defaultRequiredCapabilitiesOfReadySource` into the option (C6); the warning renders the block. MySQL, MariaDB and SQLite stop calling `requiredCapabilitiesFor` in `defineConfig` for a Prisma schema path (C5). Config entry types change (C7). Init writes the block (I1).
-7. **Language server.** Completion and hover (I4), reading the supplied mixins from the config's contract source.
+7. **Language server.** Completion, hover, folding ranges and semantic tokens (I4), reading the supplied mixins from the binder, which the language server builds with the config's contract source's mixins.
 
 ## Pull requests
 
 Two, each mergeable on its own:
 
-1. **The block works.** Mechanism 1 to 6 except init, with the formatter, so `prisma format` never meets a block it does not know; commits ordered by layer, framework first. The records that describe the rule (ADR 335, ADR 269, the glossary, `docs/reference/capabilities.md`, the error reference). Criteria 1 to 9, and of 11 the formatter part and `contract print` printing the block (I2), because a printed schema without the block would lose the contract's list once the schema can hold it; `contract print`'s next step says to delete the config's list, which the printed block replaces.
-2. **Tools and adoption.** Init, the language server (completion and hover, I4, and folding ranges and semantic tokens for the block: the block is read with `capabilitiesBlocksOf`, outside `DocumentAst.declarations()`, to keep the published syntax types unchanged, so the walkers that read `declarations()` do not see it), the examples moved into their schemas, the facade READMEs and the Prisma 8 skill. Criteria 10, 12 and 13.
+1. **The block works.** Mechanism 1 to 7 except init, with the formatter, so `prisma format` never meets a block it does not know, and the language server, because a change to the language's syntax ships with its language tools; commits ordered by layer, framework first. The records that describe the rule (ADR 335, ADR 269, the glossary, `docs/reference/capabilities.md`, the error reference). Criteria 1 to 9 and 12, and of 11 the formatter part and `contract print` printing the block (I2), because a printed schema without the block would lose the contract's list once the schema can hold it; `contract print`'s next step says to delete the config's list, which the printed block replaces.
+2. **Tools and adoption.** Init, the examples moved into their schemas, the facade READMEs and the Prisma 8 skill. Criteria 10 and 13.
 
 ## Records
 
@@ -147,7 +147,7 @@ Two, each mergeable on its own:
 9. A MongoDB schema with a `capabilities` block, and a Prisma 7 schema with one, are refused with their messages. Tests.
 10. `prisma orm init` writes the block into a new schema and no list into the config entry; a kept Prisma 7 schema still gets the config option. Tests on the init output, and manual QA of a new PostgreSQL project through `contract emit` and `db init`.
 11. The printer prints the block after the marker; `contract print` prints the normal form and the printed schema emits the same profile hash; the formatter round-trips the block. Tests.
-12. A binder built without the source's supplied mixins is refused by `interpret`, not silently used. The language server completes `+postgres17` in the block, hover lists its keys, and go-to-definition, find-references and rename on it return nothing without failing. Tests.
+12. A binder built without the source's supplied mixins is refused by `interpret`, not silently used. The language server completes `capabilities`, `+postgres17` in the block and the keys of the supplied mixins, hover lists a supplied mixin's keys, go-to-definition, find-references and rename on it return nothing without failing, the block folds, its keyword, inclusions and keys get semantic tokens, and an error in the block reaches the editor at its line. Tests.
 13. The records listed above say what the code does, checked by the `doc-review` skill's fact checker.
 
 ## Non-goals
