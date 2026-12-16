@@ -1,6 +1,6 @@
 import type { PslDocumentAst, PslModel } from '@internal/framework-components/psl-ast';
 import { UNSPECIFIED_PSL_NAMESPACE_ID } from '@internal/framework-components/psl-ast';
-import { CapabilitiesBlockAst, parse } from '@internal/psl-parser/syntax';
+import { capabilitiesBlocksOf, parse } from '@internal/psl-parser/syntax';
 import { describe, expect, it } from 'vitest';
 import { printPslFromAst } from '../src/print-psl';
 import { attr, makeNs, span } from './print-psl-from-ast.helpers';
@@ -70,14 +70,12 @@ describe('printPslFromAst given required capabilities', () => {
   it('prints a block that parses back to the same keys', () => {
     const requiredCapabilities = ['conn.interactiveTransactions', 'db.returning'];
     const parsed = parse(printPslFromAst(document, { requiredCapabilities }), 'schema.prisma');
-    const block = Array.from(parsed.document.declarations()).find(
-      (declaration) => declaration instanceof CapabilitiesBlockAst,
-    );
+    const [block] = capabilitiesBlocksOf(parsed.document);
 
     expect(parsed.diagnostics).toEqual([]);
-    expect(
-      block instanceof CapabilitiesBlockAst ? Array.from(block.keys(), (key) => key.key()) : [],
-    ).toEqual(requiredCapabilities);
+    expect(block === undefined ? [] : Array.from(block.keys(), (key) => key.key())).toEqual(
+      requiredCapabilities,
+    );
   });
 
   it.each([

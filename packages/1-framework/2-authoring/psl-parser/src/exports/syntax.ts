@@ -19,6 +19,8 @@ export {
   CapabilitiesBlockAst,
   CapabilityKeyAst,
   CompositeTypeDeclarationAst,
+  capabilitiesBlocksOf,
+  capabilityKeysOf,
   DocumentAst,
   FieldDeclarationAst,
   GenericBlockDeclarationAst,

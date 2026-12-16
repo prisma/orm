@@ -85,8 +85,8 @@ export interface MysqlConfigComponents<TargetId extends string> {
   readonly configModule: string;
   /** The names `configModule` exports the newest version's list and the driver's list under, such as `['mysql8_4', 'mysqlDriver']`, which the refusal of a Prisma schema without its list shows. */
   readonly requiredCapabilityLists: readonly string[];
-  /** The lists `configModule` exports, supplied as mixins a Prisma schema's `capabilities` block includes. */
-  readonly capabilityMixins: readonly CapabilityMixin[];
+  /** The lists `configModule` exports, supplied as mixins a Prisma schema's `capabilities` block includes. Without them a block can still write its keys out. */
+  readonly capabilityMixins?: readonly CapabilityMixin[];
 }
 
 /** The `defineConfig` of MySQL, or of a target that extends it. */
@@ -184,7 +184,7 @@ export function createMysqlDefineConfig<TargetId extends string>(
                 fix,
               ),
         ),
-        capabilityMixins: components.capabilityMixins,
+        capabilityMixins: components.capabilityMixins ?? [],
         missingRequiredCapabilities: {
           kind: 'refuse',
           message: capabilitiesBlockMissing(components.requiredCapabilityLists),

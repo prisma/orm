@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { format } from '../../src/exports/format';
 import { parse } from '../../src/parse';
-import { CapabilitiesBlockAst } from '../../src/syntax/ast/declarations';
+import { capabilitiesBlocksOf } from '../../src/syntax/ast/declarations';
 
 function formatsTo(source: string, expected: string): void {
   const formatted = format(source);
@@ -10,8 +10,8 @@ function formatsTo(source: string, expected: string): void {
 }
 
 function keysOf(source: string): (string | undefined)[] {
-  const [block] = parse(source, 'schema.prisma').document.declarations();
-  if (!(block instanceof CapabilitiesBlockAst)) throw new Error('expected a capabilities block');
+  const [block] = capabilitiesBlocksOf(parse(source, 'schema.prisma').document);
+  if (block === undefined) throw new Error('expected a capabilities block');
   return Array.from(block.keys(), (key) => key.key());
 }
 

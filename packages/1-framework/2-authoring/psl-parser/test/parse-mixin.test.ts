@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type ParseResult, parse } from '../src/parse';
 import {
-  CapabilitiesBlockAst,
   CompositeTypeDeclarationAst,
   GenericBlockDeclarationAst,
   MixinDeclarationAst,
@@ -324,9 +323,7 @@ describe('a mixin inclusion', () => {
       ].join('\n'),
     );
     const kinds = Array.from(result.document.declarations(), (declaration) =>
-      declaration instanceof TypesBlockAst ||
-      declaration instanceof NamespaceDeclarationAst ||
-      declaration instanceof CapabilitiesBlockAst
+      declaration instanceof TypesBlockAst || declaration instanceof NamespaceDeclarationAst
         ? []
         : Array.from(declaration.members(), (member) => member.syntax.kind),
     );

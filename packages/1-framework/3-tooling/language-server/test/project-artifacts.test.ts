@@ -171,10 +171,7 @@ describe('ProjectArtifacts binder', () => {
       'db.returning',
     ]);
     const [inclusion] = project.symbolTable().capabilities?.node.inclusions() ?? [];
-    expect(project.binder().symbolForNode(inclusion!.name()!.syntax)).toEqual({
-      kind: 'suppliedMixin',
-      symbol: postgres17,
-    });
+    expect(project.binder().suppliedMixinOf?.(inclusion!.name()!.syntax)).toBe(postgres17);
   });
 
   it('rebuilds the binder on edits and takes contributed types from the configuration', () => {

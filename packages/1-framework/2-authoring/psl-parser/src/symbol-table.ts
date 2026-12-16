@@ -11,9 +11,11 @@ import {
 import type { PslSources, Range } from './source-file';
 import { type FieldAttributeAst, ModelAttributeAst } from './syntax/ast/attributes';
 import {
-  CapabilitiesBlockAst,
+  type CapabilitiesBlockAst,
   CapabilityKeyAst,
   CompositeTypeDeclarationAst,
+  capabilitiesBlocksOf,
+  capabilityKeysOf,
   type DocumentAst,
   FieldDeclarationAst,
   GenericBlockDeclarationAst,
@@ -221,6 +223,7 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
       return text;
     };
 
+    capabilitiesBlocks.push(...capabilitiesBlocksOf(document));
     for (const declaration of document.declarations()) {
       if (declaration instanceof ModelDeclarationAst) {
         const name = claim(topLevelNames, declaration.name());
@@ -270,8 +273,6 @@ export function buildSymbolTable(options: BuildSymbolTableOptions): SymbolTableR
           sources,
           namespace === defaultNamespace ? topLevelNames : new Set(),
         );
-      } else if (declaration instanceof CapabilitiesBlockAst) {
-        capabilitiesBlocks.push(declaration);
       } else if (declaration instanceof TypesBlockAst) {
         for (const binding of declaration.declarations()) {
           const name = claim(topLevelNames, binding.name());
@@ -458,7 +459,7 @@ function buildMixin(
       : Object.create(null),
     entries: hasFields ? [] : Array.from(node.entries()),
     ...(keyword === CAPABILITIES_KEYWORD
-      ? { keys: buildCapabilityKeys(node.keys(), sources, diagnostics) }
+      ? { keys: buildCapabilityKeys(capabilityKeysOf(node), sources, diagnostics) }
       : {}),
     attributes: readResolvedAttributes(node.attributes(), sources),
   };

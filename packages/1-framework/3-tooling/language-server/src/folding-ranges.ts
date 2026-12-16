@@ -1,5 +1,4 @@
 import {
-  type CapabilitiesBlockAst,
   type DocumentAst,
   NamespaceDeclarationAst,
   type NamespaceMemberAst,
@@ -8,11 +7,7 @@ import {
 } from '@internal/psl-parser/syntax';
 import { type FoldingRange, FoldingRangeKind } from 'vscode-languageserver';
 
-type Declaration =
-  | NamespaceMemberAst
-  | TypesBlockAst
-  | CapabilitiesBlockAst
-  | NamespaceDeclarationAst;
+type Declaration = NamespaceMemberAst | TypesBlockAst | NamespaceDeclarationAst;
 
 /**
  * Computes folding ranges for block declarations in a PSL document.

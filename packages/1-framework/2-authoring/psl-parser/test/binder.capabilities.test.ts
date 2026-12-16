@@ -93,10 +93,8 @@ describe('createBinder() given supplied capability mixins', () => {
     const [first] = inclusions(result);
 
     expect(result.diagnostics).toEqual([]);
-    expect(result.binder.symbolForNode(first!.name()!.syntax)).toEqual({
-      kind: 'suppliedMixin',
-      symbol: postgres17,
-    });
+    expect(result.binder.suppliedMixinOf?.(first!.name()!.syntax)).toBe(postgres17);
+    expect(result.binder.symbolForNode(first!.name()!.syntax)).toBeUndefined();
     expect(keysOf(result)).toEqual([
       'db.checkConstraint',
       'db.jsonAgg',

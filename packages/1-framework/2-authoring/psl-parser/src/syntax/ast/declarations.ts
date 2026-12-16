@@ -21,11 +21,7 @@ export type NamespaceMemberAst =
   | GenericBlockDeclarationAst
   | MixinDeclarationAst;
 
-export type DeclarationAst =
-  | NamespaceMemberAst
-  | TypesBlockAst
-  | CapabilitiesBlockAst
-  | NamespaceDeclarationAst;
+export type DeclarationAst = NamespaceMemberAst | TypesBlockAst | NamespaceDeclarationAst;
 export type AttributeAst = FieldAttributeAst | ModelAttributeAst;
 export type BlockMemberAst = FieldDeclarationAst | ModelAttributeAst | MixinInclusionAst;
 export type GenericBlockMemberAst = KeyValuePairAst | ModelAttributeAst | MixinInclusionAst;
@@ -51,10 +47,7 @@ export class DocumentAst implements AstNode {
     yield* filterChildren(
       this.syntax,
       (node) =>
-        castNamespaceMember(node) ??
-        TypesBlockAst.cast(node) ??
-        CapabilitiesBlockAst.cast(node) ??
-        NamespaceDeclarationAst.cast(node),
+        castNamespaceMember(node) ?? TypesBlockAst.cast(node) ?? NamespaceDeclarationAst.cast(node),
     );
   }
 
@@ -314,6 +307,16 @@ export class CapabilityKeyAst implements AstNode {
   }
 }
 
+/** The `capabilities` blocks written at the top level of `document`, kept out of `declarations()`. */
+export function* capabilitiesBlocksOf(document: DocumentAst): Iterable<CapabilitiesBlockAst> {
+  yield* filterChildren(document.syntax, CapabilitiesBlockAst.cast);
+}
+
+/** The capability keys written in a `capabilities` mixin, which `members()` leaves out. */
+export function* capabilityKeysOf(mixin: MixinDeclarationAst): Iterable<CapabilityKeyAst> {
+  yield* filterChildren(mixin.syntax, CapabilityKeyAst.cast);
+}
+
 export class GenericBlockDeclarationAst implements BracedBlock, HasDocComment {
   readonly syntax: SyntaxNode;
 
@@ -410,11 +413,6 @@ export class MixinDeclarationAst implements BracedBlock, HasDocComment {
     yield* filterChildren(this.syntax, KeyValuePairAst.cast);
   }
 
-  /** The keys of a `capabilities` mixin. Empty for every other mixin. */
-  *keys(): Iterable<CapabilityKeyAst> {
-    yield* filterChildren(this.syntax, CapabilityKeyAst.cast);
-  }
-
   *attributes(): Iterable<ModelAttributeAst> {
     yield* filterChildren(this.syntax, ModelAttributeAst.cast);
   }
@@ -424,7 +422,7 @@ export class MixinDeclarationAst implements BracedBlock, HasDocComment {
     yield* filterChildren(this.syntax, MixinInclusionAst.cast);
   }
 
-  /** A `capabilities` mixin's keys are not members here; read them with `keys()`. */
+  /** A `capabilities` mixin's keys are not members here; read them with `capabilityKeysOf`. */
   *members(): Iterable<BlockMemberAst | GenericBlockMemberAst> {
     yield* filterChildren(
       this.syntax,

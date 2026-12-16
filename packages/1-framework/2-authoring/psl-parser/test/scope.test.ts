@@ -24,7 +24,7 @@ function scopesFor(schema: string) {
     sources,
     defaultNamespaceId: 'public',
   });
-  const contributed = contributedScope(contributedTypeScope(TYPE_CONSTRUCTORS), []);
+  const contributed = contributedScope(contributedTypeScope(TYPE_CONSTRUCTORS));
   const top = documentScope(symbolTable, contributed);
   return { symbolTable, contributed, top };
 }

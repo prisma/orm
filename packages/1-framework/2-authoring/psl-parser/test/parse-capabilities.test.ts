@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type ParseResult, parse } from '../src/parse';
 import {
-  CapabilitiesBlockAst,
+  type CapabilitiesBlockAst,
   CapabilityKeyAst,
+  capabilitiesBlocksOf,
+  capabilityKeysOf,
   MixinDeclarationAst,
   MixinInclusionAst,
   NamespaceDeclarationAst,
@@ -27,13 +29,12 @@ function diagnosedText(result: ParseResult, source: string): string[] {
 }
 
 function onlyBlock(result: ParseResult): CapabilitiesBlockAst {
-  const declarations = Array.from(result.document.declarations());
-  expect(declarations).toHaveLength(1);
-  const [declaration] = declarations;
-  if (!(declaration instanceof CapabilitiesBlockAst)) {
-    throw new Error(`expected a capabilities block, got ${declaration?.syntax.kind}`);
-  }
-  return declaration;
+  expect(Array.from(result.document.declarations())).toEqual([]);
+  const blocks = Array.from(capabilitiesBlocksOf(result.document));
+  expect(blocks).toHaveLength(1);
+  const [block] = blocks;
+  if (block === undefined) throw new Error('expected a capabilities block');
+  return block;
 }
 
 function members(holder: CapabilitiesBlockAst | MixinDeclarationAst): string[] {
@@ -179,6 +180,14 @@ describe('a capabilities block', () => {
     ]);
   });
 
+  it('is not one of the document declarations, which keep their published types', () => {
+    const result = parseSchema('capabilities {\n  db.returning\n}\nmodel User {\n  id Int @id\n}');
+
+    expect(
+      Array.from(result.document.declarations(), (declaration) => declaration.syntax.kind),
+    ).toEqual(['ModelDeclaration']);
+  });
+
   it('is refused inside a namespace, and is not one of its declarations', () => {
     const source = 'namespace auth {\n  capabilities {\n    db.returning\n  }\n}';
     const result = parseSchema(source);
@@ -212,7 +221,7 @@ describe('a capabilities mixin', () => {
     expect(mixin.keyword()?.text).toBe('capabilities');
     expect(mixin.name()?.name()).toBe('Postgres17WithoutJsonAgg');
     expect(members(mixin)).toEqual([]);
-    expect(Array.from(mixin.keys(), (key) => key.key())).toEqual([
+    expect(Array.from(capabilityKeysOf(mixin), (key) => key.key())).toEqual([
       'db.checkConstraint',
       'db.lateral',
     ]);
