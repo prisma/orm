@@ -30,4 +30,4 @@ After:
 texts: [{ text: 'pdb.vector({length})', written: true, catalog: true }],
 ```
 
-The declaration then no longer collides with another extension that claims `vector({length})`, such as `@prisma/orm-extension-pgvector`, and a project can use both. Leaving the old declaration fails `db verify` on a database that also has another type named `vector`, because the column is then reported as `pdb.vector(8)`.
+The declaration then no longer collides with another extension that claims `vector({length})`, such as `@prisma/orm-extension-pgvector`, and a project can use both. The old declaration fails `db verify` on a database that also has another type named `vector`, because the column is reported as `pdb.vector(8)`. It still passes only where `vector` alone finds your type, with `pdb` first on the `search_path`.
