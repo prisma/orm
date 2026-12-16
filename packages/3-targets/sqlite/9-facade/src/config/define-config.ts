@@ -29,7 +29,7 @@ import { contractBuilderModule, contractTypesModule, controlComponents } from '.
 import { moduleBase } from './module-base';
 
 /**
- * A contract entry of a SQLite config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
+ * A contract entry of a SQLite config: a Prisma schema (`.prisma` or a glob) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
  */
 export type SqliteContractEntry<Path extends string = string> = {
   readonly path: Path;
@@ -68,7 +68,7 @@ function contractEntryOf(contract: unknown): UntypedEntry {
   throw contractNeitherPathNorEntry(contract, requiredCapabilityLists);
 }
 
-/** The SQLite `defineConfig`. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema: a `.prisma` file, a folder of them, or a glob. A schema that lists its capabilities neither in a `capabilities` block nor in its entry is refused when the contract is loaded. */
+/** The SQLite `defineConfig`. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema: a `.prisma` file or a glob. A schema that lists its capabilities neither in a `capabilities` block nor in its entry is refused when the contract is loaded. */
 export function defineConfig<const Path extends string>(
   options: SqliteConfigOptions<Path>,
 ): PrismaConfig<'sql', 'sqlite'> {

@@ -23,7 +23,7 @@ export type MariadbConfigOptions<Path extends string = string> = MysqlConfigOpti
 /** A Prisma schema's contract entry in a MariaDB project's config: its path, and the capabilities the contract requires when its schema has no `capabilities` block. */
 export type MariadbContractEntry<Path extends string = string> = MysqlContractEntry<Path>;
 
-/** The `prisma.config.ts` of a MariaDB project, whose contract is a TypeScript contract in a `.ts` file or a Prisma schema: a `.prisma` file, a folder of them, or a glob, whose `capabilities` block or entry lists the capabilities the contract requires. */
+/** The `prisma.config.ts` of a MariaDB project, whose contract is a TypeScript contract in a `.ts` file or a Prisma schema: a `.prisma` file or a glob, whose `capabilities` block or entry lists the capabilities the contract requires. */
 export const defineConfig: MysqlDefineConfig<'mariadb'> = createMysqlDefineConfig({
   ...controlComponents,
   pack: mariadbPackRef,

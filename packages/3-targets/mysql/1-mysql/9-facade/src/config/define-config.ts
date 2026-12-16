@@ -41,7 +41,7 @@ import {
 } from './components';
 
 /**
- * A contract entry of a MySQL config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
+ * A contract entry of a MySQL config: a Prisma schema (`.prisma` or a glob) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
  */
 export type MysqlContractEntry<Path extends string = string> = {
   readonly path: Path;
@@ -133,7 +133,7 @@ function buildConfig<TargetId extends string>(
 }
 
 /**
- * The `defineConfig` of MySQL, or of a target that extends it, built from that target's components. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema: a `.prisma` file, a folder of them, or a glob. A schema that lists its capabilities neither in a `capabilities` block nor in its entry is refused when the contract is loaded. An `enum` block of text members is typed as a native MySQL enum, and one of integer members as `int`.
+ * The `defineConfig` of MySQL, or of a target that extends it, built from that target's components. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema: a `.prisma` file or a glob. A schema that lists its capabilities neither in a `capabilities` block nor in its entry is refused when the contract is loaded. An `enum` block of text members is typed as a native MySQL enum, and one of integer members as `int`.
  */
 export function createMysqlDefineConfig<TargetId extends string>(
   components: MysqlConfigComponents<TargetId>,

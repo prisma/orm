@@ -94,6 +94,10 @@ function defaultOutputFromSchemaPath(schemaPath: string): string {
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
+function isDirectoryError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EISDIR';
+}
+
 export function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig {
   const capabilityMixins = options.capabilityMixins ?? [];
   const source: PslInterpretCapable = {
@@ -172,10 +176,11 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
             undirected.push(path);
           }
         } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
           readDiagnostics.push({
             code: 'PSL_SCHEMA_READ_FAILED',
-            message: `Could not read ${path}: ${reason}`,
+            message: isDirectoryError(error)
+              ? `${path} is a folder. A Prisma 8 schema's path names a .prisma file or a glob: for the files in this folder, use '${schemaPath.replace(/\/+$/, '')}/*.prisma'`
+              : `Could not read ${path}: ${error instanceof Error ? error.message : String(error)}`,
             sourceId: path,
           });
         }

@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { applySpecifierDefaultControlPolicy } from '@internal/contract/apply-specifier-default-control-policy';
 import type { Contract } from '@internal/contract/types';
@@ -551,6 +551,33 @@ model Other {
             code: 'PSL_SCHEMA_READ_FAILED',
             message: expect.stringContaining(schemaPath),
             sourceId: schemaPath,
+          },
+        ],
+      });
+    });
+
+    it('refuses a folder given as the schema path, naming a glob to use instead', async () => {
+      const tempDir = await mkdtemp(join(tmpdir(), 'psl-provider-folder-'));
+      tempDirs.push(tempDir);
+      const folder = join(tempDir, 'prisma');
+      await mkdir(folder);
+      await writeFile(join(folder, 'schema.prisma'), '// use prisma-8\n', 'utf-8');
+
+      process.chdir(tempDir);
+      const contract = prismaContract('./prisma', baseOptions);
+      const result = await contract.source.load(
+        createPostgresTestContext({ resolvedInputs: [folder] }),
+      );
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.failure).toEqual({
+        summary: 'Failed to read Prisma schema files',
+        diagnostics: [
+          {
+            code: 'PSL_SCHEMA_READ_FAILED',
+            message: `${folder} is a folder. A Prisma 8 schema's path names a .prisma file or a glob: for the files in this folder, use './prisma/*.prisma'`,
+            sourceId: folder,
           },
         ],
       });

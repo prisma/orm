@@ -40,7 +40,7 @@ export function typescriptContractNotTs(targetId: string, contract: string): Str
     `The config for target "${targetId}" cannot read the contract "${contract}".`,
     {
       why: 'A TypeScript contract must be a .ts file.',
-      fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file, a folder of them, or a glob.',
+      fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file or a glob.',
       meta: { contract },
     },
   );
