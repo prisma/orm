@@ -13794,7 +13794,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "847337e80af7dc33",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
   },
   {
     "path": "./family/pack",
@@ -13803,6 +13803,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0ec6b10d8ec4e7f9",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
   }
 ]

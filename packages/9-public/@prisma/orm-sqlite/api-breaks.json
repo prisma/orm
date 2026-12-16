@@ -1599,7 +1599,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8a0830dfb309aded",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
+    "reason": "A Prisma schema lists the capabilities the contract requires in its `capabilities` block (`+<list>`), or in an entry, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports, but not in both. A bare path to a schema with no block is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./config",
@@ -1608,7 +1608,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3617a9b520bdfdb3",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
+    "reason": "A Prisma schema lists the capabilities the contract requires in its `capabilities` block (`+<list>`), or in an entry, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports, but not in both. A bare path to a schema with no block is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./contract-builder",
