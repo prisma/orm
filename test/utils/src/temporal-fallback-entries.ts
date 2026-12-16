@@ -64,6 +64,7 @@ function entriesOf(packageDir: string, label: string): readonly Entry[] {
   if (!isRecord(exports)) throw new Error(`${label} has no exports map`);
   return Object.entries(exports).flatMap(([subpath, target]) => {
     if (subpath === './package.json') return [];
+    if (typeof target === 'string' && target.endsWith('.json')) return [];
     if (typeof target !== 'string' || !target.endsWith('.mjs'))
       throw new Error(
         `${label} exports ${subpath} as something other than a built module, which this check does not read`,
