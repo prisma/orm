@@ -1,8 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
 import { writeRef } from '@internal/migration-tools/refs';
-import { ok } from '@internal/utils/result';
+import { notOk, ok } from '@internal/utils/result';
+import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
+import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessChangeQuestion,
@@ -405,38 +407,70 @@ describe('db update questions', () => {
     ]);
   });
 
-  it('warns about a migration the run applies whose snapshot it cannot read, since the database records no contract for it', async () => {
-    const snapshotPath = join(
-      projectDir,
-      'migrations',
-      'snapshots',
-      SIGNATURE_HASH,
-      'contract.json',
-    );
-    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-      options.onUnrecordedSnapshot?.({
-        spaceId: 'pgvector',
-        dirName: '20260101T0000_init',
-        path: snapshotPath,
-        reason: 'not JSON',
+  describe('a migration the run applies whose snapshot it cannot read', () => {
+    const snapshotPath = () =>
+      join(projectDir, 'migrations', 'snapshots', SIGNATURE_HASH, 'contract.json');
+    const shownPath = `migrations/snapshots/${SIGNATURE_HASH}/contract.json`;
+    const reportUnreadable = (settle: () => Promise<unknown>) =>
+      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+        options.onUnrecordedSnapshot?.({
+          spaceId: 'pgvector',
+          dirName: '20260101T0000_init',
+          path: snapshotPath(),
+          reason: `Failed to parse "${snapshotPath()}": Unexpected token`,
+        });
+        return settle();
       });
-      return ok(applySuccess(options.mode));
+    const warning = {
+      code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+      severity: 'warn',
+      summary: `Could not read the contract snapshot ${shownPath}, where the migration pgvector/20260101T0000_init ends`,
+      why: `Failed to parse "${shownPath}": Unexpected token. When db update applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.`,
+      nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
+      where: { path: shownPath },
+      meta: { spaceId: 'pgvector', dirName: '20260101T0000_init' },
+    };
+
+    it('is a warning of the result of a successful run', async () => {
+      reportUnreadable(async () => ok(applySuccess('apply')));
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).toBe(0);
+      expect(run.envelope?.diagnostics).toEqual([warning]);
     });
 
-    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+    it('is a warning of the error of a run whose call returns a failure', async () => {
+      reportUnreadable(async () =>
+        notOk(structuredError('MIGRATION.EXECUTION_FAILED', 'permission denied')),
+      );
 
-    expect(run.exitCode).toBe(0);
-    expect(run.envelope?.diagnostics).toEqual([
-      {
-        code: 'MIGRATION.SNAPSHOT_UNRECORDED',
-        severity: 'warn',
-        summary: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends`,
-        why: 'not JSON. db update applies that migration, but the database records no contract for it.',
-        nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
-        where: { path: `migrations/snapshots/${SIGNATURE_HASH}/contract.json` },
-        meta: { spaceId: 'pgvector', dirName: '20260101T0000_init' },
-      },
-    ]);
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(JSON.stringify(run.envelope)).toContain('MIGRATION.SNAPSHOT_UNRECORDED');
+      expect(run.envelope).toMatchObject({ error: { code: 'MIGRATION.EXECUTION_FAILED' } });
+    });
+
+    it('is a warning of the error, once, of a run whose call throws', async () => {
+      reportUnreadable(async () => {
+        throw new Error('COMMIT refused');
+      });
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).not.toBe(0);
+      expect(JSON.stringify(run.envelope).split('MIGRATION.SNAPSHOT_UNRECORDED')).toHaveLength(2);
+    });
+
+    it('is printed with the warning marker and its code', async () => {
+      reportUnreadable(async () => ok(applySuccess('apply')));
+
+      const run = await harness().run(['db', 'update'], { cwd: projectDir });
+
+      const lines = stripAnsi(run.stderr).split('\n');
+      const start = lines.findIndex((line) => line.includes('[MIGRATION.SNAPSHOT_UNRECORDED]'));
+      expect(lines[start]).toBe(`⚠ [MIGRATION.SNAPSHOT_UNRECORDED] ${warning.summary}`);
+    });
   });
 
   it('refuses --convert and --backfill within a few seconds when the database never answers', async () => {

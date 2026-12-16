@@ -8,7 +8,16 @@ import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import mysqlControlTarget from '../../src/core/migrations/control-target';
-import { contractOf, createMysqlPlanner, frameworkComponents, int, text } from './fixtures';
+import {
+  contractOf,
+  createMysqlPlanner,
+  frameworkComponents,
+  int,
+  RESERVED_TABLES,
+  reservedTableWhyUnknown,
+  THROUGH_MIGRATION,
+  text,
+} from './fixtures';
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -257,8 +266,8 @@ describe('MysqlMigrationPlanner', () => {
     );
 
     const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
-    expect(why).toMatch(
-      /already maps a model to table "prisma_config".*rename it through a migration planned and applied with the Prisma release the project used before/,
+    expect(why).toBe(
+      `${RESERVED_TABLES} The contract the plan starts from already maps a model to table "prisma_config", so a database may hold the project's rows there: ${THROUGH_MIGRATION}.`,
     );
   });
 
@@ -269,7 +278,9 @@ describe('MysqlMigrationPlanner', () => {
     );
 
     const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
-    expect(why).toMatch(/maps no model to table "prisma_config".*RENAME TABLE `prisma_config`/);
+    expect(why).toBe(
+      `${RESERVED_TABLES} The contract the plan starts from maps no model to table "prisma_config", so map the model to another table name in the contract, emit the contract, and run the command again. If a database has a table "prisma_config" that the application created itself, rename it by hand first, with RENAME TABLE \`prisma_config\` TO <new name>.`,
+    );
   });
 
   it.each(['prisma_signatures', 'PRISMA_LEDGER', '_prisma_ledger'])(
@@ -280,9 +291,7 @@ describe('MysqlMigrationPlanner', () => {
         expect.objectContaining({
           kind: 'unsupportedOperation',
           summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
-          why: expect.stringMatching(
-            /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model.*that the application created itself, rename it by hand first/,
-          ),
+          why: reservedTableWhyUnknown(table),
           location: { entityKind: 'table', entityName: table },
         }),
       ]);

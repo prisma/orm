@@ -17,6 +17,7 @@ import {
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  reservedNameConflicts,
   sqlTypeLookupsOf,
   subjectsOfCalls,
 } from '@internal/family-sql/control';
@@ -63,12 +64,7 @@ import {
 } from './planner-produced-sqlite-migration';
 import { sqlitePlannerStrategies } from './planner-strategies';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
-import {
-  reservedTableMappedBy,
-  reservedTableSummary,
-  reservedTableUses,
-  reservedTableWhy,
-} from './reserved-tables';
+import { SQLITE_RESERVED_TABLES } from './reserved-tables';
 import { sqliteSchemaTables } from './schema-tables';
 import {
   sqliteStoredKeyCalls,
@@ -186,22 +182,13 @@ export class SqliteMigrationPlanner
   private planSql(options: SqlMigrationPlannerPlanOptions): SqlitePlanResult {
     const policyResult = this.ensureAdditivePolicy(options.policy);
     if (policyResult) return policyResult;
-    const reservedTables = reservedTableUses(options.spaceId, options.contract.storage);
-    if (reservedTables.length > 0) {
-      return plannerFailure(
-        reservedTables.map(
-          (table): SqlPlannerConflict => ({
-            kind: 'unsupportedOperation',
-            summary: reservedTableSummary(table),
-            why: reservedTableWhy(
-              table,
-              reservedTableMappedBy(options.spaceId, table, options.fromContract),
-            ),
-            location: { entityKind: 'table', entityName: table },
-          }),
-        ),
-      );
-    }
+    const reservedTables = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      SQLITE_RESERVED_TABLES,
+    );
+    if (reservedTables.length > 0) return plannerFailure(reservedTables);
 
     const statements = this.planStatements(options);
     if (!statements.ok) return plannerFailure([statements.failure]);

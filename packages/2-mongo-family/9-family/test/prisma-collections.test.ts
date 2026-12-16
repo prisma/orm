@@ -9,7 +9,7 @@ describe("the error for the Prisma contract space at its earlier contract, the r
     });
     expect({ code: error.code, why: error.why, meta: error.meta }).toEqual({
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
-      why: 'The database still has the collection `_prisma_migrations`, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in the collections `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
+      why: 'The database still has the collection `_prisma_migrations`, where the release candidates of Prisma 8 kept them, and Prisma has not yet moved them to where this release keeps them, the collections `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
       meta: { spaceId: '_prisma' },
     });
   });

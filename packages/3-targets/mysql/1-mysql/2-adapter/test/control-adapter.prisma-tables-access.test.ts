@@ -194,9 +194,7 @@ describe("MysqlControlAdapter's reads of the Prisma contract space's tables, bes
     const adapter = createAdapter();
     const behind = {
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
-      why: expect.stringMatching(
-        /^The database still has the table `_prisma_marker`, where the release candidates of Prisma 8 kept them, and the Prisma contract space/,
-      ),
+      why: 'The database still has the table `_prisma_marker`, where the release candidates of Prisma 8 kept them, and Prisma has not yet moved them to where this release keeps them, `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
     };
     await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(behind);
     await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(behind);

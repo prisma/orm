@@ -80,12 +80,14 @@ describe('db verify and the Prisma contract space', () => {
     expect({
       code: drift?.code,
       message: drift?.message,
+      why: drift?.why,
       fix: drift?.fix,
       meta: drift?.meta,
     }).toEqual({
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
-        'The Prisma contract space in this database is behind the installed release of Prisma',
+        'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
+      why: 'The records Prisma keeps for itself in this database are at contract first, and the installed release keeps them at contract second.',
       fix: expect.stringContaining('`{bin} db update`'),
       meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
     });
@@ -94,8 +96,9 @@ describe('db verify and the Prisma contract space', () => {
   it("says the records are behind when the space has no row and the application's row matches", async () => {
     const drift = (await verifyWithPrismaRowAt(null)).assertOk().signatureDrift;
 
-    expect({ code: drift?.code, meta: drift?.meta }).toEqual({
+    expect({ code: drift?.code, why: drift?.why, meta: drift?.meta }).toEqual({
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+      why: 'Prisma has not yet set up the records it keeps for itself in this database, which the installed release keeps at contract second.',
       meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
     });
   });

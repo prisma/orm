@@ -493,10 +493,11 @@ export function createDbUpdateCommand(
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
+      const findings = runFindingsCollector();
+      const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
 
-        const findings = runFindingsCollector();
         const statementArgs = [
           ...planned,
           ...previewConsents,
@@ -579,7 +580,7 @@ export function createDbUpdateCommand(
           error.code === 'CONTRACT.VALIDATION_FAILED'
         ) {
           return notOk(
-            normalizeError(
+            failedWithFindings(
               errorContractValidationFailed(
                 `Contract at ${snapshotContractPath} failed to deserialize: ${error.message}`,
                 {
@@ -597,7 +598,7 @@ export function createDbUpdateCommand(
           );
         }
         return notOk(
-          normalizeError(
+          failedWithFindings(
             errorFromCaught(error, (message) => `Unexpected error during db update: ${message}`, {
               connection: typeof dbConnection === 'string' ? dbConnection : undefined,
             }),

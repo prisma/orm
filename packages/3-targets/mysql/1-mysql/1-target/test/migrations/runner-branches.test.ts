@@ -8,6 +8,7 @@ import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import type { MysqlPlanTargetDetails } from '../../src/core/migrations/planner-target-details';
 import { createMysqlMigrationRunner } from '../../src/core/migrations/runner';
+import { reservedTableWhyUnknown } from './fixtures';
 
 const DEST = 'sha256:dest';
 const ORIGIN = 'sha256:origin';
@@ -368,6 +369,8 @@ describe('the MySQL migration runner, refusing an apply', () => {
     async (table) => {
       await expect(run({}, { tables: ['User', table] }).execute()).rejects.toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        message: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
+        why: reservedTableWhyUnknown(table),
         meta: { space: 'app', table },
       });
     },

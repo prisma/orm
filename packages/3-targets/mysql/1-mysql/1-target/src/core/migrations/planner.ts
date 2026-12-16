@@ -4,6 +4,7 @@ import {
   exactName,
   NO_RENAMED_ORIGINS,
   plannerFailure,
+  reservedNameConflicts,
   type SqlMigrationPlanner,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
@@ -47,12 +48,7 @@ import {
   TypeScriptRenderableMysqlMigration,
 } from './planner-produced-mysql-migration';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
-import {
-  reservedTableMappedBy,
-  reservedTableSummary,
-  reservedTableUses,
-  reservedTableWhy,
-} from './reserved-tables';
+import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 
 export type MysqlPlanResult<TargetId extends string = 'mysql'> =
   | {
@@ -165,22 +161,13 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
         },
       ]);
     }
-    const reservedTables = reservedTableUses(options.spaceId, options.contract.storage);
-    if (reservedTables.length > 0) {
-      return plannerFailure(
-        reservedTables.map(
-          (table): SqlPlannerConflict => ({
-            kind: 'unsupportedOperation',
-            summary: reservedTableSummary(table),
-            why: reservedTableWhy(
-              table,
-              reservedTableMappedBy(options.spaceId, table, options.fromContract),
-            ),
-            location: { entityKind: 'table', entityName: table },
-          }),
-        ),
-      );
-    }
+    const reservedTables = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      MYSQL_RESERVED_TABLES,
+    );
+    if (reservedTables.length > 0) return plannerFailure(reservedTables);
     const [statement] = options.statements;
     if (statement !== undefined) {
       return plannerFailure([statementNotYetSupported(statement)]);

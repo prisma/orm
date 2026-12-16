@@ -324,7 +324,7 @@ function prismaContractSpaceThrownFailure(
       'MIGRATION.CONCURRENT_CHANGE',
       `Operation ${operation.id} failed: ${reason}`,
       {
-        why: 'Another command was updating the Prisma contract space at the same time. Run the command again: it finishes what is left, and copies nothing twice.',
+        why: 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice.',
         meta: { reason: 'prismaContractSpace', operationId: operation.id },
         cause: error,
       },
@@ -334,7 +334,7 @@ function prismaContractSpaceThrownFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${operation.id} failed: ${reason}`,
     {
-      why: `Operation ${operation.id} failed: ${asSentence(reason)} Fix what the error names, then run the command again. Each step of updating the Prisma contract space skips what an earlier run did, and copies only what an earlier run did not, so running the command again finishes it.`,
+      why: `Operation ${operation.id} failed: ${asSentence(reason)} Fix what the error names, then run the command again. Each step of bringing the records Prisma keeps for itself up to date skips what an earlier run did, and copies only what an earlier run did not, so running the command again finishes it.`,
       meta: { operationId: operation.id },
       cause: error,
     },

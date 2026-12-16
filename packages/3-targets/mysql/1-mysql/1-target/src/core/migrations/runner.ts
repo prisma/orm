@@ -1,6 +1,7 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
+  ensureNoSpaceDeclaresReservedName,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
   runnerFailure,
@@ -68,7 +69,7 @@ import {
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
-import { reservedTableSummary, reservedTableUses, reservedTableWhy } from './reserved-tables';
+import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -103,19 +104,6 @@ function withSpaceFacts<T extends StructuredError>(
   databaseUnchanged: boolean,
 ): T {
   return Object.assign(error, { meta: { ...(error.meta ?? {}), failingSpace, databaseUnchanged } });
-}
-
-/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a table reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
-function ensureNoSpaceDeclaresReservedTable(perSpaceOptions: ReadonlyArray<Options>): void {
-  for (const spaceOptions of perSpaceOptions) {
-    const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
-    const [table] = reservedTableUses(space, spaceOptions.destinationContract.storage);
-    if (table === undefined) continue;
-    throw mysqlError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedTableSummary(table), {
-      why: reservedTableWhy(table, undefined),
-      meta: { space, table },
-    });
-  }
 }
 
 /** Whether the database lacks `table`. The server is asked to open it, since `information_schema` also hides a table the role holds no grant on: only its answer that no such table exists means the table is missing, and any other failure is thrown. */
@@ -162,7 +150,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }): Promise<MigrationRunnerResult> {
     const { driver, perSpaceOptions, expectedDatabasePolicies } = options;
     if (perSpaceOptions.length === 0) return ok({ perSpaceResults: [] });
-    ensureNoSpaceDeclaresReservedTable(perSpaceOptions);
+    ensureNoSpaceDeclaresReservedName(perSpaceOptions, MYSQL_RESERVED_TABLES);
     return withSignatureLock(
       driver,
       async () => {
@@ -187,7 +175,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   async executeOnConnection(options: Options): Promise<SqlMigrationRunnerResult> {
-    ensureNoSpaceDeclaresReservedTable([options]);
+    ensureNoSpaceDeclaresReservedName([options], MYSQL_RESERVED_TABLES);
     return this.#applySpace(options, { changedDatabase: false });
   }
 
