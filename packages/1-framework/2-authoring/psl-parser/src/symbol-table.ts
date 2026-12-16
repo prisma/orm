@@ -28,7 +28,7 @@ import {
   TypesBlockAst,
 } from './syntax/ast/declarations';
 import type { IdentifierAst } from './syntax/ast/identifier';
-import type { SyntaxNode } from './syntax/red';
+import { type SyntaxNode, SyntaxToken } from './syntax/red';
 
 export type {
   ResolvedAttribute,
@@ -787,19 +787,35 @@ function placeCapabilityKeys(
   }
 }
 
-/** Whether the parser read every key written in the block and in each mixin the schema declares that it includes; a key it refused is one the author meant, so without it the list is partial. */
+/** Whether the parser read every member written in the block and in each mixin the schema declares that it includes; a member it refused is one the author meant, so without it the list is partial. */
 function everyKeyReadIn(symbol: CapabilitiesSymbol, input: PlaceMixinMembersInput): boolean {
+  if (hasRefusedMember(symbol.node.syntax)) return false;
   for (const key of symbol.node.keys()) {
     if (key.key() === undefined) return false;
   }
   for (const inclusion of symbol.node.inclusions()) {
     const included = input.mixinOf(inclusion);
     if (included?.kind !== 'mixin') continue;
+    if (hasRefusedMember(included.symbol.node.syntax)) return false;
     for (const key of capabilityKeysOf(included.symbol.node)) {
       if (key.key() === undefined) return false;
     }
   }
   return true;
+}
+
+const TRIVIA: ReadonlySet<string> = new Set(['Whitespace', 'Newline', 'Comment']);
+
+/** The parser leaves the tokens of a member it refuses directly in the block's body, outside any member node. */
+function hasRefusedMember(block: SyntaxNode): boolean {
+  let inBody = false;
+  for (const child of block.children()) {
+    if (!(child instanceof SyntaxToken)) continue;
+    if (child.kind === 'LBrace') inBody = true;
+    else if (child.kind === 'RBrace') return false;
+    else if (inBody && !TRIVIA.has(child.kind)) return true;
+  }
+  return false;
 }
 
 function emptyBlockMessage(suppliedMixinNames: readonly string[]): string {

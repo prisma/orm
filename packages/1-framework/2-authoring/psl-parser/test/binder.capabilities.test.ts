@@ -335,6 +335,16 @@ describe('createBinder() deciding whether a capabilities block is complete', () 
       'capabilities mixin M {\n  db.a.b\n}\ncapabilities {\n  +M\n  db.lateral\n}',
       false,
     ],
+    [
+      'a member the parser refused without reading a key',
+      'capabilities {\n  "db.scalarList"\n  db.lateral\n}',
+      false,
+    ],
+    [
+      'a member the parser refused in a mixin it includes',
+      'capabilities mixin M {\n  "db.scalarList"\n  db.returning\n}\ncapabilities {\n  +M\n  db.lateral\n}',
+      false,
+    ],
   ])('with %s', (_label, source, complete) => {
     expect(bind(source).symbolTable.capabilities?.complete).toBe(complete);
   });
