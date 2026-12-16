@@ -605,6 +605,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           migrationName: edge.dirName,
           migrationHash: edge.migrationHash,
           operations,
+          destinationContractJson: edge.destinationContractJson,
         },
       });
     }

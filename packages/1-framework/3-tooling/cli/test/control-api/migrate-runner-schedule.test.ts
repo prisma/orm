@@ -29,6 +29,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const EXTERNAL_SPACE = 'external';
 
@@ -211,6 +212,7 @@ function migrateOptions(args: {
     contract: APP_CONTRACT,
     migrations: args.migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: args.migrationsDir,
     extensions: args.extensions ?? [],
     targetId: 'postgres' as const,
@@ -410,7 +412,7 @@ describe('executeMigrate runner schedule', () => {
     );
 
     expect(result.ok ? undefined : result.failure.why).toBe(
-      'The schema check after apply found: missing: public/event/id. The Prisma contract space was also updated.',
+      'The schema check after apply found: missing: public/event/id. The records Prisma keeps for itself in this database were also brought up to date.',
     );
   });
 });

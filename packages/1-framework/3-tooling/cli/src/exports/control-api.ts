@@ -55,6 +55,7 @@ export type { StatementText, StatementVerb } from '../control-api/statements/sta
 export type {
   AskedDataLoss,
   AskedSubject,
+  ContractStoringOption,
   ControlActionName,
   ControlClient,
   ControlClientOptions,
@@ -74,6 +75,7 @@ export type {
   EmitSuccess,
   IntrospectOptions,
   OnControlProgress,
+  ReadContractResult,
   SchemaVerifyOptions,
   VerifyOptions,
 } from '../control-api/types';

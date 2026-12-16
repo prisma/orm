@@ -295,6 +295,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir,
       targetId: 'sqlite',
@@ -345,6 +346,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -394,6 +396,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -525,6 +528,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: hookedAppContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents, codecHookComponent],
       migrationsDir,
       targetId: 'sqlite',
@@ -568,6 +572,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir,
       targetId: 'sqlite',
@@ -613,6 +618,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir,
       targetId: 'sqlite',
@@ -645,6 +651,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -697,6 +704,7 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       contract: appContract,
       mode: 'apply',
       migrations: sqliteTargetDescriptor.migrations,
+      contractSerializer: sqliteTargetDescriptor.contractSerializer,
       frameworkComponents: [...frameworkComponents],
       migrationsDir: baseline.migrationsDir,
       targetId: 'sqlite',
@@ -722,4 +730,51 @@ describe('db init / db update aggregate pipeline (CLI) - sqlite', {
       extHashBefore,
     );
   });
+
+  it.each([
+    ['db init', executeDbInit],
+    ['db update', executeDbUpdate],
+  ] as const)(
+    '%s refuses ledgerContracts: true before it changes the database',
+    async (_command, execute) => {
+      const tmpDir = await createTmpDir();
+      const { migrationsDir } = await setupBaseline(tmpDir);
+      const tablesQuery = "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name";
+      const tablesBefore = await testDb!.driver.query<{ name: string }>(tablesQuery);
+      const signaturesQuery = 'SELECT space FROM prisma_signatures ORDER BY space';
+      const signaturesBefore = await testDb!.driver.query<{ space: string }>(signaturesQuery);
+
+      const result = await execute({
+        invocation: TEST_INVOCATION,
+        answerQuestions: async () => [],
+        driver: testDb!.driver,
+        adapter: controlAdapter,
+        familyInstance,
+        contract: appContract,
+        mode: 'apply',
+        migrations: sqliteTargetDescriptor.migrations,
+        contractSerializer: sqliteTargetDescriptor.contractSerializer,
+        frameworkComponents: [...frameworkComponents],
+        migrationsDir,
+        targetId: 'sqlite',
+        extensions: [
+          buildExtensionPack({
+            contractJson: extContractV1,
+            headHash: extContractV1.storage.storageHash,
+          }),
+        ],
+        ledgerContracts: true,
+      });
+
+      expect({
+        code: result.ok ? undefined : result.failure.code,
+        tables: (await testDb!.driver.query<{ name: string }>(tablesQuery)).rows,
+        signatures: (await testDb!.driver.query<{ space: string }>(signaturesQuery)).rows,
+      }).toEqual({
+        code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
+        tables: tablesBefore.rows,
+        signatures: signaturesBefore.rows,
+      });
+    },
+  );
 });

@@ -128,6 +128,20 @@ async function appliedMigrations(connectionString: string, spaceId: string): Pro
   });
 }
 
+async function storedContracts(connectionString: string): Promise<string[]> {
+  return withClient(connectionString, async (client) => {
+    const result = await client.query('SELECT core_hash FROM prisma.contract ORDER BY core_hash');
+    return result.rows.map((row) => row.core_hash);
+  });
+}
+
+function storeEveryContract(project: { readonly configPath: string }): void {
+  const config = readFileSync(project.configPath, 'utf8');
+  const stored = config.replace(/(connection: '[^']*',)/, '$1\n      ledgerContracts: true,');
+  expect(stored).not.toBe(config);
+  writeFileSync(project.configPath, stored);
+}
+
 async function signatures(
   connectionString: string,
 ): Promise<Record<string, { readonly hash: string; readonly invariants: readonly string[] }>> {
@@ -196,10 +210,11 @@ withTempDir(({ createTempDir }) => {
     }
 
     it(
-      'moves a database on the old head that has the extension to the new head with db migrate',
+      'moves a database on the old head that has the extension to the new head with db migrate, storing the contract of each migration it applies',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = await setUpOnOldHead(connectionString);
+          storeEveryContract(project);
 
           const migrate = await runOnEngine(project, ['db', 'migrate']);
           expect(migrate.exitCode, `db migrate: ${migrate.stderr}`).toBe(0);
@@ -211,6 +226,9 @@ withTempDir(({ createTempDir }) => {
             upgradeMigrationOf(pack),
             searchPathMigrationOf(pack).dirName,
           ]);
+          expect(await storedContracts(connectionString)).toEqual(
+            [searchPathMigrationOf(pack).publicHead, headHash].sort(),
+          );
 
           const verify = await runOnEngine(project, ['db', 'verify', '--strict']);
           expect(verify.exitCode, `db verify --strict: ${verify.stderr}`).toBe(0);

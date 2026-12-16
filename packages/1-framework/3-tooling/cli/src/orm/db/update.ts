@@ -28,6 +28,7 @@ import {
   type ResolveContractRefToSnapshotSuccess,
   resolveContractRefToSnapshot,
 } from '../../control-api/operations/contract-snapshot-resolution';
+import { contractStoringOfConfig } from '../../control-api/operations/contract-storing';
 import {
   type DatabasePosition,
   databasePositionOf,
@@ -350,6 +351,10 @@ export function createDbUpdateCommand(
           normalizeError(errorAdvanceRefArgConflict({ advanceRef: args.flags.advanceRef })),
         );
       }
+      const storing = contractStoringOfConfig(ctx.config);
+      if (!storing.ok) {
+        return notOk(normalizeError(storing.failure));
+      }
       const startedAt = Date.now();
       const given = ctx.statements
         .values()
@@ -504,6 +509,7 @@ export function createDbUpdateCommand(
           ...unansweredConsents(ctx.statements),
         ].map(statementFlag);
         const result = await client.dbUpdate({
+          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db update', ctx.cwd),
           contract: contractJson,
           mode,

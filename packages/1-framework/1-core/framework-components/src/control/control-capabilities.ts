@@ -1,6 +1,6 @@
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import type { ControlTargetDescriptor } from './control-descriptors';
-import type { ControlFamilyInstance } from './control-instances';
+import type { ControlDriverInstance, ControlFamilyInstance } from './control-instances';
 import type { MigrationPlanOperation, TargetMigrationsCapability } from './control-migration-types';
 import type { OperationPreview } from './control-operation-preview';
 import type { CoreSchemaView } from './control-schema-view';
@@ -83,6 +83,23 @@ export function hasPslContractBuild<TFamilyId extends string, TSchemaIR>(
     'buildPslContract' in instance &&
     typeof Reflect.get(instance, 'buildPslContract') === 'function'
   );
+}
+
+/**
+ * Capability declaring that a family keeps a contract store in the database: it stores the destination contract of every migration its runner is handed one for, before that migration's ledger row, and reads one back by its storage hash.
+ */
+export interface ContractStoreCapable<TFamilyId extends string = string> {
+  /** The contract JSON stored under `storageHash`, as stored, or `undefined` when none is. */
+  readContract(options: {
+    readonly driver: ControlDriverInstance<TFamilyId, string>;
+    readonly storageHash: string;
+  }): Promise<unknown>;
+}
+
+export function hasContractStore<TFamilyId extends string, TSchemaIR>(
+  instance: ControlFamilyInstance<TFamilyId, TSchemaIR>,
+): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & ContractStoreCapable<TFamilyId> {
+  return 'readContract' in instance && typeof Reflect.get(instance, 'readContract') === 'function';
 }
 
 /**

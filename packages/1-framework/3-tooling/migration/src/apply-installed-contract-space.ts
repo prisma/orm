@@ -145,7 +145,9 @@ async function applyFromCurrentRow<TFamilyId extends string, TTargetId extends s
         destinationContract,
         policy: EVERY_OPERATION_CLASS,
         frameworkComponents: inputs.frameworkComponents,
-        migrationEdges,
+        migrationEdges: migrationEdges.map(
+          ({ destinationContractJson: _releaseContract, ...edge }) => edge,
+        ),
         strictVerification: false,
       },
     ],

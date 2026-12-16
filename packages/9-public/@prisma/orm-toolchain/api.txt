@@ -31,7 +31,7 @@
 (not exported) interface ExecuteDbVerifySuccess, readonly required property signatureDrift: CliStructuredError | null
 (not exported) interface ExecuteDbVerifySuccess, readonly required property spaceOrder: readonly string[]
 (not exported) interface ExecuteDbVerifySuccess, readonly required property unclaimed: readonly string[]
-(not exported) interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener
+(not exported) interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 (not exported) interface MigrateOptions, readonly optional property connection?: unknown
 (not exported) interface MigrateOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface MigrateOptions, readonly optional property permitPolicyChange?: boolean
@@ -133,8 +133,10 @@
 ./cli/control-api: interface ContractIR
 ./cli/control-api: interface ContractIR, readonly required property contract: unknown
 ./cli/control-api: interface ContractIR, readonly required property contractDts: string
+./cli/control-api: interface ContractStoringOption
+./cli/control-api: interface ContractStoringOption, readonly optional property ledgerContracts?: boolean
 ./cli/control-api: interface ControlClient
-./cli/control-api: interface ControlClient, required method bringPrismaContractSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>
+./cli/control-api: interface ControlClient, required method bringPrismaContractSpaceUpToDate(options?: ContractStoringOption): Promise<InstalledContractSpaceApplied | undefined>
 ./cli/control-api: interface ControlClient, required method close(): Promise<void>
 ./cli/control-api: interface ControlClient, required method connect(connection?: unknown, options?: ControlDriverConnectOptions): Promise<void>
 ./cli/control-api: interface ControlClient, required method dbInit(options: DbInitOptions): Promise<DbInitResult>
@@ -148,6 +150,7 @@
 ./cli/control-api: interface ControlClient, required method introspect(options?: IntrospectOptions): Promise<unknown>
 ./cli/control-api: interface ControlClient, required method migrate(options: MigrateOptions): Promise<MigrateResult>
 ./cli/control-api: interface ControlClient, required method readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>>
+./cli/control-api: interface ControlClient, required method readContract(storageHash: string): Promise<ReadContractResult>
 ./cli/control-api: interface ControlClient, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
 ./cli/control-api: interface ControlClient, required method readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>
 ./cli/control-api: interface ControlClient, required method readSignature(): Promise<ContractSignatureRecord | null>
@@ -163,7 +166,7 @@
 ./cli/control-api: interface ControlClientOptions, readonly required property adapter: ControlAdapterDescriptor<any, any, any>
 ./cli/control-api: interface ControlClientOptions, readonly required property family: ControlFamilyDescriptor<any, any>
 ./cli/control-api: interface ControlClientOptions, readonly required property target: ControlTargetDescriptor<any, any, any>
-./cli/control-api: interface DbInitOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener
+./cli/control-api: interface DbInitOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 ./cli/control-api: interface DbInitOptions, readonly optional property connection?: unknown
 ./cli/control-api: interface DbInitOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface DbInitOptions, readonly required property contract: unknown
@@ -190,7 +193,7 @@
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property schema: VerifyDatabaseSchemaResult
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property space: string
 ./cli/control-api: interface DbSignSpaceFailure, readonly required property status: 'failed'
-./cli/control-api: interface DbUpdateOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener
+./cli/control-api: interface DbUpdateOptions extends PlannerWarningsListener, PrismaContractSpaceListener, UnrecordedSnapshotListener, ContractStoringOption
 ./cli/control-api: interface DbUpdateOptions, readonly optional property acceptAccessChanges?: boolean
 ./cli/control-api: interface DbUpdateOptions, readonly optional property acceptDataLoss?: boolean
 ./cli/control-api: interface DbUpdateOptions, readonly optional property connection?: unknown
@@ -305,6 +308,7 @@
 ./cli/control-api: type MigrationPlanTargetArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous'; }>
 ./cli/control-api: type OnControlProgress = (event: ControlProgressEvent) => void
 ./cli/control-api: type PlanQuestionVerb = NonExhaustive<'allow' | 'convert' | 'delete' | 'rename'>
+./cli/control-api: type ReadContractResult = { readonly kind: 'found'; readonly contractJson: unknown; } | { readonly kind: 'missing'; } | { readonly kind: 'unsupported'; }
 ./cli/control-api: type RenderContractDtsFailureCode = NonExhaustive<'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED'>
 ./cli/control-api: type RenderContractDtsResult = Result<RenderContractDtsSuccess, RenderContractDtsFailure>
 ./cli/control-api: type StatementVerb = 'allow' | 'backfill' | 'convert' | 'delete' | 'rename'
@@ -355,7 +359,7 @@
 ./cli: function runOrmBin(): Promise<void>
 ./config-loader: const CONFIG_FILENAME = "prisma.config.ts"
 ./config-loader: const ORM_CONFIG_SECTION_NAME = "orm"
-./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
+./config-loader: const ormConfigSchema: ObjectType<{ family: { emission: object; id: string; familyId: string; version: string; create: Function; kind: "family"; }; target: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "target"; }; adapter: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "adapter"; }; migrations: Default<{ dir: (In: Default<string, string>) => Out<string>; module?: string; }, {}>; driver?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "driver"; }; extensions?: { targetId: string; id: string; familyId: string; version: string; create: Function; kind: "extension"; }[]; db?: { connection?: unknown; ledgerContracts?: boolean; }; contract?: { source: { load: Function; format: "psl" | "typescript"; inputs?: ((In: string) => Out<string>)[]; parserOptions?: { grammar?: "prisma-7" | "prisma-8"; }; }; output: (In: Default<string, string>) => Out<string>; typesModule?: string; }; formatter?: { indent?: "tab" | number; newline?: "CRLF" | "LF"; }; }, { path: (In: string) => Out<string>; }>
 ./config-loader: const ormConfigSection: @prisma/cli-engine.ConfigSection<PrismaConfig>
 ./config-loader: function buildLoadedConfig(rawConfig: Record<string, unknown>, configDir: string): LoadedConfig
 ./config-loader: function evaluateConfigModule(configPath: string, options?: { readonly cwd?: string; }): Promise<Result<unknown, CliStructuredError>>
@@ -434,7 +438,7 @@
 ./migration-tools/spaces: export APP_SPACE_ID from @prisma/orm-framework/components/control
 ./migration-tools/spaces: function applyInstalledContractSpace<TFamilyId extends string, TTargetId extends string>(inputs: ApplyInstalledContractSpaceInputs<TFamilyId, TTargetId>): Promise<Result<InstalledContractSpaceApplied, MigrationRunnerFailure>>
 ./migration-tools/spaces: function assertDescriptorSelfConsistency(inputs: DescriptorSelfConsistencyInputs): void
-./migration-tools/spaces: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
+./migration-tools/spaces: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; readonly endContractJson?: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
 ./migration-tools/spaces: function emitContractSpaceArtifacts(projectMigrationsDir: string, spaceId: string, inputs: ContractSpaceArtifactInputs): Promise<{ readonly writtenPaths: readonly string[]; }>
 ./migration-tools/spaces: function spaceMigrationDirectory(projectMigrationsDir: string, spaceId: string): string
 ./migration-tools/spaces: function spaceRefsDirectory(spaceMigrationsDir: string): string
@@ -477,7 +481,7 @@
 ./migration-tools: function applyInstalledContractSpace<TFamilyId extends string, TTargetId extends string>(inputs: ApplyInstalledContractSpaceInputs<TFamilyId, TTargetId>): Promise<Result<InstalledContractSpaceApplied, MigrationRunnerFailure>>
 ./migration-tools: function assertDescriptorSelfConsistency(inputs: DescriptorSelfConsistencyInputs): void
 ./migration-tools: function computeMigrationHash(metadata: Omit<MigrationMetadata, 'migrationHash'> & { readonly migrationHash?: string; readonly formatVersion?: number; }, ops: MigrationOps): string
-./migration-tools: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
+./migration-tools: function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: { readonly spaceId: string; readonly contractJson: unknown; readonly migrations: ReadonlyArray<{ readonly dirName: string; readonly metadata: unknown; readonly ops: unknown; readonly endContractJson?: unknown; }>; readonly headRef: unknown; }): ContractSpace<TContract>
 ./migration-tools: function deriveProvidedInvariants(ops: MigrationOps): readonly string[]
 ./migration-tools: function detectScaffoldRuntime(): ScaffoldRuntime
 ./migration-tools: function emitContractSpaceArtifacts(projectMigrationsDir: string, spaceId: string, inputs: ContractSpaceArtifactInputs): Promise<{ readonly writtenPaths: readonly string[]; }>
