@@ -39,6 +39,7 @@ interface ScriptedResult {
 let projectDir: string;
 let calls: RunnerCall[];
 let script: ScriptedResult[];
+let onRun: (args: readonly string[]) => void;
 
 const PNPM_WORKSPACE_LEAK =
   'ERR_PNPM_WORKSPACE_PKG_NOT_FOUND  In : "@prisma/orm-postgres@workspace:*" is in the dependencies but no package named "@prisma/orm-postgres" is present in the workspace';
@@ -47,6 +48,7 @@ beforeEach(() => {
   projectDir = createTestProjectDir('orm-init-install');
   calls = [];
   script = [];
+  onRun = () => {};
   emit.mockReset().mockResolvedValue(undefined);
 });
 
@@ -56,6 +58,7 @@ afterEach(() => {
 
 const runner: PackageManagerRunner = async (request) => {
   calls.push({ file: request.file, args: [...request.args], cwd: request.cwd });
+  onRun(request.args);
   return script.shift() ?? { exitCode: 0, stderr: '' };
 };
 
@@ -83,33 +86,109 @@ describe('init installs', () => {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, ...extra }), 'utf-8');
   }
 
-  function cliAndFacadeAt(facadeVersion: string, peerRange: string): void {
-    installedAt('prisma', '8.1.2', { dependencies: { '@prisma/cli-engine': '0.1.1' } });
+  function cliAndFacadeAt(facadeVersion: string, peerRange: string, cliVersion: string): void {
+    installedAt('prisma', cliVersion, { dependencies: { '@prisma/cli-engine': '0.1.1' } });
     installedAt('@prisma/orm-postgres', facadeVersion, {
       peerDependencies: { '@prisma/orm-framework': peerRange, pg: '^8.22.0' },
     });
-    installedAt('@prisma/orm-framework', '8.1.0');
+    installedAt('@prisma/orm-framework', peerRange.replace(/^[~^]/, ''));
   }
 
   const engineCall = () =>
     calls.find((call) => call.args.some((arg) => arg.startsWith('@prisma/cli-engine')));
 
+  /** Writes the `prisma` line as pnpm does: a caret on the installed version for a dist-tag. */
+  function pnpmWritesCliLine(installed: string): void {
+    onRun = (args) => {
+      const specifier = args.find((arg) => arg.startsWith('prisma@'));
+      if (specifier === undefined) return;
+      const asked = specifier.slice('prisma@'.length);
+      const manifestPath = join(projectDir, 'package.json');
+      const manifest: Record<string, unknown> = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+      manifest['devDependencies'] = { prisma: asked === 'latest' ? `^${installed}` : asked };
+      writeFileSync(manifestPath, `${JSON.stringify(manifest)}\n`, 'utf-8');
+    };
+  }
+
+  const cliCalls = () => calls.filter((call) => call.args.some((arg) => arg.startsWith('prisma@')));
+
+  function cliLine(): string | undefined {
+    const manifest: { readonly devDependencies?: Record<string, string> } = JSON.parse(
+      readFileSync(join(projectDir, 'package.json'), 'utf-8'),
+    );
+    return manifest.devDependencies?.['prisma'];
+  }
+
   it.each([
-    ['below GA', '8.1.0-ea.0'],
-    ['at GA', '8.1.0'],
+    [
+      'at GA',
+      '8.1.0',
+      '~8.1.0',
+      '8.1.2',
+      '^8.1.2',
+      [['add', '-D', 'prisma@latest', '@types/node']],
+    ],
+    [
+      'below GA',
+      '8.1.0-ea.0',
+      '~8.1.0',
+      '8.1.2',
+      '~8.1.2',
+      [
+        ['add', '-D', 'prisma@latest', '@types/node'],
+        ['add', '-D', 'prisma@~8.1.2'],
+      ],
+    ],
+    [
+      'naming its peers at exact versions',
+      '8.0.0-rc.28',
+      '8.0.0-rc.28',
+      '8.0.0-rc.37',
+      '8.0.0-rc.37',
+      [
+        ['add', '-D', 'prisma@latest', '@types/node'],
+        ['add', '-D', 'prisma@8.0.0-rc.37'],
+      ],
+    ],
   ])(
-    'leaves the prisma line as prisma@latest wrote it beside a database package %s',
-    async (_level, facadeVersion) => {
-      cliAndFacadeAt(facadeVersion, '~8.1.0');
+    'writes the prisma line with the same kind of range as a database package %s',
+    async (_level, facadeVersion, peerRange, cliVersion, line, cli) => {
+      cliAndFacadeAt(facadeVersion, peerRange, cliVersion);
+      pnpmWritesCliLine(cliVersion);
 
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
-      const cli = calls.find((call) => call.args.includes('prisma@latest'));
-      expect({ exitCode: run.exitCode, cli: cli?.args, engine: engineCall() }).toEqual({
+      expect({
+        exitCode: run.exitCode,
+        cli: cliCalls().map((call) => call.args),
+        line: cliLine(),
+        devDeps: run.presented?.data,
+        engine: engineCall(),
+      }).toMatchObject({
         exitCode: 0,
-        cli: ['add', '-D', 'prisma@latest', '@types/node'],
+        cli,
+        line,
+        devDeps: { packagesInstalled: { devDeps: [`prisma@${line}`, '@types/node'] } },
         engine: undefined,
       });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'replaces a prisma line the project listed before init with the line it writes',
+    async () => {
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({ name: 'app', devDependencies: { prisma: '8.0.4' } })}\n`,
+        'utf-8',
+      );
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
+      pnpmWritesCliLine('8.1.2');
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, line: cliLine() }).toEqual({ exitCode: 0, line: '~8.1.2' });
     },
     timeouts.coldTransformImport,
   );

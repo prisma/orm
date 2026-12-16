@@ -124,6 +124,26 @@ export function installedManifests(
   };
 }
 
+/**
+ * The line `init` writes for the `prisma` installed in the project at `cwd`, from the facade
+ * installed there; `undefined` when either is missing or the facade names no `@prisma/orm-*` peer.
+ */
+export function installedCliLine(cwd: string, facade: string): string | undefined {
+  const cliVersion = exactVersionOf(readInstalled(cwd, 'prisma')?.version ?? '');
+  const installedFacade = readInstalled(cwd, facade);
+  const ormPeerRanges = [...(installedFacade?.peers ?? [])]
+    .filter(([name]) => isPrismaOrmPackage(name))
+    .map(([, range]) => range);
+  if (
+    cliVersion === undefined ||
+    installedFacade?.version === undefined ||
+    ormPeerRanges.length === 0
+  ) {
+    return undefined;
+  }
+  return versionLines(installedFacade.version, ormPeerRanges, { addsFacade: true }).cli(cliVersion);
+}
+
 function besideFacade(cwd: string, facade: string, name: string): ReadManifest | undefined {
   const facadeManifest = installedManifest(cwd, facade);
   if (facadeManifest === undefined) return undefined;

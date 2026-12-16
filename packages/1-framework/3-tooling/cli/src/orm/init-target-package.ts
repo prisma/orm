@@ -534,7 +534,7 @@ function manifestChanges(
 }
 
 /** Every package the project's `package.json` declares, in any dependency field, with its range. */
-function declaredPackages(cwd: string): ReadonlyMap<string, string> {
+export function declaredPackages(cwd: string): ReadonlyMap<string, string> {
   let manifest: unknown;
   try {
     manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));

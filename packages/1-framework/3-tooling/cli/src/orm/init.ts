@@ -26,9 +26,13 @@ import {
 } from './init-inputs';
 import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
-import { requiredPeerSpecifier, requiredPeersForSetup } from './init-required-peers';
+import {
+  installedCliLine,
+  requiredPeerSpecifier,
+  requiredPeersForSetup,
+} from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
-import { createTargetPackagePreparation } from './init-target-package';
+import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
 import { normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -71,6 +75,8 @@ function probeWarning(
         : { warning: outcome.message, fatal: undefined };
   }
 }
+
+const LATEST_CLI = 'prisma@latest';
 
 const [FIRST_TARGET, SECOND_TARGET] = KNOWN_TARGET_PACKAGES;
 const PRISMA6_ONLY_LABELS = KNOWN_TARGET_PACKAGES.filter(
@@ -250,7 +256,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       // scaffolded files reference process.env, which only typechecks with
       // Node's ambient types present; a project that already pins @types/node
       // keeps its own major.
-      const cliDevDeps = ['prisma@latest'];
+      const cliDevDeps = [LATEST_CLI];
       const devDeps: readonly string[] = [
         ...(scaffold.hasTypesNode ? cliDevDeps : [...cliDevDeps, '@types/node']),
         ...(movePackages !== null ? ['@prisma/prisma7@7'] : []),
@@ -265,6 +271,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
 
       const extraActions: NextAction[] = [];
       let packagesInstalled: OrmInitOutput['packagesInstalled']['status'] = 'skipped';
+      let devDepsWritten = devDeps;
       let contractEmitted = false;
 
       const settle = () => {
@@ -280,7 +287,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           packagesInstalled: {
             status: packagesInstalled,
             deps: installed ? deps : [...inputs.preinstalled],
-            devDeps: installed ? [...devDeps] : [],
+            devDeps: installed ? [...devDepsWritten] : [],
             requiredPeers: inputs.requiredPeers.packages.map(({ name, line, outcome }) => ({
               name,
               version: line,
@@ -327,6 +334,22 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         });
         if (installFailure !== undefined) {
           return notOk(findings.failure(installFailedError(installFailure, scaffold)));
+        }
+        const cliLine = installedCliLine(ctx.cwd, inputs.target.packageName);
+        if (cliLine !== undefined) {
+          const cliSpecifier = `prisma@${cliLine}`;
+          if (declaredPackages(ctx.cwd).get('prisma') !== cliLine) {
+            const lineFailure = await installProjectDependencies({
+              packages: ctx.packages,
+              cwd: ctx.cwd,
+              deps: [],
+              devDeps: [cliSpecifier],
+            });
+            if (lineFailure !== undefined) {
+              return notOk(findings.failure(installFailedError(lineFailure, scaffold)));
+            }
+          }
+          devDepsWritten = devDeps.map((dep) => (dep === LATEST_CLI ? cliSpecifier : dep));
         }
         if (packageManager === 'pnpm') {
           for (const warning of buildCatalogWarnings(ctx.cwd, [...depsToInstall, ...devDeps])) {

@@ -103,6 +103,30 @@ describe('the lines init writes, read from how the facade names its peers', () =
   });
 });
 
+describe('the prisma line init writes, with the same kind of range as the facade', () => {
+  it('writes the version prisma is at when the facade names its peers at exact versions', () => {
+    expect(
+      versionLines('8.0.0-rc.28', ['8.0.0-rc.28'], { addsFacade: true }).cli('8.0.0-rc.37'),
+    ).toBe('8.0.0-rc.37');
+  });
+
+  it.each([
+    ['adds', true],
+    ['keeps', false],
+  ])('writes a caret beside a GA facade init %s', (_case, addsFacade) => {
+    expect(versionLines('8.1.2', ['~8.1.0'], { addsFacade }).cli('8.1.3')).toBe('^8.1.3');
+  });
+
+  it.each([
+    ['adds', true],
+    ['keeps', false],
+  ])('writes a tilde beside a facade below GA init %s', (_case, addsFacade) => {
+    expect(versionLines('8.1.0-ea.1', ['~8.1.0', '~8.1.0-ea.0'], { addsFacade }).cli('8.1.3')).toBe(
+      '~8.1.3',
+    );
+  });
+});
+
 describe('whether a line the project lists stands for the line init writes', () => {
   it.each([
     ['the exact version', '8.0.0-rc.27', undefined, true],

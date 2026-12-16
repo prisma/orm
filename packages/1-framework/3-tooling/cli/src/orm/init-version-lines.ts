@@ -1,11 +1,16 @@
 /**
- * The `package.json` lines `init` writes for a facade and the `@prisma/orm-*` packages it
- * names, read from how the installed facade names those packages as peers.
+ * The `package.json` lines `init` writes for a facade, the `@prisma/orm-*` packages it
+ * names, and `prisma`, read from how the installed facade names those packages as peers.
  */
 export interface VersionLines {
   readonly facade: string;
   /** The line for a `@prisma/orm-*` package a manifest names at `range`. */
   readonly ormPackage: (range: string) => string;
+  /**
+   * The line for `prisma` at `version`, with the same kind of range as the facade's level, so the
+   * update that moves the ORM lines moves `prisma` too.
+   */
+  readonly cli: (version: string) => string;
 }
 
 const EXACT_VERSION = /^[v=]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/;
@@ -39,6 +44,9 @@ export function exactVersionOf(spec: string): string | undefined {
  * - When the project already lists the facade, its line is the user's, and each peer gets
  *   the range the installed facade declares, so init never installs a platform package
  *   that facade does not accept.
+ *
+ * `prisma` gets the version it is at when the peers are exact, and otherwise a caret beside a GA
+ * facade and a tilde beside one below GA, whether or not init adds the facade.
  */
 export function versionLines(
   facadeVersion: string,
@@ -46,10 +54,12 @@ export function versionLines(
   options: { readonly addsFacade: boolean },
 ): VersionLines {
   if (ormPeerRanges.every((range) => EXACT_VERSION.test(withoutWorkspaceProtocol(range)))) {
-    return { facade: facadeVersion, ormPackage: (range) => range };
+    return { facade: facadeVersion, ormPackage: (range) => range, cli: (version) => version };
   }
-  if (!options.addsFacade || facadeVersion.includes('-')) {
-    return { facade: `~${facadeVersion}`, ormPackage: (range) => range };
+  const belowGa = facadeVersion.includes('-');
+  const cli = (version: string) => `${belowGa ? '~' : '^'}${version}`;
+  if (!options.addsFacade || belowGa) {
+    return { facade: `~${facadeVersion}`, ormPackage: (range) => range, cli };
   }
   const peerVersion = ormPeerRanges
     .map((range) => RANGE.exec(withoutWorkspaceProtocol(range)))
@@ -57,6 +67,7 @@ export function versionLines(
   return {
     facade: `^${peerVersion !== undefined && isFloorOf(peerVersion, facadeVersion) ? peerVersion : facadeVersion}`,
     ormPackage: (range) => (range.trim().startsWith('~') ? `^${range.trim().slice(1)}` : range),
+    cli,
   };
 }
 
