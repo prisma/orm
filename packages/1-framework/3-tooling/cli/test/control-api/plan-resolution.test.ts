@@ -420,7 +420,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
           why: 'Ref "db" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set db <hash>" (or advance it via "{bin} db update --advance-ref db"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'db' },
+          meta: { ref: { name: 'db' } },
         }),
       ),
     );
@@ -454,7 +454,7 @@ describe('resolveFromForPlan', () => {
           new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
             why: 'Ref "db" has no pointer file.',
             fix: 'Create the ref.',
-            meta: { refName: 'db' },
+            meta: { ref: { name: 'db' } },
           }),
         ),
       );
@@ -513,7 +513,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "staging" is not resolvable`, {
           why: 'Ref "staging" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set staging <hash>" (or advance it via "{bin} db update --advance-ref staging"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'staging' },
+          meta: { ref: { name: 'staging' } },
         }),
       ),
     );

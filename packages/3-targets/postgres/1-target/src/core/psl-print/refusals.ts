@@ -702,7 +702,7 @@ export function refuseRelationToOtherContractSpace(input: {
     `relation "${input.modelName}.${input.fieldName}" targets model "${input.targetModel}" in contract space "${input.space}", which contract print cannot write yet.`,
     'The printer writes relations between models of this contract only.',
     KEEP_SOURCE,
-    { model: input.modelName, field: input.fieldName, space: input.space },
+    { model: input.modelName, field: input.fieldName, spaceId: input.space },
   );
 }
 

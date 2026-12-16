@@ -284,7 +284,7 @@ export function errorInstalledSpaceUnreachable(args: {
   return new MigrationToolsError(
     'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
     `${prismaRecords ? 'The records Prisma keeps for itself in this database are' : `The database's contract space "${spaceId}" is`} at a contract the installed Prisma does not know`,
-    { why, fix, meta: { spaceId, signatureHash, headRefHash, reason } },
+    { why, fix, meta: { spaceId, signature: { storageHash: signatureHash }, headRefHash, reason } },
   );
 }
 
@@ -311,7 +311,7 @@ export function errorSameSourceAndTarget(dir: string, hash: string): MigrationTo
         dir,
         'and either change the contract so from ≠ to, add a dataTransform op, or delete the directory if the migration is unwanted.',
       ),
-      meta: { dirName, hash },
+      meta: { dirName, storageHash: hash },
     },
   );
 }
@@ -388,7 +388,7 @@ export function errorInvalidRefName(refName: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_REF_NAME', 'Invalid ref name', {
     why: `Ref name "${refName}" is invalid. Names must be lowercase alphanumeric with hyphens or forward slashes (no "." or ".." segments).`,
     fix: `Use a valid ref name (e.g., "staging", "envs/production").`,
-    meta: { refName },
+    meta: { ref: { name: refName } },
   });
 }
 
@@ -529,7 +529,7 @@ export function errorNoInvariantPath(args: {
         required,
         missing,
         structuralPath,
-        ...ifDefined('refName', refName),
+        ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
       },
     },
   );
@@ -552,7 +552,7 @@ export function errorUnknownInvariant(args: {
       meta: {
         unknown,
         declared,
-        ...ifDefined('refName', refName),
+        ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
       },
     },
   );
@@ -603,7 +603,7 @@ export function errorRefNotResolvable(refName: string): MigrationToolsError {
           label: 'Pass a hash that is already a node in the migration graph',
         },
       ],
-      meta: { refName, identifier: refName },
+      meta: { ref: { name: refName } },
     },
   );
 }
@@ -618,7 +618,7 @@ export function errorBundleNotFoundForGraphNode(
   return new MigrationToolsError('MIGRATION.BUNDLE_NOT_FOUND_FOR_GRAPH_NODE', summary, {
     why: `The hash ${hash} is a graph node but no on-disk migration package has a destination (\`to\`) hash matching it.`,
     fix: 'Provide a ref or hash that corresponds to an existing migration package, or run `{bin} migration list` to see available migrations.',
-    meta: { hash, ...(explicitLabel ? { explicitLabel } : {}) },
+    meta: { storageHash: hash, ...(explicitLabel ? { ref: { name: explicitLabel } } : {}) },
   });
 }
 
@@ -669,7 +669,7 @@ export function errorHashNotInGraph(hash: string, graph: MigrationGraph): Migrat
           label: `Or introduce "${hash}" by planning a migration that ends at it`,
         },
       ],
-      meta: { hash, reachableHashes },
+      meta: { storageHash: hash, reachableHashes },
     },
   );
 }

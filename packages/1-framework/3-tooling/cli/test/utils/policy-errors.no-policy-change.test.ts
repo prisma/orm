@@ -27,7 +27,7 @@ const DEFAULT_POLICIES = {
 
 const dropColumn = {
   spaceId: 'app',
-  migration: '20261118T0900_drop_legacy',
+  dirName: '20261118T0900_drop_legacy',
   subject: 'user.legacy_name',
   label: 'Drop column "legacy_name" from "user"',
 };

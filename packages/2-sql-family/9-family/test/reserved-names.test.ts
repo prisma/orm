@@ -135,7 +135,7 @@ describe('ensureNoSpaceDeclaresReservedName', () => {
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
         message:
           'Table "prisma_signatures" of this contract takes a name reserved for Prisma\'s own tables.',
-        meta: { space: 'audit', table: 'prisma_signatures' },
+        meta: { spaceId: 'audit', table: 'prisma_signatures' },
       }),
     );
   });
@@ -158,7 +158,7 @@ describe('ensureNoSpaceDeclaresReservedName', () => {
       expect.objectContaining({
         message: 'Namespace "prisma" is reserved.',
         why: 'Pick another schema.',
-        meta: { space: APP_SPACE_ID, namespaceId: 'prisma', schema: 'prisma' },
+        meta: { spaceId: APP_SPACE_ID, namespaceId: 'prisma', schema: 'prisma' },
       }),
     );
   });

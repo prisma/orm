@@ -189,7 +189,7 @@ export function errorRefTargetEmpty(options: {
       why: 'This run would bring the database to the empty contract. The empty contract is where the planner starts, not a contract a ref can name, so the ref could never be written. Nothing was applied.',
       fix: 'Run the command again without --advance-ref.',
       nextActions: [runCommandAction('Apply without advancing a ref', options.rerunWithoutRef)],
-      meta: { name: options.name },
+      meta: { ref: { name: options.name } },
     },
   );
 }
@@ -377,7 +377,7 @@ export function errorRefSetHashNotInGraph(
       fix,
       nextActions,
       meta: {
-        resolvedHash,
+        storageHash: resolvedHash,
         reachableHashes: [...reachableHashes],
       },
     },
@@ -394,7 +394,7 @@ export function errorRefSetEmptySentinel(input: string, hash: string): Actionabl
       why: `"${input}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
       fix,
       nextActions: [chooseAction(fix)],
-      meta: { input, hash },
+      meta: { input, storageHash: hash },
     },
   );
 }
@@ -559,7 +559,7 @@ export function errorRefSetBundleNotFound(hash: string): ActionableCliError {
         chooseAction('Or re-emit the migration that produces this hash'),
       ],
       meta: {
-        hash,
+        storageHash: hash,
       },
     },
   );
@@ -646,7 +646,7 @@ export function errorContractNotInGraph(
       ...advice,
       meta: {
         ...options?.meta,
-        resolvedHash: hash,
+        storageHash: hash,
         ...ifDefined('ref', refName === undefined ? undefined : { name: refName }),
         reachableRefs,
         historyEndDirectories: ends,

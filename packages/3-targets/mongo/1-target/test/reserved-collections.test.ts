@@ -128,7 +128,7 @@ describe("collections of Prisma's names in a contract", () => {
         .execute({ driver: {} as never, perSpaceOptions: [perSpace] }),
     ).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      meta: { space: 'audit', collection: 'prisma_config' },
+      meta: { spaceId: 'audit', collection: 'prisma_config' },
     });
     expect(commands).toEqual([]);
   });

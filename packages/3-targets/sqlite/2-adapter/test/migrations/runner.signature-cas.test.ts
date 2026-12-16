@@ -99,7 +99,7 @@ describe('SqliteMigrationRunner signature compare-and-swap', {
       code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'storageHash',
-        space: APP_SPACE_ID,
+        spaceId: APP_SPACE_ID,
         expectedStorageHash: 'origin',
         foundStorageHash: 'moved',
         destinationStorageHash: contract.storage.storageHash,

@@ -85,7 +85,7 @@ export function errorSignatureRowCorrupt(options: {
     {
       why: options.why,
       fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh signature; where it does not, report the row to whoever owns the database.`,
-      meta: { space: options.space },
+      meta: { spaceId: options.space },
       ...ifDefined('cause', options.cause),
     },
   );
@@ -154,7 +154,7 @@ export function errorSignatureReadFailed(options: {
       fix:
         options.fix ??
         `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
-      meta: { space: options.space },
+      meta: { spaceId: options.space },
       ...ifDefined('cause', options.cause),
     },
   );

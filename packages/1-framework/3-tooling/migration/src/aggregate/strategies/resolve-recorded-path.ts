@@ -72,7 +72,7 @@ function namingTheMigration(
     ...ifDefined('fix', error.fix),
     ...ifDefined('nextActions', error.nextActions),
     ...ifDefined('docsUrl', error.docsUrl),
-    meta: { ...error.meta, migration: dirName, space: spaceId },
+    meta: { ...error.meta, dirName, spaceId },
     cause: error,
   });
 }
@@ -89,7 +89,7 @@ function accessChangesOfMigration(
     if (
       isStructuredError(error) &&
       error.code === 'MIGRATION.INVALID_OPERATION_ENTRY' &&
-      error.meta?.['migration'] === undefined
+      error.meta?.['dirName'] === undefined
     ) {
       throw namingTheMigration(error, pkg.dirName, spaceId);
     }

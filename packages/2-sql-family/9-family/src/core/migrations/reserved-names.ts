@@ -68,7 +68,7 @@ export function ensureNoSpaceDeclaresReservedName<TTargetDetails>(
     if (use === undefined) continue;
     throw structuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', use.summary, {
       why: use.why,
-      meta: { space, ...use.meta },
+      meta: { spaceId: space, ...use.meta },
     });
   }
 }

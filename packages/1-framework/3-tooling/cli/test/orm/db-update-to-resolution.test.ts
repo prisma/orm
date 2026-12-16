@@ -260,7 +260,7 @@ describe('db update --to bundle resolution', () => {
         code: 'MIGRATION.INVALID_REF_NAME',
         summary: 'Invalid ref name',
         why: expect.stringContaining('"BAD NAME" is invalid'),
-        meta: { refName: 'BAD NAME' },
+        meta: { ref: { name: 'BAD NAME' } },
       },
     });
   });

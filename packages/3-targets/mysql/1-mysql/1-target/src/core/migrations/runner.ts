@@ -217,7 +217,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       throw mysqlError(
         'MIGRATION.CONTRACT_SPACE_VIOLATION',
         `SqlMigrationRunner: options.space (${options.space}) does not match plan.spaceId (${options.plan.spaceId})`,
-        { meta: { space: options.space, planSpaceId: options.plan.spaceId } },
+        { meta: { spaceId: options.space, planSpaceId: options.plan.spaceId } },
       );
     }
     const space = options.plan.spaceId;
@@ -552,7 +552,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
             {
               meta: {
                 reason: 'storageHash',
-                space: plan.spaceId,
+                spaceId: plan.spaceId,
                 expectedStorageHash: existingSignature.storageHash,
                 foundStorageHash: found?.storageHash ?? null,
                 destinationStorageHash: plan.destination.storageHash,
@@ -670,7 +670,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            signatureStorageHash: signature.storageHash,
+            signature: { storageHash: signature.storageHash },
             expectedOriginStorageHash: origin.storageHash,
           },
         },
@@ -682,7 +682,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            signatureProfileHash: signature.profileHash,
+            signature: { storageHash: signature.storageHash, profileHash: signature.profileHash },
             expectedOriginProfileHash: origin.profileHash,
           },
         },

@@ -237,6 +237,30 @@ describe('the MySQL migration runner, refusing an apply', () => {
   });
 
   it.each([
+    [
+      'storage hash',
+      { signature: { storageHash: 'sha256:elsewhere' } },
+      { origin: { storageHash: ORIGIN } },
+      { signature: { storageHash: 'sha256:elsewhere' }, expectedOriginStorageHash: ORIGIN },
+    ],
+    [
+      'profile hash',
+      { signature: {} },
+      { origin: { storageHash: ORIGIN, profileHash: 'other' } },
+      { signature: { storageHash: ORIGIN, profileHash: 'p' }, expectedOriginProfileHash: 'other' },
+    ],
+  ] as const)(
+    'names the signature it found when its %s is not the plan origin',
+    async (_name, scenario, plan, meta) => {
+      const result = await run(scenario, plan).execute();
+      expect(result.ok ? undefined : result.failure).toMatchObject({
+        code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        meta,
+      });
+    },
+  );
+
+  it.each([
     ['a schema that does not verify', { verifies: false }, {}],
     [
       'a signature another process advanced',
@@ -261,7 +285,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
     ).execute();
     expect(result.ok ? undefined : result.failure.meta).toMatchObject({
       reason: 'storageHash',
-      space: 'app',
+      spaceId: 'app',
       expectedStorageHash: ORIGIN,
       foundStorageHash: ORIGIN,
       destinationStorageHash: DEST,
@@ -371,7 +395,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
         message: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
         why: reservedTableWhyUnknown(table),
-        meta: { space: 'app', table },
+        meta: { spaceId: 'app', table },
       });
     },
   );
@@ -379,7 +403,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
   it('refuses, also when the caller runs one space on its own connection, a contract that declares a table reserved for Prisma', async () => {
     await expect(run({}, { tables: ['_prisma_marker'] }).onConnection()).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      meta: { space: 'app', table: '_prisma_marker' },
+      meta: { spaceId: 'app', table: '_prisma_marker' },
     });
   });
 

@@ -155,6 +155,18 @@ describe('AggregateContractSpace.contractAt', () => {
 
     await expect(space.contractAt(HASH_A)).rejects.toMatchObject({
       code: 'MIGRATION.BUNDLE_NOT_FOUND_FOR_GRAPH_NODE',
+      meta: { storageHash: HASH_A },
+    });
+  });
+
+  it('names the ref whose hash no bundle ends at', async () => {
+    const space = spaceWithPackages([
+      createAttestedPackage('20260101T0000_second', { from: HASH_A, to: HASH_B }),
+    ]);
+
+    await expect(space.contractAt(HASH_A, { refName: 'staging' })).rejects.toMatchObject({
+      code: 'MIGRATION.BUNDLE_NOT_FOUND_FOR_GRAPH_NODE',
+      meta: { storageHash: HASH_A, ref: { name: 'staging' } },
     });
   });
 
@@ -241,7 +253,7 @@ describe('AggregateContractSpace.contractAt', () => {
 
     await expect(space.contractAt(HASH_A, { refName: 'staging' })).rejects.toMatchObject({
       code: 'MIGRATION.REF_NOT_RESOLVABLE',
-      meta: { refName: 'staging' },
+      meta: { ref: { name: 'staging' } },
     });
   });
 
@@ -252,7 +264,7 @@ describe('AggregateContractSpace.contractAt', () => {
 
     await expect(space.contractAt(HASH_A)).rejects.toMatchObject({
       code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-      meta: { hash: HASH_A },
+      meta: { storageHash: HASH_A },
     });
   });
 

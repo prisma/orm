@@ -270,7 +270,7 @@ describe('the MySQL migration runner, when something throws', () => {
     const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Signature row is corrupt', {
       fix: 'Delete the row, then run db sign.',
       docsUrl: 'https://pris.ly/signature',
-      meta: { space: 'app' },
+      meta: { spaceId: 'app' },
     });
     let reads = 0;
     const recorded = recorder({
@@ -289,7 +289,7 @@ describe('the MySQL migration runner, when something throws', () => {
       code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
       fix: 'Delete the row, then run db sign.',
       docsUrl: 'https://pris.ly/signature',
-      meta: { space: 'app', failingSpace: 'app', databaseUnchanged: false },
+      meta: { spaceId: 'app', failingSpace: 'app', databaseUnchanged: false },
       released: 'RELEASE_LOCK',
     });
   });

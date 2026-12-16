@@ -278,7 +278,7 @@ describe('migration new', () => {
       ok: false,
       error: {
         code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-        meta: { ref: { name: 'db' }, resolvedHash: HASH_FROM },
+        meta: { ref: { name: 'db' }, storageHash: HASH_FROM },
       },
       nextActions: [
         {
@@ -335,7 +335,7 @@ describe('migration new', () => {
         summary: `The \`db\` ref points at contract \`${HASH_OTHER}\`, which is not present in your migration graph`,
         meta: {
           ref: { name: 'db' },
-          resolvedHash: HASH_OTHER,
+          storageHash: HASH_OTHER,
           historyEndDirectories: ['20260101T0000_initial'],
         },
       },

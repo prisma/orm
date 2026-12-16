@@ -130,7 +130,7 @@ export async function readRef(refsDir: string, name: string): Promise<RefEntry> 
             command: `{bin} migration ref set ${name} <hash>`,
           },
         ],
-        meta: { refName: name, filePath },
+        meta: { ref: { name }, filePath },
       });
     }
     throw error;
@@ -341,7 +341,7 @@ export async function deleteRef(refsDir: string, name: string): Promise<void> {
             command: '{bin} migration ref list',
           },
         ],
-        meta: { refName: name, filePath },
+        meta: { ref: { name }, filePath },
       });
     }
     throw error;
@@ -413,7 +413,7 @@ export function resolveRef(refs: Refs, name: string): RefEntry {
           reason: `Available refs: ${Object.keys(refs).join(', ') || '(none)'}.`,
         },
       ],
-      meta: { refName: name, availableRefs: Object.keys(refs) },
+      meta: { ref: { name }, availableRefs: Object.keys(refs) },
     });
   }
 

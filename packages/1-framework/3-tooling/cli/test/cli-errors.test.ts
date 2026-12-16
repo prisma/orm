@@ -275,7 +275,7 @@ describe('errorRefSetHashNotInGraph', () => {
   it('emits MIGRATION.HASH_NOT_IN_GRAPH with the reachable hashes', () => {
     const envelope = errorRefSetHashNotInGraph(resolvedHash, reachableHashes).toEnvelope();
     expect(envelope.code).toBe('MIGRATION.HASH_NOT_IN_GRAPH');
-    expect(envelope.meta).toEqual({ resolvedHash, reachableHashes });
+    expect(envelope.meta).toEqual({ storageHash: resolvedHash, reachableHashes });
     expect(envelope.fix).toContain('`to` hash of an on-disk migration');
     expect(envelope.fix).toContain('{bin} migration list');
   });
@@ -430,7 +430,7 @@ describe('errorContractNotInGraph', () => {
         },
       ],
       meta: {
-        resolvedHash: OFF_GRAPH,
+        storageHash: OFF_GRAPH,
         ref: { name: 'db' },
         reachableRefs: [],
         historyEndDirectories: ['second'],
@@ -724,7 +724,7 @@ describe('errorRefSetEmptySentinel', () => {
     expect(envelope).toMatchObject({
       code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
       summary: 'A ref cannot point at the empty contract: "@empty"',
-      meta: { input: '@empty', hash: 'empty' },
+      meta: { input: '@empty', storageHash: 'empty' },
     });
   });
 });

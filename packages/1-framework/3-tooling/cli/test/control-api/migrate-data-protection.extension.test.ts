@@ -29,7 +29,7 @@ describe("executeMigrate, data protection, an extension space's migration", () =
           {
             setting: 'dataLoss',
             spaceId: AUDIT_SPACE,
-            migration: AUDIT_MIGRATION,
+            dirName: AUDIT_MIGRATION,
             operationId: DROP_AUDIT.id,
           },
         ],

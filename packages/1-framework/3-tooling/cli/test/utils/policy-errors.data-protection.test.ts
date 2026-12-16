@@ -7,14 +7,14 @@ const invocation: CliInvocation = { cwd: '/work/app', configPath: undefined, dbG
 describe('errorDataProtectionForbids', () => {
   const dropColumn = {
     spaceId: 'app',
-    migration: '20261118T0900_drop_legacy',
+    dirName: '20261118T0900_drop_legacy',
     operationId: 'column.user.legacy_name.drop',
     subject: 'user.legacy_name',
     label: 'Drop column "legacy_name" from "user"',
   };
   const disableRls = {
     spaceId: 'app',
-    migration: '20261118T0900_drop_legacy',
+    dirName: '20261118T0900_drop_legacy',
     operationId: 'rowLevelSecurity.public.post.disable',
     subject: 'post',
     label: 'Disable row-level security on "post"',
@@ -56,7 +56,7 @@ describe('errorDataProtectionForbids', () => {
   });
 
   it('refuses an access change under access-widening-forbidden the ref declares, naming the ref', () => {
-    const { migration: _migration, ...planned } = disableRls;
+    const { dirName: _migration, ...planned } = disableRls;
     expect(
       errorDataProtectionForbids({
         spaceId: 'app',
@@ -200,7 +200,7 @@ describe('errorDataProtectionForbids', () => {
     const dropAuditColumn = {
       ...dropColumn,
       spaceId: 'audit',
-      migration: '20261001T0800_audit_trim',
+      dirName: '20261001T0800_audit_trim',
       operationId: 'column.audit_entry.detail.drop',
       subject: 'audit_entry.detail',
       label: 'Change the type of column "detail" of "audit_entry"',
@@ -209,7 +209,7 @@ describe('errorDataProtectionForbids', () => {
     const disableAuditRls = {
       ...disableRls,
       spaceId: 'audit',
-      migration: '20261001T0800_audit_trim',
+      dirName: '20261001T0800_audit_trim',
       operationId: 'rowLevelSecurity.public.audit_entry.disable',
       subject: 'audit_entry',
       label: 'Disable row-level security on "audit_entry"',

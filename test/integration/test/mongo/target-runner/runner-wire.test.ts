@@ -454,7 +454,7 @@ describe('MongoMigrationRunner', () => {
         code: 'MIGRATION.CONCURRENT_CHANGE',
         meta: {
           reason: 'storageHash',
-          space: 'app',
+          spaceId: 'app',
           expectedStorageHash: 'origin',
           foundStorageHash: 'tampered-by-other-process',
           destinationStorageHash: contract.storage.storageHash,

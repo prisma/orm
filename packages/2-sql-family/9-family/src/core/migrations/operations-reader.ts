@@ -226,8 +226,8 @@ export function createSqlOperationsReader<TTargetDetails>(
           meta: {
             index: position,
             ...(operationId === undefined ? {} : { operationId }),
-            ...(migration === undefined ? {} : { migration }),
-            ...(location?.space === undefined ? {} : { space: location.space }),
+            ...(migration === undefined ? {} : { dirName: migration }),
+            ...(location?.space === undefined ? {} : { spaceId: location.space }),
             reason: result.summary,
           },
         },

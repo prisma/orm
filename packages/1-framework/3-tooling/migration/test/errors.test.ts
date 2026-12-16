@@ -104,23 +104,23 @@ describe('errorNoInvariantPath', () => {
     });
   });
 
-  it('includes refName on meta when provided', () => {
+  it('names the ref in meta when provided', () => {
     const err = errorNoInvariantPath({
       refName: 'prod',
       required: ['X'],
       missing: ['X'],
       structuralPath: baseStructural,
     });
-    expect(err.meta?.['refName']).toBe('prod');
+    expect(err.meta?.['ref']).toEqual({ name: 'prod' });
   });
 
-  it('omits refName from meta when not provided', () => {
+  it('omits the ref from meta when not provided', () => {
     const err = errorNoInvariantPath({
       required: ['X'],
       missing: ['X'],
       structuralPath: baseStructural,
     });
-    expect(err.meta).not.toHaveProperty('refName');
+    expect(err.meta).not.toHaveProperty('ref');
   });
 
   it('quotes the missing ids in the why message so a typo is readable', () => {
@@ -178,13 +178,13 @@ describe('errorUnknownInvariant', () => {
     });
   });
 
-  it('includes refName on meta when provided', () => {
+  it('names the ref in meta when provided', () => {
     const err = errorUnknownInvariant({
       refName: 'prod',
       unknown: ['x'],
       declared: [],
     });
-    expect(err.meta?.['refName']).toBe('prod');
+    expect(err.meta?.['ref']).toEqual({ name: 'prod' });
   });
 
   it('quotes unknown ids in the why message so a typo is readable', () => {
@@ -430,13 +430,18 @@ describe('errorInstalledSpaceUnreachable', () => {
   const recorded =
     'The records Prisma keeps for itself in this database are at contract sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
 
-  it("names Prisma's own records in its summary, and the space in its meta", () => {
+  it("names Prisma's own records in its summary, and the space and signature in its meta", () => {
     const error = errorInstalledSpaceUnreachable({ ...args, reason: 'unknownContract' });
 
-    expect({ message: error.message, spaceId: error.meta?.['spaceId'] }).toEqual({
+    expect({ message: error.message, meta: error.meta }).toEqual({
       message:
         'The records Prisma keeps for itself in this database are at a contract the installed Prisma does not know',
-      spaceId: '_prisma',
+      meta: {
+        spaceId: '_prisma',
+        signature: { storageHash: 'sha256:a' },
+        headRefHash: 'sha256:b',
+        reason: 'unknownContract',
+      },
     });
   });
 

@@ -281,7 +281,7 @@ function signatureConflictDiagnostic(
     ],
     meta: {
       reason: changedBack ? 'signatureChanged' : 'storageHash',
-      space: outcome.space,
+      spaceId: outcome.space,
       expectedStorageHash: expected?.storageHash ?? null,
       foundStorageHash: found?.storageHash ?? null,
       destinationStorageHash: outcome.contract.storageHash,

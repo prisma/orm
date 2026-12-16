@@ -311,8 +311,7 @@ function refNotWrittenDiagnostic(inputs: {
     why: `The database is at contract ${ref.hash}, and ref "${ref.name}" could not be moved there: ${failure.reason}${rerunNote}`,
     nextActions: [nextAction],
     meta: {
-      name: ref.name,
-      hash: ref.hash,
+      ref: { name: ref.name, hash: ref.hash },
       reason: failure.reason,
       ...ifDefined('causeCode', failure.causeCode),
     },

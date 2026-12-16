@@ -2091,7 +2091,7 @@ describe('PostgresControlAdapter', () => {
         expect(envelope).toMatchObject({
           code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
           why: expect.stringContaining('Invalid contract signature row'),
-          meta: { space: 'app' },
+          meta: { spaceId: 'app' },
         });
         expect(envelope.why).toContain('expected raw text for a Postgres array, got object');
         expect(JSON.stringify(envelope)).toContain('prisma.signatures');

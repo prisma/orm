@@ -277,7 +277,7 @@ export function databasePoliciesMovedFailure(
       why: `${movedDatabasePoliciesWhy('this run', checked, found)} Run the command again to check them anew.`,
       meta: {
         reason: 'databasePolicies',
-        space: APP_SPACE_ID,
+        spaceId: APP_SPACE_ID,
         checkedDatabasePolicies: checked,
         foundDatabasePolicies: found,
       },
