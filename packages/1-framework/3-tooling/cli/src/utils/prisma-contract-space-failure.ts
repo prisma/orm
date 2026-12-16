@@ -40,7 +40,7 @@ export function prismaContractSpaceRunnerFailureError(
   const summary =
     failedCheck !== undefined && foundObjects
       ? failure.message
-      : 'The Prisma contract space could not be updated';
+      : 'Prisma could not bring the records it keeps for itself in this database up to date';
   if (failedCheck !== undefined && !database.earlierReleaseRecords) {
     const rerun = `run the command again, which ${unchanged ? 'sets them up' : 'finishes setting them up'}.`;
     const fix = foundObjects
@@ -56,7 +56,7 @@ export function prismaContractSpaceRunnerFailureError(
   if (failedCheck !== undefined && foundObjects) {
     return new ActionableCliError(failure.code, summary, {
       why,
-      fix: `${state} Prisma updates its contract space before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
+      fix: `${state} Before anything else, Prisma brings the records it keeps for itself in this database up to date, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
       nextActions: [followTheUpgradeInstructions],
       ...common,
     });
@@ -65,7 +65,7 @@ export function prismaContractSpaceRunnerFailureError(
     failedCheck !== undefined
       ? `stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`
       : 'stopped there; correct the cause above and run the command again.';
-  const fix = `${state} Prisma updates its contract space before anything else, and ${next}`;
+  const fix = `${state} Before anything else, Prisma brings the records it keeps for itself in this database up to date, and ${next}`;
   return new ActionableCliError(failure.code, summary, {
     why,
     fix,

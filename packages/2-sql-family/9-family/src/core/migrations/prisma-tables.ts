@@ -40,7 +40,7 @@ export function errorPrismaTablesAtEarlierContract(
   locations: PrismaTablesLocations,
 ): CliStructuredError {
   return errorPrismaContractSpaceBehind({
-    why: `The database still has ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in ${locations.location}. Until it has, this release cannot read which contract the database matches.`,
+    why: `The database still has ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, and Prisma has not yet moved them to where this release keeps them, ${locations.location}. Until it has, this release cannot read which contract the database matches.`,
     meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
   });
 }

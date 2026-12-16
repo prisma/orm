@@ -717,7 +717,8 @@ withTempDir(({ createTempDir }) => {
         expect(migrate.exitCode).not.toBe(0);
         expect(engineError(migrate)).toMatchObject({
           code: 'MIGRATION.PRECHECK_FAILED',
-          summary: 'The Prisma contract space could not be updated',
+          summary:
+            'Prisma could not bring the records it keeps for itself in this database up to date',
           why: expect.stringContaining('"prisma_contract"."marker"'),
           nextActions: [expect.objectContaining({ kind: 'open-url', url: UPGRADE_INSTRUCTIONS })],
         });

@@ -632,24 +632,26 @@ describe('errorPrismaContractSpaceBehind', () => {
     }).toEqual({
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
-        'The Prisma contract space in this database is behind the installed release of Prisma',
+        'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
       why: 'The row records an earlier contract.',
-      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each updates the Prisma contract space before it does its usual work.',
+      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Update the Prisma contract space, in a project that applies migrations',
+          label:
+            'Bring the records Prisma keeps for itself up to date, in a project that applies migrations',
           command: '{bin} db migrate',
         },
         {
           kind: 'run-command',
           label:
-            'Update the Prisma contract space, in a project that changes its database with db update',
+            'Bring the records Prisma keeps for itself up to date, in a project that changes its database with db update',
           command: '{bin} db update',
         },
         {
           kind: 'run-command',
-          label: 'Update the Prisma contract space, in a project that only signs its database',
+          label:
+            'Bring the records Prisma keeps for itself up to date, in a project that only signs its database',
           command: '{bin} db sign',
         },
       ],

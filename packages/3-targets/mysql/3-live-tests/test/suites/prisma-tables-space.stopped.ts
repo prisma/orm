@@ -174,7 +174,7 @@ export function describePrismaTablesStoppedMove(server: LiveServer): void {
           );
 
         expect(why).toBe(
-          'The database still has the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them, and the Prisma contract space has not been brought up to the contract of this release, which keeps them in `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
+          'The database still has the tables `_prisma_marker` and `_prisma_ledger`, where the release candidates of Prisma 8 kept them, and Prisma has not yet moved them to where this release keeps them, `prisma_signatures`, `prisma_config` and `prisma_ledger`. Until it has, this release cannot read which contract the database matches.',
         );
       });
     });
