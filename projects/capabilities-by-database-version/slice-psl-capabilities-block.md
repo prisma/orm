@@ -1,6 +1,6 @@
 # Slice: a Prisma schema lists its required capabilities in a `capabilities` block
 
-Status: spec, revised 2026-12-16 after an architect review and a principal-engineer review. Not built. The user-facing design was agreed with Will on 2026-12-16 ([psl-syntax-design.md](psl-syntax-design.md)). This spec is our best effort: its purpose is fixed, and every mechanism in it is open to challenge with evidence from the code.
+Status: spec, revised 2026-12-16 after an architect review and a principal-engineer review. Not built. The user-facing design, and the framework changes in Mechanism 1 to 3 (the parser keyword, the symbol table and binder, the contract source interface field, the printer and formatter), were agreed with Will on 2026-12-16 ([psl-syntax-design.md](psl-syntax-design.md)). This spec is our best effort: its purpose is fixed, and every mechanism in it is open to challenge with evidence from the code.
 
 ## Purpose
 
