@@ -19,7 +19,6 @@ import {
   isUndeclaredOtherMigrationToolTable,
   type ReadColumnDefault,
   readColumnDefault,
-  releaseCandidateTablesNamed,
   unlessPrismaContractSpace,
 } from '@internal/family-sql/control';
 import {
@@ -126,10 +125,7 @@ async function errorReleaseCandidateTablesLeft(
   for (const table of Object.values(RELEASE_CANDIDATE_TABLE_NAMES)) {
     if (await tableExists(driver, table)) left.push(table);
   }
-  return errorPrismaTablesAtEarlierContract({
-    ...PRISMA_TABLES_LOCATIONS,
-    releaseCandidateLocation: releaseCandidateTablesNamed(left),
-  });
+  return errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS, left);
 }
 
 type SqliteLedgerRow = {

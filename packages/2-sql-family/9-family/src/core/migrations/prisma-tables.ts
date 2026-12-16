@@ -15,8 +15,8 @@ export function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
   return `The tables are created, or moved from ${locations.releaseCandidateLocation} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaContractSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
 }
 
-/** Tables a release candidate of Prisma 8 kept its records in, as messages name them: ``the table `_prisma_marker` `` or ``the tables `_prisma_marker` and `_prisma_ledger` ``. A target names only those the database still has. */
-export function releaseCandidateTablesNamed(tables: readonly string[]): string {
+/** Tables a release candidate of Prisma 8 kept its records in, as messages name them: ``the table `_prisma_marker` `` or ``the tables `_prisma_marker` and `_prisma_ledger` ``. */
+function releaseCandidateTablesNamed(tables: readonly string[]): string {
   const quoted = tables.map((table) => `\`${table}\``);
   return quoted.length === 1
     ? `the table ${quoted[0]}`
@@ -43,12 +43,17 @@ export async function unlessPrismaContractSpace<Found>(
   return read();
 }
 
-/** The records are still where the Prisma contract space's earlier contract, the release candidates', kept them, which `locations.releaseCandidateLocation` names. */
+/** The records are still where the Prisma contract space's earlier contract, the release candidates', kept them: in `releaseCandidateTablesFound` when the target finds them table by table, which the message names alone, otherwise where `locations.releaseCandidateLocation` says. */
 export function errorPrismaTablesAtEarlierContract(
   locations: PrismaTablesLocations,
+  releaseCandidateTablesFound?: readonly string[],
 ): CliStructuredError {
+  const found =
+    releaseCandidateTablesFound === undefined || releaseCandidateTablesFound.length === 0
+      ? locations.releaseCandidateLocation
+      : releaseCandidateTablesNamed(releaseCandidateTablesFound);
   return errorPrismaContractSpaceBehind({
-    why: `The database still has ${locations.releaseCandidateLocation}, where the release candidates of Prisma 8 kept them, and Prisma has not yet moved them to where this release keeps them, ${locations.location}. Until it has, this release cannot read which contract the database matches.`,
+    why: `The database still has ${found}, where the release candidates of Prisma 8 kept them, and Prisma has not yet moved them to where this release keeps them, ${locations.location}. Until it has, this release cannot read which contract the database matches.`,
     meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
   });
 }

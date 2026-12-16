@@ -95,7 +95,6 @@ export {
   type PrismaTablesLocations,
   prismaTablesMissingSummary,
   prismaTablesMissingWhy,
-  releaseCandidateTablesNamed,
   unlessPrismaContractSpace,
 } from '../core/migrations/prisma-tables';
 export type { RequiredColumn, RequiredColumnMark } from '../core/migrations/required-column';
