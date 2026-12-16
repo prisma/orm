@@ -129,6 +129,25 @@ export function installedCliVersion(cwd: string): string | undefined {
   return exactVersionOf(readInstalled(cwd, 'prisma')?.version ?? '');
 }
 
+/** The `dependencies` of the `prisma` installed in the project at `cwd`. */
+export function installedCliDependencies(cwd: string): ReadonlyMap<string, string> {
+  const path = installedManifest(cwd, 'prisma');
+  let manifest: unknown;
+  try {
+    manifest = path === undefined ? undefined : JSON.parse(readFileSync(path, 'utf-8'));
+  } catch {
+    return new Map();
+  }
+  const dependencies = isRecord(manifest) ? manifest['dependencies'] : undefined;
+  return new Map(
+    isRecord(dependencies)
+      ? Object.entries(dependencies).flatMap(([name, version]) =>
+          typeof version === 'string' ? [[name, version] as const] : [],
+        )
+      : [],
+  );
+}
+
 function besideFacade(cwd: string, facade: string, name: string): ReadManifest | undefined {
   const facadeManifest = installedManifest(cwd, facade);
   if (facadeManifest === undefined) return undefined;

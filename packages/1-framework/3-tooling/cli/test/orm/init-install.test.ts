@@ -240,36 +240,148 @@ describe('init installs', () => {
     timeouts.coldTransformImport,
   );
 
-  it(
-    'writes prisma, the toolchain and the framework exactly in an application that uses Composer',
-    async () => {
-      listsBefore({ '@prisma/composer': '0.43.0', '@prisma/composer-prisma-cloud': '0.43.0' });
+  describe('in an application that uses Prisma Composer', () => {
+    const composerWarnings = (run: Parameters<typeof initWarnings>[0]) =>
+      initWarnings(run).filter((warning) => warning.includes('Composer'));
+
+    function composerProject(): void {
+      listsBefore({ '@prisma/composer-prisma-cloud': '0.43.0' });
       cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
-      packageManagerWrites(pnpmLine);
+    }
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+    it(
+      'writes every Prisma line exactly in one extra install, and reports the lines written',
+      async () => {
+        composerProject();
+        packageManagerWrites(pnpmLine);
 
-      expect({
-        exitCode: run.exitCode,
-        toolchain: listed('dependencies', '@prisma/orm-toolchain'),
-        framework: listed('dependencies', '@prisma/orm-framework'),
-        line: cliLine(),
-        cli: cliCalls().map((call) => call.args),
-        warnings: cliWarnings(run),
-      }).toEqual({
-        exitCode: 0,
-        toolchain: '8.1.0',
-        framework: '8.1.0',
-        line: '8.1.2',
-        cli: [
-          ['add', '-D', 'prisma@latest', '@types/node'],
-          ['add', '-D', 'prisma@8.1.2'],
-        ],
-        warnings: [],
-      });
-    },
-    timeouts.coldTransformImport,
-  );
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          lines: ['@prisma/orm-postgres', '@prisma/orm-toolchain', '@prisma/orm-framework'].map(
+            (name) => listed('dependencies', name),
+          ),
+          prisma: cliLine(),
+          extraInstall: calls.slice(-2).map((call) => call.args),
+          output: run.presented?.data,
+          warnings: composerWarnings(run),
+        }).toMatchObject({
+          exitCode: 0,
+          lines: ['8.1.0', '8.1.0', '8.1.0'],
+          prisma: '8.1.2',
+          extraInstall: [
+            [
+              'add',
+              '@prisma/orm-postgres@8.1.0',
+              '@prisma/orm-framework@8.1.0',
+              '@prisma/orm-toolchain@8.1.0',
+            ],
+            ['add', '-D', 'prisma@8.1.2'],
+          ],
+          output: {
+            packagesInstalled: {
+              deps: expect.arrayContaining([
+                '@prisma/orm-postgres@8.1.0',
+                '@prisma/orm-toolchain@8.1.0',
+              ]),
+              devDeps: ['prisma@8.1.2', '@types/node'],
+              requiredPeers: expect.arrayContaining([
+                expect.objectContaining({ name: '@prisma/orm-toolchain', version: '8.1.0' }),
+                expect.objectContaining({ name: '@prisma/orm-framework', version: '8.1.0' }),
+              ]),
+            },
+          },
+          warnings: [],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'warns once with every line to write when the package manager writes ranges',
+      async () => {
+        composerProject();
+        packageManagerWrites((asked) => (/^[~^]/.test(asked) ? asked : `^${asked}`));
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          toolchain: listed('dependencies', '@prisma/orm-toolchain'),
+          output: run.presented?.data,
+          warnings: composerWarnings(run),
+        }).toMatchObject({
+          exitCode: 0,
+          toolchain: '^8.1.0',
+          output: {
+            packagesInstalled: {
+              devDeps: ['prisma@^8.1.2', '@types/node'],
+              requiredPeers: expect.arrayContaining([
+                expect.objectContaining({ name: '@prisma/orm-toolchain', version: '^8.1.0' }),
+              ]),
+            },
+          },
+          warnings: [
+            expect.stringContaining(
+              '"@prisma/orm-postgres": "8.1.0", "@prisma/orm-framework": "8.1.0", "@prisma/orm-toolchain": "8.1.0", "prisma": "8.1.2"',
+            ),
+          ],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'fails at exit 2 when the extra install fails, naming every line to write',
+      async () => {
+        composerProject();
+        packageManagerWrites(pnpmLine);
+        const writeLines = onRun;
+        onRun = (args) =>
+          args.includes('@prisma/orm-postgres@8.1.0')
+            ? { exitCode: 1, stderr: 'ENOTFOUND registry' }
+            : writeLines(args);
+
+        const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          envelope: run.envelope,
+          advice: JSON.stringify(run.envelope).includes(
+            '\\"@prisma/orm-toolchain\\": \\"8.1.0\\", \\"prisma\\": \\"8.1.2\\"',
+          ),
+        }).toMatchObject({
+          exitCode: 2,
+          envelope: { ok: false, error: { code: 'CLI.INIT_INSTALL_FAILED' } },
+          advice: true,
+        });
+        expect(emit).not.toHaveBeenCalled();
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'warns when the installed prisma carries another Composer version than the project lists',
+      async () => {
+        composerProject();
+        installedAt('prisma', '8.1.2', {
+          dependencies: {
+            '@prisma/cli-engine': '0.1.1',
+            '@prisma/composer-prisma-cloud': '0.44.0',
+          },
+        });
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect(composerWarnings(run)).toEqual([
+          'prisma 8.1.2 carries @prisma/composer-prisma-cloud 0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0. Update Composer and prisma together, so that prisma carries the Composer version the project lists.',
+        ]);
+      },
+      timeouts.coldTransformImport,
+    );
+  });
 
   it(
     'writes a caret on prisma beside a kept facade whose toolchain and framework lines have carets',

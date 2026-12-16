@@ -58,12 +58,14 @@ function filesChangedMeta(changed: InitFilesChanged) {
 export function installFailedError(
   failure: CliStructuredError,
   changed: InitFilesChanged,
+  linesToWrite: readonly NextAction[] = [],
 ): CliStructuredError {
   const { filesWritten } = changed;
   return initFailure('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
     why: failure.why ?? failure.message,
     nextActions: [
       ...failure.nextActions,
+      ...linesToWrite,
       filesWritten.length === 0
         ? chooseAction(RERUN_AFTER_INSTALL)
         : runCommandAction('Emit the contract once the dependencies are installed', EMIT_COMMAND),

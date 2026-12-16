@@ -27,6 +27,7 @@ import {
 import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
 import {
+  installedCliDependencies,
   installedCliVersion,
   installedManifests,
   requiredPeerSpecifier,
@@ -34,7 +35,7 @@ import {
 } from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
-import { cliLineBeside } from './init-version-lines';
+import { cliLineBeside, exactVersionOf } from './init-version-lines';
 import { normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -84,9 +85,31 @@ function isPreReleaseWrittenExactly(written: string | undefined, wanted: string)
   return wanted.startsWith('~') && wanted.includes('-') && written === wanted.slice(1);
 }
 
-/** An application that lists a Composer package lists Composer and `prisma` exactly while Composer is at `0.x`. */
+/** Whether `name` is a Prisma Composer package: `@prisma/composer` or one whose name starts with `@prisma/composer-`. */
 function isComposerPackage(name: string): boolean {
   return name === '@prisma/composer' || name.startsWith('@prisma/composer-');
+}
+
+function asLines(lines: ReadonlyMap<string, string>): string {
+  return [...lines].map(([name, version]) => `"${name}": "${version}"`).join(', ');
+}
+
+function composerLinesNotExact(lines: ReadonlyMap<string, string>): string {
+  return `package.json uses Prisma Composer, so every Prisma line must be exact, but the package manager wrote some with a range, as npm does with its save prefix on an exact version. Set these lines by hand, then install: ${asLines(lines)}.`;
+}
+
+function composerMismatch(
+  composer: string,
+  carried: string,
+  listed: string,
+  cliVersion: string,
+): string {
+  return `prisma ${cliVersion} carries ${composer} ${carried}, but package.json lists ${composer} at ${listed}. Update Composer and prisma together, so that prisma carries the Composer version the project lists.`;
+}
+
+function specifierName(specifier: string): string {
+  const at = specifier.indexOf('@', 1);
+  return at === -1 ? specifier : specifier.slice(0, at);
 }
 
 const PINNED_BY_CLI = ['@prisma/orm-toolchain', '@prisma/orm-framework'] as const;
@@ -294,6 +317,12 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       const extraActions: NextAction[] = [];
       let packagesInstalled: OrmInitOutput['packagesInstalled']['status'] = 'skipped';
       let devDepsWritten = devDeps;
+      let ormLinesWritten: ReadonlyMap<string, string> = new Map();
+      const reported = (specifier: string) => {
+        const name = specifierName(specifier);
+        const line = ormLinesWritten.get(name);
+        return line === undefined ? specifier : `${name}@${line}`;
+      };
       let contractEmitted = false;
 
       const settle = () => {
@@ -308,11 +337,11 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           filesRenamed: scaffold.filesRenamed.map(({ from, to }) => ({ from, to })),
           packagesInstalled: {
             status: packagesInstalled,
-            deps: installed ? deps : [...inputs.preinstalled],
+            deps: installed ? deps.map(reported) : [...inputs.preinstalled],
             devDeps: installed ? [...devDepsWritten] : [],
             requiredPeers: inputs.requiredPeers.packages.map(({ name, line, outcome }) => ({
               name,
-              version: line,
+              version: ormLinesWritten.get(name) ?? line,
               outcome,
             })),
           },
@@ -357,52 +386,95 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (installFailure !== undefined) {
           return notOk(findings.failure(installFailedError(installFailure, scaffold)));
         }
-        const pinOrmLinesForComposer = (cwd: string, facade: string) => {
-          const { installedVersion } = installedManifests(cwd, facade);
-          const declared = declaredPackages(cwd);
-          const pins = PINNED_BY_CLI.flatMap((name) => {
-            const version = installedVersion(name);
-            return version === undefined || declared.get(name) === version
-              ? []
-              : [`${name}@${version}`];
-          });
-          return pins.length === 0
-            ? Promise.resolve(undefined)
-            : installProjectDependencies({ packages: ctx.packages, cwd, deps: pins, devDeps: [] });
-        };
         const cliVersion = installedCliVersion(ctx.cwd);
         if (cliVersion !== undefined) {
-          const usesComposer = [...declaredPackages(ctx.cwd).keys()].some(isComposerPackage);
-          if (usesComposer) {
-            const pinFailure = await pinOrmLinesForComposer(ctx.cwd, inputs.target.packageName);
-            if (pinFailure !== undefined) {
-              return notOk(findings.failure(installFailedError(pinFailure, scaffold)));
+          if ([...declaredPackages(ctx.cwd).keys()].some(isComposerPackage)) {
+            const { installedVersion } = installedManifests(ctx.cwd, inputs.target.packageName);
+            const ormNames = [
+              inputs.target.packageName,
+              ...inputs.requiredPeers.packages
+                .map((peer) => peer.name)
+                .filter((name) => name.startsWith('@prisma/orm-')),
+            ];
+            const wanted = new Map([
+              ...ormNames.flatMap((name) => {
+                const version = installedVersion(name);
+                return version === undefined ? [] : [[name, version] as const];
+              }),
+              ['prisma', cliVersion] as const,
+            ]);
+            const before = declaredPackages(ctx.cwd);
+            const toWrite = [...wanted].filter(([name, version]) => before.get(name) !== version);
+            const specifiers = (dev: boolean) =>
+              toWrite
+                .filter(([name]) => (name === 'prisma') === dev)
+                .map(([name, version]) => `${name}@${version}`);
+            if (toWrite.length > 0) {
+              const pinFailure = await installProjectDependencies({
+                packages: ctx.packages,
+                cwd: ctx.cwd,
+                deps: specifiers(false),
+                devDeps: specifiers(true),
+              });
+              if (pinFailure !== undefined) {
+                return notOk(
+                  findings.failure(
+                    installFailedError(pinFailure, scaffold, [
+                      chooseAction(
+                        `This project uses Prisma Composer, so every Prisma line is exact. Set these lines in package.json, then install: ${asLines(wanted)}`,
+                      ),
+                    ]),
+                  ),
+                );
+              }
             }
-          }
-          const declared = declaredPackages(ctx.cwd);
-          const pinned = PINNED_BY_CLI.map((name) => declared.get(name));
-          const cliLine = usesComposer ? cliVersion : cliLineBeside(pinned, cliVersion);
-          if (cliLine === undefined) {
-            warn(cliLineUndecided(pinned, cliVersion));
-          } else if (declared.get('prisma') !== cliLine) {
-            const lineFailure = await installProjectDependencies({
-              packages: ctx.packages,
-              cwd: ctx.cwd,
-              deps: [],
-              devDeps: [`prisma@${cliLine}`],
-            });
-            if (lineFailure !== undefined) {
-              return notOk(findings.failure(installFailedError(lineFailure, scaffold)));
+            const after = declaredPackages(ctx.cwd);
+            if ([...wanted].some(([name, version]) => after.get(name) !== version)) {
+              warn(composerLinesNotExact(wanted));
+            }
+            ormLinesWritten = new Map(
+              ormNames.flatMap((name) => {
+                const line = after.get(name);
+                return line === undefined ? [] : [[name, line] as const];
+              }),
+            );
+            for (const [composer, carried] of installedCliDependencies(ctx.cwd)) {
+              const listed = after.get(composer);
+              if (
+                isComposerPackage(composer) &&
+                listed !== undefined &&
+                (exactVersionOf(listed) ?? listed) !== carried
+              ) {
+                warn(composerMismatch(composer, carried, listed, cliVersion));
+              }
+            }
+          } else {
+            const declared = declaredPackages(ctx.cwd);
+            const pinned = PINNED_BY_CLI.map((name) => declared.get(name));
+            const cliLine = cliLineBeside(pinned, cliVersion);
+            if (cliLine === undefined) {
+              warn(cliLineUndecided(pinned, cliVersion));
+            } else if (declared.get('prisma') !== cliLine) {
+              const lineFailure = await installProjectDependencies({
+                packages: ctx.packages,
+                cwd: ctx.cwd,
+                deps: [],
+                devDeps: [`prisma@${cliLine}`],
+              });
+              if (lineFailure !== undefined) {
+                return notOk(findings.failure(installFailedError(lineFailure, scaffold)));
+              }
+            }
+            const writtenCli = declaredPackages(ctx.cwd).get('prisma');
+            if (
+              cliLine !== undefined &&
+              writtenCli !== cliLine &&
+              !isPreReleaseWrittenExactly(writtenCli, cliLine)
+            ) {
+              warn(cliLineNotWritten(writtenCli, cliLine));
             }
           }
           const written = declaredPackages(ctx.cwd).get('prisma');
-          if (
-            cliLine !== undefined &&
-            written !== cliLine &&
-            !isPreReleaseWrittenExactly(written, cliLine)
-          ) {
-            warn(cliLineNotWritten(written, cliLine));
-          }
           devDepsWritten = devDeps.flatMap((dep) =>
             dep !== LATEST_CLI ? [dep] : written === undefined ? [] : [`prisma@${written}`],
           );
