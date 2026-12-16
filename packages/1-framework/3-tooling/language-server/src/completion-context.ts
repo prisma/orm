@@ -25,7 +25,7 @@ import {
   type QualifiedNameAst,
   type SourceFile,
   type SyntaxNode,
-  type SyntaxToken,
+  SyntaxToken,
   skipTriviaToken,
   type TokenAtOffset,
   TypesBlockAst,
@@ -1013,18 +1013,17 @@ function classifyCapabilityKey(input: {
   };
 }
 
-/** Where the significant tokens of `key` start and end. */
+/** Where the parts of `key` are written: its prefix, the dot after it and its name, without the tokens the parser recovered into the key after them. */
 function writtenRange(
   key: CapabilityKeyAst | undefined,
 ): { readonly start: number; readonly end: number } | undefined {
-  let range: { start: number; end: number } | undefined;
-  for (const token of key?.syntax.tokens() ?? []) {
-    if (token.kind === 'Whitespace' || token.kind === 'Newline' || token.kind === 'Comment') {
-      continue;
-    }
-    range = { start: range?.start ?? token.offset, end: token.endOffset };
-  }
-  return range;
+  const prefix = key?.prefix()?.token();
+  if (key === undefined || prefix === undefined) return undefined;
+  const dot = Array.from(key.syntax.children()).find(
+    (child): child is SyntaxToken => child instanceof SyntaxToken && child.kind === 'Dot',
+  );
+  const name = dot === undefined ? undefined : key.name()?.token();
+  return { start: prefix.offset, end: (name ?? dot ?? prefix).endOffset };
 }
 
 function classifyMixinInclusion(input: {

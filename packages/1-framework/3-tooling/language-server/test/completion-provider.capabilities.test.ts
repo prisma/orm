@@ -135,6 +135,28 @@ describe('providePslCompletionItems given a capabilities block', () => {
     });
   });
 
+  it.each([
+    ['at the end of the key, in the block', 'capabilities {', '  db.returning| +postgres17', 17],
+    ['inside the key, in the block', 'capabilities {', '  db.re|turning +postgres17', 17],
+    [
+      'inside the key, in a capabilities mixin',
+      'capabilities mixin Reporting {',
+      '  db.re|turning +postgres17',
+      33,
+    ],
+  ])(
+    'keeps what the parser recovered after the key on its line, %s',
+    (_label, header, line, start) => {
+      const { items, sourceFile } = complete([header, line, '}']);
+      const item = items.find(({ label }) => label === 'db.returning');
+
+      expect(item?.textEdit).toEqual({
+        range: { start: sourceFile.positionAt(start), end: sourceFile.positionAt(start + 12) },
+        newText: 'db.returning',
+      });
+    },
+  );
+
   it('replaces the whole key written so far', () => {
     const { items, sourceFile } = complete(['capabilities {', '  db.re|', '}']);
     const item = items.find(({ label }) => label === 'db.returning');
