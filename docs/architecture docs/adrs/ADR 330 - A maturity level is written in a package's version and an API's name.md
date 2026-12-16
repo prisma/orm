@@ -225,7 +225,7 @@ The third row assumes the extension uses only the GA functions of that package. 
 
 ## What goes in an application's package.json
 
-`prisma orm init` writes one line for the facade and one for each platform package. Which range it writes depends on the facade's level. It writes the `prisma` command-line tool's line with the same kind of range as these lines, on `prisma`'s own version, so that one update moves the tool with the ORM ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#the-prisma-command-line-tool)).
+`prisma orm init` writes one line for the facade and one for each platform package. Which range it writes depends on the facade's level. It writes the `prisma` command-line tool's line with the same kind of range as these lines, on `prisma`'s version, whose major and minor are the ORM's, so that one update moves the tool with the ORM ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#the-prisma-command-line-tool)).
 
 ### When the facade is GA: a caret on every line
 

@@ -83,6 +83,11 @@ function isPreReleaseWrittenExactly(written: string | undefined, wanted: string)
   return wanted.startsWith('~') && wanted.includes('-') && written === wanted.slice(1);
 }
 
+/** An application that lists a Composer package lists Composer and `prisma` exactly while Composer is at `0.x`. */
+function isComposerPackage(name: string): boolean {
+  return name === '@prisma/composer' || name.startsWith('@prisma/composer-');
+}
+
 const PINNED_BY_CLI = ['@prisma/orm-toolchain', '@prisma/orm-framework'] as const;
 
 function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): string {
@@ -355,7 +360,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (cliVersion !== undefined) {
           const declared = declaredPackages(ctx.cwd);
           const pinned = PINNED_BY_CLI.map((name) => declared.get(name));
-          const cliLine = cliLineBeside(pinned, cliVersion);
+          const cliLine = [...declared.keys()].some(isComposerPackage)
+            ? cliVersion
+            : cliLineBeside(pinned, cliVersion);
           if (cliLine === undefined) {
             warn(cliLineUndecided(pinned, cliVersion));
           } else if (declared.get('prisma') !== cliLine) {

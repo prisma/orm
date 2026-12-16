@@ -241,6 +241,35 @@ describe('init installs', () => {
   );
 
   it(
+    'writes prisma exactly in an application that uses Composer',
+    async () => {
+      listsBefore({ '@prisma/composer': '0.43.0', '@prisma/composer-prisma-cloud': '0.43.0' });
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        toolchain: listed('dependencies', '@prisma/orm-toolchain'),
+        line: cliLine(),
+        cli: cliCalls().map((call) => call.args),
+        warnings: cliWarnings(run),
+      }).toEqual({
+        exitCode: 0,
+        toolchain: '^8.1.0',
+        line: '8.1.2',
+        cli: [
+          ['add', '-D', 'prisma@latest', '@types/node'],
+          ['add', '-D', 'prisma@8.1.2'],
+        ],
+        warnings: [],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'writes a caret on prisma beside a kept facade whose toolchain and framework lines have carets',
     async () => {
       listsBefore({
