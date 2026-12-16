@@ -175,11 +175,23 @@ Your other lines keep their carets, and you update as usual. This works where th
 
 The tool depends on the ORM's packages at one exact version, and runs the ORM's commands from them. When you run an ORM command, your application's ORM packages must be that version. Since `prisma` 8.0.0-rc.37, the tool stops before an ORM command when your application has its own, separate copy of the ORM packages, with the error `CLI.SECOND_PACKAGE_COPY`. It names both versions and where each is installed, and says what to do. It stops even when the two are the same version installed twice, for example a `prisma` installed globally. Earlier releases of the tool fail later instead, with an error that does not name the versions.
 
-So list `prisma` with the same kind of range as your database package and its platform packages, and in particular as `@prisma/orm-toolchain` and `@prisma/orm-framework`, the two that `prisma` depends on: a caret when they have carets, as for a GA database package, a tilde when they have tildes, as for one below GA, and an exact version when they are exact, as on the release candidates and development builds. An extension's line does not count: an extension below GA keeps its tilde in a GA application, and `prisma` still gets a caret. `init` writes it that way. Then the update that moves your ORM lines to a release also moves `prisma` to a version that carries it. With any other line, an update can leave `prisma` on the old release, and every ORM command stops with `CLI.SECOND_PACKAGE_COPY`. When you move a database below GA to a new release by hand, edit the `prisma` line with the others.
+So list `prisma` with the same kind of range as your database package and its platform packages, and in particular as `@prisma/orm-toolchain` and `@prisma/orm-framework`, the two that `prisma` depends on: a caret when they have carets, as for a GA database package, a tilde when they have tildes, as for one below GA, and an exact version when they are exact, as on the release candidates and development builds. An extension's line does not count: an extension below GA keeps its tilde in a GA application, and `prisma` still gets a caret. `init` writes it that way. Then, once a `prisma` that carries a release is published, the update that moves your ORM lines to that release also moves `prisma` to it. A release's `prisma` can be published some time after its ORM packages; until it is, check which ORM version a `prisma` version carries, as the next paragraph shows. With any other line, an update can leave `prisma` on the old release, and every ORM command stops with `CLI.SECOND_PACKAGE_COPY`. When you move a database below GA to a new release by hand, edit the `prisma` line with the others.
 
 This works because `prisma`'s major and minor are the ORM's. `prisma` 8.4.0 is the first version to carry release 8.4, and a release of `prisma` alone, or one that carries a new Composer, is 8.4.1. So the same kind of range on both reaches matching releases, below GA too: `~8.3.2` on `prisma` stays on the versions that carry 8.3. The first `prisma` of release 8.0 is 8.0.1, as for the ORM. Until release 8.0, `prisma`'s release candidates are numbered on their own: `prisma` 8.0.0-rc.43 carries the ORM's 8.0.0-rc.28. `npm view prisma@<version> dependencies` shows the `@prisma/orm-toolchain` version a `prisma` version carries.
 
 **An application that uses Prisma Composer** lists every Prisma line at an exact version: Composer, `prisma`, the database package, every platform package and every extension, such as `@prisma/orm-extension-pgvector`. Composer is at `0.x` until it is GA, and each `prisma` carries one Composer version and one ORM release. Move them together, to a `prisma` that carries both your Composer version and your ORM release. `init` writes every Prisma line exactly when your `package.json` lists `@prisma/composer` or another package whose name starts with `@prisma/composer-`, and warns when the `prisma` it installed carries another Composer version than the one you list.
+
+```jsonc
+// a PostgreSQL application that uses Composer, on release 8.3
+"@prisma/orm-postgres":          "8.3.0",
+"@prisma/orm-framework":         "8.3.0",
+"@prisma/orm-family-sql":        "8.3.0",
+"@prisma/orm-target-postgres":   "8.3.0",
+"@prisma/orm-toolchain":         "8.3.0",
+"@prisma/composer":              "0.43.0",
+"@prisma/composer-prisma-cloud": "0.43.0",
+"prisma":                        "8.3.1"   // in devDependencies: carries ORM 8.3.0 and Composer 0.43.0
+```
 
 If the error says the two copies are the same version, run the `prisma` installed in your application, not a global one. If the versions differ, either move your application's Prisma lines to the version the tool carries, or install a `prisma` version that carries your application's version.
 

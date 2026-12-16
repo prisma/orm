@@ -80,9 +80,9 @@ function probeWarning(
 }
 
 const LATEST_CLI = 'prisma@latest';
-/** Whether `written` is the pre-release `wanted` names with a tilde, as pnpm writes every pre-release line. */
+/** Whether `written` is the pre-release `wanted` names with a tilde or a caret, as pnpm writes every pre-release line. */
 function isPreReleaseWrittenExactly(written: string | undefined, wanted: string): boolean {
-  return wanted.startsWith('~') && wanted.includes('-') && written === wanted.slice(1);
+  return /^[~^]/.test(wanted) && wanted.includes('-') && written === wanted.slice(1);
 }
 
 /** Whether `name` is a Prisma Composer package: `@prisma/composer` or one whose name starts with `@prisma/composer-`. */
@@ -432,6 +432,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                 ...[...declaredPackages(ctx.cwd).keys()].filter(
                   (name) => name.startsWith('@prisma/orm-') && !leftAlone.has(name),
                 ),
+                ...[...declaredPackages(ctx.cwd).keys()].filter(isComposerPackage),
               ]),
             ];
             for (const name of ormNames.filter((name) => installedVersion(name) === undefined)) {
