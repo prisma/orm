@@ -132,7 +132,15 @@ type ReadContractResult =
   | { readonly kind: 'found'; readonly contractJson: unknown };
 ```
 
-`unsupported` means the target has no contract store, so it never stores contracts. `missing` means the store holds nothing under that hash. A reader can tell those two apart, and they call for different messages. It cannot tell why a contract is missing: on PostgreSQL a migration applied with storing off reads as `missing`, exactly like one whose snapshot could not be read, because the setting is in `prisma.config.ts` and the database does not record it. The set is closed, because the three cover every case ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)). Like the family's method, it can also throw, for example `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` on PostgreSQL.
+The results:
+
+- `unsupported`: the target has no contract store, so it never stores contracts.
+- `missing`: the store holds nothing under that hash.
+- `found`: the stored contract, under that hash.
+
+A reader can tell `unsupported` from `missing`, and they call for different messages. It cannot tell why a contract is missing, because the setting is in `prisma.config.ts` and the database does not record it: on PostgreSQL a migration applied with storing off reads as `missing`, like one whose snapshot was missing or malformed when it was applied. Because the store is keyed by hash and keeps every row, either kind of migration reads as `found` instead when an earlier migration stored a contract under the same hash.
+
+The set is closed, because the three cover every case ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)). Like the family's method, it can also throw, for example `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` on PostgreSQL.
 
 Every contract this release stores is a contract document, the form of `contract.json`, with its `formatVersion`: where a run holds the contract Prisma built in memory, as `db init` and `db update` do, the run prints it with the target's serializer before handing it to the runner. A contract that an earlier release stored may lack `formatVersion`, because that release stored the contract built in memory, so a reader of the store should accept a document without one.
 
