@@ -15,6 +15,14 @@ export function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
   return `The tables are created, or moved from ${locations.releaseCandidateLocation} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaContractSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
 }
 
+/** Tables a release candidate of Prisma 8 kept its records in, as messages name them: ``the table `_prisma_marker` `` or ``the tables `_prisma_marker` and `_prisma_ledger` ``. A target names only those the database still has. */
+export function releaseCandidateTablesNamed(tables: readonly string[]): string {
+  const quoted = tables.map((table) => `\`${table}\``);
+  return quoted.length === 1
+    ? `the table ${quoted[0]}`
+    : `the tables ${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
+}
+
 /** The summary of a failure that names the missing tables, each as the target writes its name. */
 export function prismaTablesMissingSummary(missing: readonly string[]): string {
   const listed =

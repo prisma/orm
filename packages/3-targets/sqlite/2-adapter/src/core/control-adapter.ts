@@ -3,6 +3,7 @@ import type {
   ContractSignatureRecord,
   LedgerEntryRecord,
 } from '@internal/contract/types';
+import type { CliStructuredError } from '@internal/errors/control';
 import {
   errorDatabasePoliciesReadFailed,
   parseSignatureRowSafely,
@@ -18,6 +19,7 @@ import {
   isUndeclaredOtherMigrationToolTable,
   type ReadColumnDefault,
   readColumnDefault,
+  releaseCandidateTablesNamed,
   unlessPrismaContractSpace,
 } from '@internal/family-sql/control';
 import {
@@ -114,6 +116,20 @@ function releaseCandidateMarkerExists(
   driver: SqlControlDriverInstance<'sqlite'>,
 ): () => Promise<boolean> {
   return () => tableExists(driver, RELEASE_CANDIDATE_TABLE_NAMES.signaturesAndPolicies);
+}
+
+/** `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, naming only the release candidates' tables the database still has. */
+async function errorReleaseCandidateTablesLeft(
+  driver: SqlControlDriverInstance<'sqlite'>,
+): Promise<CliStructuredError> {
+  const left: string[] = [];
+  for (const table of Object.values(RELEASE_CANDIDATE_TABLE_NAMES)) {
+    if (await tableExists(driver, table)) left.push(table);
+  }
+  return errorPrismaTablesAtEarlierContract({
+    ...PRISMA_TABLES_LOCATIONS,
+    releaseCandidateLocation: releaseCandidateTablesNamed(left),
+  });
 }
 
 type SqliteLedgerRow = {
@@ -265,8 +281,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     space: string,
   ): Promise<ContractSignatureRecord | null> {
     const result = await this.readSignatureDiscriminated(driver, space);
-    if (result.kind === 'earlier-contract')
-      throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
+    if (result.kind === 'earlier-contract') throw await errorReleaseCandidateTablesLeft(driver);
     return result.kind === 'present' ? result.record : null;
   }
 
@@ -305,7 +320,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.config))) {
       if (await unlessPrismaContractSpace(undefined, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
+        throw await errorReleaseCandidateTablesLeft(driver);
       }
       return { policies: undefined };
     }
@@ -332,7 +347,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.signatures))) {
       if (await unlessPrismaContractSpace(undefined, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
+        throw await errorReleaseCandidateTablesLeft(driver);
       }
       return new Map();
     }
@@ -385,7 +400,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await tableExists(driver, PRISMA_TABLE_NAMES.ledger))) {
       if (await unlessPrismaContractSpace(space, releaseCandidateMarkerExists(driver))) {
-        throw errorPrismaTablesAtEarlierContract(PRISMA_TABLES_LOCATIONS);
+        throw await errorReleaseCandidateTablesLeft(driver);
       }
       return [];
     }
