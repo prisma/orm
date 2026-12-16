@@ -25,15 +25,28 @@ export type StorageColumnTypeAcrossNamespaces<
     : never;
 }[keyof SCT];
 
-type ExecutionDefaultEntryOf<C> = C extends {
-  readonly execution?: infer Execution;
-}
-  ? Execution extends {
-      readonly mutations: { readonly defaults: ReadonlyArray<infer Entry> };
-    }
-    ? Entry
-    : never
-  : never;
+type PropertyType<T, K extends PropertyKey> = K extends keyof T ? T[K] : never;
+
+type ExecutionDefaultEntryOf<C> = PropertyType<
+  PropertyType<PropertyType<NonNullable<PropertyType<C, 'execution'>>, 'mutations'>, 'defaults'>,
+  number
+>;
+
+type ExecutionCreateDefaultKeys<C> =
+  ExecutionDefaultEntryOf<C> extends infer Entry
+    ? Entry extends {
+        readonly ref: {
+          readonly entry: infer TableName extends string;
+          readonly field: infer ColumnName extends string;
+          readonly namespace?: infer NsId;
+        };
+        readonly onCreate: unknown;
+      }
+      ?
+          | `${TableName}/${ColumnName}`
+          | (NsId extends string ? `${NsId}/${TableName}/${ColumnName}` : never)
+      : never
+    : never;
 
 /**
  * Whether the contract's execution defaults generate a value for the column on create. An entry with only `onUpdate` does not. With `NsId` `never`, the entry may be in any namespace.
@@ -43,20 +56,27 @@ export type HasExecutionCreateDefault<
   NsId extends string,
   TableName extends string,
   ColumnName extends string,
-> = [
-  Extract<
-    ExecutionDefaultEntryOf<C>,
-    {
-      readonly ref: {
-        readonly entry: TableName;
-        readonly field: ColumnName;
-      } & ([NsId] extends [never] ? unknown : { readonly namespace: NsId });
-      readonly onCreate: unknown;
-    }
-  >,
-] extends [never]
-  ? false
-  : true;
+> =
+  (
+    [NsId] extends [never]
+      ? `${TableName}/${ColumnName}`
+      : `${NsId}/${TableName}/${ColumnName}`
+  ) extends ExecutionCreateDefaultKeys<C>
+    ? [
+        Extract<
+          ExecutionDefaultEntryOf<C>,
+          {
+            readonly ref: {
+              readonly entry: TableName;
+              readonly field: ColumnName;
+            } & ([NsId] extends [never] ? unknown : { readonly namespace: NsId });
+            readonly onCreate: unknown;
+          }
+        >,
+      ] extends [never]
+      ? false
+      : true
+    : false;
 
 /**
  * Whether a create or insert may leave out the column: it is nullable, has a storage default, or the contract generates its value on create. A column is required only when the contract proves none of these.

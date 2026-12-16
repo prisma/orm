@@ -474,6 +474,31 @@ jobs:
         if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.inert != 'true' && needs.test-integration.result != 'success' }}
         run: exit 1
 
+  type-perf:
+    name: Type Performance
+    needs: [build, changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies (skip bin linking)
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build packages (restored from Turbo cache; needed for bin linking)
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm build
+      - name: Link bins
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Test the type-perf tooling
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm --filter type-perf-tests run test
+      - name: Check type-check costs against budgets.json
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm type-perf
+
   test-e2e:
     name: E2E Tests
     needs: [build, changes]
