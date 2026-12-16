@@ -69,6 +69,10 @@ export function serializePrintDocument(
 
   sections.push(doc.headerComment);
 
+  if (doc.requiredCapabilities.length > 0) {
+    sections.push(serializeCapabilitiesBlock(doc.requiredCapabilities));
+  }
+
   const namedTypeEntries = [...doc.namedTypes].sort((a, b) => compareCodeUnits(a.name, b.name));
   if (namedTypeEntries.length > 0) {
     sections.push(serializeTypesBlock(namedTypeEntries));
@@ -163,6 +167,30 @@ function wrapNamespaceBlock(name: string, innerSections: readonly string[]): str
     )
     .join('\n\n');
   return `namespace ${name} {\n${indented}\n}`;
+}
+
+/** Two names as the PSL tokenizer reads an identifier, joined by one dot. */
+const CAPABILITY_KEY = /^[\p{L}_][\p{L}\d_-]*\.[\p{L}_][\p{L}\d_-]*$/u;
+const NUMBER_WORDS: ReadonlySet<string> = new Set(['NaN', 'Infinity']);
+
+function isWritableCapabilityKey(key: string): boolean {
+  return CAPABILITY_KEY.test(key) && !key.split('.').some((name) => NUMBER_WORDS.has(name));
+}
+
+function serializeCapabilitiesBlock(keys: readonly string[]): string {
+  const lines = ['capabilities {'];
+  for (const key of keys) {
+    if (!isWritableCapabilityKey(key)) {
+      throw contractError(
+        'CONTRACT.PRINT_UNSUPPORTED',
+        `The contract requires the capability "${key}", which a capabilities block cannot write: a key there is a prefix and a name joined by a dot, as in "db.returning"`,
+        { meta: { reason: 'capability-key-unwritable', key } },
+      );
+    }
+    lines.push(`${PSL_INDENT_UNIT}${key}`);
+  }
+  lines.push('}');
+  return lines.join('\n');
 }
 
 function serializeTypesBlock(namedTypes: readonly PrinterNamedType[]): string {

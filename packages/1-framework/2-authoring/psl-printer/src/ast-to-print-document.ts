@@ -29,6 +29,7 @@ function headerCommentFor(description: string | undefined): string {
 export function astDocumentToPrintDocument(
   ast: PslDocumentAst,
   description?: string,
+  requiredCapabilities: readonly string[] = [],
 ): PrintDocument {
   // FK dependencies are resolved across the whole document — a model in one
   // namespace can reference a model in another, and the topo-sort needs to
@@ -111,6 +112,7 @@ export function astDocumentToPrintDocument(
 
   return {
     headerComment: headerCommentFor(description),
+    requiredCapabilities,
     namedTypes,
     namespaces: namespaceSections,
   };
