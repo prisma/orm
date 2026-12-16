@@ -138,8 +138,13 @@ Integer representation authoring surface:
 @@check(expression: sql`length(email) > 3`, name: "users_email_length")
 ```
 
-A field in an `@@index` list is written as itself or as `sort(field, Asc|Desc)`, `sort(field, Asc|Desc, nulls: First|Last)` or `sort(field, nulls: First|Last)`, which stores the column with that direction and nulls placement. The contract keeps what was written, so `sort(x, Asc)` is a different index definition, with a different wire name, from `x`; the two compare equal against a database, which stores no explicit ascending order. `sort(...)` is accepted only in `@@index`: `@@unique` and `@@id` take plain fields. A `sort(...)` with neither a direction nor `nulls` is `PSL_INDEX_SORT_NEEDS_ORDER`, and a field listed twice in one `@@index` is refused.
-
+- A field in an `@@index` list is written as itself or as one of these, which stores the column with that direction and nulls placement:
+  - `sort(field, Asc|Desc)`
+  - `sort(field, Asc|Desc, nulls: First|Last)`
+  - `sort(field, nulls: First|Last)`
+- A `sort(...)` with neither a direction nor `nulls` is `PSL_INDEX_SORT_NEEDS_ORDER`, and a field listed twice in one `@@index` is refused.
+- The contract keeps what was written, so `sort(x, Asc)` is a different index definition, with a different wire name, from `x`. The two compare equal against a database, which stores no explicit ascending order.
+- `sort(...)` is accepted only in `@@index`: `@@unique` and `@@id` take plain fields.
 - Every argument that holds raw SQL takes a `sql` literal and nothing else: `@@index(where:)`, `@@index(expression:)`, `@@check(expression:)`, and on Postgres `@@fullTextIndex(where:)` and a policy's `using` and `withCheck`. Each receives the data type `sql/expression`, which casts from nothing, so a plain string is `PSL_VALUE_TYPE_INCOMPATIBLE` with the rewrite, ``Expected sql`...`; write sql`(archived_at IS NULL)` ``. A number, a boolean or another tag is refused the same way, and an identifier is `PSL_INVALID_ATTRIBUTE_SYNTAX`. The literal's canonical text is stored. See [ADR 268](../../../../docs/architecture%20docs/adrs/ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md).
 - Exactly one of a fields list or `expression:` (the whole CREATE INDEX element list as one opaque SQL text); violating this raises `PSL_INDEX_FIELDS_XOR_EXPRESSION`.
 - `expression:` requires `name:` or `map:` (`PSL_INDEX_EXPRESSION_REQUIRES_NAME` — no default name can be derived from an expression); at most one of `name:`/`map:` (`PSL_INDEX_NAME_XOR_MAP`).

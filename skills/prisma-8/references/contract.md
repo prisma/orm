@@ -168,7 +168,26 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 @@index([authorId], where: sql`(archived_at IS NULL)`, name: "posts_author_active")
 ```
 
-A field in the list may be `sort(field, Asc|Desc)`, `sort(field, Asc|Desc, nulls: First|Last)` or `sort(field, nulls: First|Last)`, as in `@@index([authorId, sort(createdAt, Desc)])`. PostgreSQL creates the index with that order and `db verify` compares it with the database; MySQL, MariaDB and SQLite refuse to plan an index that has one. The contract keeps what you wrote, so adding `Asc` to a column renames a wire-named index. `sort(...)` works only in `@@index`; `@@unique` and `@@id` take plain fields, and for a unique ordered index write `@@index(..., unique: true)`. A plain, non-unique `@@index` on exactly a foreign key's columns, in the foreign key's order, replaces the index the foreign key would derive, whatever the direction or nulls placement of its columns.
+On the SQL targets, a field in the list may be `sort(field, Asc|Desc)`, `sort(field, Asc|Desc, nulls: First|Last)` or `sort(field, nulls: First|Last)`:
+
+```prisma
+model Post {
+  id          Int      @id
+  authorId    Int
+  author      User     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime
+  publishedAt DateTime
+
+  @@index([sort(authorId, Desc)])
+  @@index([authorId, sort(createdAt, Desc)])
+  @@index([sort(publishedAt, Desc)], unique: true, name: "posts_published_latest")
+}
+```
+
+- PostgreSQL creates an index with the direction and nulls placement you wrote, and `db verify` compares them with the database. MySQL, MariaDB and SQLite refuse to plan an index with any `sort(...)` column.
+- The contract keeps what you wrote, so writing `sort(x, Asc)` where you had `x` changes a wire-named index's name, and the migration renames it.
+- `sort(...)` works only in `@@index`. `@@unique` and `@@id` take plain fields, so a unique ordered index is written `@@index(..., unique: true)`, as `posts_published_latest` above.
+- A plain, non-unique `@@index` on exactly a foreign key's columns, in the foreign key's order, replaces the index the foreign key would derive, whatever the direction or nulls placement of its columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`.
 
 `name:` declares a wire-named index (physical name `<name>_<8-hex hash>`, renames plan as `ALTER INDEX … RENAME`); `map:` adopts an exact physical name verbatim (for infer-captured objects — combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint). An `expression:` requires `name:` or `map:`. The TS builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 
