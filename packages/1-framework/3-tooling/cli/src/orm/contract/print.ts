@@ -57,7 +57,7 @@ function sourceSettingsClause(policy: string | undefined): string {
 
 /** The printed schema lists the contract's capabilities in its block, and a config that lists them too is refused, so the advice says to keep one list. */
 const keepOneCapabilityList = chooseAction(
-  "The printed file lists the contract's required capabilities in a capabilities block. Delete requiredCapabilities from the contract entry in prisma.config.ts, so the list is in one place",
+  "The printed file lists the contract's required capabilities in a capabilities block. If the contract entry in prisma.config.ts lists requiredCapabilities, delete that line, so the list is in one place",
 );
 
 function switchToPrintedActions(

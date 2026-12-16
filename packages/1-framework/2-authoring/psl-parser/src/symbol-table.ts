@@ -824,9 +824,7 @@ function repeatedKeysMessage(
   const bothSupplied =
     included.kind === 'suppliedMixin' &&
     Array.from(repeated.keys()).every((provider) => provider?.kind === 'suppliedMixin');
-  const advice = bothSupplied
-    ? ". Include only one version's list: each version's list holds what the versions before it provide"
-    : '';
+  const advice = bothSupplied ? '. Include only one of these lists' : '';
   return `Mixin "${included.symbol.name}" provides ${parts.join('; and ')}${advice}`;
 }
 

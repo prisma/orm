@@ -268,7 +268,7 @@ describe('createBinder() placing the keys of a capabilities block', () => {
       {
         code: 'PSL_DUPLICATE_DECLARATION',
         message:
-          'Mixin "postgres18" provides "db.checkConstraint", "db.jsonAgg" and "db.returning", which mixin "postgres17" already provides. Include only one version\'s list: each version\'s list holds what the versions before it provide',
+          'Mixin "postgres18" provides "db.checkConstraint", "db.jsonAgg" and "db.returning", which mixin "postgres17" already provides. Include only one of these lists',
         filename: '/project/0.prisma',
         range: rangeOf(source, '+postgres18'),
       },

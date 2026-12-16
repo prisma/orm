@@ -169,7 +169,7 @@ describe('contract print', () => {
       {
         kind: 'user-choice',
         label:
-          "The printed file lists the contract's required capabilities in a capabilities block. Delete requiredCapabilities from the contract entry in prisma.config.ts, so the list is in one place",
+          "The printed file lists the contract's required capabilities in a capabilities block. If the contract entry in prisma.config.ts lists requiredCapabilities, delete that line, so the list is in one place",
       },
       {
         kind: 'run-command',
