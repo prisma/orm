@@ -86,7 +86,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './db/ref-advancement';
-import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
+import { unrecordedSnapshotsCollector } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import {
   advanceRefFlag,
@@ -624,9 +624,10 @@ export function createMigrateCommand(
           advancement = prepared.value;
         }
 
+        const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db migrate', ctx.cwd);
         const applied = await client.migrate({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db migrate', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshots.onUnrecordedSnapshot,
           contract: applyContract,
           migrationsDir,
           invocation: {
@@ -642,9 +643,11 @@ export function createMigrateCommand(
           prismaContractSpaceApplied,
         });
         if (!applied.ok) {
+          unrecordedSnapshots.reportCollected();
           return notOk(normalizeError(applied.failure));
         }
         const { value } = applied;
+        diagnostics.push(...unrecordedSnapshots.diagnostics());
 
         const invocation = cliInvocation(ctx, args.flags.db);
         const refAfterChange = await advanceRefAfterChange({

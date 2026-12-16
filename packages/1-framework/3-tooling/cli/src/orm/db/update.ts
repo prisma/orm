@@ -98,7 +98,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
-import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
+import { unrecordedSnapshotsCollector } from './unrecorded-snapshots';
 
 function updatePresentations(inputs: {
   readonly document: MigrationCommandResult;
@@ -503,6 +503,7 @@ export function createDbUpdateCommand(
         await client.connect(dbConnection);
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
+        const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db update', ctx.cwd);
         const statementArgs = [
           ...planned,
           ...previewConsents,
@@ -510,7 +511,7 @@ export function createDbUpdateCommand(
         ].map(statementFlag);
         const result = await client.dbUpdate({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db update', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshots.onUnrecordedSnapshot,
           contract: contractJson,
           mode,
           migrationsDir,
@@ -539,6 +540,7 @@ export function createDbUpdateCommand(
         });
         if (!result.ok) {
           plannerWarnings.reportCollected();
+          unrecordedSnapshots.reportCollected();
           return notOk(normalizeError(result.failure));
         }
 
@@ -560,7 +562,7 @@ export function createDbUpdateCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...unrecordedSnapshots.diagnostics(), ...refs.diagnostics];
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({

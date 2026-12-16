@@ -40,7 +40,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
-import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
+import { unrecordedSnapshotsCollector } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
   readonly document: MigrationCommandResult;
@@ -228,9 +228,10 @@ export function createDbInitCommand(
         await client.connect(dbConnection);
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
+        const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db init', ctx.cwd);
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db init', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshots.onUnrecordedSnapshot,
           contract: contractJson,
           mode,
           migrationsDir,
@@ -241,6 +242,7 @@ export function createDbInitCommand(
         });
         if (!result.ok) {
           plannerWarnings.reportCollected();
+          unrecordedSnapshots.reportCollected();
           return notOk(normalizeError(result.failure));
         }
 
@@ -262,7 +264,7 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...unrecordedSnapshots.diagnostics(), ...refs.diagnostics];
 
         document = initDocument({
           mode,

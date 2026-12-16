@@ -3,6 +3,7 @@ import { asNamespaceId } from '@internal/contract/types';
 import { writeRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
 import { join } from 'pathe';
+import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   accessChangeQuestion,
@@ -400,31 +401,51 @@ describe('db update questions', () => {
     });
   });
 
-  it('warns about a migration the run applies whose snapshot it cannot read, since the database records no contract for it', async () => {
-    const snapshotPath = join(
-      projectDir,
-      'migrations',
-      'snapshots',
-      SIGNATURE_HASH,
-      'contract.json',
-    );
-    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-      options.onUnrecordedSnapshot?.({
-        spaceId: 'pgvector',
-        dirName: '20260101T0000_init',
-        path: snapshotPath,
-        reason: 'not JSON',
+  describe('a migration the run applies whose snapshot it cannot read', () => {
+    const snapshotPath = () =>
+      join(projectDir, 'migrations', 'snapshots', SIGNATURE_HASH, 'contract.json');
+    const reportUnreadable = () =>
+      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+        options.onUnrecordedSnapshot?.({
+          spaceId: 'pgvector',
+          dirName: '20260101T0000_init',
+          path: snapshotPath(),
+          reason: `Failed to parse "${snapshotPath()}": Unexpected token`,
+        });
+        return ok(applySuccess(options.mode));
       });
-      return ok(applySuccess(options.mode));
+    const why = `Its contract snapshot cannot be read: Failed to parse "migrations/snapshots/${SIGNATURE_HASH}/contract.json": Unexpected token. db update applied the migration without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`;
+
+    it('is a warning of the result, since the database records no contract for it', async () => {
+      reportUnreadable();
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(run.exitCode).toBe(0);
+      expect(run.envelope).toMatchObject({
+        diagnostics: [
+          {
+            code: 'MIGRATION.CONTRACT_NOT_STORED',
+            severity: 'warn',
+            summary: 'The contract of migration pgvector/20260101T0000_init was not stored',
+            why,
+          },
+        ],
+      });
     });
 
-    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+    it('is printed with the warning marker and its code', async () => {
+      reportUnreadable();
 
-    expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends: not JSON. db update applies that migration, but the database records no contract for it. Restore the file from version control.`,
+      const run = await harness().run(['db', 'update'], { cwd: projectDir });
+
+      const lines = stripAnsi(run.stderr).split('\n');
+      const start = lines.findIndex((line) => line.includes('[MIGRATION.CONTRACT_NOT_STORED]'));
+      expect(lines.slice(start, start + 3)).toEqual([
+        '⚠ [MIGRATION.CONTRACT_NOT_STORED] The contract of migration pgvector/20260101T0000_init was not stored',
+        `  why: ${why}`,
+        '→ Restore the snapshot from version control',
+      ]);
     });
   });
 
