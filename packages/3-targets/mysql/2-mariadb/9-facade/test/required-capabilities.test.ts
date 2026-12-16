@@ -97,12 +97,9 @@ describe('the contract entry of the config', () => {
       schemaPath,
     );
 
-  it('refuses a Prisma schema given by its path alone, and shows the entry to write', () => {
-    expect(() => defineConfig({ contract: './prisma/contract.prisma' } as never)).toThrow(
-      invalidArgument(
-        "A Prisma schema lists the capabilities it requires in the config. Replace contract: './prisma/contract.prisma' with:\n\ncontract: { path: './prisma/contract.prisma', requiredCapabilities: [...mariadb10_11, ...mariadbDriver] }\n\nimport { mariadb10_11, mariadbDriver } from '@internal/mariadb/config';",
-      ),
-    );
+  it('takes a Prisma schema given by its path alone, or by an entry with no list, since its schema can list them', () => {
+    expect(() => defineConfig({ contract: './prisma/contract.prisma' })).not.toThrow();
+    expect(() => defineConfig({ contract: { path: './prisma/contract.prisma' } })).not.toThrow();
   });
 
   it('refuses a contract that is neither a path nor an entry', () => {
@@ -113,12 +110,7 @@ describe('the contract entry of the config', () => {
     );
   });
 
-  it('refuses a Prisma schema entry with no list or an empty one', () => {
-    expect(() => defineConfig({ contract: { path: schemaPath } } as never)).toThrow(
-      invalidArgument(
-        `State the capabilities your contract requires in requiredCapabilities ${where}. The list is missing. ${fix}`,
-      ),
-    );
+  it('refuses a Prisma schema entry with an empty list', () => {
     expect(() =>
       defineConfig({ contract: { path: schemaPath, requiredCapabilities: [] } }),
     ).toThrow(
@@ -163,5 +155,53 @@ describe('the lists init writes and refusals show', () => {
         mysqlDriverCapabilities,
       ]);
     }
+  });
+});
+
+describe('a Prisma schema that lists its capabilities in a capabilities block', () => {
+  const withBlock = resolve(import.meta.dirname, 'fixtures/with-capabilities-block.prisma');
+
+  it('writes the lists its block includes, as the config entry with the same lists does', async () => {
+    expect(await emittedCapabilities(defineConfig({ contract: withBlock }))).toEqual(
+      await emittedCapabilities(
+        defineConfig({
+          contract: {
+            path: schemaPath,
+            requiredCapabilities: [...mariadb10_11, ...configExports.mariadbDriver],
+          },
+        }),
+      ),
+    );
+  });
+
+  it('is refused when the config lists them too', async () => {
+    await expect(
+      emittedCapabilities(
+        defineConfig({ contract: { path: withBlock, requiredCapabilities: [...mariadb10_11] } }),
+      ),
+    ).rejects.toThrow('Your contract lists the capabilities it requires twice');
+  });
+
+  it('is refused when the contract is loaded, not when the config is, when neither the schema nor the config lists them', async () => {
+    const config = defineConfig({ contract: schemaPath });
+
+    await expect(emittedCapabilities(config)).rejects.toThrow(
+      JSON.stringify(
+        'State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\ncapabilities {\n  +mariadb10_11\n  +mariadbDriver\n}',
+      ).slice(1, -1),
+    );
+  });
+});
+
+describe('the mixins /config supplies', () => {
+  it('are the lists /config exports, under the same names and with the same keys', () => {
+    const lists = Object.entries(configExports).filter(
+      ([name, value]) =>
+        name !== 'capabilityMixins' &&
+        Array.isArray(value) &&
+        value.every((key: unknown) => typeof key === 'string'),
+    );
+
+    expect(configExports.capabilityMixins.map(({ name, keys }) => [name, keys])).toEqual(lists);
   });
 });

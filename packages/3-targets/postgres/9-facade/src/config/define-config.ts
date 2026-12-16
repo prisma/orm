@@ -3,10 +3,7 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
-import {
-  PrismaSchemaContractEntry,
-  typescriptContractEntryWithCapabilities,
-} from '@internal/family-sql/contract-entry';
+import { typescriptContractEntryWithCapabilities } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
@@ -23,24 +20,22 @@ import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
-import {
-  defaultRequiredCapabilities,
-  hasDefaultRequiredCapabilities,
-} from '../contract/contract-capabilities';
-import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
+import { capabilityMixins } from '../contract/capability-mixins';
+import { hasDefaultRequiredCapabilities } from '../contract/contract-capabilities';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
-import { configModule, moduleBase } from './module-base';
+import { moduleBase } from './module-base';
 import {
-  asTheContractEntry,
   defaultRequiredCapabilitiesOfReadySource,
   inDefineContract,
+  prismaSchemaDefault,
+  warnWhenPrismaSchemaDefaulted,
   warnWhenRequiredCapabilitiesDefaulted,
 } from './required-capabilities-not-listed';
 
 /**
- * The contract entry of a PostgreSQL config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires here, in `requiredCapabilities`; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
+ * The contract entry of a PostgreSQL config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
  *
- * A Prisma schema whose entry leaves the list out, or that is given as a bare path, requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns. That default is a stopgap for configs written before the list existed: Prisma 8.0 removes it and requires the list.
+ * A Prisma schema that lists them in neither place requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns. That default is a stopgap for configs written before the list existed: Prisma 8.0 removes it and requires the list.
  */
 export type PostgresContractEntry<Path extends string = string> = {
   readonly path: Path;
@@ -74,7 +69,7 @@ function isContractEntry(contract: object): contract is UntypedEntry {
   return Object.hasOwn(contract, 'path');
 }
 
-/** Prisma 8.0 removes its default for a missing `requiredCapabilities`, and the warning. */
+/** A Prisma schema lists its capabilities in a `capabilities` block, or in `requiredCapabilities` here; with neither, Prisma 8.0 removes its default and the warning. */
 function contractConfigFromEntry(
   entry: UntypedEntry,
   output: string,
@@ -90,29 +85,23 @@ function contractConfigFromEntry(
       hasDefaultRequiredCapabilities,
     );
   }
-  const where = `beside the contract path '${entry.path}' in the config`;
-  const requiredCapabilities = requiredCapabilitiesFor(
-    entry.requiredCapabilities === undefined
-      ? defaultRequiredCapabilities
-      : entry.requiredCapabilities,
-    where,
-  );
+  const listed = entry.requiredCapabilities;
   const config = prismaContract(entry.path, {
     output,
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
     enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-    requiredCapabilities,
-    composedExtensionPackRefs: extensions,
-  });
-  return warnWhenRequiredCapabilitiesDefaulted(
-    config,
-    asTheContractEntry(
-      new PrismaSchemaContractEntry(entry.path, configModule, defaultRequiredCapabilityLists),
-      entry.path,
+    ...ifDefined(
+      'requiredCapabilities',
+      listed === undefined
+        ? undefined
+        : requiredCapabilitiesFor(listed, `beside the contract path '${entry.path}' in the config`),
     ),
-    () => entry.requiredCapabilities === undefined,
-  );
+    composedExtensionPackRefs: extensions,
+    capabilityMixins,
+    missingRequiredCapabilities: prismaSchemaDefault,
+  });
+  return warnWhenPrismaSchemaDefaulted(config, entry.path);
 }
 
 function resolveContractConfig(

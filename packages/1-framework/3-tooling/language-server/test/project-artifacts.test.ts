@@ -153,6 +153,30 @@ function projectWithSnapshots(
 }
 
 describe('ProjectArtifacts binder', () => {
+  it("resolves an inclusion to a mixin the config's contract source supplies", () => {
+    const postgres17 = {
+      name: 'postgres17',
+      keys: ['db.returning'],
+      description: 'The capabilities PostgreSQL 17 provides',
+    };
+    const { interpretation } = interpretationDouble(() => ok({} as never));
+    const { project, set } = projectWithSnapshots({
+      ...interpretation,
+      source: { ...interpretation.source, capabilityMixins: [postgres17] },
+    });
+    set(schemaUri, `${directive}capabilities {\n  +postgres17\n}\n`);
+
+    expect(project.binder().capabilityMixins).toEqual([postgres17]);
+    expect(project.symbolTable().capabilities?.keys.map(({ key }) => key)).toEqual([
+      'db.returning',
+    ]);
+    const [inclusion] = project.symbolTable().capabilities?.node.inclusions() ?? [];
+    expect(project.binder().symbolForNode(inclusion!.name()!.syntax)).toEqual({
+      kind: 'suppliedMixin',
+      symbol: postgres17,
+    });
+  });
+
   it('rebuilds the binder on edits and takes contributed types from the configuration', () => {
     const first = projectWithSnapshots();
     first.set(schemaUri, cleanSource);

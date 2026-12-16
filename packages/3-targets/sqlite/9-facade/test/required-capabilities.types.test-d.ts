@@ -28,16 +28,12 @@ test('the contract type lists exactly the keys the author writes', () => {
   >();
 });
 
-test('a contract with no list, a Prisma schema path alone or an entry without a list, and a TypeScript entry with a list are type errors', () => {
+test('a contract with no list and a TypeScript entry with a list are type errors, while a Prisma schema path alone or an entry without a list, which list theirs in a capabilities block, are not', () => {
   () =>
     // @ts-expect-error requiredCapabilities is required
     defineContract({});
-  () =>
-    // @ts-expect-error a Prisma schema is given as an entry with its list
-    config.defineConfig({ contract: './prisma/contract.prisma' });
-  () =>
-    // @ts-expect-error the entry of a Prisma schema requires its list
-    config.defineConfig({ contract: { path: './prisma/contract.prisma' } });
+  () => config.defineConfig({ contract: './prisma/contract.prisma' });
+  () => config.defineConfig({ contract: { path: './prisma/contract.prisma' } });
   () =>
     config.defineConfig({
       // @ts-expect-error a TypeScript contract lists its capabilities in defineContract

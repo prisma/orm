@@ -1,4 +1,9 @@
-import type { ContractConfig, FormatterConfig, PrismaConfig } from '@internal/config/config-types';
+import type {
+  CapabilityMixin,
+  ContractConfig,
+  FormatterConfig,
+  PrismaConfig,
+} from '@internal/config/config-types';
 import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
@@ -6,7 +11,6 @@ import {
 import {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
-  prismaSchemaPathWithoutCapabilities,
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
 } from '@internal/family-sql/contract-entry';
@@ -14,6 +18,7 @@ import type { TargetPackRef } from '@internal/framework-components/components';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
+  capabilitiesBlockMissing,
   type RequiredCapabilitiesFix,
   requiredCapabilitiesFix,
   requiredCapabilitiesFor,
@@ -26,6 +31,7 @@ import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
+import { capabilityMixins } from '../contract/capability-mixins';
 import { requiredCapabilityLists } from '../contract/required-capability-lists';
 import {
   configModule,
@@ -36,21 +42,21 @@ import {
 } from './components';
 
 /**
- * A contract entry of a MySQL config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires here, in `requiredCapabilities`; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
+ * A contract entry of a MySQL config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
  */
 export type MysqlContractEntry<Path extends string = string> = {
   readonly path: Path;
 } & (Path extends `${string}.ts`
   ? { readonly requiredCapabilities?: never }
-  : { readonly requiredCapabilities: RequiredCapabilities });
+  : { readonly requiredCapabilities?: RequiredCapabilities });
 
 /** The options of the `defineConfig` of MySQL, or of a target that extends it. */
 export interface MysqlConfigOptions<
   TargetId extends string = 'mysql',
   Path extends string = string,
 > {
-  /** A TypeScript contract's path, or a contract entry: a Prisma schema's entry lists the capabilities the contract requires. */
-  readonly contract: `${string}.ts` | MysqlContractEntry<Path>;
+  /** A contract's path, or a contract entry: a Prisma schema lists the capabilities the contract requires in a `capabilities` block, or in its entry. */
+  readonly contract: string | MysqlContractEntry<Path>;
   readonly output?: string;
   readonly db?: {
     readonly connection?: string;
@@ -79,6 +85,8 @@ export interface MysqlConfigComponents<TargetId extends string> {
   readonly configModule: string;
   /** The names `configModule` exports the newest version's list and the driver's list under, such as `['mysql8_4', 'mysqlDriver']`, which the refusal of a Prisma schema without its list shows. */
   readonly requiredCapabilityLists: readonly string[];
+  /** The lists `configModule` exports, supplied as mixins a Prisma schema's `capabilities` block includes. */
+  readonly capabilityMixins: readonly CapabilityMixin[];
 }
 
 /** The `defineConfig` of MySQL, or of a target that extends it. */
@@ -92,11 +100,7 @@ interface UntypedEntry {
 }
 
 function contractEntryOf(contract: unknown, fix: RequiredCapabilitiesFix): UntypedEntry {
-  if (typeof contract === 'string') {
-    const extension = extname(contract);
-    if (extension === '.ts' || isOtherTypescriptExtension(extension)) return { path: contract };
-    throw prismaSchemaPathWithoutCapabilities(contract, fix);
-  }
+  if (typeof contract === 'string') return { path: contract };
   if (typeof contract === 'object' && contract !== null && Object.hasOwn(contract, 'path')) {
     const entry = blindCast<UntypedEntry, 'an object with a path is a contract entry'>(contract);
     if (typeof entry.path === 'string') return entry;
@@ -128,7 +132,7 @@ function buildConfig<TargetId extends string>(
 }
 
 /**
- * The `defineConfig` of MySQL, or of a target that extends it, built from that target's components. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema's entry: a `.prisma` file, a folder of them, or a glob, with the capabilities the contract requires. An `enum` block of text members is typed as a native MySQL enum, and one of integer members as `int`.
+ * The `defineConfig` of MySQL, or of a target that extends it, built from that target's components. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema: a `.prisma` file, a folder of them, or a glob. A schema that lists its capabilities neither in a `capabilities` block nor in its entry is refused when the contract is loaded. An `enum` block of text members is typed as a native MySQL enum, and one of integer members as `int`.
  */
 export function createMysqlDefineConfig<TargetId extends string>(
   components: MysqlConfigComponents<TargetId>,
@@ -156,14 +160,7 @@ export function createMysqlDefineConfig<TargetId extends string>(
     if (isOtherTypescriptExtension(extension)) {
       throw typescriptContractNotTs(components.pack.targetId, entry.path);
     }
-    const requiredCapabilities = requiredCapabilitiesFor(
-      blindCast<
-        RequiredCapabilities | undefined,
-        'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
-      >(entry.requiredCapabilities),
-      `beside the contract path '${entry.path}' in the config`,
-      fix,
-    );
+    const listed = entry.requiredCapabilities;
     return buildConfig(
       components,
       options,
@@ -174,7 +171,24 @@ export function createMysqlDefineConfig<TargetId extends string>(
         createNamespace: mysqlCreateNamespace,
         enumInferenceCodecs: { text: MYSQL_ENUM_CODEC_ID, int: MYSQL_INT_CODEC_ID },
         composedExtensionPackRefs: extensions,
-        requiredCapabilities,
+        ...ifDefined(
+          'requiredCapabilities',
+          listed === undefined
+            ? undefined
+            : requiredCapabilitiesFor(
+                blindCast<
+                  RequiredCapabilities,
+                  'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
+                >(listed),
+                `beside the contract path '${entry.path}' in the config`,
+                fix,
+              ),
+        ),
+        capabilityMixins: components.capabilityMixins,
+        missingRequiredCapabilities: {
+          kind: 'refuse',
+          message: capabilitiesBlockMissing(components.requiredCapabilityLists),
+        },
       }),
     );
   };
@@ -188,6 +202,7 @@ const mysqlComponents: MysqlConfigComponents<'mysql'> = {
   contractBuilderModule,
   configModule,
   requiredCapabilityLists,
+  capabilityMixins,
 };
 
 /** The `prisma.config.ts` of a MySQL project, whose contract is a Prisma schema or a TypeScript contract. */

@@ -107,7 +107,7 @@ export class ProjectArtifacts {
     if (this.#binderResult !== undefined) return this.#binderResult;
     const symbolTable = (this.#symbolTableResult ?? this.#readSymbolTableResult()).symbolTable;
     this.#binderResult = createBinder({
-      capabilityMixins: [],
+      capabilityMixins: this.#interpretation?.source.capabilityMixins ?? [],
       symbolTable,
       sources: this.sources,
       context: this.#interpretation?.context ?? binderContextFromStack(this.#options.controlStack),
