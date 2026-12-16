@@ -101,9 +101,19 @@ export interface PslParserOptions {
   readonly grammar?: PslGrammar;
 }
 
+/** A named list of capability keys a PSL source supplies, which a `capabilities` block includes as `+<name>`. Supplying one adds nothing to a contract. */
+export interface CapabilityMixin {
+  readonly name: string;
+  readonly keys: readonly string[];
+  /** One line saying what the list is, such as the database version it describes. */
+  readonly description: string;
+}
+
 export interface PslContractSourceProvider extends ContractSourceProviderBase {
   readonly format: 'psl';
   readonly parserOptions?: PslParserOptions;
+  /** The capability mixins this source's schema can include. Every tool that binds the source's files passes these to the binder. */
+  readonly capabilityMixins?: readonly CapabilityMixin[];
 }
 
 export interface TypeScriptContractSourceProvider extends ContractSourceProviderBase {

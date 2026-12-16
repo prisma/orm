@@ -4,6 +4,7 @@ export {
   defineConfig,
 } from '../config-types';
 export type {
+  CapabilityMixin,
   ContractSourceContext,
   ContractSourceDiagnostic,
   ContractSourceDiagnosticPosition,
