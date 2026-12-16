@@ -8,12 +8,6 @@
       "reason": "1: generated `contract.d.ts` files import it through the MongoDB facade's `contract-types` and `family-contract` paths, which forward this path whole"
     },
     {
-      "package": "@prisma/orm-family-mongo",
-      "path": "./contract",
-      "names": ["Scalars", "Shape"],
-      "reason": "2: the docs site (prisma/web) tells MongoDB applications to import them from the facade's `family-contract` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
-    },
-    {
       "package": "@prisma/orm-family-sql",
       "path": "./contract",
       "names": ["RelationKeys"],
@@ -21,21 +15,9 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "path": "./contract",
-      "names": ["Scalars", "Shape"],
-      "reason": "2: the docs site (prisma/web) tells applications to import them from the facade's `family-contract/types` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "path": "./contract/types",
       "names": ["RelationKeys"],
       "reason": "1: generated `contract.d.ts` files import it through the facades' `contract-types` and `family-contract/types` paths, which forward this path whole"
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "path": "./contract/types",
-      "names": ["Scalars", "Shape"],
-      "reason": "2: the docs site (prisma/web) tells applications to import them from the facade's `family-contract/types` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
     },
     {
       "package": "@prisma/orm-target-mariadb",

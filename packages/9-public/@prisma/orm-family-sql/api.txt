@@ -1597,8 +1597,6 @@
 ./contract/types: const DEFAULT_FK_CONSTRAINT = true
 ./contract/types: const DEFAULT_FK_INDEX = true
 ./contract/types: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract/types: export type Scalars from @prisma/orm-framework/components/runtime
-./contract/types: export type Shape from @prisma/orm-framework/components/runtime
 ./contract/types: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract/types: function checkConstraintInputFromSerialized(flat: SerializedCheckConstraint): CheckConstraintInput
 ./contract/types: function indexInputFromSerialized(flat: SerializedIndex): IndexInput
@@ -1827,8 +1825,6 @@
 ./contract: const sqlRawDataType: SqlDataType<SqlRawTypeParams>
 ./contract: const tableEntityKind: EntityKindDescriptor<HydratableStorageTable, StorageTable>
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
-./contract: export type Scalars from @prisma/orm-framework/components/runtime
-./contract: export type Shape from @prisma/orm-framework/components/runtime
 ./contract: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract: function buildSqlSchemaQualifiedView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSchemaQualifiedView<TContract>
