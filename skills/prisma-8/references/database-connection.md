@@ -1,11 +1,12 @@
 # Prisma 8 — Connect or obtain a database
 
-Use this reference when setup has no connection string, a command fails with `CONFIG.DB_CONNECTION_REQUIRED` or `DRIVER.CONNECTION_FAILED`, or an app whose database came from `create-db` is about to be deployed or shared. Neither of those errors means the user has no database.
+Use this reference when setup has no connection string, a command fails with `CONFIG.DB_CONNECTION_REQUIRED` or `DRIVER.CONNECTION_FAILED`, or an app whose database came from `create-db` (a temporary Prisma Postgres database) is about to be deployed or shared. Neither of those errors means the user has no database.
 
 ## Find the intended database first
 
 Read `prisma.config.ts`, `db.ts` and the project's environment files. Find the variable each entry point reads and whether the failing process loads it: `.env` is loaded only by `import 'dotenv/config'` (or an equivalent) before `process.env` is read.
 
+- **`CONFIG.DB_CONNECTION_REQUIRED` with an empty `meta.missingFlags`:** a connection is set, but `prisma.config.ts` has no `driver`. Add the driver; the database is fine.
 - **A database already exists:** use it. Fix the connection string, environment loading, credentials or network access. Do not replace the database or switch provider to clear a connection error.
 - **A local server or container is stopped:** start it and check the host and port.
 - **The user chose a provider, a local-only setup or another engine:** complete that choice.
@@ -15,13 +16,13 @@ Read `prisma.config.ts`, `db.ts` and the project's environment files. Find the v
 
 When the project uses PostgreSQL, the user has no database yet, and they have not chosen a provider or a local-only setup, you may offer Prisma Postgres for a free, instant hosted Postgres instance. `create-db` makes a temporary database without an account; it is deleted after 72 hours unless the user claims it with a free Prisma account.
 
-Create it only when creating a database is within the user's request, for example "set up a database for this app"; for a request such as "add Prisma to this project", offer it and ask first. Then run:
+Create it only when creating a database is within the user's request, for example "set up a database for this app"; for a request such as "add Prisma to this project", offer it and ask first, because creating one makes an external resource the user did not ask for. Then run:
 
 ```bash
 pnpm dlx create-db@latest --json
 ```
 
-Set the returned `connectionString` in the variable the config and runtime read, usually `DATABASE_URL` in `.env`, and store the returned `claimUrl` next to it as `CLAIM_URL`, so a later session can find it. Do not overwrite another environment's value, print the credentials in a report, or commit them. Always show the user the returned `claimUrl` and `deletionDate`, and do not call the database permanent until it is claimed. The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db) covers the claim flow.
+Set the returned `connectionString` in the variable the config and runtime read, usually `DATABASE_URL` in `.env`, and store the returned `claimUrl` next to it as `CLAIM_URL`, so a later session can find it. The connection string holds a password: do not overwrite another environment's value (that breaks the other environment), print it in a report, or commit it. Always show the user the returned `claimUrl` and `deletionDate`, and do not call the database permanent until it is claimed. The [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db) covers the claim flow.
 
 Then return to the step that sent you here and retry it against this database. If a later step fails, reuse this database: creating another one does not fix configuration or migrations.
 
@@ -31,7 +32,7 @@ A database from `create-db` is deleted at its `deletionDate` unless the user cla
 
 Before you deploy the app, or put it online to share:
 
-1. Check that the app can still connect to the database: connections to a deleted database fail. If it was deleted, tell the user its data is gone. Create a new one as described above. It is empty, so apply the app's schema to it as described in [`migrations.md`](migrations.md). Then continue with step 2 for the new database.
+1. Check that the app can still connect to the database, for example with `pnpm prisma db verify`: connections to a deleted database fail. If it was deleted, tell the user its data is gone. Create a new one as described above. It is empty, so apply the app's schema to it as described in [`migrations.md`](migrations.md). Then continue with step 2 for the new database.
 2. Ask the user whether they have claimed the database. You cannot check this yourself. If they have not, tell them the app uses an unclaimed database and show them:
    - **The claim URL:** the `claimUrl` in the `create-db` output, or `CLAIM_URL` in `.env`. If neither is available, ask the user for it. If they cannot find it, tell them the database cannot be claimed without it and will still be deleted, and ask whether to deploy anyway or to move the app to a permanent database first.
    - **The deletion time (`deletionDate`):** it is in the `create-db` output. `.env` does not store it, so in a later session ask the user for it. If they do not have it, ask when they created the database and whether they set `--ttl`: it is deleted 72 hours after creation by default, or after the `--ttl` they set.
