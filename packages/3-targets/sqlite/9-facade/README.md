@@ -46,7 +46,7 @@ export default defineContract(
 Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` takes one of two forms:
 
 - For a TypeScript contract, the path of its `.ts` file. The contract lists its [capabilities](../../../../docs/reference/capabilities.md) in `defineContract`.
-- For a Prisma schema, the entry `{ path, requiredCapabilities }`, with the capabilities the contract requires. A bare Prisma schema path is refused with the entry to write.
+- For a Prisma schema, its path, or the entry `{ path, requiredCapabilities }` with the capabilities the contract requires. The schema may list them in a `capabilities` block instead (`+sqlite3_38` and `+sqliteDriver`), but not in both places. A schema that lists them in neither is refused when the contract is loaded, with the block to add.
 
 ```typescript
 import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
