@@ -13758,7 +13758,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-family-sql/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+    "reason": "`@prisma/orm-family-sql/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the extension upgrade guide."
   },
   {
     "path": "./contract",
@@ -13767,7 +13767,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-family-sql/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+    "reason": "`@prisma/orm-family-sql/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the extension upgrade guide."
   },
   {
     "path": "./contract/types",
@@ -13776,7 +13776,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-family-sql/contract/types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+    "reason": "`@prisma/orm-family-sql/contract/types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the extension upgrade guide."
   },
   {
     "path": "./contract/types",
@@ -13785,6 +13785,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "`@prisma/orm-family-sql/contract/types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+    "reason": "`@prisma/orm-family-sql/contract/types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the extension upgrade guide."
   }
 ]
