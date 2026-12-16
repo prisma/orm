@@ -440,6 +440,20 @@ describe('errorInstalledSpaceUnreachable', () => {
     });
   });
 
+  it('names any other space it is given, since applyInstalledContractSpace takes any', () => {
+    const error = errorInstalledSpaceUnreachable({
+      ...args,
+      spaceId: 'pgvector',
+      reason: 'unknownContract',
+    });
+
+    expect({ message: error.message, why: error.why }).toEqual({
+      message:
+        'The database\'s contract space "pgvector" is at a contract the installed Prisma does not know',
+      why: 'The database records contract space "pgvector" at contract sha256:a, which the installed Prisma packages never reach: their newest is sha256:b. The space\'s ledger never recorded sha256:b, so no release of this major version brought the database there from this release\'s form; a release of another major version, or a change by hand, did.',
+    });
+  });
+
   it('says why for each reason', () => {
     const advice = (reason: string) => {
       const error = errorInstalledSpaceUnreachable({ ...args, reason });

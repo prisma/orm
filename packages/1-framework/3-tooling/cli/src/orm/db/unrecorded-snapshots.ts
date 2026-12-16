@@ -5,7 +5,7 @@ import { chooseAction } from '../../utils/next-actions';
 import { displayPath } from '../migration/paths';
 
 /**
- * Collects each migration a run applies whose contract snapshot is present but cannot be read. A successful run shows them among its result's warnings; a failed one reports them as `warn` messages, which come before its error.
+ * Collects each migration a run applies whose contract snapshot is present but cannot be read. A successful run shows them among its result's warnings; a failed one, whether its call returns the failure or throws it, reports them once as `warn` messages, which come before its error.
  */
 export function unrecordedSnapshotsCollector(
   report: (event: EngineEvent) => void,
@@ -39,7 +39,7 @@ export function unrecordedSnapshotsCollector(
         },
       })),
     reportCollected: (): void => {
-      for (const unrecorded of collected) {
+      for (const unrecorded of collected.splice(0)) {
         report({
           kind: 'message',
           severity: 'warn',

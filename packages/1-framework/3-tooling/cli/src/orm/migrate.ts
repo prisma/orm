@@ -493,6 +493,7 @@ export function createMigrateCommand(
 
       let document: MigrateDocument;
       const diagnostics: Diagnostic[] = [];
+      const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db migrate', ctx.cwd);
       try {
         await client.connect(dbConnection);
         const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate(
@@ -624,7 +625,6 @@ export function createMigrateCommand(
           advancement = prepared.value;
         }
 
-        const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db migrate', ctx.cwd);
         const applied = await client.migrate({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshots.onUnrecordedSnapshot,
@@ -687,6 +687,7 @@ export function createMigrateCommand(
           ...ifDefined('databasePoliciesUpdated', value.databasePoliciesUpdated),
         };
       } catch (error) {
+        unrecordedSnapshots.reportCollected();
         return notOk(
           normalizeError(
             errorFromCaught(error, (message) => `Unexpected error during migrate: ${message}`, {

@@ -224,11 +224,11 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
+      const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db init', ctx.cwd);
       try {
         await client.connect(dbConnection);
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
-        const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db init', ctx.cwd);
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
           onUnrecordedSnapshot: unrecordedSnapshots.onUnrecordedSnapshot,
@@ -276,6 +276,7 @@ export function createDbInitCommand(
           plannerWarnings: plannerWarnings.collected(),
         });
       } catch (error) {
+        unrecordedSnapshots.reportCollected();
         if (
           !CliStructuredError.is(error) &&
           isStructuredError(error) &&

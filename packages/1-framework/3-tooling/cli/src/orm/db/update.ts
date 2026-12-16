@@ -499,11 +499,11 @@ export function createDbUpdateCommand(
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
+      const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db update', ctx.cwd);
       try {
         await client.connect(dbConnection);
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
-        const unrecordedSnapshots = unrecordedSnapshotsCollector(ctx.report, 'db update', ctx.cwd);
         const statementArgs = [
           ...planned,
           ...previewConsents,
@@ -576,6 +576,7 @@ export function createDbUpdateCommand(
           plannerWarnings: plannerWarnings.collected(),
         });
       } catch (error) {
+        unrecordedSnapshots.reportCollected();
         // A refused, mistyped or cancelled answer is the engine's own error, and
         // the engine settles it: cancellation exits 3, everything else 2. Catching
         // it here would restate it as this command's failure and lose that.

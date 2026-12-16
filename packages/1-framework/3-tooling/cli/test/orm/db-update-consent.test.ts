@@ -456,6 +456,33 @@ describe('db update questions', () => {
       expect(run.envelope).toMatchObject({ error: { code: 'MIGRATION.EXECUTION_FAILED' } });
     });
 
+    it('is a message, once, before the error of a run whose call throws', async () => {
+      mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+        options.onUnrecordedSnapshot?.({
+          spaceId: 'pgvector',
+          dirName: '20260101T0000_init',
+          path: snapshotPath(),
+          reason: 'not JSON',
+        });
+        throw new Error('COMMIT refused');
+      });
+
+      const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+      expect(
+        run.events.filter(
+          (event) => event.kind === 'message' && event.text.includes('cannot be stored'),
+        ),
+      ).toEqual([
+        {
+          kind: 'message',
+          severity: 'warn',
+          text: `The contract of migration pgvector/20260101T0000_init cannot be stored. Its contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json cannot be read: not JSON. If db update applied the migration before it failed, it did so without its contract, so Prisma Studio and the Console cannot show the schema it leads to.`,
+        },
+      ]);
+      expect(run.exitCode).not.toBe(0);
+    });
+
     it('is printed with the warning marker and its code', async () => {
       reportUnreadable();
 
