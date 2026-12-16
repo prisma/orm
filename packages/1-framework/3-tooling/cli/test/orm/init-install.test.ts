@@ -391,6 +391,91 @@ describe('init installs', () => {
     );
 
     it(
+      'leaves a peer it left at another version out of the extra install',
+      async () => {
+        composerProject();
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({
+            ...manifest,
+            dependencies: {
+              ...(manifest['dependencies'] as Record<string, string>),
+              '@prisma/orm-framework': '8.0.4',
+            },
+          })}\n`,
+          'utf-8',
+        );
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          framework: listed('dependencies', '@prisma/orm-framework'),
+          pinned: calls.some((call) => call.args.includes('@prisma/orm-framework@8.1.0')),
+        }).toEqual({ exitCode: 0, framework: '8.0.4', pinned: false });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'warns about a listed Prisma package whose installed version it cannot read',
+      async () => {
+        composerProject();
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({
+            ...manifest,
+            dependencies: {
+              ...(manifest['dependencies'] as Record<string, string>),
+              '@prisma/orm-extension-unread': '^8.1.0',
+            },
+          })}\n`,
+          'utf-8',
+        );
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          line: listed('dependencies', '@prisma/orm-extension-unread'),
+          warnings: composerWarnings(run),
+        }).toEqual({
+          line: '^8.1.0',
+          warnings: [
+            'init could not read the installed version of @prisma/orm-extension-unread, so it left its line in package.json as it is. This project uses Prisma Composer, so list @prisma/orm-extension-unread at an exact version: the one installed, or the one your Composer version names.',
+          ],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'warns when prisma asks for a Composer range the installed Composer does not satisfy',
+      async () => {
+        composerProject();
+        installedAt('prisma', '8.1.2', {
+          dependencies: {
+            '@prisma/cli-engine': '0.1.1',
+            '@prisma/composer-prisma-cloud': '^0.44.0',
+          },
+        });
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect(composerWarnings(run)).toEqual([
+          expect.stringContaining(
+            'prisma 8.1.2 carries @prisma/composer-prisma-cloud ^0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0',
+          ),
+        ]);
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
       'warns when the installed prisma carries another Composer version than the project lists',
       async () => {
         composerProject();

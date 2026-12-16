@@ -98,6 +98,10 @@ function composerLinesNotExact(lines: ReadonlyMap<string, string>): string {
   return `package.json uses Prisma Composer, so every Prisma line must be exact, but the package manager wrote some with a range, as npm does with its save prefix on an exact version. Set these lines by hand, then install: ${asLines(lines)}.`;
 }
 
+function composerLineUnread(name: string): string {
+  return `init could not read the installed version of ${name}, so it left its line in package.json as it is. This project uses Prisma Composer, so list ${name} at an exact version: the one installed, or the one your Composer version names.`;
+}
+
 function composerMismatch(
   composer: string,
   carried: string,
@@ -430,6 +434,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                 ),
               ]),
             ];
+            for (const name of ormNames.filter((name) => installedVersion(name) === undefined)) {
+              warn(composerLineUnread(name));
+            }
             const wanted = new Map([
               ...ormNames.flatMap((name) => {
                 const version = installedVersion(name);
