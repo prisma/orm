@@ -193,11 +193,8 @@ const postgresRuntimeDriverDescriptor: Omit<
 
 export default postgresRuntimeDriverDescriptor;
 export {
-  type PasswordRefusal,
+  checkedPassword,
   type PostgresPassword,
-  passwordInUrlRefusal,
-  passwordTypeRefusal,
-  urlHasPassword,
   whatwgUrlOf,
 } from '../connection-password';
 export type {

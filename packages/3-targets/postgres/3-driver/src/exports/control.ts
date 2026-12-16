@@ -10,13 +10,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type { Client } from 'pg';
-import {
-  type PasswordRefusal,
-  type PostgresPassword,
-  passwordInUrlRefusal,
-  passwordTypeRefusal,
-  urlHasPassword,
-} from '../connection-password';
+import { checkedPassword, type PostgresPassword } from '../connection-password';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
 import { normalizePgClientError, normalizePgConnectFailure } from '../normalize-error';
 import { watchClientLoss } from '../pg-client-state';
@@ -68,43 +62,31 @@ export type PostgresControlConnection =
   | string
   | { readonly url: string; readonly password?: PostgresPassword };
 
-function refusal(refused: PasswordRefusal): Error {
-  return errorRuntime('RUNTIME.BINDING_INVALID', refused.message, {
-    why: refused.why,
-    fix: refused.fix,
-    meta: refused.meta,
-  });
-}
-
 function connectionOf(connection: PostgresControlConnection): {
   readonly url: string;
   readonly password?: PostgresPassword;
 } {
   if (typeof connection === 'string') return { url: connection };
-  if (typeof connection.url !== 'string') {
-    throw refusal({
-      message: 'The connection must be a url, or an object with a url',
-      why: `The connection is an object whose url is ${typeof connection.url === 'undefined' ? 'missing' : `a ${typeof connection.url}`}.`,
-      fix: 'Set db.connection to a postgres:// url, or to { url, password }.',
-      meta: { extension: 'postgres', reason: 'invalid url input' },
-    });
-  }
-  const { url, password } = connection;
-  if (password === undefined) return { url };
-  if (typeof password !== 'string' && typeof password !== 'function') {
-    throw refusal(
-      passwordTypeRefusal({
-        extension: 'postgres',
-        name: 'password in db.connection',
-        reason: 'invalid password input',
-        value: password,
-      }),
+  const { url } = connection;
+  if (typeof url !== 'string') {
+    throw errorRuntime(
+      'RUNTIME.BINDING_INVALID',
+      'The connection must be a url, or an object with a url',
+      {
+        why: `The connection is an object whose url is ${typeof url === 'undefined' ? 'missing' : `a ${typeof url}`}.`,
+        fix: 'Set db.connection to a postgres:// url, or to { url, password }.',
+        meta: { extension: 'postgres', reason: 'invalid url input' },
+      },
     );
   }
-  if (urlHasPassword(url)) {
-    throw refusal(passwordInUrlRefusal('postgres'));
-  }
-  return { url, password };
+  const password = checkedPassword({
+    url,
+    password: connection.password,
+    extension: 'postgres',
+    name: 'password in db.connection',
+    reason: 'invalid password input',
+  });
+  return { url, ...ifDefined('password', password) };
 }
 
 /**

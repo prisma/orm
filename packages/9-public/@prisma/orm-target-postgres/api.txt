@@ -429,17 +429,11 @@
 ./driver/control: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresPassword; }
 ./driver/control: type PostgresPassword = (() => Promise<string> | string) | string
 ./driver/runtime: export default = const postgresRuntimeDriverDescriptor: Omit<RuntimeDriverDescriptor<'sql', 'postgres', PostgresDriverCreateOptions, PostgresRuntimeDriver>, 'capabilities'> & { readonly capabilities: typeof postgresDriverCapabilities; }
+./driver/runtime: export suppressIdleConnectionErrors from @prisma/orm-framework/utils/suppress-idle-connection-errors
+./driver/runtime: function checkedPassword(input: { readonly url: string; readonly password: unknown; readonly extension: string; readonly name: string; readonly reason: string; }): PostgresPassword | undefined
 ./driver/runtime: function createPgClient(config: ClientConfig, sessionSettings: SessionSettings): Client
 ./driver/runtime: function createPgPool(config: PoolConfig, sessionSettings: SessionSettings): Pool
-./driver/runtime: function passwordInUrlRefusal(extension: string): PasswordRefusal
-./driver/runtime: function passwordTypeRefusal(input: { readonly extension: string; readonly name: string; readonly reason: string; readonly value: unknown; }): PasswordRefusal
-./driver/runtime: function urlHasPassword(url: string): boolean
 ./driver/runtime: function whatwgUrlOf(url: string): URL | undefined
-./driver/runtime: interface PasswordRefusal
-./driver/runtime: interface PasswordRefusal, readonly required property fix: string
-./driver/runtime: interface PasswordRefusal, readonly required property message: string
-./driver/runtime: interface PasswordRefusal, readonly required property meta: Readonly<Record<string, unknown>>
-./driver/runtime: interface PasswordRefusal, readonly required property why: string
 ./driver/runtime: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; readonly ownedByDriver: boolean; } | { readonly kind: 'pgPool'; readonly pool: Pool; readonly ownedByDriver: boolean; } | { readonly kind: 'url'; readonly url: string; }
 ./driver/runtime: type PostgresDriverCreateOptions = Omit<PostgresDriverOptions, 'connect'>
 ./driver/runtime: type PostgresPassword = (() => Promise<string> | string) | string
@@ -452,17 +446,11 @@
 ./driver: class PostgresControlDriver, required method databaseName(): Promise<string | undefined>
 ./driver: class PostgresControlDriver, required method query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<{ readonly rows: Row[]; }>
 ./driver: const postgresDriverCapabilities: readonly ["conn.interactiveTransactions"]
+./driver: export suppressIdleConnectionErrors from @prisma/orm-framework/utils/suppress-idle-connection-errors
+./driver: function checkedPassword(input: { readonly url: string; readonly password: unknown; readonly extension: string; readonly name: string; readonly reason: string; }): PostgresPassword | undefined
 ./driver: function createPgClient(config: ClientConfig, sessionSettings: SessionSettings): Client
 ./driver: function createPgPool(config: PoolConfig, sessionSettings: SessionSettings): Pool
-./driver: function passwordInUrlRefusal(extension: string): PasswordRefusal
-./driver: function passwordTypeRefusal(input: { readonly extension: string; readonly name: string; readonly reason: string; readonly value: unknown; }): PasswordRefusal
-./driver: function urlHasPassword(url: string): boolean
 ./driver: function whatwgUrlOf(url: string): URL | undefined
-./driver: interface PasswordRefusal
-./driver: interface PasswordRefusal, readonly required property fix: string
-./driver: interface PasswordRefusal, readonly required property message: string
-./driver: interface PasswordRefusal, readonly required property meta: Readonly<Record<string, unknown>>
-./driver: interface PasswordRefusal, readonly required property why: string
 ./driver: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; readonly ownedByDriver: boolean; } | { readonly kind: 'pgPool'; readonly pool: Pool; readonly ownedByDriver: boolean; } | { readonly kind: 'url'; readonly url: string; }
 ./driver: type PostgresControlConnection = string | { readonly url: string; readonly password?: PostgresPassword; }
 ./driver: type PostgresDriverCreateOptions = Omit<PostgresDriverOptions, 'connect'>
@@ -528,6 +516,9 @@
 ./target/codec-ids: const PG_UUID_CODEC_ID: "pg/uuid@1"
 ./target/codec-ids: const PG_VARBIT_CODEC_ID: "pg/varbit@1"
 ./target/codec-ids: const PG_XML_CODEC_ID: "pg/xml@1"
+./target/codec-ids: export SQL_CHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
+./target/codec-ids: export SQL_RAW_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
+./target/codec-ids: export SQL_VARCHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
 ./target/codec-types: export type JsonValue from @prisma/orm-framework/contract/types
 ./target/codec-types: interface ParameterizedOutputTypesForTypeParams extends ParameterizedOutputTypesFunction
 ./target/codec-types: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>

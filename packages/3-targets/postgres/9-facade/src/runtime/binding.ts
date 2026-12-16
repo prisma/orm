@@ -1,11 +1,9 @@
 import {
+  checkedPassword,
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
-  type PasswordRefusal,
   type PostgresPassword,
-  passwordInUrlRefusal,
-  passwordTypeRefusal,
-  urlHasPassword,
+  suppressIdleConnectionErrors,
   whatwgUrlOf,
 } from '@internal/driver-postgres/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
@@ -238,57 +236,23 @@ function unknownKindError(wording: BindingWording, kind: unknown): Error {
   );
 }
 
-function refused(refusal: PasswordRefusal): Error {
-  return postgresError('RUNTIME.BINDING_INVALID', refusal.message, {
-    why: refusal.why,
-    fix: refusal.fix,
-    meta: refusal.meta,
-  });
-}
-
-function isPassword(value: unknown): value is PostgresPassword {
-  return typeof value === 'string' || typeof value === 'function';
-}
-
-function checkPasswordOption(
-  password: unknown,
-  wording: BindingWording,
-): asserts password is PostgresPassword | undefined {
-  if (password !== undefined && !isPassword(password)) {
-    throw refused(
-      passwordTypeRefusal({
-        extension: wording.extension,
-        name: 'password option',
-        reason: 'invalid password input',
-        value: password,
-      }),
-    );
-  }
-}
-
 type UrlBinding = Extract<PostgresBinding, { readonly kind: 'url' }>;
 
 export function resolvePostgresUrlInput(
   input: { readonly url: string; readonly password?: PostgresPassword },
   extension = 'postgres',
 ): UrlBinding {
-  const wording = wordingOf({ extension, kinds: { url: true } });
-  const url = validatePostgresUrl(input.url, extension);
-  const password: unknown = input.password;
-  checkPasswordOption(password, wording);
-  return urlBinding(url, password, wording);
+  return urlBinding({
+    url: validatePostgresUrl(input.url, extension),
+    password: input.password,
+    extension,
+    name: 'password option',
+    reason: 'invalid password input',
+  });
 }
 
-function urlBinding(
-  url: string,
-  password: PostgresPassword | undefined,
-  wording: BindingWording,
-): UrlBinding {
-  if (password === undefined) return { kind: 'url', url };
-  if (urlHasPassword(url)) {
-    throw refused(passwordInUrlRefusal(wording.extension));
-  }
-  return { kind: 'url', url, password };
+function urlBinding(input: Parameters<typeof checkedPassword>[0]): UrlBinding {
+  return { kind: 'url', url: input.url, ...ifDefined('password', checkedPassword(input)) };
 }
 
 function passwordWithoutUrlError(
@@ -358,7 +322,6 @@ function checkInputTypes(
       `Pass a ${wording.pgObjects} as pg, or pass a connection string as url.`,
     );
   }
-  checkPasswordOption(options.password, wording);
   if (binding !== undefined) {
     const kind: unknown = 'kind' in binding ? binding.kind : undefined;
     if (!isBindingKind(kind) || rules.kinds[kind] !== true) throw unknownKindError(wording, kind);
@@ -381,18 +344,13 @@ function checkBindingContents(binding: PostgresBinding, wording: BindingWording)
         "Pass binding: { kind: 'url', url } with a postgres:// or postgresql:// connection string, and check that the variable it comes from is set.",
       );
     }
-    const password: unknown = binding.password;
-    if (password !== undefined && !isPassword(password)) {
-      throw refused(
-        passwordTypeRefusal({
-          extension: wording.extension,
-          name: 'password in the binding option',
-          reason: 'invalid binding password',
-          value: password,
-        }),
-      );
-    }
-    return urlBinding(validatePostgresUrl(url, wording.extension), password, wording);
+    return urlBinding({
+      url: validatePostgresUrl(url, wording.extension),
+      password: binding.password,
+      extension: wording.extension,
+      name: 'password in the binding option',
+      reason: 'invalid binding password',
+    });
   }
   const [name, value]: readonly [string, unknown] =
     binding.kind === 'pgPool' ? ['pool', binding.pool] : ['client', binding.client];
@@ -492,7 +450,13 @@ function resolveInput(
   }
 
   if (options.url !== undefined) {
-    return urlBinding(validatePostgresUrl(options.url, rules.extension), options.password, wording);
+    return urlBinding({
+      url: validatePostgresUrl(options.url, rules.extension),
+      password: options.password,
+      extension: rules.extension,
+      name: 'password option',
+      reason: 'invalid password input',
+    });
   }
 
   const pgBinding = options.pg;
