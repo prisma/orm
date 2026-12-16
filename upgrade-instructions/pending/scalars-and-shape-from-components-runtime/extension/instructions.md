@@ -41,7 +41,7 @@ Only a database's facade passes on another package's names, so the SQL and Mongo
 | `Scalars`, `Shape` | `@prisma/orm-<database>/family-contract/types` (`family-contract` on MongoDB) | `@prisma/orm-framework/components/runtime` |
 | `Scalars`, `Shape` | `@prisma/orm-<database>/contract-types` | `@prisma/orm-framework/components/runtime` |
 
-`<database>` is `postgres`, `sqlite`, `mysql`, `mariadb` or `mongo`. Change the import's path; the types do not change. An import that also names other types from the old path keeps those there, except `ShapeSpec` and `RelationNamesOf`, which move as the guide `names-re-exported-from-another-package` says; this step moves only `Scalars` and `Shape`:
+`<database>` is `postgres`, `sqlite`, `mysql`, `mariadb` or `mongo`. Change the import's path; the types do not change. This step moves only `Scalars` and `Shape`. Other types an import names from the old path stay there unless another step moves them: the guide `names-re-exported-from-another-package` moves some, such as `ShapeSpec`, `RelationNamesOf` and, on MongoDB, `BsonValue`, `BsonScalar` and `BsonInputValue`. For example:
 
 ```ts
 // before

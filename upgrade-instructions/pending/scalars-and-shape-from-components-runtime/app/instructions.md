@@ -43,7 +43,7 @@ import type { Scalars, Shape } from '@prisma/orm-postgres/family-contract/types'
 import type { Scalars, Shape } from '@prisma/orm-postgres/components/runtime';
 ```
 
-An import that also names other types from the old path keeps those there, except `ShapeSpec` and `RelationNamesOf`, which move as the guide `names-re-exported-from-another-package` says; this step moves only `Scalars` and `Shape`:
+This step moves only `Scalars` and `Shape`. Other types an import names from the old path stay there unless another step moves them: the guide `names-re-exported-from-another-package` moves some, such as `ShapeSpec`, `RelationNamesOf` and, on MongoDB, `BsonValue`, `BsonScalar` and `BsonInputValue`. For example:
 
 ```ts
 // before
