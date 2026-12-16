@@ -32,7 +32,7 @@ function writeManifest(text: string): void {
 const manifestText = () => readFileSync(join(projectDir, 'package.json'), 'utf-8');
 
 const write = (lines: Record<string, string>) =>
-  writeDependencyLines(projectDir, new Map(Object.entries(lines)), new Set(['prisma']));
+  writeDependencyLines(projectDir, new Map(Object.entries(lines)), new Set(['prisma'])).changed;
 
 describe('writing the Prisma lines into package.json', () => {
   it('keeps tab indentation and the final newline', () => {
@@ -153,26 +153,56 @@ describe('replacing a file', () => {
 });
 
 describe('whether package.json still holds the lines init wrote', () => {
-  it('holds them when every field that lists a package has its line', () => {
+  function writtenInBothFields() {
     writeManifest(
-      JSON.stringify({ dependencies: { prisma: '8.1.2' }, devDependencies: { prisma: '8.1.2' } }),
+      JSON.stringify({ dependencies: { prisma: '8.0.4' }, devDependencies: { prisma: '8.0.4' } }),
     );
+    return writeDependencyLines(projectDir, new Map([['prisma', '8.1.2']]), new Set(['prisma']))
+      .written;
+  }
 
-    expect(linesStillWritten(projectDir, new Map([['prisma', '8.1.2']]))).toBe(true);
+  function editManifest(change: (manifest: Record<string, Record<string, string>>) => void) {
+    const manifest = JSON.parse(manifestText());
+    change(manifest);
+    writeManifest(JSON.stringify(manifest));
+  }
+
+  it('records every field it wrote each line into', () => {
+    expect(writtenInBothFields()).toEqual([
+      { name: 'prisma', field: 'dependencies', line: '8.1.2' },
+      { name: 'prisma', field: 'devDependencies', line: '8.1.2' },
+    ]);
+  });
+
+  it('holds them when every field it wrote still has its line', () => {
+    const written = writtenInBothFields();
+
+    expect(linesStillWritten(projectDir, written)).toBe(true);
   });
 
   it('does not hold them when one of two fields changed', () => {
-    writeManifest(
-      JSON.stringify({ dependencies: { prisma: '8.1.2' }, devDependencies: { prisma: '^8.1.2' } }),
-    );
+    const written = writtenInBothFields();
+    editManifest((manifest) => {
+      manifest['devDependencies'] = { prisma: '^8.1.2' };
+    });
 
-    expect(linesStillWritten(projectDir, new Map([['prisma', '8.1.2']]))).toBe(false);
+    expect(linesStillWritten(projectDir, written)).toBe(false);
+  });
+
+  it('does not hold them when one of two entries was removed', () => {
+    const written = writtenInBothFields();
+    editManifest((manifest) => {
+      manifest['devDependencies'] = {};
+    });
+
+    expect(linesStillWritten(projectDir, written)).toBe(false);
   });
 
   it('does not hold them when the file cannot be read', () => {
+    const written = writtenInBothFields();
     writeManifest('{ not json');
 
-    expect(linesStillWritten(projectDir, new Map([['prisma', '8.1.2']]))).toBe(false);
+    expect(linesStillWritten(projectDir, written)).toBe(false);
   });
 });
 

@@ -50,22 +50,36 @@ export async function installProjectDependencies(ctx: {
   return undefined;
 }
 
+/** A line `writeDependencyLines` wrote, or found already written, in one field. */
+export interface WrittenLine {
+  readonly name: string;
+  readonly field: string;
+  readonly line: string;
+}
+
+export interface DependencyLinesWritten {
+  /** Whether the file changed. */
+  readonly changed: boolean;
+  /** Every field each line is in after the write. */
+  readonly written: readonly WrittenLine[];
+}
+
 /**
  * Writes each line into the project's `package.json`, in every dependency field that already lists
  * the package, else `devDependencies` for a name in `devNames` and `dependencies` for the rest. A
  * `peerDependencies` line is a range the package accepts, not the one installed, so it is left
- * alone. Keeps the file's indentation, line endings and final newline. Returns whether the file
- * changed.
+ * alone. Keeps the file's indentation, line endings and final newline.
  */
 export function writeDependencyLines(
   cwd: string,
   lines: ReadonlyMap<string, string>,
   devNames: ReadonlySet<string>,
-): boolean {
+): DependencyLinesWritten {
   const path = join(cwd, 'package.json');
   const text = readFileSync(path, 'utf-8');
   const manifest: Record<string, unknown> = JSON.parse(text);
   let changed = false;
+  const written: WrittenLine[] = [];
   for (const [name, line] of lines) {
     const listing = DEPENDENCY_FIELDS.filter(
       (field) => sectionOf(manifest, field)[name] !== undefined,
@@ -73,6 +87,7 @@ export function writeDependencyLines(
     const fields =
       listing.length > 0 ? listing : [devNames.has(name) ? 'devDependencies' : 'dependencies'];
     for (const field of fields) {
+      written.push({ name, field, line });
       const section = sectionOf(manifest, field);
       if (section[name] === line) continue;
       manifest[field] = { ...section, [name]: line };
@@ -85,7 +100,7 @@ export function writeDependencyLines(
     const body = JSON.stringify(manifest, null, indent).replaceAll('\n', newline);
     replaceFile(path, `${body}${/\r?\n$/.test(text) ? newline : ''}`);
   }
-  return changed;
+  return { changed, written };
 }
 
 function sectionOf(manifest: Record<string, unknown>, field: string): Record<string, unknown> {
@@ -115,20 +130,15 @@ export function replaceFile(path: string, content: string): void {
 }
 
 /**
- * Whether the project's `package.json` still holds every line, in every dependency field that lists
- * the package, as `writeDependencyLines` writes it; `false` when the file cannot be read.
+ * Whether the project's `package.json` still holds every line in every field `writeDependencyLines`
+ * wrote it into; `false` when one is changed or gone, or the file cannot be read.
  */
-export function linesStillWritten(cwd: string, lines: ReadonlyMap<string, string>): boolean {
+export function linesStillWritten(cwd: string, written: readonly WrittenLine[]): boolean {
   let manifest: Record<string, unknown>;
   try {
     manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));
   } catch {
     return false;
   }
-  return [...lines].every(([name, line]) => {
-    const listed = DEPENDENCY_FIELDS.map((field) => sectionOf(manifest, field)[name]).filter(
-      (value) => value !== undefined,
-    );
-    return listed.length > 0 && listed.every((value) => value === line);
-  });
+  return written.every(({ name, field, line }) => sectionOf(manifest, field)[name] === line);
 }

@@ -460,7 +460,8 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             else wanted.set('prisma', cliLine);
           }
         }
-        if (writeDependencyLines(ctx.cwd, wanted, new Set(['prisma']))) {
+        const writes = writeDependencyLines(ctx.cwd, wanted, new Set(['prisma']));
+        if (writes.changed) {
           const linesFailure = await ctx.packages.installDependencies({ cwd: ctx.cwd });
           if (!linesFailure.ok) {
             return notOk(
@@ -468,7 +469,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                 installFailedError(
                   linesFailure.failure,
                   scaffold,
-                  linesStillWritten(ctx.cwd, wanted) ? wanted : undefined,
+                  linesStillWritten(ctx.cwd, writes.written) ? wanted : undefined,
                 ),
               ),
             );
