@@ -143,6 +143,42 @@ describe('contract print', () => {
     expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(PSL);
   });
 
+  it("prints the contract's required capabilities, and says to keep them in one place", async () => {
+    const dir = await projectDir();
+    mocks.deserializeContract.mockReturnValue({
+      ...VALIDATED_CONTRACT,
+      requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
+    });
+
+    const run = await harness(ormConfig(dir)).run(
+      ['contract', 'print', '--output', 'generated/contract.prisma'],
+      { cwd: dir, isTty: { stdout: true, stderr: true } },
+    );
+
+    expect(mocks.printPsl).toHaveBeenCalledWith(
+      { kind: 'psl-document' },
+      expect.objectContaining({
+        requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
+      }),
+    );
+    expect(run.presented?.presentation.next).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'Point contract in prisma.config.ts at generated/contract.prisma',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          "The printed file lists the contract's required capabilities in a capabilities block. If the contract entry in prisma.config.ts lists requiredCapabilities, delete that line, so the list is in one place",
+      },
+      {
+        kind: 'run-command',
+        label: 'Emit the printed contract',
+        command: 'prisma-test contract emit',
+      },
+    ]);
+  });
+
   it('loads the source, creates the family instance and renders the text with one control stack', async () => {
     const dir = await projectDir();
 

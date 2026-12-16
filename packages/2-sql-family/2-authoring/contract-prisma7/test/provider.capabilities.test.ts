@@ -59,12 +59,14 @@ describe('the record of sources given no capabilities', () => {
     expect(rebuildOfSourceGivenNoCapabilities(source) !== undefined).toBe(recorded);
   });
 
-  it('records how to build the source again with a list', async () => {
+  it('records how to build the source again with a list, since a Prisma 7 schema has no block', async () => {
     const schemaPath = schemaFile();
     const { source } = prisma7Contract(schemaPath, { binding: prisma7PostgresBinding });
     const rebuild = rebuildOfSourceGivenNoCapabilities(source);
-    if (rebuild === undefined) throw new Error('expected the source to be recorded');
-    const result = await rebuild(['db.returning']).source.load(postgresSourceContext([schemaPath]));
+    if (rebuild?.kind !== 'list') throw new Error('expected the source to be recorded with a list');
+    const result = await rebuild
+      .rebuild(['db.returning'])
+      .source.load(postgresSourceContext([schemaPath]));
     if (!result.ok) throw new Error(result.failure.summary);
     expect(result.value.requiredCapabilities).toEqual(['db.returning']);
   });

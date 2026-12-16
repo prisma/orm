@@ -1161,16 +1161,24 @@
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
 ./contract-psl/provider: function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig
-./contract-psl/provider: function rebuildOfSourceGivenNoCapabilities(source: object): RebuildWithRequiredCapabilities | undefined
+./contract-psl/provider: function rebuildOfSourceGivenNoCapabilities(source: object): SourceRebuild | undefined
 ./contract-psl/provider: interface PrismaContractOptions
+./contract-psl/provider: interface PrismaContractOptions, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property composedExtensionPackRefs?: readonly ExtensionPackRef<'sql', string>[]
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property enumInferenceCodecs?: { readonly text: string; readonly int: string; }
+./contract-psl/provider: interface PrismaContractOptions, readonly optional property missingRequiredCapabilities?: MissingRequiredCapabilities
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property output?: string
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property requiredCapabilities?: RequiredCapabilities
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-psl/provider: interface PrismaContractOptions, readonly required property target: TargetPackRef<'sql', string>
+./contract-psl/provider: interface TargetCapabilityOptions
+./contract-psl/provider: interface TargetCapabilityOptions, readonly required property capabilityMixins: readonly CapabilityMixin[]
+./contract-psl/provider: interface TargetCapabilityOptions, readonly required property missingRequiredCapabilities: MissingRequiredCapabilities
+./contract-psl/provider: type MissingRequiredCapabilities = { readonly kind: 'default'; readonly requiredCapabilities: RequiredCapabilities; readonly onDefaulted: (contract: Contract, context: ContractSourceContext) => void; } | { readonly kind: 'refuse'; readonly message: string; }
 ./contract-psl/provider: type RebuildWithRequiredCapabilities = (requiredCapabilities: RequiredCapabilities) => ContractConfig
+./contract-psl/provider: type RebuildWithTargetCapabilities = (options: TargetCapabilityOptions) => ContractConfig
+./contract-psl/provider: type SourceRebuild = { readonly kind: 'list'; readonly rebuild: RebuildWithRequiredCapabilities; } | { readonly kind: 'schema'; readonly rebuild: RebuildWithTargetCapabilities; }
 ./contract-ts/config-types: function refuseOtherTargetOnLoad(config: ContractConfig, expected: ConfigTarget): ContractConfig
 ./contract-ts/config-types: function typescriptContract(contract: Contract, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts/config-types: function typescriptContractFromPath(contractPath: string, output: string | undefined, options: TypeScriptContractFromPathOptions): ContractConfig
@@ -1493,6 +1501,9 @@
 ./contract/index-types: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
 ./contract/normal-form: const normalizeSqlStorage: NormalizeStorage
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
+./contract/required-capabilities: function capabilitiesBlockFix(lists: readonly string[]): string
+./contract/required-capabilities: function capabilitiesBlockMissing(lists: readonly string[]): string
+./contract/required-capabilities: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
 ./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract/required-capabilities: interface RequiredCapabilitiesFix
@@ -1833,6 +1844,8 @@
 ./contract: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract: function buildSqlSchemaQualifiedView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSchemaQualifiedView<TContract>
 ./contract: function buildSqlSingleNamespaceView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSingleNamespaceView<TContract>
+./contract: function capabilitiesBlockFix(lists: readonly string[]): string
+./contract: function capabilitiesBlockMissing(lists: readonly string[]): string
 ./contract: function capabilityUnavailableMessage(feature: string, capabilities: readonly string[], reason?: string): string
 ./contract: function checkConstraintInputFromSerialized(flat: SerializedCheckConstraint): CheckConstraintInput
 ./contract: function checkRawTypeText(text: string): string | undefined
@@ -1855,6 +1868,7 @@
 ./contract: function renderSqlCatalogText<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function renderSqlTypeName<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function requireSqlExpression(value: unknown, what: string): SqlExpression
+./contract: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
 ./contract: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract: function resolveColumnValueObject(storage: Pick<StorageBase, 'namespaces'>, column: { readonly reference: EntityCoordinate<'storage', 'valueObject'>; readonly nullable: boolean; readonly many: false | { readonly elementNullable: boolean; }; }, codecs: CodecDescriptors): ResolvedColumnValueObject
@@ -2120,10 +2134,9 @@
 ./family/contract-entry: class TypeScriptContractEntry, required method contractValue(): unknown
 ./family/contract-entry: class TypeScriptContractEntry, required method importRequirements(): readonly ImportRequirement[]
 ./family/contract-entry: class TypeScriptContractEntry, required method renderTypeScript(): string
-./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, fix: RequiredCapabilitiesFix): StructuredError
+./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, lists: readonly string[]): StructuredError
 ./family/contract-entry: function exportOf(exports: CapabilityListModuleExports, name: string, module: string): unknown
 ./family/contract-entry: function isOtherTypescriptExtension(extension: string): boolean
-./family/contract-entry: function prismaSchemaPathWithoutCapabilities(path: string, fix: RequiredCapabilitiesFix): StructuredError
 ./family/contract-entry: function typescriptContractEntryWithCapabilities(path: string): StructuredError
 ./family/contract-entry: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
 ./family/contract-entry: type CapabilityListModuleExports = Readonly<Record<string, unknown>>

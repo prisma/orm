@@ -3,7 +3,7 @@ import { structuredError } from '@internal/utils/structured-error';
 
 export type ContractCode = `CONTRACT.${ContractSubcode}`;
 
-type ContractSubcode = 'PACK_CONTRIBUTION_INVALID';
+type ContractSubcode = 'PACK_CONTRIBUTION_INVALID' | 'PRINT_UNSUPPORTED';
 
 export function contractError(
   code: ContractCode,

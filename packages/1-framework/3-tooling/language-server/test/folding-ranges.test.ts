@@ -154,3 +154,27 @@ model User {
     ]);
   });
 });
+
+describe('computeFoldingRanges given capabilities', () => {
+  it('returns a range for the capabilities block and for a capabilities mixin, in source order', () => {
+    const source = [
+      'model User {',
+      '  id Int @id',
+      '}',
+      'capabilities {',
+      '  +postgres17',
+      '  db.lateral',
+      '}',
+      'capabilities mixin Reporting {',
+      '  db.returning',
+      '}',
+    ].join('\n');
+    const { document, sources } = parse(source, 'language-server-test.psl');
+
+    expect(computeFoldingRanges(document, sources)).toEqual([
+      { startLine: 0, endLine: 2, kind: FoldingRangeKind.Region },
+      { startLine: 3, endLine: 6, kind: FoldingRangeKind.Region },
+      { startLine: 7, endLine: 9, kind: FoldingRangeKind.Region },
+    ]);
+  });
+});

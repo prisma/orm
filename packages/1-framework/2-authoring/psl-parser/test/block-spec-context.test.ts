@@ -57,6 +57,7 @@ describe('block spec context', () => {
     });
 
     const { binder } = createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({

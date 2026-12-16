@@ -6,6 +6,10 @@ export type SyntaxKind = NonExhaustive<
   | 'CompositeTypeDeclaration'
   | 'Namespace'
   | 'TypesBlock'
+  // The no-name `capabilities { … }` block, whose members are capability keys and inclusions.
+  | 'CapabilitiesBlock'
+  // A capability key `prefix.name`, e.g. `db.returning`; never a reference.
+  | 'CapabilityKey'
   // The generic/extension block node: the `kw [name] { key = value }` form,
   // distinct from the reserved `model`/`namespace`/`type`/`types` declarations.
   | 'GenericBlockDeclaration'

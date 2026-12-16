@@ -31,7 +31,12 @@ function documentAt(markedSource: string) {
     sources,
     defaultNamespaceId: 'public',
   });
-  const { binder } = createBinder({ sources, symbolTable, context: binderContextFromStack(stack) });
+  const { binder } = createBinder({
+    capabilityMixins: [],
+    sources,
+    symbolTable,
+    context: binderContextFromStack(stack),
+  });
   return {
     document,
     sources,

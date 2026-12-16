@@ -10067,7 +10067,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0cbb9382e868db79",
+    "fingerprint": "5321c6340dcf7d48",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10076,7 +10076,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0cbb9382e868db79",
+    "fingerprint": "5321c6340dcf7d48",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10085,7 +10085,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0cbb9382e868db79",
+    "fingerprint": "5321c6340dcf7d48",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10094,7 +10094,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5ef321a6a60d225c",
+    "fingerprint": "2e5dad6a41066472",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10103,7 +10103,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a64642d742f2cd8f",
+    "fingerprint": "4c7440dc0bbec1af",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10112,7 +10112,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0cbb9382e868db79",
+    "fingerprint": "5321c6340dcf7d48",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10121,7 +10121,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0cbb9382e868db79",
+    "fingerprint": "5321c6340dcf7d48",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10130,7 +10130,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0cbb9382e868db79",
+    "fingerprint": "5321c6340dcf7d48",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10139,7 +10139,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "5ef321a6a60d225c",
+    "fingerprint": "2e5dad6a41066472",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10148,7 +10148,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "a64642d742f2cd8f",
+    "fingerprint": "4c7440dc0bbec1af",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10157,7 +10157,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9e48bd87da5df8c7",
+    "fingerprint": "b373bf97aad4aced",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10166,7 +10166,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bf6b9a7b944d79c1",
+    "fingerprint": "00976ea9196bf58a",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -10175,7 +10175,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b0a34634bb3ea40a",
+    "fingerprint": "7b96ac42bc0b032e",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -10184,7 +10184,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9e48bd87da5df8c7",
+    "fingerprint": "b373bf97aad4aced",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10193,7 +10193,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "bf6b9a7b944d79c1",
+    "fingerprint": "00976ea9196bf58a",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -10202,7 +10202,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b0a34634bb3ea40a",
+    "fingerprint": "7b96ac42bc0b032e",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
@@ -10211,8 +10211,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0160a688aa727058",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "6e08815b0f74bdc8",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches `Binder`, which now requires `capabilityMixins` and `suppliedMixinOf(node)`; code that implements `Binder` itself adds them, see upgrade-instructions/pending/capabilities-block."
   },
   {
     "path": "./components",
@@ -10319,7 +10319,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2d7b475310aeeb4c",
+    "fingerprint": "10997704bc7f4dc0",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10328,7 +10328,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ff27cca1535c7da6",
+    "fingerprint": "4c7da191802a8d64",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10337,7 +10337,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b037911715723321",
+    "fingerprint": "f9cef1aa5f392661",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10346,7 +10346,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f68dc2edc84b1413",
+    "fingerprint": "88fdbd3bca7ac60c",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10391,7 +10391,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "cbe3625bf2e67c69",
+    "fingerprint": "d17e1ea9ca938e9f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10400,7 +10400,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "20fffda120915bf8",
+    "fingerprint": "1ffbce5ba554b6ab",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10409,7 +10409,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c905228473ae428b",
+    "fingerprint": "e7c517ac22fcf0c6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10418,7 +10418,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e033894494241076",
+    "fingerprint": "a487a0fa39af1650",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10427,7 +10427,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d92726c0af71fab5",
+    "fingerprint": "82fab9058e828dd6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10436,7 +10436,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e4904ef69701cfac",
+    "fingerprint": "da7ab18cebb1c49f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10445,7 +10445,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ddd8e7277cce0bec",
+    "fingerprint": "ac8cd8c51eb6e075",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10463,7 +10463,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2d7b475310aeeb4c",
+    "fingerprint": "10997704bc7f4dc0",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10472,7 +10472,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ff27cca1535c7da6",
+    "fingerprint": "4c7da191802a8d64",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10481,7 +10481,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b037911715723321",
+    "fingerprint": "f9cef1aa5f392661",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10490,7 +10490,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f68dc2edc84b1413",
+    "fingerprint": "88fdbd3bca7ac60c",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10535,7 +10535,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "cbe3625bf2e67c69",
+    "fingerprint": "d17e1ea9ca938e9f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10544,7 +10544,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "20fffda120915bf8",
+    "fingerprint": "1ffbce5ba554b6ab",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10553,7 +10553,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c905228473ae428b",
+    "fingerprint": "e7c517ac22fcf0c6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10562,7 +10562,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e033894494241076",
+    "fingerprint": "a487a0fa39af1650",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10571,7 +10571,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "d92726c0af71fab5",
+    "fingerprint": "82fab9058e828dd6",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10580,7 +10580,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e4904ef69701cfac",
+    "fingerprint": "da7ab18cebb1c49f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10589,7 +10589,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ddd8e7277cce0bec",
+    "fingerprint": "ac8cd8c51eb6e075",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
@@ -10598,7 +10598,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c5b1727d99988632",
+    "fingerprint": "e5b3dcf3267432bc",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10607,7 +10607,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "56aa01e666ef197d",
+    "fingerprint": "a16ce488a2e1277a",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10616,7 +10616,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b352d63e653cb7fe",
+    "fingerprint": "d0e3e6698380dafc",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10625,7 +10625,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3998c6341de5e1f9",
+    "fingerprint": "79646e5b604b704f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10634,7 +10634,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7d4d327f6e28e055",
+    "fingerprint": "a338f2434f8b105b",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10643,7 +10643,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "c5b1727d99988632",
+    "fingerprint": "e5b3dcf3267432bc",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10652,7 +10652,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "56aa01e666ef197d",
+    "fingerprint": "a16ce488a2e1277a",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10661,7 +10661,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b352d63e653cb7fe",
+    "fingerprint": "d0e3e6698380dafc",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10670,7 +10670,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "3998c6341de5e1f9",
+    "fingerprint": "79646e5b604b704f",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10679,7 +10679,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7d4d327f6e28e055",
+    "fingerprint": "a338f2434f8b105b",
     "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
@@ -10796,8 +10796,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "db46cbf89f85ffbe",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+    "fingerprint": "3ea7dc65c4846adc",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches `Binder`, which now requires `capabilityMixins` and `suppliedMixinOf(node)`; code that implements `Binder` itself adds them, see upgrade-instructions/pending/capabilities-block."
   },
   {
     "path": "./psl-parser/interpret",
@@ -10897,5 +10897,761 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3df90ea6d641720d",
     "reason": "Error links move from docs.prisma.io to the error reference on www.prisma.io, so the base is now `https://www.prisma.io/docs/orm/reference/error-reference`, and `docsUrlFor(code)` appends the code as a path segment, which www.prisma.io redirects to the code's entry on the page."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "createBinder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b3d76f1e89651d6e",
+    "reason": "`createBinder` requires `capabilityMixins`, the capability mixins of the contract source whose files it binds, so a caller cannot forget them and see each `+postgres17` reported as a mixin it cannot find. Pass the source's `capabilityMixins`, or `[]` for a source that supplies none. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser/syntax",
+    "export": "any",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e01cf5e398b08653",
+    "reason": "It uses `SyntaxKind`, an open set, which gains `CapabilitiesBlock` and `CapabilityKey` for the Prisma schema's `capabilities` block; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AssembledAttributeSpecs",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3d6d6336bb907b0b",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeCtx",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeSpecNamespace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "53fe913ea60e75e7",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeSymbol",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Binder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BinderResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c29f4e493f43b585",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockAttributeCtx",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockAttributeSpecFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6bdaa6f934f96b32",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockEntryValueSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "aa95bb8de473546c",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f13ab75016bf8fdd",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockSpecFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5e5f0739d50c051e",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BoundSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "DataTypeValueArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "EntityRefArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FieldAttributeCtx",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FieldAttributeSpecContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bef0ed5176b8d0f9",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FieldAttributeSpecFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8b7fa8cd4d189f67",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FixedIdentifierArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FixedNumArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FuncCallSig",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FunctionSymbol",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "IdentifierArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "IntArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "MapBlockSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f9966d682bdd434f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ModelAttributeCtx",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ModelAttributeSpecFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "696eeeaeef804198",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "NullArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "OneOfArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ccda5e144a2d818f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "OptionalArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ab08f3439ef3855d",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Param",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ParameterSymbol",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "PositionalParam",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "PslBlockSpecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e57e54150bc576e6",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "RejectingArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Resolution",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "StructBlockSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4c5083d6aa1ffe5f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "TaggedLiteralArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "TypeAlias",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "478278a04f5f96f8",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "TypeAttributeSpecContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dcceb3cbcdc661c1",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "UnrestrictedIdentifierArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "UnrestrictedNumArgType",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "52f4835fa2fe8f3f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "assembleAttributeSpecs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d26483e54c35dec4",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "blockSpecFactoryOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b16cd03029364b26",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "bool",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5ea6d66eca0c61b6",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "contributedTypeAliasOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "892c06986c553040",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "contributedTypeOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "fd6cace7c8ddac74",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "dataTypeValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "284e7b942fa8833e",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "entityRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ac70349437ef1eb4",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "entityReference",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "be6d1df78d57001d",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "enumMemberValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e5dfd73fcedffceb",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "fieldRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dd11f68f308afc67",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "funcCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d505cd69ad10fa2b",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "generatorAttributeSpec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b662cb1af842e0f8",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "generatorFunctionCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "57241dbe98f65015",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "groupedTypeLabel",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0af9e5f582603722",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "identifier",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b2f6d7efcfd52d32",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "int",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "3705bea1fb927013",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "interpretAttribute",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "970dfe59fd98c07b",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "interpretExtensionBlocks",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "32fa5f43d7922213",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "json",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "87e351ec905080ca",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "list",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "40ba14701457db48",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "mapArg",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5b2ba7afc17c4d6e",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "mapBlock",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dda8f03ab35625a5",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "num",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f6c7a29da7ca4d4f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "numLiteral",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b92d1d018f562d95",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "optional",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "cb5838f1b5b9ff2f",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "record",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1fad3b4218ef7939",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "referencedFieldRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e0d8569a93da436a",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "refineArg",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "7c2c7d1f108be0cb",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "refuseRepeatedTypeAliasAttributes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5983f22c0f97871a",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "resolveTypeAliases",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3723b306e647e59",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "str",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6db1fc6097e4f2fe",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "taggedLiteral",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c10a2adeb0edfafc",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeAliasAttributeNames",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e1abdddd3da9b138",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeAliasSpecContext",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "31a04748ceb5068e",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeAttributeSpecContextOfField",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "cdfc739b24f76208",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeGeneratorAttributeSpec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "696688b2969bdeb2",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "writtenList",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2f6abe5a94530fd1",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "writtenScalar",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "69ed5209ca5e38c3",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+  },
+  {
+    "path": "./psl-parser/interpret",
+    "export": "PslInterpretInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "97836c787144e37b",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
   }
 ]

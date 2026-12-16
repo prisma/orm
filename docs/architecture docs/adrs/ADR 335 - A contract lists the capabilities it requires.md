@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-27
-**Related:** [ADR 004 — Storage Hash vs Profile Hash](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md), [ADR 332 — A hash covers what a contract means](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 222 — Version support policy](ADR%20222%20-%20Version%20support%20policy.md)
+**Related:** [ADR 004 — Storage Hash vs Profile Hash](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md), [ADR 332 — A hash covers what a contract means](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 222 — Version support policy](ADR%20222%20-%20Version%20support%20policy.md), [ADR 269 — PSL mixins](ADR%20269%20-%20PSL%20mixins.md)
 
 ## At a glance
 
@@ -17,24 +17,31 @@ export const contract = defineContract({
 });
 ```
 
-A contract written in the Prisma schema language lists them where the config loads the file, until the schema language has syntax for it:
+A contract written in the Prisma schema language lists them in a `capabilities` block. The same lists are there as mixins, included with `+`:
 
-```ts
-import { definePrismaConfig } from 'prisma/config';
-import { defineConfig as ormConfig, postgres17, postgresDriver } from '@prisma/orm-postgres/config';
+```prisma
+// use prisma-8
 
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: {
-      path: './prisma/contract.prisma',
-      requiredCapabilities: [...postgres17, ...postgresDriver],
-    },
-    db: { connection: process.env['DATABASE_URL']! },
-  }),
-});
+capabilities {
+  +postgres17
+  +postgresDriver
+}
+
+model User {
+  id Int @id
+}
 ```
 
-MySQL, MariaDB and SQLite contracts list theirs the same way, from their own packages:
+Both contracts store the same list, so they have the same profile hash. A Prisma schema may still list its capabilities in the config instead, beside the path, until Prisma 9.0:
+
+```ts
+contract: {
+  path: './prisma/contract.prisma',
+  requiredCapabilities: [...postgres17, ...postgresDriver],
+},
+```
+
+MySQL, MariaDB and SQLite contracts list theirs the same way, from their own packages. Each name below is both a list the package exports and a mixin a `capabilities` block includes:
 
 | Package | Version lists | Driver list |
 | --- | --- | --- |
@@ -55,7 +62,7 @@ Capabilities are a contract's dependencies. A database version or a connection *
 
 The three rules below apply to every SQL database: PostgreSQL, MySQL, MariaDB and SQLite. MongoDB declares no capability yet (see Consequences).
 
-1. **The author writes the whole list.** `requiredCapabilities` holds every capability the contract requires. From `8.0` nothing is implied and there is no default, so a capability a message names is always one the author can find in their own source. A list that is written must not be empty, and each entry is a capability key, a string. A key that starts with `db.` names a capability of the database and one that starts with `conn.` a capability of the connection (see "Each key names its provider"). Until `8.0`, a PostgreSQL contract with no list keeps working (see "Projects on a release candidate keep working"). One known gap: a contract source the config builds itself with `prismaContract` and no list is not refused, and emits a contract that requires nothing ([deferred](../../../projects/capabilities-by-database-version/deferred.md#a-contract-source-given-no-capabilities-is-not-refused)).
+1. **The author writes the whole list.** The list holds every capability the contract requires. From `8.0` nothing is implied and there is no default, so a capability a message names is always one the author can find in their own source. A list that is written must not be empty, and each entry is a capability key, a string. A key that starts with `db.` names a capability of the database and one that starts with `conn.` a capability of the connection (see "Each key names its provider"). Until `8.0`, a PostgreSQL contract with no list keeps working (see "Projects on a release candidate keep working"). One known gap: a contract source the config builds itself with `prismaContract`, given no list, for a schema with no `capabilities` block, is not refused when the config uses the framework's own `defineConfig`, and emits a contract that requires nothing ([deferred](../../../projects/capabilities-by-database-version/deferred.md#a-contract-source-given-no-capabilities-is-not-refused)).
 2. **A signed database provides them.** Verification checks the connected database against the contract's database capabilities before a signature is written. The client then checks only the signature.
 3. **The client's connection provides the rest.** The client offers what the contract requires and nothing more. The adapter and driver it is built from are checked against the contract when the code is compiled and when the client's runtime is created, on first use.
 
@@ -97,11 +104,24 @@ A capability in the list is its key, such as `db.returning`. The author removes 
 
 The stored list is the list the author writes, so no route converts it. Runtime drivers and runtime adapters still declare `capabilities`, as lists of keys, because the client checks its connection against them (see "The client checks its connection, and only that"). The contract's type gives the list as an array of the union of its literal keys, intersected with the `readonly string[]` every contract declares: `readonly string[] & readonly ('conn.interactiveTransactions' | 'db.returning')[]`. It is the same whether the contract is built in TypeScript or read from the generated `contract.d.ts`, so a method that needs a capability exists only when its key is in the list. A union cannot be sorted at the type level, so a type-level check asks whether a key is in the list (`HasCapabilities`), never where.
 
-The list belongs in the contract's own source. `defineContract` takes it for a TypeScript contract. The Prisma schema language has no syntax for it yet, so a Prisma schema's list is written in the config's contract entry, and a Prisma 7 schema's in `prisma7Schema(path, { requiredCapabilities })`; both are a stopgap until the syntax exists. Every route hands the same list to the source that reads the contract, so every route produces the same contract. The SQL family's own source options (`prismaContract`, `prisma7Contract`) take the same list of keys.
+The list belongs in the contract's own source:
+
+- **A TypeScript contract** lists it in `defineContract`.
+- **A Prisma schema** lists it in its `capabilities` block. Each member is a key, such as `db.returning`, alone on its line, or an inclusion, such as `+postgres17`. A contract has at most one block, written at the top level of one of its files, and the block must hold at least one key. The block's keys, with its inclusions placed, are the list.
+- **A Prisma schema may instead list it in the config**, beside the path: `contract: { path, requiredCapabilities }`. That form keeps working until Prisma 9.0. The list is in one place or the other: a schema with a block whose config entry also has a list is refused with `CONTRACT.ARGUMENT_INVALID`, even when the two lists are equal. The message names the schema file and the config entry, and says to delete the `requiredCapabilities` line beside the contract path to keep the block.
+- **A Prisma 7 schema** has no block. Its list is written in `prisma7Schema(path, { requiredCapabilities })`.
+
+Every route hands the same list to the source that reads the contract, so every route produces the same contract. The SQL family's own source options (`prismaContract`, `prisma7Contract`) take the same list of keys.
+
+The block writes a key only as two names joined by one dot, the prefix and the capability, which is the form of every key Prisma publishes. A list in TypeScript or in the config may hold any string, as above. Removing the config option at 9.0 must decide what happens to keys of any other form. A key in the block is never resolved as a reference: `db.returning` is a key even when the schema has a namespace `db`.
+
+Writing every key by hand always works, but a schema usually includes the lists Prisma supplies. Each SQL facade supplies the lists it exports as mixins of the same names ([ADR 269](ADR%20269%20-%20PSL%20mixins.md)), so `+postgres17` means the keys of `postgres17`, from the same constant. A supplied mixin is data, a name, its keys and a one-line description, not schema text. The rules of mixins apply: a key the block gets twice, written twice or included twice, is an error. So `+postgres17` with `+postgres18` is refused, where `[...postgres17, ...postgres18]` in TypeScript is accepted and stored without duplicates. To leave a key out of a version's list, the author writes the keys, or declares a `capabilities mixin` of their own and includes that.
+
+The facade passes its mixins to the contract source it builds (`prismaContract`, as the option `capabilityMixins`), not to the stack. Each facade's `/config` entry point exports them as `capabilityMixins`, for a config that builds its source itself. Until `8.0`, the PostgreSQL `defineConfig` also builds a `prismaContract(path)` given to it with no list again, with its mixins, as part of the stopgap that keeps release candidate projects working (see "Projects on a release candidate keep working"). From `8.0`, an author who builds `prismaContract(path)` themself passes the exported `capabilityMixins` to it. Any other source given none reports `+postgres17` as a mixin it cannot find; a block that writes its keys still works.
 
 `prisma orm init` writes the whole list into a new project, from the newest version's list and the driver's.
 
-No code adds what a component provides to a contract. Control descriptors, pack refs and runtime target descriptors have no `capabilities`, contract emit merges nothing into the list, and a contract source receives no capabilities from the stack it is loaded with. The config's adapter and driver are the stack that migrates, not the stack the application runs on, so they have no say in what the application requires.
+No code adds what a component provides to a contract. Control descriptors, pack refs and runtime target descriptors have no `capabilities`, contract emit merges nothing into the list, and a contract source receives no capabilities from the stack it is loaded with. The config's adapter and driver are the stack that migrates, not the stack the application runs on, so they have no say in what the application requires. That is also why the supplied mixins come through the contract source: the configured driver must not decide what `+postgresDriver` means. Supplying a mixin adds nothing to a contract; a contract requires only what its block names.
 
 A [contract space](ADR%20212%20-%20Contract%20spaces.md) is a set of tables with its own contract and migrations in the same database. Rule 1 is about the contract an author writes; a contract space Prisma ships lists what its own tables (the contract signatures and the ledger) use. PostgreSQL's lists `db.checkConstraint` and `db.scalarList`. SQLite's uses nothing a capability gates beyond what the oldest supported version has, so its list is empty. MySQL and MariaDB have no such space yet; they still create these tables on first use. The runner's check of the database's version refuses a database older than the oldest supported version before it creates any of these tables.
 
@@ -173,9 +193,9 @@ A method or a schema feature that needs a capability the contract does not requi
 
 A project as the last release candidate left it, with its config and its contract source unchanged, keeps type-checking and emitting after it upgrades. It gets a warning that says what to change. This applies to PostgreSQL only, and holds for a project whose config goes through the PostgreSQL package's `defineConfig`, which is how projects are assumed to be written. A config built with the framework's own `defineConfig`, naming the target, adapter and driver by hand, gets no default and no warning; the upgrade instructions give it the line to add.
 
-MySQL, MariaDB and SQLite get no default. The default exists only to keep projects on a release candidate working, and these targets are Early Access ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)), a level at which any release may break them. On them, a `defineContract` or a config entry with no list is a type error. A missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID` and the line to write.
+MySQL, MariaDB and SQLite get no default. The default exists only to keep projects on a release candidate working, and these targets are Early Access ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)), a level at which any release may break them. On them, a `defineContract` with no list is a type error, and a missing or empty one is refused at run time with `CONTRACT.ARGUMENT_INVALID` and the line to write. A Prisma schema's config entry may leave the list out, and the path may be given bare, because the schema may have a block. Whether it has one is known only once the schema is read, so the config loads, and loading the contract source refuses a schema that lists its capabilities in neither place, with `CONTRACT.ARGUMENT_INVALID` and the block to add. Emit and the editor report it at the start of the first schema file, in sorted path order. An empty list in the config entry is still refused when the config loads.
 
-- **A missing list gets a default, until `8.0`.** The facade uses the list `init` writes, the newest version's and the driver's, and the CLI commands that load the contract's source, `prisma contract emit` among them, warn once (`CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`) with the exact line and import to add. Loading a contract file outside the CLI, as an application does, prints nothing.
+- **A missing list gets a default, until `8.0`.** The facade uses the list `init` writes, the newest version's and the driver's, and the CLI commands that load the contract's source, `prisma contract emit` among them, warn once (`CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`) with what to add. For a Prisma schema with neither a block nor a list in the config, that is the `capabilities` block; for a TypeScript contract or a Prisma 7 schema, it is the line and its import. Loading a contract file outside the CLI, as an application does, prints nothing. The facade applies the default after reading the schema, since only then is it known whether the schema has a block, and the warning is given for the contract the source returns at the end, after the control policy is applied.
 - **A stored contract is rewritten once, not read as it was.** A release candidate's `contract.json` and its migration snapshots store the list as `capabilities`, with the old prefixes. Development builds before `8.0` stored `requiredCapabilities` grouped by provider (`{ "db": { "returning": true } }`). Reading either is refused, and the message says that an earlier release wrote it, in a format this release no longer reads, and links the error reference, which says how to run the one-time upgrade script `contract-hash-inputs` and what comes before and after it. A snapshot is refused earlier, because its storage hash was computed by the old hash rules; the same script fixes both. The script renames the field, gives each key its provider (`sql.interactiveTransactions` becomes `conn.interactiveTransactions`, every other key `db.`), drops the flags this design removed, such as `postgres.jsonAgg`, writes the sorted list, and computes the profile hash again. It writes a development build's grouped form as the list too, and leaves a contract already in the list form unchanged. Users run that script once anyway, for the hash rules of [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md). The check looks at the field, not at the file's format version, so a file the script rewrote reads.
 
 ## Consequences
@@ -196,6 +216,10 @@ MySQL, MariaDB and SQLite get no default. The default exists only to keep projec
 - **Refusing an unknown `db.` key when a contract is read.** Built first, and removed. It split one rule into two mechanisms: signing skipped keys no version provides and relied on the reader to refuse them. It also judged files nobody signs, such as migration snapshots and extension contracts, it needed a closed list of every key in every target's reader, and its message spoke of capabilities "this release of Prisma does not know", which nobody understands. Signing catches a typo: a contract that requires a capability no version provides cannot be signed, and a client whose database is not signed for its contract warns, as it does for any signature that does not match.
 - **One name for both sides (`capabilities`).** "The contract's capabilities" reads as what the contract can do. Naming the direction is what every dependency manager does.
 - **The list in the command settings (`db: { … }`).** The list is what the contract requires, so it belongs where the contract is written.
+- **A Prisma schema's list only in the config.** The schema would not state what the contract requires, so a reader of the schema could not see it.
+- **A list field in a schema block (`requiredCapabilities = [postgres17, postgresDriver]`).** It would invent a second way to name a set of members, where the schema language already has mixins, and mixins already give the rules a list needs: a key provided twice is an error, and nothing is overridden.
+- **Supplied mixins carried by the stack, from the target and the driver.** The configured driver would decide what `+postgresDriver` means, and the config's driver has no say in what the application requires.
+- **Supplied mixins written as schema text and parsed.** Every position lookup would have to handle a file the author cannot open. The facade holds the lists as values, so it hands them over as values.
 - **Storing the list grouped by provider (`{ "db": { "returning": true } }`).** Built first. It came from the replaced negotiation design, where a capability could have a value other than yes or no. It repeated each key's prefix, gave `false` the meaning of absent, and needed a conversion from the keys the author writes.
 - **Reading the database's capabilities when the client connects.** The signature is the one check of the database. A second check costs a query at every start, which matters on serverless platforms.
 - **Removing `transaction()` from the type of a client whose contract lacks the capability.** Helpers that wrap a client with a contract type they do not know yet stopped compiling.

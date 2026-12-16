@@ -406,6 +406,15 @@ export function interpretPrisma7Documents(
     for (const mixin of Object.values(symbolTable.defaultNamespace.mixins)) {
       unsupported(`${mixin.keyword} mixin`, mixin.span);
     }
+    if (symbolTable.capabilities !== undefined) {
+      diagnostics.push({
+        code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
+        message:
+          'A Prisma 7 schema has no capabilities block. Remove it, and list the capabilities the contract requires in the config, in requiredCapabilities.',
+        sourceId,
+        span: symbolTable.capabilities.span,
+      });
+    }
     unsupportedInclusions('PSL_INVALID_MODEL_MEMBER', symbolTable.defaultNamespace.models);
     unsupportedInclusions(
       'PSL_INVALID_EXTENSION_BLOCK_MEMBER',
@@ -416,7 +425,12 @@ export function interpretPrisma7Documents(
       argumentContext ??= {
         sources,
         symbols: symbolTable,
-        binder: createBinder({ sources, symbolTable, context: ARGUMENT_BINDER_CONTEXT }).binder,
+        binder: createBinder({
+          capabilityMixins: [],
+          sources,
+          symbolTable,
+          context: ARGUMENT_BINDER_CONTEXT,
+        }).binder,
       };
       return argumentContext;
     };

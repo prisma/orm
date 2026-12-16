@@ -291,7 +291,7 @@ withTempDir(({ createTempDir }) => {
       });
       writeFileSync(
         join(ctx.testDir, 'contract.prisma'),
-        '// use prisma-8\nmodel User {\n  id Int @id\n}\n',
+        '// use prisma-8\ncapabilities {\n  db.returning\n  conn.interactiveTransactions\n}\n\nmodel User {\n  id Int @id\n}\n',
       );
       const onPsl = onPrintedContract(ctx, NO_DATABASE);
 
@@ -299,7 +299,7 @@ withTempDir(({ createTempDir }) => {
 
       expect(print.exitCode, output(print)).toBe(0);
       expect(readFileSync(join(ctx.testDir, 'printed.prisma'), 'utf-8')).toBe(
-        '// use prisma-8\n// Printed from contract.prisma by `prisma contract print`.\n\nnamespace public {\n  model User {\n    id Int @id\n  }\n}\n',
+        '// use prisma-8\n// Printed from contract.prisma by `prisma contract print`.\n\ncapabilities {\n  conn.interactiveTransactions\n  db.returning\n}\n\nnamespace public {\n  model User {\n    id Int @id\n  }\n}\n',
       );
     });
 

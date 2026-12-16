@@ -107,7 +107,8 @@ export interface CollectResolvedFieldsInput {
   readonly binder: Binder;
   readonly scalarColumnDescriptors: ReadonlyMap<string, ColumnDescriptor>;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: readonly string[];
+  /** `undefined` when the list is not known; the checks that read it are then skipped. */
+  readonly capabilities: readonly string[] | undefined;
   /** The model's resolved namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref value-set scoping. */
   readonly namespaceId?: string;
   /** Extension entities already lowered, keyed by namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref type-constructor resolution (e.g. `pg.enum(Ref)`). */
@@ -334,7 +335,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
         );
       }
     } else if (isListField) {
-      if (!capabilities.includes(`${DATABASE}.scalarList`)) {
+      if (capabilities !== undefined && !capabilities.includes(`${DATABASE}.scalarList`)) {
         diagnostics.push({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(

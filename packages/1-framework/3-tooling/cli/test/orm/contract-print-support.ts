@@ -43,7 +43,12 @@ export async function projectDir(): Promise<string> {
 }
 
 /** The contract the family instance returns once it has validated the loaded one. */
-export const VALIDATED_CONTRACT = { roots: {}, domain: {}, validated: true };
+export const VALIDATED_CONTRACT = {
+  roots: {},
+  domain: {},
+  requiredCapabilities: [],
+  validated: true,
+};
 
 const DESCRIPTOR = {
   familyId: 'sql',

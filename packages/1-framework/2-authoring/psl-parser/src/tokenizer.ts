@@ -93,6 +93,12 @@ export function isPslIdentifier(text: string): boolean {
   return token.kind === 'Ident' && token.text === text;
 }
 
+/** Whether a `capabilities` block can write `text` as a key: two identifiers joined by one dot, such as `db.returning`. */
+export function isCapabilityKey(text: string): boolean {
+  const dot = text.indexOf('.');
+  return dot > 0 && isPslIdentifier(text.slice(0, dot)) && isPslIdentifier(text.slice(dot + 1));
+}
+
 function scan(source: string, pos: number): Token {
   if (pos >= source.length) {
     return { kind: 'Eof', text: '' };

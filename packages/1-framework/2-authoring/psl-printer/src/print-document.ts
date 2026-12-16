@@ -19,6 +19,8 @@ export type PrintNamespaceSection = {
 
 export type PrintDocument = {
   readonly headerComment: string;
+  /** The contract's required capabilities, printed as a `capabilities` block; none is printed for an empty list. */
+  readonly requiredCapabilities: readonly string[];
   readonly namedTypes: readonly PrinterNamedType[];
   readonly namespaces: readonly PrintNamespaceSection[];
 };

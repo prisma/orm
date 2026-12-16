@@ -1337,6 +1337,36 @@
       "type": "ReadContractResult",
       "status": "closed",
       "reason": "The three kinds cover every case: the family keeps no contract store, it holds none under the hash, or it holds one. A new kind would change what every caller that switches over it handles, so the set changes only in a major version."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "LookupPlace",
+      "status": "input",
+      "reason": "Users pass it to `Scope.lookup` to say whether a name is looked up as a type or as a mixin's inclusion; only the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "type": "LookupPlace",
+      "status": "input",
+      "reason": "Users pass it to `Scope.lookup` to say whether a name is looked up as a type or as a mixin's inclusion; only the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "LookupPlace",
+      "status": "input",
+      "reason": "Users pass it to `Scope.lookup` to say whether a name is looked up as a type or as a mixin's inclusion; only the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "MissingRequiredCapabilities",
+      "status": "input",
+      "reason": "A target's config passes it to `prismaContract` to say what a schema that lists no capabilities gets; only the provider reads it."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "type": "SourceRebuild",
+      "status": "closed",
+      "reason": "A contract source given no list is a Prisma 8 schema, rebuilt with a target's options, or a Prisma 7 schema, rebuilt with a list; the stopgap that records it ends at Prisma 9.0, so no kind is added."
     }
   ]
 }

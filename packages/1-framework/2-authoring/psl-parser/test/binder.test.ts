@@ -141,6 +141,7 @@ function bind(...texts: string[]) {
     symbolTable,
     documents,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -299,6 +300,7 @@ function bindWithUnsupportedDescriber(
   return {
     symbolTable,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -318,6 +320,7 @@ function bindWithUnresolvedTypeDescriber(
   return {
     symbolTable,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -1490,6 +1493,7 @@ describe('attribute-spec registry shape', () => {
       ].join('\n'),
     );
     const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -1658,6 +1662,7 @@ describe('the binder calls the real spec factories', () => {
       },
     };
     const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -1695,6 +1700,7 @@ describe('the binder gives spec factories the data types of the stack', () => {
       ['model User {', '  id Int', '  name String @contextual', '  @@index([id])', '}'].join('\n'),
     );
     createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({

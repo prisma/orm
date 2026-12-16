@@ -40,10 +40,15 @@ function* recordNames(...records: readonly Readonly<Record<string, unknown>>[]):
   for (const record of records) yield* Object.keys(record);
 }
 
+/**
+ * What a name is looked up for. The schema's own declarations answer both; contributed types answer only a type, so an inclusion never resolves to one. The binder looks for a mixin the contract source supplies only where the schema declares nothing of that name.
+ */
+export type LookupPlace = 'type' | 'inclusion';
+
 export abstract class Scope {
   constructor(protected readonly parent: Scope | undefined) {}
 
-  abstract lookup(name: string): ScopeResolution | undefined;
+  abstract lookup(name: string, place?: LookupPlace): ScopeResolution | undefined;
   protected abstract ownNames(): Iterable<string>;
 
   *entries(): Iterable<readonly [string, ScopeResolution]> {
@@ -87,7 +92,8 @@ class ContributedScope extends Scope {
     this.#registry = registry;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
+  lookup(name: string, place: LookupPlace = 'type'): ScopeResolution | undefined {
+    if (place === 'inclusion') return undefined;
     const member = this.#registry.lookup(name);
     return member === undefined ? undefined : contributedResolution(member);
   }
@@ -105,7 +111,7 @@ class DocumentScope extends Scope {
     this.#symbols = symbols;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
+  lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
     const { defaultNamespace, namedTypes, namespaces } = this.#symbols;
     const member = namespaceMember(defaultNamespace, name);
     if (member !== undefined) return member;
@@ -113,7 +119,7 @@ class DocumentScope extends Scope {
     if (namedType !== undefined) return { kind: 'namedType', symbol: namedType };
     const namespace = namespaces[name];
     if (namespace !== undefined) return { kind: 'namespace', symbol: namespace };
-    return this.parent?.lookup(name);
+    return this.parent?.lookup(name, place);
   }
 
   protected *ownNames(): Iterable<string> {
@@ -137,8 +143,8 @@ class NamespaceScope extends Scope {
     this.#namespace = namespace;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
-    return namespaceMember(this.#namespace, name) ?? this.parent?.lookup(name);
+  lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
+    return namespaceMember(this.#namespace, name) ?? this.parent?.lookup(name, place);
   }
 
   protected ownNames(): Iterable<string> {

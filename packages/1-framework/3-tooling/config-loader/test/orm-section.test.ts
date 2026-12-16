@@ -240,6 +240,30 @@ describe('the orm section', () => {
     expect(fields(validRaw({ contract: { source: source({ grammar: 'prisma-8' }) } }))).toEqual([]);
   });
 
+  it('reports capability mixins that are not a name, keys and a description', () => {
+    const source = (capabilityMixins: unknown) => ({
+      format: 'psl',
+      load: () => ({}),
+      capabilityMixins,
+    });
+    const postgres17 = { name: 'postgres17', keys: ['db.returning'], description: 'PostgreSQL 17' };
+
+    expect(fields(validRaw({ contract: { source: source([postgres17]) } }))).toEqual([]);
+    expect(fields(validRaw({ contract: { source: source([]) } }))).toEqual([]);
+    expect(fields(validRaw({ contract: { source: source(postgres17) } }))).toEqual([
+      'contract.source.capabilityMixins',
+    ]);
+    expect(
+      fields(validRaw({ contract: { source: source([{ ...postgres17, keys: [1] }]) } })),
+    ).toEqual(['contract.source.capabilityMixins.0.keys.0']);
+    expect(
+      fields(validRaw({ contract: { source: source([{ name: 'postgres17', keys: [] }]) } })),
+    ).toEqual(['contract.source.capabilityMixins.0.description']);
+    expect(
+      fields(validRaw({ contract: { source: source([{ ...postgres17, keyword: 'model' }]) } })),
+    ).toEqual(['contract.source.capabilityMixins.0.keyword']);
+  });
+
   it('reports migrations and formatter problems', () => {
     expect(fields(validRaw({ migrations: { dir: 42 } }))).toEqual(['migrations.dir']);
     expect(fields(validRaw({ formatter: { indent: 0, newline: 'CR' } }))).toEqual([

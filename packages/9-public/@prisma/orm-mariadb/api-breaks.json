@@ -1311,7 +1311,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "b374e7d100fcd079",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+    "reason": "A Prisma schema lists the capabilities the contract requires in its `capabilities` block (`+<list>`), or in an entry, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports, but not in both. A bare path to a schema with no block is refused. The upgrade instructions write the entry."
   },
   {
     "path": "./config",
@@ -1320,7 +1320,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4fc65e32ee52234e",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry."
+    "reason": "A Prisma schema lists the capabilities the contract requires in its `capabilities` block (`+<list>`), or in an entry, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports, but not in both. A bare path to a schema with no block is refused. The upgrade instructions write the entry."
   },
   {
     "path": "./contract-builder",

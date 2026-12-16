@@ -1910,6 +1910,8 @@ describe('language server', { timeout: timeouts.databaseOperation }, () => {
       'type mixin',
       'types',
       'namespace',
+      'capabilities',
+      'capabilities mixin',
       'policy',
       'policy mixin',
     ]);
@@ -1980,6 +1982,7 @@ describe('language server', { timeout: timeouts.databaseOperation }, () => {
       'model mixin',
       'type',
       'type mixin',
+      'capabilities mixin',
       'policy',
       'policy mixin',
     ]);

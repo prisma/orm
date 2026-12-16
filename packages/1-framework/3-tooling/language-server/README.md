@@ -45,6 +45,13 @@ The registry allocates a member event's sequence before asynchronous config disc
 
 Attribute, argument, function, identifier-value, registered scalar, generic block, and block parameter completions use contribution documentation as their detail when available. Scalar constructors, generic block descriptors, and block parameter descriptors can supply this text through their optional `documentation` property. Undocumented descriptors retain their generic completion details.
 
+In a contract's `capabilities` block, which lists the [capabilities](../../../../docs/glossary.md#capability) the contract requires ([ADR 335](../../../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), completion offers:
+
+- **Declarations.** At the top level, `capabilities`, which inserts a `capabilities { … }` block, and `capabilities mixin`. Inside a namespace, only `capabilities mixin`, because the block lists what the whole contract requires.
+- **Inclusions.** After the `+` of an inclusion, the schema's own `capabilities` [mixins](../../../../docs/glossary.md#mixin), with the detail `capabilities mixin`, and the [supplied mixins](../../../../docs/glossary.md#supplied-mixin) of the config's contract source, such as `postgres17`. Only a supplied mixin shows a description and its keys.
+- **Mixins left out.** A mixin the block already includes, and a supplied mixin that a declaration of the same name hides. For example, with `+postgres17` already in the block, `postgres17` is not offered again; with `model postgresDriver { … }` in the schema, `postgresDriver` is not offered.
+- **Capability keys.** On a key's line, in the block or in a `capabilities` mixin, every key the supplied mixins hold, such as `db.returning`, with the names of the mixins that hold it. Choosing one replaces the key under the cursor, its prefix, dot and name, and nothing after it on the line: completing `db.re|turning` gives `db.returning`, not `db.returningturning`.
+
 Required argument snippets use argument names as editable placeholders. Generic block snippets insert required parameters with named placeholders, omitting optional parameters and attributes. Blocks without required parameters include a comment hint describing their contents. Field-reference completions suggest scalar fields only, excluding relation and composite fields.
 
 ## Signature help
@@ -65,6 +72,8 @@ Hovering a model, field, or block attribute shows the same signature label signa
 
 Hovering a named argument's key — in an attribute call, a function call, or a struct-block entry — shows that key with its type, e.g. `fields: field name`, followed by the parameter's documentation. Hovering a function call's name, such as `autoincrement()` or `uuid((4 | 7)?)`, shows its signature label followed by the function's documentation. Hovering a fixed-identifier constant, such as `Cascade` in a referential-action argument, shows the constant's name followed by its documentation.
 
+Hovering the `capabilities` keyword, of the block or of a `capabilities` mixin, says what it declares. Hovering an inclusion of a mixin the config's contract source supplies, such as `+postgres17`, shows `capabilities mixin postgres17`, the mixin's description and its keys. An inclusion of a mixin the schema declares shows that mixin as any mixin hover does.
+
 A declaration, attribute, contributed type, parameter, function, or constant with no documentation to show omits that section rather than leaving a blank one; a block keyword with no contributed documentation shows no hover at all. Closed or unmanaged documents, and positions with nothing to show, also receive no hover.
 
 ## Go to definition
@@ -73,7 +82,7 @@ In an open, configured PSL input, clients can jump from a name to the declaratio
 
 A declaration's own name leads to that declaration: `User` in `model User` leads to the model itself, and the name of a `namespace` block leads to every block of that namespace. Editors that run find references when a definition is the position the cursor is already on, such as VS Code, show the usages from there.
 
-A name with no declaration in the schema has no definition: a contributed type or namespace, a cross-space reference, an attribute name, a named argument's key, a function name, or a fixed-identifier constant. A name that does not resolve has none either.
+A name with no declaration in the schema has no definition: a mixin the contract source supplies, such as `postgres17`, a contributed type or namespace, a cross-space reference, an attribute name, a named argument's key, a function name, or a fixed-identifier constant. A name that does not resolve has none either.
 
 ## Find references
 
@@ -83,4 +92,8 @@ A usage is a name that resolves to the same declaration, so the result agrees wi
 
 The declaration's name is returned only when the client asks to include the declaration. A namespace is the exception: the name of every `namespace` block is always returned, because each block both declares the namespace and uses it.
 
-Enum members, attributes, argument keys, functions, contributed types and namespaces, cross-space references and unresolved names have no usages to list and return an empty result. Closed or unmanaged documents also return an empty result.
+Enum members, attributes, argument keys, functions, supplied mixins, contributed types and namespaces, cross-space references and unresolved names have no usages to list and return an empty result. Rename of a supplied mixin returns no edit. Closed or unmanaged documents also return an empty result.
+
+## Folding and semantic tokens
+
+Every braced block folds: models, composite types, namespaces, generic blocks, mixins, the `types` block and the `capabilities` block. Semantic tokens mark the `capabilities` keyword as a keyword, an inclusion as a type, and both parts of a capability key (`db` and `returning`) as `enumMember`, a type no reference uses, because a key names a capability and never refers to a declaration; this holds in the block and in a `capabilities` mixin.

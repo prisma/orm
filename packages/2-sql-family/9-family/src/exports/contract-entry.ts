@@ -2,7 +2,6 @@ export { PrismaSchemaContractEntry, TypeScriptContractEntry } from '../core/cont
 export {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
-  prismaSchemaPathWithoutCapabilities,
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
 } from '../core/contract-entry-refusals';

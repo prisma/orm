@@ -55,23 +55,32 @@ function sourceSettingsClause(policy: string | undefined): string {
     : `, through a PSL source that sets defaultControlPolicy: '${policy}'`;
 }
 
+/** The printed schema lists the contract's capabilities in its block, and a config that lists them too is refused, so the advice says to keep one list. */
+const keepOneCapabilityList = chooseAction(
+  "The printed file lists the contract's required capabilities in a capabilities block. If the contract entry in prisma.config.ts lists requiredCapabilities, delete that line, so the list is in one place",
+);
+
 function switchToPrintedActions(
   document: PrintDocument,
   configSwitch: ConfigSwitch | undefined,
+  listsCapabilities: boolean,
 ): readonly NextAction[] {
   const policyClause = sourceSettingsClause(document.sourceSettings.defaultControlPolicy);
   const emit = runCommandAction('Emit the printed contract', '{bin} contract emit');
+  const capabilities = listsCapabilities ? [keepOneCapabilityList] : [];
   if (configSwitch === undefined) {
     return [
       chooseAction(
         `Write the PSL to a file with --output <path>, then point contract in prisma.config.ts at that file${policyClause}`,
       ),
+      ...capabilities,
       emit,
     ];
   }
   const { contractPath: path, emittedFilesMove } = configSwitch;
   return [
     chooseAction(`Point contract in prisma.config.ts at ${path}${policyClause}`),
+    ...capabilities,
     ...(emittedFilesMove === undefined
       ? []
       : [
@@ -95,10 +104,11 @@ function linesOf(text: string): readonly string[] {
 function printPresentations(
   document: PrintDocument,
   configSwitch: ConfigSwitch | undefined,
+  listsCapabilities: boolean,
 ): Presentations {
   return {
     stdout: () => (document.psl.text === undefined ? [] : linesOf(document.psl.text)),
-    next: () => switchToPrintedActions(document, configSwitch),
+    next: () => switchToPrintedActions(document, configSwitch, listsCapabilities),
     human: (): readonly Block[] =>
       document.psl.path !== undefined
         ? [
@@ -383,6 +393,7 @@ export function createContractPrintCommand({ printPsl }: ContractPrintCommandDep
                   contractPath: relative(configDir, outputPath),
                   emittedFilesMove: emittedFilesMoveFor({ configDir, outputPath, emittedJsonPath }),
                 },
+            printed.requiredCapabilities.length > 0,
           ),
         ),
       );

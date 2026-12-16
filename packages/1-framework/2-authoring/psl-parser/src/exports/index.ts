@@ -114,6 +114,7 @@ export type {
   UnsupportedAttribute,
 } from '../binder';
 export {
+  assertBinderSuppliesCapabilityMixins,
   contributedTypeOf,
   createBinder,
   typeReferenceNode,
@@ -170,11 +171,13 @@ export {
   readResolvedConstructorCall,
 } from '../resolve';
 export { isPrisma8Schema, renameLegacyDirective } from '../schema-directive';
-export type { Scope, ScopeResolution } from '../scope';
+export type { LookupPlace, Scope, ScopeResolution } from '../scope';
 export { isNamespaceLike, memberEntries } from '../scope';
 export type {
   BlockSymbol,
   BuildSymbolTableOptions,
+  CapabilitiesSymbol,
+  CapabilityKeySymbol,
   CompositeTypeSymbol,
   FieldSymbol,
   MixinSymbol,
@@ -189,7 +192,7 @@ export type {
   SymbolTableResult,
 } from '../symbol-table';
 export { buildSymbolTable } from '../symbol-table';
-export { isPslIdentifier } from '../tokenizer';
+export { isCapabilityKey, isPslIdentifier } from '../tokenizer';
 export type { ContributedTypeAlias, TypeAlias, TypeAliasBase } from '../type-aliases';
 export {
   contributedTypeAliasOf,

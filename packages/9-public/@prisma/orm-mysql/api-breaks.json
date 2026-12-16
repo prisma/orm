@@ -1715,8 +1715,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6b8544e3ca1bbaec",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "604f75f8f9f89bcb",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. It also requires `capabilityMixins`, the lists the target supplies as mixins a Prisma schema's `capabilities` block includes; `createMysqlDefineConfig` refuses components whose `requiredCapabilityLists` name a list with no mixin."
   },
   {
     "path": "./config",
@@ -1724,8 +1724,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "460714f0973ec147",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
+    "fingerprint": "c00f4a2cc1ea9c9a",
+    "reason": "A Prisma schema lists the capabilities the contract requires in its `capabilities` block (`+<list>`), or in an entry, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports, but not in both. A bare path to a schema with no block is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./config",
@@ -1733,8 +1733,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f03222905deb5f5c",
-    "reason": "Its components now include `configModule` and `requiredCapabilityLists`, the module and list names its refusal of a Prisma schema without a list shows in the line to write. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
+    "fingerprint": "8321a81baea458d7",
+    "reason": "Its components now include `configModule` and `requiredCapabilityLists`, the module and list names its refusal of a Prisma schema without a list shows in the line to write. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database. Its components also require `capabilityMixins`, the lists the target supplies as mixins a Prisma schema's `capabilities` block includes, which must include every list `requiredCapabilityLists` names; its refusals show the `capabilities` block to add."
   },
   {
     "path": "./config",
@@ -1742,8 +1742,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "6fcca6a2f0a44e1a",
-    "reason": "A Prisma schema is named with an entry that lists the capabilities the contract requires, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports; a bare path is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
+    "fingerprint": "c17657603929be05",
+    "reason": "A Prisma schema lists the capabilities the contract requires in its `capabilities` block (`+<list>`), or in an entry, `contract: { path, requiredCapabilities: [...] }`, with the lists the package exports, but not in both. A bare path to a schema with no block is refused. The upgrade instructions write the entry. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./contract-builder",

@@ -42,7 +42,12 @@ function buildInterpretInput(
     sources,
     defaultNamespaceId: 'public',
   });
-  const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
+  const { binder, diagnostics } = createBinder({
+    capabilityMixins: [],
+    symbolTable,
+    sources,
+    context,
+  });
   return {
     documents: [document],
     sources,
@@ -418,7 +423,7 @@ it('attributes multi-document semantic failures to the owning file, not the entr
     documents: [entry.document, owned.document],
     sources,
   });
-  const { binder } = createBinder({ symbolTable, sources, context });
+  const { binder } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
   const result = interpretCapableSource('provider.prisma').interpret(
     { documents: [entry.document], sources, symbolTable, binder },
     context,

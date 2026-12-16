@@ -166,6 +166,7 @@ export function supportBinder(input: {
   readonly pslBlockDescriptors?: AuthoringPslBlockDescriptorNamespace;
 }): Binder {
   return createBinder({
+    capabilityMixins: [],
     sources: input.sources,
     symbolTable: input.symbolTable,
     context: binderContext(

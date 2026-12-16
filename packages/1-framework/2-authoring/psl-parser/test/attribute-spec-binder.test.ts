@@ -59,6 +59,7 @@ function bind(text: string) {
     defaultNamespaceId: 'public',
   });
   const { binder, diagnostics } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: binderContext({

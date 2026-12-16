@@ -1,3 +1,4 @@
+import type { CapabilityMixin } from '@internal/config/config-types';
 import {
   type AuthoringPslBlockDescriptorNamespace,
   type DataTypeSupport,
@@ -19,6 +20,7 @@ import {
   type SymbolTable,
 } from '@internal/psl-parser';
 import {
+  CapabilitiesBlockAst,
   CompositeTypeDeclarationAst,
   filterChildren,
   GenericBlockDeclarationAst,
@@ -27,7 +29,13 @@ import {
   type SourceFile,
   type SyntaxNode,
 } from '@internal/psl-parser/syntax';
-import { type CompletionItem, CompletionItemKind, InsertTextFormat } from 'vscode-languageserver';
+import {
+  type CompletionItem,
+  CompletionItemKind,
+  InsertTextFormat,
+  MarkupKind,
+  type Range,
+} from 'vscode-languageserver';
 import {
   type ArgumentOwner,
   type AttributeSpecSource,
@@ -35,8 +43,10 @@ import {
   attributeSpecResolver,
   type EntryBlockAst,
 } from './attribute-spec-resolution';
+import { capabilityKeyList } from './capability-key-list';
 import type {
   AttributeNameCompletionContext,
+  CapabilityKeyCompletionContext,
   DeclarationKeywordCompletionContext,
   GenericBlockKeyCompletionContext,
   MixinInclusionCompletionContext,
@@ -66,7 +76,7 @@ export interface ProvidePslCompletionItemsInput {
   readonly clientSupportsTriggerParameterHintsCommand?: boolean;
 }
 
-type DeclarationKeywordCompletionCandidateCategory = 'native' | 'genericBlock';
+type DeclarationKeywordCompletionCandidateCategory = 'native' | 'capabilities' | 'genericBlock';
 
 interface DeclarationKeywordCompletionCandidate {
   readonly category: DeclarationKeywordCompletionCandidateCategory;
@@ -82,13 +92,16 @@ const declarationKeywordCategoryOrder: Record<
   number
 > = {
   native: 0,
-  genericBlock: 1,
+  capabilities: 1,
+  genericBlock: 2,
 };
 
 const nameSnippetPlaceholder = '$' + '{1:Name}';
 const namespaceSnippetPlaceholder = '$' + '{1:name}';
 const fieldsBodySnippet = '$' + '{0:// Fields}';
 const blockBodySnippet = '$' + '{0:// Block keys and attributes}';
+const capabilitiesBodySnippet = '$' + '{0:// Capability keys and +lists}';
+const capabilityKeysBodySnippet = '$' + '{0:// Capability keys}';
 const keywordsWithoutMixins: ReadonlySet<string> = new Set(['namespace', 'types']);
 
 const namespaceNativeDeclarationKeywords: readonly DeclarationKeywordCompletionCandidate[] = [
@@ -121,6 +134,20 @@ const documentNativeDeclarationKeywords: readonly DeclarationKeywordCompletionCa
     'Groups declarations belonging to the same database schema or database.',
   ),
 ];
+
+const capabilitiesBlockKeyword = capabilitiesDeclarationKeyword(
+  'capabilities',
+  'capabilities ',
+  `capabilities {\n  ${capabilitiesBodySnippet}\n}`,
+  'Lists the capabilities this contract requires.',
+);
+
+const capabilitiesMixinKeyword = capabilitiesDeclarationKeyword(
+  'capabilities mixin',
+  'capabilities mixin ',
+  `capabilities mixin ${nameSnippetPlaceholder} {\n  ${capabilityKeysBodySnippet}\n}`,
+  'Declares a mixin for capabilities blocks.',
+);
 
 export function providePslCompletionItems(
   input: ProvidePslCompletionItemsInput,
@@ -225,6 +252,8 @@ export function providePslCompletionItems(
         clientSupportsSnippets: input.clientSupportsSnippets,
         clientSupportsTriggerSuggestCommand: input.clientSupportsTriggerSuggestCommand === true,
       });
+    case 'capabilityKey':
+      return provideCapabilityKeyCompletionItems(context, input.sourceFile, input.candidates);
     case 'mixinInclusion':
       return provideMixinInclusionCompletionItems(
         context,
@@ -375,6 +404,8 @@ function declarationKeywordCandidates(
   );
   return [
     ...nativeCandidates.flatMap((candidate) => withMixinDeclaration(candidate, fieldsBodySnippet)),
+    ...(scope === 'namespace' ? [] : [capabilitiesBlockKeyword]),
+    capabilitiesMixinKeyword,
     ...genericBlockCandidates.flatMap((candidate) =>
       withMixinDeclaration(candidate, blockBodySnippet),
     ),
@@ -398,6 +429,12 @@ function withMixinDeclaration(
       kind: candidate.kind,
     },
   ];
+}
+
+function capabilitiesDeclarationKeyword(
+  ...args: Parameters<typeof nativeDeclarationKeyword>
+): DeclarationKeywordCompletionCandidate {
+  return { ...nativeDeclarationKeyword(...args), category: 'capabilities' };
 }
 
 function nativeDeclarationKeyword(
@@ -585,6 +622,7 @@ function provideModelTypeCompletionItems(
 }
 
 function includingBlockKeyword(block: SyntaxNode): string | undefined {
+  if (CapabilitiesBlockAst.cast(block) !== undefined) return 'capabilities';
   if (ModelDeclarationAst.cast(block) !== undefined) return 'model';
   if (CompositeTypeDeclarationAst.cast(block) !== undefined) return 'type';
   return GenericBlockDeclarationAst.cast(block)?.keyword()?.text;
@@ -628,20 +666,76 @@ function provideMixinInclusionCompletionItems(
     if (entry[1].kind === 'mixin' || entry[1].kind === 'namespace') entries.push(entry);
   }
   const included = includedMixins(block, context.inclusion, source);
-  return scopeCompletionItems(
+  const range = {
+    start: sourceFile.positionAt(context.replacementStartOffset),
+    end: sourceFile.positionAt(context.offset),
+  };
+  const declared = scopeCompletionItems(
     entries,
     source.binder,
     source.dataTypes ?? EMPTY_DATA_TYPES,
-    {
-      start: sourceFile.positionAt(context.replacementStartOffset),
-      end: sourceFile.positionAt(context.offset),
-    },
+    range,
     capabilities,
     {
       offers: (mixin) => mixin.keyword === keyword && !included.has(mixin),
       namespaces: namespaceId === undefined,
     },
   );
+  if (keyword !== 'capabilities' || namespaceId !== undefined) return declared;
+  const supplied = source.binder.capabilityMixins.filter(
+    (mixin) =>
+      scope.lookup(mixin.name, 'inclusion') === undefined &&
+      !includedSuppliedMixins(block, context.inclusion, source).has(mixin),
+  );
+  return [...declared, ...supplied.map((mixin) => suppliedMixinItem(mixin, range))];
+}
+
+function includedSuppliedMixins(
+  block: SyntaxNode,
+  except: MixinInclusionAst,
+  source: PslCompletionCandidateSource,
+): ReadonlySet<CapabilityMixin> {
+  const included = new Set<CapabilityMixin>();
+  for (const inclusion of filterChildren(block, MixinInclusionAst.cast)) {
+    if (inclusion.syntax === except.syntax) continue;
+    const name = inclusion.name();
+    const mixin = name === undefined ? undefined : source.binder.suppliedMixinOf(name.syntax);
+    if (mixin !== undefined) included.add(mixin);
+  }
+  return included;
+}
+
+function suppliedMixinItem(mixin: CapabilityMixin, range: Range): CompletionItem {
+  return {
+    label: mixin.name,
+    kind: CompletionItemKind.Interface,
+    detail: mixin.description,
+    documentation: { kind: MarkupKind.Markdown, value: capabilityKeyList(mixin.keys) },
+    filterText: mixin.name,
+    textEdit: { range, newText: mixin.name },
+  };
+}
+
+function provideCapabilityKeyCompletionItems(
+  context: CapabilityKeyCompletionContext,
+  sourceFile: SourceFile,
+  source: PslCompletionCandidateSource,
+): readonly CompletionItem[] {
+  const range = {
+    start: sourceFile.positionAt(context.replacementStartOffset),
+    end: sourceFile.positionAt(context.replacementEndOffset),
+  };
+  const providers = new Map<string, string[]>();
+  for (const mixin of source.binder.capabilityMixins) {
+    for (const key of mixin.keys) providers.set(key, [...(providers.get(key) ?? []), mixin.name]);
+  }
+  return Array.from(providers, ([key, names]) => ({
+    label: key,
+    kind: CompletionItemKind.Constant,
+    detail: names.join(', '),
+    filterText: key,
+    textEdit: { range, newText: key },
+  }));
 }
 
 function provideNamespaceMemberCompletionItems(
