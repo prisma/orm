@@ -17,14 +17,14 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\bcreateBinder\b[^;]*(?:from\s*|require\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"]|(?:from\s*|require\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"][\s\S]*\bcreateBinder\b'
+        - '\bcreateBinder\b[^;]*(?:from\s*|require\(\s*|import\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"]|(?:from\s*|require\(\s*|import\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"][\s\S]*\bcreateBinder\b'
   - id: extension-binder-capability-members
     summary: |
       `Binder` from `@prisma/orm-framework/psl-parser` requires two members: `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the supplied mixin an inclusion's name resolves to, or `undefined`. A binder from `createBinder` has both. Code that implements `Binder` itself, such as a test double, adds them: `capabilityMixins: []` and `suppliedMixinOf: () => undefined` for one that binds no `capabilities` block. Check each object in the file that is typed, declared or checked as a `Binder` (`implements Binder`, `: Binder =`, `satisfies Binder`, or under a renamed import); one that already has both, or a file that only reads a `Binder`, needs no change. After the change, fix every type error the compiler reports that names `capabilityMixins` or `suppliedMixinOf`, including in files that reach `Binder` through the project's own re-exports.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
-        - '\bBinder\b[^;]*(?:from\s*|require\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"]|(?:from\s*|require\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"][\s\S]*\bBinder\b'
+        - '\bBinder\b[^;]*(?:from\s*|require\(\s*|import\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"]|(?:from\s*|require\(\s*|import\(\s*)[''"](?:@prisma/orm-framework|@internal)/psl-parser[''"][\s\S]*\bBinder\b'
   - id: extension-mysql-components-capability-mixins
     summary: |
       `createMysqlDefineConfig` from `@prisma/orm-mysql/config` requires `capabilityMixins` in its components: the lists your target exports, each as a `CapabilityMixin` (`{ name, keys, description }`, from `@prisma/orm-framework/config`), under the names it exports them. A Prisma schema includes them in its `capabilities` block, as `+acme2_0`. Every name in `requiredCapabilityLists` must be one of them, since the refusal of a schema that lists no capabilities tells the author to include those names; `createMysqlDefineConfig` throws when one is missing.
@@ -44,5 +44,5 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\bcreateMysqlDefineConfig\b[^;]*(?:from\s*|require\(\s*)[''"](?:@prisma/orm-mysql|@internal/mysql)/config[''"]|(?:from\s*|require\(\s*)[''"](?:@prisma/orm-mysql|@internal/mysql)/config[''"][\s\S]*\bcreateMysqlDefineConfig\b'
+        - '\bcreateMysqlDefineConfig\b[^;]*(?:from\s*|require\(\s*|import\(\s*)[''"](?:@prisma/orm-mysql|@internal/mysql)/config[''"]|(?:from\s*|require\(\s*|import\(\s*)[''"](?:@prisma/orm-mysql|@internal/mysql)/config[''"][\s\S]*\bcreateMysqlDefineConfig\b'
 ---
