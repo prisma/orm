@@ -157,6 +157,35 @@ describe('providePslCompletionItems given a capabilities block', () => {
     },
   );
 
+  it.each([
+    ['the block', 'capabilities {', 17],
+    ['a capabilities mixin', 'capabilities mixin Reporting {', 33],
+  ])(
+    'ends the edit at the key when what follows it on the line was recovered, in %s',
+    (_label, header, start) => {
+      const { items, sourceFile } = complete([header, '  db| +Reporting.foo', '}']);
+      const item = items.find(({ label }) => label === 'db.returning');
+
+      expect(item?.textEdit).toEqual({
+        range: { start: sourceFile.positionAt(start), end: sourceFile.positionAt(start + 2) },
+        newText: 'db.returning',
+      });
+    },
+  );
+
+  it.each([
+    ['the block', 'capabilities {', 17],
+    ['a capabilities mixin', 'capabilities mixin Reporting {', 33],
+  ])('replaces every part of a key with too many parts, in %s', (_label, header, start) => {
+    const { items, sourceFile } = complete([header, '  db.re|turning.extra', '}']);
+    const item = items.find(({ label }) => label === 'db.returning');
+
+    expect(item?.textEdit).toEqual({
+      range: { start: sourceFile.positionAt(start), end: sourceFile.positionAt(start + 18) },
+      newText: 'db.returning',
+    });
+  });
+
   it('replaces the whole key written so far', () => {
     const { items, sourceFile } = complete(['capabilities {', '  db.re|', '}']);
     const item = items.find(({ label }) => label === 'db.returning');

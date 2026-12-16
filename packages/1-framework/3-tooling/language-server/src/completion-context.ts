@@ -1013,18 +1013,30 @@ function classifyCapabilityKey(input: {
   };
 }
 
-/** Where the parts of `key` are written: its prefix, the dot after it and its name, without the tokens the parser recovered into the key after them. */
+/**
+ * Where `key` is written: its leading run of names joined by dots, a trailing dot included. Tokens after that run are ones the parser recovered into the key, so they are left out.
+ */
 function writtenRange(
   key: CapabilityKeyAst | undefined,
 ): { readonly start: number; readonly end: number } | undefined {
-  const prefix = key?.prefix()?.token();
-  if (key === undefined || prefix === undefined) return undefined;
-  const dot = Array.from(key.syntax.children()).find(
-    (child): child is SyntaxToken => child instanceof SyntaxToken && child.kind === 'Dot',
-  );
-  const name = dot === undefined ? undefined : key.name()?.token();
-  return { start: prefix.offset, end: (name ?? dot ?? prefix).endOffset };
+  let range: { start: number; end: number } | undefined;
+  let expectName = true;
+  for (const child of key?.syntax.children() ?? []) {
+    if (child instanceof SyntaxToken && TRIVIA.has(child.kind)) continue;
+    const name = child instanceof SyntaxToken ? undefined : IdentifierAst.cast(child)?.token();
+    const part = expectName
+      ? name
+      : child instanceof SyntaxToken && child.kind === 'Dot'
+        ? child
+        : undefined;
+    if (part === undefined) break;
+    range = { start: range?.start ?? part.offset, end: part.endOffset };
+    expectName = !expectName;
+  }
+  return range;
 }
+
+const TRIVIA: ReadonlySet<string> = new Set(['Whitespace', 'Newline', 'Comment']);
 
 function classifyMixinInclusion(input: {
   readonly node: SyntaxNode | undefined;
