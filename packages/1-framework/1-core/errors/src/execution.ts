@@ -77,6 +77,8 @@ export function errorSignatureRowCorrupt(options: {
   readonly why: string;
   readonly space: string;
   readonly signatureLocation: string;
+  /** What the parser found wrong with the row, when it said. */
+  readonly detail?: string;
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
@@ -85,7 +87,7 @@ export function errorSignatureRowCorrupt(options: {
     {
       why: options.why,
       fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh signature; where it does not, report the row to whoever owns the database.`,
-      meta: { spaceId: options.space },
+      meta: { spaceId: options.space, ...ifDefined('detail', options.detail) },
       ...ifDefined('cause', options.cause),
     },
   );
@@ -176,10 +178,12 @@ export function rethrowSignatureReadError(
     throw err;
   }
   if (isSignatureRowCorruptError(err)) {
+    const detail = err.meta?.['detail'];
     throw errorSignatureRowCorrupt({
       why: err.message,
       space: context.space,
       signatureLocation: context.signatureLocation,
+      ...ifDefined('detail', typeof detail === 'string' ? detail : undefined),
       cause: err,
     });
   }

@@ -2226,7 +2226,7 @@ describe('PostgresControlAdapter', () => {
         expect(CliStructuredError.is(err)).toBe(true);
         expect((err as unknown as CliStructuredError).toEnvelope()).toMatchObject({
           code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-          meta: { spaceId: 'app' },
+          meta: { spaceId: 'app', detail: expect.any(String) },
         });
         return true;
       });

@@ -210,7 +210,7 @@ export function definePolicyDataLossJourneys(
                 {
                   setting: 'dataLoss',
                   spaceId: 'app',
-                  migration,
+                  dirName: migration,
                   label: expect.stringContaining('name'),
                 },
               ],

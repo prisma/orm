@@ -227,7 +227,7 @@ withTempDir(({ createTempDir }) => {
                 {
                   setting: 'accessWidening',
                   spaceId: 'app',
-                  migration,
+                  dirName: migration,
                   operationId: 'rowLevelSecurity.public.user.disable',
                   subject: 'public.user',
                 },
@@ -259,7 +259,7 @@ withTempDir(({ createTempDir }) => {
               operations: [
                 {
                   setting: 'accessWidening',
-                  migration,
+                  dirName: migration,
                   operationId: expect.stringMatching(/^rlsPolicy\.public\.user\..*\.drop$/),
                   subject: 'public.user',
                 },

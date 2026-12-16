@@ -218,6 +218,21 @@ describe('Runtime Errors', () => {
     );
   });
 
+  it('rethrowSignatureReadError keeps the detail the parser gave beside the space', () => {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the signature is broken', {
+      meta: { detail: 'invariants is not valid JSON', collection: 'prisma_signatures' },
+    });
+
+    expect(() =>
+      rethrowSignatureReadError(corrupt, { space: 'app', signatureLocation: 'prisma.signatures' }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+        meta: { spaceId: 'app', detail: 'invariants is not valid JSON' },
+      }),
+    );
+  });
+
   it('rethrowSignatureReadError reads a plain Error as a read failure, even when its message names a corrupt row', () => {
     const plain = new Error('Invalid contract signature row: core_hash must be string');
 

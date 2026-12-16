@@ -7,20 +7,22 @@ changes:
       glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,snap,json,sh,bash,yml,yaml}"
       matches:
         - 'SIGNATURE_READ_FAILED|SIGNATURE_ROW_CORRUPT|CONCURRENT_CHANGE|CONTRACT_SPACE_VIOLATION|INVALID_OPERATION_ENTRY|PRINT_UNSUPPORTED|INSTALLED_SPACE_UNREACHABLE|SIGNATURE_ORIGIN_MISMATCH|INVALID_REF_NAME|UNKNOWN_REF\b|NO_INVARIANT_PATH|UNKNOWN_INVARIANT|REF_NOT_RESOLVABLE|BUNDLE_NOT_FOUND_FOR_GRAPH_NODE|REF_NOT_WRITTEN|REF_TARGET_EMPTY|HASH_NOT_IN_GRAPH|REF_SET_BUNDLE_NOT_FOUND|REF_SET_EMPTY_SENTINEL|SAME_SOURCE_AND_TARGET|DATA_PROTECTION_FORBIDS|(?<!CONTRACT_)SNAPSHOT_MISSING|STATEMENT_ORIGIN_UNKNOWN'
-        - '\bmeta\??\.(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef)\b'
-        - '\bmeta\??\.?\[\s*[''"`](?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef)[''"`]\s*\]'
-        - '\bmeta:\s*(?:\{[^{}]*?,|\{)\s*(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef)\s*[:,}]'
-        - '\{[^{}]*\b(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef)\b[^{}]*\}\s*=\s*[\w$.?]*\bmeta\b'
+        - '\bmeta\??\.(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef|migration|hash|name)\b'
+        - '\bmeta\??\.?\[\s*[''"`](?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef|migration|hash|name)[''"`]\s*\]'
+        - '\bmeta:\s*(?:\{[^{}]*?,|\{)\s*(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef|migration|hash|name)\s*[:,}]'
+        - '\boperations\??(?:\[[^\]]*\])\??\.migration\b'
+        - '\b(?:op|operation)\??\.migration\b'
+        - '\{[^{}]*\b(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef|migration|hash|name)\b[^{}]*\}\s*=\s*[\w$.?]*\bmeta\b'
 ---
 
 ## `error-meta-one-name-per-concept`
 
-An extension meets these codes two ways: its tests assert the `meta` of errors Prisma raises for it, such as `MIGRATION.CONTRACT_SPACE_VIOLATION` when its contract takes a name reserved for Prisma, and its own code may raise one of these codes. Where it raises one, write the new keys, so the code keeps one shape. For every file matched by `detection` that builds or reads the `meta`, by property, by bracket (`meta['refName']`) or by destructuring (`const { refName } = error.meta`), of one of the error codes below, from a caught error, a command's `--json` envelope, or an error the extension builds, rename the keys as the table says. A key not listed keeps its name.
+An extension meets these codes two ways: its tests assert the `meta` of errors Prisma raises for it, such as `MIGRATION.CONTRACT_SPACE_VIOLATION` when its contract takes a name reserved for Prisma, and its own code may raise one of these codes. Where it raises one, write the new keys, so the code keeps one shape. For every file matched by `detection` that builds or reads the `meta`, by property, by bracket (`meta['refName']`) or by destructuring (`const { refName } = error.meta`), of one of the error codes below, from a caught error, a command's `--json` envelope, or an error the extension builds, rename the keys as the table says. A key not listed keeps its name. Detection also matches `meta.name`, `meta.hash` and `meta.migration`, which many other codes use for other things: rename one only where it belongs to a code in the table, and leave every other code's keys as they are.
 
 | Code | Before | Now |
 | --- | --- | --- |
 | `CONTRACT.SIGNATURE_READ_FAILED` | `space` | `spaceId` |
-| `CONTRACT.SIGNATURE_ROW_CORRUPT` | `space` | `spaceId` |
+| `CONTRACT.SIGNATURE_ROW_CORRUPT` | `space`; from some read paths `detail`, `issues` or `collection` with no space | `spaceId`, with `detail`, what the reader found wrong with the row, when it said. `issues` and `collection` are gone |
 | `MIGRATION.CONCURRENT_CHANGE` | `space` | `spaceId` |
 | `MIGRATION.CONTRACT_SPACE_VIOLATION`, raised by a migration runner | `space` | `spaceId` |
 | `MIGRATION.INVALID_OPERATION_ENTRY` | `migration`, `space` | `dirName`, `spaceId` |
