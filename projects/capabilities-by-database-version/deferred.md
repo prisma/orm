@@ -124,3 +124,11 @@ Done is one number per record, with the links and bare mentions of each renumber
 ## An extension's features can depend on the installed version of its database extension
 
 An extension's operations or indexes can need a minimum version of the database extension it wraps; for example, HNSW indexes need pgvector 0.5. Capabilities do not cover this: a capability is a fact about the database version or the connection, checked by `prisma db sign` or the client, and extensions declare none (ADR 335). The project's spec left the need to the extension system, and no decision record or code covers it yet. Done is a decision on where an extension states the database-extension version it needs and what checks it, recorded in a decision record and built.
+
+## A contributed block written with no name is dropped silently
+
+The parser accepts a top-level block with no name, such as `enum {}`, and the symbol table then skips it (`packages/1-framework/2-authoring/psl-parser/src/symbol-table.ts`, `claim`). No interpreter sees it, so the author gets no error and the block has no effect. `AuthoringPslBlockDescriptor.name.required` exists but no code reads it. Found while specifying the `capabilities` block ([slice-psl-capabilities-block.md](slice-psl-capabilities-block.md)), which is a keyword of its own and does not depend on this. Done when such a block is refused with a message that says it needs a name.
+
+## `contract infer` does not write a `capabilities` block
+
+`contract infer` reads the database's schema, which carries no database version, so it cannot choose `+postgresNN`. Done when infer carries the version it reads and writes `capabilities { +<version> +<driver> }`.

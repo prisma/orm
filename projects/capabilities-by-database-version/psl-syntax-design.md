@@ -1,79 +1,75 @@
-# Design: stating the database version in a Prisma schema contract
+# Design: a Prisma schema lists the capabilities its contract requires
 
-Status: proposal, 2026-11-26. Not built. The plan requires this design before the project closes.
+Status: agreed with Will on 2026-12-16. Not built. Like every design here, it is our best effort: the purpose is fixed, and the mechanism is open to challenge with evidence found while building it.
 
 ## The problem
 
-A contract written in TypeScript states its own requirements:
+A contract written in TypeScript lists the capabilities it requires in its own source:
 
 ```ts
 export const contract = defineContract({
-  databaseVersion: 17,
-  capabilities: [neonAdapter.capabilities, neonHttp.capabilities],
+  requiredCapabilities: [...postgres17, ...postgresDriver],
   // models…
 });
 ```
 
-A contract written in the Prisma schema language cannot. Its version and capabilities are in the config's contract entry, beside the path to the file:
+A contract written in the Prisma schema language cannot. Its list is written in the config, beside the path to the file (`contract: { path, requiredCapabilities }`). That entry was always a stopgap ([ADR 335](../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)): the contract file should state what the contract requires.
 
-```ts
-export default defineConfig({
-  contract: { path: './prisma/contract.prisma', databaseVersion: 17 },
-});
-```
+## The syntax
 
-That is a compromise. The contract file should state what the contract requires. It also has a practical cost: `orm init` writes the config from a template in the framework, which knows nothing of a target's options, so it cannot write the version there.
-
-## Proposal
-
-A `database` block at the top of the contract file:
+A `capabilities` block. Its normal form lists capability keys, one per line, as an enum lists its members:
 
 ```prisma
-database {
-  version = 17
+// use prisma-8
+
+capabilities {
+  db.checkConstraint
+  db.lateral
+  db.returning
+  conn.interactiveTransactions
 }
 ```
 
-With the capabilities of a connection other than the default one:
+The block's members are the contract's required capabilities, stored in `contract.json` as `requiredCapabilities`, exactly as `defineContract` stores its list.
+
+Writing every key by hand is the normal form, not the usual one. Prisma supplies the same named lists the facades export to TypeScript authors (`postgres15` to `postgres18`, `postgresDriver`, `mysql8_4`, `mysqlDriver`, `mariadb10_11`, `mariadbDriver`, `sqlite3_38`, `sqliteDriver`) as mixins ([ADR 269](../../docs/architecture%20docs/adrs/ADR%20269%20-%20PSL%20mixins.md)), so the usual block is:
 
 ```prisma
-database {
-  version      = 17
-  capabilities = [sql.interactiveTransactions]
+capabilities {
+  +postgres17
+  +postgresDriver
 }
 ```
 
-- **`version`** is the value the config option takes today. It is required when the block is present.
-- **`capabilities`** is optional. It lists capability keys the connection provides. A contract file cannot import a driver, so the keys are written by hand, and the language server completes and checks them against the keys the configured components know. When it is omitted, the facade's default list applies, as today. When it is stated, it replaces the default, as today.
-- **One block per contract.** A second block is an error.
+`+postgres17` means what every inclusion means: the mixin's members, written at that place. A schema that uses it emits the same contract as one that writes the keys inline.
 
-## How it is evaluated
+## Why mixins
 
-The interpreter cannot evaluate a version: which capabilities PostgreSQL 17 provides is the target's knowledge. So it does not. The contract source provider is already given the target by the facade. The facade gives it one more thing: a function from `{ databaseVersion, capabilities }` to the list of capability keys the contract requires, which for PostgreSQL builds the list from the target's table of versions and the driver's list, as the facade's `postgres15`…`postgres18` and `postgresDriver` do. The interpreter reads the block as syntax, hands its values to that function, and gets back the list it already works with.
+Every rule a capability list needs is already a rule of mixins, so the block adds no syntax of its own beyond dotted members:
 
-- The interpreter still receives one capability list and never interprets a version.
-- A version the target does not support is reported at the block's position in the file, with the target's own message.
-- A target that gives the provider no such function does not accept the block, and says so.
+- **A key provided twice is an error.** `+postgres17` and `+postgres18` together are reported at the second inclusion, because both provide the same keys.
+- **There is no override or exclusion.** To leave a key out of a version's list, the author writes the keys, or declares their own `capabilities mixin` and includes that. This is the TypeScript route's `filter`.
+- **A mixin cannot include a mixin**, which Prisma's flat lists never need.
 
-## The config options
+## How it is built
 
-They keep working until the next major version, as the compatibility policy requires.
+The detailed spec is [slice-psl-capabilities-block.md](slice-psl-capabilities-block.md), revised after an architect review and a principal-engineer review. In short:
 
-- Stated in the file only, or in the config only: that value is used.
-- Stated in both, with the same values: accepted.
-- Stated in both, with different values: an error that names both places. Neither silently wins.
+- `capabilities` is a keyword of the schema language, like `types`, with its own grammar for keys. Each family reads it or refuses it.
+- The facade supplies its lists as data, not schema text, through the contract source (`prismaContract`), not the stack. They are looked up where contributed types are, and the keys they place are anchored at the inclusion in the author's file.
+- The list may be in the schema or the config, not both. When it is in neither, the facade's rule (the PostgreSQL default until 8.0, a refusal elsewhere) is applied after the schema is read.
 
-`orm init` writes the block into the starter contract, which the target package's own template produces, so the framework's config template needs no change. Writing the version that `--probe-db` reads still needs the probe to run before the starter contract is written.
+## Records to update
 
-## Alternatives
+ADR 335 ("How the list is written and where", the At a glance), ADR 269 (supplied mixins), `docs/reference/capabilities.md`, the error reference entries that tell a Prisma schema author where to write the list, the facade READMEs, the Prisma 8 skill, and the examples whose config entry carries the list, which move it into their schema.
 
-- **An attribute on a `datasource` block, as in Prisma 7 (`datasource db { provider = "postgresql" }`).** A Prisma 8 contract names no target and holds no connection settings; a `datasource` block would suggest it does.
-- **A comment pragma (`// database 17`), beside the existing `// use prisma-8`.** A requirement of the contract should be syntax the formatter, the language server and the printer all understand, not a comment.
-- **`version` as an attribute of `types { }` or of a namespace.** Neither is about the database as a whole.
-- **Naming a driver (`driver = "neon-http"`).** The file would need a registry of driver names. A list of capability keys needs none, and says what the contract requires.
+## Alternatives considered
 
-## Open points
-
-- The block's name. `database` says what the version is the version of. `requires` would say what the block is for, and leaves room for requirements that are not about the database.
-- Whether `contract infer` writes the block from the database it reads.
-- How the printer orders the block relative to `types { }`.
+- **A list field in a block (`requiredCapabilities = [postgres17, postgresDriver]`).** Needs no framework change, but invents its own way to name a set of members where the language already has one.
+- **A `contract { }` block.** In a file that is the contract, the name says nothing.
+- **A `requires { }` block.** It reads as a sentence, but could mean anything.
+- **Supplied mixins as namespace members.** Breaks ADR 269's rule that a mixin is a member of the namespace it is declared in.
+- **A `database { version = 17 }` block.** The earlier draft. ADR 335 replaced a stated version with the list.
+- **The SQL family registers `capabilities` as a contributed block.** Contributed blocks lower to entities in a namespace, and a block with no name is dropped by the symbol table today. Required capabilities are a field of every contract, so the keyword belongs to the language, as `types` does.
+- **Supplied mixins rendered to schema text and parsed.** Puts a file the author cannot open into every position lookup, and ADR 262 says a producer that holds values builds them directly.
+- **Supplied mixins carried by the stack (target and driver components).** The configured driver would decide what `+postgresDriver` means, and ADR 335 says the config's driver has no say in what the application requires.
