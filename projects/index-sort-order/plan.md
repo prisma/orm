@@ -27,7 +27,7 @@ Four slices. A stack of three takes ordering from the contract and the Postgres 
    - **Outcome:** users write `sort(...)` in PSL `@@index` and TS `index()`, and `contract infer` and the PSL printer write it back.
    - **Builds on:** slice 2's "every SQL target honours `direction`".
    - **Hands to:** the feature as users see it; the project-DoD end-to-end runs.
-   - **Focus:** the SQL `sort` function in PSL and the TS `sort` helper; the `db.indexNullsOrder` capability in the Postgres version lists and its authoring check; the `ordered` flag on index-type entries (Postgres `btree` set, unset means unordered) and its check, which runs in contract validation next to the index-type option check so a hand-written contract with an ordered column on `gin` or `fullText` is refused too (found in slice 1 D3: the Postgres full-text check compares names, so it accepts ordered columns and the rendering ignores the ordering); refusals on `@@unique`, `@unique`, `@@id`, `@id` and their TS equivalents; PSL printer and `contract infer`; user docs.
+   - **Focus:** the SQL `sort` function in PSL and the TS `sort` helper; the `db.indexNullsOrder` capability in the Postgres version lists and its authoring check; the `ordered` flag on index-type entries (Postgres `btree` set, unset means unordered) and its check, which runs in contract validation next to the index-type option check so a hand-written contract with an ordered column on `gin` is refused too (slice 1 already refuses an ordered column on `fullText` in the Postgres full-text check, added in review); refusals on `@@unique`, `@unique`, `@@id`, `@id` and their TS equivalents; PSL printer and `contract infer`; user docs.
 
 ### Parallel group A (after slice 1, independent of slices 2 and 3)
 

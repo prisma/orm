@@ -146,20 +146,17 @@ describe('assertFullTextIndexes', () => {
     );
   });
 
-  it('names ordered columns by their names when it refuses them', () => {
-    expect(() =>
-      assertFullTextIndexes(tableWith({ columns: [{ name: 'title', direction: 'desc' }, 'id'] })),
-    ).toThrow(
+  it.each([
+    ['a direction', { name: 'title', direction: 'desc' }],
+    ['a nulls placement', { name: 'title', nulls: 'first' }],
+  ] as const)('refuses a column with %s, naming the column', (_label, column) => {
+    expect(() => assertFullTextIndexes(tableWith({ columns: [column, 'body'] }))).toThrow(
       expect.objectContaining({
-        message: expect.stringContaining('covers the columns [title, id]'),
+        code: 'CONTRACT.INDEX_INVALID',
+        message: expect.stringContaining('"post_search" orders the column "title"'),
+        why: expect.stringContaining('no column order'),
       }),
     );
-  });
-
-  it('accepts ordered columns whose names are the fields of its weight groups', () => {
-    expect(() =>
-      assertFullTextIndexes(tableWith({ columns: [{ name: 'title', direction: 'desc' }, 'body'] })),
-    ).not.toThrow();
   });
 
   describe('a foreign key', () => {
