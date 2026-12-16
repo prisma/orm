@@ -596,14 +596,22 @@ export default definePrismaConfig({
 });
 ```
 
-To switch to the written file, point `contract` in `prisma.config.ts` at it, `contract: './prisma/contract.prisma'`, and run `prisma contract emit`. The printed file lists the contract's required capabilities in a `capabilities` block, every key written out, so delete `requiredCapabilities` from the contract entry: a list in both places is refused, and the next step says so. Without an explicit `output`, the facade names the emitted files after the contract path it is given, so switching from `./prisma/schema.prisma` to `./prisma/contract.prisma` moves `schema.json` and `schema.d.ts` to `contract.json` and `contract.d.ts` and leaves the old files on disk; when the printed file would move them, the next step names both pairs of files. The next step writes every path relative to the directory of `prisma.config.ts`, because the config resolves its paths against that directory, not against the directory the command ran in. For a project leaving a Prisma 7 schema, the switch is the first step of the cutover; the rest takes migration ownership of the database Prisma 7 built:
+To switch to the written file:
 
-```bash
-prisma contract emit
-prisma migration plan --name baseline
-prisma db sign
-prisma migration ref set db <timestamp>_baseline
-```
+1. Point `contract` in `prisma.config.ts` at it: `contract: './prisma/contract.prisma'`.
+2. If the contract entry lists `requiredCapabilities`, delete that line. The printed file lists the contract's required capabilities in a `capabilities` block, every key written out, and a list in both places is refused.
+3. Run `prisma contract emit`.
+
+For a project leaving a Prisma 7 schema, these steps start the cutover. The rest takes migration ownership of the database Prisma 7 built:
+
+4. Run `prisma migration plan --name baseline`.
+5. Run `prisma db sign`.
+6. Run `prisma migration ref set db <timestamp>_baseline`.
+
+`contract print` ends with steps 1 to 3, adapted to the project. Notes on the paths in them:
+
+- Without an explicit `output`, the facade names the emitted files after the contract path it is given. Switching from `./prisma/schema.prisma` to `./prisma/contract.prisma` moves `schema.json` and `schema.d.ts` to `contract.json` and `contract.d.ts`, and leaves the old files on disk. When the printed file would move them, the steps name both pairs of files.
+- The steps write every path relative to the directory of `prisma.config.ts`, because the config resolves its paths against that directory, not against the directory the command ran in.
 
 ### `prisma contract infer`
 

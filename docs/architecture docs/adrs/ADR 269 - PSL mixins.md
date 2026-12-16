@@ -137,15 +137,32 @@ capabilities {
 
 **A contract source may supply `capabilities` mixins.** `+postgresDriver` above is not declared in the schema. Each SQL facade supplies the capability lists it exports, under the same names, to the contract source it builds. A supplied mixin is data, a name, its keys and a one-line description, not schema text, so it has no file and no syntax node. Its keyword is `capabilities`, so it can be included only in a `capabilities` block; in a `model` block, `+postgresDriver` is refused as a mixin for `capabilities` blocks.
 
-**A supplied mixin answers only a name the schema leaves free.** The name of an inclusion is looked up as above. Only when that finds nothing, and the name is not qualified, does the binder look among the supplied mixins. A supplied mixin is not a kind of scope entry: contributed types are never candidates for an inclusion, and a supplied mixin is never a candidate for a field's type, so the two never compete for a name. A schema's own declaration of the name, of any kind, hides the supplied mixin, as a model named `Timestamptz` hides the contributed type. When the declaration that hides it is not a mixin, the message says so instead of saying the mixin cannot be found: `"postgres17" here is the model declared in contract.prisma, not a mixin. It hides the mixin Prisma supplies under that name.` The binder answers which supplied mixin an inclusion names with `suppliedMixinOf(node)`, where `node` is the inclusion's name; `symbolForNode` has no resolution for it.
+**A supplied mixin answers only a name the schema leaves free.** The binder treats an inclusion's name in this order:
+
+- **Lookup.** The name is looked up as above. Only when that finds nothing, and the name is not qualified, does the binder look among the supplied mixins. A qualified name never reaches a supplied mixin: `+public.postgres17` is looked up in the namespace `public` only, finds nothing there, and is reported as a mixin that cannot be found.
+- **Hiding.** A schema's own declaration of the name, of any kind, hides the supplied mixin, as a model named `Timestamptz` hides the contributed type.
+- **Types stay apart.** A supplied mixin is not a kind of scope entry. Contributed types are never candidates for an inclusion, and a supplied mixin is never a candidate for a field's type, so the two never compete for a name.
+- **Diagnostics.** When the declaration that hides a supplied mixin is not a mixin, the message says so instead of saying the mixin cannot be found: `"postgres17" here is the model declared in contract.prisma, not a mixin. It hides the mixin Prisma supplies under that name.`
+- **Asking the binder.** `suppliedMixinOf(node)`, where `node` is the inclusion's name, answers which supplied mixin an inclusion names. `symbolForNode` has no resolution for it.
 
 **Where the keys are anchored.** A declared mixin's keys are shared, as every mixed-in member is: each keeps its position in the mixin. A supplied mixin's keys have no position of their own, so each is placed at the inclusion, `+postgresDriver`. Every diagnostic about them, and every position an interpreter records for them, is then in the author's file.
 
 **A key provided twice** follows the rule for members provided twice. An inclusion that repeats keys gets one error, at the inclusion, listing the repeated keys. A key written in the block after an inclusion that provided it is reported at that key. So `+postgres17` followed by `+postgres18` is an error at `+postgres18`.
 
-**The binder is built with the source's supplied mixins.** `createBinder` takes them as a required input. Before the SQL family's contract source interprets a schema, it checks that the binder it was given was built with the source's own mixins, compared by name and keys, in order, and throws if not. A binder built without them would report every supplied inclusion as a mixin it cannot find.
+**The binder is built with the source's supplied mixins.** `createBinder` takes them as a required input:
 
-**Reserving `capabilities` as a keyword breaks no valid schema.** A top-level `capabilities { … }` with no name was read before as a block with no name, which the symbol table dropped silently. A named `capabilities Foo { … }` was an unsupported top-level block, because no family or extension claims the keyword. So no schema that emitted a contract before means something different now. The keyword is reserved for the block; field names, entry keys and model names spelled `capabilities` are unaffected.
+```ts
+const { binder, diagnostics } = createBinder({
+  sources,
+  symbolTable,
+  context,
+  capabilityMixins: source.capabilityMixins ?? [],
+});
+```
+
+Before the SQL family's contract source interprets a schema, it checks that the binder it was given was built with the source's own mixins, compared by name and keys, in order, and throws if not. A binder built without them would report every supplied inclusion as a mixin it cannot find.
+
+**Reserving `capabilities` as a keyword breaks no schema of Prisma's own block kinds.** A top-level `capabilities { … }` with no name was read before as a block with no name, which the symbol table dropped silently. A named `capabilities Foo { … }` was an unsupported top-level block, because no family or extension in this repository claims the keyword. An extension elsewhere could have registered a block descriptor with the keyword `capabilities`. A schema using that extension's block now fails: the parser reads the block as the contract's `capabilities` block, and its entries are not capability keys. Such an extension must claim another keyword. The keyword is reserved for the block; field names, entry keys and model names spelled `capabilities` are unaffected.
 
 ## Consequences
 
