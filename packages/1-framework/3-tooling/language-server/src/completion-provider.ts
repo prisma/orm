@@ -136,14 +136,14 @@ const documentNativeDeclarationKeywords: readonly DeclarationKeywordCompletionCa
 const capabilitiesBlockKeyword = capabilitiesDeclarationKeyword(
   'capabilities',
   'capabilities ',
-  'capabilities {\n  $' + '{0:// Capability keys and +lists}\n}',
+  'capabilities {\n  ${0:// Capability keys and +lists}\n}',
   'Lists the capabilities this contract requires.',
 );
 
 const capabilitiesMixinKeyword = capabilitiesDeclarationKeyword(
   'capabilities mixin',
   'capabilities mixin ',
-  `capabilities mixin ${nameSnippetPlaceholder} {\n  $` + '{0:// Capability keys}\n}',
+  `capabilities mixin ${nameSnippetPlaceholder} {\n  \${0:// Capability keys}\n}`,
   'Declares a mixin for capabilities blocks.',
 );
 
