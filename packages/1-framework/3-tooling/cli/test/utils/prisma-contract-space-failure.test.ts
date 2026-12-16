@@ -152,12 +152,12 @@ describe('prismaContractSpaceRunnerFailureError', () => {
       }).toEqual({
         message: 'The Prisma contract space could not be updated',
         why: ownershipCheck,
-        fix: 'The database is unchanged. Prisma creates its own tables before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which creates them.',
+        fix: 'The database is unchanged. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which sets them up.',
         nextActions: [
           {
             kind: 'user-choice',
             label:
-              'The database is unchanged. Prisma creates its own tables before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which creates them.',
+              'The database is unchanged. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which sets them up.',
           },
         ],
       });
@@ -165,7 +165,7 @@ describe('prismaContractSpaceRunnerFailureError', () => {
 
     it('says that running the command again finishes what the failed run left applied', () => {
       expect(prismaContractSpaceRunnerFailureError(failedPrecheck(false), freshDatabase).fix).toBe(
-        'The operations that ran before the failure stay applied. Prisma creates its own tables before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which finishes creating them.',
+        'The operations that ran before the failure stay applied. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which finishes setting them up.',
       );
     });
 
@@ -192,12 +192,12 @@ describe('prismaContractSpaceRunnerFailureError', () => {
       const error = prismaContractSpaceRunnerFailureError(failure, freshDatabase);
 
       expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
-        fix: 'The database is unchanged. Prisma creates its own tables before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again, which creates them.',
+        fix: 'The database is unchanged. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again, which sets them up.',
         nextActions: [
           {
             kind: 'user-choice',
             label:
-              'The database is unchanged. Prisma creates its own tables before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again, which creates them.',
+              'The database is unchanged. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again, which sets them up.',
           },
         ],
       });

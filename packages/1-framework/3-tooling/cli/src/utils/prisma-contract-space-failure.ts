@@ -17,7 +17,7 @@ export interface PrismaContractSpaceDatabase {
 }
 
 /**
- * A failure of the migrations of the Prisma contract space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation. For a database an earlier release of Prisma 8 recorded something in, the upgrade instructions say how to meet it; a database with no such records is getting Prisma's tables for the first time, and running the command again once the requirement holds creates them. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
+ * A failure of the migrations of the Prisma contract space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation. For a database an earlier release of Prisma 8 recorded something in, the upgrade instructions say how to meet it; on a database with no such records, Prisma is setting up its records for the first time, and running the command again once the requirement holds sets them up. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads.
  */
 export function prismaContractSpaceRunnerFailureError(
   failure: MigrationRunnerFailure,
@@ -42,10 +42,10 @@ export function prismaContractSpaceRunnerFailureError(
       ? failure.message
       : 'The Prisma contract space could not be updated';
   if (failedCheck !== undefined && !database.earlierReleaseRecords) {
-    const rerun = `run the command again, which ${unchanged ? 'creates them' : 'finishes creating them'}.`;
+    const rerun = `run the command again, which ${unchanged ? 'sets them up' : 'finishes setting them up'}.`;
     const fix = foundObjects
-      ? `${state} Prisma creates its own tables before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then ${rerun}`
-      : `${state} Prisma creates its own tables before anything else, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then ${rerun}`;
+      ? `${state} Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because of the objects named above. Deal with them as the explanation says, then ${rerun}`
+      : `${state} Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then ${rerun}`;
     return new ActionableCliError(failure.code, summary, {
       why,
       fix,
