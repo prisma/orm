@@ -1,3 +1,4 @@
+import type { CapabilityMixin } from '@internal/config/config-types';
 import {
   type AuthoringArgumentDescriptor,
   type AuthoringPslBlockDescriptorNamespace,
@@ -31,6 +32,7 @@ import {
   readResolvedConstructorCall,
 } from '@internal/psl-parser';
 import {
+  CapabilitiesBlockAst,
   GenericBlockDeclarationAst,
   MixinDeclarationAst,
   type PslSources,
@@ -40,6 +42,7 @@ import {
 } from '@internal/psl-parser/syntax';
 import { type Hover, MarkupKind } from 'vscode-languageserver';
 import type { PslCursorInput } from './attribute-syntax-context';
+import { capabilityKeyList } from './completion-provider';
 import { identTokenAt, resolvedNodeAt } from './cursor-resolution';
 import {
   namedParameterText,
@@ -92,9 +95,36 @@ export function providePslHover(input: ProvidePslHoverInput): Hover | null {
 }
 
 function hoverValueAt(input: ProvidePslHoverInput, token: SyntaxToken): string | undefined {
+  const supplied = token.parent.findAncestor((node) => input.binder.suppliedMixinOf(node));
+  if (supplied !== undefined) return renderSuppliedMixinContent(supplied);
   const result = resolveHoverResult(input.binder, token);
   if (result !== undefined) return renderHoverResult(result, input);
-  return blockKeywordDocumentationAt(token, input.pslBlockDescriptors);
+  return (
+    capabilitiesKeywordDocumentationAt(token) ??
+    blockKeywordDocumentationAt(token, input.pslBlockDescriptors)
+  );
+}
+
+function renderSuppliedMixinContent(mixin: CapabilityMixin): string {
+  const fence = ['```prisma', `capabilities mixin ${mixin.name}`, '```'].join('\n');
+  return `${withDocumentation(fence, mixin.description)}\n\n${capabilityKeyList(mixin.keys)}`;
+}
+
+const capabilitiesBlockDocumentation =
+  'Lists the capabilities this contract requires: capability keys such as `db.returning`, one per line, and lists the database package supplies, included as `+<name>`.';
+
+const capabilitiesMixinDocumentation =
+  'Declares a named list of capability keys that a `capabilities` block includes as `+<name>`.';
+
+function capabilitiesKeywordDocumentationAt(token: SyntaxToken): string | undefined {
+  if (CapabilitiesBlockAst.cast(token.parent)?.keyword()?.offset === token.offset) {
+    return capabilitiesBlockDocumentation;
+  }
+  const mixin = MixinDeclarationAst.cast(token.parent);
+  const keyword = mixin?.keyword();
+  return keyword?.offset === token.offset && keyword.text === 'capabilities'
+    ? capabilitiesMixinDocumentation
+    : undefined;
 }
 
 function resolveHoverResult(binder: Binder, token: SyntaxToken): HoverResult | undefined {

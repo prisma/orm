@@ -3,6 +3,8 @@ import {
   AttributeArgListAst,
   any,
   type BracedBlock,
+  CapabilitiesBlockAst,
+  CapabilityKeyAst,
   CompositeTypeDeclarationAst,
   type DocumentAst,
   type ExpressionAst,
@@ -88,6 +90,13 @@ export interface MixinInclusionCompletionContext {
   readonly replacementStartOffset: number;
   readonly inclusion: MixinInclusionAst;
   readonly namespace?: string;
+}
+
+/** A capability key being written in a `capabilities` block or a `capabilities` mixin. */
+export interface CapabilityKeyCompletionContext {
+  readonly kind: 'capabilityKey';
+  readonly offset: number;
+  readonly replacementStartOffset: number;
 }
 
 export interface GenericBlockKeyCompletionContext {
@@ -267,6 +276,7 @@ export interface UnsupportedPslCompletionContext {
 export type PslCompletionContext =
   | AttributeNameCompletionContext
   | AttributeArgumentCompletionContext
+  | CapabilityKeyCompletionContext
   | DeclarationKeywordCompletionContext
   | GenericBlockKeyCompletionContext
   | MixinInclusionCompletionContext
@@ -319,6 +329,15 @@ export function classifyPslCompletionContext(
   });
   if (inclusionContext !== undefined) {
     return inclusionContext;
+  }
+
+  const capabilityKeyContext = classifyCapabilityKey({
+    node: (edit ?? preceding)?.parent,
+    offset,
+    replacementStartOffset,
+  });
+  if (capabilityKeyContext !== undefined) {
+    return capabilityKeyContext;
   }
 
   const declarationKeywordContext = classifyDeclarationKeyword({
@@ -474,6 +493,7 @@ function classifyTypePosition(
 }
 
 const declarationCast = any(
+  CapabilitiesBlockAst.cast,
   ModelDeclarationAst.cast,
   CompositeTypeDeclarationAst.cast,
   TypesBlockAst.cast,
@@ -964,6 +984,44 @@ function hasUnsupportedAncestor(node: SyntaxNode | undefined): boolean {
       any(AttributeArgListAst.cast, FieldAttributeAst.cast, ModelAttributeAst.cast),
     ) !== undefined
   );
+}
+
+function capabilitiesBodyOf(node: SyntaxNode): BracedBlock | undefined {
+  const block = CapabilitiesBlockAst.cast(node);
+  if (block !== undefined) return block;
+  const mixin = MixinDeclarationAst.cast(node);
+  return mixin?.keyword()?.text === 'capabilities' ? mixin : undefined;
+}
+
+function classifyCapabilityKey(input: {
+  readonly node: SyntaxNode | undefined;
+  readonly offset: number;
+  readonly replacementStartOffset: number;
+}): CapabilityKeyCompletionContext | undefined {
+  const { node, offset } = input;
+  const block = node?.findAncestor(capabilitiesBodyOf);
+  if (block === undefined || !blockBodyContainsOffset(block, offset)) return undefined;
+  const written = writtenRange(node?.findAncestor(CapabilityKeyAst.cast));
+  const continuesKey = written !== undefined && offset >= written.start && offset <= written.end;
+  return {
+    kind: 'capabilityKey',
+    offset,
+    replacementStartOffset: continuesKey ? written.start : input.replacementStartOffset,
+  };
+}
+
+/** Where the significant tokens of `key` start and end. */
+function writtenRange(
+  key: CapabilityKeyAst | undefined,
+): { readonly start: number; readonly end: number } | undefined {
+  let range: { start: number; end: number } | undefined;
+  for (const token of key?.syntax.tokens() ?? []) {
+    if (token.kind === 'Whitespace' || token.kind === 'Newline' || token.kind === 'Comment') {
+      continue;
+    }
+    range = { start: range?.start ?? token.offset, end: token.endOffset };
+  }
+  return range;
 }
 
 function classifyMixinInclusion(input: {

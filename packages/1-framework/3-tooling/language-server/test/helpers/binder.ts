@@ -1,3 +1,4 @@
+import type { CapabilityMixin } from '@internal/config/config-types';
 import type { AuthoringTypeNamespace } from '@internal/framework-components/authoring';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { type Binder, createBinder, type SymbolTable } from '@internal/psl-parser';
@@ -14,6 +15,7 @@ export function testBinder(
   input: Partial<LspControlStack> & {
     readonly sources: PslSources;
     readonly symbolTable: SymbolTable;
+    readonly capabilityMixins?: readonly CapabilityMixin[];
   },
 ): Binder {
   const pslBlockDescriptors = input.pslBlockDescriptors ?? {};
@@ -26,7 +28,7 @@ export function testBinder(
   });
   const contributions = context.authoringContributions;
   return createBinder({
-    capabilityMixins: [],
+    capabilityMixins: input.capabilityMixins ?? [],
     sources: input.sources,
     symbolTable: input.symbolTable,
     context: {

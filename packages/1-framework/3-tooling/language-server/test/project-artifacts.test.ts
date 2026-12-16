@@ -174,6 +174,35 @@ describe('ProjectArtifacts binder', () => {
     expect(project.binder().suppliedMixinOf(inclusion!.name()!.syntax)).toBe(postgres17);
   });
 
+  it('reports an error in a capabilities block at the line that has it', () => {
+    const postgres17 = {
+      name: 'postgres17',
+      keys: ['db.returning'],
+      description: 'The capabilities PostgreSQL 17 provides',
+    };
+    const { interpretation } = interpretationDouble(() => ok({} as never));
+    const { project, set } = projectWithSnapshots({
+      ...interpretation,
+      source: { ...interpretation.source, capabilityMixins: [postgres17] },
+    });
+    set(schemaUri, `${directive}capabilities {\n  +postgres71\n}\n`);
+
+    expect(
+      project.diagnostics(schemaUri).map(({ code, message, range }) => ({
+        code,
+        message,
+        line: range.start.line,
+      })),
+    ).toEqual([
+      {
+        code: 'PSL_UNRESOLVED_REFERENCE',
+        message:
+          'Cannot find mixin "postgres71"; the mixins this schema\'s source supplies are postgres17',
+        line: 2,
+      },
+    ]);
+  });
+
   it('rebuilds the binder on edits and takes contributed types from the configuration', () => {
     const first = projectWithSnapshots();
     first.set(schemaUri, cleanSource);
