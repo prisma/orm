@@ -133,12 +133,10 @@ withTempDir(({ createTempDir }) => {
           expect(run.exitCode).toBe(0);
 
           expect(run.presented?.data).toMatchObject({
-            ok: true,
-            summary: 'Database signed',
             spaces: [
               {
-                space: 'app',
-                status: 'created',
+                spaceId: 'app',
+                outcome: 'created',
                 contract: {
                   storageHash: expect.any(String),
                   profileHash: expect.any(String),
@@ -166,14 +164,11 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, ['db', 'sign', '--json']);
           expect(run.exitCode).not.toBe(0);
 
-          expect(run.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: {
-              ok: false,
-              error: {
-                code: 'CLI.FILE_NOT_FOUND',
-                summary: expect.stringMatching(/file.*not found|not found.*file/i),
-              },
+          expect(run.envelope).toMatchObject({
+            ok: false,
+            error: {
+              code: 'CLI.FILE_NOT_FOUND',
+              summary: expect.stringMatching(/file.*not found|not found.*file/i),
             },
           });
         });
@@ -201,12 +196,9 @@ withTempDir(({ createTempDir }) => {
           const run = await runOnEngine(testSetup, ['db', 'sign', '--json']);
           expect(run.exitCode).not.toBe(0);
 
-          expect(run.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: {
-              ok: false,
-              error: { code: expect.any(String) },
-            },
+          expect(run.envelope).toMatchObject({
+            ok: false,
+            error: { code: expect.any(String) },
           });
         });
       },
@@ -236,7 +228,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'settles with the findings exit code when schema verification fails',
+      'fails when schema verification fails',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const { testSetup } = await setupDbSignFixture(
@@ -263,7 +255,7 @@ withTempDir(({ createTempDir }) => {
           await writeFile(contractPath, JSON.stringify(contractJson, null, 2), 'utf-8');
 
           const run = await runOnEngine(testSetup, ['db', 'sign']);
-          expect(run.exitCode).toBe(4);
+          expect(run.exitCode).toBe(2);
 
           // Verify that schema verification output was printed (not sign output)
           const output = stripAnsi(run.stderr);
@@ -302,13 +294,21 @@ withTempDir(({ createTempDir }) => {
           await writeFile(contractPath, JSON.stringify(contractJson, null, 2), 'utf-8');
 
           const run = await runOnEngine(testSetup, ['db', 'sign', '--json']);
-          expect(run.exitCode).toBe(4);
+          expect(run.exitCode).toBe(2);
 
-          expect(run.presented?.data).toMatchObject({
+          expect(run.envelope).toMatchObject({
             ok: false,
-            summary: expect.stringContaining('does not satisfy contract'),
-            spaces: [{ space: 'app', status: 'failed', schema: expect.anything() }],
+            error: {
+              code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+              meta: { spaces: [{ spaceId: 'app', outcome: 'failed', issues: expect.any(Array) }] },
+            },
           });
+          expect(run.envelope?.diagnostics).toEqual([
+            expect.objectContaining({
+              code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+              severity: 'error',
+            }),
+          ]);
         });
       },
       timeouts.spinUpPpgDev,

@@ -67,12 +67,12 @@ async function runDbVerifySchemaOnly(testSetup: {
 
 function expectVerifyFailed(run: EngineRunResult): void {
   expect(run.exitCode).toBe(4);
-  expect(run.presented?.data).toMatchObject({ ok: false });
+  expect(run.presented?.data).not.toMatchObject({ outcome: 'match' });
 }
 
 function expectVerifyPassed(run: EngineRunResult): void {
   expect(run.exitCode).toBe(0);
-  expect(run.presented?.data).toMatchObject({ ok: true });
+  expect(run.presented?.data).toMatchObject({ outcome: 'match' });
 }
 
 describe('control policy mongo CLI (e2e)', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
@@ -207,14 +207,16 @@ describe('control policy mongo CLI (e2e)', { timeout: timeouts.spinUpMongoMemory
       // warning is surfaced in the warnings channel — watch-without-failing,
       // not silent suppression.
       const data = verify.presented?.data as {
-        schema: {
+        spaces: readonly {
           issues: readonly unknown[];
-          warnings: { issues: readonly { path: readonly string[] }[] };
-        };
+          warnings: readonly { path: readonly string[] }[];
+        }[];
       };
-      expect(data.schema.issues).toEqual([]);
+      expect(data.spaces.flatMap((space) => space.issues)).toEqual([]);
       expect(
-        data.schema.warnings.issues.some((w) => w.path.join('/').includes('legacy_jobs')),
+        data.spaces
+          .flatMap((space) => space.warnings)
+          .some((w) => w.path.join('/').includes('legacy_jobs')),
       ).toBe(true);
     });
   });

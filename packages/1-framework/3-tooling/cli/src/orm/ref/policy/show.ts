@@ -4,6 +4,8 @@ import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { executeRefPolicyShow } from '../../../control-api/operations/ref-policies';
 import { defineOrmCommand } from '../../define-command';
 import { normalizeError } from '../../normalize-error';
+import { refPolicyShowOutputOf } from '../../output/ref';
+import { outputSchemaSpecifier } from '../../output/schema-files';
 import { showPresentations } from './presentation';
 import { refPositional } from './text';
 
@@ -23,14 +25,14 @@ export function createRefPolicyShowCommand(
         'migration ref policy show production --json',
       ],
     },
+    outputSchema: outputSchemaSpecifier('migration ref policy show'),
     args: { positionals: { ref: positional.string(refPositional) } },
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
       const result = await execute(args.positionals.ref, { config: ctx.config, cwd: ctx.cwd });
       if (!result.ok) return notOk(normalizeError(result.failure));
-      return ok(
-        ctx.present({ data: result.value.result }, showPresentations(result.value, ctx.cwd)),
-      );
+      const output = refPolicyShowOutputOf(result.value.result);
+      return ok(ctx.present({ data: output }, showPresentations(result.value, output, ctx.cwd)));
     },
   });
 }

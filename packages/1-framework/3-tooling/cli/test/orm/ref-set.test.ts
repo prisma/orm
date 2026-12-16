@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   cleanupRefProjects,
   emptyProject,
@@ -29,13 +30,9 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: true,
-        exitCode: 0,
-        result: { ok: true, ref: 'staging', hash: HASH_A, invariants: [] },
-      },
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('migration ref set', run.envelope)).toEqual({
+      ref: { name: 'staging', hash: HASH_A, invariants: [] },
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'staging'), 'utf-8'))).toEqual({
       formatVersion: 1,
@@ -61,16 +58,8 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        result: {
-          ok: true,
-          ref: 'production',
-          hash: HASH_A,
-          invariants: ['split-user-name'],
-          policies,
-        },
-      },
+    expect(resultMatchingOutputSchema('migration ref set', run.envelope)).toEqual({
+      ref: { name: 'production', hash: HASH_A, invariants: ['split-user-name'], policies },
     });
     expect(JSON.parse(await readFile(refPointerPath(dir, 'production'), 'utf-8'))).toEqual({
       formatVersion: 1,
@@ -126,10 +115,7 @@ describe('ref set', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toEqual({
-      ok: true,
-      ref: 'staging',
-      hash: HASH_B,
-      invariants: [],
+      ref: { name: 'staging', hash: HASH_B, invariants: [] },
     });
   });
 
@@ -144,7 +130,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('resolves <dir>^ to the source contract of that migration', async () => {
@@ -158,7 +144,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('resolves a path to a migration directory, as migration plan prints it', async () => {
@@ -170,7 +156,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('resolves <path>^ to the source contract of that migration', async () => {
@@ -182,7 +168,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+    expect(run.presented?.data).toMatchObject({ ref: { hash: HASH_A } });
   });
 
   it('refuses a path that is not a migration directory of the app space', async () => {
@@ -194,10 +180,7 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
   });
 
@@ -211,14 +194,11 @@ describe('ref set', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.REF_WRONG_GRAMMAR',
-            why: `"${input}" is a reserved reference; the contract argument takes a contract recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.REF_WRONG_GRAMMAR',
+          why: `"${input}" is a reserved reference; the contract argument takes a contract recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
         },
       });
       expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
@@ -250,9 +230,9 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' },
     });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
   });
@@ -265,14 +245,11 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-          meta: { reachableHashes: [HASH_A, HASH_B, EMPTY_CONTRACT_HASH].sort() },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+        meta: { reachableHashes: [HASH_A, HASH_B, EMPTY_CONTRACT_HASH].sort() },
       },
     });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
@@ -299,9 +276,7 @@ describe('ref set', () => {
     const run = await harness().run(['migration', 'ref', 'set', 'staging', HASH_A, '--json'], {
       cwd: dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({
@@ -324,16 +299,13 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
-          summary: `A ref cannot point at the empty contract: "${typed}"`,
-          why: `"${typed}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
-          meta: { input: typed, hash: EMPTY_CONTRACT_HASH },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
+        summary: `A ref cannot point at the empty contract: "${typed}"`,
+        why: `"${typed}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
+        meta: { input: typed, hash: EMPTY_CONTRACT_HASH },
       },
     });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
@@ -347,10 +319,7 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
   });
 
@@ -362,9 +331,9 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.INVALID_REF_NAME' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.INVALID_REF_NAME' },
     });
   });
 
@@ -374,9 +343,7 @@ describe('ref set', () => {
     const run = await harness().run(['migration', 'ref', 'set', 'staging', HASH_ABSENT, '--json'], {
       cwd: dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(envelope?.ok).toBe(false);
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
@@ -405,9 +372,9 @@ describe('ref set', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.CONFIG_SECTION_INVALID' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.CONFIG_SECTION_INVALID' },
     });
   });
 });

@@ -1,7 +1,7 @@
 import type { SqlControlAdapterDescriptor } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { assemblePostgresCodecRegistry } from '@internal/target-postgres/codec-registry';
-import { PostgresControlAdapter } from '../core/control-adapter';
+import { PostgresControlAdapter, postgresContractStore } from '../core/control-adapter';
 import { postgresAdapterDescriptorMeta } from '../core/descriptor-meta';
 import { createPostgresDefaultFunctionRegistry } from '../core/migrations/control-mutation-defaults';
 
@@ -14,6 +14,7 @@ const postgresAdapterDescriptor: SqlControlAdapterDescriptor<'postgres'> = {
     defaultFunctionRegistry: createPostgresDefaultFunctionRegistry(),
     generatorDescriptors: [],
   },
+  contractStore: postgresContractStore,
   create(stack): SqlControlAdapter<'postgres'> {
     const components = [
       stack.target,

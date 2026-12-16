@@ -251,7 +251,7 @@ describe('Journeys (MongoDB): enum value statements', {
     const after = await documents(dbName);
     await verifiedAndSettled(ctx, dbName, label, async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
     return after;
   }
@@ -468,7 +468,7 @@ describe('Journeys (MongoDB): enum value statements', {
     expect(await documents(dbName)).toEqual(SWAPPED_DOCUMENTS);
     await verifiedAndSettled(ctx, dbName, 'E6', async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
   });
 
@@ -509,7 +509,7 @@ describe('Journeys (MongoDB): enum value statements', {
     ]);
     await verifiedAndSettled(ctx, dbName, 'E7', async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
   });
 });

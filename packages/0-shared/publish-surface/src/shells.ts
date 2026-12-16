@@ -99,6 +99,12 @@ export interface ShellPackageMapping {
    * a script it starts as a separate process.
    */
   readonly privateEntries?: readonly string[];
+  /**
+   * A folder of the package, relative to its directory, whose `*.schema.json` files the shell copies and publishes
+   * as `<entry>/<file>`: the JSON Schemas of the results its commands print under `--json`, which a reader in any
+   * language reads without running code.
+   */
+  readonly schemaFiles?: string;
 }
 
 export interface ShellReexportMapping {
@@ -373,6 +379,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'authoring-namespaces':
               'only contract-authoring merges and checks authoring namespaces',
             'tagged-literal': "only psl-parser resolves a backtick string's escapes",
+            'type-choice-messages': 'only psl-parser words its type-choice argument errors with it',
           },
         },
         {
@@ -458,10 +465,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // commander-era `./cli/commands/*` factories are gone, and the
           // workspace-local standalone bin is not published.
           subpaths: ['.', 'migration-cli', 'control-api', 'config-types', 'init-contribution'],
+          schemaFiles: 'output-schemas',
           unpublished: {
             'contract-emit': 'only the Vite plugin, another package of the toolchain, imports it',
             'control-api/testing': 'nothing imports it',
-            'init-output': 'nothing imports it',
           },
         },
         {

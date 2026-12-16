@@ -47,7 +47,10 @@ interface PlannedOperation {
 }
 
 interface AppliedStatementReport {
-  readonly description: string;
+  readonly statement: {
+    readonly kind: string;
+    readonly subject?: { readonly namespaceId?: string; readonly model?: string };
+  };
   readonly operationIndexes: readonly number[];
 }
 
@@ -172,7 +175,7 @@ async function expectSettled(
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }
@@ -253,9 +256,23 @@ withTempDir(({ createTempDir }) => {
           planned.operations.filter(({ operationClass }) => operationClass !== 'widening'),
           'N1.04: renames only',
         ).toEqual([]);
-        expect(planned.appliedStatements.map(({ description }) => description)).toEqual([
-          'rename namespace "billing" to "finance"',
-          'rename model "billing.Invoice" to "finance.Bill"',
+        expect(planned.appliedStatements).toMatchObject([
+          {
+            statement: {
+              kind: 'rename',
+              entity: 'namespace',
+              fromCoordinate: { namespaceId: 'billing' },
+              toCoordinate: { namespaceId: 'finance' },
+            },
+          },
+          {
+            statement: {
+              kind: 'rename',
+              entity: 'model',
+              fromCoordinate: { namespaceId: 'billing', model: 'Invoice' },
+              toCoordinate: { namespaceId: 'finance', model: 'Bill' },
+            },
+          },
         ]);
         expect(planned.source).toContain("this.renameSchema({ schema: 'billing', to: 'finance' })");
 
@@ -319,16 +336,18 @@ withTempDir(({ createTempDir }) => {
           `N3.05: db update --delete billing: ${JSON.stringify(engineError(update))}`,
         ).toBe(0);
         const updated = parseJsonOutput<{
-          plan: { operations: readonly PlannedOperation[] };
+          operations: readonly PlannedOperation[];
           appliedStatements: readonly AppliedStatementReport[];
         }>(update);
-        expect(updated.plan.operations.map(({ label }) => label).at(-1)).toBe(
-          'Drop schema "billing"',
-        );
-        expect(updated.appliedStatements.map(({ description }) => description).sort()).toEqual([
-          'delete model "billing.Invoice"',
-          'delete model "billing.Receipt"',
-        ]);
+        expect(updated.operations.map(({ label }) => label).at(-1)).toBe('Drop schema "billing"');
+        expect(
+          updated.appliedStatements
+            .map(
+              ({ statement }) =>
+                `${statement.kind} ${statement.subject?.namespaceId}.${statement.subject?.model}`,
+            )
+            .sort(),
+        ).toEqual(['delete billing.Invoice', 'delete billing.Receipt']);
         expect(await schemas(db.connectionString), 'N3.06: the schema is gone').toEqual([]);
         await expectSettled(ctx, 'db update', undefined, 'N3.07');
       },

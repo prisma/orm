@@ -7,6 +7,11 @@
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import { requireSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
 import {
+  SQL_CHAR_CODEC_ID,
+  SQL_RAW_CODEC_ID,
+  SQL_VARCHAR_CODEC_ID,
+} from '@internal/sql-relational-core/ast';
+import {
   PG_BIT_CODEC_ID,
   PG_BOOL_CODEC_ID,
   PG_BYTEA_CODEC_ID,
@@ -35,9 +40,6 @@ import {
   PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID,
   PG_TIMETZ_CODEC_ID,
   PG_VARBIT_CODEC_ID,
-  SQL_CHAR_CODEC_ID,
-  SQL_RAW_CODEC_ID,
-  SQL_VARCHAR_CODEC_ID,
 } from '@internal/target-postgres/codec-ids';
 
 export const textColumn = {

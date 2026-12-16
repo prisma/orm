@@ -237,7 +237,7 @@ withTempDir(({ createTempDir }) => {
           const rollback = await runMigrate(project, ['--to', `${second}^`, '--json']);
 
           expect(rollback.presented?.data).toMatchObject({
-            signatureHash: project.toHash,
+            signature: { storageHash: project.toHash },
             advancedRef: { name: 'db', hash: project.toHash },
           });
           expect(refPointerHash(refsDir, 'db')).toBe(project.toHash);
@@ -451,9 +451,9 @@ withTempDir(({ createTempDir }) => {
           ]);
 
           expect(run.exitCode).not.toBe(0);
-          expect(run.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: { ok: false, error: { code: 'MIGRATION.INVALID_REF_NAME' } },
+          expect(run.envelope).toMatchObject({
+            ok: false,
+            error: { code: 'MIGRATION.INVALID_REF_NAME' },
           });
         });
       },
@@ -501,7 +501,7 @@ withTempDir(({ createTempDir }) => {
           ]);
 
           expect(run.exitCode).not.toBe(0);
-          expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
+          expect(run.envelope).toMatchObject({ ok: false });
           expect(refFilesAbsent(refsDir, 'staging')).toBe(true);
         });
       },
@@ -509,14 +509,16 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'reports advancedRef as null with --no-advance-ref',
+      'leaves advancedRef out with --no-advance-ref',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = await seedPlannedMigration(createTempDir, connectionString);
 
           const run = await runMigrate(project, ['--no-advance-ref', '--json']);
 
-          expect(run.presented?.data).toMatchObject({ advancedRef: null });
+          expect(run.exitCode).toBe(0);
+          expect(run.presented?.data).toMatchObject({ mode: 'apply' });
+          expect(run.presented?.data).not.toHaveProperty('advancedRef');
         });
       },
       timeouts.spinUpPpgDev,

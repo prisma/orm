@@ -1,5 +1,5 @@
 import { CliStructuredError } from '@internal/errors/control';
-import type { ErroredEnvelope, LoadedConfig, MountedTree, StreamEvent } from '@prisma/cli-engine';
+import type { LoadedConfig, MountedTree } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -8,7 +8,9 @@ import type { ContractEmitResult } from '../../src/control-api/types';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import type { ContractEmitCommandDeps } from '../../src/orm/contract/emit';
 import { createContractEmitCommand } from '../../src/orm/contract/emit';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 
 /**
  * The command is mounted from the factory with the operation injected, so no
@@ -84,14 +86,6 @@ function harness(config: Record<string, unknown> = ormConfig()) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return terminal.envelope;
-}
-
 /** A loader that records every call, so a second config load is visible. */
 function countingLoader(config: Record<string, unknown> = ormConfig()): {
   readonly calls: string[];
@@ -111,23 +105,22 @@ function countingLoader(config: Record<string, unknown> = ormConfig()): {
 }
 
 describe('contract emit', () => {
-  it('settles as a completed envelope carrying the emit document', async () => {
+  it('settles as a completed envelope carrying the hashes and the files, in a result its published schema describes', async () => {
     const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      storageHash: 'storage-hash',
-      executionHash: 'execution-hash',
-      profileHash: 'profile-hash',
-      outDir: OUTPUT_DIR,
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('contract emit', run.envelope)).toEqual({
+      contract: {
+        storageHash: 'storage-hash',
+        executionHash: 'execution-hash',
+        profileHash: 'profile-hash',
+      },
       files: {
         json: join(OUTPUT_DIR, 'contract.json'),
         dts: join(OUTPUT_DIR, 'contract.d.ts'),
       },
       pinnedFiles: [],
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -231,6 +224,21 @@ describe('contract emit', () => {
     const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
 
     expect(run.stdout).toBe('generated/contract.json\ngenerated/contract.d.ts\n');
+  });
+
+  it('escapes a newline and a tab in an emitted path, so each path stays one line', async () => {
+    executeContractEmit.mockResolvedValue(
+      emitResult({
+        files: {
+          json: join(OUTPUT_DIR, 'odd\nname.json'),
+          dts: join(OUTPUT_DIR, 'tab\there.d.ts'),
+        },
+      }),
+    );
+
+    const run = await harness().run(['contract', 'emit'], { cwd: PROJECT_DIR });
+
+    expect(run.stdout).toBe('generated/odd\\nname.json\ngenerated/tab\\there.d.ts\n');
   });
 
   it('ships the header, the outcome and the hashes as blocks', async () => {
@@ -384,7 +392,13 @@ describe('contract emit', () => {
     it('carries it in the JSON document', async () => {
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
-      expect(run.presented?.data).toMatchObject({ rewrittenSnapshot });
+      expect(run.presented?.data).toMatchObject({
+        rewrittenSnapshot: {
+          path: rewrittenSnapshot.dir,
+          previousProfileHash: rewrittenSnapshot.previousProfileHash,
+          profileHash: rewrittenSnapshot.profileHash,
+        },
+      });
     });
   });
 
@@ -421,11 +435,8 @@ describe('contract emit', () => {
     async function warningFor(left: ContractEmitResult['snapshotLeftAlone']) {
       executeContractEmit.mockResolvedValue(emitResult({ snapshotLeftAlone: left }));
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
-      const terminal = run.json.at(-1);
-      const diagnostic =
-        terminal?.kind === 'result' && terminal.envelope.ok
-          ? terminal.envelope.diagnostics?.[0]
-          : undefined;
+      const envelope = run.envelope;
+      const diagnostic = envelope?.ok ? envelope.diagnostics[0] : undefined;
       return { why: diagnostic?.why, fix: diagnostic?.nextActions?.[0]?.label };
     }
 
@@ -433,8 +444,8 @@ describe('contract emit', () => {
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
       expect(run.exitCode).toBe(0);
-      const terminal = run.json.at(-1);
-      expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+      const envelope = run.envelope;
+      expect(envelope).toMatchObject({
         ok: true,
         diagnostics: [warning],
       });
@@ -538,19 +549,21 @@ describe('contract emit', () => {
     ]);
   });
 
-  it('reports the emitter dependency warning as a warning event', async () => {
+  it('reports the type packages contract.d.ts needs and that are not installed as a warn diagnostic', async () => {
     executeContractEmit.mockResolvedValue(
-      emitResult({ validationWarning: 'sample dependency warning' }),
+      emitResult({ missingTypePackages: ['@prisma/orm-postgres'] }),
     );
 
     const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'sample dependency warning',
-    });
+    expect(run.envelope?.diagnostics).toMatchObject([
+      {
+        code: 'CONTRACT.TYPE_PACKAGES_MISSING',
+        severity: 'warn',
+        meta: { packages: ['@prisma/orm-postgres'] },
+      },
+    ]);
   });
 
   describe('contract source warnings', () => {
@@ -583,8 +596,8 @@ describe('contract emit', () => {
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
       expect(run.exitCode).toBe(0);
-      const terminal = run.json.at(-1);
-      expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+      const envelope = run.envelope;
+      expect(envelope).toMatchObject({
         ok: true,
         diagnostics: [expect.objectContaining(diagnostic)],
       });
@@ -645,8 +658,8 @@ describe('contract emit', () => {
 
       const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
 
-      const terminal = run.json.at(-1);
-      expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+      const envelope = run.envelope;
+      expect(envelope).toMatchObject({
         diagnostics: [expect.objectContaining(diagnostic)],
       });
     });
@@ -662,9 +675,7 @@ describe('contract emit', () => {
     );
 
     const run = await harness().run(['contract', 'emit', '--json'], { cwd: PROJECT_DIR });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({

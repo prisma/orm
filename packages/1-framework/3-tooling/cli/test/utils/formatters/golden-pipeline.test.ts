@@ -101,7 +101,7 @@ function goldenInputToGraph(golden: ScenarioGolden): MigrationGraph {
 // For flat goldens: normal mode (no edge annotations).
 // For focus goldens: path-highlight mode with edgeAnnotationsByHash built from
 //   golden.onPath (marking those migration names as on-path, the rest as off-path).
-//   This mirrors how migrate --show calls the renderer.
+//   This mirrors how migrate --dry-run calls the renderer.
 // ---------------------------------------------------------------------------
 function renderReal(golden: ScenarioGolden): string {
   const graph = goldenInputToGraph(golden);

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { cleanupRefProjects, HASH_A, harness, refPointerPath } from './ref-fixtures';
 import {
   PLAIN_REF,
@@ -75,22 +76,15 @@ describe('ref policy delete', () => {
       '--json',
     ]);
 
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      ref: 'production',
-      policies: { change: null, dataProtection: { dataLoss: null, accessWidening: null } },
+    expect(resultMatchingOutputSchema('migration ref policy delete', run.envelope)).toEqual({
+      ref: { name: 'production' },
+      policies: {},
       changes: [
-        { setting: 'change', before: ['migrate'], after: null, effect: 'loosens' },
-        {
-          setting: 'dataProtection.dataLoss',
-          before: 'data-loss-forbidden',
-          after: null,
-          effect: 'loosens',
-        },
+        { setting: 'change', before: ['migrate'], effect: 'loosens' },
+        { setting: 'dataProtection.dataLoss', before: 'data-loss-forbidden', effect: 'loosens' },
         {
           setting: 'dataProtection.accessWidening',
           before: 'access-widening-permitted',
-          after: null,
           effect: 'unchanged',
         },
       ],
@@ -213,17 +207,15 @@ describe('ref policy delete', () => {
 
     const run = await runPolicy(dir, ['delete', 'production', '--json']);
 
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        error: { summary: 'No setting to delete', why: 'No setting was named to remove.' },
-        nextActions: [
-          {
-            kind: 'user-choice',
-            label:
-              'Name at least one setting after the ref name: change, dataProtection.dataLoss, dataProtection.accessWidening, data-loss or access-widening.',
-          },
-        ],
-      },
+    expect(run.envelope).toMatchObject({
+      error: { summary: 'No setting to delete', why: 'No setting was named to remove.' },
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Name at least one setting after the ref name: change, dataProtection.dataLoss, dataProtection.accessWidening, data-loss or access-widening.',
+        },
+      ],
     });
   });
 
@@ -259,7 +251,7 @@ describe('ref policy delete', () => {
       const run = await runPolicy(dir, ['delete', ...args, '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({ envelope: { ok: false, error: { code } } });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code } });
       expect(await Promise.all([path, brokenPath, headPath].map(readText))).toEqual(before);
     });
 
@@ -270,20 +262,18 @@ describe('ref policy delete', () => {
       const run = await runPolicy(dir, ['delete', 'production', 'change', '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.INVALID_REF_FILE',
-            why: expect.stringContaining('extra must be removed'),
-          },
-          nextActions: [
-            {
-              kind: 'user-choice',
-              label: expect.stringContaining('{ "formatVersion": 1, "hash"'),
-            },
-          ],
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.INVALID_REF_FILE',
+          why: expect.stringContaining('extra must be removed'),
         },
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: expect.stringContaining('{ "formatVersion": 1, "hash"'),
+          },
+        ],
       });
       expect(await readText(path)).toBe(unknownField);
     });
@@ -294,9 +284,7 @@ describe('ref policy delete', () => {
       const run = await runPolicy(dir, ['delete', 'staging', 'change', '--json']);
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        envelope: { ok: false, error: { code: 'MIGRATION.UNKNOWN_REF' } },
-      });
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.UNKNOWN_REF' } });
     });
   });
 

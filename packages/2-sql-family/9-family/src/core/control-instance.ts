@@ -66,7 +66,7 @@ import type { JsonObject } from '@internal/utils/json';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { enforceSqlDataTypeInvariants } from './assembly';
 import { assertContractMatchesStack } from './contract-stack-checks';
-import type { SqlControlAdapter } from './control-adapter';
+import type { SqlContractStore, SqlControlAdapter } from './control-adapter';
 import type {
   SqlControlTargetDescriptor,
   SqlDescribedContractSpace,
@@ -323,8 +323,7 @@ export interface SqlControlFamilyInstance
   }): Promise<void>;
 
   /**
-   * Appends a ledger entry for `space`; see
-   * `SqlControlAdapter.writeLedgerEntry`.
+   * Appends a ledger entry for `space`. When `entry.destinationContractJson` is present and the target's adapter descriptor declares a contract store, the contract is stored first, on the same driver, so a failed store leaves no ledger row. See `SqlControlAdapter.writeLedgerEntry`.
    */
   writeLedgerEntry(options: {
     readonly driver: SqlControlDriverInstance<string>;
@@ -336,13 +335,19 @@ export interface SqlControlFamilyInstance
       readonly migrationName: string;
       readonly migrationHash: string;
       readonly operations: readonly unknown[];
-      readonly destinationContractJson?: unknown;
+      readonly destinationContractJson: unknown;
     };
   }): Promise<void>;
 
   toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview;
 
   storageNameOf(operation: MigrationPlanOperation): string;
+
+  /** Present only when the target's adapter descriptor declares a contract store; see `ContractStoreCapable`. */
+  readContract?(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly storageHash: string;
+  }): Promise<unknown>;
 }
 
 export type SqlFamilyInstance = SqlControlFamilyInstance;
@@ -581,6 +586,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
   let controlAdapter: SqlControlAdapter<string> | undefined;
   const getControlAdapter = (): SqlControlAdapter<string> =>
     (controlAdapter ??= adapter.create(stack));
+  const contractStore = blindCast<
+    SqlContractStore<string> | undefined,
+    'the adapter descriptor contract store works on the same adapter and driver as getControlAdapter, widened to string'
+  >(adapter.contractStore);
 
   const targetSerializer = blindCast<
     {
@@ -1062,10 +1071,19 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         readonly migrationName: string;
         readonly migrationHash: string;
         readonly operations: readonly unknown[];
-        readonly destinationContractJson?: unknown;
+        readonly destinationContractJson: unknown;
       };
     }): Promise<void> {
-      return getControlAdapter().writeLedgerEntry(options.driver, options.space, options.entry);
+      const { destinationContractJson, ...ledgerEntry } = options.entry;
+      if (destinationContractJson !== undefined && contractStore !== undefined) {
+        await contractStore.storeContract({
+          adapter: getControlAdapter(),
+          driver: options.driver,
+          storageHash: ledgerEntry.to,
+          contractJson: destinationContractJson,
+        });
+      }
+      return getControlAdapter().writeLedgerEntry(options.driver, options.space, ledgerEntry);
     },
     async introspect(options: {
       readonly driver: SqlControlDriverInstance<string>;
@@ -1307,5 +1325,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         }),
       };
     },
+
+    ...(contractStore === undefined
+      ? {}
+      : {
+          readContract(options: {
+            readonly driver: SqlControlDriverInstance<string>;
+            readonly storageHash: string;
+          }): Promise<unknown> {
+            return contractStore.readContract({
+              adapter: getControlAdapter(),
+              driver: options.driver,
+              storageHash: options.storageHash,
+            });
+          },
+        }),
   };
 }

@@ -1,19 +1,3 @@
-export type {
-  Activity,
-  ActivityEndedResult,
-  ActivityFinalizedResult,
-  ActivityInterceptResult,
-  ActivityParent,
-  ClientActivity,
-  ClientActivityEnd,
-  ClientActivityKind,
-  ClientActivityResult,
-  ExecuteInterceptResult,
-  QueryInterceptResult,
-  RuntimeLog as Log,
-  RuntimeMode,
-  StartActivity,
-} from '@internal/framework-components/runtime';
 export {
   type ActivityExecuteOptions,
   type ActivityHandle,

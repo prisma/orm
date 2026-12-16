@@ -1,5 +1,9 @@
-import type { ContractSourceContext, PslParserOptions } from '@internal/config/config-types';
-import { loadConfig, type PrismaConfig, requireConfigSections } from '@internal/config-loader';
+import type {
+  ContractSourceContext,
+  PrismaConfig,
+  PslParserOptions,
+} from '@internal/config/config-types';
+import { loadConfig, requireConfigSections } from '@internal/config-loader';
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import type { ControlStack } from '@internal/framework-components/control';

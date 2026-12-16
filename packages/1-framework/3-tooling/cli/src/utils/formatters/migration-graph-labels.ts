@@ -47,7 +47,7 @@ export interface MigrationEdgeAnnotation {
   readonly operationCount?: number;
   readonly invariants?: readonly string[];
   /**
-   * Path-highlight annotation for `migrate --show` preview.
+   * Path-highlight annotation for `migrate --dry-run` preview.
    * - `'on-path'`: migration is on the chosen path; rendered in bright green.
    * - `'off-path'`: migration is off the chosen path; fully drawn but dim grey.
    */
@@ -89,7 +89,7 @@ function rolePainter(
 }
 
 /**
- * The two label styles used in `migrate --show` path-highlight mode.
+ * The two label styles used in `migrate --dry-run` path-highlight mode.
  *
  * - `onPath`: emphasized name, neutral hashes (the on-path lane glyphs are
  *   coloured by the grid renderer, not here).
@@ -335,7 +335,7 @@ export function formatMigrationLabel(
 }
 
 /**
- * Format a single on-path migration row for the `migrate --show` run-list.
+ * Format a single on-path migration row for the `migrate --dry-run` run-list.
  * Shares PATH_HIGHLIGHT_STYLES.onPath with the graph tree so the run-list and
  * the graph are byte-for-byte identical in their name/hash columns.
  */

@@ -245,17 +245,23 @@ export function runInScratch(scratchDir: string, scriptSource: string): string {
 
 /**
  * All import subpaths of an installed package: the exports-map keys minus
- * `./package.json` and minus `./bin/*`, which exist so a facade can forward
- * a command and run the program when imported.
+ * `./package.json`, minus `./bin/*`, which exist so a facade can forward
+ * a command and run the program when imported, and minus every subpath whose
+ * target is a `.json` file, which is data, not a module.
  */
 export function importSubpaths(installedPackageDir: string): string[] {
   const exports = readManifest(installedPackageDir)['exports'];
   if (!isRecord(exports)) {
     throw new ShellTestError(`${installedPackageDir}/package.json has no exports`);
   }
-  return Object.keys(exports).filter(
-    (key) => key !== './package.json' && !key.startsWith('./bin/'),
-  );
+  return Object.entries(exports)
+    .filter(
+      ([key, target]) =>
+        key !== './package.json' &&
+        !key.startsWith('./bin/') &&
+        !(typeof target === 'string' && target.endsWith('.json')),
+    )
+    .map(([key]) => key);
 }
 
 /**

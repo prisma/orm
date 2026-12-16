@@ -31,6 +31,7 @@ import type { CliInvocation } from '../../src/utils/printed-command';
 import { databaseConfig } from '../helpers/database-config';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const DEFAULT = { kind: 'default' } as const;
 
@@ -136,6 +137,7 @@ function migrate(args: {
       'no path is found, so no runner is created'
     >({}),
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: join(args.projectDir, 'migrations'),
     extensions: [],
     targetId: 'postgres',
@@ -183,7 +185,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        signatureHash: DELETED,
+        signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         lastGraphHash: APP_HEAD,
@@ -229,7 +231,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        signatureHash: DELETED,
+        signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         missingMigrations: [],

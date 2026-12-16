@@ -1,9 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { Contract } from '@internal/contract/types';
-import {
-  createControlStack,
-  type DatabasePolicyDifference,
-} from '@internal/framework-components/control';
+import { createControlStack } from '@internal/framework-components/control';
 import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
@@ -31,6 +28,7 @@ import {
   loadContractSpaceAggregateForCli,
   refuseContractSpaceIntegrity,
 } from '../control-api/operations/contract-space-aggregate-loader';
+import { contractStoringOfConfig } from '../control-api/operations/contract-storing';
 import { databasePoliciesInForce } from '../control-api/operations/database-policies';
 import { refuseUnknownInvariants } from '../control-api/operations/invariants';
 import { planEverySpace } from '../control-api/operations/migrate';
@@ -44,12 +42,7 @@ import {
   resolveContractRef,
   retryCommandFor,
 } from '../control-api/operations/ref-resolution';
-import type {
-  CreateControlClient,
-  MigratePathDecision,
-  MigrateTarget,
-  PerSpaceExecutionEntry,
-} from '../control-api/types';
+import type { CreateControlClient, MigrateSuccess, MigrateTarget } from '../control-api/types';
 import { errorAdvanceRefArgConflict, errorContractValidationFailed } from '../utils/cli-errors';
 import {
   closeQuietly,
@@ -75,7 +68,6 @@ import {
   rerunFlags,
 } from '../utils/printed-command';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
-import { dataLine } from './data-lines';
 import { perSpaceBlocks } from './db/migration-blocks';
 import { prepareMigrationRun } from './db/prepare';
 import {
@@ -86,6 +78,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './db/ref-advancement';
+import { runFindingsCollector } from './db/run-findings';
 import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import {
@@ -97,35 +90,20 @@ import {
 } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
+import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
+import { outputSchemaSpecifier } from './output/schema-files';
 import { reportPrismaContractSpaceApplied } from './prisma-contract-space-report';
 import { controlProgressReporter } from './progress';
 
-/** What `migrate --show` reports. Read-only; no writes performed. */
+/** What `migrate --dry-run` reports. Read-only; no writes performed. */
 interface MigrateShowDocument {
-  readonly ok: true;
   readonly migrations: readonly MigrateShowMigration[];
   readonly summary: string;
 }
 
 interface MigrateDocument {
-  readonly ok: boolean;
-  readonly migrationsApplied: number;
-  readonly migrationsTotal: number;
-  readonly signatureHash: string;
-  readonly applied: readonly {
-    readonly spaceId: string;
-    readonly dirName: string;
-    readonly migrationHash: string;
-    readonly from: string;
-    readonly to: string;
-    readonly operationsExecuted: number;
-  }[];
-  readonly summary: string;
-  readonly perSpace: readonly PerSpaceExecutionEntry[];
-  readonly pathDecision?: MigratePathDecision;
-  readonly timings: { readonly total: number };
-  readonly advancedRef?: { readonly name: string; readonly hash: string } | null;
-  readonly databasePoliciesUpdated?: readonly DatabasePolicyDifference[];
+  readonly success: MigrateSuccess;
+  readonly advancedRef: { readonly name: string; readonly hash: string } | null;
 }
 
 function statusAction(invocation: CliInvocation): NextAction {
@@ -161,6 +139,7 @@ function fromField(from: string): string | undefined {
  */
 function showPresentations(inputs: {
   readonly document: MigrateShowDocument;
+  readonly output: DbMigrateOutput;
   readonly graph: string;
   readonly runList: readonly string[];
   readonly migrationsDir: string;
@@ -168,13 +147,16 @@ function showPresentations(inputs: {
   readonly from: string | undefined;
   readonly to: string | undefined;
 }): Presentations {
-  const { document, graph, runList } = inputs;
+  const { document, graph, runList, output } = inputs;
   const count = document.migrations.length;
   return {
     stdout: () =>
-      document.migrations.map((migration) =>
-        dataLine([migration.spaceId, migration.dirName, fromField(migration.from), migration.to]),
-      ),
+      document.migrations.map((migration) => [
+        migration.spaceId,
+        migration.dirName,
+        fromField(migration.from),
+        migration.to,
+      ]),
     next: () => [],
     human: (): readonly Block[] => [
       {
@@ -199,30 +181,28 @@ function showPresentations(inputs: {
             { kind: 'drawing' as const, lines: toneDrawing(runList.join('\n')) },
           ]),
     ],
-    json: () => document,
+    json: () => output,
   };
 }
 
 function applyPresentations(inputs: {
   readonly document: MigrateDocument;
+  readonly output: DbMigrateOutput;
   readonly migrationsDir: string;
   readonly database: string | undefined;
   readonly to: string | undefined;
   readonly invocation: CliInvocation;
 }): Presentations {
-  const { document } = inputs;
-  const advanced = document.advancedRef;
+  const { success, advancedRef: advanced } = inputs.document;
   return {
     stdout: () =>
-      document.applied.map((migration) =>
-        dataLine([
-          migration.spaceId,
-          migration.dirName,
-          fromField(migration.from),
-          migration.to,
-          migration.operationsExecuted,
-        ]),
-      ),
+      success.applied.map((migration) => [
+        migration.spaceId,
+        migration.dirName,
+        fromField(migration.from),
+        migration.to,
+        migration.operationsExecuted,
+      ]),
     human: (): readonly Block[] => [
       {
         kind: 'fields',
@@ -233,9 +213,9 @@ function applyPresentations(inputs: {
           ...(inputs.to === undefined ? [] : [{ label: 'to', value: inputs.to }]),
         ],
       },
-      { kind: 'summary', status: 'ok', text: document.summary },
-      ...(document.perSpace.length === 0 ? [] : perSpaceBlocks(document.perSpace, 'apply')),
-      ...(advanced === null || advanced === undefined
+      { kind: 'summary', status: 'ok', text: success.summary },
+      ...(success.perSpace.length === 0 ? [] : perSpaceBlocks(success.perSpace, 'apply')),
+      ...(advanced === null
         ? []
         : [
             {
@@ -248,7 +228,7 @@ function applyPresentations(inputs: {
             },
           ]),
     ],
-    json: () => document,
+    json: () => inputs.output,
     next: () => [statusAction(inputs.invocation)],
   };
 }
@@ -315,7 +295,7 @@ export function createMigrateCommand(
         'Walks every contract space (app + extensions) and applies pending on-disk\n' +
         'migrations in canonical order (extensions alphabetically, then app). It\n' +
         'replays the on-disk migration graph and never invents an edge. Use --to to\n' +
-        'target a specific contract and --show for a read-only preview of the route\n' +
+        'target a specific contract and --dry-run for a read-only preview of the route\n' +
         'it would take.\n' +
         `${REF_ADVANCEMENT_HELP}\n` +
         'No ref advances to the empty contract.',
@@ -324,10 +304,11 @@ export function createMigrateCommand(
         'db migrate --db $DATABASE_URL',
         'db migrate --no-advance-ref',
         'db migrate --to production',
-        'db migrate --show',
-        'db migrate --show --from @contract --to production',
+        'db migrate --dry-run',
+        'db migrate --dry-run --from @contract --to production',
       ],
     },
+    outputSchema: outputSchemaSpecifier('db migrate'),
     args: {
       flags: {
         db: dbFlag,
@@ -337,10 +318,10 @@ export function createMigrateCommand(
         }),
         advanceRef: advanceRefFlag,
         noAdvanceRef: noAdvanceRefFlag,
-        show: flag.boolean({ brief: 'Preview the migration route without applying (read-only)' }),
+        dryRun: flag.boolean({ brief: 'Preview the migration route without applying (read-only)' }),
         permitPolicyChange: permitPolicyChangeFlag,
         from: flag.string({
-          brief: `From-state for the --show preview (${ALL_CONTRACT_REF_FORMS})`,
+          brief: `From-state for the --dry-run preview (${ALL_CONTRACT_REF_FORMS})`,
           placeholder: 'contract',
         }),
       },
@@ -357,7 +338,7 @@ export function createMigrateCommand(
       // all live under rather than the app subspace.
       const migrationsRelative = displayPath(migrationsDirFor(ctx.config), ctx.cwd);
 
-      if (args.flags.show) {
+      if (args.flags.dryRun) {
         const planned = await executeMigrateShowPlan({
           config: ctx.config,
           cwd: ctx.cwd,
@@ -380,16 +361,29 @@ export function createMigrateCommand(
         };
         const rendering = renderMigrateShowGraph(plan, paint);
         const document: MigrateShowDocument = {
-          ok: true,
           migrations: plan.migrations,
           summary: plan.summary,
         };
         const dbConnection = args.flags.db ?? ctx.config.db?.connection;
+        const plannedRef = refAdvancementDecision(
+          args.flags,
+          ctx.isCI,
+          plan.targetHash === EMPTY_CONTRACT_HASH,
+        );
+        const output = dbMigrateOutputOf({
+          mode: 'plan',
+          migrations: plan.migrations,
+          perSpace: plan.perSpace,
+          pathDecision: plan.pathDecision,
+          advancedRef:
+            plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
+        });
         return ok(
           ctx.present(
-            { data: document },
+            { data: output },
             showPresentations({
               document,
+              output,
               graph: rendering.graphOutput,
               runList: migrateShowRunListRows(plan.migrations, rendering, paint),
               migrationsDir: migrationsRelative,
@@ -404,8 +398,13 @@ export function createMigrateCommand(
         );
       }
 
+      const storing = contractStoringOfConfig(ctx.config);
+      if (!storing.ok) {
+        return notOk(normalizeError(storing.failure));
+      }
       const liveTarget = isLiveSignatureRef(args.flags.to);
       const startedAt = Date.now();
+      const findings = runFindingsCollector();
       const prepared = await prepareMigrationRun({
         config: ctx.config,
         cwd: ctx.cwd,
@@ -490,7 +489,9 @@ export function createMigrateCommand(
       const diagnostics: Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
-        const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate();
+        const prismaContractSpace = await client.bringPrismaContractSpaceUpToDate(
+          ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
+        );
         const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
         if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
@@ -618,7 +619,8 @@ export function createMigrateCommand(
         }
 
         const applied = await client.migrate({
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db migrate', ctx.cwd),
+          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db migrate', ctx.cwd),
           contract: applyContract,
           migrationsDir,
           invocation: {
@@ -634,8 +636,9 @@ export function createMigrateCommand(
           prismaContractSpaceApplied,
         });
         if (!applied.ok) {
-          return notOk(normalizeError(applied.failure));
+          return notOk(findings.failure(normalizeError(applied.failure)));
         }
+        diagnostics.push(...findings.diagnostics());
         const { value } = applied;
 
         const invocation = cliInvocation(ctx, args.flags.db);
@@ -662,19 +665,7 @@ export function createMigrateCommand(
           diagnostics.push(refNotAdvancedToEmptyDiagnostic(invocation, staleDbRef.hash));
         }
 
-        document = {
-          ok: true,
-          migrationsApplied: value.migrationsApplied,
-          migrationsTotal: value.applied.length,
-          signatureHash: value.signatureHash,
-          applied: value.applied,
-          summary: value.summary,
-          perSpace: value.perSpace,
-          ...ifDefined('pathDecision', value.pathDecision),
-          timings: { total: Date.now() - startedAt },
-          advancedRef,
-          ...ifDefined('databasePoliciesUpdated', value.databasePoliciesUpdated),
-        };
+        document = { success: value, advancedRef };
       } catch (error) {
         return notOk(
           normalizeError(
@@ -690,14 +681,16 @@ export function createMigrateCommand(
       ctx.report({
         kind: 'message',
         severity: 'verbose',
-        text: `Total time: ${document.timings.total}ms`,
+        text: `Total time: ${Date.now() - startedAt}ms`,
       });
 
+      const output = dbMigrateApplyOutputOf(document.success, document.advancedRef);
       return ok(
         ctx.present(
-          { data: document, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
+          { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           applyPresentations({
             document,
+            output,
             migrationsDir: migrationsRelative,
             database: prepared.value.database,
             to: args.flags.to,

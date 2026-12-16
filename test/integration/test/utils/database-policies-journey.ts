@@ -362,6 +362,5 @@ export async function insertDuplicateUsers(project: PolicyProject): Promise<void
 export async function schemaOf(project: PolicyProject): Promise<unknown> {
   const shown = await runDbSchema(project.ctx, ['--json']);
   expect(shown.exitCode, `db schema: ${shown.stdout}\n${shown.stderr}`).toBe(0);
-  const { timings: _timings, ...schema } = parseJsonOutput<{ readonly timings?: unknown }>(shown);
-  return schema;
+  return parseJsonOutput(shown);
 }

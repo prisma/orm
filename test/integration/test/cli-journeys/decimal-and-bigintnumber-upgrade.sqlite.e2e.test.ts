@@ -103,7 +103,6 @@ function query(dbPath: string, sql: string): readonly Record<string, unknown>[] 
 interface PlanOutput {
   readonly operations: readonly { readonly id: string }[];
   readonly changedStorageEntities: readonly unknown[];
-  readonly summary: string;
 }
 
 withTempDir(({ createTempDir }) => {

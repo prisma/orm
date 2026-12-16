@@ -32,12 +32,6 @@ import { refPolicyShowCommand } from './ref/policy/show';
 import { refSetCommand } from './ref/set';
 
 /**
- * The engine derives each diagnostic's docs link from this base plus the
- * dotted code.
- */
-const DOCS_BASE_URL = `${DOCS_BASE}/`;
-
-/**
  * The ORM's commands by name, with the control client factory the database commands use, so tests can mount the
  * same commands over a control-client double. The family holds them over the real client.
  */
@@ -103,13 +97,19 @@ function v7Command(
 /**
  * The invocations the ORM retired, and the Prisma 7 commands, so an old command line gets the replacement or a link to the docs rather than a spelling suggestion. Replacements name the binary as `{bin}`; the engine substitutes the shell's own name.
  *
- * The four flag redirects name `migration status`, which the engine requires to be a mounted command.
+ * The flag redirects name `db migrate` and `migration status`, which the engine requires to be mounted commands.
  */
 const redirects: readonly RedirectSpec[] = [
   {
     from: 'migration apply',
     replacement: '{bin} db migrate --to <contract>',
     reason: 'Applying a migration is a move to a target contract, not a verb of its own.',
+  },
+  {
+    from: 'db migrate',
+    flag: 'show',
+    replacement: '{bin} db migrate --dry-run',
+    reason: 'A read-only preview is --dry-run, as in db init and db update.',
   },
   {
     from: 'migration status',
@@ -228,6 +228,6 @@ const redirects: readonly RedirectSpec[] = [
 export const ormCommandFamily = defineCommandFamily({
   configSection: ormConfigSection,
   commands: createOrmCommands(createControlClient),
-  docsBaseUrl: DOCS_BASE_URL,
+  docsBaseUrl: DOCS_BASE,
   redirects,
 });

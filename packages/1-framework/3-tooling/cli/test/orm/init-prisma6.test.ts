@@ -5,6 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { initWarnings } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
   flags,
@@ -397,11 +398,11 @@ describe(
 
         expect(run.exitCode).toBe(0);
         expect(manifest).not.toHaveProperty('type');
-        expect(run.presented?.data).toMatchObject({
-          warnings: expect.arrayContaining([
+        expect(initWarnings(run)).toEqual(
+          expect.arrayContaining([
             'prisma/schema.prisma is a Prisma 6 MongoDB schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest. Run `prisma orm init` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.',
           ]),
-        });
+        );
         expect(existsSync(join(projectDir, 'prisma/schema.prisma'))).toBe(true);
         expect(installs).toBe(0);
       },

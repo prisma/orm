@@ -1,5 +1,6 @@
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { cleanupRefProjects, harness } from './ref-fixtures';
 import {
   PLAIN_REF,
@@ -12,7 +13,7 @@ import {
 afterEach(cleanupRefProjects);
 
 describe('ref policy show', () => {
-  it('returns every setting, null where the ref declares nothing, and no changes', async () => {
+  it('returns the settings the ref declares, leaving out the others', async () => {
     const { dir } = await projectWithRef('production', {
       ...PLAIN_REF,
       policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
@@ -21,14 +22,9 @@ describe('ref policy show', () => {
     const run = await runPolicy(dir, ['show', 'production', '--json']);
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      ref: 'production',
-      policies: {
-        change: ['migrate'],
-        dataProtection: { dataLoss: 'data-loss-forbidden', accessWidening: null },
-      },
-      changes: [],
+    expect(resultMatchingOutputSchema('migration ref policy show', run.envelope)).toEqual({
+      ref: { name: 'production' },
+      policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
     });
   });
 
@@ -96,6 +92,6 @@ describe('ref policy show', () => {
     const run = await runPolicy(dir, ['show', ref, '--json']);
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({ envelope: { ok: false, error: { code } } });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code } });
   });
 });

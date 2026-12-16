@@ -73,25 +73,16 @@ withTempDir(({ createTempDir }) => {
 
             // Verify structure
             expect(jsonOutput).toMatchObject({
-              ok: true,
               mode: 'apply',
-              plan: {
-                targetId: expect.any(String),
-                destination: {
-                  storageHash: expect.any(String),
-                },
-                operations: expect.any(Array),
-              },
+              target: { familyId: 'sql', id: 'postgres' },
+              to: expect.any(String),
+              operations: expect.any(Array),
               execution: {
                 operationsPlanned: expect.any(Number),
                 operationsExecuted: expect.any(Number),
               },
               signature: {
                 storageHash: expect.any(String),
-              },
-              summary: expect.any(String),
-              timings: {
-                total: expect.any(Number),
               },
             });
           });
@@ -168,19 +159,10 @@ withTempDir(({ createTempDir }) => {
 
             // Verify structure
             expect(jsonOutput).toMatchObject({
-              ok: true,
               mode: 'plan',
-              plan: {
-                targetId: expect.any(String),
-                destination: {
-                  storageHash: expect.any(String),
-                },
-                operations: expect.any(Array),
-              },
-              summary: expect.any(String),
-              timings: {
-                total: expect.any(Number),
-              },
+              target: { familyId: 'sql', id: 'postgres' },
+              to: expect.any(String),
+              operations: expect.any(Array),
             });
 
             // Verify no execution in plan mode
@@ -273,18 +255,12 @@ withTempDir(({ createTempDir }) => {
 
             // Verify structure - should be noop with existing signature.
             // The noop case routes through `execute` with an
-            // empty plan; the summary reflects the across-spaces envelope
-            // rather than a bare "already at target" string.
+            // empty plan.
             expect(jsonOutput).toMatchObject({
-              ok: true,
               mode: 'apply',
-              plan: {
-                targetId: expect.any(String),
-                destination: {
-                  storageHash: expect.any(String),
-                },
-                operations: [],
-              },
+              target: { familyId: 'sql', id: 'postgres' },
+              to: expect.any(String),
+              operations: [],
               execution: {
                 operationsPlanned: 0,
                 operationsExecuted: 0,
@@ -292,7 +268,6 @@ withTempDir(({ createTempDir }) => {
               signature: {
                 storageHash: expect.any(String),
               },
-              summary: expect.stringContaining('Applied 0 operation'),
             });
           });
         },

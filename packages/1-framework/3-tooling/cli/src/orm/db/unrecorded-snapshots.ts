@@ -1,17 +1,23 @@
-import type { EngineEvent } from '@prisma/cli-engine';
+import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { UnrecordedSnapshot } from '../../control-api/types';
 import { displayPath } from '../migration/paths';
 
 /** Warns, before `command` applies anything, about a migration it applies whose contract snapshot is present but cannot be read. */
 export function unrecordedSnapshotWarning(
-  report: (event: EngineEvent) => void,
+  add: (diagnostic: Diagnostic) => void,
   command: string,
   cwd: string,
 ): (unrecorded: UnrecordedSnapshot) => void {
-  return (unrecorded) =>
-    report({
-      kind: 'message',
+  return (unrecorded) => {
+    const path = displayPath(unrecorded.path, cwd);
+    add({
+      code: 'MIGRATION.SNAPSHOT_UNRECORDED',
       severity: 'warn',
-      text: `Could not read the contract snapshot ${displayPath(unrecorded.path, cwd)}, where the migration ${unrecorded.spaceId}/${unrecorded.dirName} ends: ${unrecorded.reason}. ${command} applies that migration, but the database records no contract for it. Restore the file from version control.`,
+      summary: `Could not read the contract snapshot ${path}, where the migration ${unrecorded.spaceId}/${unrecorded.dirName} ends`,
+      why: `${unrecorded.reason}. ${command} applies that migration, but the database records no contract for it.`,
+      nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
+      where: { path },
+      meta: { spaceId: unrecorded.spaceId, dirName: unrecorded.dirName },
     });
+  };
 }

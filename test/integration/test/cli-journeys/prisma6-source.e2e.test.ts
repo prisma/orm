@@ -20,6 +20,7 @@ import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  engineDiagnosticCodes,
   type JourneyContext,
   runContractEmit,
   runDbInit,
@@ -191,17 +192,19 @@ withTempDir(({ createTempDir }) => {
       const verify = await runDbVerify(ctx, ['--json']);
       expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
       expect(verify.presented?.data).toMatchObject({
-        ok: true,
+        outcome: 'match',
         mode: 'full',
-        schema: { strict: false, warnings: [] },
+        strict: false,
+        spaces: [{ spaceId: 'app', warnings: [] }],
         unclaimed: [],
       });
 
       const strictVerify = await runDbVerify(ctx, ['--json', '--strict']);
       expect(strictVerify.exitCode, `db verify --strict\n${output(strictVerify)}`).toBe(0);
       expect(strictVerify.presented?.data).toMatchObject({
-        ok: true,
-        schema: { strict: true, warnings: [] },
+        outcome: 'match',
+        strict: true,
+        spaces: [{ spaceId: 'app', warnings: [] }],
         unclaimed: [],
       });
     });
@@ -216,17 +219,18 @@ withTempDir(({ createTempDir }) => {
       const verify = await runDbVerify(ctx, ['--json']);
       expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
       expect(verify.presented?.data).toMatchObject({
-        ok: true,
-        schema: { strict: false, warnings: ['User/index:User_legacy_key'] },
+        outcome: 'match',
+        strict: false,
+        spaces: [{ spaceId: 'app', warnings: [{ path: ['User', 'index:User_legacy_key'] }] }],
       });
 
       const strictVerify = await runDbVerify(ctx, ['--json', '--strict']);
       expect(strictVerify.exitCode, `db verify --strict\n${output(strictVerify)}`).toBe(4);
       expect(strictVerify.presented?.data).toMatchObject({
-        ok: false,
-        code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
-        schema: { issues: [{ path: ['User', 'index:User_legacy_key'] }] },
+        outcome: 'schema-drift',
+        spaces: [{ spaceId: 'app', issues: [{ path: ['User', 'index:User_legacy_key'] }] }],
       });
+      expect(engineDiagnosticCodes(strictVerify)).toContain('CONTRACT.SCHEMA_VERIFICATION_FAILED');
     });
 
     it('an index the database holds under another name than Prisma 6 gave it is drift', async () => {
@@ -238,8 +242,8 @@ withTempDir(({ createTempDir }) => {
       const verify = await runDbVerify(ctx, ['--json']);
       expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(4);
       expect(verify.presented?.data).toMatchObject({
-        ok: false,
-        schema: { issues: [{ path: ['User', 'index:User_email_idx'] }] },
+        outcome: 'schema-drift',
+        spaces: [{ spaceId: 'app', issues: [{ path: ['User', 'index:User_email_idx'] }] }],
       });
     });
 

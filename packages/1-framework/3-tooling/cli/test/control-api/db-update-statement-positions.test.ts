@@ -27,6 +27,7 @@ import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import { renameStatements } from '../../src/control-api/statements/statement-text';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -202,6 +203,7 @@ describe('executeDbUpdate statement positions', () => {
       mode: 'plan',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir: await migrationsDirWithPendingExtension(),
       targetId: 'postgres',
       extensions: [auditExtension],

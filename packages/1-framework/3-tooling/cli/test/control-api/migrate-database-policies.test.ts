@@ -24,6 +24,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_CONTRACT: Contract = createSqlContract();
 const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -149,6 +150,7 @@ async function migrate(args: {
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: [],
     targetId: 'postgres',
@@ -180,7 +182,7 @@ describe('executeMigrate, database policies', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.POLICY_MISMATCH',
-      meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
+      meta: { spaceId: 'app', ref: { name: 'production' }, differences: [CHANGE_DIFFERENCE] },
     });
     expect(runnerCalls).toEqual([]);
   });

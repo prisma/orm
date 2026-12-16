@@ -38,7 +38,7 @@ export type WithPolicyProject = (
   fn: (project: PolicyProject) => Promise<void>,
 ) => Promise<void>;
 
-const DOCS = 'https://docs.prisma.io/docs/orm/v8/reference/error-reference';
+const DOCS = 'https://www.prisma.io/docs/orm/reference/error-reference';
 
 function forbidsMigrationsOnly(command: 'db init' | 'db update' | 'db sign', base: string) {
   const recovery = `Author a migration with \`prisma-test migration plan --from ${base}\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`prisma-test db migrate\`.`;
@@ -244,9 +244,13 @@ export function definePolicyEnforcementJourneys(
 
         const sign = await runDbSign(project.ctx, ['--json']);
 
-        expect(parseJsonOutput(sign), `db sign: ${sign.stdout}\n${sign.stderr}`).toMatchObject({
+        expect(sign.exitCode, `db sign: ${sign.stdout}\n${sign.stderr}`).toBe(2);
+        expect(sign.envelope, `db sign: ${sign.stdout}\n${sign.stderr}`).toMatchObject({
           ok: false,
-          spaces: [{ space: 'app', status: 'failed' }],
+          error: {
+            code: 'MIGRATION.SIGN_SPACES_NOT_SIGNED',
+            meta: { spaces: [{ spaceId: 'app', outcome: 'failed' }] },
+          },
         });
         expect((await appSignature(project))?.storageHash).toBe(base);
       });

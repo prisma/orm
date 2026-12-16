@@ -15,7 +15,6 @@ export {
   resolveAuthoringTypeChoice,
   typeChoiceArgumentsFromObject,
   typeConstructorLookup,
-  unknownTypeChoiceArgumentMessage,
 } from '../shared/authoring-type-choice';
 export type {
   AuthoringTypeChoiceCall,

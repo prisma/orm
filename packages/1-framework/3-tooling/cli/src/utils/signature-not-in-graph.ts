@@ -292,7 +292,7 @@ export function errorSignatureOutsideGraph(
       nextActions: [...advice.nextActions],
       meta: {
         spaceId,
-        signatureHash,
+        signature: { storageHash: signatureHash },
         targetHash,
         change: found.change,
         ...ifDefined('lastGraphHash', history?.lastGraphHash),

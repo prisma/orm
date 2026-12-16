@@ -7,7 +7,7 @@
 
 ## At a glance
 
-Prisma keeps tables for itself in a user's database: the record of which contract each contract space was signed with, the ledger of migrations applied, and on PostgreSQL a store of contracts by hash. A user upgrades Prisma and deploys as usual:
+Prisma keeps tables for itself in a user's database: the record of which contract each contract space was signed with, the ledger of migrations applied, and on PostgreSQL a store of contracts by hash, whose storing the project can turn off ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)). A user upgrades Prisma and deploys as usual:
 
 ```bash
 pnpm add @prisma/orm-postgres@latest
@@ -54,6 +54,8 @@ Three things differ from an extension's space:
 
 The phase is run by the control client, the programmatic interface the commands are built on, so a program that uses the client gets it too. Code that reaches the runner or the sign path without the client does not, so a program that does that calls `bringPrismaContractSpaceUpToDate` on the client first. On PostgreSQL such a caller is refused before anything runs when the tables do not exist in `prisma`, with `MIGRATION.PRISMA_TABLES_MISSING`, and when the space is still at its earlier contract, the release candidates', with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`. Every runner reads the space's signature before it looks for missing tables, and that read reports the earlier contract, so `MIGRATION.PRISMA_TABLES_MISSING` means only that the space was never applied to the database. A caller whose tables exist but are at an older contract of the space is not refused; it runs against tables that lack only what later releases added. The client's lists, `readAllSignatures()` and `readLedger()` with no space, leave out the Prisma contract space's rows, so a program that reads them sees every other space the database records but never Prisma's own; the commands read those rows from the family instance, below the client.
 
+The control client also applies the project's `db.ledgerContracts` setting, for the same reason ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)). With `true`, on a target that cannot store contracts, `dbInit`, `dbUpdate`, `migrate` and `bringPrismaContractSpaceUpToDate` refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before the phase runs, so that refusal comes before any change, unlike the refusals described next. The phase itself never stores a contract, whatever the setting: the contracts of its migrations belong to the release, not to the project. PostgreSQL's `prisma.contract` is part of the space whatever the setting.
+
 ### The phase commits before the command's own checks
 
 The phase is its own transaction and commits before the command reads the policies, loads the user's migrations, or asks the user anything. It has to: on a release-candidate database the policies are in the tables the phase renames.
@@ -64,7 +66,7 @@ If the user's migration fails after the phase, Prisma's own tables stay up to da
 
 ### Commands that only read
 
-`db verify`, `migration status`, `migration log`, `db migrate --show`, a dry run, and the SQL client's check on first use do not run the phase. Pointed at a PostgreSQL database that still has `prisma_contract`, each reports `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` and names the commands that bring the records up to date (`prisma db migrate`, `db update` or `db sign`, whichever the project uses); the client logs it as a warning, when it is given a log, and runs the query. `db verify` also reports it when the tables are in the current schema but at an older contract of the space than the installed release carries. One code covers both, because the user does the same thing in both.
+`db verify`, `migration status`, `migration log`, `db migrate --dry-run`, a dry run, and the SQL client's check on first use do not run the phase. Pointed at a PostgreSQL database that still has `prisma_contract`, each reports `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` and names the commands that bring the records up to date (`prisma db migrate`, `db update` or `db sign`, whichever the project uses); the client logs it as a warning, when it is given a log, and runs the query. `db verify` also reports it when the tables are in the current schema but at an older contract of the space than the installed release carries. One code covers both, because the user does the same thing in both. Under `db.ledgerContracts: true`, on a target that cannot store contracts, `db migrate --dry-run` and the dry runs of `db init` and `db update` refuse with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before they read the database.
 
 ### Within a major version its migrations only add
 
@@ -148,7 +150,7 @@ MongoDB keeps the three records as collections, `prisma_signatures`, `prisma_con
 - On PostgreSQL the tables are described in four places: the contract, the statements that create them, the columns the first migration checks, and the table definitions the adapter reads and writes through. Tests keep them in agreement. With an emitted contract a target can query its own tables through a client typed from it, which would remove the last of these; that is not done yet.
 - This is a stated exception to [ADR 212](ADR%20212%20-%20Contract%20spaces.md), which says everything needed to apply and verify a database is in the user's repository. For this one space it is in the installed target package.
 - A refused, cancelled or failed command is no longer guaranteed to change nothing: it may have brought Prisma's own tables up to date.
-- `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` is raised by the commands that read the database without changing it (`db verify`, `migration status`, `migration log`, `db migrate --show` and dry runs), and is also a finding of `db verify`, where findings exit with code 4 as the other drift findings do. Wherever it is raised as an error its payload is the same, the space's id and nothing else; its `why` says what was found, for a reader, not for code to match on. The SQL client's warning carries the code and the same advice, without the payload.
+- `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` is raised by the commands that read the database without changing it (`db verify`, `migration status`, `migration log`, `db migrate --dry-run` and dry runs), and is also a finding of `db verify`, where findings exit with code 4 as the other drift findings do. Wherever it is raised as an error its payload is the same, the space's id and nothing else; its `why` says what was found, for a reader, not for code to match on. The SQL client's warning carries the code and the same advice, without the payload.
 
 ## Alternatives considered
 

@@ -114,8 +114,8 @@ describe('db update --dry-run on a database whose data protection policy permits
       nextActions: [{ kind: 'run-command', command: 'prisma-test db update' }],
       data: {
         permitted: ['dataLoss', 'accessWidening'],
-        dataLoss: [{ text: 'User.legacy', answered: true }],
-        accessChanges: [{ text: 'User', answered: true }],
+        dataLoss: [{ argument: 'User.legacy', answered: true }],
+        accessChanges: [{ argument: 'User', answered: true }],
       },
     });
   });
@@ -147,8 +147,8 @@ describe('db update --dry-run on a database whose data protection policy permits
         },
       ],
       data: {
-        dataLoss: [{ text: 'User.legacy', answered: true }],
-        accessChanges: [{ text: 'User', answered: false }],
+        dataLoss: [{ argument: 'User.legacy', answered: true }],
+        accessChanges: [{ argument: 'User', answered: false }],
       },
     });
   });

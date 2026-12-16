@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -18,6 +19,7 @@ import type { CliInvocation } from '../../utils/printed-command';
 import type { AnswerPlanQuestions } from '../statements/plan-questions';
 import type { StatementText } from '../statements/statement-text';
 import type {
+  ContractStoringOption,
   DbUpdateResult,
   OnControlProgress,
   PlannerWarningsListener,
@@ -37,7 +39,8 @@ import { DB_UPDATE_POLICY } from './db-update-policy';
  */
 export interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId extends string>
   extends PlannerWarningsListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly adapter: ControlAdapterInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
@@ -49,6 +52,8 @@ export interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId exte
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   /** Consents to every operation that would lose data, without asking. */
   readonly acceptDataLoss?: boolean;
   /** Consents to every operation that would change who can read or write data, without asking. */
@@ -100,7 +105,10 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
           why: `db update was given ref "${options.ref.name}" at ${options.ref.hash}, but the contract it reconciles to is ${contractStorageHash}.`,
           fix,
           nextActions: [chooseAction(fix)],
-          meta: { refName: options.ref.name, refHash: options.ref.hash, contractStorageHash },
+          meta: {
+            ref: { name: options.ref.name, hash: options.ref.hash },
+            contractStorageHash,
+          },
         },
       ),
     );
@@ -112,6 +120,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     contract: options.contract,
     migrations: options.migrations,
     frameworkComponents: options.frameworkComponents,
+    contractSerializer: options.contractSerializer,
     migrationsDir: options.migrationsDir,
     targetId: options.targetId,
     extensions: options.extensions ?? [],
@@ -131,6 +140,7 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
     ...ifDefined('onUnreadableOrigin', options.onUnreadableOrigin),
+    ...ifDefined('ledgerContracts', options.ledgerContracts),
     ...ifDefined('onProgress', options.onProgress),
   })) as DbUpdateResult;
 }

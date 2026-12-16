@@ -1,0 +1,162 @@
+{
+  "$comment": "Re-exports of another published package's names that a package other than a facade keeps, each with its reason; scripts/lint-only-facades-re-export.mjs reads it. A reason gives the test of the name method (projects/reduce-exported-apis/slices/5-framework-names.md) that keeps the path.",
+  "exceptions": [
+    {
+      "package": "@prisma/orm-family-mongo",
+      "path": "./contract",
+      "names": ["RelationKeys"],
+      "reason": "1: generated `contract.d.ts` files import it through the MongoDB facade's `contract-types` and `family-contract` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
+      "path": "./contract",
+      "names": ["Scalars", "Shape"],
+      "reason": "2: the docs site (prisma/web) tells MongoDB applications to import them from the facade's `family-contract` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "path": "./contract",
+      "names": ["RelationKeys"],
+      "reason": "1: generated `contract.d.ts` files import it through the facades' `contract-types` and `family-contract/types` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "path": "./contract",
+      "names": ["Scalars", "Shape"],
+      "reason": "2: the docs site (prisma/web) tells applications to import them from the facade's `family-contract/types` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "path": "./contract/types",
+      "names": ["RelationKeys"],
+      "reason": "1: generated `contract.d.ts` files import it through the facades' `contract-types` and `family-contract/types` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-family-sql",
+      "path": "./contract/types",
+      "names": ["Scalars", "Shape"],
+      "reason": "2: the docs site (prisma/web) tells applications to import them from the facade's `family-contract/types` path, which forwards this path whole; this repository's docs can move to the owner's path in the same change, the docs site cannot, so they stay until it does"
+    },
+    {
+      "package": "@prisma/orm-target-mariadb",
+      "path": "./adapter",
+      "names": ["CodecTypes"],
+      "reason": "1: generated `contract.d.ts` files import it through the MariaDB facade's `contract-types` and `adapter/codec-types` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-mariadb",
+      "path": "./adapter/codec-types",
+      "names": ["CodecTypes"],
+      "reason": "1: generated `contract.d.ts` files import it through the MariaDB facade's `contract-types` and `adapter/codec-types` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-mariadb",
+      "path": "./target",
+      "names": ["QueryOperationTypes", "QueryOperationTypesForCodecs"],
+      "reason": "a target built on another target passes its parent's types on, so packages built on it need only one target: a MariaDB-only package imports `QueryOperationTypes` from the MariaDB target, and the pending guide `sql-numeric-operation-types` tells such a package to re-export this path from its types module"
+    },
+    {
+      "package": "@prisma/orm-target-mariadb",
+      "path": "./target/operation-types",
+      "names": ["QueryOperationTypes", "QueryOperationTypesForCodecs"],
+      "reason": "a target built on another target passes its parent's types on, so packages built on it need only one target: a MariaDB-only package imports `QueryOperationTypes` from the MariaDB target, and the pending guide `sql-numeric-operation-types` tells such a package to re-export this path from its types module"
+    },
+    {
+      "package": "@prisma/orm-target-mongo",
+      "path": "./target",
+      "names": ["Migration", "MigrationCLI", "placeholder"],
+      "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-mongo",
+      "path": "./target/migration",
+      "names": ["Migration", "MigrationCLI", "placeholder"],
+      "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "path": "./target",
+      "names": ["MigrationCLI", "col", "fn", "lit", "placeholder", "primaryKey", "sql", "unique"],
+      "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-mysql",
+      "path": "./target/migration",
+      "names": ["MigrationCLI", "col", "fn", "lit", "placeholder", "primaryKey", "sql", "unique"],
+      "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
+      "path": "./target/codec-types",
+      "names": ["JsonValue"],
+      "reason": "1: generated `contract.d.ts` files import it through the facade's `target/codec-types` path, which forwards this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
+      "path": "./target/migration",
+      "names": [
+        "MigrationCLI",
+        "checkExpression",
+        "col",
+        "fn",
+        "foreignKey",
+        "lit",
+        "placeholder",
+        "primaryKey",
+        "sql",
+        "unique"
+      ],
+      "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "path": "./target",
+      "names": [
+        "MigrationCLI",
+        "col",
+        "fn",
+        "foreignKey",
+        "lit",
+        "placeholder",
+        "primaryKey",
+        "sql",
+        "unique"
+      ],
+      "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "path": "./target/migration",
+      "names": [
+        "MigrationCLI",
+        "col",
+        "fn",
+        "foreignKey",
+        "lit",
+        "placeholder",
+        "primaryKey",
+        "sql",
+        "unique"
+      ],
+      "reason": "1: stored migration files import these names through the facade's `migration` and `target/migration` paths, which forward this path whole"
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "path": "./cli/config-types",
+      "names": ["ContractConfig", "defineConfig"],
+      "reason": "a hand-assembled config uses the generic `defineConfig`, with its own driver and driver-specific connection or no contract at all, which a facade's `defineConfig` does not accept: the facade supplies its own driver, takes a string connection, requires `contract`, rejects `migrations.module` and sets `contract.typesModule`. Shipped application guides told such configs to import it from this path, so those config files exist in users' repositories, the same kind of evidence as test 1"
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "path": "./migration-tools",
+      "names": ["APP_SPACE_ID"],
+      "reason": "4: Composer imports it from `migration-tools/spaces`"
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "path": "./migration-tools/spaces",
+      "names": ["APP_SPACE_ID"],
+      "reason": "4: Composer imports it from `migration-tools/spaces`"
+    }
+  ]
+}

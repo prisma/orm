@@ -137,12 +137,9 @@ withTempDir(({ createTempDir }) => {
 
           const result = await runRef(ctx, ['set', 'staging', HASH_FLOAT, '--json']);
           expect(result.exitCode, 'ref set exit code').toBe(2);
-          expect(result.json.at(-1)).toMatchObject({
-            kind: 'result',
-            envelope: {
-              ok: false,
-              error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH', meta: { resolvedHash: HASH_FLOAT } },
-            },
+          expect(result.envelope).toMatchObject({
+            ok: false,
+            error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH', meta: { resolvedHash: HASH_FLOAT } },
           });
           expect(refFilesAbsent(appRefsDir(ctx.testDir), 'staging')).toBe(true);
         });

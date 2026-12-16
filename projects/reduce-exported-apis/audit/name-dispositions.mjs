@@ -3,6 +3,16 @@
 
 /** Names the five tests decide wrongly, each with the reason the table shows. */
 export const nameOverrides = {
+  '@prisma/orm-toolchain/cli/config-types#defineConfig': {
+    decision: 'keep',
+    reason:
+      "kept with the re-export rule's exception: a hand-assembled config imports the generic `defineConfig` from here, which a facade's `defineConfig` does not replace, and shipped application guides told such configs to use this path",
+  },
+  '@prisma/orm-toolchain/cli/config-types#ContractConfig': {
+    decision: 'keep',
+    reason:
+      "kept with the re-export rule's exception: the type of the `contract` entry a hand-assembled config passes to the generic `defineConfig` on this path",
+  },
   '@prisma/orm-family-sql/builder/types#WhereFilter': {
     decision: 'keep',
     reason:
@@ -13,6 +23,33 @@ export const nameOverrides = {
     mechanism: 'removed-later',
     reason:
       'removed by prisma/orm#31434, which deleted the contract signature fields no target uses; this table kept it',
+  },
+  // prisma/orm#31427 made the late-binding namespace `unbound` everywhere: it renamed the contract's `UNBOUND_DOMAIN_NAMESPACE_ID` to `UNBOUND_NAMESPACE_ID` and removed the framework components' copies.
+  '@prisma/orm-framework/contract/default-namespace#UNBOUND_NAMESPACE_ID': {
+    decision: 'keep',
+    reason: 'renamed by prisma/orm#31427 from `UNBOUND_DOMAIN_NAMESPACE_ID`, which this table kept',
+  },
+  '@prisma/orm-framework/contract/default-namespace#UNBOUND_DOMAIN_NAMESPACE_ID': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31427 to `UNBOUND_NAMESPACE_ID`',
+  },
+  '@prisma/orm-framework/contract/types#UNBOUND_DOMAIN_NAMESPACE_ID': {
+    decision: 'remove',
+    mechanism: 'renamed',
+    reason: 'renamed by prisma/orm#31427 to `UNBOUND_NAMESPACE_ID`',
+  },
+  '@prisma/orm-framework/components/ir#UNBOUND_NAMESPACE_ID': {
+    decision: 'remove',
+    mechanism: 'removed-later',
+    reason:
+      "removed by prisma/orm#31427, which made the contract's `UNBOUND_NAMESPACE_ID` the one name for the late-binding namespace; this table kept it",
+  },
+  '@prisma/orm-framework/components/psl-ast#UNBOUND_PSL_NAMESPACE_NAME': {
+    decision: 'remove',
+    mechanism: 'removed-later',
+    reason:
+      "removed by prisma/orm#31427, which made the namespace's name `unbound` everywhere; this table kept it",
   },
   // prisma/orm#31429 renamed these kept names after their slices took their census; the new name keeps the old one's decision.
   '@prisma/orm-framework/components/control#PRISMA_CONTRACT_SPACE_ID': {
@@ -546,11 +583,6 @@ export const nameOverrides = {
       '3, below-GA packages only (the MongoDB, MySQL and SQLite targets): the id of the generator for the current time as text, which any target that stores times as text uses',
   },
   // Decisions the census gets wrong for other reasons.
-  '@prisma/orm-framework/components/authoring#unknownTypeChoiceArgumentMessage': {
-    decision: 'keep',
-    reason:
-      "kept for the build: the Postgres facade bundles a copy of psl-parser's `interpret` module, which imports it, so the facade's build needs it on a published path; the plan makes the facade depend on psl-parser normally before 8.0 so it can go",
-  },
   '@prisma/orm-framework/components/psl-ast#PslDefaultValue': {
     decision: 'remove',
     mechanism: 'nothing',
@@ -594,6 +626,8 @@ export const siblingSubpaths = {
 
 /** Names that go to a subpath named for their module rather than the package's fallback subpath: the module's name is free, or code an init entrypoint loads imports them, and the fallback module would load every module it re-exports. */
 export const siblingSubpathOfName = {
+  '@prisma/orm-framework/components/authoring#unknownTypeChoiceArgumentMessage':
+    'type-choice-messages',
   '@prisma/orm-family-sql/relational-core/query-lane-context#ExecutionContext': 'execution-context',
   '@prisma/orm-toolchain/migration-tools/aggregate#loadContractSpaceAggregate': 'aggregate-loading',
   '@prisma/orm-toolchain/migration-tools/aggregate#LoadAggregateInput': 'aggregate-loading',

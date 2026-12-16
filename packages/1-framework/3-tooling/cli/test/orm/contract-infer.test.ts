@@ -1,12 +1,14 @@
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { CliStructuredError } from '@internal/errors/control';
-import type { ErroredEnvelope, MountedTree, StreamEvent } from '@prisma/cli-engine';
+import type { MountedTree } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { createContractInferCommand } from '../../src/orm/contract/infer';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const PSL = 'model User {\n  id Int @id\n}\n';
@@ -94,14 +96,6 @@ function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return terminal.envelope;
-}
-
 describe('contract infer', () => {
   it('settles as a completed envelope carrying the infer document', async () => {
     const dir = await projectDir();
@@ -111,14 +105,10 @@ describe('contract infer', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Contract inferred successfully',
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('contract infer', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { path: 'generated/contract.prisma' },
-      meta: { dbUrl: 'postgres://****:****@localhost:5432/appdb' },
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -188,13 +178,17 @@ describe('contract infer', () => {
       { cwd: dir },
     );
 
-    expect(run1.events).not.toContainEqual(expect.objectContaining({ severity: 'warn' }));
+    expect(run1.envelope?.diagnostics).toEqual([]);
     expect(run2.exitCode).toBe(0);
-    expect(run2.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'Overwriting existing file: contract.prisma',
-    });
+    expect(run2.envelope?.diagnostics).toEqual([
+      {
+        code: 'CLI.OUTPUT_FILE_OVERWRITTEN',
+        severity: 'warn',
+        summary: 'Overwrote the existing file contract.prisma',
+        nextActions: [],
+        where: { path: 'contract.prisma' },
+      },
+    ]);
     expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(PSL);
   });
 
@@ -247,9 +241,7 @@ describe('contract infer', () => {
       ['contract', 'infer', '--json'],
       { cwd: dir },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' } });
@@ -267,10 +259,7 @@ describe('contract infer', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } });
   });
 
   it('errors when the family cannot infer a PSL contract', async () => {
@@ -282,9 +271,9 @@ describe('contract infer', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.INFER_UNSUPPORTED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.INFER_UNSUPPORTED' },
     });
     expect(mocks.close).toHaveBeenCalled();
   });
@@ -296,9 +285,7 @@ describe('contract infer', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
       cwd: dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(mocks.close).toHaveBeenCalled();

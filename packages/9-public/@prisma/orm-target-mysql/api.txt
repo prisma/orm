@@ -1192,9 +1192,6 @@
 ./target/codec-ids: const MYSQL_TIMESTAMP_TEMPORAL_CODEC_ID: "mysql/timestamp-temporal@1"
 ./target/codec-ids: const MYSQL_TIME_STRING_CODEC_ID: "mysql/time-string@1"
 ./target/codec-ids: const MYSQL_TIME_TEMPORAL_CODEC_ID: "mysql/time-temporal@1"
-./target/codec-ids: export SQL_CHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target/codec-ids: export SQL_RAW_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target/codec-ids: export SQL_VARCHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
 ./target/codec-types: type CodecTypes = Resolve<ExtractCodecTypes<typeof codecDescriptorMap>>
 ./target/codecs: const MYSQL_DATE_NOW = "CURRENT_DATE"
 ./target/codecs: const MYSQL_INSTANT_NOW = "now()"
@@ -1725,9 +1722,6 @@
 ./target: const mysqlVarchar: SqlDataType<{ length: number; }>
 ./target: const mysqlVarcharParams: ObjectType<{ length: number; }, {}>
 ./target: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
-./target: export SQL_CHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target: export SQL_RAW_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target: export SQL_VARCHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
 ./target: export col from @prisma/orm-family-sql/relational-core/contract-free
 ./target: export fn from @prisma/orm-family-sql/relational-core/contract-free
 ./target: export lit from @prisma/orm-family-sql/relational-core/contract-free

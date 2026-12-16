@@ -156,15 +156,12 @@ describe('db update --to bundle resolution', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.REF_WRONG_GRAMMAR',
-            why: `"${input}" is a reserved reference; --to takes a migration destination recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
-            meta: { input, expectedGrammar: 'contract' },
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'MIGRATION.REF_WRONG_GRAMMAR',
+          why: `"${input}" is a reserved reference; --to takes a migration destination recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
+          meta: { input, expectedGrammar: 'contract' },
         },
       });
       expect(mocks.connect).not.toHaveBeenCalled();
@@ -182,9 +179,9 @@ describe('db update --to bundle resolution', () => {
     }).run(['db', 'update', '--to', '@db', '--json'], { cwd });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.REF_WRONG_GRAMMAR' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.REF_WRONG_GRAMMAR' },
     });
   });
 
@@ -222,21 +219,18 @@ describe('db update --to bundle resolution', () => {
       }).run(['db', 'update', '--to', to, ...flags, '--json'], { cwd });
 
       expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CONFIG.DB_CONNECTION_REQUIRED',
-            meta: { missingFlags: ['--db'] },
-            nextActions: [
-              expect.objectContaining({
-                label: expect.stringContaining(
-                  `Run \`prisma-test ${command} --to ${to}${after} --db $DATABASE_URL\``,
-                ),
-              }),
-            ],
-          },
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CONFIG.DB_CONNECTION_REQUIRED',
+          meta: { missingFlags: ['--db'] },
+          nextActions: [
+            expect.objectContaining({
+              label: expect.stringContaining(
+                `Run \`prisma-test ${command} --to ${to}${after} --db $DATABASE_URL\``,
+              ),
+            }),
+          ],
         },
       });
       expect(mocks.connect).not.toHaveBeenCalled();
@@ -260,16 +254,13 @@ describe('db update --to bundle resolution', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.INVALID_REF_NAME',
-          summary: 'Invalid ref name',
-          why: expect.stringContaining('"BAD NAME" is invalid'),
-          meta: { refName: 'BAD NAME' },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.INVALID_REF_NAME',
+        summary: 'Invalid ref name',
+        why: expect.stringContaining('"BAD NAME" is invalid'),
+        meta: { refName: 'BAD NAME' },
       },
     });
   });
@@ -307,22 +298,16 @@ describe('db update --to bundle resolution', () => {
       expect(callContract).toEqual(endContract);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
       expect(run.presented?.data).toEqual({
-        ok: true,
         mode: 'plan',
-        plan: {
-          targetId: 'postgres',
-          destination: { storageHash: HASH_B },
-          operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
-        },
+        target: { familyId: 'sql', id: 'postgres' },
+        to: HASH_B,
+        operations: [{ id: 'table.users', label: 'Create users', operationClass: 'additive' }],
         appliedStatements: [],
         dataLoss: [],
         accessChanges: [],
         removedNamespaces: [],
         addedNamespaces: [],
-        advancedRef: null,
-        plannedAdvanceRef: { name: 'db', hash: HASH_B },
-        summary: 'Plan ready',
-        timings: { total: expect.any(Number) },
+        advancedRef: { name: 'db', hash: HASH_B },
       });
     },
   );
@@ -401,23 +386,20 @@ describe('db update --to bundle resolution', () => {
       .finally(() => chmod(snapshotsDir, 0o755));
 
     expect(run.exitCode).toBe(0);
-    const envelope = run.json.at(-1);
+    const envelope = run.envelope;
     expect(envelope).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: true,
-        diagnostics: [
-          {
-            code: 'MIGRATION.REF_NOT_WRITTEN',
-            nextActions: [
-              {
-                kind: 'run-command',
-                command: 'prisma-test db update --advance-ref staging --db <url>',
-              },
-            ],
-          },
-        ],
-      },
+      ok: true,
+      diagnostics: [
+        {
+          code: 'MIGRATION.REF_NOT_WRITTEN',
+          nextActions: [
+            {
+              kind: 'run-command',
+              command: 'prisma-test db update --advance-ref staging --db <url>',
+            },
+          ],
+        },
+      ],
     });
     expect(JSON.stringify(envelope)).not.toContain('--rename');
     expect(JSON.stringify(envelope)).not.toContain('secret');
@@ -453,19 +435,16 @@ describe('db update --to bundle resolution', () => {
       .finally(() => chmod(refsDir, 0o755));
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: true,
-        diagnostics: [
-          {
-            code: 'MIGRATION.REF_NOT_WRITTEN',
-            nextActions: [
-              { kind: 'run-command', command: `prisma-test migration ref set staging ${HASH_B}` },
-            ],
-          },
-        ],
-      },
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          code: 'MIGRATION.REF_NOT_WRITTEN',
+          nextActions: [
+            { kind: 'run-command', command: `prisma-test migration ref set staging ${HASH_B}` },
+          ],
+        },
+      ],
     });
   });
 
@@ -623,19 +602,17 @@ describe('db update --permit-policy-change without a ref', () => {
       exitCode: 2,
       connected: 0,
     });
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.INVALID_ARGUMENTS',
-          summary: '--permit-policy-change needs --to <ref>',
-          why:
-            to === undefined
-              ? 'No ref was given, so there are no policies to write.'
-              : `${to} is not a ref, so it declares no policies to write.`,
-          nextActions: [{ kind: 'user-choice', label: recovery }],
-          meta: { command: 'db update', ...(to === undefined ? {} : { to }) },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.INVALID_ARGUMENTS',
+        summary: '--permit-policy-change needs --to <ref>',
+        why:
+          to === undefined
+            ? 'No ref was given, so there are no policies to write.'
+            : `${to} is not a ref, so it declares no policies to write.`,
+        nextActions: [{ kind: 'user-choice', label: recovery }],
+        meta: { command: 'db update', ...(to === undefined ? {} : { to }) },
       },
     });
   });

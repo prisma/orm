@@ -4,6 +4,8 @@ import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { databaseConfig } from '../helpers/database-config';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
+import { statusHeadline } from '../helpers/status-headline';
 import { removeOfflineProjects } from './fixtures/offline-project';
 import {
   CONNECTION,
@@ -66,8 +68,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     const run = await statusAgainst({ policies: { change: ['migrate'] }, json: true });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      summary: 'Up to date; policies differ from production',
+    expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
       policyDifferences: [
         {
           setting: 'dataProtection.dataLoss',
@@ -85,7 +86,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     expect(run.presented?.diagnostics).toMatchObject([
       { code: 'CONTRACT.DATABASE_POLICIES_CORRUPT', severity: 'warn' },
     ]);
-    expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
+    expect(run.presented?.data).toMatchObject({ spaces: [{ state: 'up-to-date' }] });
     expect(run.presented?.data).not.toHaveProperty('policyDifferences');
   });
 
@@ -110,7 +111,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
         meta: { databaseConfigLocation: 'the table prisma.config' },
       },
     ]);
-    expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
+    expect(run.presented?.data).toMatchObject({ spaces: [{ state: 'up-to-date' }] });
     expect(run.presented?.data).not.toHaveProperty('policyDifferences');
   });
 
@@ -169,7 +170,8 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       json: true,
     });
 
-    expect(run.presented?.data).toMatchObject({ summary: 'Up to date', policyDifferences: [] });
+    expect(run.presented?.data).toMatchObject({ spaces: [{ state: 'up-to-date' }] });
+    expect(run.presented?.data).toMatchObject({ policyDifferences: [] });
   });
 });
 
@@ -180,7 +182,7 @@ describe('migration status on a signature outside the migration graph', () => {
       signatures: signaturesAt(HASH_UNKNOWN),
       config: databaseConfig(policies),
     });
-    return harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+    return harness(driverConfig(project, db)).run(['migration', 'status'], {
       cwd: project.dir,
     });
   }
@@ -197,9 +199,6 @@ describe('migration status on a signature outside the migration graph', () => {
         nextActions: [{ kind: 'user-choice', label: advice }],
       },
     ]);
-    expect(run.presented?.data).toMatchObject({
-      diagnostics: [{ code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', hints: [advice] }],
-    });
   });
 
   it('advises db sign and db update when the change policy permits reconciling', async () => {
@@ -231,17 +230,8 @@ describe('migration status on a signature outside the migration graph', () => {
       },
       { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn', nextActions: [] },
     ]);
-    expect(run.presented?.data).toMatchObject({
-      summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
-      diagnostics: [
-        { code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' },
-        {
-          code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-          hints: [
-            "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first",
-          ],
-        },
-      ],
-    });
+    expect(statusHeadline(run)).toEqual(
+      `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
+    );
   });
 });

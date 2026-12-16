@@ -967,11 +967,6 @@
 ./target/codec-ids: const SQLITE_TEXT_CODEC_ID: "sqlite/text@1"
 ./target/codec-ids: const SQLITE_TIME_STRING_CODEC_ID: "sqlite/time-string@1"
 ./target/codec-ids: const SQLITE_TIME_TEMPORAL_CODEC_ID: "sqlite/time-temporal@1"
-./target/codec-ids: export SQL_CHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target/codec-ids: export SQL_FLOAT_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target/codec-ids: export SQL_INT_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target/codec-ids: export SQL_RAW_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target/codec-ids: export SQL_VARCHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
 ./target/codec-types: type CodecTypes = Resolve<ExtractCodecTypes<typeof codecDescriptorMap>>
 ./target/codec-types: type JsonValue = boolean | null | number | readonly JsonValue[] | string | { readonly [key: string]: JsonValue; }
 ./target/codecs: class SqliteBigintDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
@@ -1968,11 +1963,6 @@
 ./target: const sqliteTimeTemporalColumn: () => ColumnSpec<SqliteTimeTemporalCodec, undefined>
 ./target: const text: (opts?: ColOpts) => ColumnDescriptor
 ./target: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
-./target: export SQL_CHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target: export SQL_FLOAT_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target: export SQL_INT_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target: export SQL_RAW_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
-./target: export SQL_VARCHAR_CODEC_ID from @prisma/orm-family-sql/relational-core/ast
 ./target: export col from @prisma/orm-family-sql/relational-core/contract-free
 ./target: export fn from @prisma/orm-family-sql/relational-core/contract-free
 ./target: export foreignKey from @prisma/orm-family-sql/relational-core/contract-free

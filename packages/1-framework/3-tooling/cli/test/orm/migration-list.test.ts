@@ -12,6 +12,7 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const HASH_A = `4cb4256${'0'.repeat(57)}`;
@@ -113,8 +114,8 @@ describe('migration list', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    const terminal = run.json.at(-1);
-    expect(terminal).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
+    const envelope = run.envelope;
+    expect(envelope).toMatchObject({ ok: true, exitCode: 0 });
   });
 
   it('reports the migration it found', async () => {
@@ -125,9 +126,9 @@ describe('migration list', () => {
       cwd: dir,
       isTty: { stdout: true },
     });
-    const list = run.presented?.data as { spaces: ReadonlyArray<{ space: string }> };
+    const list = run.presented?.data as { spaces: ReadonlyArray<{ spaceId: string }> };
 
-    expect(list.spaces.map((entry) => entry.space)).toEqual(['app']);
+    expect(list.spaces.map((entry) => entry.spaceId)).toEqual(['app']);
   });
 
   it('draws the tree as toned spans rather than a pre-coloured string', async () => {
@@ -259,10 +260,7 @@ describe('migration list', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } });
   });
 
   it('gives the errored envelope typed next actions and no fix prose', async () => {
@@ -272,9 +270,7 @@ describe('migration list', () => {
     const run = await harness(ormConfig()).run(['migration', 'list', '--space', 'nope', '--json'], {
       cwd: dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(envelope?.ok).toBe(false);
     expect(envelope?.nextActions.length).toBeGreaterThan(0);
@@ -290,9 +286,9 @@ describe('migration list', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.CONFIG_SECTION_INVALID' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.CONFIG_SECTION_INVALID' },
     });
   });
 
@@ -388,12 +384,11 @@ describe('migration list', () => {
       const run = await harness(ormConfig()).run(['migration', 'list', '--json'], {
         cwd: dir,
       });
-      const list = run.presented?.data as {
-        summary: string;
+      const list = resultMatchingOutputSchema('migration list', run.envelope) as {
         spaces: ReadonlyArray<{
-          space: string;
+          spaceId: string;
           migrations: ReadonlyArray<{
-            name: string;
+            dirName: string;
             refs: readonly string[];
             providedInvariants: readonly string[];
           }>;
@@ -401,9 +396,8 @@ describe('migration list', () => {
       };
 
       expect(run.exitCode).toBe(0);
-      expect(list.summary).toBe('5 migration(s) on disk');
-      expect(list.spaces.map((entry) => entry.space)).toEqual(['app']);
-      expect(list.spaces[0]?.migrations.map((migration) => migration.name)).toEqual([
+      expect(list.spaces.map((entry) => entry.spaceId)).toEqual(['app']);
+      expect(list.spaces[0]?.migrations.map((migration) => migration.dirName)).toEqual([
         '20260601T1200_backfill_emails',
         '20260518T1701_namespaces_bookend',
         '20260422T0748_migration',
@@ -411,7 +405,7 @@ describe('migration list', () => {
         '20260422T0720_initial',
       ]);
       expect(list.spaces[0]?.migrations[0]).toMatchObject({
-        name: '20260601T1200_backfill_emails',
+        dirName: '20260601T1200_backfill_emails',
         refs: ['production'],
         providedInvariants: ['backfill_emails_v1'],
       });
@@ -442,12 +436,12 @@ describe('migration list', () => {
       });
       const list = run.presented?.data as {
         spaces: ReadonlyArray<{
-          space: string;
+          spaceId: string;
           migrations: ReadonlyArray<{ refs: readonly string[] }>;
         }>;
       };
 
-      const postgisSpace = list.spaces.find((entry) => entry.space === 'postgis');
+      const postgisSpace = list.spaces.find((entry) => entry.spaceId === 'postgis');
       expect(postgisSpace?.migrations[0]?.refs).toEqual(['head']);
     });
   });

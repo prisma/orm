@@ -22,7 +22,6 @@ import {
   type JsonKeyPath,
   type JsonPath,
   keyPathOf,
-  type MigrationOperationClass,
   parseJsonPath,
   type SqlMigrationPlanOperation,
   type SqlSlot,
@@ -38,7 +37,11 @@ import type {
   EnumValueCoordinateJson,
   OpFactoryCall as FrameworkOpFactoryCall,
 } from '@internal/framework-components/control';
-import { expectAbsent, expectPresent } from '@internal/framework-components/control';
+import {
+  expectAbsent,
+  expectPresent,
+  type MigrationOperationClass,
+} from '@internal/framework-components/control';
 import type {
   AnyDdlColumnDefault,
   DdlColumn,

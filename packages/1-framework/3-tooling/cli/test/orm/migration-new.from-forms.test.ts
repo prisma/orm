@@ -43,11 +43,11 @@ async function scaffold(target: OfflineProject, from: string) {
   const run = await harness(target).run(['migration', 'new', '--from', from, '--json'], {
     cwd: target.dir,
   });
-  const terminal = run.json.at(-1);
+  const envelope = run.envelope;
   return {
     exitCode: run.exitCode,
     data: run.presented?.data,
-    envelope: terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined,
+    envelope: envelope,
   };
 }
 
@@ -88,7 +88,7 @@ describe('migration new --from takes every recorded contract reference form', ()
     async (from) => {
       expect(await scaffold(await project(), from)).toMatchObject({
         exitCode: 0,
-        data: { from: null, to: HASH_TO },
+        data: { path: expect.any(String), to: HASH_TO },
       });
     },
   );
@@ -139,7 +139,7 @@ describe('migration new --from takes every recorded contract reference form', ()
         error: {
           code: 'MIGRATION.HASH_NOT_IN_GRAPH',
           summary: `The \`staging\` ref points at contract \`${HASH_ABSENT}\`, which is not present in your migration graph`,
-          meta: { input: 'staging', refName: 'staging', resolvedHash: HASH_ABSENT },
+          meta: { input: 'staging', ref: { name: 'staging' }, resolvedHash: HASH_ABSENT },
         },
         nextActions: [
           {
@@ -194,7 +194,7 @@ describe('migration new --from on an empty migrations directory', () => {
 
     expect(await scaffold(empty, from)).toMatchObject({
       exitCode: 0,
-      data: { from: null, to: HASH_TO },
+      data: { path: expect.any(String), to: HASH_TO },
     });
   });
 

@@ -12,7 +12,6 @@ export {
   type ContractSpaceArtifactInputs,
   emitContractSpaceArtifacts,
 } from '../emit-contract-space-artifacts';
-export type { ContractSpaceHeadRef } from '../read-contract-space-head-ref';
 export {
   APP_SPACE_ID,
   spaceMigrationDirectory,

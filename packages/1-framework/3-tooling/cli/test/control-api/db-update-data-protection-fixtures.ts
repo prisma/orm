@@ -24,6 +24,7 @@ import type { PlanQuestion } from '../../src/control-api/statements/plan-questio
 import type { StatementText } from '../../src/control-api/statements/statement-text';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -189,6 +190,7 @@ export async function update(args: {
       execute,
     }),
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     answerQuestions: async (questions) => {
       asked.push(questions);

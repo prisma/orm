@@ -26,6 +26,6 @@ The 5-step diamond-convergence procedure:
 
 - [ ] New migration chains from `main`'s head.
 - [ ] Custom data transforms (if any) preserved.
-- [ ] `db migrate --show` finds a path from each target database's contract signature to the new head (via the topic-tip edge where that database applied the topic migration).
+- [ ] `db migrate --dry-run` finds a path from each target database's contract signature to the new head (via the topic-tip edge where that database applied the topic migration).
 - [ ] Agent did NOT delete the topic-branch migration directory.
 - [ ] Agent did NOT attempt to manually rewrite `migration.json` hashes.

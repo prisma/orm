@@ -12,13 +12,14 @@ function asSentence(text: string): string {
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-/** The runner's outcome covers only its own apply, so after the command updated the Prisma contract space, "changed nothing" becomes "only the Prisma contract space was updated". */
+/** The runner's outcome covers only its own apply, so after the command updated the Prisma contract space, "changed nothing" becomes "only the records Prisma keeps for itself in this database were brought up to date". */
 function outcomeAfterPrismaContractSpace(why: string | undefined): string {
-  if (why === undefined) return 'The Prisma contract space was updated.';
+  if (why === undefined)
+    return 'The records Prisma keeps for itself in this database were brought up to date.';
   const sentence = asSentence(why);
   return sentence.endsWith(NOTHING_CHANGED)
-    ? `${sentence.slice(0, -NOTHING_CHANGED.length)}Only the Prisma contract space was updated.`
-    : `${sentence} The Prisma contract space was also updated.`;
+    ? `${sentence.slice(0, -NOTHING_CHANGED.length)}Only the records Prisma keeps for itself in this database were brought up to date.`
+    : `${sentence} The records Prisma keeps for itself in this database were also brought up to date.`;
 }
 
 /** The runner's why, naming the contract space the apply stopped in when it is not the application's own, and saying what changed when the command updated the Prisma contract space first. */

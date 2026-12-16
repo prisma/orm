@@ -42,7 +42,7 @@ model Account {
 `;
 
 interface SchemaVerifyResult {
-  readonly schema: { readonly issues: readonly unknown[] };
+  readonly spaces: readonly { readonly issues: readonly unknown[] }[];
 }
 
 interface EmittedColumn {
@@ -129,7 +129,7 @@ withTempDir(({ createTempDir }) => {
 
         const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
         expect(
-          parseJsonOutput<SchemaVerifyResult>(verify).schema.issues,
+          parseJsonOutput<SchemaVerifyResult>(verify).spaces.flatMap((space) => space.issues),
           `db verify\n${output(verify)}`,
         ).toEqual([]);
 

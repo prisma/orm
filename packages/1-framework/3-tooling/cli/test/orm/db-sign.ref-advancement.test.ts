@@ -16,7 +16,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CONNECTION,
   cleanupProjectDirs,
-  envelopeOf,
   failedSpace,
   HASH_A,
   HASH_EXT,
@@ -66,7 +65,7 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        advancedRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
       });
       expect(await refHashOf(dir, 'db')).toBe(HASH_A);
     });
@@ -81,7 +80,7 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        advancedRefs: [{ space: 'app', name: 'staging', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'app', name: 'staging', hash: HASH_A }],
       });
       expect(await refHashOf(dir, 'staging')).toBe(HASH_A);
       expect(await refHashOf(dir, 'db')).toBeUndefined();
@@ -120,7 +119,7 @@ describe('db sign', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.INVALID_REF_NAME' },
       });
@@ -166,7 +165,7 @@ describe('db sign', () => {
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(existsSync(refsDirOf(dir))).toBe(false);
       expect(existsSync(join(dir, 'migrations', 'snapshots'))).toBe(false);
     });
@@ -234,7 +233,7 @@ describe('db sign', () => {
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(await refHashOf(dir, 'db')).toBeUndefined();
       expect(await refHashOf(dir, 'db', 'pgvector')).toBe(HASH_EXT);
       expect(existsSync(join(dir, 'migrations', 'snapshots'))).toBe(false);
@@ -249,7 +248,7 @@ describe('db sign', () => {
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
-        advancedRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
       });
       expect(await refHashOf(dir, 'db')).toBe(HASH_A);
     });
@@ -282,11 +281,11 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
       });
-      expect(JSON.stringify(run.json.at(-1))).toContain('relation author must declare nullability');
+      expect(JSON.stringify(run.envelope)).toContain('relation author must declare nullability');
       expect(mocks.dbSign).not.toHaveBeenCalled();
       expect(existsSync(refsDirOf(dir))).toBe(false);
       expect(existsSync(join(dir, 'migrations', 'snapshots'))).toBe(false);
@@ -305,7 +304,7 @@ describe('db sign', () => {
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.VALIDATION_FAILED' },
       });
@@ -432,7 +431,7 @@ describe('db sign', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.ADVANCE_REF_ARG_CONFLICT' },
       });

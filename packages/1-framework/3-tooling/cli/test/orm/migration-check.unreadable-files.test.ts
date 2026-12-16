@@ -15,8 +15,8 @@ import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { createSqlContract } from '@repo/test-utils';
 import { join, relative } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MigrationCheckResult } from '../../src/commands/json/schemas';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { checkReportOf } from '../helpers/check-findings';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -139,10 +139,8 @@ async function addUnknownKey(path: string): Promise<void> {
   await writeFile(path, JSON.stringify({ ...json, zzz: 1 }), 'utf-8');
 }
 
-function failuresOf(run: { readonly presented?: { readonly data: unknown } | undefined }) {
-  return blindCast<MigrationCheckResult, 'migration check presents its check document'>(
-    run.presented?.data,
-  ).failures;
+function failuresOf(run: Parameters<typeof checkReportOf>[0]) {
+  return checkReportOf(run).failures;
 }
 
 describe('migration check on a file it cannot read', () => {
@@ -229,7 +227,7 @@ describe('migration check on a file it cannot read', () => {
             kind: 'run-command',
             label:
               'Or point the ref "production" at a migration whose snapshot this release reads. The ref then names a different contract, so whatever uses the ref, such as a deploy that migrates a database to it, changes with it',
-            command: '{bin} migration ref set production <hash>',
+            command: 'prisma-test migration ref set production <hash>',
           },
         ],
       },
@@ -367,14 +365,11 @@ describe('migration check on a file it cannot read', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONTRACT.VALIDATION_FAILED',
-          why: expect.stringContaining(join(dir, 'output', 'contract.json')),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONTRACT.VALIDATION_FAILED',
+        why: expect.stringContaining(join(dir, 'output', 'contract.json')),
       },
     });
   });

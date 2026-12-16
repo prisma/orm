@@ -1,3 +1,4 @@
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import {
@@ -15,7 +16,6 @@ import {
   type ComposedAuthoringHelpers,
   type ContractInput,
   createComposedAuthoringHelpers,
-  type EnumTypeHandle,
   field,
   type MergeEnums,
   type ModelLike,

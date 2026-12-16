@@ -16,13 +16,15 @@
 
 import type {
   FieldStatementColumns,
-  MigrationOperationPolicy,
   SqlPlannerConflict,
   SqlPlannerConflictLocation,
 } from '@internal/family-sql/control';
 import { sqlTypeLookupsOf } from '@internal/family-sql/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import type { SchemaDiffIssue } from '@internal/framework-components/control';
+import type {
+  MigrationOperationPolicy,
+  SchemaDiffIssue,
+} from '@internal/framework-components/control';
 import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
 import {
   RelationalSchemaNodeKind,

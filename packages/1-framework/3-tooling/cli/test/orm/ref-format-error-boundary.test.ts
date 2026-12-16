@@ -1,5 +1,5 @@
 import { CliStructuredError } from '@internal/errors/control';
-import type { ErroredEnvelope, MountedTree, StreamEvent } from '@prisma/cli-engine';
+import type { MountedTree } from '@prisma/cli-engine';
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { executeFormat } from '../../src/control-api/operations/format';
@@ -21,6 +21,7 @@ import { createRefPolicyDeleteCommand } from '../../src/orm/ref/policy/delete';
 import { createRefPolicySetCommand } from '../../src/orm/ref/policy/set';
 import { createRefPolicyShowCommand } from '../../src/orm/ref/policy/show';
 import { createRefSetCommand } from '../../src/orm/ref/set';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 
 const operations = {
@@ -73,14 +74,6 @@ function harness() {
       adapter: { ...DESCRIPTOR, kind: 'adapter', id: 'pg' },
     },
   });
-}
-
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return terminal.envelope;
 }
 
 /**

@@ -15,6 +15,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -127,19 +128,9 @@ async function rewriteAction(
     groups: BIN_GROUPS,
     orm: strictConfig(overrides),
   }).run([...args, '--json'], { cwd: dir });
-  const last = blindCast<
-    {
-      readonly envelope?: {
-        readonly error?: {
-          readonly code?: string;
-          readonly nextActions?: readonly { readonly kind: string }[];
-        };
-      };
-    },
-    'the last event of a refused run is its result envelope'
-  >(run.json.at(-1));
-  expect(last.envelope?.error).toMatchObject({ code: 'CONTRACT.VALIDATION_FAILED' });
-  return last.envelope?.error?.nextActions?.find((action) => action.kind === 'run-command');
+  const error = erroredEnvelope(run).error;
+  expect(error).toMatchObject({ code: 'CONTRACT.VALIDATION_FAILED' });
+  return error.nextActions.find((action) => action.kind === 'run-command');
 }
 
 const MIGRATE_REWRITE = {

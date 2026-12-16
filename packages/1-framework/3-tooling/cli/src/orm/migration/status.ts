@@ -22,11 +22,6 @@ import type { Block, Presentations, Text } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import type {
-  MigrationStatusResult,
-  MigrationStatusSpace,
-  StatusDiagnosticJson,
-} from '../../commands/json/schemas';
 import { createControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
@@ -90,10 +85,16 @@ import {
   type PrintedPlan,
   printedPlan,
 } from '../../utils/printed-command';
-import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import {
+  type MigrationStatusOutput,
+  plannedMigrationOf,
+  type SpaceState,
+  type StatusOriginKind,
+} from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
@@ -102,7 +103,6 @@ import {
   type StatusFinding,
   signatureMissingFinding,
   signatureNotInGraphFinding,
-  unreadableFileFinding,
 } from './status-findings';
 import { unreadableFileDiagnostics } from './unreadable-files';
 
@@ -212,8 +212,29 @@ function originHashOf(origin: StatusOrigin | undefined): string {
   return origin?.kind === 'offline' ? origin.hash : contractHashAtSignature(origin?.signature);
 }
 
-function currentContractOf(origin: StatusOrigin | undefined): string | null {
-  return origin?.kind === 'offline' ? origin.hash : (origin?.signature?.storageHash ?? null);
+function currentContractOf(origin: StatusOrigin | undefined): string | undefined {
+  return origin?.kind === 'offline' ? origin.hash : origin?.signature?.storageHash;
+}
+
+function originKindOf(
+  origin: StatusOrigin | undefined,
+  signatureDiverged: boolean,
+): StatusOriginKind {
+  if (origin === undefined) return 'unknown';
+  if (origin.kind === 'offline') return 'given';
+  if (origin.signature === undefined) return 'unsigned';
+  return signatureDiverged ? 'signature-not-in-graph' : 'signed';
+}
+
+function spaceStateOf(inputs: {
+  readonly origin: StatusOrigin | undefined;
+  readonly signatureDiverged: boolean;
+  readonly hasNoPath: boolean;
+  readonly atTarget: boolean;
+}): SpaceState | undefined {
+  if (inputs.origin === undefined) return undefined;
+  if (inputs.signatureDiverged || inputs.hasNoPath) return 'no-path';
+  return inputs.atTarget ? 'up-to-date' : 'pending';
 }
 
 function describeOrigin(origin: StatusOrigin): string {
@@ -366,7 +387,7 @@ function differencesBlock(differences: readonly DatabasePolicyDifference[]): Blo
 }
 
 function statusPresentations(inputs: {
-  readonly document: MigrationStatusResult;
+  readonly document: MigrationStatusOutput;
   readonly sections: readonly SpaceSection[];
   readonly headline: Block;
   readonly migrationsDir: string;
@@ -381,16 +402,14 @@ function statusPresentations(inputs: {
   return {
     stdout: () =>
       inputs.document.spaces.flatMap((space) =>
-        space.migrations.map((migration) =>
-          dataLine([
-            space.space,
-            migration.name,
-            migration.fromContract,
-            migration.toContract,
-            migration.operationCount,
-            migration.status,
-          ]),
-        ),
+        space.migrations.map((migration) => [
+          space.spaceId,
+          migration.dirName,
+          migration.from,
+          migration.to,
+          migration.operationCount,
+          migration.status,
+        ]),
       ),
     next: () => [],
     human: (): readonly Block[] => [
@@ -433,6 +452,7 @@ export const migrationStatusCommand = defineOrmCommand({
       'migration status --legend',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration status'),
   args: {
     flags: {
       db: dbFlag,
@@ -479,9 +499,7 @@ export const migrationStatusCommand = defineOrmCommand({
     const { aggregate, contractHash, databaseConfigLocation, contractRefusal } = loaded.value;
     const invocation = cliInvocation(ctx, args.flags.db);
     const refs: Refs = aggregate.app.refs;
-    findings.push(
-      ...unreadableFileDiagnostics(aggregate, migrationsDir, ctx.cwd).map(unreadableFileFinding),
-    );
+    findings.push(...unreadableFileDiagnostics(aggregate, migrationsDir, ctx.cwd));
 
     const contractConfig = {
       contract: ifDefined('output', contractPathFor(ctx.config)),
@@ -601,7 +619,7 @@ export const migrationStatusCommand = defineOrmCommand({
       const styler = createToneMigrationListStyler();
       const showSpaceHeadings = scopedSpaces.length > 1;
 
-      const statusSpaces: MigrationStatusSpace[] = [];
+      const statusSpaces: MigrationStatusOutput['spaces'][number][] = [];
       const renderInputs: Array<RenderMigrationGraphSpaceTreeInput & { readonly spaceId: string }> =
         [];
       const emptySpaces: string[] = [];
@@ -693,13 +711,12 @@ export const migrationStatusCommand = defineOrmCommand({
             ),
           );
         }
-        if (
+        const hasNoPath =
           origin !== undefined &&
           !signatureDiverged &&
           originHash !== targetHash &&
-          noPath === undefined &&
-          !hasMigrationPath(graph, originHash, targetHash)
-        ) {
+          !hasMigrationPath(graph, originHash, targetHash);
+        if (hasNoPath && noPath === undefined) {
           noPath = {
             origin,
             targetHash,
@@ -727,8 +744,9 @@ export const migrationStatusCommand = defineOrmCommand({
           showAppliedOverlay: liveOrigin,
         });
         const migrations = entry.migrations.map((migration: MigrationListEntry) => ({
-          ...migration,
-          status: statusForMigrationHash(migration.hash, annotations),
+          ...plannedMigrationOf(migration),
+          refs: [...migration.refs],
+          ...ifDefined('status', statusForMigrationHash(migration.hash, annotations) ?? undefined),
         }));
         const pending = migrations.filter((migration) => migration.status === 'pending').length;
         totalPending += pending;
@@ -737,8 +755,18 @@ export const migrationStatusCommand = defineOrmCommand({
         }
 
         statusSpaces.push({
-          space: entry.space,
-          currentContract: currentContractOf(origin),
+          spaceId: entry.space,
+          origin: originKindOf(origin, signatureDiverged),
+          ...ifDefined(
+            'state',
+            spaceStateOf({
+              origin,
+              signatureDiverged,
+              hasNoPath,
+              atTarget: originHash === targetHash,
+            }),
+          ),
+          ...ifDefined('currentContract', currentContractOf(origin)),
           targetContract: targetHash,
           migrations,
         });
@@ -830,15 +858,9 @@ export const migrationStatusCommand = defineOrmCommand({
         findings.push(signatureMissingFinding(adoptFirstText));
       }
 
-      const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
-      const documentDiagnostics: StatusDiagnosticJson[] = findings.map(
-        (finding) => finding.document,
-      );
-      const document: MigrationStatusResult = {
-        ok: true,
+      const diagnostics: readonly Diagnostic[] = findings;
+      const document: MigrationStatusOutput = {
         spaces: statusSpaces,
-        summary,
-        diagnostics: documentDiagnostics,
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };
       const alarming =

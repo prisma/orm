@@ -216,8 +216,22 @@ export interface UnrecordedSnapshot {
 
 /** Receives the migrations a run is about to apply without recording their contract. */
 export interface UnrecordedSnapshotListener {
-  /** Called before a run applies anything, once for each migration it applies whose contract snapshot is present but cannot be read: the database records no contract for that migration. */
+  /** Called before a run that stores contracts applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, once for each migration it applies whose contract snapshot is present but malformed (not JSON, the JSON `null`, or content that does not match its hash): the database records no contract for that migration. Not called when the run stores no contracts, under `ledgerContracts: false` or where the family keeps no contract store; under `ledgerContracts: true` such a migration stops the run instead. */
   readonly onUnrecordedSnapshot?: (unrecorded: UnrecordedSnapshot) => void;
+}
+
+/** What {@link ControlClient.readContract} found. */
+export type ReadContractResult =
+  | { readonly kind: 'unsupported' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'found'; readonly contractJson: unknown };
+
+/** Whether a run stores each migration's destination contract in the database. */
+export interface ContractStoringOption {
+  /**
+   * Whether the run stores each migration's destination contract in the database's contract store, as `db.ledgerContracts` in `prisma.config.ts` says. Unset, contracts are stored where the family keeps a contract store. `false`: none are stored. `true`: every one is stored, and the run refuses with `MIGRATION.CONTRACT_STORE_UNSUPPORTED` before it changes the database where the family keeps none, and with `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` before it applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, when a migration's contract snapshot is missing or malformed. The Prisma contract space's own migrations never store a contract.
+   */
+  readonly ledgerContracts?: boolean;
 }
 
 /**
@@ -226,7 +240,8 @@ export interface UnrecordedSnapshotListener {
 export interface DbInitOptions
   extends PlannerWarningsListener,
     PrismaContractSpaceListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
   /** Contract or unvalidated JSON - validated at runtime via familyInstance.deserializeContract() */
@@ -266,7 +281,8 @@ export interface UnreadableStoredFile {
 export interface DbUpdateOptions
   extends PlannerWarningsListener,
     PrismaContractSpaceListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   /** Called when the contract snapshot the database's signature names cannot be read: the run plans on without the contract the database is at. */
   readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
@@ -731,7 +747,10 @@ export type MigrateTarget =
  * just resolves the descriptor surface (config, refs, contract
  * envelope, app-space migration packages) and hands the inputs in.
  */
-export interface MigrateOptions extends PrismaContractSpaceListener, UnrecordedSnapshotListener {
+export interface MigrateOptions
+  extends PrismaContractSpaceListener,
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
@@ -945,6 +964,8 @@ export interface ContractEmitResult {
    * not write to stderr itself. Undefined when no warning was raised.
    */
   readonly validationWarning?: string;
+  /** The packages `validationWarning` names: those contract.d.ts imports types from that are not installed. */
+  readonly missingTypePackages?: readonly string[];
   /** Warnings the contract source reported while producing the contract. Undefined when there were none. */
   readonly sourceWarnings?: readonly ContractSourceDiagnostic[];
 }
@@ -1058,9 +1079,11 @@ export interface ControlClient {
   /**
    * Brings the Prisma contract space up to date with the installed target package, by applying the contract space its control descriptor carries, before anything else reads the database. `dbInit` and `dbUpdate` in apply mode, `dbSign` and `migrate` do it themselves; a caller that reads the database's rows before calling one of them calls this first. Resolves `undefined` when the target carries no such space.
    *
-   * @throws A structured CLI error when the space's migrations fail, and `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use the database's row of the space
+   * @throws A structured CLI error when the space's migrations fail, `MIGRATION.INSTALLED_SPACE_UNREACHABLE` when this release cannot use the database's row of the space, and `MIGRATION.CONTRACT_STORE_UNSUPPORTED`, before it changes anything, under `ledgerContracts: true` where the family keeps no contract store
    */
-  bringPrismaContractSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined>;
+  bringPrismaContractSpaceUpToDate(
+    options?: ContractStoringOption,
+  ): Promise<InstalledContractSpaceApplied | undefined>;
 
   /**
    * Reads the contract signature from the database.
@@ -1084,6 +1107,15 @@ export interface ControlClient {
    * Reads the per-migration ledger journal for `space` in apply order, or, without `space`, for every contract space recorded in the database except the Prisma contract space, which holds Prisma's own tables. Returns an empty array when the ledger store does not yet exist or has no rows for that space.
    */
   readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>;
+
+  /**
+   * Reads the contract the database's contract store holds under `storageHash`, as it was stored: `unsupported` where the family keeps no contract store, `missing` where it holds none under that hash, as for a migration applied without storing its contract.
+   *
+   * Every contract this release stores is a contract document, with its `formatVersion`. A contract an earlier release stored may lack `formatVersion`, because it was stored from the contract Prisma built in memory, so a reader should accept a document without one.
+   *
+   * @throws `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` when an earlier release left Prisma's own tables in another form and no command has brought them up to date, as the other reads of the database do
+   */
+  readContract(storageHash: string): Promise<ReadContractResult>;
 
   /**
    * First brings the Prisma contract space up to date, as {@link ControlClient.bringPrismaContractSpaceUpToDate} does, and returns a failure of that as its failure. Then advances the database along the migration graph to the target contract, with full execution checks.

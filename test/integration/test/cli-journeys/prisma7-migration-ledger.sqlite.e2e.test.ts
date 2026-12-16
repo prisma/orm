@@ -60,8 +60,8 @@ function output(run: { readonly stdout: string; readonly stderr: string }): stri
 }
 
 interface VerifyData {
-  readonly ok: boolean;
-  readonly schema: { readonly issues: readonly { readonly path: readonly string[] }[] };
+  readonly outcome: string;
+  readonly spaces: readonly { readonly issues: readonly { readonly path: readonly string[] }[] }[];
   readonly unclaimed: readonly string[];
 }
 
@@ -108,11 +108,14 @@ withTempDir(({ createTempDir }) => {
         const strictVerify = await runDbVerify(ctx, ['--json', '--strict']);
         expect(strictVerify.exitCode, `db verify --strict\n${output(strictVerify)}`).toBe(0);
         const data = strictVerify.presented?.data as VerifyData;
-        expect({ ok: data.ok, unclaimed: data.unclaimed }).toEqual({ ok: true, unclaimed: [] });
+        expect({ outcome: data.outcome, unclaimed: data.unclaimed }).toEqual({
+          outcome: 'match',
+          unclaimed: [],
+        });
 
         const update = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(update.exitCode, `db update --dry-run\n${output(update)}`).toBe(0);
-        expect(engineDocument(update)).toMatchObject({ ok: true, plan: { operations: [] } });
+        expect(engineDocument(update)).toMatchObject({ mode: 'plan', operations: [] });
       },
       timeouts.spinUpPpgDev,
     );
@@ -128,7 +131,7 @@ withTempDir(({ createTempDir }) => {
         const verify = await runDbVerify(ctx, ['--json', '--schema-only']);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(4);
         const data = verify.presented?.data as VerifyData;
-        expect(data.schema.issues.map((issue) => issue.path)).toEqual([
+        expect(data.spaces.flatMap((space) => space.issues).map((issue) => issue.path)).toEqual([
           ['database', '_prisma_migrations', 'column:extra'],
         ]);
       },
