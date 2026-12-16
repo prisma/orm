@@ -1,4 +1,5 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
+import { parseSignatureRowSafely } from '@internal/errors/execution';
 import {
   type ContractSignatureDestination,
   type DatabasePolicies,
@@ -135,8 +136,11 @@ export async function upsertSignatureRow(
   }
 }
 
-function invariantsOf(text: unknown): readonly string[] {
-  const parsed = parseJsonColumn('invariants', text);
+function invariantsOf(text: unknown, space: string): readonly string[] {
+  const parsed = parseSignatureRowSafely(text, (value) => parseJsonColumn('invariants', value), {
+    space,
+    signatureLocation: PRISMA_TABLE_NAMES.signatures,
+  });
   return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [];
 }
 
@@ -158,7 +162,7 @@ export async function compareAndSwapSignatureRow(
   const invariants =
     destination.invariants === undefined
       ? undefined
-      : [...new Set([...invariantsOf(row['invariants']), ...destination.invariants])].sort();
+      : [...new Set([...invariantsOf(row['invariants'], space), ...destination.invariants])].sort();
   await driver.query(
     `UPDATE ${SIGNATURES} SET core_hash = ?, profile_hash = ?, signed_at = CURRENT_TIMESTAMP(3)${invariants === undefined ? '' : ', invariants = ?'} WHERE space = ? AND core_hash = ?`,
     [

@@ -10,6 +10,7 @@ import {
   errorDriverRequired,
   errorPathUnreachable,
   errorPlanOriginUnknown,
+  errorRefSetBundleNotFound,
   errorRefSetEmptySentinel,
   errorRefSetHashNotInGraph,
   errorSnapshotMissing,
@@ -715,6 +716,16 @@ describe('errorContractNotInGraph', () => {
         command: '{bin} migration plan --from add_tags',
       },
     ]);
+  });
+});
+
+describe('errorRefSetBundleNotFound', () => {
+  it('names the contract no bundle ends at', () => {
+    const envelope = errorRefSetBundleNotFound('a'.repeat(64)).toEnvelope();
+    expect({ code: envelope.code, meta: envelope.meta }).toEqual({
+      code: 'MIGRATION.REF_SET_BUNDLE_NOT_FOUND',
+      meta: { storageHash: 'a'.repeat(64) },
+    });
   });
 });
 

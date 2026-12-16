@@ -217,6 +217,7 @@ export async function resolveContractRefToSnapshot(
         {
           why: `Resolved contract reference "${options.refInput}" to hash "${targetHash}" but no migration produces that hash and the emitted contract does not match.`,
           fix: 'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
+          meta: { input: options.refInput, storageHash: targetHash },
         },
       ),
     );

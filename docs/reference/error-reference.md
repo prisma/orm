@@ -8,7 +8,7 @@ Exit codes (CLI): an expected structured failure exits `2`, a user abort exits `
 
 Some codes are not failures to run at all. `db verify` and `migration check` answer a question about the project, and a bad answer is still an answer: they finish, report their findings as diagnostics on a successful envelope, and exit `4`. Exit `2` is reserved for the cases where those commands could not do the job: an unknown `--space`, a migration reference that resolves to nothing, an unreachable database, a contract that has not been emitted. Every entry whose code can arrive on one of those runs says so and names the command. Each of those commands declares the numbers it can exit with, and its `--help` text spells out what each one means. Their results say what they found in `outcome`. `db sign` is not a check: it changes the database, so a space it leaves unsigned means it did not do its job, and the run fails at exit `2` with `MIGRATION.SIGN_SPACES_NOT_SIGNED`, each unsigned space's finding beside it in the envelope's `diagnostics`. Every `migration check` finding names its file in `where.path`, its cause in `why` and its contract space in `meta.spaceId`; the same codes, reported as `warn` diagnostics by `migration list`, `graph` and `status`, carry `meta.spaceId` too.
 
-A completed run also carries warnings and notes as diagnostics with codes on this page, such as `MIGRATION.PLANNER_WARNING`. They are `warn` or `info`, so the run still exits `0`. Each entry lists the fields a diagnostic's `meta` carries under **Payload**. Every code's `meta` has one shape, wherever it is raised, and names things as the commands' results do: a contract space is `spaceId`, a ref is `ref` (`{ name }`, or `{ name, hash }`), a database signature is `signature` (`{ storageHash, profileHash? }`), a migration is named by its directory as `dirName`, and a contract hash on its own is `storageHash`.
+A completed run also carries warnings and notes as diagnostics with codes on this page, such as `MIGRATION.PLANNER_WARNING`. They are `warn` or `info`, so the run still exits `0`. Each entry lists the fields a diagnostic's `meta` carries under **Payload**. Wherever a code is raised, its `meta` names each thing the same way, as the commands' results do: a contract space is `spaceId`, a ref is `ref` (`{ name }`, or `{ name, hash }`), a database signature is `signature` (`{ storageHash, profileHash? }`), a migration is named by its directory as `dirName`, and a contract hash on its own is `storageHash`. Some sites of a code add fields, or carry another payload, as the code's entry says.
 
 Codes that predate the dotted scheme were renamed at 0.16; the full old→new crosswalk (`PN-DOMAIN-NNNN` → `NAMESPACE.SUBCODE`) is in [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
@@ -2567,7 +2567,11 @@ Renamed from `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY`, 
 
 ### MIGRATION.SIGNATURE_ORIGIN_MISMATCH
 
-Runner-level failure during apply: the plan asserts an origin contract, but the database's contract signature is missing, or its storage hash (or profile hash) differs from the plan's origin: the database is not at the state the plan was computed from. Re-plan from the database's actual state. `db init`, `db update` and `db migrate` report it with this code. Payload: `expectedOriginStorageHash`, or `signature` (`{ storageHash }`) and `expectedOriginStorageHash` when the storage hash differs, or `signature` (`{ storageHash, profileHash }`) and `expectedOriginProfileHash` when the profile hash differs. Renamed from `MIGRATION.MARKER_ORIGIN_MISMATCH`.
+Runner-level failure during apply: the plan asserts an origin contract, but the database's contract signature is missing, or its storage hash (or profile hash) differs from the plan's origin: the database is not at the state the plan was computed from. Re-plan from the database's actual state. `db init`, `db update` and `db migrate` report it with this code. Renamed from `MIGRATION.MARKER_ORIGIN_MISMATCH`. Payload, by case:
+
+- The database has no signature: `expectedOriginStorageHash`.
+- The signature's storage hash differs: `signature` (`{ storageHash }`) and `expectedOriginStorageHash`.
+- The signature's profile hash differs: `signature` (`{ storageHash, profileHash }`) and `expectedOriginProfileHash`. The MongoDB runner does not compare profile hashes.
 
 ### MIGRATION.SIGN_INVARIANTS_MISSING
 
@@ -2583,7 +2587,7 @@ A diagnostic in `db sign`, one per refused extension space: the space's head ref
 
 ### MIGRATION.SNAPSHOT_MISSING
 
-A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node (`viaRef: true`), or an explicit `--from <hash>` was given on an empty migration graph and names no ref (`viaRef: false`). Payload: `identifier`, `viaRef`. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site has no meta.
+A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node (`viaRef: true`), or an explicit `--from <hash>` was given on an empty migration graph and names no ref (`viaRef: false`). Payload: `ref` (`{ name }`) for a ref name, or `storageHash` for a hash. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site's payload is `input`, the reference as given, and `storageHash`.
 
 ### MIGRATION.SNAPSHOT_UNRECORDED
 
@@ -2640,7 +2644,7 @@ To store the snapshot, and for an unreadable snapshot with no good copy:
 4. Run it without `--dry-run`, with the same `--config` and `--db`, which changes nothing in the database and stores the snapshot.
 5. Put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>` and the same `--config` and `--db`.
 
-Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `hash` (`null` when there is no signature), `snapshotDirectory`, and `unreadable` when the snapshot could not be read.
+Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `storageHash`, the contract the signature names, left out when there is no signature; `snapshotDirectory`; and `unreadable` when the snapshot could not be read.
 
 ### MIGRATION.STATEMENT_UNRESOLVED
 

@@ -425,6 +425,16 @@ describe('errorContractSnapshotContentMismatch', () => {
   });
 });
 
+describe('errorSameSourceAndTarget', () => {
+  it('names the migration and the contract it starts and ends at', () => {
+    const error = errorSameSourceAndTarget('/tmp/m/20260101_init', 'a'.repeat(64));
+    expect({ code: error.code, meta: error.meta }).toEqual({
+      code: 'MIGRATION.SAME_SOURCE_AND_TARGET',
+      meta: { dirName: '20260101_init', storageHash: 'a'.repeat(64) },
+    });
+  });
+});
+
 describe('errorInstalledSpaceUnreachable', () => {
   const args = { spaceId: '_prisma', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
   const recorded =

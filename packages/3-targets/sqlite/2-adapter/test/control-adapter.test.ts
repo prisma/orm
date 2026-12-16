@@ -527,7 +527,10 @@ describe('SqliteControlAdapter.readSignature', () => {
 
     const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
     await expect(adapter.readSignature(driver, 'app')).rejects.toSatisfy((err: unknown) => {
-      expect((err as CliStructuredError).toEnvelope().code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
+      expect((err as CliStructuredError).toEnvelope()).toMatchObject({
+        code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+        meta: { spaceId: 'app' },
+      });
       return true;
     });
     await driver.close();

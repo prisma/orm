@@ -913,10 +913,7 @@ export function errorSnapshotMissing(
         : `Hash "${identifier}" is not a node in the migration graph (the graph is empty), and it does not name a ref either.`,
       fix,
       nextActions,
-      meta: {
-        identifier,
-        viaRef,
-      },
+      meta: viaRef ? { ref: { name: identifier } } : { storageHash: identifier },
       ...ifDefined('cause', options.cause),
     },
   );
@@ -1300,12 +1297,12 @@ export function errorStatementOriginUnknown(
             `Leave out the statements, and preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
           ),
         ],
-        meta: { hash: null, snapshotDirectory: origin.snapshotDirectory },
+        meta: { snapshotDirectory: origin.snapshotDirectory },
       },
     );
   }
   const meta = {
-    hash: origin.hash,
+    storageHash: origin.hash,
     snapshotDirectory: origin.snapshotDirectory,
     ...ifDefined('unreadable', origin.unreadable),
   };

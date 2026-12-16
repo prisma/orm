@@ -172,6 +172,10 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       const failure = result.assertNotOk();
       expect(failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
       expect(failure.message).toMatch(/does not match plan origin/i);
+      expect(failure.meta).toMatchObject({
+        signature: { storageHash: 'other-contract' },
+        expectedOriginStorageHash: 'expected-origin',
+      });
 
       const signatureRow = await driver!.query<{ core_hash: string; profile_hash: string }>(
         'select core_hash, profile_hash from prisma.signatures where space = $1',

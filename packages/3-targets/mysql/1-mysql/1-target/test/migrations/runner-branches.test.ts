@@ -410,6 +410,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
   it('refuses a space that is not the plan’s', async () => {
     await expect(run({}).mismatched()).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      meta: { spaceId: 'other', planSpaceId: 'app' },
     });
   });
 });

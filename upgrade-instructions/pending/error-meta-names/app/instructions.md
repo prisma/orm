@@ -2,17 +2,19 @@
 changes:
   - id: error-meta-one-name-per-concept
     summary: |
-      Every error code's `meta` now has one shape wherever it is raised, and names things as the commands' results do: a contract space is `spaceId`, a ref is `ref: { name }` (or `{ name, hash }`), a database signature is `signature: { storageHash, profileHash? }`, a migration is `dirName`, and a contract hash on its own is `storageHash`. Code that reads the `meta` of these errors must read the new names.
+      Wherever an error code is raised, its `meta` now names each thing the same way, as the commands' results do: a contract space is `spaceId`, a ref is `ref: { name }` (or `{ name, hash }`), a database signature is `signature: { storageHash, profileHash? }`, a migration is `dirName`, and a contract hash on its own is `storageHash`. Some sites of a code still add fields or carry another documented payload. Code that reads the `meta` of these errors must read the new names.
     detection:
       glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,snap,json,sh,bash,yml,yaml}"
       matches:
-        - 'SIGNATURE_READ_FAILED|SIGNATURE_ROW_CORRUPT|CONCURRENT_CHANGE|CONTRACT_SPACE_VIOLATION|INVALID_OPERATION_ENTRY|PRINT_UNSUPPORTED|INSTALLED_SPACE_UNREACHABLE|SIGNATURE_ORIGIN_MISMATCH|INVALID_REF_NAME|UNKNOWN_REF\b|NO_INVARIANT_PATH|UNKNOWN_INVARIANT|REF_NOT_RESOLVABLE|BUNDLE_NOT_FOUND_FOR_GRAPH_NODE|REF_NOT_WRITTEN|REF_TARGET_EMPTY|HASH_NOT_IN_GRAPH|REF_SET_BUNDLE_NOT_FOUND|REF_SET_EMPTY_SENTINEL|SAME_SOURCE_AND_TARGET|DATA_PROTECTION_FORBIDS'
-        - '\bmeta\??\.(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier)\b'
+        - 'SIGNATURE_READ_FAILED|SIGNATURE_ROW_CORRUPT|CONCURRENT_CHANGE|CONTRACT_SPACE_VIOLATION|INVALID_OPERATION_ENTRY|PRINT_UNSUPPORTED|INSTALLED_SPACE_UNREACHABLE|SIGNATURE_ORIGIN_MISMATCH|INVALID_REF_NAME|UNKNOWN_REF\b|NO_INVARIANT_PATH|UNKNOWN_INVARIANT|REF_NOT_RESOLVABLE|BUNDLE_NOT_FOUND_FOR_GRAPH_NODE|REF_NOT_WRITTEN|REF_TARGET_EMPTY|HASH_NOT_IN_GRAPH|REF_SET_BUNDLE_NOT_FOUND|REF_SET_EMPTY_SENTINEL|SAME_SOURCE_AND_TARGET|DATA_PROTECTION_FORBIDS|(?<!CONTRACT_)SNAPSHOT_MISSING|STATEMENT_ORIGIN_UNKNOWN'
+        - '\bmeta\??\.(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef)\b'
+        - '\bmeta\??\.?\[\s*[''"`](?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef)[''"`]\s*\]'
+        - '\{[^{}]*\b(?:space|refName|signatureHash|resolvedHash|signatureStorageHash|signatureProfileHash|explicitLabel|identifier|viaRef)\b[^{}]*\}\s*=\s*[\w$.?]*\bmeta\b'
 ---
 
 ## `error-meta-one-name-per-concept`
 
-For every file matched by `detection` that reads the `meta` of one of the error codes below, from a command's `--json` envelope (`error.meta`, or a diagnostic's `meta`) or from a caught error, rename the keys as the table says. A key not listed keeps its name.
+For every file matched by `detection` that reads the `meta`, by property, by bracket (`meta['refName']`) or by destructuring (`const { refName } = error.meta`), of one of the error codes below, from a command's `--json` envelope (`error.meta`, or a diagnostic's `meta`) or from a caught error, rename the keys as the table says. A key not listed keeps its name.
 
 | Code | Before | Now |
 | --- | --- | --- |
@@ -37,5 +39,7 @@ For every file matched by `detection` that reads the `meta` of one of the error 
 | `MIGRATION.REF_SET_EMPTY_SENTINEL` | `hash` | `storageHash` |
 | `MIGRATION.SAME_SOURCE_AND_TARGET` | `hash` | `storageHash` |
 | `MIGRATION.DATA_PROTECTION_FORBIDS` | `operations[].migration` | `operations[].dirName` |
+| `MIGRATION.SNAPSHOT_MISSING` | `identifier` and `viaRef` | `ref.name` when a ref could not be resolved, `storageHash` when a hash could not; `viaRef` is gone, since which key is present says which case it is. From `db sign`, which had no `meta`: `input` and `storageHash` |
+| `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` | `hash`, `null` when the database had no signature | `storageHash`, left out when the database has no signature |
 
 `ref` is an object, so a key that was a string becomes a nested read: `meta.refName` is `meta.ref.name`, and `meta.ref` is left out where the key was left out before, for example on `MIGRATION.NO_INVARIANT_PATH` raised for a target rather than a ref.

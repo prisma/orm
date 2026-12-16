@@ -167,7 +167,10 @@ describe('executeDbUpdate with statements', () => {
       }),
     ).rejects.toMatchObject({
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
-      meta: { hash: ORIGIN_HASH, snapshotDirectory: join(migrationsDir, 'snapshots', ORIGIN_HASH) },
+      meta: {
+        storageHash: ORIGIN_HASH,
+        snapshotDirectory: join(migrationsDir, 'snapshots', ORIGIN_HASH),
+      },
       fix: expect.stringContaining('--advance-ref db'),
     });
     expect(calls).toEqual([]);
@@ -198,18 +201,20 @@ describe('executeDbUpdate with statements', () => {
 
   it('refuses statements when the database has no contract signature', async () => {
     const { migrations } = recordingMigrations();
-    await expect(
-      update({
-        migrationsDir: await migrationsDirWithSnapshot(undefined),
-        signature: undefined,
-        renames: ['Profile:User'],
-        migrations,
-      }),
-    ).rejects.toMatchObject({
+    const migrationsDir = await migrationsDirWithSnapshot(undefined);
+    const refusal = await update({
+      migrationsDir,
+      signature: undefined,
+      renames: ['Profile:User'],
+      migrations,
+    }).catch((error: unknown) => error);
+    expect(refusal).toMatchObject({
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
-      meta: { hash: null },
       why: expect.stringContaining('no earlier contract'),
       fix: expect.not.stringContaining('--advance-ref'),
+    });
+    expect(Reflect.get(Object(refusal), 'meta')).toEqual({
+      snapshotDirectory: join(migrationsDir, 'snapshots'),
     });
   });
 

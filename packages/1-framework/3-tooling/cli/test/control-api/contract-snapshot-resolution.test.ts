@@ -186,6 +186,7 @@ describe('resolveContractRefToSnapshot', () => {
       expect(envelope.fix).toBe(
         'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
       );
+      expect(envelope.meta).toEqual({ input: 'floating', storageHash: HASH_OTHER });
     }
   });
 

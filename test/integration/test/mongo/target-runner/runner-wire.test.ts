@@ -359,10 +359,16 @@ describe('MongoMigrationRunner', () => {
       frameworkComponents: [],
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
-    }
+    expect(
+      result.ok ? undefined : { code: result.failure.code, meta: result.failure.meta },
+    ).toEqual({
+      code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+      meta: {
+        signature: { storageHash: 'different' },
+        expectedOriginStorageHash: 'expected',
+        databaseUnchanged: true,
+      },
+    });
   });
 
   it('proceeds when signature exists but plan has no origin (db update path)', async () => {

@@ -391,6 +391,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', HASH_ORPHAN);
+      expect(result.failure.meta).toEqual({ storageHash: HASH_ORPHAN });
     }
   });
 
@@ -429,6 +430,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'db update --advance-ref db');
+      expect(result.failure.meta).toEqual({ ref: { name: 'db' } });
       expect(result.failure.fix).toContain('ref set db');
     }
   });
@@ -522,6 +524,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'advance-ref staging');
+      expect(result.failure.meta).toEqual({ ref: { name: 'staging' } });
     }
   });
 
