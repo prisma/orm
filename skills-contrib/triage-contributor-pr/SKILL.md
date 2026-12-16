@@ -201,7 +201,7 @@ gh api repos/prisma/orm/collaborators/<login>/permission --jq '.permission'
 Only for features and refactors on `main`. Follow [How to use this page](../../docs/design/00-purpose/vision.md#how-to-use-this-page) on the vision page and open the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list). Search the repository's own plans before answering, and cite what you find:
 
 ```bash
-grep -rn -i "<feature>" scorecard/ "docs/architecture docs/adrs/" projects/
+grep -rn -i "<feature>" skills/prisma-8/ "docs/architecture docs/adrs/" projects/
 ```
 
 Check whether the addition completes a symmetry we already ship — look for the sibling operations in the same surface — before treating it as a new concept.
