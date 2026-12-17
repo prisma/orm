@@ -1,0 +1,6 @@
+// use prisma-8
+
+model Real {
+  id     Int @id
+  visits Int2
+}

@@ -16,6 +16,7 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\w$])[A-Za-z_$][\w$]*\s*\.\s*(?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|sql\s*\.\s*String)\s*\('
+        - '(?:\[\s*[''"`](?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit)[''"`]\s*\]|sql[''"`]?\s*\]?\s*\[\s*[''"`]String[''"`]\s*\])\s*\('
     script: scripts/rename-removed-type-names.ts
 ---
 
@@ -56,7 +57,15 @@ What it leaves alone:
 
 - A name on a target where it is current: SQLite's `Real` and MySQL's types stay.
 - Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, and every file a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder.
-- A name that a schema file under the same config declares as a model, type or enum, or as a `types {}` alias. The check covers every schema file under that config's folder, so a declaration in an unrelated file keeps the name everywhere. An alias of the same name whose base is the removed type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints a line for each name it keeps: check it, and where the name is the removed type, rewrite it by the table.
-- In a schema, comments, strings and backtick literals. In a TypeScript or JavaScript contract, anything but a call on the builder's `type` helpers: a `type` imported from the `contract-builder` entry, or the `type` the `defineContract` callback receives, under any name. The script reads schemas with the PSL parser of the project's `@prisma/orm-framework` and contracts with its `typescript` package; run it from the project's root after installing its dependencies. If either package is missing, it says so and stops.
+- A field typed with a name the schema declares itself, as a model, composite type, enum or `types {}` alias. The schema is the files its config's contract reads; a file the contract does not read counts only its own declarations. The script prints a line for each name it keeps.
+- The base of a `types {}` alias only when a model, composite type or enum has that name. An alias base never names another alias, so `Measurement = Real` beside `Real = Int4` still becomes `Measurement = Float4`, and `Real = Real` becomes `Real = Float4`.
+- In a schema, comments, strings and backtick literals.
+- In a TypeScript or JavaScript contract, anything but a call on the builder's `type` helpers, written `type.SmallInt()` or `type['SmallInt']()`. The script follows `type` from the `contract-builder` import, from the parameter of the function `defineContract` receives, whether written in place or declared by name in the same file, and through `const` bindings such as `const { type } = helpers`. It does not follow a `let` or `var`, a function from another module, or a helpers object passed around; those calls stay for the last step.
 
-The detection cannot tell which target a file is for, so it also matches SQLite's `Real`; the script leaves that name as it is. Update comments and documentation that name an old type the same way. Then re-emit the contract with `prisma contract emit`: it is the same as before.
+What it needs: the project's `@prisma/orm-framework`, whose PSL parser it reads schemas with, and its `typescript` package, for contracts. Run it from the project's root after installing dependencies. It loads each package only when the files it is given need it, so a run over schemas alone works without `typescript`.
+
+When a package it needs is missing, or the PSL parser is not the one it expects, it says which and stops before changing any file. It works out every rewrite before writing, so it never leaves the files half rewritten.
+
+The detection cannot tell which target a file is for, so it also matches SQLite's `Real`; the script leaves that name as it is. Update comments and documentation that name an old type the same way. The emitted contract is the same as before.
+
+Last step: run `prisma contract emit` and the project's TypeScript check. Each reports every old name still written: the schema with `PSL_UNRESOLVED_REFERENCE`, a TypeScript contract with a missing property of `type`. Rewrite each one by hand by the table. The script never writes a wrong rewrite, but it may leave a call or name it does not recognise.

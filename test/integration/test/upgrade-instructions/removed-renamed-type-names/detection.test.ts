@@ -57,9 +57,11 @@ describe.each(Object.entries(GUIDES))('the %s guide', (_, guide) => {
       matches('removed-renamed-type-helpers', 'field.column(type.sql.String(5));'),
       matches('removed-renamed-type-helpers', '({ field, type: t }) => field.column(t.SmallInt())'),
       matches('removed-renamed-type-helpers', 'helpers.type.VarChar(12);'),
+      matches('removed-renamed-type-helpers', "type['SmallInt']();"),
+      matches('removed-renamed-type-helpers', "type.sql['String'](12);"),
       matches('removed-renamed-type-helpers', 'field.column(type.NumericString(10, 2));'),
       matches('removed-renamed-type-helpers', 'field.column(type.sql.Varchar(5));'),
-    ]).toEqual([true, true, true, true, false, false]);
+    ]).toEqual([true, true, true, true, true, true, false, false]);
   });
 });
 

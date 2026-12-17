@@ -21,32 +21,31 @@ const SCRIPT_PATHS = {
     'upgrade-instructions/pending/removed-renamed-type-names/extension/scripts/rename-removed-type-names.ts',
 } as const;
 
-const DECLARES_REAL =
-  'declares-real/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
-const ALIASES_REAL =
-  'alias-real-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
-
-const ONE_LINE_STRINGS =
-  'one-line-strings-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
-const ONE_LINE =
-  'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
-const SELF_ALIAS =
-  'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
+const KEPT = [
+  'alias-base-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+  'alias-real-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+  'declares-real/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+  'one-line-strings-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+  'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+  'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+];
 
 const EXPECTED_STDOUT = [
+  'alias-base-app/schema.prisma: rewrote 1 type name.',
+  'alias-base-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'alias-real-app/schema.prisma: rewrote 1 type name.',
-  ALIASES_REAL,
+  'alias-real-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'declares-real/schema.prisma: rewrote 1 type name.',
-  DECLARES_REAL,
+  'declares-real/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'js-contract-app/contract.js: rewrote 1 type helper call.',
   'mongo-app/schema.prisma: rewrote 1 type name.',
   'mts-contract-app/contract.mts: rewrote 1 type helper call.',
   'mysql-app/schema.psl: rewrote 2 type names.',
   'one-line-strings-app/last-types.prisma: rewrote 1 type name.',
   'one-line-strings-app/schema.prisma: rewrote 3 type names.',
-  ONE_LINE_STRINGS,
+  'one-line-strings-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'one-line-types-app/schema.prisma: rewrote 3 type names.',
-  ONE_LINE,
+  'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'parser-cases-app/schema.prisma: rewrote 1 type name.',
   'parser-cases-app/src/contract.ts: rewrote 8 type helper calls.',
   'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
@@ -54,11 +53,14 @@ const EXPECTED_STDOUT = [
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
   'postgres-app/src/not-a-builder.ts: rewrote 1 type helper call.',
   'psl-object-app/schema.psl: rewrote 1 type name.',
+  'selection-app/fixtures/other.prisma: rewrote 1 type name.',
+  'selection-app/schema.prisma: rewrote 1 type name.',
+  'selection-app/src/contract.ts: rewrote 5 type helper calls.',
   'self-alias-app/schema.prisma: rewrote 2 type names.',
-  SELF_ALIAS,
+  'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 19 files.',
+  'Changed 23 files.',
   '',
 ].join('\n');
 
@@ -71,12 +73,13 @@ afterAll(() => {
   for (const dir of workDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function copyBefore(framework: 'workspace' | 'without-parser' = 'workspace'): string {
+function copyBefore(framework: 'workspace' | 'without-parser' | 'none' = 'workspace'): string {
   const dir = mkdtempSync(join(tmpdir(), 'removed-renamed-type-names-'));
   workDirs.push(dir);
   cpSync(join(fixturesDir, 'before'), dir, { recursive: true });
   const installed = join(dir, 'node_modules/@prisma/orm-framework');
   mkdirSync(dirname(installed), { recursive: true });
+  if (framework === 'none') return dir;
   if (framework === 'workspace') {
     symlinkSync(join(repoRoot, 'packages/9-public/@prisma/orm-framework'), installed);
   } else {
@@ -147,6 +150,15 @@ describe.each(Object.entries(SCRIPT_PATHS))(
       });
     });
 
+    it('rewrites contracts it is given without loading the PSL parser, which a project need not have for them', () => {
+      const dir = copyBefore('none');
+      const result = run(script, dir, ['sqlite-app/src']);
+      expect({ status: result.status, stdout: result.stdout }).toEqual({
+        status: 0,
+        stdout: 'sqlite-app/src/contract.ts: rewrote 2 type helper calls.\nChanged 1 file.\n',
+      });
+    });
+
     it('rewrites only the files it is given', () => {
       const dir = copyBefore();
       const result = run(script, dir, ['sqlite-app']);
@@ -171,7 +183,7 @@ describe.each(Object.entries(SCRIPT_PATHS))(
       const dir = copyBefore();
       run(script, dir);
       expect({ stdout: run(script, dir).stdout, files: filesOf(dir) }).toEqual({
-        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\n${ONE_LINE_STRINGS}\n${ONE_LINE}\n${SELF_ALIAS}\nChanged 0 files.\n`,
+        stdout: `${KEPT.join('\n')}\nChanged 0 files.\n`,
         files: filesOf(join(fixturesDir, 'after')),
       });
     });

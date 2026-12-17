@@ -253,23 +253,20 @@ function parseSchema(psl: PslSyntax, file: string, text: string): ParsedSchema {
   return { hasDatasource, declarations, annotations };
 }
 
-/** The old names each schema declares as its own model, type or enum (`block`) or `types {}` alias (`alias`), by its config's folder. Every schema file under one config counts, so a declaration in any of them keeps the name in all. */
+/** The old names a set of schema files declares as its own model, type or enum (`block`) or `types {}` alias (`alias`). A block wins over an alias of the same name. */
 function declaredNames(
-  parsed: ReadonlyMap<string, ParsedSchema>,
-  configs: Configs,
-): ReadonlyMap<string, ReadonlyMap<string, Declaration>> {
-  const declared = new Map<string, Map<string, Declaration>>();
-  for (const [file, schema] of parsed) {
-    const config = schemaConfigOf(file, configs);
-    if (config?.target === undefined || schema.hasDatasource) continue;
-    const names = declared.get(config.dir) ?? new Map<string, Declaration>();
+  schemas: Iterable<ParsedSchema>,
+  target: Target,
+): ReadonlyMap<string, Declaration> {
+  const names = new Map<string, Declaration>();
+  for (const schema of schemas) {
+    if (schema.hasDatasource) continue;
     for (const [name, kind] of schema.declarations) {
-      if (!Object.hasOwn(RENAMES[config.target], name) || names.get(name) === 'block') continue;
+      if (!Object.hasOwn(RENAMES[target], name) || names.get(name) === 'block') continue;
       names.set(name, kind);
     }
-    declared.set(config.dir, names);
   }
-  return declared;
+  return names;
 }
 
 interface Edit {
@@ -309,8 +306,9 @@ function rewriteSchema(
       : undefined;
     if (replacement === undefined) continue;
     const declaration = declared.get(annotation.path);
-    const ownBase = declaration === 'alias' && annotation.aliasOf === annotation.path;
-    if (declaration !== undefined && !ownBase) {
+    const keeps =
+      annotation.aliasOf === undefined ? declaration !== undefined : declaration === 'block';
+    if (keeps) {
       kept.add(annotation.path);
       continue;
     }
@@ -409,6 +407,41 @@ function rewriteContract(file: string, text: string): Rewrite {
       : receivers.find((receiver) => receiver.kind === kind && receiver.symbol === symbol);
   };
 
+  /** A property read, `object.name` or `object['name']`, with where its name is written. */
+  const memberOf = (
+    expression: TypeScript.Expression,
+  ):
+    | {
+        readonly object: TypeScript.Expression;
+        readonly name: string;
+        readonly start: number;
+        readonly end: number;
+      }
+    | undefined => {
+    if (ts.isPropertyAccessExpression(expression)) {
+      return {
+        object: expression.expression,
+        name: expression.name.text,
+        start: expression.name.getStart(source),
+        end: expression.name.end,
+      };
+    }
+    if (
+      ts.isElementAccessExpression(expression) &&
+      (ts.isStringLiteral(expression.argumentExpression) ||
+        ts.isNoSubstitutionTemplateLiteral(expression.argumentExpression))
+    ) {
+      const key = expression.argumentExpression;
+      return {
+        object: expression.expression,
+        name: key.text,
+        start: key.getStart(source) + 1,
+        end: key.end - 1,
+      };
+    }
+    return undefined;
+  };
+
   const defineTarget = (callee: TypeScript.Expression): Target | undefined => {
     if (ts.isIdentifier(callee)) {
       const symbol = symbolOf(callee);
@@ -434,13 +467,37 @@ function rewriteContract(file: string, text: string): Rewrite {
     }
   };
 
-  const collect = (node: TypeScript.Node): void => {
+  const isConst = (declaration: TypeScript.VariableDeclaration) =>
+    ts.isVariableDeclarationList(declaration.parent) &&
+    (declaration.parent.flags & ts.NodeFlags.Const) !== 0;
+
+  /** The function a `defineContract` argument is: written in place, or named and declared in this file as a function or a `const` function. */
+  const factoryOf = (
+    argument: TypeScript.Expression,
+  ): TypeScript.SignatureDeclarationBase | undefined => {
+    if (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument)) return argument;
+    if (!ts.isIdentifier(argument)) return undefined;
+    const [declaration] = symbolOf(argument)?.declarations ?? [];
+    if (declaration === undefined || declaration.getSourceFile() !== source) return undefined;
+    if (ts.isFunctionDeclaration(declaration)) return declaration;
+    if (
+      ts.isVariableDeclaration(declaration) &&
+      isConst(declaration) &&
+      declaration.initializer !== undefined &&
+      (ts.isArrowFunction(declaration.initializer) ||
+        ts.isFunctionExpression(declaration.initializer))
+    ) {
+      return declaration.initializer;
+    }
+    return undefined;
+  };
+
+  const collectFactories = (node: TypeScript.Node): void => {
     if (ts.isCallExpression(node)) {
       const target = defineTarget(node.expression);
       if (target !== undefined) {
         for (const argument of node.arguments) {
-          if (!ts.isArrowFunction(argument) && !ts.isFunctionExpression(argument)) continue;
-          const [helpers] = argument.parameters;
+          const [helpers] = factoryOf(argument)?.parameters ?? [];
           if (helpers === undefined) continue;
           if (ts.isIdentifier(helpers.name)) add('helpers', helpers.name, target);
           else if (ts.isObjectBindingPattern(helpers.name)) {
@@ -449,19 +506,22 @@ function rewriteContract(file: string, text: string): Rewrite {
         }
       }
     }
-    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
+    ts.forEachChild(node, collectFactories);
+  };
+  collectFactories(source);
+
+  const collect = (node: TypeScript.Node): void => {
+    if (ts.isVariableDeclaration(node) && node.initializer !== undefined && isConst(node)) {
       const init = node.initializer;
       if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(init)) {
         const holder = find('helpers', init);
         if (holder !== undefined) addTypeBindings(node.name, holder.target);
-      } else if (
-        ts.isIdentifier(node.name) &&
-        ts.isPropertyAccessExpression(init) &&
-        init.name.text === 'type' &&
-        ts.isIdentifier(init.expression)
-      ) {
-        const holder = find('helpers', init.expression);
-        if (holder !== undefined) add('identifier', node.name, holder.target);
+      } else if (ts.isIdentifier(node.name)) {
+        const member = memberOf(init);
+        if (member?.name === 'type' && ts.isIdentifier(member.object)) {
+          const holder = find('helpers', member.object);
+          if (holder !== undefined) add('identifier', node.name, holder.target);
+        }
       }
     }
     ts.forEachChild(node, collect);
@@ -470,37 +530,30 @@ function rewriteContract(file: string, text: string): Rewrite {
 
   const receiverTarget = (expression: TypeScript.Expression): Target | undefined => {
     if (ts.isIdentifier(expression)) return find('identifier', expression)?.target;
-    if (
-      ts.isPropertyAccessExpression(expression) &&
-      expression.name.text === 'type' &&
-      ts.isIdentifier(expression.expression)
-    ) {
-      return find('helpers', expression.expression)?.target;
+    const member = memberOf(expression);
+    if (member?.name === 'type' && ts.isIdentifier(member.object)) {
+      return find('helpers', member.object)?.target;
     }
     return undefined;
   };
 
   const edits: Edit[] = [];
   const visit = (node: TypeScript.Node): void => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-      const callee = node.expression;
-      const direct = receiverTarget(callee.expression);
-      const viaSql =
-        callee.name.text === 'String' &&
-        ts.isPropertyAccessExpression(callee.expression) &&
-        callee.expression.name.text === 'sql'
-          ? receiverTarget(callee.expression.expression)
-          : undefined;
+    const callee = ts.isCallExpression(node) ? memberOf(node.expression) : undefined;
+    if (callee !== undefined) {
+      const direct = receiverTarget(callee.object);
+      const sql = callee.name === 'String' ? memberOf(callee.object) : undefined;
+      const viaSql = sql?.name === 'sql' ? receiverTarget(sql.object) : undefined;
       const target = direct ?? viaSql;
-      const name = direct !== undefined ? callee.name.text : 'sql.String';
+      const name = direct !== undefined ? callee.name : 'sql.String';
       const replacement =
         target !== undefined && Object.hasOwn(RENAMES[target], name)
           ? RENAMES[target][name]
           : undefined;
       if (replacement !== undefined) {
         edits.push({
-          start: callee.name.getStart(source),
-          end: callee.name.end,
+          start: callee.start,
+          end: callee.end,
           text: replacement.split('.').at(-1) ?? replacement,
         });
       }
@@ -515,38 +568,58 @@ const root = process.cwd();
 const configs = readConfigs(root);
 const isSchemaFile = (file: string) =>
   file.endsWith('.prisma') || configs.named.some((entry) => entry.matches(file));
-const schemaFiles = filesUnder(root).filter(
-  (file) => isSchemaFile(file) && schemaConfigOf(file, configs)?.target !== undefined,
-);
 const paths = process.argv.slice(2);
-const files = (paths.length === 0 ? [root] : paths.map((path) => resolve(root, path))).flatMap(
-  filesUnder,
-);
-const parsed = new Map<string, ParsedSchema>();
-if (schemaFiles.length > 0 || files.some(isSchemaFile)) {
-  const psl = await loadPslParser();
-  for (const file of schemaFiles)
-    parsed.set(file, parseSchema(psl, file, readFileSync(file, 'utf8')));
-}
-const declared = declaredNames(parsed, configs);
+const selected = [
+  ...new Set(
+    (paths.length === 0 ? [root] : paths.map((path) => resolve(root, path))).flatMap(filesUnder),
+  ),
+]
+  .sort()
+  .filter((file) =>
+    isSchemaFile(file)
+      ? schemaConfigOf(file, configs)?.target !== undefined
+      : SOURCE_FILE.test(file),
+  );
 
-let changed = 0;
-for (const file of [...new Set(files)].sort()) {
-  const isSchema = isSchemaFile(file);
-  if (!isSchema && !SOURCE_FILE.test(file)) continue;
-  const config = isSchema ? schemaConfigOf(file, configs) : undefined;
-  if (isSchema && config?.target === undefined) continue;
+const psl = selected.some(isSchemaFile) ? await loadPslParser() : undefined;
+const parsed = new Map<string, ParsedSchema>();
+function parsedOf(parser: PslSyntax, file: string): ParsedSchema {
+  const known = parsed.get(file);
+  if (known !== undefined) return known;
+  const schema = parseSchema(parser, file, readFileSync(file, 'utf8'));
+  parsed.set(file, schema);
+  return schema;
+}
+
+let everyFile: readonly string[] | undefined;
+/** The schema files whose declarations `file` sees: those its config's contract selects, when it is one of them, otherwise only `file`. */
+function schemaOf(file: string, config: Config): readonly string[] {
+  const entries = configs.named.filter((entry) => entry.dir === config.dir);
+  if (!entries.some((entry) => entry.matches(file))) return [file];
+  everyFile ??= filesUnder(root);
+  return everyFile.filter((other) => entries.some((entry) => entry.matches(other)));
+}
+
+const results = selected.map((file) => {
   const text = readFileSync(file, 'utf8');
-  const schema = parsed.get(file);
+  const config = isSchemaFile(file) ? schemaConfigOf(file, configs) : undefined;
   const result =
-    config?.target === undefined
+    config?.target === undefined || psl === undefined
       ? rewriteContract(file, text)
       : rewriteSchema(
           text,
-          schema ?? parseSchema(await loadPslParser(), file, text),
+          parsedOf(psl, file),
           config.target,
-          declared.get(config.dir) ?? new Map(),
+          declaredNames(
+            schemaOf(file, config).map((other) => parsedOf(psl, other)),
+            config.target,
+          ),
         );
+  return { file, isSchema: config !== undefined, result };
+});
+
+let changed = 0;
+for (const { file, isSchema, result } of results) {
   const name = relative(root, file);
   if (result.count > 0) {
     writeFileSync(file, result.text);
