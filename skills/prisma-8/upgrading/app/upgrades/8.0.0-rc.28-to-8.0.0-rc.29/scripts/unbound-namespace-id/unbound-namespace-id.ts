@@ -10,7 +10,7 @@
  *
  * First it checks every contract that has the namespace `__unbound__`: its stored storage and execution hashes, and a snapshot's directory name, must be the hashes its content gives, and `__unbound__` may appear only as a namespace id (a key of `namespaces`, or the value of `namespace`, `namespaceId`, `schema` or `id`). It checks each migration's `migrationHash` the same way. If a check fails, it changes no file, prints one line per problem and exits 1.
  *
- * Otherwise it rewrites, editing each file's text so every other byte stays, and replacing each file in one rename: in every contract and `contract.d.ts`, the namespace id and the hashes; each snapshot directory's name; in every `ops.json`, the namespace id and the storage hashes a data migration's query plans carry; `from`, `to` and `migrationHash` in every `migration.json`; `hash` in every ref file; and in every `migration.ts`, the namespace id and the storage hashes of its snapshot imports. A migration or ref that names a storage hash no contract of the project has is reported, left unchanged, and makes the script exit 1. A snapshot whose directory is not named by its storage hash, while its stored storage hash is the hash of its content, such as one a stopped run rewrote, has its directory renamed, and the migrations and refs that name the old hash follow. A second run changes nothing, and a run that stops partway can be run again to finish.
+ * Otherwise it rewrites, editing each file's text so every other byte stays, and replacing each file in one rename: in every contract and `contract.d.ts`, the namespace id and the hashes; each snapshot directory's name; in every `ops.json`, the namespace id and the storage hashes a data migration's query plans carry; `from`, `to` and `migrationHash` in every `migration.json`; `hash` in every ref file; and in every `migration.ts`, the namespace id and the storage hashes of its snapshot imports. A storage hash no contract of the project has can be neither rewritten nor known to stay the same. An extension's copy of its migration, in `migrations/<extension>/` (beside `migrations/snapshots/`, with `refs/head.json`) with no `migration.ts`, that names such a hash is removed, because `prisma contract emit` writes it again from the upgraded extension; that extension's `refs/head.json` is left for the emit, which always writes it again. Any other migration or ref that names such a hash is reported, left unchanged, and makes the script exit 1. A snapshot whose directory is not named by its storage hash, while its stored storage hash is the hash of its content, such as one a stopped run rewrote, has its directory renamed, and the migrations and refs that name the old hash follow. A second run changes nothing, and a run that stops partway can be run again to finish.
  *
  * The hash rules, the families' normal forms of storage and the migration hash rule are copied from Prisma's packages, because a project's strict `node_modules` does not expose them.
  */
@@ -42,6 +42,7 @@ const HASH = /^[0-9a-f]{64}$/;
 const BYTE_ORDER_MARK = '﻿';
 const TEMPORARY_SUFFIX = '.unbound-namespace-id-tmp';
 const REMOVED_SUFFIX = '.unbound-namespace-id-removed';
+const APP_SPACE = 'app';
 
 function isRecord(value: unknown): value is JsonRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -534,6 +535,8 @@ interface Plan {
   readonly removals: string[];
   /** Problems that stop the run before it changes any file. */
   readonly stops: string[];
+  /** Extension migration copies the emit writes again from the upgraded extension. */
+  readonly extensionCopies: string[];
   /** Files left unchanged, which make the script exit 1 after it upgrades the rest. */
   readonly left: string[];
   /** Each old storage or execution hash, and the new one. */
@@ -669,6 +672,28 @@ function planRenameLeftBehind(
   );
 }
 
+/** Whether `spaceDir` is an extension's folder in a project's migrations: not the application's, beside the project's `snapshots/`, with the head ref `prisma contract emit` writes. An extension package's own `migrations/` folder has its snapshots inside it, so it is not one. */
+function isExtensionSpace(spaceDir: string): boolean {
+  return (
+    basename(spaceDir) !== APP_SPACE &&
+    existsSync(join(spaceDir, 'refs', 'head.json')) &&
+    existsSync(join(dirname(spaceDir), 'snapshots'))
+  );
+}
+
+/** Whether `dir` is a migration Prisma copied from an extension into the project: it has no `migration.ts`, in an extension's folder. */
+function isExtensionCopy(dir: string): boolean {
+  return !existsSync(join(dir, 'migration.ts')) && isExtensionSpace(dirname(dir));
+}
+
+/** Whether `path` is the head ref of an extension's folder, which `prisma contract emit` writes again on every run. */
+function isExtensionHeadRef(path: string): boolean {
+  const refs = dirname(path);
+  return (
+    basename(path) === 'head.json' && basename(refs) === 'refs' && isExtensionSpace(dirname(refs))
+  );
+}
+
 const UNKNOWN_HASH =
   'is a storage hash no contract or snapshot in the project has, so the script cannot tell its new value.';
 
@@ -708,8 +733,12 @@ function planMigration(file: StoredText, plan: Plan, shown: (path: string) => st
     else if (!plan.known.has(hash)) unknown.push(`its "${field}", ${hash}`);
   }
   if (unknown.length > 0 && plan.hashes.size > 0) {
+    if (isExtensionCopy(dirname(path))) {
+      plan.extensionCopies.push(dirname(path));
+      return;
+    }
     plan.left.push(
-      `${shown(path)}: ${unknown.join(' and ')}, ${UNKNOWN_HASH} If the migration is in an extension's folder, migrations/<extension>/, Prisma copied it from the extension: delete its folder, and \`prisma contract emit\` writes it again from the upgraded extension. Otherwise restore the snapshot from version control and run the script again`,
+      `${shown(path)}: ${unknown.join(' and ')}, ${UNKNOWN_HASH} Restore the snapshot from version control and run the script again`,
     );
     return;
   }
@@ -743,9 +772,9 @@ function planRef(file: StoredText, plan: Plan, shown: (path: string) => string):
     plan.writes.set(file.path, replaceQuoted(file.text, new Map([[hash, resolved]])));
     return;
   }
-  if (!plan.known.has(hash) && plan.hashes.size > 0)
+  if (!plan.known.has(hash) && plan.hashes.size > 0 && !isExtensionHeadRef(file.path))
     plan.left.push(
-      `${shown(file.path)}: its "hash", ${hash}, ${UNKNOWN_HASH} If the ref is migrations/<extension>/refs/head.json, \`prisma contract emit\` writes it again from the upgraded extension. Otherwise set the ref again with \`prisma migration ref set\` after the upgrade`,
+      `${shown(file.path)}: its "hash", ${hash}, ${UNKNOWN_HASH} Set the ref again with \`prisma migration ref set\` after the upgrade`,
     );
 }
 
@@ -758,6 +787,13 @@ function replaceFile(path: string, text: string): void {
   writeFileSync(temporary, text);
   chmodSync(temporary, statSync(path).mode & 0o7777);
   renameSync(temporary, path);
+}
+
+/** Renames the directory to a leftover name first, so a run that stops partway leaves it whole or marked for the next run to delete. */
+function removeDirectory(dir: string): void {
+  const removed = join(dirname(dir), `.${basename(dir)}${REMOVED_SUFFIX}`);
+  renameSync(dir, removed);
+  rmSync(removed, { recursive: true, force: true });
 }
 
 function main(args: readonly string[]): number {
@@ -784,6 +820,7 @@ function main(args: readonly string[]): number {
     writes: new Map(),
     renames: [],
     removals: [],
+    extensionCopies: [],
     stops: [],
     left: [],
     hashes: new Map(),
@@ -809,17 +846,14 @@ function main(args: readonly string[]): number {
   const written: string[] = [];
   try {
     for (const path of files.leftovers) rmSync(path, { recursive: true, force: true });
+    for (const dir of plan.extensionCopies) removeDirectory(dir);
     for (const [path, text] of plan.writes) {
       const current = readText(path);
       if (current.text === text) continue;
       replaceFile(path, current.bom + text);
       written.push(path);
     }
-    for (const dir of plan.removals) {
-      const removed = join(dirname(dir), `.${basename(dir)}${REMOVED_SUFFIX}`);
-      renameSync(dir, removed);
-      rmSync(removed, { recursive: true, force: true });
-    }
+    for (const dir of plan.removals) removeDirectory(dir);
     for (const [from, to] of plan.renames) renameSync(from, to);
   } catch (error) {
     process.stderr.write(
@@ -829,7 +863,12 @@ function main(args: readonly string[]): number {
   }
 
   const lines: string[] = [];
-  if (written.length === 0 && plan.renames.length === 0 && plan.removals.length === 0) {
+  if (
+    written.length === 0 &&
+    plan.renames.length === 0 &&
+    plan.removals.length === 0 &&
+    plan.extensionCopies.length === 0
+  ) {
     lines.push(`No file holds the namespace id "${OLD_ID}"; nothing changed.`);
   } else {
     if (written.length > 0)
@@ -846,6 +885,11 @@ function main(args: readonly string[]): number {
       lines.push(
         'Removed, the same as the snapshot under the new hash:',
         ...plan.removals.map((dir) => `  ${shown(dir)}/`),
+      );
+    if (plan.extensionCopies.length > 0)
+      lines.push(
+        'Removed, for `prisma contract emit` to write again from the upgraded extension:',
+        ...plan.extensionCopies.map((dir) => `  ${shown(dir)}/`),
       );
     if (plan.hashes.size > 0)
       lines.push(
