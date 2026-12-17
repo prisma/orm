@@ -129,6 +129,8 @@ export interface CollectionState {
   readonly limit: LimitOffsetValue | undefined;
   readonly offset: LimitOffsetValue | undefined;
   readonly variantValue: string | undefined;
+  /** The discriminator filter `variant()` added to `filters`, which the contract implies, apart from the caller's own filters. */
+  readonly variantFilter: AnyExpression | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
 }
 
@@ -145,6 +147,7 @@ export function emptyState(tables: CollectionTables): CollectionState {
     limit: undefined,
     offset: undefined,
     variantValue: undefined,
+    variantFilter: undefined,
     locking: undefined,
   };
 }
