@@ -423,6 +423,42 @@ describe('SqliteControlAdapter.introspect', () => {
     await driver.close();
   });
 
+  it('reads each key column of an index with the direction SQLite stores, leaving out the rowid it appends', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec('CREATE TABLE t (a TEXT, b TEXT, c TEXT)');
+    driver.db.exec('CREATE INDEX idx_t_abc ON t (a, b DESC, c ASC)');
+    driver.db.exec('CREATE UNIQUE INDEX idx_t_c ON t (c DESC)');
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const schema = await adapter.introspect(driver);
+
+    expect({
+      keyColumns: driver.db
+        .prepare('SELECT name, "desc", "key" FROM pragma_index_xinfo(\'idx_t_abc\') ORDER BY seqno')
+        .all(),
+      indexes: schema.tables['t']!.indexes.map(({ name, columns, unique }) => ({
+        name,
+        columns,
+        unique,
+      })).sort((x, y) => x.name.localeCompare(y.name)),
+    }).toEqual({
+      keyColumns: [
+        { name: 'a', desc: 0, key: 1 },
+        { name: 'b', desc: 1, key: 1 },
+        { name: 'c', desc: 0, key: 1 },
+        { name: null, desc: 0, key: 0 },
+      ],
+      indexes: [
+        {
+          name: 'idx_t_abc',
+          columns: ['a', { name: 'b', direction: 'desc' }, 'c'],
+          unique: false,
+        },
+        { name: 'idx_t_c', columns: [{ name: 'c', direction: 'desc' }], unique: true },
+      ],
+    });
+    await driver.close();
+  });
+
   it('stamps partial: true on a partial unique index and partial: false on total indexes', async () => {
     const driver = createMemoryDriver();
     driver.db.exec('CREATE TABLE t (a TEXT, b TEXT, archived INTEGER)');

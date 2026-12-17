@@ -65,6 +65,7 @@ import {
   type LiteralDefaultColumn,
   renderOpaqueSql,
 } from '@internal/sql-relational-core/ast';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
   SqlColumnIRInput,
@@ -168,10 +169,12 @@ type PragmaIndexListRow = {
   partial: number;
 };
 
-type PragmaIndexInfoRow = {
+type PragmaIndexXinfoRow = {
   seqno: number;
   cid: number;
   name: string | null;
+  desc: number;
+  key: number;
 };
 
 type FkAccumulator = {
@@ -793,13 +796,15 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
       for (const idx of indexListResult.rows) {
         // origin: 'c' = CREATE INDEX, 'u' = UNIQUE constraint, 'pk' = PRIMARY KEY
-        const idxInfoResult = await driver.query<PragmaIndexInfoRow>(
-          `PRAGMA index_info(${quoteIdentifier(idx.name)})`,
+        const idxInfoResult = await driver.query<PragmaIndexXinfoRow>(
+          `PRAGMA index_xinfo(${quoteIdentifier(idx.name)})`,
         );
 
-        const idxInfoRows = idxInfoResult.rows.sort((a, b) => a.seqno - b.seqno);
+        const keyRows = idxInfoResult.rows
+          .filter((r) => r.key === 1)
+          .sort((a, b) => a.seqno - b.seqno);
 
-        if (idx.origin === 'c' && idxInfoRows.some((r) => r.name === null)) {
+        if (idx.origin === 'c' && keyRows.some((r) => r.name === null)) {
           indexes.push({
             naming: { kind: 'exact', name: idx.name },
             expression: await readIndexExpression(driver, idx.name),
@@ -817,27 +822,33 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
           continue;
         }
 
-        const idxColumns = idxInfoRows.flatMap((r) => (r.name === null ? [] : [r.name]));
+        const keyColumns = keyRows.flatMap((r) =>
+          r.name === null ? [] : [{ name: r.name, descending: r.desc === 1 }],
+        );
+        const idxColumns = keyColumns.map((column) => column.name);
+        const orderedColumns: readonly IndexColumn[] = keyColumns.map((column) =>
+          column.descending ? { name: column.name, direction: 'desc' } : column.name,
+        );
 
         if (idx.origin === 'u') {
-          uniques.push({
-            columns: Object.freeze([...idxColumns]),
-            name: idx.name,
-            dependsOn: flatColumnDependsOn(tableName, idxColumns),
-          });
-        } else if (idx.origin === 'c') {
-          indexes.push({
-            naming: { kind: 'exact', name: idx.name },
-            columns: Object.freeze([...idxColumns]),
-            where: undefined,
-            unique: idx.unique === 1,
-            partial: idx.partial === 1,
-            type: undefined,
-            options: undefined,
-            annotations: undefined,
-            dependsOn: flatColumnDependsOn(tableName, idxColumns),
-          });
-        }
+        uniques.push({
+          columns: Object.freeze([...idxColumns]),
+          name: idx.name,
+          dependsOn: flatColumnDependsOn(tableName, idxColumns),
+        });
+      } else if (idx.origin === 'c') {
+        indexes.push({
+          naming: { kind: 'exact', name: idx.name },
+          columns: Object.freeze([...orderedColumns]),
+          where: undefined,
+          unique: idx.unique === 1,
+          partial: idx.partial === 1,
+          type: undefined,
+          options: undefined,
+          annotations: undefined,
+          dependsOn: flatColumnDependsOn(tableName, idxColumns),
+        });
+      }
         // Skip 'pk' origin — already captured in primaryKey
       }
 
