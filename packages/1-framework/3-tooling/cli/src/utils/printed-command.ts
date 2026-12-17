@@ -466,6 +466,11 @@ export function noSignatureText(
   );
 }
 
+/** The advice for a database with no signature as a choice of its own, a sentence that ends with a full stop. */
+export function adoptFirstAction(adoptFirst: string): NextAction {
+  return chooseAction(`${adoptFirst}.`);
+}
+
 /** Whether advice for a database with no signature applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
 export function onlyWhenEmpty(
   adoptFirst: string | undefined,

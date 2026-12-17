@@ -45,6 +45,7 @@ import { shellQuoted, statementFlag } from '../control-api/statements/statement-
 import type { StatementText } from '../control-api/statements/statement-text';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import {
+  adoptFirstAction,
   type CliInvocation,
   CONTRACT_PLACEHOLDER,
   cliCommand,
@@ -1097,7 +1098,7 @@ export function errorStatementNeedsMigrationFile(
             : `${edit}. ${plan.adoptFirst}. Then apply the migrations with \`${plan.apply}\`. Or leave out these statements: db update then asks before it loses any data.`,
         nextActions: [
           chooseAction(edit),
-          ...(plan.adoptFirst === undefined ? [] : [chooseAction(plan.adoptFirst)]),
+          ...(plan.adoptFirst === undefined ? [] : [adoptFirstAction(plan.adoptFirst)]),
           runCommandAction('Then apply the migrations on disk', plan.apply),
           chooseAction('Or run db update without these statements'),
         ],
@@ -1114,7 +1115,7 @@ export function errorStatementNeedsMigrationFile(
         why: `${why} ${plan.reason}.`,
         fix: `${plan.reason}. Or leave out these statements: db update then asks before it loses any data.`,
         nextActions: [
-          ...(adoptFirst === undefined ? [] : [chooseAction(adoptFirst)]),
+          ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
           runs
             ? runCommandAction(
                 'Apply the migrations on disk the database has not applied, then run the command again',
@@ -1443,7 +1444,7 @@ export function planThenApply(
     ].join('\n'),
     nextActions: [
       planAction('Plan the missing edge', printed),
-      ...(adoptFirst === undefined ? [] : [chooseAction(adoptFirst)]),
+      ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
         : chooseAction(

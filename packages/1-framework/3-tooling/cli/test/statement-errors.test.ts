@@ -190,7 +190,7 @@ describe('errorStatementNeedsMigrationFile', () => {
         'user-choice',
         'Write what these statements ask for in the migration.ts of the migration on disk that changes the field, and run that migration.ts with `node`',
       ],
-      ['user-choice', adopt],
+      ['user-choice', `${adopt}.`],
       ['run-command', 'Then apply the migrations on disk'],
       ['user-choice', 'Or run db update without these statements'],
     ]);

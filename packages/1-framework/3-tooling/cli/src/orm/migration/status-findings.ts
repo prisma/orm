@@ -1,8 +1,8 @@
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { CliStructuredError } from '../../utils/cli-errors';
-import { chooseAction, runCommandAction } from '../../utils/next-actions';
-import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import { runCommandAction } from '../../utils/next-actions';
+import { adoptFirstAction, type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type ContractSignatureOutsideGraph,
   errorSignatureOutsideGraph,
@@ -43,7 +43,7 @@ export function signatureMissingFinding(adoptFirst: string): StatusFinding {
     severity: 'info',
     summary: message,
     why: 'No contract signature is found in the database, and the application has migrations left to apply.',
-    nextActions: [chooseAction(adoptFirst)],
+    nextActions: [adoptFirstAction(adoptFirst)],
   };
 }
 
