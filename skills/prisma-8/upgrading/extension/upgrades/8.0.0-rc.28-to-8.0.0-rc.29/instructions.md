@@ -767,7 +767,7 @@ Take the changes in this guide's order, with these points:
 1. Before the install: pin `@prisma/cli-engine` to `0.12.2` (`engine-pin-moves-to-0-12-2`). Before running tests: move test databases to a supported version (`other-sql-oldest-supported-version-enforced`).
 2. Fix imports first (`names-re-exported-from-another-package` to `sql-runtime-seam-early-access`).
 3. Before any `prisma contract emit`: run the `unbound` script and rename `__unbound__` (`extension-unbound-namespace-id`). Then make every contract-source and config change (capability lists, `Decimal`, type texts, types-module export). Then emit once.
-4. If the extension's contract has `__unbound__`, its release for this Prisma version may change storage only by that rename: keep each `Decimal` as `as: string` in that release. The capability list changes only the profile hash, which no migration names, so it may ship in the same release.
+4. If the extension's contract has `__unbound__`, its release for this Prisma version may change storage only by that rename: keep each `Decimal` as `as: string` in that release. The capability list changes only the profile hash, which no migration names. On MySQL, MariaDB and SQLite it must ship in that same release: a contract emitted by rc.28 lists removed keys such as `db.limit`, and applications refuse it.
 5. After the emit: add end contracts (`extension-migrations-ship-end-contracts`), rewrite unshipped `ops.json` files (`postgres-postcheck-create-index-ordering`), and re-sign existing test databases with `prisma db sign --no-advance-ref`.
 6. Rename the ORM's `update()`/`delete()` (`orm-update-first-delete-first`) before the other ORM update changes.
 
@@ -852,8 +852,8 @@ No longer published, with a replacement:
 | `SchemaDiff` | A `SchemaDiffIssue[]` |
 | `timestampNowControlDescriptor` | `{ id: TIMESTAMP_NOW_GENERATOR_ID }` (`components/authoring`) |
 | `isNumeralText`, `storedNumeralText` | `createNumberClassifier({ integers: [], largerWhole: numeral, fraction: numeral })` (`components/codec`), with `numeral = { type: dataTypeId('my-extension/numeral'), form: 'text' }`; a numeral is text it returns a value for |
-| `interpretArgs`, `ArgBindingSpec` | `interpretAttribute`, or a `funcCall` argument type |
-| `interpretExtensionBlock`, `interpretExtensionBlockAttributes` and their input types | `interpretExtensionBlocks`, or `interpretAttribute` per attribute |
+| `interpretArgs`, `ArgBindingSpec` | `interpretAttribute` (`@prisma/orm-framework/psl-parser`), or a `funcCall` argument type |
+| `interpretExtensionBlock`, `interpretExtensionBlockAttributes` and their input types | `interpretExtensionBlocks` (`@prisma/orm-framework/psl-parser`), which leaves out any block that has a diagnostic, with all its attributes; to keep the valid attributes, `interpretAttribute` per attribute |
 | `readWrittenScalar`, `WrittenScalarResult` | The `writtenScalar` argument type; outside an attribute, the syntax classes of `psl-parser/syntax` |
 | `InspectableArgType` | `ArgType<unknown, Ctx>` |
 | `ArgTypeKind`, `PslDefaultValue`, `PslDefaultFunctionValue`, `PslDefaultLiteralValue` | Switch on `kind` without the type. |
@@ -980,7 +980,7 @@ In SQL outside `node_modules`, build output and recorded migrations, use `prisma
 ## `mysql-prisma-tables-api-breaks`
 
 - `MARKER_TABLE_NAME` → `PRISMA_TABLE_NAMES.signatures`, `LEDGER_TABLE_NAME` → `PRISMA_TABLE_NAMES.ledger`, `CONTROL_TABLE_NAMES` → `isReservedTableName`, all from `@prisma/orm-target-mysql/target/contract-free`.
-- Replace `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` by applying the `_prisma` contract space: the control client's `bringPrismaContractSpaceUpToDate()`, or `applyInstalledContractSpace` (`@prisma/orm-toolchain/migration-tools/spaces`) with the target descriptor's `contractSpace`.
+- Replace `buildControlTableBootstrapQueries` and `buildSignBootstrapQueries` by applying the `_prisma` contract space: the control client's `bringPrismaContractSpaceUpToDate()`, or `applyInstalledContractSpace` (`@prisma/orm-toolchain/migration-tools/spaces`) with `spaceId`, the target descriptor's `contractSpace` and `migrations`, a control `driver`, a `familyInstance` and `frameworkComponents`.
 
 ## `sql-control-adapter-creates-no-tables`
 
@@ -991,7 +991,7 @@ In SQL outside `node_modules`, build output and recorded migrations, use `prisma
 
 Replace reads of `_prisma_migrations` (not in recorded migrations): `prisma_signatures` (`_id` is the space), `prisma_config` (one document, `_id: 1`, `policies`), `prisma_ledger` (no `type` or `edgeId`). Exclude space `_prisma` when listing spaces.
 
-A test that runs the MongoDB runner or signs directly first creates Prisma's collections: `await createMongoControlClient({ connection: url }).bringPrismaContractSpaceUpToDate()` (`@prisma/orm-mongo/control`), then `close()`. Without the client, call `applyInstalledContractSpace` (`@prisma/orm-toolchain/migration-tools/spaces`) with `spaceId: PRISMA_CONTRACT_SPACE_ID`, `mongoTargetDescriptor.contractSpace`, a control driver and a `createMongoFamilyInstance(createControlStack(...))`.
+A test that runs the MongoDB runner or signs directly first creates Prisma's collections: `await createMongoControlClient({ connection: url }).bringPrismaContractSpaceUpToDate()` (`@prisma/orm-mongo/control`), then `close()`. Without the client, call `applyInstalledContractSpace` (`@prisma/orm-toolchain/migration-tools/spaces`) with `spaceId: PRISMA_CONTRACT_SPACE_ID`, `contractSpace: mongoTargetDescriptor.contractSpace`, `migrations: mongoTargetDescriptor.migrations`, a control `driver`, `familyInstance: createMongoFamilyInstance(createControlStack(...))` and `frameworkComponents: []`; throw `failure` when the result is not `ok`.
 
 An extension's own collection may not be named `prisma_signatures`, `prisma_config`, `prisma_ledger` or `_prisma_migrations`. If one is, stop and tell the author: renaming it needs a release on the old Prisma version that renames the collection, then a baseline (`prisma migration plan --from @empty --name baseline`) on this one.
 
@@ -1001,8 +1001,8 @@ For your own `MongoControlAdapter` or `PrismaCollectionOperations` (the latter w
 
 - Add `missingPrismaCollections(driver)` and `recordDatabasePolicies(driver, policies, checkedPolicies)`, which returns whether it wrote.
 - `initSignature` takes no policies and returns `false` when another process wrote first.
-- `updateSignature(driver, space, expected, destination)`: `expected` is `{ storageHash, profileHash? }` (was the storage hash `expectedFrom`); no `checkedPolicies`. Callers call `recordDatabasePolicies` after the signature instead.
-- `writeLedgerEntry(driver, space, entry)` → `writeLedgerEntries(driver, space, startedFrom, entries)`; entries have no `edgeId`; callers pass `[entry]`.
+- `updateSignature(driver, space, expected, destination)`: `expected` is `{ storageHash, profileHash? }` (was the storage hash `expectedFrom`); when it gives a profile hash, compare that too. No `checkedPolicies`; callers call `recordDatabasePolicies` after the signature instead.
+- `writeLedgerEntry(driver, space, entry)` → `writeLedgerEntries(driver, space, startedFrom, entries)`, the entries of one run in order; `startedFrom` is the storage hash the signature held when the run began, or `null`. Write each entry once per migration and `startedFrom` (the target's adapter derives `_id` from them), and read the ledger in `appliedAt` order. Entries have no `edgeId`; callers pass `[entry]`.
 - `ContractSignatureSwapFailure` loses `policiesMoved` and `policiesUnreadable`; call `signatureSwapFailure(found, expectedStorageHash)`.
 - `FilterEvaluator` now follows a path through arrays into their elements, as MongoDB does; fix tests that relied on such a path matching nothing.
 
@@ -1017,7 +1017,7 @@ readDatabaseConfig: async () => ({ policies: { change: ['migrate'] } }),
 
 ## `sql-ledger-write-takes-no-contract`
 
-If your `writeLedgerEntry` stored `destinationContractJson`, move that to `contractStore: { storeContract, readContract }` on the control adapter descriptor (`SqlControlAdapterDescriptor`, `@prisma/orm-family-sql/family/control`); otherwise the target silently stops storing contracts. Remove `destinationContractJson` from the entry type. A runner keeps passing `destinationContractJson` to the family's `writeLedgerEntry`.
+If your `writeLedgerEntry` stored `destinationContractJson`, move that to `contractStore: { storeContract, readContract }` on the control adapter descriptor (`SqlControlAdapterDescriptor`, `@prisma/orm-family-sql/family/control`); otherwise the target silently stops storing contracts. Remove `destinationContractJson` from the entry type. A runner keeps passing `destinationContractJson` to the family's `writeLedgerEntry`; if yours does not pass it, add it (the edge's `destinationContractJson`), since the family stores the contract only when it is handed over.
 
 ```ts
 contractStore: {
@@ -1085,7 +1085,7 @@ A Prisma schema may instead list it in the config entry, `contract: { path, requ
 | `db.returning` | SQLite | `RETURNING` |
 | `db.insertOnConflictSkip`, `db.insertOnConflictTarget`, `db.insertOnConflictWithoutTarget` | SQLite | `ON CONFLICT DO NOTHING`, `ON CONFLICT (columns)`, `ON CONFLICT` |
 
-Then run `prisma contract emit` with the CLI (not the Vite plugin) and commit what it writes, including the current snapshot; on `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`, restore that snapshot and emit again. Re-sign each existing test database with `prisma db sign --no-advance-ref`. Raise the extension's `@prisma/orm-*` peer dependencies to this release.
+Then run `prisma contract emit` with the CLI (not the Vite plugin) and commit what it writes, including the current snapshot; on `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`, restore that snapshot from git, run the `extension-unbound-namespace-id` script again, then emit again. Re-sign each existing test database with `prisma db sign --no-advance-ref`. Raise the extension's `@prisma/orm-*` peer dependencies to this release.
 
 ## `components-declare-no-provided-capabilities`
 
@@ -1137,7 +1137,7 @@ On PostgreSQL, MySQL, MariaDB and MongoDB, a `Decimal` without `as` now reads an
 
 ## `psl-decimal-reads-a-bignumber`
 
-To keep text, add `as: string`, keeping the other arguments: `amount Decimal(as: string, precision: 10, scale: 2)`. Otherwise read and pass `BigNumber`s; the codec id and storage hash change, but the column does not.
+To keep text, add `as: string`, keeping the other arguments: `amount Decimal(as: string, precision: 10, scale: 2)`. Otherwise read and pass `BigNumber`s: the codec id and storage hash change, but the column does not, so after the emit plan the migration with `prisma migration plan` (it has no operations). In the release that renames `unbound`, use `as: string` instead, as the Order section says.
 
 ## `ts-decimal-reads-a-bignumber`
 
@@ -1161,7 +1161,7 @@ If users can install the type in another schema, keep `{ text: 'vector({length})
 
 ## `index-column-shape`
 
-An index column is `string | { name, direction?, nulls? }` (an object has at least one of the two). Where code reads `columns` of an `Index`, `SqlIndexIR`, `IndexInput`, `SqlIndexIRInput` or a definition-tree index as strings, use `indexColumnName(column)` from `@prisma/orm-family-sql/schema-ir/naming`; type mixed lists as `readonly IndexColumn[]`. In comparisons an absent `direction` equals `'asc'`. A target that cannot render ordering must refuse an object column, not print only its name.
+An index column is `string | { name, direction?, nulls? }` (an object has at least one of the two). Where code reads `columns` of an `Index`, `SqlIndexIR`, `IndexInput`, `SqlIndexIRInput` or a definition-tree index as strings, use `indexColumnName(column)`; type mixed lists as `readonly IndexColumn[]`. Both come from `@prisma/orm-family-sql/schema-ir/naming`. In comparisons an absent `direction` equals `'asc'`. A target that cannot render ordering must refuse an object column, not print only its name.
 
 ## `extension-control-policy-may-grow`
 

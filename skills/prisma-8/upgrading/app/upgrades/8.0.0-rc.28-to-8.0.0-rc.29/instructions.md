@@ -505,15 +505,15 @@ Skip a step that does not apply to the project.
 
 1. **Before you upgrade, with the release you are on now:**
    - MySQL, MariaDB or SQLite: check every database's version (`other-sql-oldest-supported-version-enforced`). An older database ends the upgrade.
-   - If any file in the project contains `__unbound__` (every SQLite, MySQL, MariaDB and MongoDB project, and some PostgreSQL ones), deploy every pending migration, the application's and every extension's, to every database (`unbound-namespace-id`).
-   - MySQL, MariaDB or MongoDB: do the checks in `mysql-prisma-tables-renamed` or `mongo-prisma-collections-renamed`.
+   - MySQL, MariaDB or MongoDB: do the checks in `mysql-prisma-tables-renamed` or `mongo-prisma-collections-renamed`. A rename migration they call for is planned with this release, before the next item.
+   - If any file in the project contains `__unbound__` (every SQLite, MySQL, MariaDB and MongoDB project, and some PostgreSQL ones), deploy every pending migration, the application's and every extension's, to every database, including any rename migration from the item above (`unbound-namespace-id`).
    - If the deploy script has the `8.0.0-rc.26` guard that matches `"situation":"releaseCandidateSchema"`, ask the user whether every database it reaches was deployed at least once with `8.0.0-rc.26` or later (`prisma-contract-space-behind-deploy-sign`).
    - If an extension the project uses has no release for `8.0.0-rc.29`, stop and tell the user.
 2. **Bump and install** in a release of the application that adds no migration that changes the database. Before installing, fix the `@prisma/cli-engine` pins (`engine-pin-moves-to-0-12-2`). Move every `@prisma/orm-*` package and every extension to this release.
 3. **Change the contract source**, without emitting yet: `psl-namespace-unbound-spelling`, the capability list on MySQL, MariaDB and SQLite (`other-sql-contract-lists-required-capabilities` and the three entries after it), and the `Decimal` choice (`psl-decimal-reads-a-bignumber`, `ts-decimal-reads-a-bignumber`).
-4. **Stored files:** run the `unbound-namespace-id` script, then `prisma contract emit` once with the CLI in each Prisma project folder. That emit covers every entry that says to emit. Then plan the `Decimal` migration if one is needed, and write again the `ops.json` of unapplied migrations (`postgres-postcheck-create-index-ordering`). Commit.
+4. **Stored files:** commit, so the script's changes can be reviewed and undone with git; run the `unbound-namespace-id` script, then `prisma contract emit` once with the CLI in each Prisma project folder. That emit covers every entry that says to emit. Then plan the `Decimal` migration if one is needed, and write again the `ops.json` of unapplied migrations (`postgres-postcheck-create-index-ordering`). Commit.
 5. **Application code:** `orm-update-first-delete-first` first, then the other ORM, MongoDB, moved-name and control client entries, and `__unbound__` in code. Type-check and test.
-6. **Scripts and the project's own text:** `--json` readers, error `meta` readers, changed command lines, and anything that names `_prisma_marker`, `_prisma_ledger` or `_prisma_migrations`. Never edit a planned migration by hand.
+6. **Scripts and the project's own text:** `--json` readers, error `meta` readers, changed command lines, and anything that names `_prisma_marker` or `_prisma_ledger` (MySQL and MariaDB) or `_prisma_migrations` (MongoDB only: on the other databases it is Prisma 7's table; leave it alone). Never edit a planned migration by hand.
 7. **Deploy** as "Deploy and sign every database" says.
 
 # Before you upgrade
@@ -546,7 +546,8 @@ Before that command runs anywhere:
 
 - Tell the user: every service and pipeline that changes a database moves to this release at once; stop every command of an older release first, including a running deploy; back up each database; never roll a deploy back to a release candidate once this release has started to change a database (the old tool would apply every migration again). A command that stopped at one of the checks below changed nothing.
 - Look for anything the first command stops on, and remove it first: a view, trigger, routine, event, foreign key or check constraint that names the old tables; a column the project added to them (copy its data out, then drop it); a view or project table named `prisma_signatures`, `prisma_config` or `prisma_ledger`; a check constraint named `prisma_config_single_row` on another table. The command does not see objects of other databases, or definitions its role cannot read, so look with a role that can.
-- Ask the user whether the project has its own table named `prisma_signatures`, `prisma_config` or `prisma_ledger`. If it has, rename it with the release you are on now: a table no model maps to with `RENAME TABLE`; a table a model maps to by changing its mapped name, and a migration of its own (`prisma migration plan --no-interactive` refuses and prints the `rawSql` rename call; put it in a migration made with `prisma migration new --name <name> --from <hash from migration status>`, run `node` on its `migration.ts`, and apply it with `prisma db migrate`). If a database may be set up from empty, plan a baseline after the upgrade: `prisma migration plan --from @empty --name baseline`. If the first command has already started on some database, stop and ask the user.
+- Ask the user whether the project has its own table named `prisma_signatures`, `prisma_config` or `prisma_ledger`. If it has, rename it with the release you are on now: a table no model maps to with `RENAME TABLE`; a table a model maps to by changing its mapped name, and a migration of its own (`prisma migration plan --no-interactive` refuses and prints the `rawSql` rename call; put it in a migration made with `prisma migration new --name <name> --from <hash from migration status>`, run `node` on its `migration.ts`, and apply it with `prisma db migrate`). A project that uses `db update` and has no migrations renames the table by hand with `RENAME TABLE`, then runs `prisma db update`. If a database may be set up from empty, plan a baseline after the upgrade: `prisma migration plan --from @empty --name baseline`.
+- Before renaming, find out whether this release has already started on a database: it has if the database has a `prisma_signatures` table with Prisma's columns (`space`, `core_hash`, `profile_hash` as `varchar`, `invariants` as `text`). Ask the user to look, or check directly. `prisma db verify` reports `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` in both cases, so it cannot tell them apart. If it has started on any database, stop and ask the user before renaming anything.
 
 In the project, outside `node_modules` and build output, replace each use of the old tables:
 
@@ -565,7 +566,8 @@ Before that command runs anywhere:
 
 - Move any document in `_prisma_migrations` that no Prisma release wrote into a collection of the project's own.
 - Drop each view that reads from `_prisma_migrations` (check every view's definition, including inside `$facet`), and create it again over the new collections afterwards.
-- Ask the user whether the project has its own collection named `prisma_signatures`, `prisma_config` or `prisma_ledger`. If it has, rename it with the release you are on now: one no model maps to with `db.<collection>.renameCollection('<other name>')`; one a model maps to by changing the mapped name and applying the planned `renameCollection` migration (stop if the plan drops or creates the collection instead). Plan a baseline afterwards as for MySQL. If the first command has already started on some database, stop and ask the user.
+- Ask the user whether the project has its own collection named `prisma_signatures`, `prisma_config` or `prisma_ledger`. If it has, rename it with the release you are on now: one no model maps to with `db.<collection>.renameCollection('<other name>')`; one a model maps to by changing the mapped name and applying the planned `renameCollection` migration (stop if the plan drops or creates the collection instead). A project that uses `db update` and has no migrations renames the collection by hand, then runs `prisma db update`. Plan a baseline afterwards as for MySQL.
+- Before renaming, find out whether this release has already started on a database: it has if the database has a `prisma_signatures` collection whose validator declares `_id`, `storageHash` and `profileHash` as strings and `invariants` as an array. `prisma db verify` reports `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` in both cases, so it cannot tell them apart. If it has started on any database, stop and ask the user before renaming anything.
 
 In the project, replace each use of `_prisma_migrations`:
 
@@ -653,7 +655,7 @@ An extension built for an earlier release lists removed keys and is refused ("re
 
 ## `other-sql-hand-built-config-lists-capabilities`
 
-A config that calls `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` itself adds `requiredCapabilities: [...mysql8_4, ...mysqlDriver]` to the options, imported from the database's `/config` path, unless the schema has a `capabilities` block. Without either, the contract requires nothing and the ORM falls back or refuses features. A PostgreSQL config of this kind needs no change.
+A config that calls `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` itself adds `requiredCapabilities: [...mysql8_4, ...mysqlDriver]` to the options, imported from the database's `/config` path. If the schema has a `capabilities` block instead, pass `capabilityMixins` from the same `/config` path, so `+mysql8_4` resolves; `prismaContract` supplies none by default. Without either, the contract requires nothing and the ORM falls back or refuses features. A PostgreSQL config of this kind needs no change.
 
 ## `other-sql-adapter-capability-exports-removed`
 
@@ -871,11 +873,10 @@ Rename where the project uses them:
 | `PRISMA_SPACE_ID`, `isPrismaSpace` | `PRISMA_CONTRACT_SPACE_ID`, `isPrismaContractSpace` |
 | `bringPrismaSpaceUpToDate()` | `bringPrismaContractSpaceUpToDate()` |
 | `onPrismaSpaceApplied`, `PrismaSpaceListener` | `onPrismaContractSpaceApplied`, `PrismaContractSpaceListener` |
-| `prismaSpace` option of `executeDbVerify` | `prismaContractSpace` |
 | `ContractSignatureOperations`, `signatureOps` (MongoDB) | `PrismaCollectionOperations`, `prismaCollectionOps` |
 | kind `'earlier-release'` | `'earlier-contract'` |
 
-`MongoMigrationPlanner`'s `plan` takes a required `spaceId`: `'app'` for the application's space.
+`executeDbVerify` is no longer published; call the control client's `dbVerify` instead. `MongoMigrationPlanner`'s `plan` takes a required `spaceId`: `'app'` for the application's space.
 
 ## `prisma-contract-space-behind`
 
