@@ -119,7 +119,13 @@ await control.dbUpdate({
 
 ### `@internal/sqlite/init`
 
-The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`: its default export is an `InitContribution` (from `@internal/cli/init-contribution`) holding the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`). The PSL starter contract lists its required capabilities in a `capabilities` block after `// use prisma-8` (`+sqlite3_38` and `+sqliteDriver`), and the TypeScript one in `defineContract`, so the config's contract entry is the path alone. `DATABASE_URL` holds the path of the database file, `./dev.db` in `.env.example`, relative to the folder commands and the app run from: `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`. It installs no driver, since the driver is Node's `node:sqlite`, and states no server requirement and has no `--probe-db` probe. It imports no framework code that runs. Published as `@prisma/orm-sqlite/init`.
+The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`. Its default export is an `InitContribution` (from `@internal/cli/init-contribution`). Published as `@prisma/orm-sqlite/init`.
+
+- **Files it writes:** the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body, and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`).
+- **Required capabilities:** the PSL starter contract lists them in a `capabilities` block after `// use prisma-8` (`+sqlite3_38` and `+sqliteDriver`), and the TypeScript one in `defineContract`, so the config's contract entry is the path alone.
+- **The database file:** `DATABASE_URL` holds its path, `./dev.db` in `.env.example`, relative to the folder commands and the app run from. `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`.
+- **Driver and server:** it installs no driver, since the driver is Node's `node:sqlite`, states no server requirement and has no `--probe-db` probe.
+- **Imports:** it imports no framework code that runs.
 
 ### `@internal/sqlite/migration`
 

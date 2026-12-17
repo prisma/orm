@@ -110,6 +110,17 @@ The list belongs in the contract's own source:
 - **A Prisma schema** lists it in its `capabilities` block. Each member is a key, such as `db.returning`, alone on its line, or an inclusion, such as `+postgres17`. A contract has at most one block, written at the top level of one of its files, and the block must hold at least one key. The block's keys, with its inclusions placed, are the list.
 - **A Prisma schema may instead list it in the config**, beside the path: `contract: { path, requiredCapabilities }`. That form keeps working until Prisma 9.0. The list is in one place or the other: a schema with a block whose config entry also has a list is refused with `CONTRACT.ARGUMENT_INVALID`, even when the two lists are equal. The message names the schema file and the config entry, and says to delete the `requiredCapabilities` line beside the contract path to keep the block.
 - **A Prisma schema that lists them in neither place** is refused when its contract is loaded, with `CONTRACT.ARGUMENT_INVALID` and the block to add; emit and the editor report it at the start of the first schema file, in sorted path order. Whether a schema has a block is known only once it is read, so the config entry may leave the list out and give the path alone, and the config still loads. An empty list in the config entry is refused when the config loads. On PostgreSQL, until `8.0`, such a schema gets a default instead (see "Projects on a release candidate keep working").
+
+  The two cases on MySQL, with a schema that has no `capabilities` block:
+
+  ```ts
+  // Refused when the config loads: the list is empty. The message says to delete it and add the block.
+  contract: { path: './prisma/contract.prisma', requiredCapabilities: [] },
+
+  // The config loads; refused when the contract is loaded, with the block to add.
+  contract: './prisma/contract.prisma',
+  ```
+
 - **A Prisma 7 schema** has no block. Its list is written in `prisma7Schema(path, { requiredCapabilities })`.
 
 Every route hands the same list to the source that reads the contract, so every route produces the same contract. The SQL family's own source options (`prismaContract`, `prisma7Contract`) take the same list of keys.

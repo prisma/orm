@@ -261,6 +261,13 @@ export default definePrismaConfig({
 `src/prisma/contract.prisma`:
 
 ```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
 model Document {
   id        Int                          @id @default(autoincrement())
   content   String
