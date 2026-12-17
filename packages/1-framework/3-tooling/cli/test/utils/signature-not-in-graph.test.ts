@@ -523,6 +523,53 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     });
   });
 
+  it('explains one application migration at another hash, among migrations at theirs, as planned again, and gives the recovery of a database off its graph', () => {
+    const oneChanged = [
+      applied('20261001T0000_initial', null, HASH_A),
+      applied('20261014T0000_request_description_again', HASH_A, HASH_OLD_LATEST),
+    ];
+
+    expect(earlierRelease(oneChanged)).toEqual({
+      why: whyFor(
+        HASH_OLD_LATEST,
+        `After ${HASH_A}, the last graph contract it reached, it applied 20261014T0000_request_description_again, which has since been planned again with different content.`,
+      ),
+      ...RECONCILE_ADVICE,
+    });
+  });
+
+  it('points to the signing step when two of the application migrations it applied are at another hash and an earlier one is not', () => {
+    const partlyChanged = [
+      applied('20261001T0000_initial', null, HASH_A),
+      applied('20261014T0000_request_description_again', HASH_A, HASH_OLD_INITIAL),
+      applied('20261020T0000_add_post', HASH_OLD_INITIAL, HASH_OLD_LATEST),
+    ];
+
+    expect(earlierRelease(partlyChanged, { graph: graphWithThird })).toEqual({
+      why: whyFor(
+        HASH_OLD_LATEST,
+        'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again and 20261020T0000_add_post the ledger records the hashes an earlier release gave those contracts, and its contract signature names the one 20261020T0000_add_post ended at.',
+      ),
+      ...GUIDE_ADVICE,
+    });
+  });
+
+  it('names the migration of the last ledger row as the one the signature names, after a reset that applied it again', () => {
+    const resetAfterAnUpgrade = [
+      applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
+      applied('20261014T0000_request_description_again', HASH_OLD_INITIAL, HASH_OLD_LATEST),
+      applied('20261020T0000_add_post', HASH_B, HASH_EMITTED),
+      applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
+    ];
+
+    expect(earlierRelease(resetAfterAnUpgrade, { graph: graphWithThird }).why).toBe(
+      whyFor(
+        HASH_OLD_INITIAL,
+        'Every migration its ledger records is still on disk under the same name, but for 20261001T0000_initial and 20261014T0000_request_description_again the ledger records the hashes an earlier release gave those contracts, and its contract signature names the one 20261001T0000_initial ended at.',
+      ),
+    );
+  });
+
   it('says a single applied migration may have been planned again, and gives the recovery of a database off its graph', () => {
     expect(earlierRelease(oldLedger.slice(0, 1))).toEqual({
       why: whyFor(
@@ -616,6 +663,22 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     it('points to the signing step of the upgrade instructions', () => {
       expect(earlierRelease(oldLedger, extension)).toEqual({
         why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION, 'pgvector'),
+        ...GUIDE_ADVICE,
+      });
+    });
+
+    it('points to the signing step when only the later contracts got new hashes, as when a release renames a namespace only some of them have', () => {
+      const partlyChanged = [
+        applied('20261001T0000_initial', null, HASH_A),
+        applied('20261014T0000_request_description_again', HASH_A, HASH_OLD_LATEST),
+      ];
+
+      expect(earlierRelease(partlyChanged, extension)).toEqual({
+        why: whyFor(
+          HASH_OLD_LATEST,
+          'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again the ledger records the hash an earlier release gave that contract, and its contract signature names it.',
+          'pgvector',
+        ),
         ...GUIDE_ADVICE,
       });
     });

@@ -85,6 +85,7 @@ import {
   type PrintedPlan,
   printedPlan,
 } from '../../utils/printed-command';
+import { signedByEarlierRelease } from '../../utils/signature-not-in-graph';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
@@ -708,6 +709,12 @@ export const migrationStatusCommand = defineOrmCommand({
               entry.space,
               (await appPoliciesInForce())?.change,
               invocation,
+              signedByEarlierRelease({
+                owner: { kind: isAppSpace ? 'application' : 'extension' },
+                signatureHash: readSignature.storageHash,
+                graph,
+                ledger: database.ledgersBySpace.get(entry.space),
+              }),
             ),
           );
         }
