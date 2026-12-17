@@ -1,6 +1,6 @@
 export {
-  capabilitiesBlockFix,
   capabilitiesBlockMissing,
+  capabilitiesBlockSource,
   type RequiredCapabilitiesFix,
   requiredCapabilitiesBesideSchemaFor,
   requiredCapabilitiesFix,
