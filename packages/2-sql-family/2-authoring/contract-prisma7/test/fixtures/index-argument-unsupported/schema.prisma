@@ -44,3 +44,9 @@ model KeyedWithLength {
 
   @@id([a(length: 4)])
 }
+
+model KeyedByAttributeSort {
+  a Int
+
+  @@id([a], sort: Desc)
+}

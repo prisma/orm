@@ -20,7 +20,6 @@ export type IndexDirection = 'asc' | 'desc';
 /** `@@index([...])`, `@@unique([...])`, `@unique`, `@@id([...])`, `@id` as Prisma 7 spells them. */
 export interface IndexAttribute {
   readonly fields: readonly string[] | undefined;
-  /** The `sort:` written for each field, in the order of `fields`; `undefined` where none is written. */
   readonly directions: readonly (IndexDirection | undefined)[];
   readonly map: string | undefined;
   readonly type: string | undefined;
@@ -113,13 +112,13 @@ export function parseIndexAttribute(
       case 'name':
         break;
       case 'sort': {
+        if (primaryKey) return unsupported(primaryKeySortMessage(undefined), arg.span);
         if (!fieldLevel) {
           return unsupported(
             'argument "sort" is not supported on the attribute; write it on a field of the list, as in title(sort: Desc).',
             arg.span,
           );
         }
-        if (primaryKey) return unsupported(primaryKeySortMessage(undefined), arg.span);
         const direction = directionOf(expression);
         if (direction === undefined) return unsupported(invalidSortMessage(undefined), arg.span);
         directions = [direction];
@@ -150,7 +149,7 @@ export function parseIndexAttribute(
     const sorted = (fields ?? []).filter((_, position) => directions[position] !== undefined);
     if (sorted.length > 0 || (fieldLevel && directions.length > 0)) {
       return unsupported(
-        `sorts ${sorted.length > 0 ? sorted.map((name) => `"${name}"`).join(', ') : 'its field'} with "sort", but type "${typeToken ?? ''}" is an index type whose columns have no order, and Prisma 7 generates SQL the database refuses for it. Remove "sort", or drop type "${typeToken ?? ''}" to get a B-tree index.`,
+        `sorts ${sorted.length > 0 ? sorted.map((name) => `"${name}"`).join(', ') : 'its field'} with "sort", but type "${typeToken ?? ''}" is an index type whose columns have no order, so no database Prisma 7 migrated holds this index. Remove "sort", or drop type "${typeToken ?? ''}" to get a B-tree index.`,
         attribute.span,
       );
     }
@@ -169,7 +168,7 @@ function onField(field: string | undefined): string {
 }
 
 function primaryKeySortMessage(field: string | undefined): string {
-  return `argument "sort"${onField(field)} is not supported: a primary key takes column names only, and Prisma 7 refuses "sort" on a primary key except on SQL Server. Remove "sort" from the primary key; to sort the same columns, add an @@index with sort.`;
+  return `argument "sort"${onField(field)} is not supported: a primary key takes column names only. Remove "sort" from the primary key; to sort the same columns, add an @@index with sort.`;
 }
 
 function invalidSortMessage(field: string | undefined): string {
@@ -182,7 +181,7 @@ function unsupportedFieldArgumentMessage(
 ): string {
   switch (key) {
     case 'length':
-      return `argument "length"${onField(field)} is not supported: a Prisma 8 index column has no prefix length, and Prisma 7 refuses "length" on PostgreSQL. Remove "length".`;
+      return `argument "length"${onField(field)} is not supported: a Prisma 8 index column has no prefix length. Remove "length".`;
     case 'ops':
       return `argument "ops"${onField(field)} is not supported: a Prisma 8 index column carries no operator class. Remove "ops"; the index then uses the column type's default operator class.`;
     default:
