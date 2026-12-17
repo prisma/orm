@@ -5,7 +5,15 @@ import type { FieldProxy } from '../expression';
 import type { Scope, ScopeTable } from '../scope';
 import { fieldReadError, tableFieldReadError } from './column-scope-error';
 
-const lookedUpByInspection = new Set(['then', 'toJSON', 'asymmetricMatch', '$$typeof', 'nodeType']);
+const lookedUpByInspection = new Set([
+  'then',
+  'toJSON',
+  'asymmetricMatch',
+  '$$typeof',
+  'nodeType',
+  '@@__IMMUTABLE_ITERABLE__@@',
+  '@@__IMMUTABLE_RECORD__@@',
+]);
 
 function isInspectionLookup(prop: string | symbol): boolean {
   return typeof prop === 'symbol' || lookedUpByInspection.has(prop) || prop in Object.prototype;

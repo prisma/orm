@@ -4,7 +4,7 @@ import { createCollectionFor, withReturningCapability } from './collection-fixtu
 const refusal = {
   code: 'ORM.ARGUMENT_INVALID',
   message:
-    'upsert() on model "User" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter and name the row in conflictOn.',
+    'upsert() on model "User" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter, put the values that identify the row in create, and name their columns in conflictOn.',
   meta: { method: 'upsert', model: 'User' },
 };
 

@@ -2325,7 +2325,7 @@ export class CollectionBase<
     if (this.state.filters.some((filter) => filter !== this.state.variantFilter)) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `upsert() on model "${this.modelName}" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter and name the row in conflictOn.`,
+        `upsert() on model "${this.modelName}" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter, put the values that identify the row in create, and name their columns in conflictOn.`,
         { meta: { method: 'upsert', model: this.modelName } },
       );
     }

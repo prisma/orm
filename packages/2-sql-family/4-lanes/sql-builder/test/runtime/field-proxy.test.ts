@@ -111,6 +111,8 @@ describe('createFieldProxy', () => {
       'asymmetricMatch',
       '$$typeof',
       'nodeType',
+      '@@__IMMUTABLE_ITERABLE__@@',
+      '@@__IMMUTABLE_RECORD__@@',
       'constructor',
       Symbol.iterator,
       Symbol.toPrimitive,

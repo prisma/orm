@@ -18,6 +18,4 @@ The SQL and Mongo middleware interfaces, `SqlMiddleware` from `@prisma/orm-famil
 - Declare the parameter without `?`, or leave its type to inference.
 - Remove `if (!params) return;` and similar guards, and write `params.entries()` and `params.replaceValues(...)` in place of `params?.…`.
 
-A test that calls a middleware's `beforeEncode` directly must now pass a third argument: a stub of `SqlParamRefMutator` (from `@prisma/orm-family-sql/relational-core`) with the members the middleware uses, such as `entries()`.
-
-Keep `beforeEncode` declared as a method in any interface of your own that extends these: the required parameter narrows the framework's optional one, which TypeScript accepts only for method syntax.
+A test that calls a middleware's `beforeEncode` directly must now pass a third argument. For a `SqlMiddleware`, pass a `SqlParamRefMutator` (from `@prisma/orm-family-sql/relational-core`) that implements all its members: `entries()`, both `replaceValue` overloads and `replaceValues()`. For a `MongoMiddleware`, pass a `MongoParamRefMutator` (from `@prisma/orm-family-mongo/runtime`), which has the same members.

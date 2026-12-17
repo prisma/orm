@@ -52,21 +52,21 @@ Code that tested a column's presence with `f.x !== undefined` or `f.x ?? …` ge
 
 ## `raw-returns-refuses-unregistered-codec`
 
-`fns.raw`…`.returns('<codec id>')` in a `select` or `returning` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
+`fns.raw`…`.returns('<codec id>')` in a `select` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
 
 ## `cursor-needs-order-by`
 
 `cursor({ … })` throws `ORM.ARGUMENT_INVALID` when the collection has no `orderBy()`. Its types already required an order, so this reaches only code that went around them. Call `orderBy()` on the columns the cursor values belong to before `cursor()`:
 
 ```ts
-db.orm.Post.orderBy((p) => p.createdAt.desc()).cursor({ createdAt: last.createdAt }).take(20);
+db.orm.Post.orderBy((p) => p.createdAt.desc()).cursor({ createdAt: last.createdAt }).limit(20);
 ```
 
 ## `upsert-refuses-where`
 
 This applies to the SQL ORM client only: Postgres, MySQL, MariaDB and SQLite. In the MongoDB ORM (`@prisma/orm-mongo`), `where(…).upsert(…)` is how `upsert()` picks its document, and it is unchanged; leave those calls as they are. The detection skips a file that imports `@prisma/orm-mongo` or `@prisma/orm-family-mongo`, but not a file that receives a MongoDB client from elsewhere, so check which database the collection belongs to before changing a call.
 
-In the SQL ORM client, `upsert({ create, update, conflictOn })` throws `ORM.ARGUMENT_INVALID` on a collection filtered with `where()` or `whereUnique()`, because it finds its row by the conflict columns and used to ignore the filter. Remove the `where()` or `whereUnique()` and name the row in `conflictOn`:
+In the SQL ORM client, `upsert({ create, update, conflictOn })` throws `ORM.ARGUMENT_INVALID` on a collection filtered with `where()` or `whereUnique()`, because it finds its row by the conflict columns and used to ignore the filter. Remove the `where()` or `whereUnique()`. Put the values that identify the row in `create`, and name their columns in `conflictOn`, whose values are not read:
 
 ```ts
 // before
