@@ -221,9 +221,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
     outputSchema: outputSchemaSpecifier('orm init'),
     installsPackages: true,
     handler: async (args, ctx) => {
-      const findings = createRunRecord();
+      const run = createRunRecord();
       const warn = (text: string): void => {
-        findings.add({
+        run.add({
           code: 'CLI.INIT_WARNING',
           severity: 'warn',
           summary: text,
@@ -266,7 +266,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }
-        return notOk(findings.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
+        return notOk(run.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
       }
       for (const warning of inputs.warnings) {
         warn(warning);
@@ -277,7 +277,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         warn(warning);
       }
       for (const note of scaffold.notes) {
-        findings.add({ code: 'CLI.INIT_NOTE', severity: 'info', summary: note, nextActions: [] });
+        run.add({ code: 'CLI.INIT_NOTE', severity: 'info', summary: note, nextActions: [] });
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -383,7 +383,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         };
         return ok(
           ctx.present(
-            { data: document, diagnostics: findings.diagnostics() },
+            { data: document, diagnostics: run.diagnostics() },
             initPresentations({
               document,
               nextActions: [
@@ -407,7 +407,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           devDeps,
         });
         if (installFailure !== undefined) {
-          return notOk(findings.failure(installFailedError(installFailure, scaffold)));
+          return notOk(run.failure(installFailedError(installFailure, scaffold)));
         }
         const declared = declaredPackages(ctx.cwd);
         const cliVersion = installedCliVersion(ctx.cwd);
@@ -465,7 +465,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           const linesFailure = await ctx.packages.installDependencies({ cwd: ctx.cwd });
           if (!linesFailure.ok) {
             return notOk(
-              findings.failure(
+              run.failure(
                 installFailedError(
                   linesFailure.failure,
                   scaffold,
@@ -504,7 +504,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         } catch (error) {
           ctx.report({ kind: 'step-finished', step: emitStep, outcome: 'failed' });
           return notOk(
-            findings.failure(
+            run.failure(
               emitFailedError(causeMessage(error), {
                 ...scaffold,
                 packagesInstalled: { deps: reportedDeps(), devDeps: devDepsWritten },

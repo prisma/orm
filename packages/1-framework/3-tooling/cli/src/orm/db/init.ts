@@ -221,24 +221,24 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
-      const findings = createRunRecord();
-      const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
+      const run = createRunRecord();
+      const failedWithFindings = (error: unknown) => run.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
 
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db init', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db init', ctx.cwd),
           contract: contractJson,
           mode,
           migrationsDir,
           invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
-          onPlannerWarnings: findings.onPlannerWarnings,
-          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, findings),
+          onPlannerWarnings: run.onPlannerWarnings,
+          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
-          return notOk(findings.failure(normalizeError(result.failure)));
+          return notOk(run.failure(normalizeError(result.failure)));
         }
 
         const refs = await planOrApplyRefFields(
@@ -259,7 +259,7 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = [...findings.diagnostics(), ...refs.diagnostics];
+        diagnostics = [...run.diagnostics(), ...refs.diagnostics];
 
         document = initDocument({
           mode,

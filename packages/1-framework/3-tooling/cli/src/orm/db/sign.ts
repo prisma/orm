@@ -708,7 +708,7 @@ export function createDbSignCommand(
         database: maskConnectionUrl(dbConnection),
       });
 
-      const findings = createRunRecord();
+      const run = createRunRecord();
       try {
         const signed = await client.dbSign({
           contract,
@@ -716,11 +716,11 @@ export function createDbSignCommand(
           invocation,
           connection: dbConnection,
           force: args.flags.force,
-          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, findings),
+          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!signed.ok) {
-          return notOk(findings.failure(normalizeError(signed.failure)));
+          return notOk(run.failure(normalizeError(signed.failure)));
         }
         const spaces = signed.value.spaces.map(knownDbSignSpaceOutcome);
 
@@ -802,7 +802,7 @@ export function createDbSignCommand(
         });
         if (unwritten.length > 0) {
           return notOk(
-            findings.failure(
+            run.failure(
               normalizeError(
                 errorSignRefsNotWritten({
                   signedSpaces: spaces.filter(isSigned).map((outcome) => outcome.space),
@@ -845,7 +845,7 @@ export function createDbSignCommand(
         const results = spaces.map(spaceResultOf);
         if (spaces.some((outcome) => !isSigned(outcome))) {
           return notOk(
-            findings.failure(
+            run.failure(
               normalizeError(
                 errorSignSpacesNotSigned({
                   summary: signSummary(spaces),
@@ -879,7 +879,7 @@ export function createDbSignCommand(
         );
       } catch (error) {
         return notOk(
-          findings.failure(
+          run.failure(
             verificationThrow({ error, commandLine: 'db sign', connection: dbConnection }),
           ),
         );
