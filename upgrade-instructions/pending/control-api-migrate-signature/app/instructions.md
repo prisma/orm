@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"
       matches:
-        - '(?:\.migrate\(|MigrateSuccess)[\s\S]*\bsignatureHash\b'
+        - '\bsignatureHash\b'
 ---
 
 ## `control-api-migrate-signature`

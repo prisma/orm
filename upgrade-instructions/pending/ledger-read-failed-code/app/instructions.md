@@ -2,7 +2,7 @@
 changes:
   - id: ledger-read-failed-code
     summary: |
-      A failed read of the ledger of applied migrations (`prisma.ledger` on PostgreSQL, `prisma_ledger` elsewhere) now fails with its own code, `CONTRACT.LEDGER_READ_FAILED`, and the summary "Could not read the ledger of applied migrations". It failed with `CONTRACT.SIGNATURE_READ_FAILED` before. Its `meta.spaceId` is left out for a read of every space's ledger, where it was `"*"`.
+      A read of the ledger of applied migrations (`prisma.ledger` on PostgreSQL, `prisma_ledger` elsewhere) that fails with an error of the database or its driver, such as a refused grant or a failed query, now fails with its own code, `CONTRACT.LEDGER_READ_FAILED`, and the summary "Could not read the ledger of applied migrations". It failed with `CONTRACT.SIGNATURE_READ_FAILED` before. A failure that already has a code of its own, such as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` or a `DRIVER.*` code, keeps it. Its `meta.spaceId` is left out for a read of every space's ledger, where it was `"*"`.
     detection:
       glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,sh,bash,yml,yaml}"
       matches:
@@ -11,6 +11,6 @@ changes:
 
 ## `ledger-read-failed-code`
 
-For every file matched by `detection`, find code that handles `CONTRACT.SIGNATURE_READ_FAILED` from a command or call that reads the ledger: `prisma migration status`, `prisma migration log`, `prisma db migrate`, or the control client's `readLedger`. Make it also handle `CONTRACT.LEDGER_READ_FAILED`, which these now raise when the ledger cannot be read. A read of the contract signature still raises `CONTRACT.SIGNATURE_READ_FAILED`, so keep that case.
+For every file matched by `detection`, find code that handles `CONTRACT.SIGNATURE_READ_FAILED` from a command or call that reads the ledger: `prisma migration status`, `prisma migration log`, `prisma db migrate`, or the control client's `readLedger`. Make it also handle `CONTRACT.LEDGER_READ_FAILED`, which these now raise when the read of the ledger fails with an error of the database or its driver. A failure that already has a code of its own, such as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` or a `DRIVER.*` code, keeps it, so code that handles those needs no change. A read of the contract signature still raises `CONTRACT.SIGNATURE_READ_FAILED`, so keep that case.
 
 Where the code compares `meta.spaceId` with `"*"` for this error, test that `meta.spaceId` is absent instead.
