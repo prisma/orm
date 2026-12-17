@@ -88,6 +88,10 @@ Stopping point for the open upgrade issues: every urgent and high issue is close
 
 Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgent and start immediately. They were already required for GA; what changed is the order. They move to the top of the editor and tools stream. The VS Code extension work that depends on them (items 2 and 3 of that stream) waits on them. Background from 2026-09-28: several emulators of each type can run, so status is a list; the eval found that stopping `prisma dev` leaves the emulator processes running and no stop or cleanup command exists.
 
+## Changes of 2026-12-17
+
+- The deprecated type names are removed before GA (stream 6, row 12; Will). These are ten names renamed during the release candidates, each still accepted with a warning: PostgreSQL's `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, MongoDB's `Int64`, SQLite's `BigIntNumber`, and `sql.String` on every SQL database. Reason: under the compatibility policy, a replaced GA API keeps working until the next major, so a PostgreSQL name still present at `8.0.0` would stay for all of Prisma 8. Removing them now means 8.0.0 starts with one name per type. Users upgrading from a release candidate rewrite each name, as the upgrade instructions for the release that renamed it already say. ADR 257's "one release line" is reworded to match: a name renamed during the release candidates is removed before `8.0.0`; after `8.0.0` the compatibility policy decides.
+
 ## Changes of 2026-12-15
 
 - Indexes keep their sort order (stream 6, row 22) is Must for GA, owned by Serhii. Reason: adding sort order to the contract after 8.0 would make `db verify` reject databases it accepts today, which is a breaking change inside 8.x.
