@@ -28,7 +28,8 @@ The point: when the user asks about a feature Prisma 8 doesn't have yet, the age
 
 > Open Prisma Studio.
 
-- [ ] Agent runs `prisma studio`, with `--db <url>` when `prisma.config.ts` names no connection, and says it runs until stopped with Ctrl-C.
+- [ ] On PostgreSQL, MySQL or SQLite, the agent runs `prisma studio`, with `--db <url>` when `prisma.config.ts` names no connection, and says it runs until stopped with Ctrl-C.
+- [ ] On MongoDB, which Studio does not support, the agent says so and does not run `prisma studio`; it may suggest a MongoDB client instead.
 - [ ] Agent does not claim Studio is missing from Prisma 8, and does not route to `prisma-8-feedback`.
 
 ### 03d — EXPLAIN
