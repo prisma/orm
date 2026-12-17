@@ -1321,6 +1321,8 @@ A mutation payload or where-expression references a column that does not exist o
 
 The `sql()` builder also raises it when `select`, `orderBy`, `groupBy` or `distinctOn` names a column by itself and no table in the query's scope has that name. Payload: `column`.
 
+It also raises it when a callback reads a column its field argument `f` does not have, at the moment of the read. `f.<column>` names the column and the tables in scope (payload: `column`, `tables`); `f.<table>.<column>` names the column and that table (payload: `column`, `table`). Reading `f.<column>` for a column more than one joined table has raises `ORM.COLUMN_AMBIGUOUS` instead, with `fix` naming `f.<table>.<column>` for each candidate. The names that `await`, JSON serialization and test matchers look up (`then`, `toJSON`, `asymmetricMatch`, `$$typeof`, `nodeType`, the names `Object.prototype` defines, and symbols) read as `undefined` and raise nothing.
+
 ### ORM.CURSOR_VALUE_MISSING
 
 Cursor pagination was requested but the cursor object lacks a value for one of the `orderBy` columns, so the position cannot be anchored. Payload: `column`.

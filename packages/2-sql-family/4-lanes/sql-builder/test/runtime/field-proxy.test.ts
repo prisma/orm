@@ -48,9 +48,62 @@ describe('createFieldProxy', () => {
     expect(postsCol.column).toBe('id');
   });
 
-  it('returns undefined for unknown fields', () => {
+  it('refuses an unknown field, naming it and the tables in scope', () => {
+    const proxy = createFieldProxy(joinedScope) as Record<string, unknown>;
+    expect(() => proxy['nonexistent']).toThrow(
+      expect.objectContaining({
+        code: 'ORM.COLUMN_UNKNOWN',
+        message: 'Column "nonexistent" not found in scope (tables: users, posts)',
+        meta: { column: 'nonexistent', tables: ['users', 'posts'] },
+      }),
+    );
+  });
+
+  it('refuses an unknown column of a joined table, naming the table', () => {
+    const proxy = createFieldProxy(joinedScope);
+    expect(() => (proxy.posts as Record<string, unknown>)['missing']).toThrow(
+      expect.objectContaining({
+        code: 'ORM.COLUMN_UNKNOWN',
+        message: 'Column "missing" not found in table "posts"',
+        meta: { column: 'missing', table: 'posts' },
+      }),
+    );
+  });
+
+  it('refuses a column several joined tables have, naming them', () => {
+    const proxy = createFieldProxy(joinedScope) as Record<string, unknown>;
+    expect(() => proxy['id']).toThrow(
+      expect.objectContaining({
+        code: 'ORM.COLUMN_AMBIGUOUS',
+        message: 'Column "id" is in more than one joined table (users, posts)',
+        meta: { column: 'id', candidates: ['users', 'posts'] },
+      }),
+    );
+  });
+
+  it('answers undefined to the names await, serialization and test matchers look up', () => {
+    const proxies = [
+      createFieldProxy(usersScope) as Record<PropertyKey, unknown>,
+      createFieldProxy(usersScope).users as Record<PropertyKey, unknown>,
+    ];
+    const names: PropertyKey[] = [
+      'then',
+      'toJSON',
+      'asymmetricMatch',
+      '$$typeof',
+      'nodeType',
+      'constructor',
+      Symbol.iterator,
+      Symbol.toPrimitive,
+    ];
+    for (const proxy of proxies) {
+      for (const name of names) expect(proxy[name]).toBeUndefined();
+    }
+  });
+
+  it('can be awaited', async () => {
     const proxy = createFieldProxy(usersScope);
-    expect((proxy as Record<string, unknown>)['nonexistent']).toBeUndefined();
+    await expect(Promise.resolve(proxy)).resolves.toBe(proxy);
   });
 
   it('attaches codec metadata for top-level fields with a codec', () => {
