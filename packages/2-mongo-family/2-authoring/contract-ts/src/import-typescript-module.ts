@@ -1,4 +1,4 @@
-import { registerHooks } from 'node:module';
+import nodeModule from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 export interface ContractModuleExports {
@@ -6,13 +6,28 @@ export interface ContractModuleExports {
   readonly contract?: unknown;
 }
 
+type RegisterHooks = typeof nodeModule.registerHooks;
+
+/** Where the loader finds `registerHooks`. Bun's `node:module` has none. */
+export interface ModuleHooksHost {
+  readonly registerHooks?: RegisterHooks | undefined;
+}
+
 /**
- * Imports a TypeScript module, and the TypeScript files it imports, as ES modules even when
- * their `package.json` says `"type": "commonjs"`. Prisma 8 is ESM-only (ADR 222), so a contract
- * module is always one.
+ * Imports a TypeScript module, and the `.ts` files it imports, as ES modules even when their
+ * `package.json` says `"type": "commonjs"`. Prisma 8 is ESM-only (ADR 222), so a contract module
+ * is always one. Where the runtime has no `registerHooks`, as on Bun, it imports the module as it
+ * is: Bun loads TypeScript as ESM whatever the package's type.
  */
-export async function importTypeScriptModule(path: string): Promise<ContractModuleExports> {
+export async function importTypeScriptModule(
+  path: string,
+  host: ModuleHooksHost = nodeModule,
+): Promise<ContractModuleExports> {
   const entry = pathToFileURL(path).href;
+  const { registerHooks } = host;
+  if (registerHooks === undefined) {
+    return await import(entry);
+  }
   const contractModules = new Set([entry]);
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -24,7 +39,8 @@ export async function importTypeScriptModule(path: string): Promise<ContractModu
         return resolved;
       }
       contractModules.add(resolved.url);
-      return resolved.format === 'commonjs-typescript'
+      return resolved.format === 'commonjs-typescript' &&
+        new URL(resolved.url).pathname.endsWith('.ts')
         ? { ...resolved, format: 'module-typescript' }
         : resolved;
     },
