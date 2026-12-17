@@ -58,7 +58,7 @@ import {
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
-import type { CliStructuredError } from '../../utils/cli-errors';
+import { CliStructuredError } from '../../utils/cli-errors';
 import {
   closeQuietly,
   maskConnectionUrl,
@@ -163,17 +163,31 @@ function databasePoliciesRead(
     : notOk(errorDatabasePoliciesCorrupt({ why: read.failure.why, databaseConfigLocation }));
 }
 
-/** The database's policies to show, or where they are kept when they cannot be read for any reason: showing them never fails the command. */
+/** The database's policies as `migration status` shows them: read, not valid, or not read because the read failed. */
+type PoliciesShown =
+  | { readonly kind: 'read'; readonly policies: DatabasePolicies }
+  | { readonly kind: 'corrupt'; readonly error: CliStructuredError }
+  | { readonly kind: 'unreadable'; readonly code: string; readonly location: string };
+
+/** Reads the policies to show them. A failed read, refused or not, is shown and never fails the command; policies that are not valid are a fault in the database, which status warns of; a fault in Prisma's own code still fails it. */
 async function policiesToShow(
   database: DatabaseState,
   databaseConfigLocation: string,
-): Promise<Result<DatabasePolicies, string>> {
+): Promise<PoliciesShown> {
+  let config: Result<DatabaseConfigRecord, CliStructuredError>;
   try {
-    const read = databasePoliciesRead(await database.readConfig(), databaseConfigLocation);
-    return read.ok ? read : notOk(databaseConfigLocation);
-  } catch {
-    return notOk(databaseConfigLocation);
+    config = await database.readConfig();
+  } catch (error) {
+    if (!CliStructuredError.is(error)) throw error;
+    return { kind: 'unreadable', code: error.code, location: databaseConfigLocation };
   }
+  if (!config.ok) {
+    return { kind: 'unreadable', code: config.failure.code, location: databaseConfigLocation };
+  }
+  const read = databasePoliciesRead(config, databaseConfigLocation);
+  return read.ok
+    ? { kind: 'read', policies: read.value }
+    : { kind: 'corrupt', error: read.failure };
 }
 
 type ControlClient = ReturnType<typeof createControlClient>;
@@ -406,13 +420,13 @@ function differencesBlock(differences: readonly DatabasePolicyDifference[]): Blo
 }
 
 function policiesRows(
-  policies: Result<DatabasePolicies, string> | undefined,
+  policies: PoliciesShown | undefined,
 ): readonly { readonly label: string; readonly value: string }[] {
-  if (policies === undefined) return [];
-  if (!policies.ok) {
-    return [{ label: 'policies', value: `could not be read from ${policies.failure}` }];
+  if (policies === undefined || policies.kind === 'corrupt') return [];
+  if (policies.kind === 'unreadable') {
+    return [{ label: 'policies', value: `could not be read from ${policies.location}` }];
   }
-  const { change, dataProtection } = policies.value;
+  const { change, dataProtection } = policies.policies;
   return [
     { label: 'change policy', value: change.join(', ') },
     {
@@ -428,8 +442,8 @@ function statusPresentations(inputs: {
   readonly headline: Block;
   readonly migrationsDir: string;
   readonly database: string | undefined;
-  /** The database's policies, or where they could not be read from; undefined when no database was read. */
-  readonly policies: Result<DatabasePolicies, string> | undefined;
+  /** The database's policies as status shows them; undefined when no database was read. */
+  readonly policies: PoliciesShown | undefined;
   readonly ref: string | undefined;
   readonly differences: readonly DatabasePolicyDifference[];
   readonly from: string | undefined;
@@ -910,17 +924,25 @@ export const migrationStatusCommand = defineOrmCommand({
       const policiesShown = connects
         ? await policiesToShow(database, databaseConfigLocation)
         : undefined;
+      if (policiesShown?.kind === 'corrupt' && !reportedUnreadablePolicies) {
+        reportedUnreadablePolicies = true;
+        findings.push(policiesUnreadableFinding(policiesShown.error));
+      }
 
       const diagnostics: readonly Diagnostic[] = findings;
       const document: MigrationStatusOutput = {
         spaces: statusSpaces,
         ...ifDefined(
           'policies',
-          policiesShown?.ok === true ? databasePoliciesOutputOf(policiesShown.value) : undefined,
+          policiesShown?.kind === 'read'
+            ? databasePoliciesOutputOf(policiesShown.policies)
+            : undefined,
         ),
         ...ifDefined(
           'policiesUnreadable',
-          policiesShown?.ok === false ? policiesShown.failure : undefined,
+          policiesShown?.kind === 'unreadable'
+            ? { code: policiesShown.code, location: policiesShown.location }
+            : undefined,
         ),
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };

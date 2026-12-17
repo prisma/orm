@@ -1,5 +1,6 @@
 import { errorDatabasePoliciesReadFailed } from '@internal/errors/execution';
 import { writeRef } from '@internal/migration-tools/refs';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -163,7 +164,12 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     });
     const result = resultMatchingOutputSchema('migration status', run.envelope);
     expect(result).not.toHaveProperty('policies');
-    expect(result).toMatchObject({ policiesUnreadable: 'the table prisma.config' });
+    expect(result).toMatchObject({
+      policiesUnreadable: {
+        code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+        location: 'the table prisma.config',
+      },
+    });
   });
 
   it('says in its text that the policies could not be read when nothing else needs them', async () => {
@@ -198,7 +204,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       });
       if (json) {
         expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
-          policiesUnreadable: 'the table prisma.config',
+          policiesUnreadable: { code: 'CLI.UNEXPECTED', location: 'the table prisma.config' },
         });
       } else {
         expect(stripAnsi(run.stdout + run.stderr)).toMatch(
@@ -207,6 +213,38 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       }
     },
   );
+
+  it('fails plain status on a fault in its own code while reading the policies', async () => {
+    const run = await statusAgainst({
+      policies: undefined,
+      json: true,
+      to: false,
+      readConfigError: new InvariantError('the config reader broke'),
+    });
+
+    expect(run.exitCode).not.toBe(0);
+  });
+
+  it('warns on invalid policies in plain status, as a fault in the database, not as policies it could not read', async () => {
+    const run = await statusAgainst({ policies: { change: 'nope' }, json: true, to: false });
+
+    expect({ exitCode: run.exitCode, diagnostics: run.presented?.diagnostics }).toMatchObject({
+      exitCode: 0,
+      diagnostics: [{ code: 'CONTRACT.DATABASE_POLICIES_CORRUPT', severity: 'warn' }],
+    });
+    const result = resultMatchingOutputSchema('migration status', run.envelope);
+    expect(result).not.toHaveProperty('policies');
+    expect(result).not.toHaveProperty('policiesUnreadable');
+  });
+
+  it('says nothing of reading the policies in its text when they are invalid, only warns', async () => {
+    const run = await statusAgainst({ policies: { change: 'nope' }, json: false, to: false });
+
+    expect(stripAnsi(run.stdout + run.stderr)).not.toContain('could not be read');
+    expect(run.presented?.diagnostics.map(({ code }) => code)).toEqual([
+      'CONTRACT.DATABASE_POLICIES_CORRUPT',
+    ]);
+  });
 
   it('names no unreadable policies in --json when it reads no database', async () => {
     const project = await projectWithOneMigration();

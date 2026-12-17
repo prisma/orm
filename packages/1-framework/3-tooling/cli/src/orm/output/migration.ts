@@ -111,10 +111,15 @@ export const migrationStatusOutput = type({
     migrations: statusMigrationOutput.array(),
   }).array(),
   'policies?': databasePoliciesOutput.describe(
-    "The database's change policy and data protection policy. A setting the database does not record is shown at its default. Absent when no database was read, or when its policies could not be read, which `policiesUnreadable` then says",
+    "The database's change policy and data protection policy. A setting the database does not record is shown at its default. Absent when no database was read, when the read of the policies failed, which `policiesUnreadable` then says, or when they are not valid, which a `CONTRACT.DATABASE_POLICIES_CORRUPT` diagnostic reports",
   ),
-  'policiesUnreadable?': type('string').describe(
-    'Where the database keeps its policies, present when the database was read but its policies could not be, for any reason: a role that may not read them, policies that are not valid, or a failed read. It is not a warning; a finding reports it only when the status needs the policies',
+  'policiesUnreadable?': type({
+    code: type('string').describe(
+      'The code of the error the read failed with, such as `CONTRACT.DATABASE_POLICIES_READ_FAILED` for a role that may not read them',
+    ),
+    location: type('string').describe('Where the database keeps its policies'),
+  }).describe(
+    'Present when the database was read but the read of its policies failed. It is not a warning; a finding reports the failure only when the status needs the policies',
   ),
   'policyDifferences?': policyDifferenceOutput.array(),
 });
