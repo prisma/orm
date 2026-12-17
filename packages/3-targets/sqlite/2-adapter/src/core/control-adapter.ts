@@ -967,7 +967,6 @@ function sqliteInlineLiteral(wire: unknown, where: LiteralDefaultColumn): string
 
 const AUTOINCREMENT_DEFAULT: ColumnDefault = { kind: 'function', expression: 'autoincrement()' };
 
-/** A string literal, a quoted identifier or a comment in SQLite SQL text. */
 const SQL_LITERAL_IDENTIFIER_OR_COMMENT =
   /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/;
 
@@ -976,10 +975,6 @@ function createTableKeywords(createSql: string): string {
   return createSql.replace(new RegExp(SQL_LITERAL_IDENTIFIER_OR_COMMENT.source, 'g'), ' ');
 }
 
-/**
- * The element list of a `CREATE INDEX` statement: the text between the first parenthesis outside
- * string literals, quoted identifiers and comments and its matching close parenthesis, trimmed.
- */
 function createIndexElementList(createIndexSql: string): string | undefined {
   const tokens = new RegExp(`${SQL_LITERAL_IDENTIFIER_OR_COMMENT.source}|[()]`, 'g');
   let depth = 0;
@@ -996,7 +991,6 @@ function createIndexElementList(createIndexSql: string): string | undefined {
   return undefined;
 }
 
-/** The element list of an index created by `CREATE INDEX`, read from the statement SQLite keeps in `sqlite_master`. */
 async function readIndexExpression(
   driver: SqlControlDriverInstance<'sqlite'>,
   indexName: string,
