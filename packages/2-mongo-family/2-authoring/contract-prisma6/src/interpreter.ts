@@ -1276,6 +1276,9 @@ function referentialActionRemoval(
   return `The Prisma 6 client emulates referential actions, so removing "${key}: ${declared}" also changes the Prisma 6 app: its client then applies ${fallback.action}, ${fallback.when}, so ${fallback.effect}.`;
 }
 
+/** What Prisma 6 does on MongoDB for `NoAction`: nothing to related documents, which is what Prisma 8 does for every relation. */
+const NO_ACTION = 'NoAction';
+
 function readRelationArguments(
   attribute: ResolvedAttribute,
   label: string,
@@ -1319,6 +1322,7 @@ function readRelationArguments(
       case 'onDelete':
       case 'onUpdate':
       case 'map':
+        if (key !== 'map' && arg.value === NO_ACTION) break;
         rejected = true;
         diagnostics.push(
           prisma6Diagnostic(

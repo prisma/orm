@@ -39,6 +39,7 @@ const CASES: readonly string[] = [
   'scalars',
   'schema-read-failed',
   'schema-unsupported',
+  'self-relation-no-action',
   'text-index-limit',
   'timestamps',
   'unknown-attribute',
