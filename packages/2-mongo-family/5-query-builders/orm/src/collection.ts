@@ -19,6 +19,7 @@ import {
 import {
   type AnyMongoTypeMaps,
   defaultMongoDomainNamespaceId,
+  type ExtractMongoCodecTypes,
   type MongoContract,
   type MongoContractWithTypeMaps,
   type MongoModelStorage,
@@ -118,6 +119,12 @@ import type {
 import { upsertPipeline } from './upsert-pipeline';
 import { whereEquality } from './where-equality';
 
+type VariantFieldAccessor<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  TVariantValue extends string,
+> = FieldAccessor<TContract, ModelName, ExtractMongoCodecTypes<TContract>, TVariantValue>;
+
 type ModelFieldKeys<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,
@@ -193,25 +200,25 @@ export interface MongoCollection<
   ): Promise<number>;
   /** Updates one matching document via `findOneAndUpdate`. Returns the updated document or `null`. Requires `.where()`. */
   updateFirst(
-    data: UpdateInput<TContract, ModelName>,
+    data: UpdateInput<TContract, ModelName, TVariantValue>,
   ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
   /** Updates one matching document using field operations from a callback. Requires `.where()`. */
   updateFirst(
-    callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
+    callback: (u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
   /** Non-atomic: captures matching `_id`s, updates, then re-reads by `_id`. Requires `.where()`. */
   updateAll(
-    data: UpdateInput<TContract, ModelName>,
+    data: UpdateInput<TContract, ModelName, TVariantValue>,
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
   /** Updates all matching documents using field operations from a callback. Requires `.where()`. */
   updateAll(
-    callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
+    callback: (u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
   /** Updates all matching documents and returns the number modified. Requires `.where()`. */
-  updateAndCount(data: UpdateInput<TContract, ModelName>): Promise<number>;
+  updateAndCount(data: UpdateInput<TContract, ModelName, TVariantValue>): Promise<number>;
   /** Updates all matching documents using field operations and returns the number modified. Requires `.where()`. */
   updateAndCount(
-    callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
+    callback: (u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<number>;
   /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document or `null`. Requires `.where()`. */
   deleteFirst(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
@@ -227,12 +234,12 @@ export interface MongoCollection<
    */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
-    update: UpdateInput<TContract, ModelName>;
+    update: UpdateInput<TContract, ModelName, TVariantValue>;
   }): Promise<IncludedRow<TContract, ModelName, TIncludes>>;
   /** Upsert using field operations callback for the update part. Requires `.where()`. */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
-    update: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[];
+    update: (u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[];
   }): Promise<IncludedRow<TContract, ModelName, TIncludes>>;
 }
 
@@ -685,8 +692,8 @@ export class MongoCollectionImpl<
 
   async updateFirst(
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
   ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null> {
     this.#requireFilters('updateFirst');
     this.#rejectFilterPlaceholders('updateFirst');
@@ -707,8 +714,8 @@ export class MongoCollectionImpl<
 
   updateAll(
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     this.#requireFilters('updateAll');
     this.#rejectFilterPlaceholders('updateAll');
@@ -734,8 +741,8 @@ export class MongoCollectionImpl<
 
   async updateAndCount(
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
   ): Promise<number> {
     this.#requireFilters('updateAndCount');
     this.#rejectFilterPlaceholders('updateAndCount');
@@ -797,8 +804,8 @@ export class MongoCollectionImpl<
   async upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]);
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]);
   }): Promise<IncludedRow<TContract, ModelName, TIncludes>> {
     this.#requireFilters('upsert');
     this.#rejectFilterPlaceholders('upsert');
@@ -821,7 +828,12 @@ export class MongoCollectionImpl<
 
     let updateDoc: Record<string, Record<string, MongoValue>>;
     if (typeof input.update === 'function') {
-      const accessor = createFieldAccessor<TContract, ModelName>();
+      const accessor = createFieldAccessor<
+        TContract,
+        ModelName,
+        ExtractMongoCodecTypes<TContract>,
+        TVariantValue
+      >();
       const ops = input.update(accessor);
       this.#rejectDocumentIdOps(ops);
       const dotPathOp = ops.find((op) => op.field.includes('.'));
@@ -1509,11 +1521,16 @@ export class MongoCollectionImpl<
 
   #resolveUpdateDoc(
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: VariantFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
   ): Record<string, Record<string, MongoValue>> {
     if (typeof dataOrCallback === 'function') {
-      const accessor = createFieldAccessor<TContract, ModelName>();
+      const accessor = createFieldAccessor<
+        TContract,
+        ModelName,
+        ExtractMongoCodecTypes<TContract>,
+        TVariantValue
+      >();
       const ops = dataOrCallback(accessor);
       this.#rejectDocumentIdOps(ops);
       if (ops.length === 0) {

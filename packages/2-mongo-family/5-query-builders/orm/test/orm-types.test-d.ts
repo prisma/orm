@@ -26,6 +26,7 @@ import type {
   NoIncludes,
   ReferenceRelationKeys,
   ResolvedCreateInput,
+  UpdateInput,
   VariantCreateInput,
   VariantModelRow,
 } from '../src/types';
@@ -513,6 +514,43 @@ test('a variant helper result rejects a second variant selection', () => {
   expectTypeOf(bugs().where({ title: 'X' })).not.toBeNever();
   // @ts-expect-error bugs() already selected a variant
   bugs().variant('feature');
+});
+
+test('a variant collection updates its own fields by object', () => {
+  const bugs = ({} as MongoCollection<Contract, 'Task'>).variant('bug').where({ title: 'Crash' });
+  expectTypeOf<{ severity: string; title: string }>().toExtend<
+    UpdateInput<Contract, 'Task', 'bug'>
+  >();
+  expectTypeOf<{ priority: string }>().not.toExtend<UpdateInput<Contract, 'Task', 'bug'>>();
+  bugs.updateFirst({ severity: 'high' });
+  bugs.updateAll({ severity: 'high' });
+  bugs.upsert({
+    create: { title: 'Crash', assigneeId: 'a1', severity: 'high', comments: [] },
+    update: { severity: 'low' },
+  });
+  // @ts-expect-error priority is a Feature field
+  bugs.updateFirst({ priority: 'p1' });
+});
+
+test('a variant collection updates its own fields by callback', () => {
+  const bugs = ({} as MongoCollection<Contract, 'Task'>).variant('bug').where({ title: 'Crash' });
+  bugs.updateFirst((u) => [u.severity.set('high'), u.title.set('Crash')]);
+  bugs.updateAll((u) => [u.severity.set('high')]);
+  bugs.updateAndCount((u) => [u.severity.unset()]);
+  bugs.upsert({
+    create: { title: 'Crash', assigneeId: 'a1', severity: 'high', comments: [] },
+    update: (u) => [u.severity.set('low')],
+  });
+  // @ts-expect-error priority is a Feature field
+  bugs.updateFirst((u) => [u.priority.set('p1')]);
+});
+
+test('the base collection does not update variant fields', () => {
+  const tasks = ({} as MongoCollection<Contract, 'Task'>).where({ title: 'Crash' });
+  // @ts-expect-error severity is a Bug field; select the variant to update it
+  tasks.updateFirst({ severity: 'high' });
+  // @ts-expect-error severity is a Bug field; select the variant to update it
+  tasks.updateFirst((u) => [u.severity.set('high')]);
 });
 
 test('a zero-argument custom helper exposes the variant collection and create input', () => {

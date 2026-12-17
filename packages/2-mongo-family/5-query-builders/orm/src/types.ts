@@ -138,7 +138,7 @@ export type DiscriminatorValues<
   ? keyof V & string
   : never;
 
-type VariantModelName<
+export type VariantModelName<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,
   VariantValue extends string,
@@ -284,11 +284,25 @@ export type DefaultModelRow<
  */
 type ClosedWhenEmpty<T> = [keyof T] extends [never] ? Record<string, never> : T;
 
-/** The fields an update of the model takes. For a model with no fields, it rejects every key. */
+type VariantUpdateRow<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  VariantValue extends string,
+> = VariantValue extends string
+  ? VariantModelName<TContract, ModelName, VariantValue> extends infer VK extends string &
+      keyof MongoModelsMap<TContract>
+    ? DefaultModelRow<TContract, ModelName> & DefaultModelRow<TContract, VK>
+    : DefaultModelRow<TContract, ModelName>
+  : never;
+
+/** The fields an update of the model, or of its selected variant, takes. For a model with no fields, it rejects every key. */
 export type UpdateInput<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
   ModelName extends string & keyof MongoModelsMap<TContract>,
-> = ClosedWhenEmpty<Partial<DefaultModelRow<TContract, ModelName>>>;
+  TVariantValue extends string = never,
+> = [TVariantValue] extends [never]
+  ? ClosedWhenEmpty<Partial<DefaultModelRow<TContract, ModelName>>>
+  : ClosedWhenEmpty<Partial<Simplify<VariantUpdateRow<TContract, ModelName, TVariantValue>>>>;
 
 type ModelCollectionName<
   TContract extends MongoContract,
