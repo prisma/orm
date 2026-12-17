@@ -4,7 +4,7 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. The script reads each schema with the PSL parser of the project's `@prisma/orm-framework`, and rewrites a name only where the parser finds it as a field type or a `types {}` alias base, so comments, strings and backtick literals stay as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. It follows bindings, not names, so a parameter or variable of the same name that shadows one of these is left alone. Code in strings, comments, regular expressions and template text is not a call, so it stays.
+ * A schema is a file a `prisma.config.*` names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`; so is a `.prisma` copy of it in the `migrations` folder beside that config. It is rewritten with the target the config imports, such as `@prisma/orm-postgres`. Any other `.prisma` or `.psl` file that writes an old name is reported, not rewritten, because its target is unknown. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. The script reads each schema with the PSL parser of the project's `@prisma/orm-framework`, and rewrites a name only where the parser finds it as a field type or a `types {}` alias base, so comments, strings and backtick literals stay as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. It follows bindings, not names, so a parameter or variable of the same name that shadows one of these is left alone. Code in strings, comments, regular expressions and template text is not a call, so it stays.
  *
  * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. An alias of the same name whose base is the old type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
@@ -118,17 +118,23 @@ function readConfigs(root: string): Configs {
   return { configs, named, earlier };
 }
 
-/** The config whose schema `file` is part of, or `undefined` when it is no Prisma 8 schema of a known target. A schema's files share it, so a declaration one file makes is seen from every other. */
+/** Whether a config reads `file` as a Prisma 6 or Prisma 7 schema, itself or in a folder it names. */
+function isEarlierSchema(file: string, configs: Configs): boolean {
+  return [...configs.earlier].some(
+    (earlier) => file === earlier || file.startsWith(`${earlier}${sep}`),
+  );
+}
+
+/** The config whose schema `file` is: one the config's contract reads, or a copy of it in the config's migrations folder. `undefined` for every other file, whose target the script cannot know. */
 function schemaConfigOf(file: string, configs: Configs): Config | undefined {
-  for (const earlier of configs.earlier) {
-    if (file === earlier || file.startsWith(`${earlier}${sep}`)) return undefined;
-  }
+  if (isEarlierSchema(file, configs)) return undefined;
   const namedBy = configs.named.find((entry) => entry.matches(file));
   if (namedBy !== undefined) return namedBy;
   const nearest = configs.configs
     .filter((config) => file.startsWith(`${config.dir}${sep}`))
     .sort((a, b) => b.dir.length - a.dir.length)[0];
-  return nearest?.target === undefined ? undefined : nearest;
+  if (nearest?.target === undefined || !file.endsWith('.prisma')) return undefined;
+  return file.startsWith(`${join(nearest.dir, 'migrations')}${sep}`) ? nearest : undefined;
 }
 
 type Declaration = 'block' | 'alias';
@@ -569,19 +575,23 @@ const configs = readConfigs(root);
 const isSchemaFile = (file: string) =>
   file.endsWith('.prisma') || configs.named.some((entry) => entry.matches(file));
 const paths = process.argv.slice(2);
-const selected = [
+const given = [
   ...new Set(
     (paths.length === 0 ? [root] : paths.map((path) => resolve(root, path))).flatMap(filesUnder),
   ),
-]
-  .sort()
-  .filter((file) =>
-    isSchemaFile(file)
-      ? schemaConfigOf(file, configs)?.target !== undefined
-      : SOURCE_FILE.test(file),
-  );
+].sort();
+const selected = given.filter((file) =>
+  isSchemaFile(file) ? schemaConfigOf(file, configs)?.target !== undefined : SOURCE_FILE.test(file),
+);
+const unread = given.filter(
+  (file) =>
+    /\.(?:prisma|psl)$/.test(file) &&
+    schemaConfigOf(file, configs) === undefined &&
+    !isEarlierSchema(file, configs),
+);
 
-const psl = selected.some(isSchemaFile) ? await loadPslParser() : undefined;
+const psl = selected.some(isSchemaFile) || unread.length > 0 ? await loadPslParser() : undefined;
+const OLD_NAMES = new Set(Object.values(RENAMES).flatMap((renames) => Object.keys(renames)));
 const parsed = new Map<string, ParsedSchema>();
 function parsedOf(parser: PslSyntax, file: string): ParsedSchema {
   const known = parsed.get(file);
@@ -617,6 +627,27 @@ const results = selected.map((file) => {
         );
   return { file, isSchema: config !== undefined, result };
 });
+
+for (const file of unread) {
+  if (psl === undefined) break;
+  const schema = parseSchema(psl, file, readFileSync(file, 'utf8'));
+  const names = [
+    ...new Set(schema.annotations.map(({ path }) => path).filter((path) => OLD_NAMES.has(path))),
+  ];
+  if (schema.hasDatasource || names.length === 0) continue;
+  results.push({
+    file,
+    isSchema: true,
+    result: {
+      text: '',
+      count: 0,
+      left: [
+        `no config's contract reads this file, so its target is unknown and the script leaves ${names.join(', ')}; rewrite each by hand by the table if it is a Prisma 8 type name`,
+      ],
+    },
+  });
+}
+results.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
 
 let changed = 0;
 for (const { file, isSchema, result } of results) {

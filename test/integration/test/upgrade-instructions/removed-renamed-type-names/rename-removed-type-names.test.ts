@@ -27,6 +27,7 @@ const KEPT = [
   'declares-real/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'one-line-strings-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+  "selection-app/fixtures/other.prisma: no config's contract reads this file, so its target is unknown and the script leaves SmallInt; rewrite each by hand by the table if it is a Prisma 8 type name.",
   'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
 ];
 
@@ -53,14 +54,14 @@ const EXPECTED_STDOUT = [
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
   'postgres-app/src/not-a-builder.ts: rewrote 1 type helper call.',
   'psl-object-app/schema.psl: rewrote 1 type name.',
-  'selection-app/fixtures/other.prisma: rewrote 1 type name.',
+  "selection-app/fixtures/other.prisma: no config's contract reads this file, so its target is unknown and the script leaves SmallInt; rewrite each by hand by the table if it is a Prisma 8 type name.",
   'selection-app/schema.prisma: rewrote 1 type name.',
   'selection-app/src/contract.ts: rewrote 5 type helper calls.',
   'self-alias-app/schema.prisma: rewrote 2 type names.',
   'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 23 files.',
+  'Changed 22 files.',
   '',
 ].join('\n');
 

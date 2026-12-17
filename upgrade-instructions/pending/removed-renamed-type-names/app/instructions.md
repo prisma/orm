@@ -50,14 +50,14 @@ node <path to this guide>/scripts/rename-removed-type-names.ts
 What it rewrites:
 
 - It finds each `prisma.config.*` and reads which target it imports. It rewrites the schemas that config reads, as a path or a contract entry's `path`, and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry.
-- It also rewrites every other `.prisma` file under that config's folder, with that config's target, even one the config does not read, such as a test fixture. Review those changes.
-- It rewrites the `contract.prisma` copies in migration folders, so they match the schema. No `prisma` command reads those copies, and they are not part of a migration's hash, so rewriting them changes no migration and fails no check.
+- It rewrites the `.prisma` copies of the schema in the `migrations` folder beside the config, so they match the schema. No `prisma` command reads those copies, and they are not part of a migration's hash, so rewriting them changes no migration and fails no check.
+- It rewrites nothing else. Any other `.prisma` or `.psl` file that writes an old name, such as a test fixture no config reads, has no known target, so the script prints its path and the names, and leaves it for the last step.
 
 What it leaves alone:
 
 - A name on a target where it is current: SQLite's `Real` and MySQL's types stay.
 - Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, and every file a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder.
-- A field typed with a name the schema declares itself, as a model, composite type, enum or `types {}` alias. The schema is the files its config's contract reads; a file the contract does not read counts only its own declarations. The script prints a line for each name it keeps.
+- A field typed with a name the schema declares itself, as a model, composite type, enum or `types {}` alias. The schema is the files its config's contract reads; a copy in a migrations folder counts only its own declarations. The script prints a line for each name it keeps.
 - The base of a `types {}` alias only when a model, composite type or enum has that name. An alias base never names another alias, so `Measurement = Real` beside `Real = Int4` still becomes `Measurement = Float4`, and `Real = Real` becomes `Real = Float4`.
 - In a schema, comments, strings and backtick literals.
 - In a TypeScript or JavaScript contract, anything but a call on the builder's `type` helpers, written `type.SmallInt()` or `type['SmallInt']()`. The script follows `type` from the `contract-builder` import, from the parameter of the function `defineContract` receives, whether written in place or declared by name in the same file, and through `const` bindings such as `const { type } = helpers`. It does not follow a `let` or `var`, a function from another module, or a helpers object passed around; those calls stay for the last step.

@@ -2,5 +2,5 @@
 
 model Real {
   id     Int @id
-  visits Int2
+  visits SmallInt
 }
