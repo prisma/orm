@@ -78,11 +78,11 @@ A convenience type and an explicit type cannot share a name, because a type choi
 
 PostgreSQL's `json` type has no second name, and the suffix rule would give `JsonJson`, which says nothing about the column. So the explicit type of a `json` column is `PlainJson`: plain JSON as opposed to `jsonb`. Users meet it in hover text, in the scalar type reference, and in the refusal of `@db.Json`, which names the explicit type as `@db.Integer` names `Int4`. `contract infer` and `contract print` write `Json`.
 
-The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, stay for one release line as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes. `Decimal` is the exception since ADR 322's amendment of 2026-12-03: without `as` it gives `pg/numeric-bignumber@1`.
+The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, were kept during the release candidates as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, and were removed before release 8.0 under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes. `Decimal` is the exception since ADR 322's amendment of 2026-12-03: without `as` it gives `pg/numeric-bignumber@1`.
 
 A TypeScript column helper is named after the explicit type it gives: `int8Column` becomes `int8BigIntColumn`, `numericColumn` becomes `numericStringColumn` and `jsonColumn` becomes `plainJsonColumn`, with no alias. The other helpers, such as `int2Column`, `textColumn` and `varcharColumn`, already match.
 
-The family's `sql.String(n)` is renamed `sql.Varchar(n)`. It is a family-wide explicit type for a `varchar` column with a required length, shared with SQLite and MySQL, and it shared a name with the `String` convenience type while meaning something else: `sql.String(12)` was `Varchar(12)`, not the `String` convenience type. `sql.String` stays for one release line as a deprecated alias of `sql.Varchar`, which warns in PSL and compiles in TypeScript as the other aliases do. `sql.Char(n)` keeps its name, so the namespace ends as `sql.Varchar(n)` and `sql.Char(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) records the rename as one of the rules every target follows.
+The family's `sql.String(n)` is renamed `sql.Varchar(n)`. It is a family-wide explicit type for a `varchar` column with a required length, shared with SQLite and MySQL, and it shared a name with the `String` convenience type while meaning something else: `sql.String(12)` was `Varchar(12)`, not the `String` convenience type. `sql.String` was kept as a deprecated alias of `sql.Varchar` during the release candidates, and was removed with the other aliases. `sql.Char(n)` keeps its name, so the namespace ends as `sql.Varchar(n)` and `sql.Char(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) records the rename as one of the rules every target follows.
 
 `Json` means a `json` column, as it did before it was a convenience type, and `Jsonb` keeps its name as the explicit type of a `jsonb` column. Types that already name one concept keep a single explicit name and get no convenience type: `Uuid`, `Inet`, `Bit`, `Varbit`, `Xml`, `Oid`, `Money`, `citext.Citext` and `pg.enum(...)`.
 
@@ -132,11 +132,11 @@ The type choice mechanism is not changed, so two of its rules shape these types:
 
 The SQL family's PSL interpreter reports `PSL_DEPRECATED_SCALAR_NAME` wherever a constructor marked deprecated is written, as ADR 257 states: with or without arguments, as the type of a field, a value object member or a `types {}` alias. It goes through the contract source's warning channel. `contract emit` prints the warning and still emits; the language server shows it.
 
-The warning names the explicit replacement, such as `use "Int2"` for `SmallInt`, because that is the exact replacement for the old name. The convenience call `Int(storage: int2)` is the form the tools write. Both emit the same contract.
+The warning names the explicit replacement, because that is the exact replacement for the old name: while `SmallInt` was kept, it said `use "Int2"`. The convenience call `Int(storage: int2)` is the form the tools write. Both emit the same contract.
 
 ### Deprecated names in TypeScript
 
-The aliases are in the same `type` namespace, so `type.SmallInt()`, `type.VarChar(64)`, `type.VarBit(16)` and the others still compile in a TypeScript contract and give the same type. So does `type.sql.String(64)`, which gives the type of `type.sql.Varchar(64)` on every SQL target. Nothing warns where they are called. They are removed in the same release as the PSL aliases.
+While the aliases were kept, they were in the same `type` namespace, so `type.SmallInt()`, `type.VarChar(64)`, `type.VarBit(16)`, `type.sql.String(64)` and the others compiled in a TypeScript contract and gave the same type, with no warning where they were called. They were removed with the PSL aliases.
 
 ### The tools
 
@@ -160,7 +160,7 @@ The Prisma 7 reader gives Prisma 7's `Json`, which was a `jsonb` column, as `Jso
 ## Consequences
 
 - A user writes `Int`, `String` or `Decimal` and gets the usual column, as before. A different column or application value is an argument, and the explicit type says exactly what a column is.
-- Existing schemas and contracts do not change. A schema that names a deprecated alias emits the same contract and warns.
+- Existing contracts do not change. A schema that names an old explicit name warned while its alias was kept; since the aliases were removed before release 8.0 it is refused, and the upgrade instructions rewrite it to the new name, which emits the same contract.
 - `contract infer` and `contract print` write different text for some columns, such as `Int(storage: int2)` where they wrote `SmallInt`. The contract they describe is the same.
 - In a TypeScript contract, `type.Int()`, `type.BigInt({ as: 'number' })`, `type.Json({ storage: 'jsonb' })` and so on are typed as the explicit type they choose, and a combination with no row does not compile.
 - A bare `Json` field cannot be filtered by equality, indexed or made unique, as before. The convenience type makes the fix one argument: `Json(storage: jsonb)`.
@@ -179,4 +179,4 @@ The Prisma 7 reader gives Prisma 7's `Json`, which was a `jsonb` column, as `Jso
 
 **Name the `json` explicit type `JsonJson`, by the suffix rule.** It follows the rule mechanically, but it repeats one word and does not tell `json` from `jsonb`. `PlainJson` is recorded as an exception instead.
 
-**Remove the old explicit names at once.** ADR 279 did this for the date and time types before the release candidate. These names are in released schemas, so ADR 257's one-release-line alias rule applies.
+**Remove the old explicit names at once.** ADR 279 did this for the date and time types before the release candidate. These names were in schemas written against the release candidates, so they were kept as deprecated aliases that warned, and were removed before release 8.0, so the release starts with one name for each type.

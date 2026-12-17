@@ -33,7 +33,6 @@ describe('sql family pack authoring contributions', () => {
     expect(sqlTargetTypeConstructors({ sizeType: 'pg/int4' })).toEqual({
       sql: {
         Varchar: varchar,
-        String: { ...varchar, deprecated: { replacement: 'sql.Varchar' } },
         Char: {
           kind: 'typeConstructor',
           documentation: 'Fixed-length text with a required character length.',

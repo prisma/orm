@@ -4156,5 +4156,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0e60959327983fa4",
     "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "90d0a0d1d5b5d55c",
+    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target/prisma7-binding",
+    "export": "prisma7PostgresBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "42185562236175a9",
+    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]

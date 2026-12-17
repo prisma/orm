@@ -1,0 +1,26 @@
+// use prisma-8
+
+// SmallInt and VarChar in a comment stay as written.
+types {
+  Code  = Varchar(12)
+  Short = sql.Varchar(5)
+}
+
+type Money {
+  cents Int2
+}
+
+model Account {
+  id       Int                @id
+  visits   Int2
+  rank     Int8Number?
+  price    NumericString(10, 2)     @default("0.00")
+  exact    NumericString(4)
+  huge     NumericBigInt[]
+  ratio    Float4
+  code     Code
+  label    Varchar(32)?
+  flags    Varbit(8)
+  short    Short
+  balance  Money
+}

@@ -74,13 +74,6 @@ function labelColumns(contract: EmittedStorage) {
 }
 
 const model = (type: string) => `model Label {\n  id   Int @id\n  name ${type}\n}\n`;
-const aliased = (type: string) => `types {\n  Name = ${type}\n}\n\n${model('Name')}`;
-
-const deprecationWarning = {
-  code: 'PSL_DEPRECATED_SCALAR_NAME',
-  message: 'Scalar type "sql.String" is deprecated and will be removed; use "sql.Varchar".',
-  severity: 'warning',
-};
 
 describe('sql.Varchar on SQLite', () => {
   it('is a varchar column of the written length, given as a number', () => {
@@ -91,46 +84,13 @@ describe('sql.Varchar on SQLite', () => {
     });
   });
 
-  it('is what the deprecated sql.String gives, which warns naming sql.Varchar', () => {
-    const deprecated = emit(model('sql.String(50)'));
-    expect(deprecated.warnings).toEqual([expect.objectContaining(deprecationWarning)]);
-    expect(deprecated.contract).toEqual(emit(model('sql.Varchar(50)')).contract);
-  });
-
-  it('warns at a types {} alias that names sql.String', () => {
-    const deprecated = emit(aliased('sql.String(10)'));
-    expect(deprecated.warnings).toEqual([expect.objectContaining(deprecationWarning)]);
-    expect(deprecated.contract).toEqual(emit(aliased('sql.Varchar(10)')).contract);
-  });
-
-  it('gives the type and contract the deprecated sql.String gives, from the TypeScript builder', () => {
-    const throughString = defineContract(
-      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
-      ({ field, model, type }) => {
-        expectTypeOf(type.sql.String(50)).toEqualTypeOf(type.sql.Varchar(50));
-        return {
-          models: {
-            Label: model('Label', {
-              fields: {
-                id: field.column(type.Int()).id(),
-                name: field.column(type.sql.String(50)),
-              },
-            }),
-          },
-        };
-      },
-    );
-    const throughVarchar = defineContract(
-      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
-      ({ field, model, type }) => ({
-        models: {
-          Label: model('Label', {
-            fields: { id: field.column(type.Int()).id(), name: field.column(type.sql.Varchar(50)) },
-          }),
-        },
+  it('refuses sql.String, renamed sql.Varchar during the release candidates, at the type', () => {
+    expect(refusals(model('sql.String(50)'))).toEqual([
+      expect.objectContaining({
+        code: 'PSL_UNRESOLVED_REFERENCE',
+        message: 'Cannot find type "sql.String"',
       }),
-    );
-    expect(throughString).toEqual(throughVarchar);
+    ]);
   });
 
   it('gives the same parameters from the TypeScript builder', () => {

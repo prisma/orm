@@ -206,7 +206,7 @@ describe('providePslCompletionItems', () => {
   );
 
   it(
-    'lists deprecated Mongo scalar names tagged deprecated, naming the replacement',
+    'lists the Mongo scalar names with none tagged deprecated: MongoDB declares no deprecated type name',
     async () => {
       const { mongoScalarAuthoringTypes } = await importFromPackageRoot<{
         readonly mongoScalarAuthoringTypes: AuthoringTypeNamespace;
@@ -222,22 +222,12 @@ describe('providePslCompletionItems', () => {
       });
       const scalars = items.filter((item) => item.kind === CompletionItemKind.Class);
       const current = ['Int32', 'Double', 'Bool', 'Int64BigInt', 'Int', 'Float', 'Boolean'];
-      const deprecated = [['Int64', 'Int64BigInt']] as const;
 
-      expect(
-        scalars
-          .filter((item) => item.tags?.includes(CompletionItemTag.Deprecated))
-          .map((item) => item.label)
-          .sort(),
-      ).toEqual(deprecated.map(([name]) => name).sort());
+      expect(scalars.filter((item) => item.tags?.includes(CompletionItemTag.Deprecated))).toEqual(
+        [],
+      );
       for (const name of current) {
         expect(completionItemByLabel(items, name)).not.toHaveProperty('tags');
-      }
-      for (const [name, replacement] of deprecated) {
-        expect(completionItemByLabel(items, name)).toMatchObject({
-          tags: [CompletionItemTag.Deprecated],
-          detail: expect.stringContaining(`Deprecated: use ${replacement}`),
-        });
       }
     },
     timeouts.coldTransformImport,

@@ -932,7 +932,7 @@ The namespace id `__unbound__` is `unbound` in every file Prisma writes, so a co
    node <skill>/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/scripts/unbound-namespace-id/unbound-namespace-id.ts
    ```
 
-   It renames the id and rewrites every hash in the contract, `contract.d.ts`, snapshots, migrations, `migration.ts` files and refs. A second run changes nothing. Exit 1 means either a check failed (no file changed; follow the printed problems) or some files could not be rewritten (they are listed; restore a missing snapshot from git and run again).
+   It renames the id and rewrites every hash in the contract, `contract.d.ts`, snapshots, migrations, `migration.ts` files and refs. A second run changes nothing. Exit 1 means either a check failed (no file changed; follow the printed problems) or some files could not be rewritten (they are listed; restore a missing snapshot from git and run again). In a test or example project inside the package, it removes a copy of an extension's migration under `migrations/<extension>/` that names a contract it has no snapshot of; `prisma contract emit` writes it again.
 3. Rename `__unbound__` in code to `UNBOUND_NAMESPACE_ID` (`@prisma/orm-framework/contract`) or `'unbound'`, and in PSL write `namespace unbound { … }` and `unbound.Name`. PSL now reads `__unbound__` as an ordinary namespace.
 4. Emit the contract, run the tests, and publish a release with no other storage change: applications rewrite their copy of your migrations by the same rule, and it matches yours only if the rename is all that changed.
 

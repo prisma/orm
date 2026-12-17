@@ -35,7 +35,6 @@ export function sqlTargetTypeConstructors<const SizeType extends string>(input: 
   return {
     sql: {
       Varchar: varchar,
-      String: { ...varchar, deprecated: { replacement: 'sql.Varchar' } },
       Char: {
         kind: 'typeConstructor',
         documentation: 'Fixed-length text with a required character length.',

@@ -90,16 +90,16 @@ describe('the MongoDB type helpers', () => {
   });
 
   it('leave out a constructor PSL keeps only as a deprecated name', () => {
-    expect(['Int64', 'Int64BigInt'].filter((name) => name in type)).toEqual(['Int64BigInt']);
+    expect(['Long', 'Int64BigInt'].filter((name) => name in type)).toEqual(['Int64BigInt']);
   });
 
   it('refuse a read of a deprecated name, naming its replacement', () => {
-    expect(() => Reflect.get(type, 'Int64')).toThrow(
+    expect(() => Reflect.get(type, 'Long')).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.FIELD_HELPER_UNKNOWN',
         message:
-          'type.Int64() was removed. Int64 is a deprecated PSL name, which has no TypeScript helper. Write type.Int64BigInt().',
-        meta: { helper: 'type.Int64' },
+          'type.Long() was removed. Long is a deprecated PSL name, which has no TypeScript helper. Write type.Int64BigInt().',
+        meta: { helper: 'type.Long' },
       }),
     );
   });

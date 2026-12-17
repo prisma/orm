@@ -1,0 +1,15 @@
+// use prisma-8
+
+/// A doc comment naming Real = Int4 is not an alias.
+types { Label = Text @default("x") Real = Int4 }
+types { Code = Varchar(30) @default("Code = Real") }
+types { Quoted = Varchar(10) @default("say \"Real = Int4\"") }
+
+model Reading {
+  id     Int @id
+  score  Real
+  label  Label
+  code   Code
+  quoted Quoted
+  visits Int2
+}

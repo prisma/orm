@@ -124,7 +124,7 @@ describe('the SQLite scalar convenience types in PSL', () => {
 model Event {
   id      ${names['Int']} @id @default(autoincrement())
   total   ${names['BigInt']} @default(0)
-  rank    ${names['BigIntNumber']}?
+  rank    ${names['BigIntAsNumber']}?
   ratio   ${names['Float']} @default(1.5)
   price   ${names['Decimal']} @default("12.50")
   fee     ${names['Decimal']}? @default(3)
@@ -151,7 +151,7 @@ model Owner {
       schema({
         Int: 'Int',
         BigInt: 'BigInt',
-        BigIntNumber: 'BigInt(as: number)',
+        BigIntAsNumber: 'BigInt(as: number)',
         Float: 'Float',
         Decimal: 'Decimal',
         String: 'String',
@@ -164,7 +164,7 @@ model Owner {
       schema({
         Int: 'IntegerNumber',
         BigInt: 'IntegerBigInt',
-        BigIntNumber: 'IntegerNumber',
+        BigIntAsNumber: 'IntegerNumber',
         Float: 'Real',
         Decimal: 'DecimalString',
         String: 'Text',
@@ -249,28 +249,13 @@ model Owner {
     },
   );
 
-  it('warns that BigIntNumber is deprecated, and emits the contract IntegerNumber emits', () => {
-    const deprecated = emit(
-      `types {\n  Bounded = BigIntNumber\n}\n\n${model('bounded BigIntNumber', 'aliased Bounded')}`,
-    );
-    const replacement = emit(
-      `types {\n  Bounded = IntegerNumber\n}\n\n${model('bounded IntegerNumber', 'aliased Bounded')}`,
-    );
-    expect(deprecated.json).toBe(replacement.json);
-    expect(deprecated.contract).toMatchObject(
-      withColumns({ bounded: { codecId: 'sqlite/integer@1' } }),
-    );
-    expect(deprecated.warnings.map(({ code, message }) => ({ code, message }))).toEqual([
-      {
-        code: 'PSL_DEPRECATED_SCALAR_NAME',
-        message:
-          'Scalar type "BigIntNumber" is deprecated and will be removed; use "IntegerNumber".',
-      },
-      {
-        code: 'PSL_DEPRECATED_SCALAR_NAME',
-        message:
-          'Scalar type "BigIntNumber" is deprecated and will be removed; use "IntegerNumber".',
-      },
+  it('refuses BigIntNumber, renamed IntegerNumber during the release candidates, at the type', () => {
+    const { result } = interpret(model('bounded BigIntNumber'));
+    expect(result.ok ? [] : result.failure.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'PSL_UNRESOLVED_REFERENCE',
+        message: 'Cannot find type "BigIntNumber"',
+      }),
     ]);
   });
 });

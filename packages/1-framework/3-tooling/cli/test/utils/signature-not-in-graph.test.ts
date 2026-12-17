@@ -450,12 +450,21 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
   const HASH_OLD_INITIAL = '1'.repeat(64);
   const HASH_OLD_LATEST = '2'.repeat(64);
   const EVERY_MIGRATION =
-    'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release computed by other rules.';
-  const SIGN_AS_THE_GUIDE_SAYS =
-    'Sign the database as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in `contract-hash-inputs`, under "Sign every database in that release\'s deploy": they say whether the database needs signing, at which contract, and with which command. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26';
+    'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts.';
+  const GUIDES_URL =
+    'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades';
+  const SIGN_AFTER_RC_29 = `If the database was last deployed with a release from 8.0.0-rc.26 to 8.0.0-rc.28, sign it as the upgrade instructions from 8.0.0-rc.28 to 8.0.0-rc.29 say, under "Deploy and sign every database". ${GUIDES_URL}/8.0.0-rc.28-to-8.0.0-rc.29`;
+  const SIGN_AFTER_RC_26 = `If the database was last deployed before 8.0.0-rc.26, sign it as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in \`contract-hash-inputs\`, under "Sign every database in that release's deploy". ${GUIDES_URL}/8.0.0-rc.25-to-8.0.0-rc.26`;
   const GUIDE_ADVICE = {
-    fix: SIGN_AS_THE_GUIDE_SAYS,
-    nextActions: [{ kind: 'user-choice', label: SIGN_AS_THE_GUIDE_SAYS }],
+    fix: [
+      'The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.',
+      SIGN_AFTER_RC_29,
+      SIGN_AFTER_RC_26,
+    ].join('\n'),
+    nextActions: [
+      { kind: 'user-choice', label: SIGN_AFTER_RC_29 },
+      { kind: 'user-choice', label: SIGN_AFTER_RC_26 },
+    ],
   };
   const RECONCILE_ADVICE = {
     fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
@@ -518,7 +527,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     expect(earlierRelease(oldLedger.slice(0, 1))).toEqual({
       why: whyFor(
         HASH_OLD_INITIAL,
-        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
+        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which gave its contract another hash, applied it, or it has since been planned again with different content.',
       ),
       ...RECONCILE_ADVICE,
     });
@@ -533,7 +542,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     expect(earlierRelease(appliedTwice)).toEqual({
       why: whyFor(
         HASH_OLD_INITIAL,
-        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
+        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which gave its contract another hash, applied it, or it has since been planned again with different content.',
       ),
       ...RECONCILE_ADVICE,
     });
@@ -621,7 +630,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       ).toEqual({
         why: whyFor(
           HASH_OLD_INITIAL,
-          'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but its contract signature and ledger record the hash an earlier release computed by other rules.',
+          'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but its contract signature and ledger record the hash an earlier release gave that contract.',
           'pgvector',
         ),
         ...GUIDE_ADVICE,
