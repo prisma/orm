@@ -27,7 +27,7 @@ const KEPT = [
   'declares-real/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'one-line-strings-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
-  "selection-app/fixtures/other.prisma: no config's contract reads this file, so its target is unknown and the script leaves SmallInt; rewrite each by hand by the table if it is a Prisma 8 type name.",
+  'selection-app/fixtures/other.prisma: no config reads this file as a Prisma 8 schema, so its target is unknown and the script leaves SmallInt; rewrite each by hand by the table if it is a Prisma 8 type name.',
   'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
 ];
 
@@ -47,6 +47,7 @@ const EXPECTED_STDOUT = [
   'one-line-strings-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'one-line-types-app/schema.prisma: rewrote 3 type names.',
   'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
+  'optin-app/schema.prisma: rewrote 1 type name.',
   'parser-cases-app/schema.prisma: rewrote 1 type name.',
   'parser-cases-app/src/contract.ts: rewrote 8 type helper calls.',
   'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
@@ -54,14 +55,15 @@ const EXPECTED_STDOUT = [
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
   'postgres-app/src/not-a-builder.ts: rewrote 1 type helper call.',
   'psl-object-app/schema.psl: rewrote 1 type name.',
-  "selection-app/fixtures/other.prisma: no config's contract reads this file, so its target is unknown and the script leaves SmallInt; rewrite each by hand by the table if it is a Prisma 8 type name.",
+  'reassign-app/contract.ts: rewrote 1 type helper call.',
+  'selection-app/fixtures/other.prisma: no config reads this file as a Prisma 8 schema, so its target is unknown and the script leaves SmallInt; rewrite each by hand by the table if it is a Prisma 8 type name.',
   'selection-app/schema.prisma: rewrote 1 type name.',
   'selection-app/src/contract.ts: rewrote 5 type helper calls.',
   'self-alias-app/schema.prisma: rewrote 2 type names.',
   'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.',
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 22 files.',
+  'Changed 24 files.',
   '',
 ].join('\n');
 

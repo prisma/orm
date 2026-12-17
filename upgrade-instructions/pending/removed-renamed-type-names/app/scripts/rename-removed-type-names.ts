@@ -4,7 +4,7 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A schema is a file a `prisma.config.*` names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`; so is a `.prisma` copy of it in the `migrations` folder beside that config. It is rewritten with the target the config imports, such as `@prisma/orm-postgres`. Any other `.prisma` or `.psl` file that writes an old name is reported, not rewritten, because its target is unknown. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. The script reads each schema with the PSL parser of the project's `@prisma/orm-framework`, and rewrites a name only where the parser finds it as a field type or a `types {}` alias base, so comments, strings and backtick literals stay as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. It follows bindings, not names, so a parameter or variable of the same name that shadows one of these is left alone. Code in strings, comments, regular expressions and template text is not a call, so it stays.
+ * A schema is a file a `prisma.config.*` names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`; so is a `.prisma` copy of it in the `migrations` folder beside that config. It is rewritten with the target the config imports, such as `@prisma/orm-postgres`. Any other `.prisma` or `.psl` file that writes an old name is reported, not rewritten, because its target is unknown. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. The script reads each schema with the PSL parser of the project's `@prisma/orm-framework`, and rewrites a name only where the parser finds it as a field type or a `types {}` alias base, so comments, strings and backtick literals stay as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. It follows bindings, not names, so a parameter or variable of the same name that shadows one of these is left alone, and it follows none that anything assigns to. Only files that start with `// use prisma-8`, as a Prisma 8 schema's files must, count as schemas. Code in strings, comments, regular expressions and template text is not a call, so it stays.
  *
  * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. An alias of the same name whose base is the old type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
@@ -44,6 +44,7 @@ const TARGET_ENTRY = /['"]@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)(?:\
 const CONTRACT_PATH = /\bcontract\s*:\s*(?:\{[^}]*?\bpath\s*:\s*)?['"]([^'"]+)['"]/g;
 const EARLIER_SCHEMA_PATH = /\bprisma[67]Schema\s*\(\s*['"]([^'"]+)['"]/g;
 const BUILDER_MENTION = /contract-builder/;
+const PRISMA_8_DIRECTIVE = /^(\s*\/\/ *use +)(prisma-8|prisma-next)( *)(?!\S)/;
 const BUILDER_MODULE =
   /^(?:@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)|@internal\/(postgres|sqlite|mysql|mongo))\/contract-builder$/;
 function targetOf(entry: string | undefined): Target | undefined {
@@ -125,9 +126,20 @@ function isEarlierSchema(file: string, configs: Configs): boolean {
   );
 }
 
-/** The config whose schema `file` is: one the config's contract reads, or a copy of it in the config's migrations folder. `undefined` for every other file, whose target the script cannot know. */
+const optedIn = new Map<string, boolean>();
+/** Whether `file` opts in to Prisma 8 with a `// use prisma-8` line, as every file of a Prisma 8 schema must. */
+function isOptedIn(file: string): boolean {
+  let known = optedIn.get(file);
+  if (known === undefined) {
+    known = PRISMA_8_DIRECTIVE.test(readFileSync(file, 'utf8'));
+    optedIn.set(file, known);
+  }
+  return known;
+}
+
+/** The config whose schema `file` is: one the config's contract reads, or a copy of it in the config's migrations folder, opted in to Prisma 8. `undefined` for every other file, whose target the script cannot know. */
 function schemaConfigOf(file: string, configs: Configs): Config | undefined {
-  if (isEarlierSchema(file, configs)) return undefined;
+  if (isEarlierSchema(file, configs) || !isOptedIn(file)) return undefined;
   const namedBy = configs.named.find((entry) => entry.matches(file));
   if (namedBy !== undefined) return namedBy;
   const nearest = configs.configs
@@ -378,9 +390,58 @@ function rewriteContract(file: string, text: string): Rewrite {
   const defines = new Map<TypeScript.Symbol, Target>();
   const namespaces = new Map<TypeScript.Symbol, Target>();
   const receivers: Receiver[] = [];
+  /** Every binding something assigns to: by `=` and the compound assignments, by `++` and `--`, and as a target of a destructuring assignment or of a `for` loop that declares nothing. */
+  const assigned = new Set<TypeScript.Symbol>();
+  const markTargets = (target: TypeScript.Node): void => {
+    if (ts.isIdentifier(target)) {
+      const symbol = symbolOf(target);
+      if (symbol !== undefined) assigned.add(symbol);
+    } else if (ts.isShorthandPropertyAssignment(target)) {
+      const symbol = checker.getShorthandAssignmentValueSymbol(target);
+      if (symbol !== undefined) assigned.add(symbol);
+    } else if (ts.isPropertyAssignment(target)) {
+      markTargets(target.initializer);
+    } else if (
+      ts.isObjectLiteralExpression(target) ||
+      ts.isArrayLiteralExpression(target) ||
+      ts.isParenthesizedExpression(target) ||
+      ts.isSpreadElement(target) ||
+      ts.isSpreadAssignment(target) ||
+      (ts.isBinaryExpression(target) && target.operatorToken.kind === ts.SyntaxKind.EqualsToken)
+    ) {
+      const parts = ts.isBinaryExpression(target) ? [target.left] : target.getChildren(source);
+      for (const part of parts) markTargets(part);
+    } else if (ts.isSyntaxList(target)) {
+      for (const part of target.getChildren(source)) markTargets(part);
+    }
+  };
+  const findAssignments = (node: TypeScript.Node): void => {
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+    ) {
+      markTargets(node.left);
+    } else if (
+      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      (node.operator === ts.SyntaxKind.PlusPlusToken ||
+        node.operator === ts.SyntaxKind.MinusMinusToken)
+    ) {
+      markTargets(node.operand);
+    } else if (
+      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
+      !ts.isVariableDeclarationList(node.initializer)
+    ) {
+      markTargets(node.initializer);
+    }
+    ts.forEachChild(node, findAssignments);
+  };
+  findAssignments(source);
+
+  /** Records `name` as a holder of the builder's `type` helpers, unless something assigns to it, when what it holds at a call is not known. */
   const add = (kind: Receiver['kind'], name: TypeScript.Node, target: Target) => {
     const symbol = symbolOf(name);
-    if (symbol !== undefined) receivers.push({ kind, symbol, target });
+    if (symbol !== undefined && !assigned.has(symbol)) receivers.push({ kind, symbol, target });
   };
 
   for (const statement of source.statements) {
@@ -473,22 +534,19 @@ function rewriteContract(file: string, text: string): Rewrite {
     }
   };
 
-  const isConst = (declaration: TypeScript.VariableDeclaration) =>
-    ts.isVariableDeclarationList(declaration.parent) &&
-    (declaration.parent.flags & ts.NodeFlags.Const) !== 0;
-
-  /** The function a `defineContract` argument is: written in place, or named and declared in this file as a function or a `const` function. */
+  /** The function a `defineContract` argument is: written in place, or named and declared in this file as a function or a variable that holds one and that nothing assigns to. */
   const factoryOf = (
     argument: TypeScript.Expression,
   ): TypeScript.SignatureDeclarationBase | undefined => {
     if (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument)) return argument;
     if (!ts.isIdentifier(argument)) return undefined;
-    const [declaration] = symbolOf(argument)?.declarations ?? [];
+    const symbol = symbolOf(argument);
+    const [declaration] = symbol?.declarations ?? [];
+    if (symbol === undefined || assigned.has(symbol)) return undefined;
     if (declaration === undefined || declaration.getSourceFile() !== source) return undefined;
     if (ts.isFunctionDeclaration(declaration)) return declaration;
     if (
       ts.isVariableDeclaration(declaration) &&
-      isConst(declaration) &&
       declaration.initializer !== undefined &&
       (ts.isArrowFunction(declaration.initializer) ||
         ts.isFunctionExpression(declaration.initializer))
@@ -517,7 +575,7 @@ function rewriteContract(file: string, text: string): Rewrite {
   collectFactories(source);
 
   const collect = (node: TypeScript.Node): void => {
-    if (ts.isVariableDeclaration(node) && node.initializer !== undefined && isConst(node)) {
+    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
       const init = node.initializer;
       if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(init)) {
         const holder = find('helpers', init);
@@ -602,12 +660,14 @@ function parsedOf(parser: PslSyntax, file: string): ParsedSchema {
 }
 
 let everyFile: readonly string[] | undefined;
-/** The schema files whose declarations `file` sees: those its config's contract selects, when it is one of them, otherwise only `file`. */
+/** The schema files whose declarations `file` sees: those its config's contract selects that opt in to Prisma 8, as the PSL provider reads them, when `file` is one of them, otherwise only `file`. */
 function schemaOf(file: string, config: Config): readonly string[] {
   const entries = configs.named.filter((entry) => entry.dir === config.dir);
   if (!entries.some((entry) => entry.matches(file))) return [file];
   everyFile ??= filesUnder(root);
-  return everyFile.filter((other) => entries.some((entry) => entry.matches(other)));
+  return everyFile.filter(
+    (other) => entries.some((entry) => entry.matches(other)) && isOptedIn(other),
+  );
 }
 
 const results = selected.map((file) => {
@@ -642,7 +702,7 @@ for (const file of unread) {
       text: '',
       count: 0,
       left: [
-        `no config's contract reads this file, so its target is unknown and the script leaves ${names.join(', ')}; rewrite each by hand by the table if it is a Prisma 8 type name`,
+        `no config reads this file as a Prisma 8 schema, so its target is unknown and the script leaves ${names.join(', ')}; rewrite each by hand by the table if it is a Prisma 8 type name`,
       ],
     },
   });

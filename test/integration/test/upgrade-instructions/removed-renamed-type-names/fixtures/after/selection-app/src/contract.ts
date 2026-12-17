@@ -11,6 +11,7 @@ export const byConstName = defineContract({}, arrowFactory);
 
 export const rebound = defineContract({}, (helpers) => {
   let mutable = helpers.type;
+  if (Math.random() > 2) mutable = { SmallInt: () => 0 };
   const { type } = helpers;
   return {
     kept: mutable.SmallInt(),
