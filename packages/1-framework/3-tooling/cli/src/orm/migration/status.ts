@@ -163,6 +163,19 @@ function databasePoliciesRead(
     : notOk(errorDatabasePoliciesCorrupt({ why: read.failure.why, databaseConfigLocation }));
 }
 
+/** The database's policies to show, or where they are kept when they cannot be read for any reason: showing them never fails the command. */
+async function policiesToShow(
+  database: DatabaseState,
+  databaseConfigLocation: string,
+): Promise<Result<DatabasePolicies, string>> {
+  try {
+    const read = databasePoliciesRead(await database.readConfig(), databaseConfigLocation);
+    return read.ok ? read : notOk(databaseConfigLocation);
+  } catch {
+    return notOk(databaseConfigLocation);
+  }
+}
+
 type ControlClient = ReturnType<typeof createControlClient>;
 
 /** Whatever the configured driver takes: a connection string for some drivers, a settings record for others. */
@@ -895,7 +908,7 @@ export const migrationStatusCommand = defineOrmCommand({
           : pathSummary;
 
       const policiesShown = connects
-        ? databasePoliciesRead(await database.readConfig(), databaseConfigLocation)
+        ? await policiesToShow(database, databaseConfigLocation)
         : undefined;
 
       const diagnostics: readonly Diagnostic[] = findings;
@@ -904,6 +917,10 @@ export const migrationStatusCommand = defineOrmCommand({
         ...ifDefined(
           'policies',
           policiesShown?.ok === true ? databasePoliciesOutputOf(policiesShown.value) : undefined,
+        ),
+        ...ifDefined(
+          'policiesUnreadable',
+          policiesShown?.ok === false ? policiesShown.failure : undefined,
         ),
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };
@@ -925,10 +942,7 @@ export const migrationStatusCommand = defineOrmCommand({
               connects && typeof dbConnection === 'string'
                 ? maskConnectionUrl(dbConnection)
                 : undefined,
-            policies:
-              policiesShown === undefined || policiesShown.ok
-                ? policiesShown
-                : notOk(databaseConfigLocation),
+            policies: policiesShown,
             ref: activeRefName,
             differences: differences ?? [],
             from: args.flags.from,

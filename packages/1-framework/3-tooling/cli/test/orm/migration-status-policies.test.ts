@@ -161,9 +161,9 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       exitCode: 0,
       diagnostics: [],
     });
-    expect(resultMatchingOutputSchema('migration status', run.envelope)).not.toHaveProperty(
-      'policies',
-    );
+    const result = resultMatchingOutputSchema('migration status', run.envelope);
+    expect(result).not.toHaveProperty('policies');
+    expect(result).toMatchObject({ policiesUnreadable: 'the table prisma.config' });
   });
 
   it('says in its text that the policies could not be read when nothing else needs them', async () => {
@@ -180,6 +180,45 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     expect(stripAnsi(run.stdout + run.stderr)).toMatch(
       /policies:\s+could not be read from the table prisma\.config/,
     );
+  });
+
+  it.each([{ json: true }, { json: false }])(
+    'never fails plain status when the read of the policies fails for another reason (json: $json)',
+    async ({ json }) => {
+      const run = await statusAgainst({
+        policies: undefined,
+        json,
+        to: false,
+        readConfigError: new Error('Connection terminated unexpectedly'),
+      });
+
+      expect({ exitCode: run.exitCode, diagnostics: run.presented?.diagnostics }).toEqual({
+        exitCode: 0,
+        diagnostics: [],
+      });
+      if (json) {
+        expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
+          policiesUnreadable: 'the table prisma.config',
+        });
+      } else {
+        expect(stripAnsi(run.stdout + run.stderr)).toMatch(
+          /policies:\s+could not be read from the table prisma\.config/,
+        );
+      }
+    },
+  );
+
+  it('names no unreadable policies in --json when it reads no database', async () => {
+    const project = await projectWithOneMigration();
+
+    const run = await harness(driverConfig(project)).run(
+      ['migration', 'status', '--from', '@empty', '--json'],
+      { cwd: project.dir },
+    );
+
+    const result = resultMatchingOutputSchema('migration status', run.envelope);
+    expect(result).not.toHaveProperty('policies');
+    expect(result).not.toHaveProperty('policiesUnreadable');
   });
 
   it("shows the database's policies, defaults filled in, in --json", async () => {
