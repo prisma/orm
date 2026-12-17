@@ -272,6 +272,157 @@ describe('SqliteControlAdapter.introspect', () => {
     await driver.close();
   });
 
+  it.each([
+    {
+      shape: 'double-quoted identifiers holding parentheses',
+      createTable: 'CREATE TABLE "t)y" ("a b" TEXT, c TEXT)',
+      createIndex: 'CREATE INDEX "i(x" ON "t)y" ("a b", lower("a b"))',
+      stored: 'CREATE INDEX "i(x" ON "t)y" ("a b", lower("a b"))',
+      table: 't)y',
+      columns: ['a b', 'c'],
+      index: { name: 'i(x', unique: false, partial: false, expression: '"a b", lower("a b")' },
+    },
+    {
+      shape: 'backtick-quoted identifiers holding parentheses',
+      createTable: 'CREATE TABLE `t)y` (`c)` TEXT)',
+      createIndex: 'CREATE INDEX `i)z` ON `t)y` (`c)`, upper(`c)`))',
+      stored: 'CREATE INDEX `i)z` ON `t)y` (`c)`, upper(`c)`))',
+      table: 't)y',
+      columns: ['c)'],
+      index: { name: 'i)z', unique: false, partial: false, expression: '`c)`, upper(`c)`)' },
+    },
+    {
+      shape: 'bracket-quoted identifiers holding parentheses',
+      createTable: 'CREATE TABLE [t)y] ([d (e] TEXT)',
+      createIndex: 'CREATE INDEX [i(w] ON [t)y] ([d (e], length([d (e]))',
+      stored: 'CREATE INDEX [i(w] ON [t)y] ([d (e], length([d (e]))',
+      table: 't)y',
+      columns: ['d (e'],
+      index: { name: 'i(w', unique: false, partial: false, expression: '[d (e], length([d (e])' },
+    },
+    {
+      shape: 'COLLATE, DESC and ASC',
+      createTable: 'CREATE TABLE t (a TEXT, b TEXT)',
+      createIndex: 'CREATE INDEX i ON t (lower(a) COLLATE NOCASE DESC, b ASC)',
+      stored: 'CREATE INDEX i ON t (lower(a) COLLATE NOCASE DESC, b ASC)',
+      table: 't',
+      columns: ['a', 'b'],
+      index: {
+        name: 'i',
+        unique: false,
+        partial: false,
+        expression: 'lower(a) COLLATE NOCASE DESC, b ASC',
+      },
+    },
+    {
+      shape: 'nested parentheses',
+      createTable: 'CREATE TABLE t (a TEXT, b TEXT)',
+      createIndex: "CREATE INDEX i ON t (coalesce(nullif(a, ''), (b || 'x')))",
+      stored: "CREATE INDEX i ON t (coalesce(nullif(a, ''), (b || 'x')))",
+      table: 't',
+      columns: ['a', 'b'],
+      index: {
+        name: 'i',
+        unique: false,
+        partial: false,
+        expression: "coalesce(nullif(a, ''), (b || 'x'))",
+      },
+    },
+    {
+      shape: 'string literals holding parentheses and quotes',
+      createTable: 'CREATE TABLE t (a TEXT)',
+      createIndex: "CREATE INDEX i ON t (instr(a, ')'), replace(a, '''', '('))",
+      stored: "CREATE INDEX i ON t (instr(a, ')'), replace(a, '''', '('))",
+      table: 't',
+      columns: ['a'],
+      index: {
+        name: 'i',
+        unique: false,
+        partial: false,
+        expression: "instr(a, ')'), replace(a, '''', '(')",
+      },
+    },
+    {
+      shape: 'a WHERE clause, which the element list stops before',
+      createTable: 'CREATE TABLE t (a TEXT, b TEXT, c INTEGER)',
+      createIndex: 'CREATE INDEX i ON t (lower(a)) WHERE b IS NOT NULL AND (c > 0)',
+      stored: 'CREATE INDEX i ON t (lower(a)) WHERE b IS NOT NULL AND (c > 0)',
+      table: 't',
+      columns: ['a', 'b', 'c'],
+      index: { name: 'i', unique: false, partial: true, expression: 'lower(a)' },
+    },
+    {
+      shape: 'UNIQUE',
+      createTable: 'CREATE TABLE t (a TEXT)',
+      createIndex: 'CREATE UNIQUE INDEX i ON t (lower(a))',
+      stored: 'CREATE UNIQUE INDEX i ON t (lower(a))',
+      table: 't',
+      columns: ['a'],
+      index: { name: 'i', unique: true, partial: false, expression: 'lower(a)' },
+    },
+    {
+      shape: 'line breaks and comments',
+      createTable: 'CREATE TABLE t (a TEXT, b TEXT)',
+      createIndex:
+        'CREATE INDEX /* ( */ i -- ( comment\n  ON t (\n    lower(a), -- trailing ) comment\n    /* ( block */ b\n  )',
+      stored:
+        'CREATE INDEX i -- ( comment\n  ON t (\n    lower(a), -- trailing ) comment\n    /* ( block */ b\n  )',
+      table: 't',
+      columns: ['a', 'b'],
+      index: {
+        name: 'i',
+        unique: false,
+        partial: false,
+        expression: 'lower(a), -- trailing ) comment\n    /* ( block */ b',
+      },
+    },
+    {
+      shape: 'IF NOT EXISTS and a schema name, which SQLite drops from the stored statement',
+      createTable: 'CREATE TABLE t (a TEXT)',
+      createIndex: 'create index if not exists main.i on t(  lower(a)  )',
+      stored: 'CREATE INDEX i on t(  lower(a)  )',
+      table: 't',
+      columns: ['a'],
+      index: { name: 'i', unique: false, partial: false, expression: 'lower(a)' },
+    },
+  ])(
+    'reads the element list of an expression index with $shape as SQLite stores it',
+    async ({ createTable, createIndex, stored, table, columns, index }) => {
+      const driver = createMemoryDriver();
+      driver.db.exec(createTable);
+      driver.db.exec(createIndex);
+      const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+      const schema = await adapter.introspect(driver);
+
+      expect(storedIndexSql(driver, index.name)).toBe(stored);
+      expect(schema.tables[table]!.indexes.map(indexShape)).toEqual([
+        { nodeKind: 'sql-index', ...index, dependsOn: columnChains(table, columns) },
+      ]);
+      await driver.close();
+    },
+  );
+
+  it('reads a column-only index as its columns', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec('CREATE TABLE t (a TEXT, b TEXT, c TEXT)');
+    driver.db.exec('CREATE INDEX i ON t (a, b)');
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const schema = await adapter.introspect(driver);
+
+    expect(storedIndexSql(driver, 'i')).toBe('CREATE INDEX i ON t (a, b)');
+    expect(schema.tables['t']!.indexes.map(indexShape)).toEqual([
+      {
+        nodeKind: 'sql-index',
+        name: 'i',
+        unique: false,
+        columns: ['a', 'b'],
+        partial: false,
+        dependsOn: columnChains('t', ['a', 'b']),
+      },
+    ]);
+    await driver.close();
+  });
+
   it('stamps partial: true on a partial unique index and partial: false on total indexes', async () => {
     const driver = createMemoryDriver();
     driver.db.exec('CREATE TABLE t (a TEXT, b TEXT, archived INTEGER)');
