@@ -3796,5 +3796,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-mysql/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mysql/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./config",
+    "export": "MysqlConfigComponents",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "cc30aef7ada4c30d",
+    "reason": "Its components name their capability lists by role, `capabilityLists: { newestVersion, driver }`, in place of the ordered `requiredCapabilityLists`, so the warning for a contract that requires no connection capability can name the driver's list. See \"mysql-config-components-capability-lists\" in the extension upgrade guide."
+  },
+  {
+    "path": "./config",
+    "export": "createMysqlDefineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e720aeed380753da",
+    "reason": "Its components name their capability lists by role, `capabilityLists: { newestVersion, driver }`, in place of the ordered `requiredCapabilityLists`, so the warning for a contract that requires no connection capability can name the driver's list. See \"mysql-config-components-capability-lists\" in the extension upgrade guide."
   }
 ]
