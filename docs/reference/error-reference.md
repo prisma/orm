@@ -1778,6 +1778,8 @@ When the command updated the Prisma contract space before the apply, `databaseUn
 
 `MIGRATION.DATA_TRANSFORM_CHECK_NOT_READ_ONLY` is the exception: the MongoDB runner throws it rather than returning it, so the CLI reports it as it is.
 
+Any other error `db init`, `db update`, `db migrate` or `db sign` fails with after it brought the Prisma contract space up to date also carries `prismaContractSpaceApplied: true` in its payload, so `--json` says what the text line "The records Prisma keeps for itself in this database were brought up to date." says. The payload has no such key when the command did not change Prisma's own records.
+
 ### MIGRATION.ALTER_COLUMN_TYPE_USING_WITHOUT_TYPE_CHANGE
 
 A hand-written PostgreSQL `this.alterColumnType({ schema, table, column, type, using })` has a `using` conversion, but the migration's start contract, after the renames made earlier in the same migration, already gives the column `type`. Only a call with `using` is refused; an unchanged type without `using` loses nothing when it is skipped. The operation's postcheck checks only the column's type, which already holds, so the runner would skip it and the conversion would never run. Raised when `migration.ts` builds its operations, so no `ops.json` is written. Write the conversion as a `dataTransform`, which checks the rows themselves, or change the column to another type. Payload: `where`, `type`.

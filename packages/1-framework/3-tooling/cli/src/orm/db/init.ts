@@ -30,7 +30,7 @@ import { normalizeError } from '../normalize-error';
 import { type DbUpdateOutput, dbRunOutputOf } from '../output/db';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { targetOf } from '../output/shapes';
-import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
+import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { prepareMigrationRun, storageHashOf } from './prepare';
@@ -234,7 +234,7 @@ export function createDbInitCommand(
           migrationsDir,
           invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
           onPlannerWarnings: findings.onPlannerWarnings,
-          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, findings),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {

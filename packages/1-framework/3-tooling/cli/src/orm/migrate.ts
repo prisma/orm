@@ -493,7 +493,10 @@ export function createMigrateCommand(
           ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
         );
         const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
-        if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
+        if (prismaContractSpaceApplied) {
+          reportPrismaContractSpaceApplied(ctx.report);
+          findings.onPrismaContractSpaceApplied();
+        }
         const appGraph = aggregate.app.graph();
         const signatures = await client.readAllSignatures();
         const appSignature = signatures.get(aggregate.app.spaceId) ?? null;
@@ -523,7 +526,7 @@ export function createMigrateCommand(
           change: inForce.change,
         });
         if (!planned.ok) {
-          return notOk(normalizeError(planned.failure));
+          return notOk(findings.failure(normalizeError(planned.failure)));
         }
         if (refEntry !== undefined && refEntry.invariants.length > 0) {
           const invariantRefusal = refuseUnknownInvariants({
@@ -533,7 +536,7 @@ export function createMigrateCommand(
             ...ifDefined('refName', target.refName),
           });
           if (invariantRefusal) {
-            return notOk(normalizeError(invariantRefusal));
+            return notOk(findings.failure(normalizeError(invariantRefusal)));
           }
         }
 
@@ -568,7 +571,7 @@ export function createMigrateCommand(
                   : {}),
               });
               if (!mapped.ok) {
-                return notOk(normalizeError(mapped.failure));
+                return notOk(findings.failure(normalizeError(mapped.failure)));
               }
               throw error;
             }
@@ -599,7 +602,7 @@ export function createMigrateCommand(
           ),
         );
         if (refusal !== undefined) {
-          return notOk(normalizeError(refusal));
+          return notOk(findings.failure(normalizeError(refusal)));
         }
         let advancement: RefAdvancement | null = null;
         if (decision.kind === 'advance') {
@@ -613,7 +616,7 @@ export function createMigrateCommand(
             client,
           });
           if (!prepared.ok) {
-            return notOk(normalizeError(prepared.failure));
+            return notOk(findings.failure(normalizeError(prepared.failure)));
           }
           advancement = prepared.value;
         }

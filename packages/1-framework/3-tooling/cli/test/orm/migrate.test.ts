@@ -1022,6 +1022,51 @@ describe('migrate', () => {
     });
   });
 
+  it("says in --json that the records Prisma keeps for itself were brought up to date before a failure that is not the runner's", async () => {
+    const cwd = await buildProject();
+    mocks.bringPrismaContractSpaceUpToDate.mockResolvedValueOnce({
+      outcome: 'applied',
+      operationsExecuted: 1,
+    });
+    mocks.migrate.mockResolvedValue(
+      notOk(
+        buildPathNotFoundFailure(
+          'app',
+          EMPTY_CONTRACT_HASH,
+          C2,
+          { from: DEFAULT, to: reference(C2) },
+          { cwd, configPath: undefined, dbGiven: false },
+        ),
+      ),
+    );
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.PATH_UNREACHABLE', meta: { prismaContractSpaceApplied: true } },
+    });
+  });
+
+  it('says nothing of the records Prisma keeps for itself in --json when it did not change them', async () => {
+    const cwd = await buildProject();
+    mocks.migrate.mockResolvedValue(
+      notOk(
+        buildPathNotFoundFailure(
+          'app',
+          EMPTY_CONTRACT_HASH,
+          C2,
+          { from: DEFAULT, to: reference(C2) },
+          { cwd, configPath: undefined, dbGiven: false },
+        ),
+      ),
+    );
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(JSON.stringify(run.envelope)).not.toContain('prismaContractSpaceApplied');
+  });
+
   it('maps an unreachable path to its migration code', async () => {
     const cwd = await buildProject();
     mocks.migrate.mockResolvedValue(
