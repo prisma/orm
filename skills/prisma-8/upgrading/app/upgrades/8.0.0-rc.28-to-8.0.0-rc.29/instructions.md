@@ -647,7 +647,7 @@ export const contract = defineContract({ requiredCapabilities: [...mysql8_4, ...
 }));
 ```
 
-A missing or empty list is a type error in TypeScript, and is refused when a schema is read.
+A TypeScript contract without the list does not compile, and an empty list is refused when `defineContract` runs, as on `prisma contract emit`. A PSL contract with neither a block nor a list in the config is refused when it is read.
 
 If a server made to report 8.4 (TiDB, ProxySQL answering itself) lacks a feature, ask the user, and leave out its key: in the block, list the keys you keep in place of `+mysql8_4`; in TypeScript, `mysql8_4.filter((c) => c !== 'db.defaultInInsert')`. The keys are `db.defaultInInsert`, `db.jsonAgg`, `db.jsonAggWithoutTruncation` and `db.outerReferencesInDerivedTables`.
 
