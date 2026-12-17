@@ -72,7 +72,7 @@ describe('the extension guide', () => {
     ]).toEqual([true, true, true, true, true, false]);
   });
 
-  it('detects PSL with a removed name inside a TypeScript string, and not a current name or a type helper call', () => {
+  it('detects PSL with a removed name inside a TypeScript string, and not a current name, a type helper call or a TypeScript codec type', () => {
     const inString = (content: string) =>
       detectionPatterns(GUIDES.extension, 'removed-type-names-in-typescript-strings').some(
         (pattern) => pattern.test(content),
@@ -84,7 +84,11 @@ describe('the extension guide', () => {
       inString("interpret(model('value Int64'));"),
       inString("interpret(model('value Int64BigInt'));"),
       inString("interpret(model('value NumericString(10, 2)'));"),
+      inString('const schema = `types {\n  Code = VarChar(3)\n}`;'),
       inString('field.column(type.SmallInt());'),
-    ]).toEqual([true, true, true, true, false, false, false]);
+      inString('const flags: VarBit<8> = value;'),
+      inString("import type { Numeric, VarBit } from '@prisma/orm-postgres/contract-builder';"),
+      inString('type Row = { readonly price: Numeric<10, 2>; readonly flags: VarBit<8> };'),
+    ]).toEqual([true, true, true, true, false, false, true, false, false, false, false]);
   });
 });

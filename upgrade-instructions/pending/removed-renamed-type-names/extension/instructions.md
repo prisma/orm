@@ -22,7 +22,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '[\s''"`(](?:SmallInt|BigIntNumber|Numeric|UnboundedInt|VarChar|VarBit|Int64|sql\.String)(?![\w$.])'
+        - '(?:\w[ \t]+|=[ \t]*)(?:SmallInt|BigIntNumber|Numeric|UnboundedInt|VarChar|VarBit|Int64|sql\.String)(?![\w$.<])'
   - id: removed-scalar-type-set-keys
     summary: |
       The scalar type sets a target or the SQL family exports no longer hold the removed names. `sqliteScalarTypeConstructors`, from `@prisma/orm-target-sqlite/target` and `@prisma/orm-target-sqlite/target/control`, has no `BigIntNumber`. The `sql` namespace that `sqlTargetTypeConstructors(...)`, from `@prisma/orm-family-sql/family/pack`, returns has no `String`. The `authoring.type` of each target's pack and control descriptor, and of `prisma7PostgresBinding` from `@prisma/orm-target-postgres/target/prisma7-binding`, no longer holds the PostgreSQL names, SQLite's `BigIntNumber`, MongoDB's `Int64` or `sql.String`. Code that reads one of those keys reads `undefined` now, or fails to compile.
@@ -68,13 +68,13 @@ Update comments and documentation that name an old type the same way.
 
 ## `removed-type-names-in-typescript-strings`
 
-The script reads PSL only in schema files, so a schema written inside a TypeScript or JavaScript string, such as one a test builds and interprets, keeps its old names. The detection finds a file that names one; it leaves out `Real`, a common word. Search for every old name, `Real` included:
+The script reads PSL only in schema files, so a schema written inside a TypeScript or JavaScript string, such as one a test builds and interprets, keeps its old names. The detection finds a file that writes one as a field or alias type, after a field name or `=`; it leaves out `Real`, a common word. Search for every old name, `Real` included:
 
 ```sh
 grep -rnwE 'SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|Int64|sql\.String' --include='*.ts' --include='*.mts' --include='*.cts' --include='*.js' --include='*.mjs' .
 ```
 
-Rewrite each one by the table, for the target the string is interpreted against. `Real` is a current SQLite type, and a test may declare its own type namespace with these names; rewrite only a type name the test writes against a real target.
+Rewrite only a name written as a PSL type, by the table, for the target the string is interpreted against. The TypeScript codec types `Numeric` and `VarBit`, such as `import type { Numeric, VarBit } from '@prisma/orm-postgres/contract-builder'` or `VarBit<8>`, keep their names: only PSL type names change. `Real` is a current SQLite type, and a test may declare its own type namespace with these names; rewrite only a type name the test writes against a real target.
 
 ## `removed-scalar-type-set-keys`
 
