@@ -41,6 +41,7 @@ import { contractError } from './contract-errors';
 import { createFieldAccessor, type FieldAccessor } from './field-accessor';
 import { ormError } from './orm-errors';
 import type { ModelNestedShape, NestedDocShape } from './resolve-path';
+import { modelDocumentResultShape } from './result-shape';
 import type { ModelToDocShape, ResolveRow } from './types';
 import { resolveUpdaterResult, type UpdaterResult } from './update-ops';
 
@@ -579,6 +580,7 @@ export class FilteredCollection<
       collection: this.#ctx.collection,
       command,
       meta: writeMeta(this.#ctx.storageHash),
+      resultShape: modelDocumentResultShape(asMongoContract(this.#ctx.contract), this.#modelName),
     };
   }
 
@@ -599,6 +601,7 @@ export class FilteredCollection<
       collection: this.#ctx.collection,
       command,
       meta: writeMeta(this.#ctx.storageHash),
+      resultShape: modelDocumentResultShape(asMongoContract(this.#ctx.contract), this.#modelName),
     };
   }
 }
