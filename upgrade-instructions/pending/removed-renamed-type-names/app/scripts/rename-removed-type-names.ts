@@ -139,6 +139,47 @@ type TypeAnnotation = NonNullable<ReturnType<PslSyntax['TypeAnnotationAst']['cas
 let pslSyntax: PslSyntax | undefined;
 
 /** The PSL parser of the project's `@prisma/orm-framework`, which every Prisma 8 project has, or of the folder the script is in. */
+const AST_CLASSES_USED = [
+  'GenericBlockDeclarationAst',
+  'ModelDeclarationAst',
+  'CompositeTypeDeclarationAst',
+  'NamedTypeDeclarationAst',
+  'TypeAnnotationAst',
+] as const;
+
+function hasFunction(value: unknown, key: string): boolean {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof Reflect.get(value, key) === 'function'
+  );
+}
+
+/** Whether a loaded module has the parser functions this script calls. */
+function isPslSyntax(value: unknown): value is PslSyntax {
+  return (
+    hasFunction(value, 'parse') &&
+    typeof value === 'object' &&
+    value !== null &&
+    AST_CLASSES_USED.every((name) => hasFunction(Reflect.get(value, name), 'cast'))
+  );
+}
+
+/** The version in the `package.json` of the package the file at `path` belongs to. */
+function installedVersion(path: string): string {
+  for (let dir = dirname(path); dir !== dirname(dir); dir = dirname(dir)) {
+    try {
+      const manifest: unknown = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+      const version =
+        typeof manifest === 'object' && manifest !== null
+          ? Reflect.get(manifest, 'version')
+          : undefined;
+      if (typeof version === 'string') return version;
+    } catch {}
+  }
+  return 'of unknown version';
+}
+
 async function loadPslParser(): Promise<PslSyntax> {
   if (pslSyntax !== undefined) return pslSyntax;
   for (const from of [join(process.cwd(), 'package.json'), import.meta.url]) {
@@ -148,7 +189,13 @@ async function loadPslParser(): Promise<PslSyntax> {
     } catch {
       continue;
     }
-    const loaded: PslSyntax = await import(pathToFileURL(path).href);
+    const loaded: unknown = await import(pathToFileURL(path).href);
+    if (!isPslSyntax(loaded)) {
+      console.error(
+        `The PSL parser of the installed "@prisma/orm-framework" ${installedVersion(path)} does not have the functions this script reads schemas with. Upgrade the project's Prisma 8 packages to the release these instructions are for, and run the script again. No file was changed.`,
+      );
+      process.exit(1);
+    }
     pslSyntax = loaded;
     return pslSyntax;
   }
@@ -471,17 +518,17 @@ const isSchemaFile = (file: string) =>
 const schemaFiles = filesUnder(root).filter(
   (file) => isSchemaFile(file) && schemaConfigOf(file, configs)?.target !== undefined,
 );
+const paths = process.argv.slice(2);
+const files = (paths.length === 0 ? [root] : paths.map((path) => resolve(root, path))).flatMap(
+  filesUnder,
+);
 const parsed = new Map<string, ParsedSchema>();
-if (schemaFiles.length > 0) {
+if (schemaFiles.length > 0 || files.some(isSchemaFile)) {
   const psl = await loadPslParser();
   for (const file of schemaFiles)
     parsed.set(file, parseSchema(psl, file, readFileSync(file, 'utf8')));
 }
 const declared = declaredNames(parsed, configs);
-const paths = process.argv.slice(2);
-const files = (paths.length === 0 ? [root] : paths.map((path) => resolve(root, path))).flatMap(
-  filesUnder,
-);
 
 let changed = 0;
 for (const file of [...new Set(files)].sort()) {

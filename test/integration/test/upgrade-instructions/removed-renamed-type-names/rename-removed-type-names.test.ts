@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -70,15 +71,27 @@ afterAll(() => {
   for (const dir of workDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function copyBefore(): string {
+function copyBefore(framework: 'workspace' | 'without-parser' = 'workspace'): string {
   const dir = mkdtempSync(join(tmpdir(), 'removed-renamed-type-names-'));
   workDirs.push(dir);
   cpSync(join(fixturesDir, 'before'), dir, { recursive: true });
-  mkdirSync(join(dir, 'node_modules/@prisma'), { recursive: true });
-  symlinkSync(
-    join(repoRoot, 'packages/9-public/@prisma/orm-framework'),
-    join(dir, 'node_modules/@prisma/orm-framework'),
-  );
+  const installed = join(dir, 'node_modules/@prisma/orm-framework');
+  mkdirSync(dirname(installed), { recursive: true });
+  if (framework === 'workspace') {
+    symlinkSync(join(repoRoot, 'packages/9-public/@prisma/orm-framework'), installed);
+  } else {
+    mkdirSync(installed);
+    writeFileSync(
+      join(installed, 'package.json'),
+      JSON.stringify({
+        name: '@prisma/orm-framework',
+        version: '8.0.0-rc.1',
+        type: 'module',
+        exports: { './psl-parser/syntax': './syntax.js' },
+      }),
+    );
+    writeFileSync(join(installed, 'syntax.js'), 'export const parse = () => undefined;\n');
+  }
   return dir;
 }
 
@@ -114,6 +127,24 @@ describe.each(Object.entries(SCRIPT_PATHS))(
         stdout: EXPECTED_STDOUT,
       });
       expect(filesOf(dir)).toEqual(filesOf(join(fixturesDir, 'after')));
+    });
+
+    it('stops before changing any file when the installed PSL parser lacks the functions it calls, naming its version', () => {
+      const dir = copyBefore('without-parser');
+      const result = run(script, dir);
+      expect({
+        status: result.status,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        files: filesOf(dir),
+      }).toEqual({
+        status: 1,
+        stdout: '',
+        stderr: expect.stringContaining(
+          'The PSL parser of the installed "@prisma/orm-framework" 8.0.0-rc.1 does not have the functions this script reads schemas with.',
+        ),
+        files: filesOf(join(fixturesDir, 'before')),
+      });
     });
 
     it('rewrites only the files it is given', () => {
