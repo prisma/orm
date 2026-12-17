@@ -284,7 +284,16 @@ describe('LeafExpression operators', () => {
     const id = {} as BsonScalar;
     p.from('customers')
       .match((f) => f._id.eq(id))
-      .updateMany((f) => [f._id.set(id), f._id.push(id), f._id.pull(id), f._id.setOnInsert(id)]);
+      .updateMany((f) => [
+        f._id.set(id),
+        f._id.min(id),
+        f._id.max(id),
+        f._id.push(id),
+        f._id.addToSet(id),
+        f._id.pull(id),
+        f._id.pullAll([id]),
+        f._id.setOnInsert(id),
+      ]);
   });
 
   it('still refuse a value that is neither a Mongo value nor a BSON scalar', () => {

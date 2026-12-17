@@ -12,7 +12,8 @@ import {
   MongoProjectStage,
   MongoReplaceRootStage,
 } from '@internal/mongo-query-ast/execution';
-import type { MongoValue } from '@internal/mongo-value';
+import type { BsonScalar, MongoValue } from '@internal/mongo-value';
+import { blindCast } from '@internal/utils/casts';
 import type { NestedDocShape, ObjectField, ResolvePath, ValidPaths } from './resolve-path';
 import type { DocField, DocShape, TypedAggExpr } from './types';
 import type { TypedUpdateOp } from './update-ops';
@@ -33,6 +34,15 @@ import {
   unsetOp,
 } from './update-ops';
 
+/** A filter or update operand: a Mongo value, or a BSON scalar such as an `ObjectId`, which the adapter sends as it is. */
+export type OperandValue = MongoValue | BsonScalar;
+
+function operandValue(value: OperandValue): MongoValue {
+  return blindCast<MongoValue, 'the adapter passes a BSON scalar through to the driver unchanged'>(
+    value,
+  );
+}
+
 /**
  * Operator surface for leaf (scalar) paths — today's full set: filter,
  * update, and aggregation operators. Returned by `Expression<F>` for any
@@ -49,14 +59,14 @@ export interface LeafExpression<F extends DocField> extends TypedAggExpr<F> {
   readonly _path: string;
 
   // Filter operators
-  eq(value: MongoValue): MongoFilterExpr;
-  ne(value: MongoValue): MongoFilterExpr;
-  gt(value: MongoValue): MongoFilterExpr;
-  gte(value: MongoValue): MongoFilterExpr;
-  lt(value: MongoValue): MongoFilterExpr;
-  lte(value: MongoValue): MongoFilterExpr;
-  in(values: ReadonlyArray<MongoValue>): MongoFilterExpr;
-  nin(values: ReadonlyArray<MongoValue>): MongoFilterExpr;
+  eq(value: OperandValue): MongoFilterExpr;
+  ne(value: OperandValue): MongoFilterExpr;
+  gt(value: OperandValue): MongoFilterExpr;
+  gte(value: OperandValue): MongoFilterExpr;
+  lt(value: OperandValue): MongoFilterExpr;
+  lte(value: OperandValue): MongoFilterExpr;
+  in(values: ReadonlyArray<OperandValue>): MongoFilterExpr;
+  nin(values: ReadonlyArray<OperandValue>): MongoFilterExpr;
   exists(flag?: boolean): MongoFilterExpr;
 
   /**
@@ -68,26 +78,26 @@ export interface LeafExpression<F extends DocField> extends TypedAggExpr<F> {
   type(bsonType: MongoValue): MongoFilterExpr;
 
   // Update operators ($set family)
-  set(value: MongoValue): TypedUpdateOp;
+  set(value: OperandValue): TypedUpdateOp;
   unset(): TypedUpdateOp;
   rename(newName: string): TypedUpdateOp;
 
   // Numeric update operators
   inc(amount: number): TypedUpdateOp;
   mul(factor: number): TypedUpdateOp;
-  min(value: MongoValue): TypedUpdateOp;
-  max(value: MongoValue): TypedUpdateOp;
+  min(value: OperandValue): TypedUpdateOp;
+  max(value: OperandValue): TypedUpdateOp;
 
   // Array update operators
-  push(value: MongoValue): TypedUpdateOp;
-  addToSet(value: MongoValue): TypedUpdateOp;
+  push(value: OperandValue): TypedUpdateOp;
+  addToSet(value: OperandValue): TypedUpdateOp;
   pop(direction?: 1 | -1): TypedUpdateOp;
-  pull(value: MongoValue): TypedUpdateOp;
-  pullAll(values: ReadonlyArray<MongoValue>): TypedUpdateOp;
+  pull(value: OperandValue): TypedUpdateOp;
+  pullAll(values: ReadonlyArray<OperandValue>): TypedUpdateOp;
 
   // Date / upsert helpers
   currentDate(): TypedUpdateOp;
-  setOnInsert(value: MongoValue): TypedUpdateOp;
+  setOnInsert(value: OperandValue): TypedUpdateOp;
 }
 
 /**
@@ -233,35 +243,37 @@ function buildExpression<F extends DocField>(path: string): Expression<F> {
     _path: path,
     node: MongoAggFieldRef.of(path),
 
-    eq: (value: MongoValue) => MongoFieldFilter.eq(path, value),
-    ne: (value: MongoValue) => MongoFieldFilter.neq(path, value),
-    gt: (value: MongoValue) => MongoFieldFilter.gt(path, value),
-    gte: (value: MongoValue) => MongoFieldFilter.gte(path, value),
-    lt: (value: MongoValue) => MongoFieldFilter.lt(path, value),
-    lte: (value: MongoValue) => MongoFieldFilter.lte(path, value),
-    in: (values: ReadonlyArray<MongoValue>) => MongoFieldFilter.in(path, values),
-    nin: (values: ReadonlyArray<MongoValue>) => MongoFieldFilter.nin(path, values),
+    eq: (value: OperandValue) => MongoFieldFilter.eq(path, operandValue(value)),
+    ne: (value: OperandValue) => MongoFieldFilter.neq(path, operandValue(value)),
+    gt: (value: OperandValue) => MongoFieldFilter.gt(path, operandValue(value)),
+    gte: (value: OperandValue) => MongoFieldFilter.gte(path, operandValue(value)),
+    lt: (value: OperandValue) => MongoFieldFilter.lt(path, operandValue(value)),
+    lte: (value: OperandValue) => MongoFieldFilter.lte(path, operandValue(value)),
+    in: (values: ReadonlyArray<OperandValue>) =>
+      MongoFieldFilter.in(path, values.map(operandValue)),
+    nin: (values: ReadonlyArray<OperandValue>) =>
+      MongoFieldFilter.nin(path, values.map(operandValue)),
     exists: (flag?: boolean) =>
       flag === false ? MongoExistsExpr.notExists(path) : MongoExistsExpr.exists(path),
     type: (bsonType: MongoValue) => MongoFieldFilter.of(path, '$type', bsonType),
 
-    set: (value: MongoValue) => setOp(path, value),
+    set: (value: OperandValue) => setOp(path, operandValue(value)),
     unset: () => unsetOp(path),
     rename: (newName: string) => renameOp(path, newName),
 
     inc: (amount: number) => incOp(path, amount),
     mul: (factor: number) => mulOp(path, factor),
-    min: (value: MongoValue) => minOp(path, value),
-    max: (value: MongoValue) => maxOp(path, value),
+    min: (value: OperandValue) => minOp(path, operandValue(value)),
+    max: (value: OperandValue) => maxOp(path, operandValue(value)),
 
-    push: (value: MongoValue) => pushOp(path, value),
-    addToSet: (value: MongoValue) => addToSetOp(path, value),
+    push: (value: OperandValue) => pushOp(path, operandValue(value)),
+    addToSet: (value: OperandValue) => addToSetOp(path, operandValue(value)),
     pop: (direction: 1 | -1 = 1) => popOp(path, direction),
-    pull: (value: MongoValue) => pullOp(path, value),
-    pullAll: (values: ReadonlyArray<MongoValue>) => pullAllOp(path, values),
+    pull: (value: OperandValue) => pullOp(path, operandValue(value)),
+    pullAll: (values: ReadonlyArray<OperandValue>) => pullAllOp(path, values.map(operandValue)),
 
     currentDate: () => currentDateOp(path),
-    setOnInsert: (value: MongoValue) => setOnInsertOp(path, value),
+    setOnInsert: (value: OperandValue) => setOnInsertOp(path, operandValue(value)),
   } as unknown as Expression<F>;
 }
 

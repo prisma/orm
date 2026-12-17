@@ -2518,32 +2518,5 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-mongo/family-contract` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoPrepareMember",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "9d5e76fbd0dceaad",
-    "reason": "`MongoValue` now includes the BSON scalars (`ObjectId`, `Date`, `RegExp`, `Decimal128` and the rest), which the adapter always sent to the driver unchanged, so filters and updates accept an `ObjectId`; code that reads a `MongoValue`, or a type built from one, must handle those values."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoPreparedRowQuery",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8810eac5e9ecb7d2",
-    "reason": "`MongoValue` now includes the BSON scalars (`ObjectId`, `Date`, `RegExp`, `Decimal128` and the rest), which the adapter always sent to the driver unchanged, so filters and updates accept an `ObjectId`; code that reads a `MongoValue`, or a type built from one, must handle those values."
-  },
-  {
-    "path": "./static",
-    "export": "MongoStaticContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "b9b931eafb9188aa",
-    "reason": "`MongoValue` now includes the BSON scalars (`ObjectId`, `Date`, `RegExp`, `Decimal128` and the rest), which the adapter always sent to the driver unchanged, so filters and updates accept an `ObjectId`; code that reads a `MongoValue`, or a type built from one, must handle those values."
   }
 ]
