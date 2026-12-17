@@ -39,11 +39,11 @@ The concept: the pack registers the Supabase contract space so your contract can
 // prisma.config.ts
 import { definePrismaConfig } from 'prisma/config';
 import supabasePack from '@prisma/orm-extension-supabase/pack';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+    contract: './src/contract.prisma',
     extensions: [supabasePack],
     migrations: { dir: 'migrations' },
   }),
@@ -55,6 +55,11 @@ export default definePrismaConfig({
 The concept: your models live in your namespaces (`public`); Supabase's live in the pack's (`auth`, `storage`). A relation field typed `supabase:auth.AuthUser` is a **cross-space FK** — the planner emits `REFERENCES "auth"."users"("id")`, and the target table is verified, never migrated. RLS policies are top-level `policy_<operation>` blocks in the same namespace as their target model, and the target model must opt in with `@@rls`. Mirror `examples/supabase/src/contract.prisma`:
 
 ```prisma
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
 namespace public {
   model Profile {
     id       Uuid   @id @onCreate(uuid())

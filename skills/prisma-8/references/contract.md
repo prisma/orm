@@ -27,7 +27,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 - User wants to install or configure an extension via `extensions: [...]` in `prisma.config.ts`, including `@prisma/orm-extension-supabase`.
 - User is migrating between authoring sources (PSL ↔ TypeScript builder).
 - User received `CONFIG.CONTRACT_MISSING`, `CONTRACT.VALIDATION_FAILED`, or `CONFIG.MISSING_EXTENSION_PACKS` from `contract emit`.
-- User needs to write or change `requiredCapabilities`, or received `CONTRACT.ARGUMENT_INVALID`, `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`, `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` or `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, including a refusal of a database older than the oldest supported version ("This release of Prisma requires MySQL 8.4 or later").
+- User needs to write or change a schema's `capabilities` block or `requiredCapabilities`, or received `CONTRACT.ARGUMENT_INVALID`, `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`, `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` or `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, including a refusal of a database older than the oldest supported version ("This release of Prisma requires MySQL 8.4 or later").
 - User mentions: *schema, fields, models, attributes, prisma schema, PSL, contract.prisma, contract.ts, contract.json, contract.d.ts, contract emit, database package imports, `@prisma/orm-postgres/config`, `@prisma/orm-postgres/contract-builder`, extensions, pgvector, postgis, supabase, requiredCapabilities, capabilities, `mysql8_4`, `postgres18`, `sqlite3_38`, oldest supported database version, namespaces, cross-space FK, `@@control`, enums, check constraints, `@@check`, value objects, validations, callbacks, soft delete, paranoid, scopes*. (The last cluster routes to *What Prisma 8 doesn't do yet* below.)
 
 ## When Not to Use
@@ -44,14 +44,26 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 
 - **The `@prisma/orm-<target>` package is the only surface user-authored code imports from.** For a Postgres app: `@prisma/orm-postgres/config`, `@prisma/orm-postgres/contract-builder`, `@prisma/orm-postgres/control`, `@prisma/orm-postgres/runtime`, `@prisma/orm-postgres/static`. Mongo has the same layout (`@prisma/orm-mongo/config`, `@prisma/orm-mongo/contract-builder`, `@prisma/orm-mongo/runtime`, `@prisma/orm-mongo/static`). Each extension publishes its own entry points — `@prisma/orm-extension-pgvector/control`, `@prisma/orm-extension-postgis/control`. **Never import the platform packages (`@prisma/orm-framework`, `@prisma/orm-family-*`, `@prisma/orm-target-*`, `@prisma/orm-toolchain`) from user code,** except a config built by hand, which imports its contract source provider. The database package bakes the family / target / adapter / driver wiring in. See *Common Pitfalls* #4.
 - **Contract source.** A file the framework reads and lowers to the canonical Contract IR. Two flavours, both first-class:
-  - **`contract.prisma` (PSL)** — schema-flavoured DSL. Canonical for typical apps and brownfield Prisma users. Wired by the config's contract entry, `contract: { path: './<path>/contract.prisma', requiredCapabilities: [...] }`; the target config (`ormConfig`, below) sees the `.prisma` path and routes through the PSL provider.
-    - **The entry form is the rule on every SQL database.** MySQL, MariaDB and SQLite refuse a bare `.prisma` path whose schema has no `capabilities` block. PostgreSQL still accepts one until the 8.0 release, with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. A schema with a `capabilities` block takes a bare path on every SQL database, and its config entry must not list `requiredCapabilities` too.
+  - **`contract.prisma` (PSL)** — schema-flavoured DSL. Canonical for typical apps and brownfield Prisma users. Wired by its path, `contract: './<path>/contract.prisma'`; the target config (`ormConfig`, below) sees the `.prisma` path and routes through the PSL provider. The schema lists the capabilities it requires in its `capabilities` block (see *Required capabilities* below).
+    - **Until 9.0 the list may instead be in the config's entry,** `contract: { path: './<path>/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`, which projects written before the block use. Never both: a schema with a block whose entry also lists `requiredCapabilities` is refused. With neither, MySQL, MariaDB and SQLite refuse the schema, and PostgreSQL uses a default with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` until the 8.0 release.
     - **The first line of every `.prisma` file is `// use prisma-8`;** `orm init` and `contract infer` write it, and the language server only serves diagnostics, completion, and formatting on files that carry it (it still recognises the header earlier releases wrote and rewrites it on Format).
-  - **`contract.ts` (TypeScript builder)** — programmatic authoring with `defineContract({...}, ({ field, model, rel, type }) => ({...}))` from `@prisma/orm-postgres/contract-builder` (or `@prisma/orm-mongo/contract-builder`, `@prisma/orm-sqlite/contract-builder`, `@prisma/orm-mysql/contract-builder`, `@prisma/orm-mariadb/contract-builder`). Wired by `contract: './<path>/contract.ts'` — the database package detects the `.ts` extension and routes through the TS provider. `defineContract` takes `requiredCapabilities` as its first argument's field, with the same lists as a Prisma schema's config entry (see *Required capabilities* below), such as `[...postgres18, ...postgresDriver]` imported from `@prisma/orm-postgres/contract-builder`, or `[...mysql8_4, ...mysqlDriver]` from `@prisma/orm-mysql/contract-builder`; MongoDB's takes none. Use when you need programmatic composition (per-tenant variants, generated fields) or constructs PSL doesn't yet express (e.g. registering a parameterised extension type — see pgvector's contract).
+  - **`contract.ts` (TypeScript builder)** — programmatic authoring with `defineContract({...}, ({ field, model, rel, type }) => ({...}))` from `@prisma/orm-postgres/contract-builder` (or `@prisma/orm-mongo/contract-builder`, `@prisma/orm-sqlite/contract-builder`, `@prisma/orm-mysql/contract-builder`, `@prisma/orm-mariadb/contract-builder`). Wired by `contract: './<path>/contract.ts'` — the database package detects the `.ts` extension and routes through the TS provider. `defineContract` takes `requiredCapabilities` as its first argument's field, with the lists whose names a Prisma schema's `capabilities` block includes (see *Required capabilities* below), such as `[...postgres18, ...postgresDriver]` imported from `@prisma/orm-postgres/contract-builder`, or `[...mysql8_4, ...mysqlDriver]` from `@prisma/orm-mysql/contract-builder`; MongoDB's takes none. Use when you need programmatic composition (per-tenant variants, generated fields) or constructs PSL doesn't yet express (e.g. registering a parameterised extension type — see pgvector's contract).
   - **An existing Prisma schema, during adoption.** A project that still runs an earlier Prisma can point `contract:` at its current `schema.prisma` instead of writing a Prisma 8 contract: `contract: prisma6Schema('prisma/schema.prisma')` from `@prisma/orm-mongo/config` reads a Prisma 6 MongoDB schema and takes no capability list, since MongoDB has none. `contract: prisma7Schema('prisma/schema.prisma', { requiredCapabilities: [...postgres18, ...postgresDriver] })` from `@prisma/orm-postgres/config` reads a Prisma 7 Postgres schema, with the list in its options. Only these two databases have such a form; MySQL, MariaDB and SQLite have none. The earlier Prisma keeps owning the database; after each change there, run `contract emit` and `db sign`. A construct Prisma 8 cannot express fails `contract emit` with a `PSL.PRISMA6_MONGO_*` or `PSL.PRISMA7_*` diagnostic. See the database package READMEs for the details.
-- **Required capabilities.** Both kinds of SQL contract source list the capabilities they require: a Prisma schema in its config entry, a TypeScript contract in `defineContract`.
-  - **The list holds every capability the contract requires,** from the database package's `/config` or `/contract-builder`: `[...postgres18, ...postgresDriver]` (`postgres15` to `postgres17` for older databases), `[...mysql8_4, ...mysqlDriver]`, `[...mariadb10_11, ...mariadbDriver]` or `[...sqlite3_38, ...sqliteDriver]`. The version list is what that database version provides; the driver list is what the driver's connection provides, such as interactive transactions.
-  - **The list must not be empty, and nothing is added to it.** An empty list in `defineContract` or a config entry is refused on every SQL database, PostgreSQL included; only a missing list on PostgreSQL falls back to a default, with a warning. A source the config builds with `prismaContract(...)` and no list is the known gap: it is accepted, and its contract requires nothing. To stop requiring a key, filter it out: `[...mysql8_4.filter((c) => c !== 'db.defaultInInsert'), ...mysqlDriver]`.
+- **Required capabilities.** Both kinds of SQL contract source list the capabilities they require in their own source: a Prisma schema in its `capabilities` block, a TypeScript contract in `defineContract`.
+  - **The list holds every capability the contract requires.** A Prisma schema includes the lists the database package supplies by name, as `prisma orm init` writes it:
+
+    ```prisma
+    // use prisma-8
+
+    capabilities {
+      +postgres18
+      +postgresDriver
+    }
+    ```
+
+    A TypeScript contract spreads the same lists from the database package's `/contract-builder`: `[...postgres18, ...postgresDriver]` (`postgres15` to `postgres17` for older databases), `[...mysql8_4, ...mysqlDriver]`, `[...mariadb10_11, ...mariadbDriver]` or `[...sqlite3_38, ...sqliteDriver]`. The version list is what that database version provides; the driver list is what the driver's connection provides, such as interactive transactions. Both forms give the same `contract.json` and profile hash.
+  - **The block is written once, at the top level of one schema file.** Each member is a key, such as `db.returning`, alone on its line, or an inclusion such as `+postgres18`. A key the block gets twice is an error, so include one version list only. `docs/reference/capabilities.md` has the full rules.
+  - **The list must not be empty, and nothing is added to it.** An empty block, or an empty list in `defineContract` or a config entry, is refused on every SQL database, PostgreSQL included; only a missing list on PostgreSQL falls back to a default, with a warning. A source the config builds with `prismaContract(...)` and no list is the known gap: it is accepted, and its contract requires nothing. To stop requiring a key, write the keys out in the block without it, or filter it out in TypeScript: `[...mysql8_4.filter((c) => c !== 'db.defaultInInsert'), ...mysqlDriver]`.
   - **After changing the list:**
     1. Run `prisma contract emit` with the CLI, and commit what it writes, including the migration snapshot of the current contract if it rewrote one.
     2. The new code is deployed to each environment, usually by the user.
@@ -64,21 +76,18 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
   ```typescript
   // prisma.config.ts — what `prisma orm init` scaffolds
   import 'dotenv/config';
-  import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+  import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
   import { definePrismaConfig } from 'prisma/config';
 
   export default definePrismaConfig({
     orm: ormConfig({
-      contract: {
-        path: './src/prisma/contract.prisma',
-        requiredCapabilities: [...postgres18, ...postgresDriver],
-      },
+      contract: './src/prisma/contract.prisma',
       db: { connection: process.env['DATABASE_URL']! },
     }),
   });
   ```
 
-  The fields `ormConfig` accepts: `contract` (a `.ts` path string; for a Prisma schema the entry `{ path, requiredCapabilities }`; or, during adoption, `prisma7Schema(...)` on PostgreSQL or `prisma6Schema(...)` on MongoDB), `output` (optional override for where `contract.json` lands), `db` (`{ connection?: string }`), `extensions` (array of control descriptors), `migrations` (`{ dir?: string }`), `formatter` (`{ indent?: number | 'tab'; newline?: 'LF' | 'CRLF' }`). Without `output`, the path for `contract.json` is derived from `contract` (e.g. `./src/prisma/contract.prisma` → `./src/prisma/contract.json`). Keep `import 'dotenv/config'` when the config reads `process.env`.
+  The fields `ormConfig` accepts: `contract` (the path of a `.ts` or `.prisma` source; for a Prisma schema that keeps its list in the config, the entry `{ path, requiredCapabilities }`; or, during adoption, `prisma7Schema(...)` on PostgreSQL or `prisma6Schema(...)` on MongoDB), `output` (optional override for where `contract.json` lands), `db` (`{ connection?: string }`), `extensions` (array of control descriptors), `migrations` (`{ dir?: string }`), `formatter` (`{ indent?: number | 'tab'; newline?: 'LF' | 'CRLF' }`). Without `output`, the path for `contract.json` is derived from `contract` (e.g. `./src/prisma/contract.prisma` → `./src/prisma/contract.json`). Keep `import 'dotenv/config'` when the config reads `process.env`.
 - **Emit pipeline.** `prisma contract emit --config <path>?` reads `prisma.config.ts`, calls the provider the database package picked, validates the resulting Contract, then atomically writes `contract.json` + `contract.d.ts` colocated with the source.
 - **Extension namespaces.** Extensions contribute namespaced constructors (`pgvector.Vector(length: 1536)`, `postgis.Geometry(...)`) and type aliases. Install them by adding the descriptor to **two** places — both fields are named `extensions`, but the two surfaces consume two different descriptor types and shapes:
   - **In the config (database package and core):** `extensions: [pgvector]` — array of *control* descriptors imported from `@prisma/orm-extension-<name>/control`.
@@ -95,7 +104,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 
 | Code | Meaning | Next move |
 |---|---|---|
-| `CONFIG.CONTRACT_MISSING` | `contract` not set in `prisma.config.ts`. | Add `contract: { path: './src/prisma/contract.prisma', requiredCapabilities: [...] }` (app layout; `'./src/contract.prisma'` in the contract-space-package layout) to the `ormConfig({...})` section, with the database's lists, such as `[...postgres18, ...postgresDriver]`. A `.ts` source is a plain path string: `contract: './src/prisma/contract.ts'`. |
+| `CONFIG.CONTRACT_MISSING` | `contract` not set in `prisma.config.ts`. | Add `contract: './src/prisma/contract.prisma'` (app layout; `'./src/contract.prisma'` in the contract-space-package layout), or `contract: './src/prisma/contract.ts'`, to the `ormConfig({...})` section. The source lists its required capabilities: a schema in its `capabilities` block, a TypeScript contract in `defineContract`. |
 | `CONTRACT.ARGUMENT_INVALID` | The contract's `requiredCapabilities` is empty in `defineContract` or the config's entry, on any SQL database, or missing from `defineContract` on MySQL, MariaDB or SQLite. On those three also when a Prisma schema has no `capabilities` block and the config lists none. On any SQL database when a schema has a `capabilities` block and the config's entry also has `requiredCapabilities`. | For a missing or empty list, the message shows what to write: the line and its import, such as `requiredCapabilities: [...mysql8_4, ...mysqlDriver]` from `@prisma/orm-mysql/config`, or for a Prisma schema the `capabilities` block. For a list in both places, delete the `requiredCapabilities` line beside the contract path. Then emit. |
 | `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` | A warning on PostgreSQL: the contract lists no required capabilities, so the newest version's and the driver's lists are used until the 8.0 release. | Add what the warning shows, then emit: for a Prisma 8 schema, a `capabilities` block; for a `prisma7Schema` entry, the `requiredCapabilities` list in the config. It lists exactly what the default did, so the profile hash does not change and no database needs signing again. |
 | `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` / `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`: the database is too old | `db sign`, `db verify` or a migration command read a version older than the oldest supported one: "This release of Prisma requires MySQL 8.4 or later. This database runs MySQL 8.0.36." A MySQL-compatible server that reports an 8.0 version (Aurora MySQL 3, TiDB, a server behind ProxySQL answering itself) is refused the same way. | Upgrade the database, or make the server report its real, supported version. A server made to report 8.4 must have the feature of every key in `mysql8_4`, or the contract must filter out the keys it lacks. Otherwise stay on the release the project is on. No setting relaxes the check. |
@@ -232,11 +241,11 @@ The concept: an extension contributes a namespace (`pgvector.*`) plus two descri
 import 'dotenv/config';
 import { definePrismaConfig } from 'prisma/config';
 import pgvector from '@prisma/orm-extension-pgvector/control';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: { path: './src/prisma/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+    contract: './src/prisma/contract.prisma',
     extensions: [pgvector],
     db: { connection: process.env['DATABASE_URL']! },
   }),
@@ -502,11 +511,11 @@ The concept: the Supabase extension provides the `supabase` contract space (the 
 ```typescript
 import { definePrismaConfig } from 'prisma/config';
 import supabasePack from '@prisma/orm-extension-supabase/pack';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+    contract: './src/contract.prisma',
     extensions: [supabasePack],
     migrations: { dir: 'migrations' },
   }),
