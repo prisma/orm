@@ -118,7 +118,7 @@
         },
         "databaseConfigLocation": {
           "type": "string",
-          "description": "Where the database keeps its policies, as a phrase for a person to read, the one error messages use, such as \"the table prisma.config\"; not an identifier"
+          "description": "Where the database keeps its policies, as a phrase for a person to read: the one the error messages about the policies use, which names the kind of object and its name. It is not an identifier"
         }
       },
       "required": ["code", "databaseConfigLocation"]
