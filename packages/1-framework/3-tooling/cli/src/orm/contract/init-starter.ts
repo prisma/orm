@@ -53,18 +53,31 @@ function pslStarterOf(module: Record<string, unknown>): string | undefined {
 
 /**
  * Compares the file with the PSL starter of each installed target package's init contribution.
- * A file or package it cannot read counts as no match, so the caller asks before overwriting.
+ * A file or package it cannot read, resolve or load counts as no match, so the caller asks
+ * before overwriting.
  */
 export function createIsInitStarter(importFromProject: ImportFromProject): IsInitStarter {
   return async (path, projectDir) => {
     const content = await readOrUndefined(path);
     if (content === undefined) return false;
     for (const packageName of await targetPackagesOf(projectDir)) {
-      const entrypoint = await importFromProject(projectDir, `${packageName}/init`);
-      if (entrypoint.kind === 'loaded' && pslStarterOf(entrypoint.module) === content) {
+      if ((await starterOf(importFromProject, projectDir, packageName)) === content) {
         return true;
       }
     }
     return false;
   };
+}
+
+async function starterOf(
+  importFromProject: ImportFromProject,
+  projectDir: string,
+  packageName: string,
+): Promise<string | undefined> {
+  try {
+    const entrypoint = await importFromProject(projectDir, `${packageName}/init`);
+    return entrypoint.kind === 'loaded' ? pslStarterOf(entrypoint.module) : undefined;
+  } catch {
+    return undefined;
+  }
 }
