@@ -5046,7 +5046,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "623e2ca4fe0ab052",
-    "reason": "Its callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches `CollectionState`, which gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it."
+    "reason": "Its callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
     "path": "./orm-client",
@@ -5154,7 +5154,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "afcd2572aa8f6c55",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `CollectionState` also gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5181,7 +5181,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "afcd2572aa8f6c55",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). It also reaches `CollectionState`, which gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5190,7 +5190,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "afcd2572aa8f6c55",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). It also reaches `CollectionState`, which gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -8745,7 +8745,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "5578d7210a902435",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -8772,7 +8772,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "cc77562772c7790c",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -8799,7 +8799,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "222e2be02e1f2720",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -8844,7 +8844,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "523a45ed0c1c7ebc",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12165,7 +12165,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8b025713c750d622",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12291,7 +12291,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "78d202f409b417c1",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13308,7 +13308,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "36e05b71f96a8151",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). It also reaches `CollectionState`, which gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -13317,7 +13317,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "36e05b71f96a8151",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). It also reaches `CollectionState`, which gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -13344,7 +13344,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "53fa5ca6b2e94525",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13353,7 +13353,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "55ce0fec3f07113c",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13362,7 +13362,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "55ce0fec3f07113c",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13371,7 +13371,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "55ce0fec3f07113c",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",

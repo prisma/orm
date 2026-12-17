@@ -2589,7 +2589,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "89251f00b7bbfd1c",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). `beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
   },
   {
     "path": "./contract",
@@ -2950,15 +2950,6 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9fa92a8c3d0caeae",
     "reason": "The query builder's filter and update operators now take a BSON scalar such as an `ObjectId` as well as a `MongoValue`, so a type that holds those operators, as this one does through its field accessor, differs from the last release's."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoMiddleware",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "677b85e823becc4d",
-    "reason": "`beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   },
   {
     "path": "./runtime",

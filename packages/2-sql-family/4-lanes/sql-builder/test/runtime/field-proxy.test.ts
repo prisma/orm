@@ -113,6 +113,7 @@ describe('createFieldProxy', () => {
       'nodeType',
       '@@__IMMUTABLE_ITERABLE__@@',
       '@@__IMMUTABLE_RECORD__@@',
+      '_isMockFunction',
       'constructor',
       Symbol.iterator,
       Symbol.toPrimitive,
@@ -120,6 +121,11 @@ describe('createFieldProxy', () => {
     for (const proxy of proxies) {
       for (const name of names) expect(proxy[name]).toBeUndefined();
     }
+  });
+
+  it('can be written to a snapshot', () => {
+    expect(createFieldProxy(usersScope)).toMatchInlineSnapshot('{}');
+    expect(createFieldProxy(usersScope).users).toMatchInlineSnapshot('{}');
   });
 
   it('can be awaited', async () => {

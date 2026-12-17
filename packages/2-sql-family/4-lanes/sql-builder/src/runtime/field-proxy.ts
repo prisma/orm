@@ -13,6 +13,7 @@ const lookedUpByInspection = new Set([
   'nodeType',
   '@@__IMMUTABLE_ITERABLE__@@',
   '@@__IMMUTABLE_RECORD__@@',
+  '_isMockFunction',
 ]);
 
 function isInspectionLookup(prop: string | symbol): boolean {

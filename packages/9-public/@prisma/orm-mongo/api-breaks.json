@@ -2524,15 +2524,6 @@
     "export": "MongoOptions",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "09c4079eebff7473",
-    "reason": "`beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoOptions",
-    "test": "type",
-    "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "09c4079eebff7473",
     "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
