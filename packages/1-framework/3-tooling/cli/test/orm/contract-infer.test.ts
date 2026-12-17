@@ -223,7 +223,7 @@ describe('contract infer', () => {
       expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
     });
 
-    it('overwrites the file, with a warning, when --confirm names it', async () => {
+    it('overwrites the file, with no warning, when --confirm names it', async () => {
       const dir = await projectWithContract();
 
       const run = await harness(ormConfig(dir)).run(
@@ -232,15 +232,7 @@ describe('contract infer', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.envelope?.diagnostics).toEqual([
-        {
-          code: 'CLI.OUTPUT_FILE_OVERWRITTEN',
-          severity: 'warn',
-          summary: 'Overwrote the existing file generated/contract.prisma',
-          nextActions: [],
-          where: { path: 'generated/contract.prisma' },
-        },
-      ]);
+      expect(run.envelope?.diagnostics).toEqual([]);
       expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(PSL);
     });
 

@@ -18,7 +18,7 @@ import { publishTextArtifact } from '../../utils/publish-text-artifact';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { type ContractInferOutput, outputFileOverwrittenDiagnostic } from '../output/contract';
+import type { ContractInferOutput } from '../output/contract';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
@@ -126,18 +126,8 @@ export function createContractInferCommand({
         output: args.flags.output,
       });
       const displayPath = relative(ctx.cwd, outputPath);
-      const overwrites = existsSync(outputPath);
-      if (
-        overwrites &&
-        !(await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath }))
-      ) {
-        return notOk(
-          normalizeError(
-            errorRuntime('CLI.CONTRACT_INFER_USER_ABORTED', 'contract infer cancelled', {
-              why: `${displayPath} was left as it was.`,
-            }),
-          ),
-        );
+      if (existsSync(outputPath)) {
+        await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath });
       }
 
       const client = createControlClient({
@@ -191,7 +181,6 @@ export function createContractInferCommand({
         await closeQuietly(client);
       }
 
-      const diagnostics = overwrites ? [outputFileOverwrittenDiagnostic(displayPath)] : [];
       await publishTextArtifact({
         path: outputPath,
         content: pslContent,
@@ -208,9 +197,7 @@ export function createContractInferCommand({
         psl: { path: displayPath },
       };
 
-      return ok(
-        ctx.present({ data: document, diagnostics }, inferPresentations({ document, database })),
-      );
+      return ok(ctx.present({ data: document }, inferPresentations({ document, database })));
     },
   });
 }
