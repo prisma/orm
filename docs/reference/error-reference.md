@@ -1365,7 +1365,7 @@ A row-locking method (`forUpdate()`, `forNoKeyUpdate()`, `forShare()`, `forKeySh
 
 ### ORM.MODEL_UNKNOWN
 
-The Mongo ORM client was asked to operate on a model name that is not in the contract (collection compile, or a raw-pipeline root bound to an unknown model). Payload: `model`, `root`.
+The Mongo ORM client was asked to operate on a model name that is not in the contract (collection compile, or a raw-pipeline root bound to an unknown model). Also raised by the Mongo query builder's `from(name)`, and by `from(name)` inside `lookup()`, for a name that is no collection of the contract: `Unknown collection "<name>". Valid collections: <names>`, with payload `root` only. Payload: `model`, `root`.
 
 ### ORM.MUTATION_DATA_MISSING
 

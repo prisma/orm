@@ -146,10 +146,10 @@ export function createLookupFrom<
   const callable = ((rootName) => {
     const modelName = contract.roots[rootName]?.model;
     if (!modelName) {
-      const validRoots = Object.keys(contract.roots).join(', ');
       throw ormError(
         'ORM.MODEL_UNKNOWN',
-        `lookup() unknown root: "${rootName}". Valid roots: ${validRoots}`,
+        `lookup(): unknown collection "${rootName}". Valid collections: ${Object.keys(contract.roots).join(', ')}`,
+        { meta: { root: rootName } },
       );
     }
     const model = domainModelsAtDefaultNamespace(contract.domain)[modelName] as

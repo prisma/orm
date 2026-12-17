@@ -310,7 +310,7 @@ describe('PipelineChain', () => {
       expect(builderStage).toEqual(referenceStage);
     });
 
-    it('throws for unknown root at runtime', () => {
+    it('throws for a name that is no collection at runtime', () => {
       expect(() =>
         createOrdersBuilder().lookup((from) =>
           // The cast is needed because Contract.roots: Record<string, string>
@@ -323,7 +323,13 @@ describe('PipelineChain', () => {
             }))
             .as('items'),
         ),
-      ).toThrow('lookup() unknown root: "nonexistent"');
+      ).toThrow(
+        expect.objectContaining({
+          message:
+            'lookup(): unknown collection "nonexistent". Valid collections: orders, users, customers, accounts',
+          meta: { root: 'nonexistent' },
+        }),
+      );
     });
 
     // AC-2 runtime backstop: compile-time gating via LookupOnResult's
@@ -394,8 +400,15 @@ describe('mongoQuery()', () => {
     expect(plan.collection).toBe('orders');
   });
 
-  it('from() throws for unknown root', () => {
+  it('from() throws for a name that is no collection, naming the collections', () => {
     const p = mongoQuery({ context: contextOf(testContract) });
-    expect(() => p.from('nonexistent' as 'orders')).toThrow('Unknown root');
+    expect(() => p.from('nonexistent' as 'orders')).toThrow(
+      expect.objectContaining({
+        code: 'ORM.MODEL_UNKNOWN',
+        message:
+          'Unknown collection "nonexistent". Valid collections: orders, users, customers, accounts',
+        meta: { root: 'nonexistent' },
+      }),
+    );
   });
 });

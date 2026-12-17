@@ -649,8 +649,11 @@ export function createCollectionHandle<
   const c = asMongoContract(contract);
   const modelName = c.roots[rootName]?.model;
   if (!modelName) {
-    const validRoots = Object.keys(c.roots).join(', ');
-    throw ormError('ORM.MODEL_UNKNOWN', `Unknown root: "${rootName}". Valid roots: ${validRoots}`);
+    throw ormError(
+      'ORM.MODEL_UNKNOWN',
+      `Unknown collection "${rootName}". Valid collections: ${Object.keys(c.roots).join(', ')}`,
+      { meta: { root: rootName } },
+    );
   }
   const model = domainModelsAtDefaultNamespace(c.domain)[modelName] as
     | ContractModel<MongoModelStorage>
