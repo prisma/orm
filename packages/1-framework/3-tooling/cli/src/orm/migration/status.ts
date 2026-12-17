@@ -709,11 +709,20 @@ export const migrationStatusCommand = defineOrmCommand({
         if (signatureDiverged) {
           divergedSignature ??= { space: entry.space, signatureHash: readSignature.storageHash };
           findings.push(
-            signatureNotInGraphFinding(
-              entry.space,
-              (await appPoliciesInForce())?.change,
+            signatureNotInGraphFinding({
+              spaceId: entry.space,
+              owner: isAppSpace
+                ? { kind: 'application', emittedContractHash: space.headRef?.hash ?? contractHash }
+                : { kind: 'extension' },
+              signatureHash: readSignature.storageHash,
+              targetHash,
+              graph,
+              migrationsDir,
+              ledger: database.ledgersBySpace.get(entry.space),
               invocation,
-            ),
+              change: (await appPoliciesInForce())?.change,
+              targetRefName: isAppSpace ? activeRefName : undefined,
+            }),
           );
         }
         const hasNoPath =

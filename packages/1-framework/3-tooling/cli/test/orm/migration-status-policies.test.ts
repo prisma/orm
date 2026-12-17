@@ -187,27 +187,43 @@ describe('migration status on a signature outside the migration graph', () => {
     });
   }
 
-  it('advises only authoring migrations when the change policy permits only migrations', async () => {
-    const run = await offGraphStatus({ change: ['migrate'] });
-    const advice =
-      "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again";
+  const offGraphSummary = 'The database is at a contract that is not in the migration graph';
+  const offGraphWhy = `The database's contract signature names ${HASH_UNKNOWN}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`;
 
-    expect(run.presented?.diagnostics).toMatchObject([
+  it('advises only authoring migrations when the change policy permits only migrations, in the words db migrate uses', async () => {
+    const run = await offGraphStatus({ change: ['migrate'] });
+    const advice = `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from the nearest contract in the migration graph to its current contract, then one from there to ${HASH_HEAD}. Commit them and deploy again.`;
+
+    expect(run.presented?.diagnostics).toEqual([
       {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-        meta: { spaceId: 'app', change: ['migrate'] },
+        severity: 'warn',
+        summary: offGraphSummary,
+        why: offGraphWhy,
+        meta: {
+          spaceId: 'app',
+          signature: { storageHash: HASH_UNKNOWN },
+          targetHash: HASH_HEAD,
+          change: ['migrate'],
+          missingMigrations: [],
+        },
         nextActions: [{ kind: 'user-choice', label: advice }],
       },
     ]);
   });
 
-  it('advises db sign and db update when the change policy permits reconciling', async () => {
+  it('advises previewing and running db update when the change policy permits reconciling, as db migrate does', async () => {
     const run = await offGraphStatus(undefined);
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-        nextActions: [{ command: 'prisma-test db sign' }, { command: 'prisma-test db update' }],
+        summary: offGraphSummary,
+        why: offGraphWhy,
+        nextActions: [
+          { command: `prisma-test db update --to ${HASH_HEAD} --dry-run` },
+          { command: `prisma-test db update --to ${HASH_HEAD}` },
+        ],
       },
     ]);
   });
@@ -228,7 +244,13 @@ describe('migration status on a signature outside the migration graph', () => {
           },
         ],
       },
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn', nextActions: [] },
+      {
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+        severity: 'warn',
+        summary: offGraphSummary,
+        why: `${offGraphWhy} The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.`,
+        nextActions: [],
+      },
     ]);
     expect(statusHeadline(run)).toEqual(
       `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
