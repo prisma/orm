@@ -54,7 +54,7 @@ describe('createFieldProxy', () => {
       expect.objectContaining({
         code: 'ORM.COLUMN_UNKNOWN',
         message: 'Column "nonexistent" not found in scope (tables: users, posts)',
-        meta: { column: 'nonexistent', tables: ['users', 'posts'] },
+        meta: { column: 'nonexistent' },
       }),
     );
   });
@@ -65,7 +65,7 @@ describe('createFieldProxy', () => {
       expect.objectContaining({
         code: 'ORM.COLUMN_UNKNOWN',
         message: 'Column "missing" not found in table "posts"',
-        meta: { column: 'missing', table: 'posts' },
+        meta: { column: 'missing' },
       }),
     );
   });
@@ -76,7 +76,26 @@ describe('createFieldProxy', () => {
       expect.objectContaining({
         code: 'ORM.COLUMN_AMBIGUOUS',
         message: 'Column "id" is in more than one joined table (users, posts)',
+        fix: 'Name the table the column comes from: f.users.id or f.posts.id',
         meta: { column: 'id', candidates: ['users', 'posts'] },
+      }),
+    );
+  });
+
+  it('writes the advice for a table or column that is not an identifier as an index', () => {
+    const text = { codecId: 'pg/text@1', nullable: false } as const;
+    const scope = {
+      topLevel: {},
+      namespaces: {
+        'user-profiles': { 'display name': text },
+        users: { 'display name': text },
+      },
+    };
+    const proxy = createFieldProxy(scope) as Record<string, unknown>;
+    expect(() => proxy['display name']).toThrow(
+      expect.objectContaining({
+        code: 'ORM.COLUMN_AMBIGUOUS',
+        fix: "Name the table the column comes from: f['user-profiles']['display name'] or f.users['display name']",
       }),
     );
   });
