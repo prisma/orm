@@ -140,6 +140,11 @@ describe('checkDescription', () => {
     assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
   });
 
+  it('treats a backtick with no partner as text', () => {
+    const body = '## Kind of change\n\nit`s <!--\n- [x] **Security fix**\n-->\n- [x] **Bug fix**';
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
   it('does not start a comment on the line that opens a fence', () => {
     const body = '```html <!--\n<p>Example</p>\n```\n' + tick('Bug fix') + '\n<!-- note -->';
     assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
