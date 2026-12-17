@@ -34,7 +34,7 @@ describe('errorPolicyMismatch', () => {
       why: 'production declares change: migrate; the database has change: migrate, reconcile. production declares dataProtection.dataLoss: data-loss-permitted; the database has dataProtection.dataLoss: data-loss-with-consent.',
       fix: REPORT,
       nextActions: [{ kind: 'user-choice', label: REPORT }],
-      meta: { spaceId: 'app', refName: 'production', differences },
+      meta: { spaceId: 'app', ref: { name: 'production' }, differences },
     });
   });
 });

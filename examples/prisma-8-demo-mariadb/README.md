@@ -30,7 +30,7 @@ const db = mariadb({ contract: contractFromJson<Contract>(contractJson), url });
 model Product {
   id        Int                              @id @default(autoincrement())
   name      String                           // varchar(191)
-  price     Decimal(precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
+  price     Decimal(as: string, precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
   rating    Float                            // double
   sold      BigInt(as: number)               @default(0) // bigint, read as a number
   inStock   Boolean                          @default(true) // tinyint(1), 0 or 1
@@ -40,7 +40,7 @@ model Product {
 }
 ```
 
-`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
+`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal(as: string)` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it; a bare `Decimal` reads a `BigNumber` instead. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
 
 ## Setup
 

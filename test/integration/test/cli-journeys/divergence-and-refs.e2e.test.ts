@@ -81,7 +81,6 @@ withTempDir(({ createTempDir }) => {
         const statusAuto = await runMigrationStatus(ctx, ['--json']);
         expect(statusAuto.exitCode, 'L.04: status succeeds').toBe(0);
         const statusData = parseMigrationStatusJson(statusAuto);
-        expect(statusData.ok, 'L.04: ok').toBe(true);
         expect(
           migrationStatusAppSpace(statusData).targetContract,
           'L.04: target is C3 (contract hash)',
@@ -104,13 +103,13 @@ withTempDir(({ createTempDir }) => {
         const applyRef = await runMigrate(ctx, ['--to', 'production', '--json']);
         expect(applyRef.exitCode, 'apply --to production').toBe(0);
         const applyResult = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          signatureHash: string;
+          mode: string;
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
         }>(applyRef);
-        expect(applyResult.ok, 'L.06: ok').toBe(true);
-        expect(applyResult.migrationsApplied, 'L.06: applied 1').toBe(1);
-        expect(applyResult.signatureHash, 'L.06: signature at C3').toBe(c3Hash);
+        expect(applyResult.mode, 'L.06: applied, not planned').toBe('apply');
+        expect(applyResult.migrations, 'L.06: applied 1').toHaveLength(1);
+        expect(applyResult.signature.storageHash, 'L.06: signature at C3').toBe(c3Hash);
 
         // status with --to production resolves the target via the ref
         // even on a divergent graph (also covers the deleted
@@ -136,9 +135,9 @@ withTempDir(({ createTempDir }) => {
         const statusBehind = await runMigrationStatus(ctx, ['--to', 'production', '--json']);
         expect(statusBehind.exitCode, 'status --to production settles').toBe(0);
         expect(
-          parseMigrationStatusJson(statusBehind).summary,
+          migrationStatusAppSpace(parseMigrationStatusJson(statusBehind)).state,
           'status indicates ahead-of-ref condition',
-        ).toMatch(/ahead|no.*path|mismatch|cannot reach/i);
+        ).toBe('no-path');
       },
       timeouts.spinUpPpgDev,
     );

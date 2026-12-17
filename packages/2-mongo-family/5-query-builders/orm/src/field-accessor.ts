@@ -13,6 +13,7 @@ import type {
 } from '@internal/mongo-contract';
 import type { MongoValue } from '@internal/mongo-value';
 import { ormParam } from './orm-param';
+import type { VariantModelName } from './types';
 
 // ── Runtime types ────────────────────────────────────────────────────────────
 
@@ -211,10 +212,10 @@ type ScalarNumericOperand<
         : NumericOperandOf<TCodecTypes[CId]['output']>
     : never;
 
-export type FieldAccessor<
+type ModelFieldAccessor<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
   ModelName extends string & keyof MongoModelsMap<TContract>,
-  TCodecTypes extends Record<string, { output: unknown }> = ExtractMongoCodecTypes<TContract>,
+  TCodecTypes extends Record<string, { output: unknown }>,
 > = {
   readonly [K in ScalarFieldKeys<TContract, ModelName>]: FieldExpression<
     ResolveFieldType<TContract, ModelName, K>,
@@ -227,6 +228,29 @@ export type FieldAccessor<
 } & (<P extends DotPath<TContract, ModelName>>(
     path: P,
   ) => FieldExpression<ResolveDotPathType<TContract, ModelName, P>>);
+
+type VariantFieldAccessor<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  TCodecTypes extends Record<string, { output: unknown }>,
+  TVariantValue extends string,
+> = TVariantValue extends string
+  ? VariantModelName<TContract, ModelName, TVariantValue> extends infer VK extends string &
+      keyof MongoModelsMap<TContract>
+    ? ModelFieldAccessor<TContract, VK, TCodecTypes>
+    : unknown
+  : never;
+
+/** The fields an update callback can operate on: the model's, and, on a variant collection, the variant's. */
+export type FieldAccessor<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  TCodecTypes extends Record<string, { output: unknown }> = ExtractMongoCodecTypes<TContract>,
+  TVariantValue extends string = never,
+> = ModelFieldAccessor<TContract, ModelName, TCodecTypes> &
+  ([TVariantValue] extends [never]
+    ? unknown
+    : VariantFieldAccessor<TContract, ModelName, TCodecTypes, TVariantValue>);
 
 // ── Runtime implementation ───────────────────────────────────────────────────
 
@@ -273,15 +297,19 @@ export function createFieldAccessor<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
   ModelName extends string & keyof MongoModelsMap<TContract>,
   TCodecTypes extends Record<string, { output: unknown }> = ExtractMongoCodecTypes<TContract>,
->(): FieldAccessor<TContract, ModelName, TCodecTypes> {
-  return new Proxy((() => {}) as unknown as FieldAccessor<TContract, ModelName, TCodecTypes>, {
-    get(_target, prop: string): RuntimeFieldExpression {
-      return createFieldExpression(prop);
+  TVariantValue extends string = never,
+>(): FieldAccessor<TContract, ModelName, TCodecTypes, TVariantValue> {
+  return new Proxy(
+    (() => {}) as unknown as FieldAccessor<TContract, ModelName, TCodecTypes, TVariantValue>,
+    {
+      get(_target, prop: string): RuntimeFieldExpression {
+        return createFieldExpression(prop);
+      },
+      apply(_target, _thisArg, args: [string]): RuntimeFieldExpression {
+        return createFieldExpression(args[0]);
+      },
     },
-    apply(_target, _thisArg, args: [string]): RuntimeFieldExpression {
-      return createFieldExpression(args[0]);
-    },
-  });
+  );
 }
 
 export function compileFieldOperations(

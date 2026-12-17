@@ -5,8 +5,6 @@ import type {
   ContractRelation,
   CrossReference,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
 import { serializeObjectKey, serializeValue } from './domain-type-generation';
 import { emitterError } from './emitter-errors';
 
@@ -41,8 +39,7 @@ type ModelIndex = {
 };
 
 function namespacedMemberName(namespaceId: string, modelName: string): string {
-  const segment = namespaceId === UNBOUND_NAMESPACE_ID ? UNBOUND_PSL_NAMESPACE_NAME : namespaceId;
-  return `${segment}_${modelName}`;
+  return `${namespaceId}_${modelName}`;
 }
 
 function bareMemberName(_namespaceId: string, modelName: string): string {

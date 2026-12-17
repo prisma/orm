@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'ba791ea7376d7beba8ce8fd600434bbee01748398592075dfaf7ff676024f326'>;
+  StorageHashBase<'02852b7ee4792bd9ed120d0864a05ecb42d5f8772f88d767c280da5234d40524'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20'>;
@@ -214,7 +214,7 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type User = {
-    id: FieldOutputTypes['__unbound__']['User']['id'];
+    id: FieldOutputTypes['unbound']['User']['id'];
     readonly [RelationKeys]?: never;
   };
 }
@@ -236,8 +236,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -266,11 +266,11 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly User: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly User: {
             readonly fields: {
@@ -282,7 +282,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'User';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly id: { readonly column: 'id' } };
             };
           };

@@ -77,15 +77,14 @@ const SCRATCH_PARENT = resolve(__dirname, 'fixtures/.vitest');
 const notListed = (where: string, line: string, imports: string) =>
   `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this ${where}, with its import:\n\n${line}\n\n${imports}`;
 
+const blockNotListed =
+  'Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Add this to your schema:\n\ncapabilities {\n  +postgres18\n  +postgresDriver\n}';
+
 const projects = {
   prismaSchema: {
     dir: join(FIXTURES, 'prisma-schema'),
     contractJson: 'src/contract.json',
-    warning: `src/contract.prisma ${notListed(
-      'as the contract entry in the config',
-      'contract: {\n  path: "./src/contract.prisma",\n  requiredCapabilities: [...postgres18, ...postgresDriver],\n}',
-      "import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';",
-    )}`,
+    warning: `src/contract.prisma ${blockNotListed}`,
   },
   typescript: {
     dir: join(FIXTURES, 'typescript'),
@@ -99,11 +98,7 @@ const projects = {
   readySource: {
     dir: join(FIXTURES, 'ready-source'),
     contractJson: 'src/contract.json',
-    warning: `src/contract.prisma ${notListed(
-      'in the options of the contract source given to defineConfig',
-      'requiredCapabilities: [...postgres18, ...postgresDriver]',
-      "import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';",
-    )}`,
+    warning: `src/contract.prisma ${blockNotListed}`,
   },
 } as const;
 
@@ -231,7 +226,7 @@ describe('a project as the last release candidate left it', {
         expect.objectContaining({
           code: 'CONTRACT.VALIDATION_FAILED',
           message: expect.stringContaining(
-            'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.VALIDATION_FAILED',
+            'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.VALIDATION_FAILED',
           ),
         }) as unknown as Error,
       );

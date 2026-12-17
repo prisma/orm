@@ -4,7 +4,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
@@ -13,6 +13,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -43,6 +44,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
   await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
@@ -61,8 +63,8 @@ const contract = {
   storage: {
     storageHash: 'dest',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'mongo-namespace',
         entries: { collection: { users: new MongoCollection({}) } },
       },
@@ -96,10 +98,15 @@ async function run(operations: readonly AnyMongoMigrationOperation[]) {
 }
 
 async function runAgain(operations: readonly AnyMongoMigrationOperation[]) {
-  await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
-    storageHash: 'origin',
-    profileHash: 'p1',
-  });
+  await controlAdapter.updateSignature(
+    new MongoControlDriver(db, client),
+    'app',
+    { storageHash: 'dest' },
+    {
+      storageHash: 'origin',
+      profileHash: 'p1',
+    },
+  );
   return run(operations);
 }
 

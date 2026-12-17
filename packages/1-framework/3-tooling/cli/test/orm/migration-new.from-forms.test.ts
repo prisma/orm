@@ -43,11 +43,11 @@ async function scaffold(target: OfflineProject, from: string) {
   const run = await harness(target).run(['migration', 'new', '--from', from, '--json'], {
     cwd: target.dir,
   });
-  const terminal = run.json.at(-1);
+  const envelope = run.envelope;
   return {
     exitCode: run.exitCode,
     data: run.presented?.data,
-    envelope: terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined,
+    envelope: envelope,
   };
 }
 
@@ -88,7 +88,7 @@ describe('migration new --from takes every recorded contract reference form', ()
     async (from) => {
       expect(await scaffold(await project(), from)).toMatchObject({
         exitCode: 0,
-        data: { from: null, to: HASH_TO },
+        data: { path: expect.any(String), to: HASH_TO },
       });
     },
   );
@@ -125,7 +125,7 @@ describe('migration new --from takes every recorded contract reference form', ()
     });
   });
 
-  it('refuses a ref whose contract no migration records', async () => {
+  it('refuses a ref whose contract no migration records, keeping the --from it was given', async () => {
     const target = await project();
     await writeRef(join(target.appMigrationsDir, 'refs'), 'staging', {
       hash: HASH_ABSENT,
@@ -134,7 +134,21 @@ describe('migration new --from takes every recorded contract reference form', ()
 
     expect(await scaffold(target, 'staging')).toMatchObject({
       exitCode: 2,
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+          summary: `The \`staging\` ref points at contract \`${HASH_ABSENT}\`, which is not present in your migration graph`,
+          meta: { input: 'staging', ref: { name: 'staging' }, storageHash: HASH_ABSENT },
+        },
+        nextActions: [
+          {
+            kind: 'run-command',
+            command: `prisma-test migration plan --from ${NEXT} --to staging --name=staging`,
+          },
+          { kind: 'run-command', command: 'prisma-test migration new --from staging' },
+        ],
+      },
     });
   });
 
@@ -145,7 +159,7 @@ describe('migration new --from takes every recorded contract reference form', ()
         ok: false,
         error: {
           code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-          meta: { input: HASH_ABSENT, resolvedHash: HASH_ABSENT },
+          meta: { input: HASH_ABSENT, storageHash: HASH_ABSENT },
         },
       },
     });
@@ -180,7 +194,7 @@ describe('migration new --from on an empty migrations directory', () => {
 
     expect(await scaffold(empty, from)).toMatchObject({
       exitCode: 0,
-      data: { from: null, to: HASH_TO },
+      data: { path: expect.any(String), to: HASH_TO },
     });
   });
 

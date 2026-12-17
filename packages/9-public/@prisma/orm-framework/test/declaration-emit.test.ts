@@ -188,6 +188,7 @@ describe('declaration emit of an exported contract, of rows read through one, or
   it('has a source per contract shape and database', () => {
     expect(sources).toEqual([
       'citext.ts',
+      'decimal-rows.ts',
       'index-type-mariadb.ts',
       'index-type-mysql.ts',
       'index-type-postgres.ts',

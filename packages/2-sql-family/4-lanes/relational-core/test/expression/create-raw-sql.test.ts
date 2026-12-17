@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ColumnRef, ParamRef, RawExpr, type RawSqlLiteral } from '../../src/exports/ast';
-import { buildOperation, createRawSql, param } from '../../src/exports/expression';
+import { buildOperation, param } from '../../src/exports/expression';
+import { createRawSql } from '../../src/expression';
 
 // Stub inferer used throughout — applies simple type-based codec resolution.
 // Safe-integer integers → 'test/int'; fractions / out-of-safe-int numbers → 'test/float';

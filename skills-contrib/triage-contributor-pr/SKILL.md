@@ -130,7 +130,7 @@ gh issue view <n> --repo prisma/orm --json title,state,author,createdAt,body
 3. **The fix reaches the layer that has the bug.** Plumbing an option through one layer only counts if the layer beneath already honours it — verify that, do not assume it.
 4. **A test fails without the change.** See the constraint below before running anything.
 5. **The fix covers every place the bug occurs.** Search the PR's base branch (`baseRefName` from step 4), not `main` by default, and the code the PR adds, for the same mistake in the other database targets, in the other family (SQL and MongoDB), and along the other code paths the same value passes through. Cite `file:line` for each occurrence the PR leaves unfixed, or say what you searched for and that you found none.
-6. **The fix keeps values exact.** These types exist to hold values a JavaScript number would round. Flag `Number()` on a `Decimal`, `bigint` or 64-bit integer unless the code first proves the conversion is exact (a safe-integer check works for integers; no range check makes a `Decimal` exact), and any `valueOf`/`Symbol.toPrimitive` override on a value class meant to make `<`, `>` or arithmetic work, whether it returns a number (rounds) or a string (compares as text). Native `bigint` comparison and arithmetic are exact apart from division, which drops the fraction; for `Decimal` the answer is its methods (`a.lt(b)`). See [PR triage](../../docs/oss/pr-triage.md#step-3--is-the-bug-real-and-does-the-change-fix-it).
+6. **The fix keeps values exact.** These types exist to hold values a JavaScript number would round. Flag `Number()` on a `Decimal`, `bigint` or 64-bit integer unless the code first proves the conversion is exact (a safe-integer check works for integers; no range check makes a `Decimal` exact), and any `valueOf`/`Symbol.toPrimitive` override on a value class meant to make `<`, `>` or arithmetic work, whether it returns a number (rounds) or a string (compares as text). Native `bigint` comparison and arithmetic are exact apart from division, which drops the fraction; for `Decimal` the answer is the `BigNumber` class's methods (`a.lt(b)`). See [PR triage](../../docs/oss/pr-triage.md#step-3--is-the-bug-real-and-does-the-change-fix-it).
 
 Checks 1 to 3, 5 and 6 are reading. Check 4 is execution, and that is a different risk.
 
@@ -198,10 +198,10 @@ gh api repos/prisma/orm/collaborators/<login>/permission --jq '.permission'
 
 ### 8. Direction fit
 
-Only for features and refactors on `main`. Follow [How to use this page](../../docs/design/00-purpose/vision.md#how-to-use-this-page) on the vision page and open the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list). Search the repository's own plans before answering, and cite what you find:
+Only for features and refactors on `main`. Follow [How to use this page](../../docs/design/00-purpose/vision.md#how-to-use-this-page) on the vision page and open the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list). The answer may already exist: the `prisma-8` skill says what Prisma 8 does and what it has declined, the ADRs record decisions, and the plans show work already under way. A verdict that ignores them can contradict a decision or ask for work that has started. Search them before answering, and cite what you find:
 
 ```bash
-grep -rn -i "<feature>" scorecard/ "docs/architecture docs/adrs/" projects/
+grep -rn -i "<feature>" skills/prisma-8/ "docs/architecture docs/adrs/" projects/
 ```
 
 Check whether the addition completes a symmetry we already ship — look for the sibling operations in the same surface — before treating it as a new concept.

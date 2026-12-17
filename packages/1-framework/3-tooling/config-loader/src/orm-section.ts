@@ -71,6 +71,10 @@ const contractSource = {
   format: "'psl' | 'typescript'",
   // biome-ignore lint/plugin/no-family-vocabulary: the parser names the grammar versions it parses
   'parserOptions?': { '+': 'reject', 'grammar?': "'prisma-7' | 'prisma-8'" },
+  'capabilityMixins?': [
+    { '+': 'reject', name: 'string', keys: 'string[]', description: 'string' },
+    '[]',
+  ],
 } as const;
 
 /** Each subsection's own shape, without the rules that relate subsections to one another. */
@@ -80,7 +84,11 @@ const ormSubsectionsSchema = configSchema({
   adapter: reference(configSchema({ kind: "'adapter'", ...targetLikeFields })),
   'driver?': reference(configSchema({ kind: "'driver'", ...targetLikeFields })),
   'extensions?': [reference(configSchema({ kind: "'extension'", ...targetLikeFields })), '[]'],
-  'db?': { 'connection?': reference(configSchema('unknown')) },
+  'db?': {
+    '+': 'reject',
+    'connection?': reference(configSchema('unknown')),
+    'ledgerContracts?': 'boolean',
+  },
   'contract?': {
     source: contractSource,
     output: ['path', '=', () => 'src/prisma/contract.json'],

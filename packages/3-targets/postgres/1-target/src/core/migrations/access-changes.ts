@@ -1,8 +1,8 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   MigrationAccessChange,
   MigrationPlanOperation,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { parseWireName } from '@internal/sql-schema-ir/naming';
 import { type } from 'arktype';
 import {

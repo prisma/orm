@@ -32,10 +32,10 @@ describe('data contract JSON schema', () => {
     const contract = validSqlContractJson({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               User: {
-                storage: { namespaceId: '__unbound__', table: 'User', fields: {} },
+                storage: { namespaceId: 'unbound', table: 'User', fields: {} },
                 fields: { name: field },
               },
             },
@@ -45,8 +45,8 @@ describe('data contract JSON schema', () => {
       storage: {
         storageHash: 'test',
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: { User: userTable },
               valueObject: { Address: { fields: { city: field } } },
@@ -78,7 +78,7 @@ describe('data contract JSON schema', () => {
           ? {
               models: {
                 User: {
-                  storage: { namespaceId: '__unbound__', table: 'User', fields: {} },
+                  storage: { namespaceId: 'unbound', table: 'User', fields: {} },
                   fields: { tags: { type: text, nullable: false, many } },
                 },
               },
@@ -143,7 +143,7 @@ describe('data contract JSON schema', () => {
                 control: 'managed',
                 valueSet: {
                   plane: 'storage',
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   entityKind: 'valueSet',
                   entityName: 'user_status',
                 },
@@ -164,6 +164,45 @@ describe('data contract JSON schema', () => {
       valid: true,
       errors: null,
     });
+  });
+
+  it.each([
+    {
+      kind: 'a bare and an ordered column',
+      columns: ['id', { name: 'score', direction: 'desc' }],
+      valid: true,
+    },
+    {
+      kind: 'a column that only sets nulls',
+      columns: [{ name: 'score', nulls: 'first' }],
+      valid: true,
+    },
+    { kind: 'an object column with only a name', columns: [{ name: 'score' }], valid: false },
+    {
+      kind: 'an object column with an unknown key',
+      columns: [{ name: 'score', direction: 'desc', collate: 'C' }],
+      valid: false,
+    },
+  ])('index columns: $kind', ({ columns, valid }) => {
+    const validate = compileGeneratedSchema();
+    const contract = validSqlContractJson({
+      storage: storageWithNamespacedTables({
+        storageHash: 'test',
+        tables: {
+          User: {
+            columns: {
+              id: { codecId: 'pg/text@1', dataType: 'pg/text', nullable: false },
+              score: { codecId: 'pg/text@1', dataType: 'pg/text', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            uniques: [],
+            indexes: [{ name: 'user_score_idx', columns, unique: false }],
+            foreignKeys: [],
+          },
+        },
+      }),
+    });
+    expect(validate(contract)).toBe(valid);
   });
 
   it('rejects a column with an unknown property', () => {
@@ -208,8 +247,8 @@ describe('data contract JSON schema', () => {
       storage: {
         storageHash: 'test',
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: { table: {}, valueObject: { Shape: { fields: { either: member } } } },
           },
         },
@@ -224,8 +263,8 @@ describe('data contract JSON schema', () => {
       storage: {
         storageHash: 'test',
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {},
               rls: { User: { kind: 'rls', tableName: 'User', enabled: true } },

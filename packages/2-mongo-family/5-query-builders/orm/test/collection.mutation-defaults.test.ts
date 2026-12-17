@@ -34,7 +34,7 @@ function input(data: Record<string, unknown>): never {
 const loginCountDefaults = buildExecutionSection({
   defaults: [
     {
-      ref: { namespace: '__unbound__', entry: 'users', field: 'loginCount' },
+      ref: { namespace: 'unbound', entry: 'users', field: 'loginCount' },
       onCreate: { kind: 'generator', id: 'seven' },
       onUpdate: { kind: 'generator', id: 'nine' },
     },
@@ -122,7 +122,7 @@ describe('ORM create paths apply onCreate defaults', () => {
     expect(defaults.calls).toEqual([
       expect.objectContaining({
         op: 'create',
-        namespace: '__unbound__',
+        namespace: 'unbound',
         entry: 'users',
         values: userData,
       }),

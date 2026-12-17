@@ -1,14 +1,12 @@
 import mariadbAdapter from '@internal/adapter-mariadb/control';
 import mariadbDriver from '@internal/driver-mariadb/control';
-import sql, {
-  parseDatabaseVersion,
-  VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
-} from '@internal/family-sql/control';
+import sql, { parseDatabaseVersion } from '@internal/family-sql/control';
+import { VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED } from '@internal/family-sql/test';
 import {
   createControlStack,
   type MigrationOperationPolicy,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import mariadb from '@internal/target-mariadb/control';

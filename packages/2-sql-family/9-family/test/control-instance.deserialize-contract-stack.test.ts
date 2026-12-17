@@ -1,14 +1,13 @@
 import {
   type ContractModel,
   type ContractValueObject,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   type AnyCodecDescriptor,
   type CodecLookupWithDescriptors,
   createDataTypeLookup,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType, sqlRawDataType } from '@internal/sql-contract/data-type';
 import { col, model, table } from '@internal/sql-contract/factories';
 import type {
@@ -348,7 +347,7 @@ describe('deserializeContract checks each column against the stack', () => {
         },
       );
       expect(() => familyInstance('Jsonb').deserializeContract(contract)).toThrow(
-        `domain.namespaces.${UNBOUND_DOMAIN_NAMESPACE_ID}.models.User.fields.name.type.typeParams: ${refusal}`,
+        `domain.namespaces.${UNBOUND_NAMESPACE_ID}.models.User.fields.name.type.typeParams: ${refusal}`,
       );
     });
 

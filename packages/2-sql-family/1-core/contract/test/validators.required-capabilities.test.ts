@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { SqlStorage } from '../src/types';
@@ -17,7 +17,7 @@ const { requiredCapabilities: _requiredCapabilities, ...contract } = createContr
 });
 
 const WRITTEN_BY_EARLIER_RELEASE =
-  'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.VALIDATION_FAILED';
+  'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.VALIDATION_FAILED';
 
 describe('the required capabilities of a stored contract', () => {
   it('are read as the list of keys the file stores, in a file of either format version', () => {

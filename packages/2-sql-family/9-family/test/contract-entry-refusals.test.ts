@@ -1,15 +1,14 @@
-import { requiredCapabilitiesFix } from '@internal/sql-contract/required-capabilities';
 import { describe, expect, it } from 'vitest';
 import {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
 } from '../src/core/contract-entry-refusals';
 
-const fix = requiredCapabilitiesFix('@prisma/orm-mysql/config', ['mysql8_4', 'mysqlDriver']);
+const lists = ['mysql8_4', 'mysqlDriver'];
 
 describe('contractNeitherPathNorEntry', () => {
   const entry =
-    "Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or to a Prisma schema's entry:\n\ncontract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }\n\nimport { mysql8_4, mysqlDriver } from '@prisma/orm-mysql/config';";
+    "Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or of a Prisma schema, such as contract: './prisma/contract.prisma', whose capabilities block lists the capabilities the contract requires:\n\ncapabilities {\n  +mysql8_4\n  +mysqlDriver\n}";
 
   it.each([
     [undefined, 'The config names no contract.'],
@@ -18,7 +17,7 @@ describe('contractNeitherPathNorEntry', () => {
       'The config\'s contract is {"path":3}, which is neither a path nor a contract entry.',
     ],
   ])('says what the config holds and what to write instead (%j)', (contract, found) => {
-    expect(contractNeitherPathNorEntry(contract, fix)).toMatchObject({
+    expect(contractNeitherPathNorEntry(contract, lists)).toMatchObject({
       code: 'CONTRACT.ARGUMENT_INVALID',
       message: `${found} ${entry}`,
     });

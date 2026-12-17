@@ -8,6 +8,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isReservedCollectionName } from '@prisma/orm-target-mongo/target/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
@@ -143,8 +144,10 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     const unsigned = await runMigrate(ctx, ['--json']);
     const signed = await runDbSign(ctx, [name, '--json']);
     const status = parseJsonOutput<{
-      readonly summary: string;
-      readonly spaces: readonly { readonly migrations: readonly { readonly status: unknown }[] }[];
+      readonly spaces: readonly {
+        readonly state: string;
+        readonly migrations: readonly { readonly status?: string }[];
+      }[];
     }>(await runMigrationStatus(ctx, ['--json']));
     const migrated = await runMigrate(ctx, ['--json']);
 
@@ -154,7 +157,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       unsigned: engineError(unsigned)?.summary,
       signed: signed.exitCode,
       status: {
-        summary: status.summary,
+        state: status.spaces[0]?.state,
         marks: status.spaces[0]?.migrations.map((migration) => migration.status),
       },
       migrated: migrated.exitCode,
@@ -167,7 +170,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       unsigned:
         "Operation collection.items.create stopped: collection items already exists, and this migration's create has no after-check that lets a run skip it",
       signed: 0,
-      status: { summary: 'Up to date', marks: [null] },
+      status: { state: 'up-to-date', marks: [undefined] },
       migrated: 0,
       items: [{ t: 'keep' }],
     });
@@ -251,8 +254,10 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     await db.collection('items_kept').drop();
     const migrated = await runMigrate(ctx, ['--json']);
     const status = parseJsonOutput<{
-      readonly summary: string;
-      readonly spaces: readonly { readonly migrations: readonly { readonly status: unknown }[] }[];
+      readonly spaces: readonly {
+        readonly state: string;
+        readonly migrations: readonly { readonly status?: string }[];
+      }[];
     }>(await runMigrationStatus(ctx, ['--json']));
     const verified = await runDbVerify(ctx, ['--json']);
 
@@ -266,13 +271,13 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       afterCopy,
       migrated: migrated.exitCode,
       status: {
-        summary: status.summary,
+        state: status.spaces[0]?.state,
         marks: status.spaces[0]?.migrations.map((migration) => migration.status),
       },
       verified: verified.exitCode,
       collections: (await db.listCollections({}, { nameOnly: true }).toArray())
         .map(({ name }) => name)
-        .filter((collection) => !collection.startsWith('_prisma'))
+        .filter((collection) => !isReservedCollectionName(collection))
         .sort(),
       items: (await documents(db, 'items')).map(({ name }) => name).sort(),
     }).toEqual({
@@ -286,7 +291,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       afterStoppedCopy: { items: 1, kept: 2 },
       afterCopy: { items: 2, kept: 2 },
       migrated: 0,
-      status: { summary: 'Up to date', marks: ['applied', 'applied', 'applied'] },
+      status: { state: 'up-to-date', marks: ['applied', 'applied', 'applied'] },
       verified: 0,
       collections: ['items', 'notes'],
       items: ['keep', 'keep 2'],
@@ -356,7 +361,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     await db.collection('orders_kept').drop();
     const migrated = await runMigrate(ctx, ['--json']);
     const status = parseJsonOutput<{
-      readonly spaces: readonly { readonly migrations: readonly { readonly status: unknown }[] }[];
+      readonly spaces: readonly { readonly migrations: readonly { readonly status?: string }[] }[];
     }>(await runMigrationStatus(ctx, ['--json']));
     const verified = await runDbVerify(ctx, ['--json']);
 

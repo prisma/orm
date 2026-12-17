@@ -3,13 +3,11 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
-import {
-  PrismaSchemaContractEntry,
-  typescriptContractEntryWithCapabilities,
-} from '@internal/family-sql/contract-entry';
+import type { PostgresControlConnection } from '@internal/driver-postgres/control';
+import { typescriptContractEntryWithCapabilities } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
+import { requiredCapabilitiesBesideSchemaFor } from '@internal/sql-contract/required-capabilities';
 import {
   prismaContract,
   rebuildOfSourceGivenNoCapabilities,
@@ -23,24 +21,23 @@ import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
-import {
-  defaultRequiredCapabilities,
-  hasDefaultRequiredCapabilities,
-} from '../contract/contract-capabilities';
+import { capabilityMixins } from '../contract/capability-mixins';
+import { hasDefaultRequiredCapabilities } from '../contract/contract-capabilities';
 import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
-import { configModule, moduleBase } from './module-base';
+import { moduleBase } from './module-base';
 import {
-  asTheContractEntry,
   defaultRequiredCapabilitiesOfReadySource,
   inDefineContract,
+  prismaSchemaDefault,
+  warnWhenPrismaSchemaDefaulted,
   warnWhenRequiredCapabilitiesDefaulted,
 } from './required-capabilities-not-listed';
 
 /**
- * The contract entry of a PostgreSQL config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires here, in `requiredCapabilities`; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
+ * The contract entry of a PostgreSQL config: a Prisma schema (`.prisma` or a glob) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
  *
- * A Prisma schema whose entry leaves the list out, or that is given as a bare path, requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns. That default is a stopgap for configs written before the list existed: Prisma 8.0 removes it and requires the list.
+ * A Prisma schema that lists them in neither place requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns. That default is a stopgap for configs written before the list existed: Prisma 8.0 removes it and requires the list.
  */
 export type PostgresContractEntry<Path extends string = string> = {
   readonly path: Path;
@@ -54,7 +51,9 @@ export interface PostgresConfigOptions<Path extends string = string> {
   readonly contract: string | PostgresContractEntry<Path> | ContractConfig;
   readonly output?: string;
   readonly db?: {
-    readonly connection?: string;
+    readonly connection?: PostgresControlConnection;
+    /** Whether commands that change the database store each migration's contract in it. Unset, where the target can store them. */
+    readonly ledgerContracts?: boolean;
   };
   readonly extensions?: readonly ControlExtensionDescriptor<'sql', 'postgres'>[];
   readonly migrations?: {
@@ -74,7 +73,7 @@ function isContractEntry(contract: object): contract is UntypedEntry {
   return Object.hasOwn(contract, 'path');
 }
 
-/** Prisma 8.0 removes its default for a missing `requiredCapabilities`, and the warning. */
+/** A Prisma schema lists its capabilities in a `capabilities` block, or in `requiredCapabilities` here; with neither, Prisma 8.0 removes its default and the warning. */
 function contractConfigFromEntry(
   entry: UntypedEntry,
   output: string,
@@ -90,29 +89,27 @@ function contractConfigFromEntry(
       hasDefaultRequiredCapabilities,
     );
   }
-  const where = `beside the contract path '${entry.path}' in the config`;
-  const requiredCapabilities = requiredCapabilitiesFor(
-    entry.requiredCapabilities === undefined
-      ? defaultRequiredCapabilities
-      : entry.requiredCapabilities,
-    where,
-  );
+  const listed = entry.requiredCapabilities;
   const config = prismaContract(entry.path, {
     output,
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
     enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-    requiredCapabilities,
-    composedExtensionPackRefs: extensions,
-  });
-  return warnWhenRequiredCapabilitiesDefaulted(
-    config,
-    asTheContractEntry(
-      new PrismaSchemaContractEntry(entry.path, configModule, defaultRequiredCapabilityLists),
-      entry.path,
+    ...ifDefined(
+      'requiredCapabilities',
+      listed === undefined
+        ? undefined
+        : requiredCapabilitiesBesideSchemaFor(
+            listed,
+            `beside the contract path '${entry.path}' in the config`,
+            defaultRequiredCapabilityLists,
+          ),
     ),
-    () => entry.requiredCapabilities === undefined,
-  );
+    composedExtensionPackRefs: extensions,
+    capabilityMixins,
+    missingRequiredCapabilities: prismaSchemaDefault,
+  });
+  return warnWhenPrismaSchemaDefaulted(config, entry.path);
 }
 
 function resolveContractConfig(
@@ -148,6 +145,16 @@ function resolveContractConfig(
   };
 }
 
+function dbOf(db: PostgresConfigOptions['db']): PostgresConfigOptions['db'] {
+  if (db === undefined) return db;
+  const { connection, ...rest } = db;
+  return typeof connection === 'object' &&
+    connection !== null &&
+    (connection.url === undefined || connection.url === '')
+    ? rest
+    : db;
+}
+
 /** The PostgreSQL `defineConfig`. */
 export function defineConfig<const Path extends string>(
   options: PostgresConfigOptions<Path>,
@@ -159,7 +166,7 @@ export function defineConfig<const Path extends string>(
     extensions,
     contract: { ...contractConfig, typesModule: contractTypesModule },
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },
-    ...ifDefined('db', options.db),
+    ...ifDefined('db', dbOf(options.db)),
     ...ifDefined('formatter', options.formatter),
   });
 }

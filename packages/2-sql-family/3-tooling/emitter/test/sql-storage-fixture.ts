@@ -1,5 +1,9 @@
-import { type Contract, coreHash, type StorageNamespace } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  coreHash,
+  type StorageNamespace,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 
 /**
  * `Contract['storage']` widened with the SQL-family `types` slot, which the

@@ -1,7 +1,8 @@
 import {
   derivedBackingIndexIsRedundant,
   leadingBackingObjectName,
-} from '@internal/sql-contract/foreign-key-materialization';
+} from '@internal/sql-contract/family-wiring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import type { SqlForeignKeyIR, SqlIndexIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { deriveBackRelationFieldName, deriveRelationFieldName, pluralize } from './name-transforms';
@@ -131,7 +132,7 @@ function detectOneToOne(fk: SqlForeignKeyIR, table: SqlTableIR): boolean {
     if (!index.unique || index.partial || index.columns === undefined) {
       continue;
     }
-    const indexCols = [...index.columns].sort();
+    const indexCols = index.columns.map(indexColumnName).sort();
     if (indexCols.length === fkCols.length && indexCols.every((c, i) => c === fkCols[i])) {
       return true;
     }

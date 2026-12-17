@@ -39,7 +39,7 @@ function contractWithNullableList(fieldName: string): Contract {
       >;
     };
   };
-  const field = json.domain.namespaces['__unbound__']!.models['User']!.fields[fieldName]!;
+  const field = json.domain.namespaces['unbound']!.models['User']!.fields[fieldName]!;
   field['nullable'] = false;
   field['many'] = { elementNullable: true };
   return json as unknown as Contract;
@@ -769,6 +769,57 @@ describe('MongoCollection terminal methods', () => {
 });
 
 describe('MongoCollection write methods', () => {
+  describe('after select()', () => {
+    const stored = { _id: 'id-1', ...defaultUserData };
+    const selected = (executor: MongoQueryExecutor) =>
+      createMongoCollection(collectionContext(contract, executor), 'User')
+        .where({ name: 'Alice' })
+        .select('name');
+
+    it('return only the selected fields from every single-document write', async () => {
+      const executor = createMockExecutor(
+        [{ insertedId: 'id-1', document: stored }],
+        [{ insertedIds: ['id-1'], documents: [stored] }],
+        [stored],
+        [stored],
+        [stored],
+      );
+      const users = selected(executor);
+      expect({
+        create: await users.create(defaultUserData),
+        createAll: await users.createAll([defaultUserData]).toArray(),
+        updateFirst: await users.updateFirst({ email: 'b@b.c' }),
+        deleteFirst: await users.deleteFirst(),
+        upsert: await users.upsert({ create: defaultUserData, update: { email: 'b@b.c' } }),
+      }).toEqual({
+        create: { name: 'Alice' },
+        createAll: [{ name: 'Alice' }],
+        updateFirst: { name: 'Alice' },
+        deleteFirst: { name: 'Alice' },
+        upsert: { name: 'Alice' },
+      });
+    });
+
+    it('return the row a read with the same selection returns, decoded against the same shape', async () => {
+      const executor = createMockExecutor([{ name: 'Alice' }], [stored]);
+      const users = selected(executor);
+      const read = await users.first();
+      const written = await users.updateFirst({ email: 'b@b.c' });
+      expect({ written, shape: executor.plans[1]?.resultShape }).toEqual({
+        written: read,
+        shape: executor.plans[0]?.resultShape,
+      });
+    });
+
+    it('return _id when it is selected', async () => {
+      const executor = createMockExecutor([{ insertedId: 'id-1', document: stored }]);
+      expect(await selected(executor).select('_id').create(defaultUserData)).toEqual({
+        _id: 'id-1',
+        name: 'Alice',
+      });
+    });
+  });
+
   describe('create()', () => {
     it('returns the written document the insert result carries, without a read', async () => {
       const stored = { _id: 'new-id-1', ...defaultUserData, loginCount: 1 };

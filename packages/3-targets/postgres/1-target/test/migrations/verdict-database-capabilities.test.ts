@@ -1,6 +1,6 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED } from '@internal/family-sql/control';
 import { verifySqlSchemaByDiff } from '@internal/family-sql/diff';
+import { VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED } from '@internal/family-sql/test';
 import type { SqlStorage as SqlStorageType } from '@internal/sql-contract/types';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';

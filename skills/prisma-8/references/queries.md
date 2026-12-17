@@ -180,8 +180,7 @@ The model is the whole row plus its relations, and each related model carries it
 
 ```ts
 import type { models, Models } from './prisma/contract';
-import type { Scalars, Shape } from '@prisma/orm-postgres/family-contract/types';
-import type { ResultType } from '@prisma/orm-postgres/components/runtime';
+import type { ResultType, Scalars, Shape } from '@prisma/orm-postgres/components/runtime';
 
 type User = typeof models.public.User; // same type as Models.public_User
 type UserRow = ResultType<typeof db.orm.public.User>; // Scalars<Models.public_User>
@@ -208,7 +207,7 @@ async function getUserWithPosts(userId: Models.public_User['id']): Promise<UserR
 type Bad = Shape<Models.public_User, { nope: {} }>;
 ```
 
-On Mongo the imports are `@prisma/orm-mongo/family-contract` and `@prisma/orm-mongo/components/runtime`; embedded documents are fields, so they stay in `Scalars`. To name a model plus some of its relations, write `Shape<Models.public_User, { '+': 'id' | 'posts' }>`, not `Pick<Models.public_User, 'id' | 'posts'>`: `Pick` demands fully loaded nested posts that no query returns. Input types (`CreateInput<Contract, 'User'>`, `MutationUpdateInput<Contract, 'User'>`, `ShorthandWhereFilter<Contract, 'public', 'User'>`) come from `@prisma/orm-postgres/orm-client`.
+On Mongo they come from `@prisma/orm-mongo/components/runtime`; embedded documents are fields, so they stay in `Scalars`. To name a model plus some of its relations, write `Shape<Models.public_User, { '+': 'id' | 'posts' }>`, not `Pick<Models.public_User, 'id' | 'posts'>`: `Pick` demands fully loaded nested posts that no query returns. Input types (`CreateInput<Contract, 'User'>`, `MutationUpdateInput<Contract, 'User'>`, `ShorthandWhereFilter<Contract, 'public', 'User'>`) come from `@prisma/orm-postgres/orm-client`.
 
 Coming from Prisma 7: `Prisma.User` → `Models.public_User` (note: now carries relations; the scalars-only row is `Scalars<Models.public_User>`); `Prisma.UserGetPayload<{ include: { posts: true } }>` → `Shape<Models.public_User, { '+': 'posts' }>`; `Prisma.UserGetPayload<{ select: { id: true; posts: { select: { title: true } } } }>` → `Shape<Models.public_User, { '+': 'id'; posts: { '+': 'title' } }>`; `Prisma.UserCreateInput` → `CreateInput<Contract, 'User'>`; `Awaited<ReturnType<typeof fn>>` → `ResultType<typeof query>`.
 

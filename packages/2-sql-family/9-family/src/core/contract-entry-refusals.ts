@@ -1,25 +1,11 @@
-import {
-  describeRefusedValue,
-  type RequiredCapabilitiesFix,
-} from '@internal/sql-contract/required-capabilities';
+import { describeRefusedValue } from '@internal/sql-contract/refused-value';
+import { capabilitiesBlockSource } from '@internal/sql-contract/required-capabilities';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
-/** The refusal of a Prisma schema the config names by its path alone, without the capabilities the contract requires: `fix` is the line its entry takes. */
-export function prismaSchemaPathWithoutCapabilities(
-  path: string,
-  fix: RequiredCapabilitiesFix,
-): StructuredError {
-  return structuredError(
-    'CONTRACT.ARGUMENT_INVALID',
-    `A Prisma schema lists the capabilities it requires in the config. Replace contract: '${path}' with:\n\ncontract: { path: '${path}', ${fix.line} }\n\n${fix.imports}`,
-    { meta: { contract: path } },
-  );
-}
-
-/** The refusal of a config whose `contract` is neither a path nor a contract entry with a string path. */
+/** The refusal of a config whose `contract` is neither a path nor a contract entry with a string path. `lists` names the mixins the `capabilities` block it shows includes, such as `['mysql8_4', 'mysqlDriver']`. */
 export function contractNeitherPathNorEntry(
   contract: unknown,
-  fix: RequiredCapabilitiesFix,
+  lists: readonly string[],
 ): StructuredError {
   const found =
     contract === undefined
@@ -27,7 +13,7 @@ export function contractNeitherPathNorEntry(
       : `The config's contract is ${describeRefusedValue(contract)}, which is neither a path nor a contract entry.`;
   return structuredError(
     'CONTRACT.ARGUMENT_INVALID',
-    `${found} Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or to a Prisma schema's entry:\n\ncontract: { path: './prisma/contract.prisma', ${fix.line} }\n\n${fix.imports}`,
+    `${found} Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or of a Prisma schema, such as contract: './prisma/contract.prisma', whose capabilities block lists the capabilities the contract requires:\n\n${capabilitiesBlockSource(lists)}`,
   );
 }
 
@@ -54,7 +40,7 @@ export function typescriptContractNotTs(targetId: string, contract: string): Str
     `The config for target "${targetId}" cannot read the contract "${contract}".`,
     {
       why: 'A TypeScript contract must be a .ts file.',
-      fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file, a folder of them, or a glob.',
+      fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file or a glob.',
       meta: { contract },
     },
   );

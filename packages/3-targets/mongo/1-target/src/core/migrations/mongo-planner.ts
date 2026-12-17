@@ -74,6 +74,12 @@ import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
+import {
+  reservedCollectionMappedBy,
+  reservedCollectionSummary,
+  reservedCollectionUses,
+  reservedCollectionWhy,
+} from './reserved-collections';
 
 export type PlanCallsResult =
   | {
@@ -148,6 +154,8 @@ function modelStoredInDestination(
 
 export interface MongoPlanOptions {
   readonly contract: unknown;
+  /** The contract space the plan is for. */
+  readonly spaceId: string;
   readonly schema: unknown;
   readonly policy: MigrationOperationPolicy;
   /** The contract the planner reads as the starting state, or `null` when it has none. */
@@ -279,6 +287,21 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
   }
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
+    const { spaceId } = options;
+    const reserved = reservedCollectionUses(spaceId, mongoContractOf(options.contract));
+    if (reserved.length > 0) {
+      return {
+        kind: 'failure',
+        conflicts: reserved.map((collection) => ({
+          kind: 'unsupportedOperation',
+          summary: reservedCollectionSummary(collection),
+          why: reservedCollectionWhy(
+            collection,
+            reservedCollectionMappedBy(spaceId, collection, options.fromContract),
+          ),
+        })),
+      };
+    }
     const statementPlan = this.#statementPlanOf(options);
     if (!statementPlan.ok) return { kind: 'failure', conflicts: statementPlan.failure };
     return this.#planFrom(options, statementPlan.value);
@@ -374,7 +397,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       statements: options.statements,
     });
     if (!plannedFills.ok) return { kind: 'failure', conflicts: [...plannedFills.failure] };
-    const fills = plannedFills.value;
+    const { fills } = plannedFills.value;
     const variants = planVariantDocumentRewrites({
       statements: options.statements,
       fromContract,
@@ -547,7 +570,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
         rewrite.statement?.kind === 'convert' ? [[rewrite.statement, [rewrite.call]] as const] : [],
       ),
       ...options.statements.flatMap((statement) => {
-        const calls = storedKeyFills.value.flatMap((fill) =>
+        const calls = storedKeyFills.value.fills.flatMap((fill) =>
           fill.statement === statement ? [fill.call] : [],
         );
         return calls.length === 0 ? [] : [[statement, calls] as const];
@@ -575,7 +598,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           [call, { kind: 'removed', subject: { kind: 'enumValue', ...enumValue } }] as const,
       ),
       ...fills.map(({ call, subject }) => [call, { kind: 'newRequired', subject }] as const),
-      ...storedKeyFills.value.flatMap(({ call, subject, text }) =>
+      ...storedKeyFills.value.fills.flatMap(({ call, subject, text }) =>
         text === undefined ? [] : [[call, { kind: 'newRequired', subject }] as const],
       ),
     ]);
@@ -667,7 +690,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           discriminatorFilter: variantDiscriminatorFilter(variant),
         }),
       ),
-      ...storedKeyFills.value.map(({ call, variant }) =>
+      ...storedKeyFills.value.fills.map(({ call, variant }) =>
         rewriteOf({
           kind: 'fillStoredKey',
           call,
@@ -712,6 +735,8 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     const allWarnings = [
       ...warnings,
       ...storedKeys.value.warnings,
+      ...plannedFills.value.warnings,
+      ...storedKeyFills.value.warnings,
       ...(match === undefined ? [] : documentsNotRewrittenWarnings(match)),
     ];
     const fieldLoss: readonly MigrationDataLoss[] = [
@@ -784,7 +809,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           subject: fill.subject,
           value: fill.text,
         })),
-        ...storedKeyFills.value.flatMap(({ call, subject, text }) =>
+        ...storedKeyFills.value.fills.flatMap(({ call, subject, text }) =>
           text === undefined ? [] : [{ operationIndex: calls.indexOf(call), subject, value: text }],
         ),
       ],

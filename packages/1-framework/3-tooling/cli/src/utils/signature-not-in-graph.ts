@@ -133,7 +133,8 @@ interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
-const MOVE_WITH_DB_UPDATE = 'Move it with db update; its data stays:';
+const MOVE_WITHOUT_RESET =
+  'db update moves the database without a reset, and asks before losing data unless the database permits it.';
 
 /** The `db update` arguments that name the target as the command was given it, or undefined when `db update` cannot reach it. */
 function reconcileArgs(
@@ -174,9 +175,13 @@ function applicationAdvice(
   const dryRun = cliCommand(found.invocation, 'db update', [...toTarget, '--dry-run']);
   const reconcile = cliCommand(found.invocation, 'db update', toTarget);
   return {
-    fix: [MOVE_WITH_DB_UPDATE, `  ${dryRun}`, `  ${reconcile}`].join('\n'),
+    fix: [
+      `${MOVE_WITHOUT_RESET} Preview the changes, then reconcile it:`,
+      `  ${dryRun}`,
+      `  ${reconcile}`,
+    ].join('\n'),
     nextActions: [
-      runCommandAction('Preview the changes', dryRun),
+      runCommandAction(`${MOVE_WITHOUT_RESET} Preview the changes`, dryRun),
       runCommandAction('Reconcile the database', reconcile),
     ],
   };
@@ -287,7 +292,7 @@ export function errorSignatureOutsideGraph(
       nextActions: [...advice.nextActions],
       meta: {
         spaceId,
-        signatureHash,
+        signature: { storageHash: signatureHash },
         targetHash,
         change: found.change,
         ...ifDefined('lastGraphHash', history?.lastGraphHash),

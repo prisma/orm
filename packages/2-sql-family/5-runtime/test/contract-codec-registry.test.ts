@@ -136,8 +136,8 @@ function createTestContract(
     storage: new SqlStorage({
       storageHash: coreHash('test'),
       namespaces: {
-        __unbound__: createTestSqlNamespace({
-          id: '__unbound__',
+        unbound: createTestSqlNamespace({
+          id: 'unbound',
           entries: { table: tableEntries },
         }),
       },
@@ -166,7 +166,7 @@ describe('ContractCodecRegistry', () => {
       extensions: [createVectorExtensionDescriptor()],
     });
 
-    const resolved = context.contractCodecs.forColumn('__unbound__', 'Doc', 'embedding');
+    const resolved = context.contractCodecs.forColumn('unbound', 'Doc', 'embedding');
     expect(resolved).toBeDefined();
     // The per-instance codec carries the column's `length` on its meta — confirms the dispatch path resolves through `factory(typeParams) (ctx)`, not the codec-id-keyed fallback.
     expect((resolved as Codec & { meta: { length: number } }).meta.length).toBe(768);
@@ -196,8 +196,8 @@ describe('ContractCodecRegistry', () => {
       extensions: [createVectorExtensionDescriptor()],
     });
 
-    const docCodec = context.contractCodecs.forColumn('__unbound__', 'Doc', 'embedding');
-    const pageCodec = context.contractCodecs.forColumn('__unbound__', 'Page', 'embedding');
+    const docCodec = context.contractCodecs.forColumn('unbound', 'Doc', 'embedding');
+    const pageCodec = context.contractCodecs.forColumn('unbound', 'Page', 'embedding');
 
     expect(docCodec).toBeDefined();
     expect(pageCodec).toBeDefined();
@@ -217,8 +217,8 @@ describe('ContractCodecRegistry', () => {
       extensions: [createNonParameterizedExtensionDescriptor()],
     });
 
-    const primaryCodec = context.contractCodecs.forColumn('__unbound__', 'User', 'primary');
-    const secondaryCodec = context.contractCodecs.forColumn('__unbound__', 'User', 'secondary');
+    const primaryCodec = context.contractCodecs.forColumn('unbound', 'User', 'primary');
+    const secondaryCodec = context.contractCodecs.forColumn('unbound', 'User', 'secondary');
 
     expect(primaryCodec).toBeDefined();
     expect(secondaryCodec).toBeDefined();
@@ -238,10 +238,8 @@ describe('ContractCodecRegistry', () => {
       extensions: [createNonParameterizedExtensionDescriptor()],
     });
 
-    expect(context.contractCodecs.forColumn('__unbound__', 'User', 'nonexistent')).toBeUndefined();
-    expect(
-      context.contractCodecs.forColumn('__unbound__', 'NoSuchTable', 'whatever'),
-    ).toBeUndefined();
+    expect(context.contractCodecs.forColumn('unbound', 'User', 'nonexistent')).toBeUndefined();
+    expect(context.contractCodecs.forColumn('unbound', 'NoSuchTable', 'whatever')).toBeUndefined();
   });
 });
 

@@ -1,8 +1,8 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   migrationStatementJson,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction, StructuredError } from '@internal/utils/structured-error';
 import { docsUrlFor } from '@internal/utils/structured-error';
@@ -370,25 +370,6 @@ export function errorQueryRunnerFactoryRequired(options?: {
 }
 
 /**
- * JSON output format not supported.
- */
-export function errorJsonFormatNotSupported(options: {
-  readonly command: string;
-  readonly format: string;
-  readonly supportedFormats: readonly string[];
-}): CliStructuredError {
-  return new CliStructuredError('CLI.JSON_FORMAT_UNSUPPORTED', 'Unsupported JSON format', {
-    why: `The ${options.command} command does not support --json ${options.format}`,
-    fix: `Use --json ${options.supportedFormats.join(' or ')}, or omit --json for human output`,
-    meta: {
-      command: options.command,
-      format: options.format,
-      supportedFormats: options.supportedFormats,
-    },
-  });
-}
-
-/**
  * Driver is required for DB-connected commands but not provided.
  */
 export function errorDriverRequired(options?: { readonly why?: string }): CliStructuredError {
@@ -662,23 +643,20 @@ export function errorUnexpected(
 }
 
 /**
- * The Prisma space in the database is behind the installed release, which every command that changes the database brings up to date first. One code whatever the cause, since the user runs the same command; `why` says what was found and `meta.situation` names it: `releaseCandidateSchema` when the records are where a release candidate kept them, `missingRow` when the space has no row, `olderContract` when its row records an earlier contract of the space.
+ * The Prisma contract space in the database is behind the installed release, which every command that changes the database brings up to date first. `why` says what was found.
  */
-export function errorPrismaSpaceBehind(options: {
+export function errorPrismaContractSpaceBehind(options: {
   readonly why: string;
-  readonly meta: {
-    readonly spaceId: string;
-    readonly situation: 'releaseCandidateSchema' | 'missingRow' | 'olderContract';
-  };
+  readonly meta: { readonly spaceId: string };
 }): CliStructuredError {
   const action = (project: string, command: string): NextAction => ({
     kind: 'run-command',
-    label: `Bring the records up to date, in a project that ${project}`,
+    label: `Bring the records Prisma keeps for itself up to date, in a project that ${project}`,
     command,
   });
   return new CliStructuredError(
-    'CONTRACT.PRISMA_SPACE_BEHIND',
-    'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
+    'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
+    'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
     {
       why: options.why,
       fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',

@@ -1,11 +1,13 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
@@ -53,7 +55,7 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},

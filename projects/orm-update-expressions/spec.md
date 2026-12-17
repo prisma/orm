@@ -235,7 +235,7 @@ The project writes two ADRs at close-out: one for the callback form (decisions 1
 - [ ] On a MySQL and a SQLite contract, the SQL query builder's `where` accepts a boolean column and `fns.and` accepts one as an operand.
 - [ ] An update that sets a boolean column from a relation condition (`u.posts.some()`) runs on Postgres, MySQL and SQLite.
 - [ ] Upgrade instructions cover the change of what a field comparison, a relation condition and the exported `and`, `or` and `not` return.
-- [ ] The rows for atomic number operations in [`scorecard/12-nested-writes-and-atomic-ops.md`](../../scorecard/12-nested-writes-and-atomic-ops.md) are updated.
+- [ ] The `prisma-8` skill's queries reference covers atomic number operations.
 - [ ] The ADRs for the callback form and for typed conditions are accepted, and ADR 203, ADR 206 and ADR 270 are amended.
 
 ## Open Questions

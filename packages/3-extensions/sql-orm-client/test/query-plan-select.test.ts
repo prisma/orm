@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   AggregateExpr,
@@ -8,7 +9,6 @@ import {
   BinaryExpr,
   CastExpr,
   CodecJsonValueProjection,
-  type CodecRef,
   ColumnRef,
   DerivedTableSource,
   EqColJoinOn,
@@ -27,7 +27,7 @@ import {
   TableSource,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';

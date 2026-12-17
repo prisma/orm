@@ -1,6 +1,5 @@
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { UnfilledValue } from '@internal/family-sql/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import {
   FillStoredKeyCall,

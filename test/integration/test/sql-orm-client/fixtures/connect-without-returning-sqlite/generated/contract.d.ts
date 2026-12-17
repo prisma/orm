@@ -17,7 +17,7 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'08960332eefb4f42784c2c70a61efde2e183fe49a6a0d10624b8aa65ca36f644'>;
+  StorageHashBase<'8fb32f81d8f25326c75ac6cd610a3728c420895e59a36e1e4103bb27f3df1226'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'83d8851013cc1f4c26b9d5eebe0f20bfb10438e2b081c59cff82b9b633a7cb8c'>;
@@ -180,7 +180,7 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
 type ParameterizedOutputTypeFunctions = never;
 
 type FieldTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly models: {
       readonly Task: {
         readonly type: { readonly output: 'bug' | 'feature'; readonly input: 'bug' | 'feature' };
@@ -205,7 +205,7 @@ export type FieldInputTypes = FieldTypesFromDomain<
   ContractBase['storage']['namespaces']
 >;
 type ColumnTypeOverrides = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly tasks: {
       readonly type: { readonly output: 'bug' | 'feature'; readonly input: 'bug' | 'feature' };
     };
@@ -228,34 +228,34 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type Bug = {
-    id: FieldOutputTypes['__unbound__']['Task']['id'];
-    ownerId: FieldOutputTypes['__unbound__']['Task']['ownerId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    id: FieldOutputTypes['unbound']['Task']['id'];
+    ownerId: FieldOutputTypes['unbound']['Task']['ownerId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'bug';
-    severity: FieldOutputTypes['__unbound__']['Bug']['severity'];
+    severity: FieldOutputTypes['unbound']['Bug']['severity'];
     owner: User | null;
     readonly [RelationKeys]?: 'owner';
   };
   export type Feature = {
-    id: FieldOutputTypes['__unbound__']['Task']['id'];
-    ownerId: FieldOutputTypes['__unbound__']['Task']['ownerId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    id: FieldOutputTypes['unbound']['Task']['id'];
+    ownerId: FieldOutputTypes['unbound']['Task']['ownerId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'feature';
-    priority: FieldOutputTypes['__unbound__']['Feature']['priority'];
+    priority: FieldOutputTypes['unbound']['Feature']['priority'];
     owner: User | null;
     readonly [RelationKeys]?: 'owner';
   };
   export type Task = {
-    id: FieldOutputTypes['__unbound__']['Task']['id'];
-    ownerId: FieldOutputTypes['__unbound__']['Task']['ownerId'];
-    title: FieldOutputTypes['__unbound__']['Task']['title'];
+    id: FieldOutputTypes['unbound']['Task']['id'];
+    ownerId: FieldOutputTypes['unbound']['Task']['ownerId'];
+    title: FieldOutputTypes['unbound']['Task']['title'];
     type: 'bug' | 'feature';
     owner: User | null;
     readonly [RelationKeys]?: 'owner';
   };
   export type User = {
-    id: FieldOutputTypes['__unbound__']['User']['id'];
-    name: FieldOutputTypes['__unbound__']['User']['name'];
+    id: FieldOutputTypes['unbound']['User']['id'];
+    name: FieldOutputTypes['unbound']['User']['name'];
     tasks: AnyTask[];
     readonly [RelationKeys]?: 'tasks';
   };
@@ -283,8 +283,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
@@ -340,12 +340,12 @@ type ContractBase = Omit<
               foreignKeys: readonly [
                 {
                   readonly source: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'tasks';
                     readonly columns: readonly ['owner_id'];
                   };
                   readonly target: {
-                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly namespaceId: 'unbound' & NamespaceId;
                     readonly tableName: 'users';
                     readonly columns: readonly ['id'];
                   };
@@ -389,12 +389,12 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly tasks: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
-    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly tasks: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
+    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Bug: {
             readonly fields: {
@@ -406,13 +406,10 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'tasks';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly severity: { readonly column: 'severity' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Task';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
           };
           readonly Feature: {
             readonly fields: {
@@ -424,13 +421,10 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'tasks';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: { readonly priority: { readonly column: 'priority' } };
             };
-            readonly base: {
-              readonly namespace: '__unbound__' & NamespaceId;
-              readonly model: 'Task';
-            };
+            readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
           };
           readonly Task: {
             readonly fields: {
@@ -454,7 +448,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly owner: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'User';
                 };
                 readonly cardinality: 'N:1';
@@ -467,7 +461,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'tasks';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly ownerId: { readonly column: 'owner_id' };
@@ -477,12 +471,9 @@ type ContractBase = Omit<
             };
             readonly discriminator: { readonly field: 'type' };
             readonly variants: {
-              readonly bug: {
-                readonly namespace: '__unbound__' & NamespaceId;
-                readonly model: 'Bug';
-              };
+              readonly bug: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Bug' };
               readonly feature: {
-                readonly namespace: '__unbound__' & NamespaceId;
+                readonly namespace: 'unbound' & NamespaceId;
                 readonly model: 'Feature';
               };
             };
@@ -501,7 +492,7 @@ type ContractBase = Omit<
             readonly relations: {
               readonly tasks: {
                 readonly to: {
-                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly namespace: 'unbound' & NamespaceId;
                   readonly model: 'Task';
                 };
                 readonly cardinality: '1:N';
@@ -513,7 +504,7 @@ type ContractBase = Omit<
             };
             readonly storage: {
               readonly table: 'users';
-              readonly namespaceId: '__unbound__';
+              readonly namespaceId: 'unbound';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };

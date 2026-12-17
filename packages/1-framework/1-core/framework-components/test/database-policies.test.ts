@@ -224,7 +224,7 @@ describe('databasePoliciesMovedFailure', () => {
       why: "The database's policies changed after this run checked them: change moved from migrate, reconcile to reconcile. Run the command again to check them anew.",
       meta: {
         reason: 'databasePolicies',
-        space: 'app',
+        spaceId: 'app',
         checkedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
         foundDatabasePolicies: found,
       },

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  capabilityKeysText,
-  capabilityUnavailableMessage,
-} from '../src/exports/capability-messages';
+import { capabilityKeysText } from '../src/capability-messages';
+import { capabilityUnavailableMessage } from '../src/exports/capability-messages';
 
 describe('capabilityKeysText', () => {
   it.each([

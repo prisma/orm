@@ -1031,6 +1031,8 @@ Each renamed name the script renames, in a file that imports it or uses it as a 
 | `withMarkerLock` | `withSignatureLock` |
 | `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
 
+Prisma 8.0 no longer publishes nine of these new names: `buildSignBootstrapQueries`, `contractHashAtSignature`, `ContractSignatureCheckResult`, `ContractSignatureCheckSection`, `ContractSignatureOperations`, `ContractSignatureReader`, `ContractSignatureRecordLike`, `ContractSignatureRow` and `SpaceSignatureRecord`. The script leaves an import of the old name as it is and lists it under `Not renamed:`. Remove that import and what uses it: these are steps of Prisma's own migration commands and signature checks, which the `prisma` command and the control client's `dbVerify` run. To read the application's contract signature from a database, call the control client's `readSignature`; `readAllSignatures` reads the signature of every contract space except the Prisma contract space, which holds Prisma's own tables. `createControlClient` comes from `@prisma/orm-toolchain/cli/control-api`, which no facade forwards, so the application adds `@prisma/orm-toolchain` as a dependency, and it connects the client before it reads. On a database whose Prisma tables still have the layout of an earlier release, both fail with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` until the Prisma contract space is applied: by the client's `bringPrismaContractSpaceUpToDate`, which writes to the database, or by `prisma db init`, `db update`, `db migrate` or `db sign`.
+
 #### Run the script
 
 Commit your work first, so the script's changes can be reviewed and undone with git. Then run the script that sits beside this guide in the `prisma-8` skill, from the folder that holds the skills copy, usually the project root, and give it the folder to work on; `.` is the working directory, which is also the default. With the copy in `.agents/`:
@@ -1332,6 +1334,8 @@ contract: prismaContract('./prisma/contract.prisma', {
 A source given no `requiredCapabilities` and passed to the PostgreSQL `defineConfig`, as `contract: prismaContract(...)`, still works until Prisma 8.0, a schema with a scalar list or `@@check` included: it is read with the newest version's list and the driver's, its contract requires them, and `prisma contract emit` warns and shows the `requiredCapabilities` line above with its import.
 
 A config built with the core `defineConfig`, from `@prisma/orm-toolchain/cli/config-types` or `@prisma/orm-framework/config/config-types`, which names the target, adapter and driver itself, gets no default, because only the PostgreSQL `defineConfig` knows it. A source given no `requiredCapabilities` writes, on the next `prisma contract emit`, a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. So add `requiredCapabilities: [...postgres18, ...postgresDriver]` to the source, and `import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';` to the config, before emitting.
+
+Prisma 8.0 keeps publishing the generic `defineConfig` on `@prisma/orm-toolchain/cli/config-types`, for a config that names its own family, target, adapter and driver. A config that fits its facade's options may instead import `defineConfig` from the facade's `config` path, such as `@prisma/orm-postgres/config`, which supplies those four itself.
 
 Then emit and sign, as in steps 3 and 4 above.
 
@@ -2055,8 +2059,19 @@ A column a project added to `_prisma_marker` or `_prisma_ledger`, generated or n
 The first command also stops on an object that takes one of Prisma's table names, `prisma_signatures`, `prisma_config` or `prisma_ledger`, in any letter case:
 
 - An index or view of one of these names always stops it. SQLite cannot rename an index or a view: drop it and create it again under another name.
-- A project table of one of these names stops it, unless Prisma can take it as its own. Prisma takes a table whose columns are exactly Prisma's, with Prisma's types and nullability. Once `prisma_signatures` has the four columns every release reads (`space`, `core_hash`, `profile_hash`, `invariants`), it also takes all three tables with extra columns, because a later release may have added them; each table must still have every one of Prisma's columns, with Prisma's types and nullability. For example, a `prisma_config` with columns `id`, `policies` and `theme` stops the command on a database without Prisma's tables but is taken once `prisma_signatures` is Prisma's, while a `prisma_ledger` that lacks `operations`, or whose `operations` is not `TEXT NOT NULL`, always stops it. Map the model to another table name in the contract, and rename the table with `ALTER TABLE "<table>" RENAME TO <new name>` before running the command.
+- A project table of one of these names stops it, unless Prisma can take it as its own. Prisma takes a table whose columns are exactly Prisma's, with Prisma's types and nullability. Once `prisma_signatures` has the four columns every release reads (`space`, `core_hash`, `profile_hash`, `invariants`), it also takes all three tables with extra columns, because a later release may have added them; each table must still have every one of Prisma's columns, with Prisma's types and nullability. For example, a `prisma_config` with columns `id`, `policies` and `theme` stops the command on a database without Prisma's tables but is taken once `prisma_signatures` is Prisma's, while a `prisma_ledger` that lacks `operations`, or whose `operations` is not `TEXT NOT NULL`, always stops it. To rename a project's table, follow the steps below.
 - The planner refuses a contract that declares a table of one of these names.
+
+**Renaming a project's own table of one of Prisma's names.** A table no model maps to, one the application creates and uses itself, is renamed by hand: `ALTER TABLE "<table>" RENAME TO <other name>`, then change the code that names it. The steps below are for a table a model maps to. The first command stops before it changes anything, so each database is still as the release the project used before left it. Rename the table with that release, through a migration, and not by hand: a table renamed by hand leaves the application's contract signature at a contract whose table no longer exists, and only `db sign` could move it, which a database whose change policy permits only migrations refuses.
+
+1. Keep, or put back, the Prisma release the project used before, and run steps 2 to 4 with it.
+2. Map the model to another table name in the contract, and emit the contract.
+3. Run `prisma migration plan`. Read the migration: it must rename the table (`ALTER TABLE … RENAME TO`). If it drops the table or creates a new one instead, stop and tell the user, since applying it would lose the table's data.
+4. Apply it to every database the project deploys to with `prisma db migrate`, which a database whose change policy permits only migrations accepts. A project that changes its databases with `db update` and has no migrations runs `prisma db update` instead, and reads its plan the same way.
+5. Upgrade to this release. If the project has migrations and a database may ever be set up from empty, plan a baseline: `prisma migration plan --from @empty --name baseline`. This release creates `prisma_signatures`, `prisma_config` and `prisma_ledger` before the project's migrations run, so an older migration that creates a table of one of those names would stop on a new database; `db migrate` takes the shortest path from the empty contract, which is the baseline.
+6. Run `prisma db migrate`, or `prisma db update`, as usual.
+
+The baseline provides no invariants. If the ref a new database is migrated to requires invariants, `db migrate` keeps to the older path, which stops on the migration that creates the table; stop and tell the user, who decides how the project's history should provide those invariants without that migration.
 
 ## `db init` and `db update` advance the `db` ref by the same rule as `db migrate`
 
@@ -2135,6 +2150,8 @@ resolveContractRef(input, {
   migrationDirResolution: { cwd: process.cwd(), spaceMigrationsDir: join(projectDir, 'migrations/app') },
 });
 ```
+
+Prisma 8.0 no longer publishes `resolveContractRef`, `resolveContractRefToSnapshot`, `resolveFromForPlan` or `resolveToForPlan`: only the toolchain's own commands use them, and the `prisma` command resolves contract references itself. If your code resolves them directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 The same field goes in the options of `resolveContractRefToSnapshot`, `resolveFromForPlan` and `resolveToForPlan`.
 
@@ -2463,6 +2480,8 @@ Sets of values that a later 8.x release may grow now say so in their types. Each
 - the `format` of a contract source (`ContractSourceProvider`, as `loadConfig()`, `loadConfigForFile()` and `loadConfigForSections()` return it in `contract.source`), which gains a member whose `format` is a `FutureCase`;
 - the `setting` and `subject` of the MongoDB contract builder's refusals (`BuildRefusal`, in a `BuildFailure`);
 - what the SQL contract DSL hands back: the state `RelationBuilder.build()` returns (its `kind`, and the `kind` and `source` of its `toModel` and `through`) and the `source` of a `TargetFieldRef` from `constraints.ref()`.
+
+Prisma 8.0 no longer publishes `classifyInstalledSpaceRow`: only the toolchain's own commands use it, and `db migrate`, `db init` and `db update` classify each installed contract space themselves.
 
 What to do:
 

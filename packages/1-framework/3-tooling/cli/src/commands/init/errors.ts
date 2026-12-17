@@ -192,34 +192,6 @@ export function errorInitStrictProbeWithoutProbe(): CliStructuredError {
 }
 
 /**
- * Dependency installation failed. Files scaffolded before the install step are already on disk;
- * `meta.filesWritten` carries the list so a follow-up agent can resume manually. Maps to exit code
- * `4 = INSTALL_FAILED`.
- */
-export function errorInitInstallFailed(options: {
-  readonly addCommand: string;
-  readonly addDevCommand: string;
-  readonly emitCommand: string;
-  readonly filesWritten: readonly string[];
-  readonly stderrLines: readonly string[];
-}): CliStructuredError {
-  const trimmed = options.stderrLines.map((s) => s.trim()).filter(Boolean);
-  const why =
-    trimmed.length === 0
-      ? 'The package manager exited with an error.'
-      : `The package manager exited with: ${trimmed[0]}`;
-  return new CliStructuredError('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
-    why,
-    fix: `Install manually:\n  ${options.addCommand}\n  ${options.addDevCommand}\nThen run \`${options.emitCommand}\` to emit the contract.`,
-    docsUrl: docsUrlFor('CLI.INIT_INSTALL_FAILED'),
-    meta: {
-      filesWritten: options.filesWritten,
-      stderr: trimmed,
-    },
-  });
-}
-
-/**
  * The user's project manifest (typically `package.json`) failed to parse
  * as JSON. Init reads the manifest to merge `scripts` (FR3.5) and to
  * skip `@types/node` when it is already declared (FR2.1); a malformed
@@ -290,28 +262,6 @@ export function errorInitProbeFailed(options: {
     why: `\`--probe-db\` could not complete and \`--strict-probe\` was set: ${options.cause}`,
     fix: 'Confirm `DATABASE_URL` points at a reachable server, or drop `--strict-probe` to treat probe failures as warnings.',
     docsUrl: docsUrlFor('CLI.INIT_PROBE_FAILED'),
-    meta: {
-      filesWritten: options.filesWritten,
-      cause: options.cause,
-    },
-  });
-}
-
-/**
- * `prisma-cli contract emit` failed after a successful install. Surface
- * the underlying error so the user can fix it and re-run; files and
- * dependencies remain on disk untouched. Maps to exit code
- * `5 = EMIT_FAILED`.
- */
-export function errorInitEmitFailed(options: {
-  readonly emitCommand: string;
-  readonly filesWritten: readonly string[];
-  readonly cause: string;
-}): CliStructuredError {
-  return new CliStructuredError('CLI.INIT_EMIT_FAILED', 'Failed to emit contract', {
-    why: `\`prisma-cli contract emit\` failed: ${options.cause}`,
-    fix: `Inspect your contract file, fix the underlying issue, then re-run \`${options.emitCommand}\`. Pass \`-v\` for the full error envelope.`,
-    docsUrl: docsUrlFor('CLI.INIT_EMIT_FAILED'),
     meta: {
       filesWritten: options.filesWritten,
       cause: options.cause,
@@ -773,7 +723,7 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
   const { packageName, packages, packageManager } = options;
   const restoreCommand = formatInstallCommand(packageManager);
   const addCommand = (specifiers: readonly string[]) =>
-    [packageManager, ...formatAddArgs(packageManager, [...specifiers])].join(' ');
+    [packageManager, ...formatAddArgs([...specifiers])].join(' ');
   const steps: string[] = packages.flatMap((pkg) => {
     switch (pkg.fix.case) {
       case 'change-exact':

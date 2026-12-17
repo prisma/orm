@@ -1,6 +1,7 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { executeContractEmit } from '@internal/cli/control-api';
+import { executeContractEmit } from '@internal/cli/contract-emit';
 import type { PrismaConfig } from '@internal/config/config-types';
+import { defineConfig as coreDefineConfig } from '@internal/config/config-types';
 import { createControlStack } from '@internal/framework-components/control';
 import { hasPslInterpreter } from '@internal/psl-parser/interpret';
 import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/psl-parser/test';
@@ -13,7 +14,7 @@ import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { ifDefined } from '@internal/utils/defined';
 import { join, resolve } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
-import { controlComponents } from '../../src/config/components';
+import { contractTypesModule, controlComponents } from '../../src/config/components';
 import { defineConfig } from '../../src/config/define-config';
 import { postgres17, postgres18, postgresDriver } from '../../src/contract/contract-capabilities';
 import { defineContract } from '../../src/contract/define-contract';
@@ -82,7 +83,11 @@ describe('the contract entry of the config', () => {
   it('refuses an empty list', () => {
     expect(() =>
       defineConfig({ contract: { path: './prisma/contract.prisma', requiredCapabilities: [] } }),
-    ).toThrow(expect.objectContaining({ message: `${stateTheList} The list is empty.` }));
+    ).toThrow(
+      expect.objectContaining({
+        message: `${stateTheList} The list is empty. List them in a capabilities block in your schema instead: delete requiredCapabilities beside the contract path './prisma/contract.prisma' in the config, and add this to your schema:\n\ncapabilities {\n  +postgres18\n  +postgresDriver\n}`,
+      }),
+    );
   });
 
   it('refuses a capability set, as the removed capabilities option took, as not a list', () => {
@@ -180,33 +185,35 @@ describe('contract emit', () => {
   });
 });
 
+const block = 'capabilities {\n  +postgres18\n  +postgresDriver\n}';
+
+function blockNotListed(sourceId: string) {
+  return {
+    code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
+    message: `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Add this to your schema:\n\n${block}`,
+    sourceId,
+    severity: 'warning',
+    data: { block },
+  };
+}
+
 describe('contract emit for a contract that lists no required capabilities', () => {
   const notListed = (where: string, line: string, imports: string) =>
     `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this ${where}, with its import:\n\n${line}\n\n${imports}`;
-  const configImports = "import { postgres18, postgresDriver } from '@internal/postgres/config';";
 
   it.each([
     ['a bare path', (schemaPath: string) => schemaPath],
     ['an entry without the list', (schemaPath: string) => ({ path: schemaPath })],
   ])(
-    'writes the newest version’s list and the driver’s for a Prisma schema given as %s, and warns once with the entry to write',
+    'writes the newest version’s list and the driver’s for a Prisma schema given as %s, and warns once with the block to add',
     async (_, contractOf) => {
       const { dir, schemaPath } = await schemaDir();
 
       const result = await emitted(defineConfig({ contract: contractOf(schemaPath) }), dir);
 
-      const line = `contract: {\n  path: ${JSON.stringify(schemaPath)},\n  requiredCapabilities: [...postgres18, ...postgresDriver],\n}`;
       expect(result).toEqual({
         requiredCapabilities: withTheDriver,
-        warnings: [
-          {
-            code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
-            message: notListed('as the contract entry in the config', line, configImports),
-            sourceId: schemaPath,
-            severity: 'warning',
-            data: { line, imports: configImports },
-          },
-        ],
+        warnings: [blockNotListed(schemaPath)],
       });
     },
   );
@@ -253,24 +260,44 @@ describe('contract emit for a ready contract source given no required capabiliti
       ...ifDefined('requiredCapabilities', capabilities),
     });
 
-  it('writes the newest version’s list and the driver’s for prismaContract, and warns once with the option to add', async () => {
+  it('writes the newest version’s list and the driver’s for prismaContract, and warns once with the block to add', async () => {
     const { dir, schemaPath } = await schemaDir();
 
     const result = await emitted(defineConfig({ contract: prismaSchemaSource(schemaPath) }), dir);
 
-    const line = 'requiredCapabilities: [...postgres18, ...postgresDriver]';
-    const imports = "import { postgres18, postgresDriver } from '@internal/postgres/config';";
     expect(result).toEqual({
       requiredCapabilities: withTheDriver,
-      warnings: [
-        {
-          code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
-          message: `Your contract does not list the capabilities it requires, so it requires those of the newest PostgreSQL version and of the driver. Prisma 8.0 removes this default and requires the list. Write this in the options of the contract source given to defineConfig, with its import:\n\n${line}\n\n${imports}`,
-          sourceId: schemaPath,
-          severity: 'warning',
-          data: { line, imports },
-        },
-      ],
+      warnings: [blockNotListed(schemaPath)],
+    });
+  });
+
+  it('warns even when the control policy gives load a new contract object', async () => {
+    const { dir, schemaPath } = await schemaDir();
+    const source = prismaContract(schemaPath, {
+      target: postgresPackRef,
+      createNamespace: postgresCreateNamespace,
+      enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
+      defaultControlPolicy: 'external',
+    });
+
+    const result = await emitted(defineConfig({ contract: source }), dir);
+
+    expect(result).toEqual({
+      requiredCapabilities: withTheDriver,
+      warnings: [blockNotListed(schemaPath)],
+    });
+  });
+
+  it('reads a block that includes the mixins PostgreSQL supplies, and warns nothing', async () => {
+    const { dir, schemaPath } = await schemaDir(
+      'capabilities {\n  +postgres17\n  +postgresDriver\n}\n\nmodel User {\n  id Int @id\n}\n',
+    );
+
+    const result = await emitted(defineConfig({ contract: prismaSchemaSource(schemaPath) }), dir);
+
+    expect(result).toEqual({
+      requiredCapabilities: ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[17]],
+      warnings: [],
     });
   });
 
@@ -323,6 +350,7 @@ describe('contract emit for a ready contract source given no required capabiliti
     const bound = bindPslSchema('// use prisma-8\nmodel User {\n  id Int @id\n}\n', {
       sourceId: 'contract.prisma',
       context,
+      ...ifDefined('capabilityMixins', wrapped.capabilityMixins),
     });
 
     const result = wrapped.interpret(bound, context);
@@ -378,6 +406,100 @@ describe('contract emit for a ready contract source given no required capabiliti
     expect(result).toEqual({
       requiredCapabilities: postgresCapabilitiesByVersion[17],
       warnings: [],
+    });
+  });
+});
+
+describe('contract emit for a Prisma schema with a capabilities block', () => {
+  const usualBlock =
+    'capabilities {\n  +postgres17\n  +postgresDriver\n}\n\nmodel User {\n  id Int @id\n}\n';
+  const listedByPostgres17 = ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[17]];
+
+  async function emittedJson(config: PrismaConfig<'sql', 'postgres'>, dir: string) {
+    const result = await executeContractEmit({ config, cwd: dir, outputPath: dir });
+    return {
+      contract: JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8')),
+      warnings: result.sourceWarnings ?? [],
+    };
+  }
+
+  it('writes the list and profile hash of the TypeScript contract that spreads the same lists, and warns nothing', async () => {
+    const { dir, schemaPath } = await schemaDir(usualBlock);
+    const typescriptDir = await scratchDir('postgres-required-capabilities-');
+    tempDirs.push(typescriptDir);
+
+    const fromBlock = await emittedJson(defineConfig({ contract: { path: schemaPath } }), dir);
+    const fromTypescript = await emittedJson(
+      defineConfig({
+        contract: typescriptContract(
+          defineContract({ requiredCapabilities: [...postgres17, ...postgresDriver] }),
+        ),
+      }),
+      typescriptDir,
+    );
+
+    expect({
+      requiredCapabilities: fromBlock.contract.requiredCapabilities,
+      profileHash: fromBlock.contract.profileHash,
+      warnings: fromBlock.warnings,
+    }).toEqual({
+      requiredCapabilities: listedByPostgres17,
+      profileHash: fromTypescript.contract.profileHash,
+      warnings: [],
+    });
+  });
+
+  it('refuses a block and a list in the config, even an equal one, naming both and the line to delete', async () => {
+    const { dir, schemaPath } = await schemaDir(usualBlock);
+
+    const refused = await executeContractEmit({
+      config: defineConfig({
+        contract: { path: schemaPath, requiredCapabilities: [...postgres17, ...postgresDriver] },
+      }),
+      cwd: dir,
+      outputPath: dir,
+    }).catch((error: unknown) => error);
+
+    expect(JSON.stringify(refused)).toContain(
+      `Your contract lists the capabilities it requires twice: in the capabilities block of contract.prisma, and in requiredCapabilities beside the contract path '${schemaPath}' in the config.`,
+    );
+  });
+
+  it('reads a block in the normal form through the framework defineConfig, which supplies no mixins', async () => {
+    const { dir, schemaPath } = await schemaDir(
+      `capabilities {\n${listedByPostgres17.map((key) => `  ${key}`).join('\n')}\n}\n\nmodel User {\n  id Int @id\n}\n`,
+    );
+    const config = coreDefineConfig({
+      ...controlComponents,
+      contract: {
+        ...prismaContract(schemaPath, {
+          target: postgresPackRef,
+          createNamespace: postgresCreateNamespace,
+          enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
+        }),
+        typesModule: contractTypesModule,
+      },
+    });
+
+    const typescriptDir = await scratchDir('postgres-required-capabilities-');
+    tempDirs.push(typescriptDir);
+
+    const result = await emittedJson(config, dir);
+    const fromTypescript = await emittedJson(
+      defineConfig({
+        contract: typescriptContract(
+          defineContract({ requiredCapabilities: [...postgres17, ...postgresDriver] }),
+        ),
+      }),
+      typescriptDir,
+    );
+
+    expect({
+      requiredCapabilities: result.contract.requiredCapabilities,
+      profileHash: result.contract.profileHash,
+    }).toEqual({
+      requiredCapabilities: listedByPostgres17,
+      profileHash: fromTypescript.contract.profileHash,
     });
   });
 });

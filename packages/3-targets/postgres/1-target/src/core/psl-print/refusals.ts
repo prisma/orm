@@ -7,17 +7,16 @@ import type { AuthoringTypeConstructorCall } from '@internal/framework-component
  * printer found the case.
  */
 
-import type {
-  Contract,
-  ContractEnum,
-  ContractField,
-  ExecutionMutationDefaultValue,
-  ScalarFieldType,
-  ValueObjectReference,
+import {
+  type Contract,
+  type ContractEnum,
+  type ContractField,
+  type ExecutionMutationDefaultValue,
+  type ScalarFieldType,
+  UNBOUND_NAMESPACE_ID,
+  type ValueObjectReference,
 } from '@internal/contract/types';
 import type { GeneratorPhase } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { isPslIdentifier, NAME_THE_PSL_SOURCE_LOSES } from '@internal/psl-parser';
 import { sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
@@ -703,7 +702,7 @@ export function refuseRelationToOtherContractSpace(input: {
     `relation "${input.modelName}.${input.fieldName}" targets model "${input.targetModel}" in contract space "${input.space}", which contract print cannot write yet.`,
     'The printer writes relations between models of this contract only.',
     KEEP_SOURCE,
-    { model: input.modelName, field: input.fieldName, space: input.space },
+    { model: input.modelName, field: input.fieldName, spaceId: input.space },
   );
 }
 
@@ -867,20 +866,6 @@ export function refuseUnwrittenNamespaces(input: {
       );
     }
   }
-}
-
-/**
- * Refuses a namespace named `unbound` that is not the late-binding namespace: PSL writes the
- * late-binding namespace as `namespace unbound`, so a block of that name reads back as it.
- */
-export function refuseNamespaceNamedUnbound(namespaceId: string): void {
-  if (namespaceId !== UNBOUND_PSL_NAMESPACE_NAME) return;
-  throw unsupported(
-    `namespace "${namespaceId}" cannot be written in Prisma 8 PSL, because \`namespace ${UNBOUND_PSL_NAMESPACE_NAME}\` is how PSL writes the late-binding namespace.`,
-    `The PSL source reads \`namespace ${UNBOUND_PSL_NAMESPACE_NAME}\` as the late-binding namespace "${UNBOUND_NAMESPACE_ID}", so everything in this namespace would move there.`,
-    'Rename the namespace, or keep authoring this contract in its current source.',
-    { namespaceId },
-  );
 }
 
 /** Refuses top-level `meta` entries: the PSL source reads back an empty `meta`. */

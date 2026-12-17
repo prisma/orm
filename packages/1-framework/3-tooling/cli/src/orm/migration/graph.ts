@@ -3,10 +3,7 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import type {
-  MigrationGraphJsonResult,
-  MigrationSpaceGraphEntry,
-} from '../../commands/json/schemas';
+import type { MigrationSpaceGraphEntry } from '../../commands/json/schemas';
 import { buildReadAggregate } from '../../control-api/operations/contract-space-aggregate-loader';
 import { buildMigrationSpaceGraphEntries } from '../../control-api/operations/migration-graph';
 import {
@@ -24,20 +21,12 @@ import {
 import { createToneMigrationListStyler } from '../../utils/formatters/migration-list-styler';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
-import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import { type MigrationGraphOutput, migrationGraphOutputOf } from '../output/migration';
+import { outputSchemaSpecifier } from '../output/schema-files';
 import { displayPath, migrationsDirFor } from './paths';
 import { contractRefusalDiagnostics, unreadableFileDiagnostics } from './unreadable-files';
-
-/**
- * The `--dot` document. DOT is not a `--format` value — the engine owns that
- * flag — so the DOT text is the stdout payload in human mode and rides the json
- * result as a `dot` field alongside the graph document.
- */
-interface MigrationGraphDotResult extends MigrationGraphJsonResult {
-  readonly dot: string;
-}
 
 /**
  * The tree is a drawing for a reader; the DOT document is a graph description
@@ -47,7 +36,7 @@ interface MigrationGraphDotResult extends MigrationGraphJsonResult {
  * block is what keeps `--dot` visible there, while split sinks receive both.
  */
 function graphPresentations(inputs: {
-  readonly document: MigrationGraphJsonResult | MigrationGraphDotResult;
+  readonly document: MigrationGraphOutput;
   readonly tree: string | undefined;
   readonly dot: string | undefined;
   readonly migrationsDir: string;
@@ -59,9 +48,12 @@ function graphPresentations(inputs: {
     stdout: () =>
       dot === undefined
         ? inputs.document.spaces.flatMap((space) =>
-            space.migrations.map((migration) =>
-              dataLine([space.space, migration.name, migration.fromContract, migration.toContract]),
-            ),
+            space.migrations.map((migration) => [
+              space.spaceId,
+              migration.dirName,
+              migration.from,
+              migration.to,
+            ]),
           )
         : dot.split('\n'),
     next: () => [],
@@ -106,10 +98,11 @@ export const migrationGraphCommand = defineOrmCommand({
       'migration graph --space app',
     ],
   },
+  outputSchema: outputSchemaSpecifier('migration graph'),
   args: {
     flags: {
       space: flag.string({ brief: 'Narrow output to a single contract space', placeholder: 'id' }),
-      dot: flag.boolean({ brief: 'Emit Graphviz DOT for the app graph' }),
+      dot: flag.boolean({ brief: 'Emit Graphviz DOT for the app graph', printsDocument: true }),
       ascii: flag.boolean({ brief: 'Use ASCII glyphs (pipe-friendly)' }),
       legend: flag.boolean({ brief: 'Print a key for the tree glyphs and lane colors' }),
     },
@@ -142,10 +135,9 @@ export const migrationGraphCommand = defineOrmCommand({
       ...buildMigrationSpaceGraphEntries({ aggregate, scopedSpaces }),
     ];
     const summary = graphSummary(graphSpaces);
-    const graphDocument: MigrationGraphJsonResult = { ok: true, spaces: graphSpaces, summary };
 
     const dot = args.flags.dot ? renderMigrationGraphDot(aggregate.app.graph()) : undefined;
-    const document = dot === undefined ? graphDocument : { ...graphDocument, dot };
+    const document = migrationGraphOutputOf(graphSpaces, dot);
     const styler = createToneMigrationListStyler();
     const tree =
       dot === undefined

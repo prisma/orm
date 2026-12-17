@@ -1,5 +1,6 @@
 import type { ColumnDefault, JsonValue } from '@internal/contract/types';
-import { fewestArgumentsCall, inferredTypeConstructors } from '@internal/family-sql/psl-build';
+import { inferredTypeConstructors } from '@internal/family-sql/psl-build';
+import { fewestArgumentsCall } from '@internal/family-sql/test';
 import { instantiateAuthoringTypeConstructor } from '@internal/framework-components/authoring';
 import {
   type Codec,

@@ -30,7 +30,7 @@ import {
 function createBinderFor(symbolTable: SymbolTable, sources: PslSources) {
   const context: ContractSourceContext = {
     composedExtensions: [],
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     composedExtensionContracts: new Map(),
     authoringContributions: {
       type: {},
@@ -47,7 +47,7 @@ function createBinderFor(symbolTable: SymbolTable, sources: PslSources) {
     dataTypes: EMPTY_DATA_TYPES,
     resolvedInputs: [],
   };
-  return createBinder({ symbolTable, sources, context }).binder;
+  return createBinder({ capabilityMixins: [], symbolTable, sources, context }).binder;
 }
 
 function listMetadata<Ctx extends AttributeCtx>(type: ArgType<unknown, Ctx>) {
@@ -98,7 +98,7 @@ function contexts(): { model: AttributeSpecContext; field: FieldAttributeSpecCon
     'test.prisma',
   );
   const { symbolTable } = buildSymbolTable({
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     documents: [document],
     sources,
   });
@@ -127,7 +127,7 @@ model Base { id String }`,
       'test.prisma',
     );
     const { symbolTable } = buildSymbolTable({
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       documents: [document],
       sources,
     });

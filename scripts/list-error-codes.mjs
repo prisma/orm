@@ -2,7 +2,7 @@
 /**
  * Enumerate every published error code (ADR 239 dotted `NAMESPACE.SUBCODE`)
  * defined in production source, for the docs error-reference page at
- * https://docs.prisma.io/docs/orm/next/reference/error-reference.
+ * https://www.prisma.io/docs/orm/reference/error-reference.
  *
  * Modes:
  *   node scripts/list-error-codes.mjs                       # JSON to stdout

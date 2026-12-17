@@ -4,8 +4,8 @@
  * through the lowerer instead of hand-concatenated SQL (the byte-level
  * rendering is asserted beside the renderer in the adapter package).
  */
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { opaqueSql } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import {
@@ -45,6 +45,14 @@ describe('createIndex lowers a PostgresCreateIndex node', () => {
     expect(node.type).toBeUndefined();
     expect(node.options).toBeUndefined();
     expect(node.where).toBeUndefined();
+  });
+
+  it('carries ordered columns as written', async () => {
+    const { lowerer, received } = recordingLowerer();
+    const columns = ['tenant', { name: 'created_at', direction: 'desc', nulls: 'last' }] as const;
+    await createIndex('public', 'user', 'user_created_idx', { columns }, lowerer);
+    const node = received.find((n) => n instanceof PostgresCreateIndex) as PostgresCreateIndex;
+    expect(node.elements).toEqual({ columns });
   });
 
   it('carries unique, type, options, where, and an expression element list verbatim', async () => {

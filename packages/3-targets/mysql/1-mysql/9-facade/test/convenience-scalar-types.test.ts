@@ -77,29 +77,46 @@ const rows: readonly (readonly [
   ['BigInt(as: number, storage: bigint)', 'Int8Number', 'mysql/bigintnumber@1', undefined],
   ['Float', 'Float8', 'mysql/double@1', undefined],
   ['Float(storage: double)', 'Float8', 'mysql/double@1', undefined],
-  ['Decimal', 'NumericString(65, 30)', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal',
+    'NumericBigNumber(65, 30)',
+    'mysql/decimal-bignumber@1',
+    { precision: 65, scale: 30 },
+  ],
   [
     'Decimal(precision: 10, scale: 2)',
-    'NumericString(10, 2)',
-    'mysql/decimal@1',
+    'NumericBigNumber(10, 2)',
+    'mysql/decimal-bignumber@1',
     { precision: 10, scale: 2 },
   ],
   [
     'Decimal(precision: 40)',
-    'NumericString(40, 30)',
-    'mysql/decimal@1',
+    'NumericBigNumber(40, 30)',
+    'mysql/decimal-bignumber@1',
     { precision: 40, scale: 30 },
   ],
   [
     'Decimal(precision: 10, scale: 0)',
-    'NumericString(10, 0)',
-    'mysql/decimal@1',
+    'NumericBigNumber(10, 0)',
+    'mysql/decimal-bignumber@1',
     { precision: 10, scale: 0 },
+  ],
+  ['Decimal(as: string)', 'NumericString(65, 30)', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal(as: string, precision: 10, scale: 2)',
+    'NumericString(10, 2)',
+    'mysql/decimal@1',
+    { precision: 10, scale: 2 },
   ],
   ['String', 'Varchar(191)', 'sql/varchar@1', { length: 191 }],
   ['String(length: 40)', 'Varchar(40)', 'sql/varchar@1', { length: 40 }],
   ['String(storage: text)', 'Text', 'mysql/text@1', undefined],
-  ['Decimal?', 'NumericString(65, 30)?', 'mysql/decimal@1', { precision: 65, scale: 30 }],
+  [
+    'Decimal?',
+    'NumericBigNumber(65, 30)?',
+    'mysql/decimal-bignumber@1',
+    { precision: 65, scale: 30 },
+  ],
   ['Boolean', 'Bool', 'mysql/boolean@1', undefined],
   ['Boolean(storage: tinyint)', 'Bool', 'mysql/boolean@1', undefined],
   ['Bytes', 'Longblob', 'mysql/longblob@1', undefined],
@@ -116,7 +133,7 @@ describe('a MySQL scalar convenience type', () => {
 
   it.each(rows)('%s is a column of %s', (convenience, _explicit, codecId, typeParams) => {
     const result = emit(model(`v ${convenience}`));
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -138,14 +155,14 @@ describe('a MySQL scalar convenience type', () => {
       return JSON.parse(JSON.stringify(result.value.storage));
     };
     const tenZero = storageOf('NumericString(10, 0)');
-    expect(tenZero.namespaces['__unbound__'].entries.table.event.columns.v).toMatchObject({
+    expect(tenZero.namespaces['unbound'].entries.table.event.columns.v).toMatchObject({
       codecId: 'mysql/decimal@1',
       typeParams: { precision: 10, scale: 0 },
     });
     expect([
       storageOf('NumericString'),
       storageOf('NumericString(10)'),
-      storageOf('Decimal(precision: 10, scale: 0)'),
+      storageOf('Decimal(as: string, precision: 10, scale: 0)'),
     ]).toEqual([tenZero, tenZero, tenZero]);
   });
 
@@ -164,7 +181,7 @@ describe('a MySQL scalar convenience type', () => {
     expect(failure(model('v NumericString @default("12.5")'))).toContain(wholeNumber);
     expect(failure(model('v NumericString(10) @default("12.5")'))).toContain(wholeNumber);
     const whole = emit(model('v NumericString @default(12)'));
-    expect(whole.ok && whole.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(whole.ok && whole.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: { event: { columns: { v: { default: { kind: 'literal', value: '12' } } } } },
       },
@@ -180,7 +197,7 @@ describe('a MySQL scalar convenience type', () => {
         'ten    NumericString(10) @default("-12.00")',
       ),
     );
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -206,7 +223,7 @@ describe('a MySQL scalar convenience type', () => {
         'count  BigInt(as: number) @default(7)',
       ),
     );
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -237,7 +254,7 @@ describe('a MySQL scalar convenience type', () => {
         'nul   Json @default(json`null`)',
       ),
     );
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
@@ -260,12 +277,15 @@ describe('a MySQL scalar convenience type', () => {
 
   it('fills an unwritten scale with 30 whether or not the precision is written, so Decimal(precision: 40) has 10 digits before the point', () => {
     const result = emit(model('v Decimal(precision: 40)', 'w NumericString(40)'));
-    expect(result.ok && result.value.storage.namespaces['__unbound__']).toMatchObject({
+    expect(result.ok && result.value.storage.namespaces['unbound']).toMatchObject({
       entries: {
         table: {
           event: {
             columns: {
-              v: { codecId: 'mysql/decimal@1', typeParams: { precision: 40, scale: 30 } },
+              v: {
+                codecId: 'mysql/decimal-bignumber@1',
+                typeParams: { precision: 40, scale: 30 },
+              },
               w: { codecId: 'mysql/decimal@1', typeParams: { precision: 40, scale: 0 } },
             },
           },
@@ -345,7 +365,7 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
     );
     const columns: Readonly<
       Record<string, { readonly codecId: string; readonly typeParams?: unknown }>
-    > = contract.storage.namespaces['__unbound__']?.entries.table?.['event']?.columns ?? {};
+    > = contract.storage.namespaces['unbound']?.entries.table?.['event']?.columns ?? {};
     const shape = (name: string) => [columns[name]?.codecId, columns[name]?.typeParams];
     expect({
       id: shape('id'),
@@ -365,8 +385,8 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
       id: ['mysql/int@1', undefined],
       count: ['mysql/bigintnumber@1', undefined],
       ratio: ['mysql/double@1', undefined],
-      price: ['mysql/decimal@1', { precision: 65, scale: 30 }],
-      cents: ['mysql/decimal@1', { precision: 10, scale: 2 }],
+      price: ['mysql/decimal-bignumber@1', { precision: 65, scale: 30 }],
+      cents: ['mysql/decimal-bignumber@1', { precision: 10, scale: 2 }],
       name: ['sql/varchar@1', { length: 191 }],
       note: ['mysql/text@1', undefined],
       on: ['mysql/boolean@1', undefined],
@@ -419,7 +439,7 @@ describe('a MySQL scalar convenience type in the TypeScript builder', () => {
         ),
       );
     const tenZero = storageOf([10, 0]);
-    expect(tenZero.namespaces['__unbound__'].entries.table.Event.columns.v).toMatchObject({
+    expect(tenZero.namespaces['unbound'].entries.table.Event.columns.v).toMatchObject({
       typeParams: { precision: 10, scale: 0 },
       default: { kind: 'literal', value: '12' },
     });

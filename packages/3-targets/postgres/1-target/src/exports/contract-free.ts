@@ -48,11 +48,10 @@ export {
 export { PostgresTableSource } from '../core/ast/table-source';
 export {
   PRISMA_TABLE_NAMES,
-  PRISMA_TABLES_MISSING_WHY,
+  PRISMA_TABLES_LOCATIONS,
   PRISMA_TABLES_SCHEMA,
   type PrismaTableName,
   prismaTableLocation,
-  prismaTablesMissingSummary,
   qualifiedPrismaTable,
   RELEASE_CANDIDATE_MARKER_TABLE,
   RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,

@@ -81,31 +81,6 @@ export interface VerifyDatabaseSchemaResult {
   };
 }
 
-export interface EmitContractResult {
-  readonly contractJson: string;
-  readonly contractDts: string;
-  readonly storageHash: string;
-  readonly executionHash?: string;
-  readonly profileHash: string;
-}
-
-export interface IntrospectSchemaResult<TSchemaIR> {
-  readonly ok: true;
-  readonly summary: string;
-  readonly target: {
-    readonly familyId: string;
-    readonly id: string;
-  };
-  readonly schema: TSchemaIR;
-  readonly meta?: {
-    readonly configPath?: string;
-    readonly dbUrl?: string;
-  };
-  readonly timings: {
-    readonly total: number;
-  };
-}
-
 /** The two hashes a contract signature holds. */
 export interface ContractSignatureHashes {
   readonly storageHash: string;

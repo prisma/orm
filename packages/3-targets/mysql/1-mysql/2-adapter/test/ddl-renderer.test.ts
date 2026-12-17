@@ -1,8 +1,5 @@
 import { col, fn, lit } from '@internal/sql-relational-core/contract-free';
-import {
-  buildControlTableBootstrapQueries,
-  createTable,
-} from '@internal/target-mysql/contract-free';
+import { createTable } from '@internal/target-mysql/contract-free';
 import { describe, expect, it } from 'vitest';
 import { mysqlInlineLiteral } from '../src/core/migrations/ddl-renderer';
 import { createAdapter } from './helpers';
@@ -10,41 +7,47 @@ import { createAdapter } from './helpers';
 const where = { table: 't', column: 'c' };
 
 describe('MySQL DDL', () => {
-  it('creates the signature and ledger tables', async () => {
+  it('writes literal and expression defaults, and an inline auto-increment primary key', async () => {
     const adapter = createAdapter();
+    const now = fn('CURRENT_TIMESTAMP(3)');
     const statements = await Promise.all(
-      buildControlTableBootstrapQueries().map(
-        async (node) => (await adapter.lowerToExecuteRequest(node)).sql,
-      ),
+      [
+        createTable({
+          table: 'Keyed',
+          ifNotExists: true,
+          columns: [
+            col('space', 'varchar(191)', { notNull: true, primaryKey: true, default: lit('app') }),
+            col('updated_at', 'datetime(3)', { notNull: true, default: now }),
+            col('meta', 'text', { notNull: true, default: fn("'{}'") }),
+            col('note', 'longtext'),
+          ],
+        }),
+        createTable({
+          table: 'Counted',
+          columns: [
+            col('id', 'bigint', {
+              notNull: true,
+              primaryKey: true,
+              default: fn('autoincrement()'),
+            }),
+            col('created_at', 'datetime(3)', { notNull: true, default: now }),
+          ],
+        }),
+      ].map(async (node) => (await adapter.lowerToExecuteRequest(node)).sql),
     );
     expect(statements).toEqual([
       [
-        'CREATE TABLE IF NOT EXISTS `_prisma_marker` (',
+        'CREATE TABLE IF NOT EXISTS `Keyed` (',
         "  `space` varchar(191) NOT NULL DEFAULT 'app' PRIMARY KEY,",
-        '  `core_hash` varchar(191) NOT NULL,',
-        '  `profile_hash` varchar(191) NOT NULL,',
-        '  `contract_json` longtext,',
-        '  `canonical_version` int,',
         '  `updated_at` datetime(3) NOT NULL DEFAULT (CURRENT_TIMESTAMP(3)),',
-        '  `app_tag` text,',
         "  `meta` text NOT NULL DEFAULT ('{}'),",
-        "  `invariants` text NOT NULL DEFAULT ('[]')",
+        '  `note` longtext',
         ')',
       ].join('\n'),
       [
-        'CREATE TABLE IF NOT EXISTS `_prisma_ledger` (',
+        'CREATE TABLE `Counted` (',
         '  `id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,',
-        '  `created_at` datetime(3) NOT NULL DEFAULT (CURRENT_TIMESTAMP(3)),',
-        '  `space` varchar(191) NOT NULL,',
-        '  `migration_name` text NOT NULL,',
-        '  `migration_hash` varchar(191) NOT NULL,',
-        '  `origin_core_hash` varchar(191),',
-        '  `origin_profile_hash` varchar(191),',
-        '  `destination_core_hash` varchar(191) NOT NULL,',
-        '  `destination_profile_hash` varchar(191),',
-        '  `contract_json_before` longtext,',
-        '  `contract_json_after` longtext,',
-        '  `operations` longtext NOT NULL',
+        '  `created_at` datetime(3) NOT NULL DEFAULT (CURRENT_TIMESTAMP(3))',
         ')',
       ].join('\n'),
     ]);

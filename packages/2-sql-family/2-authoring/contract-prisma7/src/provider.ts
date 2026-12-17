@@ -11,7 +11,7 @@ import {
   validateSqlStorageConsistency,
 } from '@internal/sql-contract/validators';
 import { recordSourceGivenNoCapabilities } from '@internal/sql-contract-psl/sources-given-no-capabilities';
-import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/contract-builder';
+import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
@@ -216,9 +216,11 @@ export function prisma7Contract(
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),
   };
   if (options.requiredCapabilities === undefined) {
-    recordSourceGivenNoCapabilities(config.source, (requiredCapabilities) =>
-      prisma7Contract(schemaPath, { ...options, requiredCapabilities }),
-    );
+    recordSourceGivenNoCapabilities(config.source, {
+      kind: 'list',
+      rebuild: (requiredCapabilities) =>
+        prisma7Contract(schemaPath, { ...options, requiredCapabilities }),
+    });
   }
   return config;
 }

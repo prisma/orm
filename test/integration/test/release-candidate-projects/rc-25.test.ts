@@ -7,14 +7,16 @@ import {
 } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
-import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate';
+import { loadContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   createSnapshotContentVerifier,
   readContractSnapshotJson,
 } from '@internal/migration-tools/contract-snapshot-store';
-import { verifyMigrationHash } from '@internal/migration-tools/hash';
-import { readMigrationPackage } from '@internal/migration-tools/io';
-import { readRefs } from '@internal/migration-tools/refs';
+import {
+  readMigrationPackage,
+  verifyMigrationHash,
+} from '@internal/migration-tools/migration-reading';
+import { readRefs } from '@internal/migration-tools/ref-files';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
@@ -270,7 +272,7 @@ describe.each(projects)('the $name project, as the 8.0.0-rc.25 CLI wrote it', (p
         expect.objectContaining({
           code: 'CONTRACT.VALIDATION_FAILED',
           message: expect.stringContaining(
-            'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.VALIDATION_FAILED',
+            'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.VALIDATION_FAILED',
           ),
         }) as unknown as Error,
       );

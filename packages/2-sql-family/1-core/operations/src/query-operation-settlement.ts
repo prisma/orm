@@ -7,12 +7,12 @@ import {
   settleAggregateOverloads,
 } from '@internal/framework-components/components';
 import { structuredError } from '@internal/utils/structured-error';
+import { RENAME_ADVICE } from './rename-advice';
 import {
   createSqlOperationRegistry,
   type SqlOperationDescriptors,
   type SqlQueryOperations,
-} from './index';
-import { RENAME_ADVICE } from './rename-advice';
+} from './sql-operations';
 
 /** What settling reads of a target, adapter or extension descriptor, on either plane. */
 export interface SqlStackComponent {

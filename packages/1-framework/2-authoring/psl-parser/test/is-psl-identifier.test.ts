@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPslIdentifier } from '../src/tokenizer';
+import { isCapabilityKey, isPslIdentifier } from '../src/tokenizer';
 
 describe('isPslIdentifier', () => {
   it.each(['name', '_hidden', 'naïve', 'kebab-case', 'v2', 'Infinityx'])('accepts %s', (text) => {
@@ -16,5 +16,23 @@ describe('isPslIdentifier', () => {
     ['the infinity keyword', 'Infinity'],
   ])('rejects %s', (_, text) => {
     expect(isPslIdentifier(text)).toBe(false);
+  });
+});
+
+describe('isCapabilityKey', () => {
+  it('holds for two identifiers joined by one dot', () => {
+    expect(
+      ['db.returning', 'conn.interactiveTransactions', 'model.true', 'db.json-agg'].map(
+        isCapabilityKey,
+      ),
+    ).toEqual([true, true, true, true]);
+  });
+
+  it('fails for a key the block cannot write', () => {
+    expect(
+      ['returning', 'db.returning.now', '.returning', 'db.', 'db.NaN', 'db.json agg', 'db.1x'].map(
+        isCapabilityKey,
+      ),
+    ).toEqual([false, false, false, false, false, false, false]);
   });
 });

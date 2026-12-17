@@ -21,7 +21,7 @@ type TestCodecTypes = {
 };
 
 type TestFieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly User: {
       readonly _id: string;
       readonly name: string;
@@ -44,7 +44,7 @@ type VOContract = MongoContractWithTypeMaps<
     readonly roots: { readonly users: CrossReference & { readonly model: 'User' } };
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly User: {
               readonly fields: {
@@ -64,7 +64,7 @@ type VOContract = MongoContractWithTypeMaps<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'ContactInfo';
                   };
@@ -93,8 +93,8 @@ type VOContract = MongoContractWithTypeMaps<
     readonly storage: {
       readonly storageHash: StorageHashBase<'test-storage'>;
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: {
             readonly collection: { readonly users: MongoCollection };
@@ -185,7 +185,7 @@ test('update input accepts null for nullable value object field', () => {
 // --- Contracts with FieldOutputTypes / FieldInputTypes ---
 
 type FieldOutputTypesForUser = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly User: {
       readonly _id: string;
       readonly name: string;
@@ -196,7 +196,7 @@ type FieldOutputTypesForUser = {
 };
 
 type FieldInputTypesForUser = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly User: {
       readonly _id: string;
       readonly name: string;
@@ -223,7 +223,7 @@ type VOContractWithFieldTypes = MongoContractWithTypeMaps<
     readonly roots: { readonly users: CrossReference & { readonly model: 'User' } };
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly User: {
               readonly fields: {
@@ -243,7 +243,7 @@ type VOContractWithFieldTypes = MongoContractWithTypeMaps<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'ContactInfo';
                   };
@@ -272,8 +272,8 @@ type VOContractWithFieldTypes = MongoContractWithTypeMaps<
     readonly storage: {
       readonly storageHash: StorageHashBase<'test-storage'>;
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: {
             readonly collection: { readonly users: MongoCollection };
@@ -329,7 +329,7 @@ type ExtCodecTypes = {
 };
 
 type ExtFieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Task: {
       readonly _id: string;
       readonly title: string;
@@ -344,7 +344,7 @@ type ExtFieldOutputTypes = {
 };
 
 type ExtFieldInputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Task: {
       readonly _id: string;
       readonly title: string;
@@ -374,7 +374,7 @@ type ExtContract = MongoContractWithTypeMaps<
     };
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly Task: {
               readonly fields: {
@@ -511,8 +511,8 @@ type ExtContract = MongoContractWithTypeMaps<
     readonly storage: {
       readonly storageHash: StorageHashBase<'ext-storage'>;
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: {
             readonly collection: {

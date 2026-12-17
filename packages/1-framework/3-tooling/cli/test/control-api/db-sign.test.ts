@@ -1,4 +1,8 @@
-import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
@@ -8,18 +12,17 @@ import type {
   SpaceToSign,
 } from '@internal/framework-components/control';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   createAggregateContractSpace,
   createContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/test';
 import { blindCast } from '@internal/utils/casts';
 import type { FutureCase } from '@internal/utils/types';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { signContractSpaces } from '../../src/control-api/operations/db-sign';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 
 const LATER = 'later' as unknown as FutureCase;
 
@@ -60,16 +63,11 @@ const aggregate = createContractSpaceAggregate({
 function signatureAt(
   storageHash: string,
   invariants: readonly string[] = [],
-  meta: Record<string, unknown> = {},
 ): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: `${storageHash}-profile`,
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta,
     invariants: [...invariants],
   };
 }
@@ -95,7 +93,7 @@ function familySigning(
     },
     readDatabaseConfig: async () => {
       calls.push('readDatabaseConfig');
-      return config ?? configOfAppSignature(signatures);
+      return config ?? databaseConfig();
     },
     introspect: async () => {
       calls.push('introspect');
@@ -200,7 +198,7 @@ describe('signContractSpaces', () => {
       fix: 'Sign again, which checks the policies anew: {bin} db sign --config config/prisma.config.ts --db <url>',
       meta: {
         reason: 'databasePolicies',
-        space: 'app',
+        spaceId: 'app',
         checkedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
         foundDatabasePolicies: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
       },
@@ -329,7 +327,8 @@ describe('signContractSpaces', () => {
     const family = familySigning(
       signedEverySpace,
       () => true,
-      new Map([['app', signatureAt('old-app', [], { policies: { change: ['migrate'] } })]]),
+      new Map([['app', signatureAt('old-app')]]),
+      databaseConfig({ change: ['migrate'] }),
     );
 
     const result = await signContractSpaces({
@@ -361,12 +360,13 @@ describe('signContractSpaces', () => {
   describe('when forced', () => {
     const migrateOnly = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] };
     const signatures = new Map([
-      ['app', signatureAt('old-app', [], { policies: { change: ['migrate'] } })],
+      ['app', signatureAt('old-app')],
       ['pgvector', signatureAt('old-ext')],
     ]);
+    const config = databaseConfig({ change: ['migrate'] });
 
     it('signs every space of a database whose change policy permits only migrations, and keeps the policies it read', async () => {
-      const family = familySigning(signedEverySpace, () => true, signatures);
+      const family = familySigning(signedEverySpace, () => true, signatures, config);
 
       const result = await signContractSpaces({
         driver,
@@ -392,7 +392,7 @@ describe('signContractSpaces', () => {
     });
 
     it('returns the change policy in force, so advice names only what it permits', async () => {
-      const family = familySigning(signedEverySpace, () => false, signatures);
+      const family = familySigning(signedEverySpace, () => false, signatures, config);
 
       const result = await signContractSpaces({
         driver,
@@ -411,6 +411,7 @@ describe('signContractSpaces', () => {
         signedEverySpace,
         (contract) => contract !== extContract,
         signatures,
+        config,
       );
 
       const result = await signContractSpaces({

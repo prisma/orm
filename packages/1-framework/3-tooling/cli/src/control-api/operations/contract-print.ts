@@ -21,6 +21,8 @@ export interface ContractPrintOptions {
 
 export interface ContractPrintResult {
   readonly psl: string;
+  /** The contract's required capabilities, which the printed schema lists in a `capabilities` block. */
+  readonly requiredCapabilities: readonly string[];
   readonly sourceSettings: PslSourceSettings;
   readonly sourceWarnings: readonly ContractSourceDiagnostic[];
 }
@@ -82,7 +84,9 @@ export async function executeContractPrint(
     psl: dependencies.printPsl(document, {
       pslBlockDescriptors: stack.authoringContributions.pslBlockDescriptors,
       description,
+      requiredCapabilities: contract.requiredCapabilities,
     }),
+    requiredCapabilities: contract.requiredCapabilities,
     sourceSettings,
     sourceWarnings,
   };

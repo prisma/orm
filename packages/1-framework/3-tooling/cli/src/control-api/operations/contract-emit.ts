@@ -243,7 +243,7 @@ export async function executeContractEmit(
           )
         : undefined;
 
-    const validationWarning = validateContractDeps(
+    const typePackages = validateContractDeps(
       [
         typesModule,
         ...[
@@ -253,7 +253,7 @@ export async function executeContractEmit(
         ].map((spec) => spec.package),
       ],
       dirname(outputDtsPath),
-    ).warning;
+    );
 
     return {
       storageHash: emitResult.storageHash,
@@ -272,7 +272,11 @@ export async function executeContractEmit(
         'snapshotLeftAlone',
         snapshotProfile?.kind === 'left-alone' ? snapshotProfile.snapshot : undefined,
       ),
-      ...ifDefined('validationWarning', validationWarning),
+      ...ifDefined('validationWarning', typePackages.warning),
+      ...ifDefined(
+        'missingTypePackages',
+        typePackages.missing.length > 0 ? typePackages.missing : undefined,
+      ),
       ...ifDefined('sourceWarnings', sourceWarnings.length > 0 ? sourceWarnings : undefined),
     };
   });

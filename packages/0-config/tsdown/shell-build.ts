@@ -37,6 +37,7 @@ interface InternalPackage {
   readonly subpaths: readonly string[] | undefined;
   readonly outsideAggregate: readonly string[];
   readonly privateEntries: readonly string[];
+  readonly schemaFiles: string | undefined;
   readonly shell: ShellName;
   readonly exports: Record<string, unknown>;
   readonly dependencies: Record<string, string>;
@@ -239,22 +240,62 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     ),
   );
 
+  const schemaFiles = publishedSchemaFiles(internals, shellDir);
+
   return defineConfig({
     entry,
-    copy: (shell.copy ?? []).map((pattern) => ({ from: resolve(repoRoot, pattern) })),
+    copy: [
+      ...(shell.copy ?? []).map((pattern) => ({ from: resolve(repoRoot, pattern) })),
+      ...schemaFiles.map(({ from, to }) => ({ from, to })),
+    ],
     skipNodeModulesBundle: false,
     define: publishedModuleBaseDefine(shellName, internals),
     external: isExternalPackage,
     dts: { enabled: true, sourcemap: true },
     exports: {
       enabled: 'local-only',
-      customExports: (exports: Record<string, unknown>) => shellExports(exports, privateEntryNames),
+      customExports: (exports: Record<string, unknown>) => ({
+        ...shellExports(exports, privateEntryNames),
+        ...Object.fromEntries(schemaFiles.map(({ subpath, target }) => [subpath, target])),
+      }),
       bin: false,
     },
     plugins: [crossShellRewritePlugin(shellName)],
     hooks: {
       'build:done': () => assertAggregatesComplete(shellName, shellDir, aggregates),
     },
+  });
+}
+
+interface PublishedSchemaFile {
+  readonly from: string;
+  readonly to: string;
+  readonly subpath: string;
+  readonly target: string;
+}
+
+/** The `*.schema.json` files each package's `schemaFiles` folder holds, copied to `dist/<entry>/` and exported as `./<entry>/<file>`. */
+function publishedSchemaFiles(
+  internals: readonly InternalPackage[],
+  shellDir: string,
+): readonly PublishedSchemaFile[] {
+  return internals.flatMap((pkg) => {
+    if (pkg.schemaFiles === undefined) return [];
+    const folder = join(pkg.absDir, pkg.schemaFiles);
+    if (!existsSync(folder)) {
+      throw new ShellConfigError(
+        `${pkg.name} names schemaFiles ${pkg.schemaFiles}, which does not exist`,
+      );
+    }
+    return readdirSync(folder)
+      .filter((file) => file.endsWith('.schema.json'))
+      .sort()
+      .map((file) => ({
+        from: join(folder, file),
+        to: join(shellDir, 'dist', pkg.entry),
+        subpath: `./${pkg.entry}/${file}`,
+        target: `./dist/${pkg.entry}/${file}`,
+      }));
   });
 }
 
@@ -532,6 +573,7 @@ function readAllInternalPackages(repoRoot: string): Map<string, InternalPackage>
         subpaths: mapping.subpaths,
         outsideAggregate: mapping.outsideAggregate ?? [],
         privateEntries: mapping.privateEntries ?? [],
+        schemaFiles: mapping.schemaFiles,
         shell: shellName,
         exports: recordField(manifest, 'exports'),
         dependencies: stringRecordField(manifest, 'dependencies'),

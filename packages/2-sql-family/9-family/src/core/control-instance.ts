@@ -1,8 +1,9 @@
 import { isContractBuiltInMemory } from '@internal/contract/stored-format';
-import type {
-  Contract,
-  ContractSignatureRecord,
-  LedgerEntryRecord,
+import {
+  type Contract,
+  type ContractSignatureRecord,
+  type LedgerEntryRecord,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
@@ -45,13 +46,9 @@ import {
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import type { TypesImportSpec } from '@internal/framework-components/emission';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import {
-  type PslDocumentAst,
-  UNBOUND_PSL_NAMESPACE_NAME,
-} from '@internal/framework-components/psl-ast';
+import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
-import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
+import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/family-wiring';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
@@ -69,7 +66,7 @@ import type { JsonObject } from '@internal/utils/json';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { enforceSqlDataTypeInvariants } from './assembly';
 import { assertContractMatchesStack } from './contract-stack-checks';
-import type { SqlControlAdapter } from './control-adapter';
+import type { SqlContractStore, SqlControlAdapter } from './control-adapter';
 import type {
   SqlControlTargetDescriptor,
   SqlDescribedContractSpace,
@@ -326,8 +323,7 @@ export interface SqlControlFamilyInstance
   }): Promise<void>;
 
   /**
-   * Appends a ledger entry for `space`; see
-   * `SqlControlAdapter.writeLedgerEntry`.
+   * Appends a ledger entry for `space`. When `entry.destinationContractJson` is present and the target's adapter descriptor declares a contract store, the contract is stored first, on the same driver, so a failed store leaves no ledger row. See `SqlControlAdapter.writeLedgerEntry`.
    */
   writeLedgerEntry(options: {
     readonly driver: SqlControlDriverInstance<string>;
@@ -339,15 +335,19 @@ export interface SqlControlFamilyInstance
       readonly migrationName: string;
       readonly migrationHash: string;
       readonly operations: readonly unknown[];
-      readonly destinationContractJson?: unknown;
+      readonly destinationContractJson: unknown;
     };
   }): Promise<void>;
-
-  bootstrapControlTableQueries(): readonly DdlNode[];
 
   toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview;
 
   storageNameOf(operation: MigrationPlanOperation): string;
+
+  /** Present only when the target's adapter descriptor declares a contract store; see `ContractStoreCapable`. */
+  readContract?(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly storageHash: string;
+  }): Promise<unknown>;
 }
 
 export type SqlFamilyInstance = SqlControlFamilyInstance;
@@ -494,7 +494,7 @@ export function assertPackEntitiesDeclaredOnce(
           if (namespaceId !== UNBOUND_NAMESPACE_ID) {
             throw sqlFamilyError(
               'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension pack "${ext.id}" declares ${kind} "${name}" in namespace "${namespaceId}". A pack declares each ${kind} in namespace "${UNBOUND_PSL_NAMESPACE_NAME}", so the connection's search path finds it.`,
+              `Extension pack "${ext.id}" declares ${kind} "${name}" in namespace "${namespaceId}". A pack declares each ${kind} in namespace "${UNBOUND_NAMESPACE_ID}", so the connection's search path finds it.`,
               { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
             );
           }
@@ -586,6 +586,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
   let controlAdapter: SqlControlAdapter<string> | undefined;
   const getControlAdapter = (): SqlControlAdapter<string> =>
     (controlAdapter ??= adapter.create(stack));
+  const contractStore = blindCast<
+    SqlContractStore<string> | undefined,
+    'the adapter descriptor contract store works on the same adapter and driver as getControlAdapter, widened to string'
+  >(adapter.contractStore);
 
   const targetSerializer = blindCast<
     {
@@ -773,19 +777,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     spaces: readonly SpaceToSign[],
     expectedDatabasePolicies: DatabasePolicies | undefined,
   ): Promise<readonly SpaceSignOutcome[]> => {
-    const [first] = spaces;
-    if (first === undefined) {
+    if (spaces.length === 0) {
       return [];
     }
     const controlAdapter = getControlAdapter();
-    const createSignatureTable = async () => {
-      for (const query of controlAdapter.bootstrapSignQueries()) {
-        const lowered = await controlAdapter.lowerToExecuteRequest(query, {
-          contract: first.contract,
-        });
-        await driver.query(lowered.sql, lowered.params);
-      }
-    };
     const writeSignatures = async (): Promise<readonly SpaceSignOutcome[]> => {
       if (expectedDatabasePolicies !== undefined) {
         const conflict = await databasePoliciesConflict(
@@ -804,14 +799,12 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     if (controlAdapter.holdSignatureLock === undefined) {
       return controlAdapter.withTransaction(driver, async () => {
         await controlAdapter.lockSignature(driver);
-        await createSignatureTable();
         return writeSignatures();
       });
     }
-    return controlAdapter.holdSignatureLock(driver, async () => {
-      await createSignatureTable();
-      return controlAdapter.withTransaction(driver, writeSignatures);
-    });
+    return controlAdapter.holdSignatureLock(driver, () =>
+      controlAdapter.withTransaction(driver, writeSignatures),
+    );
   };
 
   return {
@@ -1078,10 +1071,19 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         readonly migrationName: string;
         readonly migrationHash: string;
         readonly operations: readonly unknown[];
-        readonly destinationContractJson?: unknown;
+        readonly destinationContractJson: unknown;
       };
     }): Promise<void> {
-      return getControlAdapter().writeLedgerEntry(options.driver, options.space, options.entry);
+      const { destinationContractJson, ...ledgerEntry } = options.entry;
+      if (destinationContractJson !== undefined && contractStore !== undefined) {
+        await contractStore.storeContract({
+          adapter: getControlAdapter(),
+          driver: options.driver,
+          storageHash: ledgerEntry.to,
+          contractJson: destinationContractJson,
+        });
+      }
+      return getControlAdapter().writeLedgerEntry(options.driver, options.space, ledgerEntry);
     },
     async introspect(options: {
       readonly driver: SqlControlDriverInstance<string>;
@@ -1128,10 +1130,6 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       context: LowererContext<unknown>,
     ): Promise<SqlExecuteRequest> {
       return getControlAdapter().lowerToExecuteRequest(ast, context);
-    },
-
-    bootstrapControlTableQueries(): readonly DdlNode[] {
-      return getControlAdapter().bootstrapControlTableQueries();
     },
 
     toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview {
@@ -1327,5 +1325,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         }),
       };
     },
+
+    ...(contractStore === undefined
+      ? {}
+      : {
+          readContract(options: {
+            readonly driver: SqlControlDriverInstance<string>;
+            readonly storageHash: string;
+          }): Promise<unknown> {
+            return contractStore.readContract({
+              adapter: getControlAdapter(),
+              driver: options.driver,
+              storageHash: options.storageHash,
+            });
+          },
+        }),
   };
 }

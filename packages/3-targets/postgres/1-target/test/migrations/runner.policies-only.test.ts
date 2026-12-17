@@ -1,14 +1,15 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlControlFamilyInstance,
-} from '@internal/family-sql/control';
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { type SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -50,11 +51,7 @@ function familyAtDestination() {
     signatureLocation: 'prisma.signatures',
     readSignature: async () => ({
       ...destination,
-      contractJson: null,
-      canonicalVersion: null,
       updatedAt: new Date(0),
-      appTag: null,
-      meta: {},
       invariants: [],
     }),
     introspect: async () => ({}),

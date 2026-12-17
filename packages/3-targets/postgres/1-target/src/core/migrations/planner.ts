@@ -1,11 +1,14 @@
-import { type Contract, governingControlPolicy } from '@internal/contract/types';
+import {
+  type Contract,
+  governingControlPolicy,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   appliedStatementsInOrder,
   backfillOfDefaultedField,
   detectTableNameCaseChanges,
   extractCodecControlHooks,
   fieldStatementColumns,
-  type MigrationOperationPolicy,
   type NamespaceRename,
   otherSpaceDeclaring,
   type PlannedStatements,
@@ -15,6 +18,7 @@ import {
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  reservedNameConflicts,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
   type SqlPlannerFailureResult,
@@ -41,9 +45,11 @@ import type {
   SchemaDiffIssue,
   SchemaOwnership,
 } from '@internal/framework-components/control';
-import { isRenameStatement, issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
+import {
+  isRenameStatement,
+  issueOutcome,
+  type MigrationOperationPolicy,
+} from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
@@ -107,7 +113,8 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
-import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
+import { policyBlockedTableDrops } from './policy-blocked-table-drops';
+import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
   resolveDdlSchemaForNamespaceStorage,
@@ -279,19 +286,13 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (policyResult) {
       return policyResult;
     }
-    const reservedSchemas = reservedSchemaUses(options.spaceId, options.contract.storage);
-    if (reservedSchemas.length > 0) {
-      return plannerFailure(
-        reservedSchemas.map(
-          (use): SqlPlannerConflict => ({
-            kind: 'unsupportedOperation',
-            summary: reservedSchemaSummary(use),
-            why: RESERVED_SCHEMA_WHY,
-            location: { namespaceId: use.namespaceId },
-          }),
-        ),
-      );
-    }
+    const reservedSchemas = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      POSTGRES_RESERVED_SCHEMAS,
+    );
+    if (reservedSchemas.length > 0) return plannerFailure(reservedSchemas);
     const packExtensions = extensionsDeclaredByPacks(options);
     if (packExtensions.length > 0) {
       return plannerFailure(packExtensions);
@@ -316,16 +317,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       originSchemas: originSchemaNames(options.fromContract),
       originExtensions: originExtensionNames(options.fromContract),
     });
-    const droppedTables = rawIssues.filter(
-      (issue) =>
-        issueOutcome(issue) === 'not-expected' &&
-        issueNode(issue)?.nodeKind === PostgresSchemaNodeKind.table,
-    );
-    const policyDiffIssues = rawIssues.filter(
-      (issue) =>
-        isPolicyDiffIssue(issue) &&
-        !droppedTables.some((table) => isWithin(issue.path, table.path)),
-    );
+    const policyDiffIssues = rawIssues.filter(isPolicyDiffIssue);
     // Role diff issues resolve to the `external` control policy (see
     // `resolvePostgresNodeIssueControlPolicySubject`'s role branch), so the
     // control-policy partition below suppresses them to zero ops on its own,
@@ -591,6 +583,15 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
     ];
+    const blockedTableDrops = policyBlockedTableDrops({
+      calls,
+      schema,
+      expected: expectedSchema,
+      ddlSchemaOf,
+    });
+    if (blockedTableDrops.length > 0) {
+      return plannerFailure(blockedTableDrops);
+    }
     // Byte-identical suppression warnings (the same subject suppressed by
     // more than one partition) collapse to one; distinct subjects — e.g. a
     // table-level suppression beside a policy-level one naming its
@@ -972,13 +973,6 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
   }
 }
 
-/** Whether `path` lies under `ancestor`: a dropped table's policies go with it. */
-function isWithin(path: readonly string[], ancestor: readonly string[]): boolean {
-  return (
-    path.length > ancestor.length && ancestor.every((segment, index) => path[index] === segment)
-  );
-}
-
 /**
  * The DDL schemas in which the origin contract declares tables; none without an origin contract.
  * A namespace with no tables, such as the `public` the target always adds, owns nothing.
@@ -1247,7 +1241,7 @@ function extensionsDeclaredByPacks(
           .map(
             (name): SqlPlannerConflict => ({
               kind: 'unsupportedOperation',
-              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_PSL_NAMESPACE_NAME}".`,
+              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_NAMESPACE_ID}".`,
               why: `${thenEmit('Remove this declaration from the contract source')}; then run the command again. The extension that declares database extension "${name}" installs it.`,
             }),
           ),

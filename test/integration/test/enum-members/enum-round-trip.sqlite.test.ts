@@ -4,10 +4,11 @@ import { integerNumberColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapterControl from '@internal/adapter-sqlite/control';
 import type { Contract, JsonValue } from '@internal/contract/types';
 import sqliteDriverControl from '@internal/driver-sqlite/control';
-import sqlFamilyControl, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyControl from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { enumRefusalOf, readContractValue } from '@internal/framework-components/codec';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   defineContract,

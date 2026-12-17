@@ -771,7 +771,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ae70cb7ab661f8e2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoControlAdapter`, `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoControlAdapter`, `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`."
   },
   {
     "path": "./family",
@@ -787,18 +787,18 @@
     "export": "MongoControlFamilyInstance",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1f4da6b1b83d9601",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8ea02f49c7aed0d2",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family",
     "export": "MongoControlTargetDescriptor",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "784d5eb6d77aaa9d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4ece92c776fc1e8d",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family",
@@ -834,7 +834,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8c9493c2c435be02",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family",
@@ -861,7 +861,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "2d1c1f542edbc621",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family",
@@ -904,18 +904,18 @@
     "export": "MongoControlFamilyInstance",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1f4da6b1b83d9601",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8ea02f49c7aed0d2",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures` and `readMarker` is `readSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family/control",
     "export": "MongoControlTargetDescriptor",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "784d5eb6d77aaa9d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4ece92c776fc1e8d",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family/control",
@@ -924,7 +924,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8c9493c2c435be02",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -951,7 +951,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "2d1c1f542edbc621",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations`, `markerOps` is `signatureOps`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control-adapter",
@@ -960,7 +960,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ae70cb7ab661f8e2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's contract signature. It uses `MongoControlAdapter`, `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `ContractSignatureOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB keeps that config in the collection `prisma_config`. It uses `MongoControlAdapter`, `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`."
   },
   {
     "path": "./family/ir",
@@ -1561,18 +1561,18 @@
     "export": "MongoControlAdapter",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ab05f2c668ec8bdf",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d3bf8e120529b130",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
     "path": "./family",
     "export": "MongoRunnerDependencies",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ba32a6cb5e2e90e6",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`. It uses `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2280acf79226d7b7",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`. It uses `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family/control-adapter",
@@ -1588,18 +1588,18 @@
     "export": "MongoControlAdapter",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ab05f2c668ec8bdf",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d3bf8e120529b130",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. It uses `MongoRunnerDependencies` and `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`. It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
   },
   {
     "path": "./family/control-adapter",
     "export": "MongoRunnerDependencies",
     "test": "type",
     "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ba32a6cb5e2e90e6",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`. It uses `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2280acf79226d7b7",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerOperations` is `ContractSignatureOperations` and `markerOps` is `signatureOps`. It uses `ContractSignatureOperations`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./codec",
@@ -1715,7 +1715,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7ef8be00c8cd481e",
+    "fingerprint": "500c20a704425b6c",
     "reason": "The collection's single-document writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -1724,7 +1724,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "f142d26a3c19722f",
+    "fingerprint": "d1a21c552ec5f8e9",
     "reason": "The single-document writes of its collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -1733,7 +1733,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "21ae8dc384b92860",
+    "fingerprint": "7bb48fa10b45f361",
     "reason": "The single-document writes of the collection it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -1742,7 +1742,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "30f700a403794374",
+    "fingerprint": "f368417ae3c3c538",
     "reason": "The single-document writes of the collections it returns, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
   },
   {
@@ -1751,7 +1751,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "140476062f6df0b9",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1760,7 +1760,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "140476062f6df0b9",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1769,8 +1769,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ae70cb7ab661f8e2",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "46cbacb3aa7608e6",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family",
@@ -1778,8 +1778,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8c9493c2c435be02",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "5e78c24a6a76acb4",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family",
@@ -1787,8 +1787,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2d1c1f542edbc621",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "8847f4641b6097fe",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family/control",
@@ -1796,8 +1796,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "8c9493c2c435be02",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "5e78c24a6a76acb4",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family/control",
@@ -1805,8 +1805,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "2d1c1f542edbc621",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "8847f4641b6097fe",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family/control-adapter",
@@ -1814,8 +1814,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ae70cb7ab661f8e2",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "46cbacb3aa7608e6",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
   },
   {
     "path": "./family/migration",
@@ -1823,7 +1823,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "140476062f6df0b9",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1832,7 +1832,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "140476062f6df0b9",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1841,7 +1841,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "140476062f6df0b9",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
   },
   {
@@ -1850,7 +1850,1105 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "0776638d6b8158d1",
+    "fingerprint": "140476062f6df0b9",
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+  },
+  {
+    "path": "./family",
+    "export": "ContractSignatureOperations",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "ContractSignatureOperations",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "MongoDB keeps Prisma's own records in three collections, `prisma_signatures`, `prisma_config` and `prisma_ledger`, which the Prisma space's first migration creates: the control adapter and the runner's signature operations gain `missingPrismaCollections` and `recordDatabasePolicies`, `initSignature` takes no policies and returns whether it wrote the signature, `updateSignature` no longer takes the policies it was checked against, and a ledger entry has no `edgeId`. `MongoControlAdapter.updateSignature` and `ContractSignatureOperations.updateSignature` take the hashes they compare as one object, `expected: { storageHash, profileHash? }`, where they took the storage hash `expectedFrom`; when `expected` gives a profile hash, the swap also requires it. `MongoControlAdapter.writeLedgerEntry` and `ContractSignatureOperations.writeLedgerEntry` become `writeLedgerEntries`, which take one run's entries and the storage hash the run started from; each entry is written once for its migration, that starting point and the latest entry that reached it when the run began. It uses `PrismaCollectionOperations`, renamed from `ContractSignatureOperations` after what it operates on, the collections of the Prisma contract space, with its ledger entry type `MongoLedgerEntryWrite` renamed `LedgerEntryInsert`; `MongoRunnerDependencies.signatureOps` is renamed `prismaCollectionOps`."
+  },
+  {
+    "path": "./family",
+    "export": "ContractSignatureSwapFailure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "82933e194ebe74b5",
+    "reason": "It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./family",
+    "export": "signatureSwapFailure",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4417cb5e0e256459",
+    "reason": "It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./family/control",
+    "export": "ContractSignatureSwapFailure",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "82933e194ebe74b5",
+    "reason": "It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./family/control",
+    "export": "signatureSwapFailure",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "4417cb5e0e256459",
+    "reason": "It uses `ContractSignatureRecord`, which no longer has `contractJson`, `canonicalVersion`, `appTag` or `meta`: no target fills them, and the database's policies are read with a family's `readDatabaseConfig`."
+  },
+  {
+    "path": "./contract",
+    "export": "CollectionControlPolicies",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9e918444e663c8ef",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "CollectionValidatorsInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "02f363dcf5531fed",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "500c20a704425b6c",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "500c20a704425b6c",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoCollectionInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "763625c730b71185",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "500c20a704425b6c",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoContractRefusalsInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c7ff305bc037cba5",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "364fdc906bf74f31",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoNamespace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "df3e33cff2fe0bf7",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoNamespaceEntries",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "82ed2b7ea8dbf8c0",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoStorage",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1d6e37b03dac7f9e",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoStorage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1d6e37b03dac7f9e",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoStorageInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "35da1eed6c705c8e",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoUnboundNamespace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dd433e4a6d3ca78e",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoUnboundNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dd433e4a6d3ca78e",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract",
+    "export": "buildMongoNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b074f0bd1321b763",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "buildMongoStorage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "277e45b71aa973b3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "collectionControlPoliciesOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5d4f9853c9077d9f",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "collectionControlPolicyOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "f8fbbc2a63b7e152",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract/entity-kinds",
+    "export": "collectionEntityKind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1da78be0b97a6212",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-prisma6/provider",
+    "export": "Prisma6ContractOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ebf7bbefa8ee2ea7",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-prisma6/provider",
+    "export": "prisma6Contract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "80aaa905c72226ee",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "interpretPslDocumentToMongoContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6a1fb552ca5ef548",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "mongoContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "6f068d5043270ebe",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuiltContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1c88b915c9bcbe91",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractDefinition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bfa38d1e09fc2fdc",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c4851d42053a48b5",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractScaffold",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a2d5bf76a7275051",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "017b736c773c4f99",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ModelBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "84f8041203a0875d",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ModelNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "894ec8c537baed88",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "MongoContractResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9fd28c34aabb97f9",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9be2df8345b5c9af",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e681dee36ff11166",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "871c7734c13cc373",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2e7f7981ca5b6041",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "631eee67d2b79000",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8cb10a14284456ac",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "631eee67d2b79000",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8cb10a14284456ac",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuiltContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1c88b915c9bcbe91",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractDefinition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "bfa38d1e09fc2fdc",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "c4851d42053a48b5",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractScaffold",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "a2d5bf76a7275051",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "017b736c773c4f99",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ModelBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "84f8041203a0875d",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ModelNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "894ec8c537baed88",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "MongoContractResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9fd28c34aabb97f9",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9be2df8345b5c9af",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e681dee36ff11166",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "871c7734c13cc373",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2e7f7981ca5b6041",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "93885cf0676245b3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "93885cf0676245b3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractSerializerBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "144738a84f818eeb",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractSerializerBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "144738a84f818eeb",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractSerializerBase",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "144738a84f818eeb",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "364fdc906bf74f31",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlExtensionDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b778316678edb188",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoSchemaVerifierBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5673e2337fbf39f1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoSchemaVerifierBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5673e2337fbf39f1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family",
+    "export": "VerifyMongoSchemaOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d042f5eb73ab10e3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlExtensionDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b778316678edb188",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "93885cf0676245b3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "93885cf0676245b3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractSerializerBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "144738a84f818eeb",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractSerializerBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "144738a84f818eeb",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractSerializerBase",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "144738a84f818eeb",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "364fdc906bf74f31",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoSchemaVerifierBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5673e2337fbf39f1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoSchemaVerifierBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5673e2337fbf39f1",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./family/schema-verify",
+    "export": "VerifyMongoSchemaOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d042f5eb73ab10e3",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./query-ast",
+    "export": "MongoExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "28756d0babaeaf71",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./query-ast/execution",
+    "export": "MongoExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "28756d0babaeaf71",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "28756d0babaeaf71",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntimeOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "89251f00b7bbfd1c",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BoundEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "CodecTypeMap",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "EnumMember",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "bindEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "enumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "isEnumTypeHandle",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "member",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "ContractConfig",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/config-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/config/config-types`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BoundEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "CodecTypeMap",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "EnumMember",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "bindEnumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "enumType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "isEnumTypeHandle",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "member",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm",
+    "export": "SimplifyDeep",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/orm` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/utils/simplify-deep`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./runtime",
+    "export": "RuntimeTargetInstance",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/runtime` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/execution`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "EnumTypeHandle",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "EnumTypeHandle",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract-ts/contract-builder` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/contract-authoring`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "defaultMongoDomainNamespaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "23caabc5c258c6bf",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract",
+    "export": "defaultMongoStorageNamespaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "798505daf0f8ed3b",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./family",
+    "export": "defaultMongoDomainNamespaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "23caabc5c258c6bf",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./family",
+    "export": "defaultMongoStorageNamespaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "798505daf0f8ed3b",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "defaultMongoDomainNamespaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "23caabc5c258c6bf",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "defaultMongoStorageNamespaceId",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "798505daf0f8ed3b",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "field",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1f5767ecd2582eb6",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "field",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1f5767ecd2582eb6",
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract",
+    "export": "Scalars",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract",
+    "export": "Shape",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-family-mongo/contract` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the extension upgrade guide."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "InterpretPslDocumentToMongoContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9a2bddbf346fd78c",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "mongoAttributeSpecs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "867b8862b460c1e2",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./family",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0af1414398f52800",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./family",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./family/pack",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "0af1414398f52800",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./family/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "596cdb7fc8c78b79",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./family/pack",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "9fa92a8c3d0caeae",
+    "reason": "The query builder's filter and update operators now take a BSON scalar such as an `ObjectId` as well as a `MongoValue`, so a type that holds those operators, as this one does through its field accessor, differs from the last release's."
   }
 ]

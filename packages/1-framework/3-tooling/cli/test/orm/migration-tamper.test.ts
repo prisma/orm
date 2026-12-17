@@ -1,5 +1,6 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { writeRef } from '@internal/migration-tools/refs';
+import type { Envelope } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
@@ -49,7 +50,7 @@ function driverConfig(project: OfflineProject): {
         ...(base['family'] as Record<string, unknown>),
         create: () => ({
           deserializeContract: (json: unknown) => json,
-          bringPrismaSpaceUpToDate: async () => undefined,
+          bringPrismaContractSpaceUpToDate: async () => undefined,
           readAllSignatures: async () => new Map(),
           readDatabaseConfig: async () => ({ policies: undefined }),
           readLedger: async () => [],
@@ -98,22 +99,13 @@ async function tamperedProject(): Promise<OfflineProject> {
   return project;
 }
 
-function errorOf(run: { readonly json: ReadonlyArray<{ readonly kind: string }> }) {
-  const terminal = run.json.at(-1) as
-    | {
-        kind: string;
-        envelope?: {
-          ok: boolean;
-          error?: { code: string; summary: string; meta?: Record<string, unknown> };
-        };
-      }
-    | undefined;
-  return terminal?.envelope?.error;
+function errorOf(run: { readonly envelope: Envelope | undefined }) {
+  return run.envelope?.ok === false ? run.envelope.error : undefined;
 }
 
 function expectIntegrityRefusal(run: {
   readonly exitCode: number;
-  readonly json: ReadonlyArray<{ readonly kind: string }>;
+  readonly envelope: Envelope | undefined;
 }): void {
   expect(run.exitCode).not.toBe(0);
   const error = errorOf(run);
@@ -213,8 +205,7 @@ describe('migration tamper detection', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      ok: true,
-      dir: expect.stringMatching(/migrations[/\\]app[/\\]/),
+      path: expect.stringMatching(/migrations[/\\]app[/\\]/),
     });
   });
 
@@ -227,6 +218,6 @@ describe('migration tamper detection', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({ ok: true });
+    expect(run.presented?.data).toMatchObject({ migration: { dirName: PACKAGE_DIR_NAME } });
   });
 });

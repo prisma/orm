@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { PrismaConfig } from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -47,7 +47,7 @@ describe('migration-ref MigrationToolsError envelope passthrough', () => {
       const envelope = result.failure.toEnvelope();
       expect(envelope.code).toBe('MIGRATION.UNKNOWN_REF');
       expect(envelope.meta).toMatchObject({
-        refName: 'does-not-exist',
+        ref: { name: 'does-not-exist' },
       });
       expect(envelope.meta).toHaveProperty('filePath');
       expect(envelope.summary).toContain('does-not-exist');

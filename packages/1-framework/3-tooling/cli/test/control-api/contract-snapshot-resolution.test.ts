@@ -6,8 +6,9 @@ import {
   writeContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -185,6 +186,7 @@ describe('resolveContractRefToSnapshot', () => {
       expect(envelope.fix).toBe(
         'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
       );
+      expect(envelope.meta).toEqual({ input: 'floating', storageHash: HASH_OTHER });
     }
   });
 

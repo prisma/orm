@@ -125,7 +125,7 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 ## EXPLAIN-only mode
 - Skips PROVISIONING and MIGRATING
 - Compiles Plans and runs EXPLAIN on them
-- Uses adapter capability discovery per ADR 031 to decide EXPLAIN variant and normalization
+- Uses the adapter's EXPLAIN support to decide the EXPLAIN variant and normalization
 - Emits the same diagnostics schema with mode = explainOnly, marking checks that were skipped
 
 ## Limits

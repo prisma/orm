@@ -31,7 +31,12 @@ function documentAt(markedSource: string) {
     sources,
     defaultNamespaceId: 'public',
   });
-  const { binder } = createBinder({ sources, symbolTable, context: binderContextFromStack(stack) });
+  const { binder } = createBinder({
+    capabilityMixins: [],
+    sources,
+    symbolTable,
+    context: binderContextFromStack(stack),
+  });
   return {
     document,
     sources,
@@ -70,7 +75,7 @@ describe('the language server with the PostgreSQL convenience scalar types', () 
     [
       'Dec|imal(precision: 10, scale: 2)',
       'Decimal(precision: 10, scale: 2)',
-      'NumericString(precision: 10, scale: 2)',
+      'NumericBigNumber(precision: 10, scale: 2)',
     ],
     ['Big|Int(as: number)', 'BigInt(as: number)', 'Int8Number'],
     ['I|nt', 'Int', 'Int4'],

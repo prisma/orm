@@ -2,13 +2,14 @@ import { int4Column } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   createControlStack,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import {
   defineContract,
   field,
@@ -22,14 +23,14 @@ import {
   sqlFloatColumn,
   sqlIntColumn,
   sqlVarcharColumn,
-} from '@internal/sql-relational-core/ast';
+} from '@internal/sql-relational-core/test';
+import postgres from '@internal/target-postgres/control';
 import {
   pgBitColumn,
   pgCharColumn,
   pgInetColumn,
   pgNumericColumn,
-} from '@internal/target-postgres/codecs';
-import postgres from '@internal/target-postgres/control';
+} from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createPrismaTables } from '../postgres-bootstrap';

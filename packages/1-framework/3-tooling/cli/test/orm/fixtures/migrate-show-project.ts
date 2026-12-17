@@ -11,11 +11,11 @@ import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
 import type { ControlClient } from '../../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../../src/orm/cli';
-import { configOfAppSignature } from '../../helpers/database-config';
+import { databaseConfig } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import { createTestProjectDir } from '../../utils/test-project-dir';
 
-/** The control-client double every `db migrate --show` test runs against. */
+/** The control-client double every `db migrate --dry-run` test runs against. */
 export const mocks: Readonly<
   Record<
     'connect' | 'readAllSignatures' | 'readDatabaseConfig' | 'readLedger' | 'migrate' | 'close',
@@ -34,7 +34,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      bringPrismaSpaceUpToDate: async () => undefined,
+      bringPrismaContractSpaceUpToDate: async () => undefined,
       readAllSignatures: mocks.readAllSignatures,
       readDatabaseConfig: mocks.readDatabaseConfig,
       readLedger: mocks.readLedger,
@@ -75,9 +75,7 @@ export function resetMigrateShowMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.readAllSignatures.mockReset().mockResolvedValue(new Map());
-  mocks.readDatabaseConfig
-    .mockReset()
-    .mockImplementation(async () => configOfAppSignature(mocks.readAllSignatures()));
+  mocks.readDatabaseConfig.mockReset().mockImplementation(async () => databaseConfig());
   mocks.readLedger.mockReset().mockResolvedValue([]);
   mocks.migrate.mockReset();
 }

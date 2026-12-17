@@ -1,5 +1,4 @@
 export {
-  compareByNameProperty,
   compareCodeUnits,
   createStorageSort,
   type NamedArraySortTarget,

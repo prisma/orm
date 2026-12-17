@@ -17,12 +17,12 @@ import { PostgresContractSerializer } from './postgres-contract-serializer';
  * view.namespace.public.table.users      // typed table leaf in the public schema
  * view.namespace.auth.table.users        // the auth schema's own users table
  * view.namespace.public.entries.policy.X // pack-contributed kind (RLS / #771 path)
- * view.namespace.__unbound__.table.X     // default schema, keyed by its raw id
+ * view.namespace.unbound.table.X         // default schema, keyed by its raw id
  * view.storage                           // the full contract is still present
  * ```
  *
  * This mirrors the runtime `db.enums.<ns>` keying exactly (the default schema
- * keeps its literal `__unbound__` id). Schema names are NOT promoted to the
+ * keeps its literal `unbound` id). Schema names are NOT promoted to the
  * contract root, so there is no collision with contract envelope fields — a
  * schema named `storage` is `view.namespace.storage`, while `view.storage`
  * stays the contract's `storage`.

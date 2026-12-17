@@ -1,9 +1,5 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import type {
-  PreparedExecuteRequest,
-  SqlDriver,
-  SqlExecuteRequest,
-} from '@internal/sql-relational-core/ast';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
+import type { SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import {
   BinaryExpr,
   ColumnRef,
@@ -14,6 +10,7 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
+import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it, vi } from 'vitest';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';

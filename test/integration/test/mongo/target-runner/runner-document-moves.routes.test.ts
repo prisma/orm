@@ -50,6 +50,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
       .insertMany([{ staff: 'Sam' }, { clerk: 'Carl' }]);
     await initSignature(from);
     const refused = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy,
@@ -176,6 +177,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
       .insertMany([{ user: 'Linus' }, { admin: 'Ada' }, { auditor: 'Grace' }]);
     await initSignature(from);
     const refused = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy,

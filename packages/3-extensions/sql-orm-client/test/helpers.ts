@@ -19,8 +19,8 @@ import type { RuntimeMutationDefaultGenerator } from '@internal/framework-compon
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { Codec, SelectAst, SqlStatementStats } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { SqlExecutionPlan, SqlQueryPlan } from '@internal/sql-relational-core/plan';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import {
   type ActivityHandle,
@@ -28,9 +28,9 @@ import {
   activitySource,
   createExecutionContext,
   createSqlExecutionStack,
-  type RuntimeParameterizedCodecDescriptor,
   type SqlRuntimeExtensionDescriptor,
 } from '@internal/sql-runtime';
+import type { RuntimeParameterizedCodecDescriptor } from '@internal/sql-runtime/test';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { expect } from 'vitest';

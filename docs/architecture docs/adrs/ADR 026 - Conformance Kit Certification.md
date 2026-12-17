@@ -16,12 +16,12 @@ Ship an official Conformance Kit and define Certification Levels L0, L1, L2 for 
 - **Lowering determinism and golden rendering policy** (References ADR 016 and ADR 067)
 - **Driver execution semantics and error mapping to RuntimeError** (References ADR 027 and ADR 068)
 - **Migration runner op executors and idempotency classes** (References ADR 037, ADR 038, ADR 041, ADR 028, ADR 188)
-- **Capability discovery and negotiation** (References ADR 031 and ADR 065)
+- **Capabilities a target and driver provide**, checked against their declared lists (References [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 - **Privacy and redaction for diagnostics and telemetry** (References ADR 024 and ADR 085)
 - **Performance budgets on compile, lower, execute** (References ADR 089 and ADR 094)
 
 ## Definitions
-- **Profile**: adapter identity and capability set for a target, versioned and hashed as profileHash
+- **Profile hash**: hash of the capabilities a contract requires
 - **Contract**: canonical data contract artifact, hashed as coreHash
 - **Plan**: immutable execution unit with lane-agnostic identity and annotations
 - **Lowering**: transformation from AST to wire payload for the target
@@ -101,7 +101,7 @@ Enables advanced platform features:
 - Fail any required item and the level is not granted
 
 ## Policy and gating
-- Runtime features check both capability flags and certifiedLevel
+- Features are refused when the contract does not require their capability; certification is a separate check
 - Migrations require L1
 - PPg services require L1 for preflight-as-a-service and L2 for advanced advisors
 - Strict mode in runtime can reject adapters below declared project policy

@@ -126,7 +126,12 @@ describe('createBinder', () => {
       resolvedInputs: [],
     };
 
-    const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
+    const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
+      symbolTable,
+      sources,
+      context,
+    });
 
     expect(diagnostics).toEqual([
       {
@@ -235,7 +240,7 @@ describe('createBinder', () => {
       resolvedInputs: [],
     };
 
-    const { diagnostics } = createBinder({ symbolTable, sources, context });
+    const { diagnostics } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
 
     expect(diagnostics).toEqual([
       {

@@ -1,6 +1,4 @@
 import type { Contract, ContractModelBase, CrossReference } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { discriminatorValueSet } from '@internal/sql-contract/check-expressions';
 import type {
@@ -32,11 +30,6 @@ export interface VariantInfo {
   readonly value: string;
   /** The variant shares the base's table (single-table inheritance). */
   readonly singleTable: boolean;
-}
-
-/** The name a contract namespace is written under in PSL. */
-export function pslNamespaceName(namespaceId: string): string {
-  return namespaceId === UNBOUND_NAMESPACE_ID ? UNBOUND_PSL_NAMESPACE_NAME : namespaceId;
 }
 
 export function modelCoordinate(namespaceId: string, modelName: string): string {

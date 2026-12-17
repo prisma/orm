@@ -7,11 +7,11 @@
  */
 
 import type { Contract } from '@internal/contract/types';
+import { verifyMigration } from '@internal/migration-tools/aggregate-verification';
 import {
   createAggregateContractSpace,
   createContractSpaceAggregate,
-  verifyMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/test';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   relationalNodeGranularity,
@@ -20,11 +20,9 @@ import {
   SqlTableIR,
 } from '@internal/sql-schema-ir/types';
 import { describe, expect, it } from 'vitest';
+import { VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED } from '../src/core/diff/database-capabilities-not-provided';
 import { verifySqlSchemaByDiff } from '../src/core/diff/schema-verify';
-import {
-  type SqlSchemaDiffFn,
-  VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
-} from '../src/exports/control';
+import type { SqlSchemaDiffFn } from '../src/exports/control';
 import { createTestContract } from './schema-verify.helpers';
 
 /**

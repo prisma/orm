@@ -29,8 +29,7 @@ import { renderLoweredSql } from '@internal/adapter-postgres/sql-renderer';
 import type { PostgresContract } from '@internal/adapter-postgres/types';
 import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
 import { isPlainRecord } from '@internal/contract/is-plain-record';
-import type { JsonValue } from '@internal/contract/types';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { CodecRef } from '@internal/framework-components/codec';
 import {
   createDataTypeLookup,
@@ -54,14 +53,12 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { AnyPostgresCodecDescriptor } from '@internal/target-postgres/codec-descriptor';
-import {
-  parsePostgresListText,
-  postgresCodecDescriptorRegistry,
-} from '@internal/target-postgres/codecs';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { parsePostgresListText } from '@internal/target-postgres/list-decoder';
 import {
   createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+  postgresCodecDescriptorRegistry,
+} from '@internal/target-postgres/test';
 import { ifDefined } from '@internal/utils/defined';
 import { structuredError } from '@internal/utils/structured-error';
 
@@ -203,7 +200,7 @@ function buildConformanceContract(): PostgresContract {
     target,
     targetFamily,
     roots: {},
-    domain: { namespaces: { [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: {} } } },
+    domain: { namespaces: { [UNBOUND_NAMESPACE_ID]: { models: {} } } },
     storage,
     requiredCapabilities: [],
     extensions: {},

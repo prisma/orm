@@ -1,14 +1,19 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, planOriginOf } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import {
   contractToPostgresDatabaseSchemaNode,
   createPostgresMigrationPlanner,
 } from '@internal/target-postgres/planner';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import {
   type PostgresContract,
   PostgresDatabaseSchemaNode,
@@ -239,7 +244,7 @@ describe('PostgresMigrationPlanner - materialized FK/index combinations', () => 
 
     const ops = await Promise.all(result.plan.operations);
     const operationIds = ops.map((op) => op.id);
-    expect(operationIds).toContain('column.__unbound__.workflow_states.state');
+    expect(operationIds).toContain('column.unbound.workflow_states.state');
     expect(operationIds).not.toContain('dropConstraint.workflow_states.fk(workflow_id)');
     expect(ops).not.toContainEqual(
       expect.objectContaining({

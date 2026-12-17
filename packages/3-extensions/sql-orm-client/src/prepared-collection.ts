@@ -17,13 +17,13 @@ export interface PreparedCollection<
   Row,
   State extends CollectionTypeState,
 > extends HasTypeState<State> {
-  aggregate<Spec extends AggregateSpec, Self = unknown>(
-    this: Self & HasNoUniqueFilter,
+  aggregate<Spec extends AggregateSpec, Self extends HasNoUniqueFilter = HasNoUniqueFilter>(
+    this: Self,
     selector: (aggregate: AggregateBuilder<TContract, ModelName, State['nsId']>) => Spec,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, Promise<AggregateResult<Spec>>>;
-  all<Self>(
-    this: Self & HasNoUniqueFilter,
+  all<Self extends HasNoUniqueFilter>(
+    this: Self,
     configure?: (meta: MetaBuilder<'read'>) => void,
   ): Preparable<Record<string, unknown>, AsyncIterableResult<Row>>;
   first(

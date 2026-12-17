@@ -1,14 +1,12 @@
 import type { Contract } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
-import {
-  type AggregateContractSpace,
-  createAggregateContractSpace,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateContractSpace } from '@internal/migration-tools/aggregate-loading';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import type { Refs } from '@internal/migration-tools/refs';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { applicationDomainOf } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -320,7 +318,7 @@ describe('resolveFromForPlan', () => {
     }
   });
 
-  it('refuses forgot-the-flag on a forked graph for a full hash outside it', async () => {
+  it('refuses a full hash outside a forked graph, offering the ref in it', async () => {
     const bundles = [makePkg(E, HASH_A, 'a'), makePkg(E, HASH_B, 'b')];
     const space = makeSpace(bundles, { topic: { hash: HASH_A, invariants: [] } });
     const result = await resolveFromForPlan(baseInput({ space, optionsFrom: HASH_ORPHAN }));
@@ -331,7 +329,7 @@ describe('resolveFromForPlan', () => {
     }
   });
 
-  it('refuses forgot-the-flag when db ref hash is not a graph node', async () => {
+  it('refuses a db ref whose contract is not a graph node, planning to it from the end of the graph', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1'), makePkg(HASH_A, HASH_B, 'm2')];
     const space = makeSpace(
       bundles,
@@ -345,12 +343,15 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from staging');
-      expect(result.failure.why).toContain(HASH_ORPHAN);
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m2`');
+      expect(result.failure.message).toBe(
+        `The \`db\` ref points at contract \`${HASH_ORPHAN}\`, which is not present in your migration graph`,
+      );
+      expect(result.failure.fix).not.toContain('--from staging');
     }
   });
 
-  it('refuses forgot-the-flag for explicit ref name whose hash is not a graph node', async () => {
+  it('refuses an explicit ref whose contract is not a graph node, planning to that ref', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const space = makeSpace(
       bundles,
@@ -361,12 +362,17 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from ');
-      expect(result.failure.fix).toContain('ref set db <contract>');
+      expectRefuse(
+        result.failure,
+        'MIGRATION.HASH_NOT_IN_GRAPH',
+        '`{bin} migration plan --from m1 --to staging --name=staging`',
+      );
+      expect(result.failure.fix).toContain('Then run `{bin} migration plan --from staging` again.');
+      expect(result.failure.fix).not.toContain('ref set');
     }
   });
 
-  it('refuses forgot-the-flag for explicit full hash not in graph on non-empty graph', async () => {
+  it('refuses an explicit full hash not in a non-empty graph', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const space = makeSpace(bundles, { tip: { hash: HASH_A, invariants: [] } });
     const result = await resolveFromForPlan(baseInput({ space, optionsFrom: HASH_ORPHAN }));
@@ -385,6 +391,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', HASH_ORPHAN);
+      expect(result.failure.meta).toEqual({ storageHash: HASH_ORPHAN });
     }
   });
 
@@ -414,7 +421,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
           why: 'Ref "db" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set db <hash>" (or advance it via "{bin} db update --advance-ref db"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'db' },
+          meta: { ref: { name: 'db' } },
         }),
       ),
     );
@@ -423,6 +430,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'db update --advance-ref db');
+      expect(result.failure.meta).toEqual({ ref: { name: 'db' } });
       expect(result.failure.fix).toContain('ref set db');
     }
   });
@@ -448,7 +456,7 @@ describe('resolveFromForPlan', () => {
           new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
             why: 'Ref "db" has no pointer file.',
             fix: 'Create the ref.',
-            meta: { refName: 'db' },
+            meta: { ref: { name: 'db' } },
           }),
         ),
       );
@@ -507,7 +515,7 @@ describe('resolveFromForPlan', () => {
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "staging" is not resolvable`, {
           why: 'Ref "staging" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
           fix: 'Create the ref with "{bin} migration ref set staging <hash>" (or advance it via "{bin} db update --advance-ref staging"), or pass a hash that is a node in the migration graph.',
-          meta: { refName: 'staging' },
+          meta: { ref: { name: 'staging' } },
         }),
       ),
     );
@@ -516,6 +524,7 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'advance-ref staging');
+      expect(result.failure.meta).toEqual({ ref: { name: 'staging' } });
     }
   });
 
@@ -807,14 +816,18 @@ describe('resolveDefaultOriginHash', () => {
     }
   });
 
-  it('refuses forgot-the-flag when the db ref is not a graph node', () => {
+  it('refuses a db ref that is not a graph node, naming the ref', () => {
     const space = makeSpace([makePkg(E, HASH_A, 'a')], {
       db: { hash: HASH_ORPHAN, invariants: [] },
     });
     const result = resolveDefaultOriginHash(space);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.failure.code).toBe('MIGRATION.HASH_NOT_IN_GRAPH');
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from a`');
+      expect(result.failure.meta).toMatchObject({
+        ref: { name: 'db' },
+        historyEndDirectories: ['a'],
+      });
     }
   });
 });
@@ -875,15 +888,17 @@ describe('origin refusals under --config', () => {
 });
 
 describe('assertFromIsGraphNode', () => {
-  it('throws forgot-the-flag CliStructuredError for a non-graph-node hash', () => {
+  it('throws a CliStructuredError for a hash that is not a graph node', () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const graph = reconstructGraph(bundles);
     const refs = { tip: { hash: HASH_A, invariants: [] } };
 
-    expect(() => assertFromIsGraphNode(HASH_ORPHAN, graph, refs)).toThrow(CliStructuredError);
+    expect(() => assertFromIsGraphNode(HASH_ORPHAN, undefined, { graph, refs })).toThrow(
+      CliStructuredError,
+    );
 
     try {
-      assertFromIsGraphNode(HASH_ORPHAN, graph, refs);
+      assertFromIsGraphNode(HASH_ORPHAN, undefined, { graph, refs });
     } catch (error) {
       if (CliStructuredError.is(error)) {
         expectRefuse(error, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from tip');

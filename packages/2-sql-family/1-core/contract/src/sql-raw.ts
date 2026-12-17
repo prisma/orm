@@ -18,7 +18,7 @@ const TOKEN = `${NAME}(?:${PARENTHESES})?`;
  * The texts a raw type may be: words and double-quoted names, with each double quote inside doubled, separated by single spaces, the first
  * optionally after one schema name and a dot, each optionally followed by parentheses holding only
  * letters, digits, underscores, commas, spaces and a minus sign before a digit, then at most one
- * `[]`. Postgres prints a schema only for a type off the `search_path` that is not a base type.
+ * `[]`. A text that names a schema matches only a type in that schema.
  */
 const RAW_TYPE_TEXT = new RegExp(`^(?:${NAME}\\.)?${TOKEN}(?: ${TOKEN})*(?:\\[\\])?$`);
 

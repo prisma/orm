@@ -61,12 +61,12 @@ No reply is drafted. The question goes to a maintainer. If they answer "extensio
 
 Request: [prisma/orm#29224](https://github.com/prisma/orm/issues/29224), "Commitable schema for typed sql". It asks for TypedSQL that does not need a running database to generate its types. Prisma 8 has no TypedSQL, so for Prisma 8 the request amounts to asking for TypedSQL.
 
-No record decides whether Prisma 8 will have TypedSQL. The steering list has no entry for it. The scoreboard marks TypedSQL with a ❌ (`scorecard/13-raw-and-typed-sql.md`), but a ❌ means "not built yet": it marks over a hundred rows, including features the GA plan requires. The `prisma-8` skill lists TypedSQL under "What Prisma 8 doesn't do yet" and invites a feature request for it (`skills/prisma-8/references/queries.md`). ADR 019, "TypedSQL as Separate CLI", fixes the shape TypedSQL would take if built; it does not say whether or when.
+No record decides whether Prisma 8 will have TypedSQL. The steering list has no entry for it. The `prisma-8` skill lists TypedSQL under "What Prisma 8 doesn't do yet" and invites a feature request for it (`skills/prisma-8/references/queries.md`). ADR 019, "TypedSQL as Separate CLI", fixes the shape TypedSQL would take if built; it does not say whether or when.
 
 ```text
 visionFit: unclear
-visionFitReason: No record or maintainer comment says whether TypedSQL is wanted in Prisma 8; the scoreboard only marks it as not built yet.
-visionFitEvidence: no record; scorecard/13-raw-and-typed-sql.md marks TypedSQL ❌ (not built yet); the prisma-8 skill, queries.md, invites a feature request for it.
+visionFitReason: No record or maintainer comment says whether TypedSQL is wanted in Prisma 8; the `prisma-8` skill only lists it as not built yet.
+visionFitEvidence: no record; the prisma-8 skill, queries.md, invites a feature request for it.
 bestSolution: A maintainer answers one question: is TypedSQL wanted in Prisma 8? If yes, ADR 019 fixes its shape. If no, record the no. Today, a repeated query uses `db.prepare(...)`, and SQL the builder cannot express goes through the raw lane, `db.raw.sql`.
 ```
 

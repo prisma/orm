@@ -7,8 +7,8 @@ import {
   SqlIndexIR,
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import type {
   PostgresDatabaseSchemaNode,
   PostgresTableSchemaNode,
@@ -2063,11 +2063,7 @@ describe('PostgresControlAdapter', () => {
       await expect(adapter.readSignature(driver, 'app')).resolves.toEqual({
         storageHash: 'abc',
         profileHash: 'def',
-        contractJson: null,
-        canonicalVersion: null,
         updatedAt: new Date('2024-01-01T00:00:00Z'),
-        appTag: null,
-        meta: {},
         invariants: ['inv-a'],
       });
     });
@@ -2095,7 +2091,7 @@ describe('PostgresControlAdapter', () => {
         expect(envelope).toMatchObject({
           code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
           why: expect.stringContaining('Invalid contract signature row'),
-          meta: { space: 'app' },
+          meta: { spaceId: 'app' },
         });
         expect(envelope.why).toContain('expected raw text for a Postgres array, got object');
         expect(JSON.stringify(envelope)).toContain('prisma.signatures');
@@ -2228,9 +2224,10 @@ describe('PostgresControlAdapter', () => {
 
       await expect(adapter.readAllSignatures(driver)).rejects.toSatisfy((err: unknown) => {
         expect(CliStructuredError.is(err)).toBe(true);
-        expect((err as unknown as CliStructuredError).toEnvelope().code).toBe(
-          'CONTRACT.SIGNATURE_ROW_CORRUPT',
-        );
+        expect((err as unknown as CliStructuredError).toEnvelope()).toMatchObject({
+          code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+          meta: { spaceId: 'app' },
+        });
         return true;
       });
     });
@@ -2248,6 +2245,13 @@ describe('PostgresControlAdapter', () => {
         invariants: '{}',
       };
     }
+
+    const SIGNATURE_RECORD = {
+      storageHash: 'abc',
+      profileHash: 'def',
+      updatedAt: expect.any(Date),
+      invariants: [],
+    };
 
     function driverReturning(rows: ReadonlyArray<Record<string, unknown>>) {
       const statements: string[] = [];
@@ -2279,8 +2283,8 @@ describe('PostgresControlAdapter', () => {
 
       const record = await adapter.readSignature(driver, 'app');
 
-      expect({ meta: record?.meta, statements }).toEqual({
-        meta: {},
+      expect({ record, statements }).toEqual({
+        record: SIGNATURE_RECORD,
         statements: [expect.any(String), expect.not.stringContaining('config')],
       });
     });
@@ -2291,10 +2295,10 @@ describe('PostgresControlAdapter', () => {
       const signatures = await adapter.readAllSignatures(driver);
 
       expect({
-        app: signatures.get('app')?.meta,
-        ext: signatures.get('ext')?.meta,
+        app: signatures.get('app'),
+        ext: signatures.get('ext'),
         reads: statements.filter((sql) => sql.includes('config')),
-      }).toEqual({ app: {}, ext: {}, reads: [] });
+      }).toEqual({ app: SIGNATURE_RECORD, ext: SIGNATURE_RECORD, reads: [] });
     });
   });
 
@@ -2403,7 +2407,7 @@ describe('PostgresControlAdapter', () => {
       const { driver } = configDriver({ policiesColumn: false, earlierRelease: true });
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
-        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       });
     });
 
@@ -2456,7 +2460,7 @@ describe('PostgresControlAdapter', () => {
     });
   });
 
-  describe("the Prisma space's own row", () => {
+  describe("the Prisma contract space's own row", () => {
     const signatureColumns = ['space', 'core_hash', 'profile_hash', 'invariants'];
 
     it('is read through the columns every release of Prisma 8 reads it through, and no others', async () => {

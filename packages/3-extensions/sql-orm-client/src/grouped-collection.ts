@@ -10,11 +10,11 @@ import {
   AggregateExpr,
   type AnyExpression,
   type BinaryOp,
-  isAggregateFn,
   LiteralExpr,
   type OrderByItem,
 } from '@internal/sql-relational-core/ast';
 import { type TraitExpression, toExpr } from '@internal/sql-relational-core/expression';
+import { isAggregateFn } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';

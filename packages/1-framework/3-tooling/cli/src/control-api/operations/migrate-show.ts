@@ -1,19 +1,22 @@
 /**
- * Read-only preview core for `migrate --show`: computes the migration path through the same planSpacePath seam the real apply uses, stopping before any write boundary.
+ * Read-only preview core for `migrate --dry-run`: computes the migration path through the same planSpacePath seam the real apply uses, stopping before any write boundary.
  */
 
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { ChangeStrategy } from '@internal/framework-components/control';
+import type {
+  AggregateContractSpace,
+  ContractSpaceAggregate,
+} from '@internal/migration-tools/aggregate-loading';
 import {
-  type AggregateContractSpace,
-  type ContractSpaceAggregate,
-  contractHashAtSignature,
+  type PerSpacePlan,
   spacesInApplyOrder,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-planning';
+import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
+import { readRefs } from '@internal/migration-tools/ref-files';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
-import { readRefs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -26,11 +29,18 @@ import {
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
 import { createControlClient } from '../client';
-import type { CreateControlClient, MigrateTarget } from '../types';
+import type {
+  CreateControlClient,
+  MigratePathDecision,
+  MigrateTarget,
+  PerSpaceExecutionEntry,
+} from '../types';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
+import { contractStoringOfConfig } from './contract-storing';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import {
+  migratePathDecisionOf,
   neverPlannedSpaceFailure,
   planEverySpace,
   planSpaces,
@@ -44,9 +54,10 @@ import {
   requireDatabaseForLiveSignatureUse,
   resolveContractRef,
 } from './ref-resolution';
+import { buildPerSpaceBreakdown } from './run-migration';
 
 /**
- * One migration that will run in a `migrate --show` preview, in execution order.
+ * One migration that will run in a `migrate --dry-run` preview, in execution order.
  */
 export interface MigrateShowMigration {
   readonly spaceId: string;
@@ -85,6 +96,12 @@ export interface MigrateShowPlanSuccess {
   readonly aggregate: ContractSpaceAggregate;
   readonly contractHash: string;
   readonly migrations: readonly MigrateShowMigration[];
+  /** Each space with a plan, and the operations it would run, in the order `db migrate` would run them. */
+  readonly perSpace: readonly PerSpaceExecutionEntry[];
+  /** How the application space's path was chosen, as `db migrate` would choose it. */
+  readonly pathDecision?: MigratePathDecision;
+  /** The storage hash the application space's path ends at. */
+  readonly targetHash: string;
   readonly summary: string;
   /** Present when the preview read the database: the signature hash, or the empty contract, of each space whose plan uses the signature. */
   readonly databaseSignatureHashBySpace?: ReadonlyMap<string, string>;
@@ -105,6 +122,8 @@ export async function executeMigrateShowPlan(
   options: ExecuteMigrateShowPlanOptions,
 ): Promise<Result<MigrateShowPlanSuccess, CliStructuredError>> {
   const config = options.config;
+  const storing = contractStoringOfConfig(config);
+  if (!storing.ok) return storing;
   const { configPath, migrationsDir, migrationsRelative, refsDir } = resolveMigrationPaths(
     config,
     options.cwd,
@@ -123,7 +142,7 @@ export async function executeMigrateShowPlan(
     to: options.to,
     dbConnection,
     hasDriver: driver !== undefined,
-    commandName: 'db migrate --show',
+    commandName: 'db migrate --dry-run',
   });
   if (missingDb) {
     return notOk(missingDb);
@@ -327,6 +346,7 @@ export async function executeMigrateShowPlan(
       signatureHash ?? (spaceId === aggregate.app.spaceId ? offlineFromHash : undefined),
     );
   const orderedMigrations: MigrateShowMigration[] = [];
+  const orderedPlans: { readonly spaceId: string; readonly entry: PerSpacePlan }[] = [];
   for (const space of spacesInApplyOrder(aggregate)) {
     const outcome = planned.get(space.spaceId);
     if (outcome === undefined) {
@@ -393,6 +413,7 @@ export async function executeMigrateShowPlan(
       );
     }
 
+    orderedPlans.push({ spaceId: space.spaceId, entry: outcome.plan });
     for (const edge of outcome.plan.migrationEdges) {
       orderedMigrations.push({
         spaceId: space.spaceId,
@@ -421,10 +442,17 @@ export async function executeMigrateShowPlan(
           ]),
         );
 
+  const appPlan = orderedPlans.find(({ spaceId }) => spaceId === aggregate.app.spaceId)?.entry;
+  const pathDecision = appPlan === undefined ? undefined : migratePathDecisionOf(appPlan);
   return ok({
     aggregate,
     contractHash,
     migrations: orderedMigrations,
+    perSpace: buildPerSpaceBreakdown(orderedPlans, aggregate.app.spaceId, {
+      includeSignatures: false,
+    }),
+    ...ifDefined('pathDecision', pathDecision),
+    targetHash,
     summary,
     ...ifDefined('databaseSignatureHashBySpace', databaseSignatureHashBySpace),
   });

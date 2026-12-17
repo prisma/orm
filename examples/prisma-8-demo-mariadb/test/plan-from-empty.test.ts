@@ -51,8 +51,9 @@ describe('migration plan in a project with no migrations', () => {
 
     expect(run).toMatchObject({
       exitCode: 0,
-      result: { ok: true, noOp: false, from: null, to: committedManifest.to },
+      result: { noOp: false, to: committedManifest.to },
     });
+    expect(run.result).not.toHaveProperty('from');
     expect(await readdir(join(project.dir, 'migrations', 'app'))).toHaveLength(1);
     const plannedDir = await firstMigrationDir(project.dir);
     expect(await readJson(join(plannedDir, 'ops.json'))).toEqual(

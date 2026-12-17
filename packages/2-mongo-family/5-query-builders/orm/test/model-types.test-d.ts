@@ -1,5 +1,4 @@
-import type { ResultType } from '@internal/framework-components/runtime';
-import type { Scalars, Shape } from '@internal/mongo-contract';
+import type { ResultType, Scalars, Shape } from '@internal/framework-components/runtime';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
 import { expectTypeOf, test } from 'vitest';
 import type {

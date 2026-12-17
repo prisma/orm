@@ -9,15 +9,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./adapter/adapter",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/adapter/adapter`, which publishes the same module."
-  },
-  {
     "path": "./adapter/control",
     "export": "*",
     "test": "path",
@@ -63,51 +54,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./components",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`. Since the parameters of a data type are read from its `paramKeys`, that module no longer exports `objectSchemaKeys`, `requiredSchemaKeys` and `schemaKeysAllowing`: in place of the first two, read the data type's `paramKeys`, or call `requiredParamKeys`; `schemaKeysAllowing` has no replacement. That module also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are now a sorted list of keys such as `db.returning`, and `unionCapabilityKeys` merges such lists."
-  },
-  {
-    "path": "./components/authoring",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/authoring`, which publishes the same module."
-  },
-  {
-    "path": "./components/codec",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/codec`, which publishes the same module. Since the parameters of a data type are read from its `paramKeys`, that module no longer exports `objectSchemaKeys`, `requiredSchemaKeys` and `schemaKeysAllowing`: in place of the first two, read the data type's `paramKeys`, or call `requiredParamKeys`; `schemaKeysAllowing` has no replacement."
-  },
-  {
-    "path": "./components/components",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/components`, which publishes the same module. It also no longer exports `CapabilityMatrix` or `mergeCapabilityMatrices`: capabilities are lists of keys, typed `readonly string[]`, which `unionCapabilityKeys` merges."
-  },
-  {
-    "path": "./components/control",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/control`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`."
-  },
-  {
     "path": "./components/emission",
     "export": "*",
     "test": "path",
@@ -115,33 +61,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/emission`, which publishes the same module."
-  },
-  {
-    "path": "./components/execution",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/execution`, which publishes the same module."
-  },
-  {
-    "path": "./components/ir",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/ir`, which publishes the same module."
-  },
-  {
-    "path": "./components/psl-ast",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/psl-ast`, which publishes the same module."
   },
   {
     "path": "./components/utils",
@@ -167,8 +86,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "19c23ced26e26cf0",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it."
+    "fingerprint": "1e895b04c2a5e84e",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
   },
   {
     "path": "./config",
@@ -178,15 +97,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5d9e2641bc836f95",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Its required capabilities, and the capabilities components declare, are now a sorted list of keys such as `db.returning`."
-  },
-  {
-    "path": "./contract",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `StorageSort` is now `NormalizeStorage`, and `PathPattern`, `PreserveEmptyPathSegment`, `PreserveEmptyPredicate`, `createPreserveEmptyPredicate` and `matchesPathPattern` are no longer published. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./contract-builder",
@@ -306,15 +216,6 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/contract-validation-error`, which publishes the same module."
   },
   {
-    "path": "./contract/default-namespace",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/default-namespace`, which publishes the same module."
-  },
-  {
     "path": "./contract/enum-accessor",
     "export": "*",
     "test": "path",
@@ -322,24 +223,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; an application names an enum's value type as `(typeof accessor.values)[number]`, and an extension imports `@prisma/orm-framework/contract/enum-accessor`."
-  },
-  {
-    "path": "./contract/hashing",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/hashing`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `StorageSort` is now `NormalizeStorage`, and `PreserveEmptyPredicate` is no longer published."
-  },
-  {
-    "path": "./contract/hashing-utils",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/hashing-utils`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `PathPattern`, `PreserveEmptyPathSegment`, `createPreserveEmptyPredicate` and `matchesPathPattern` are no longer published."
   },
   {
     "path": "./contract/is-plain-record",
@@ -358,15 +241,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either; import `@prisma/orm-framework/contract/types`, which exports the same declarations."
-  },
-  {
-    "path": "./contract/validate-domain",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-domain`, which publishes the same module."
   },
   {
     "path": "./contract/validate-once",
@@ -432,15 +306,6 @@
     "reason": "A facade wires its own driver, so it no longer forwards the driver; import `@prisma/orm-target-postgres/driver/runtime`, and `suppressIdleConnectionErrors` from `@prisma/orm-framework/utils/suppress-idle-connection-errors`."
   },
   {
-    "path": "./family-contract",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path. The platform path it forwarded, `@prisma/orm-family-sql/contract`, is still published but no longer exports 41 of its names: `checkSqlDefaultText` is published at `@prisma/orm-family-sql/family/control`, and the other 40 are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, lists them."
-  },
-  {
     "path": "./family-contract/authored-check-naming",
     "export": "*",
     "test": "path",
@@ -459,24 +324,6 @@
     "reason": "The facade no longer forwards this path, and the module is renamed `normal-form` (ADR 010); import `@prisma/orm-family-sql/contract/normal-form`, where `normalizeSqlStorage` replaces `sqlContractCanonicalizationHooks`."
   },
   {
-    "path": "./family-contract/check-expressions",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/check-expressions`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/codec-json-type",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/codec-json-type`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/contract-view",
     "export": "*",
     "test": "path",
@@ -484,15 +331,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/contract-view`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/data-type",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type`, which publishes the same module."
   },
   {
     "path": "./family-contract/data-type-support",
@@ -504,24 +342,6 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type-support`, which publishes the same module."
   },
   {
-    "path": "./family-contract/entity-handle-lowering-hook",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-handle-lowering-hook`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/entity-kinds",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-kinds`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/factories",
     "export": "*",
     "test": "path",
@@ -531,33 +351,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./family-contract/foreign-key-materialization",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/foreign-key-materialization`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/generated-id-column-aliases",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/generated-id-column-aliases`, which publishes the same module."
-  },
-  {
-    "path": "./family-contract/index-naming",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-naming`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/index-type-validation",
     "export": "*",
     "test": "path",
@@ -565,15 +358,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./family-contract/index-types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-types`, which publishes the same module."
   },
   {
     "path": "./family-contract/referential-action-sql",
@@ -594,15 +378,6 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/resolve-storage-table`, which publishes the same module."
   },
   {
-    "path": "./family-contract/sql-expression",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/sql-expression`, which publishes the same module."
-  },
-  {
     "path": "./family-contract/validators",
     "export": "*",
     "test": "path",
@@ -612,15 +387,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./family-contract/value-set-derivation-hook",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/value-set-derivation-hook`, which publishes the same module."
-  },
-  {
     "path": "./family-runtime/internal/prepared-query",
     "export": "*",
     "test": "path",
@@ -628,33 +394,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./family-runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
-  },
-  {
-    "path": "./family/control-adapter",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/control-adapter`, which publishes the same module."
-  },
-  {
-    "path": "./family/diff",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/diff`, which publishes the same module."
-  },
-  {
-    "path": "./family/ir",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/ir`, which publishes the same module."
   },
   {
     "path": "./family/migration",
@@ -673,33 +412,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; the same pack is the default export of `./family`."
-  },
-  {
-    "path": "./family/psl-build",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-build`, which publishes the same module."
-  },
-  {
-    "path": "./family/psl-infer",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-infer`, which publishes the same module."
-  },
-  {
-    "path": "./family/runtime",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module."
   },
   {
     "path": "./family/verify",
@@ -765,33 +477,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./relational-core",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerReadResult` is `ContractSignatureReadResult`. It also no longer exports `CapabilityRequirement` or `missingCapability`: each locking requirement is a capability key, such as `db.forUpdate`, which a contract's list either holds or does not."
-  },
-  {
-    "path": "./relational-core/aggregate-descriptor-registry",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`, which publishes the same module."
-  },
-  {
-    "path": "./relational-core/codec-descriptor-registry",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/codec-descriptor-registry`, which publishes the same module."
-  },
-  {
     "path": "./relational-core/collection-methods",
     "export": "*",
     "test": "path",
@@ -828,24 +513,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./relational-core/index-reference",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/index-reference`, which publishes the same module."
-  },
-  {
-    "path": "./relational-core/middleware",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either; import `@prisma/orm-family-sql/relational-core`, which exports the same declarations, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`."
-  },
-  {
     "path": "./relational-core/plan",
     "export": "*",
     "test": "path",
@@ -861,16 +528,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/query-lane-context`, which publishes the same module."
-  },
-  {
-    "path": "./relational-core/types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/types`, which publishes the same module."
+    "reason": "The facade no longer forwards this path. `@prisma/orm-family-sql/relational-core/query-lane-context` publishes its names except `ExecutionContext`, which Prisma 8.0 stopped publishing there; import `ExecutionContext` from `@prisma/orm-postgres/family-runtime`, which exports the same declaration."
   },
   {
     "path": "./runtime",
@@ -918,15 +576,6 @@
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
   },
   {
-    "path": "./schema-ir/types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/schema-ir/types`, which publishes the same module."
-  },
-  {
     "path": "./serverless",
     "export": "PostgresServerlessOptions",
     "test": "type",
@@ -963,24 +612,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./target/codec-descriptor",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/codec-descriptor`, which publishes the same module."
-  },
-  {
-    "path": "./target/codecs",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/codecs`, which publishes the same module."
-  },
-  {
     "path": "./target/contract-free",
     "export": "*",
     "test": "path",
@@ -1006,15 +637,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./target/data-types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/data-types`, which publishes the same module."
   },
   {
     "path": "./target/ddl",
@@ -1051,15 +673,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./target/full-text-index-authoring",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/full-text-index-authoring`, which publishes the same module."
   },
   {
     "path": "./target/issue-planner",
@@ -1179,15 +792,6 @@
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
-    "path": "./target/rls-canonicalize",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/rls-canonicalize`, which publishes the same module."
-  },
-  {
     "path": "./target/schema-ir-annotations",
     "export": "*",
     "test": "path",
@@ -1195,33 +799,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
-  },
-  {
-    "path": "./target/server-version",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/server-version`, which publishes the same module."
-  },
-  {
-    "path": "./target/sql-utils",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/sql-utils`, which publishes the same module."
-  },
-  {
-    "path": "./target/types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-postgres/target/types`, which publishes the same module."
   },
   {
     "path": "./utils",
@@ -2192,8 +1769,44 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e311076363fb1850",
+    "fingerprint": "70b8f3ddbb0598b8",
     "reason": "The single-row writes of the client's ORM collections, update() and delete(), are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls."
+  },
+  {
+    "path": "./components/runtime",
+    "export": "ActivityStateStore",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path forwards `@prisma/orm-framework/components/runtime`, which no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/runtime",
+    "export": "RUNTIME_ABORTED",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path forwards `@prisma/orm-framework/components/runtime`, which no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/runtime",
+    "export": "createStateStore",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path forwards `@prisma/orm-framework/components/runtime`, which no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./components/runtime",
+    "export": "runtimeAborted",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path forwards `@prisma/orm-framework/components/runtime`, which no longer publishes it, and no other path does: nothing outside the framework imported it. See \"framework-names-an-extension-uses\" in the extension upgrade guide."
   },
   {
     "path": "./runtime",
@@ -2219,7 +1832,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ef4bae1edd3a4c2e",
+    "fingerprint": "d444fdfca9c98df5",
     "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
   },
   {
@@ -2228,7 +1841,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "ae3ddd4f94dab98e",
+    "fingerprint": "604fbeedb95ce8d2",
     "reason": "Its types changed when query operations became keyed by name and codec (ADR 342): it reaches the execution context's `queryOperations`, now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, or the field and `fns` types, which now read each package's record of a contract's query operations on its own."
   },
   {
@@ -2282,7 +1895,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "1f60ecb3b2268d63",
+    "fingerprint": "7b62aa0e082470d0",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
   },
   {
@@ -2338,5 +1951,2093 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e8a2e37d67c90921",
     "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "enumType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "8b231db3ef3f1586",
+    "reason": "The codec map in its type gains `pg/numeric-bignumber@1`, the codec a bare `Decimal` now uses; calls to it do not change."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "type",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "1b4530a70b9b2349",
+    "reason": "A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `pg/numeric-bignumber@1`, where it read decimal text through `pg/numeric@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "ExpressionImpl",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/builder/runtime forwards `@prisma/orm-family-sql/builder/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createFieldProxy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/builder/runtime forwards `@prisma/orm-family-sql/builder/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "IndexReference",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "TableInAnyNamespace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "TableNamesAcrossNamespaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./builder/types",
+    "export": "UnboundTables",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/builder/types forwards `@prisma/orm-family-sql/builder/types` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "COLUMN_RENAME_UNMATCHED_CODE",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "ColumnOnOneSide",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "CreateSqlMigrationPlanOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "FieldStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "INIT_ADDITIVE_POLICY",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlanner",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlannerResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
+  },
+  {
+    "path": "./family/control",
+    "export": "ModelStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "NoTable",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "StoredRewrite",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "TABLE_NAME_CASE_CHANGED_CODE",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "UnnamedFieldFill",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "acceptedByDataType",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "assembleAuthoringContributions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma."
+  },
+  {
+    "path": "./family/control",
+    "export": "createMigrationPlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "detectDestructiveChanges",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "fieldRenameStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "jsonPathText",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "modelRenameStorageEffect",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planEnumValueRewrites",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planFieldEventOperations",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planValueObjectFieldFills",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planValueObjectFieldRewrites",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "planVariantRowRewrites",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "plannerSuccess",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "rowsWithoutValueSummary",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "storedValueOperationIndexes",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "storedValueSubjects",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "unnamedFieldFillOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family/control forwards `@prisma/orm-family-sql/family/control` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ContractSignatureReadResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ContractSignatureReader",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "RuntimeFamilyAdapter",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "RuntimeParameterizedCodecDescriptor",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "TransactionActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "TransactionEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from @prisma/orm-postgres/components/runtime, which exports the same declaration."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "extractCodecIds",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "lazyActivitySource",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "listParameterElementsMayBeNull",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "lowerSqlPlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "validateCodecRegistryCompleteness",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "validateContractCodecMappings",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "NumericFieldNames",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createCollectionTables",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createModelAccessor",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createPreparedRowQuery",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./orm-client",
+    "export": "emptyState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/orm-client forwards `@prisma/orm-family-sql/orm-client` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "AnyInsertValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "AnyOperationArg",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "LockConflict",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "LockWaitRequest",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "PreparedExecuteRequest",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlCodecInstanceContext",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "TableRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "aggregateFnNames",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "checkLimitOffset",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "collectTableSources",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "compact",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "frozenCodecRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isAggregateFn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isAggregateProjection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isOrderByDirection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isOrderByNulls",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isQueryAst",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "isWhereExpr",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "lockIncompatible",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "lockWaitPolicyOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "queryAstKinds",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "refuseReservedResultColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlRawColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: no published package outside the SQL family imported it, only tests. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharDecode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharEncode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "whereExprKinds",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/relational-core/ast forwards `@prisma/orm-family-sql/relational-core/ast` whole, which no longer publishes it: nothing outside the SQL family imported it. See \"sql-family-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_CHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_FLOAT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_TEXT_ARRAY_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "PG_VARCHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_FLOAT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_INT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_TEXT_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/codec-ids forwards `@prisma/orm-target-postgres/target/codec-ids` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresFullTextMethods",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/runtime`, which exports the same declaration. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "decodePostgresListText",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "postgresNowGenerators",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "validatePostgresIsolationLevel",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/target/runtime forwards `@prisma/orm-target-postgres/target/runtime` whole, which no longer publishes it: nothing outside the PostgreSQL target imported it. See \"target-postgres-names-an-extension-uses\" in the extension upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AggregateCurrentDBState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AppSpacePlanningInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "CallerPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureCheckResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureCheckSection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSignatureRecordLike",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSpaceWithGraph",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityComputationInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegritySpaceState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PerSpacePlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerError",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerOutput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "PlannerSuccess",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ResolveRecordedPathInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ResolveRecordedPathOutcome",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "SchemaCheckSection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierError",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierOutput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "VerifierSuccess",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "allStorageElementsExternal",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "buildFabricatedMigrationEdge",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "collectAggregateNamespaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "computeIntegrityViolations",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "contractHashAtSignature",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "createAggregateContractSpace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "createContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "loadProblemToViolation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "planMigration",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "requireHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "resolveRecordedPath",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "spacesInApplyOrder",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "verifyMigration",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/hash",
+    "export": "VerifyResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/hash forwards `@prisma/orm-toolchain/migration-tools/hash` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/hash",
+    "export": "verifyMigrationHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/hash forwards `@prisma/orm-toolchain/migration-tools/hash` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "PackageLoadProblem",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "ReadMigrationsDirResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "copyFilesWithRename",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "formatMigrationDirName",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "readMigrationPackage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "readMigrationsDir",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "writeMigrationMetadata",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "writeMigrationOps",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ClassifyInstalledSpaceRowInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ComputeExtensionSpaceApplyPathInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "DiskContractSpaceState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ExtensionSpaceApplyPathOutcome",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "InstalledSpacePosition",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "RESERVED_SPACE_SUBDIR_NAMES",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SPACE_REFS_DIRNAME",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceApplyInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpacePlanInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpacePlanOutput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceSignatureRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceVerifierViolation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ValidSpaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "VerifyContractSpacesInputs",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "VerifyContractSpacesResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "assertValidSpaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "classificationNeedsLedger",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "classifyInstalledSpaceRow",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "computeExtensionSpaceApplyPath",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "gatherDiskContractSpaceState",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "isValidSpaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "listContractSpaceDirectories",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "planAllSpaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "readContractSpaceHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "verifyContractSpaces",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StatementActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StatementEnded",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/family-runtime forwards `@prisma/orm-family-sql/runtime` whole, which no longer publishes it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"sql-family-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "AggregateContractSpace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractAtResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "DeclaredExtensionEntry",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityQueryOptions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "IntegrityViolation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "LoadAggregateInput",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "loadContractSpaceAggregate",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/aggregate forwards `@prisma/orm-toolchain/migration-tools/aggregate` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/io",
+    "export": "materialiseMigrationPackage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/io forwards `@prisma/orm-toolchain/migration-tools/io` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "@prisma/orm-postgres/migration-tools/spaces forwards `@prisma/orm-toolchain/migration-tools/spaces` whole, which no longer publishes it: nothing outside the toolchain imported it. See \"toolchain-names-an-extension-uses\" in the application upgrade guide."
+  },
+  {
+    "path": "./config",
+    "export": "PostgresConfigOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "2cd1ea9a9f88b9a2",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database."
+  },
+  {
+    "path": "./config",
+    "export": "prisma7Schema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5d9e2641bc836f95",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "NativeEnumHandle",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "b06c44f7b32d1c04",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "nativeEnum",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "590fc3544bbe6a9c",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "pg",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "866b0ecdf8352a79",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./control",
+    "export": "PostgresControlClientOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "d21d320bbe6a4253",
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224)."
+  },
+  {
+    "path": "./contract-types",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationOperationClass",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationOperationPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlan",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlanOperation",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "MigrationPlannerConflict",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "TargetMigrationsCapability",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family/control` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract/types",
+    "export": "RelationNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract/types",
+    "export": "ShapeSpec",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "Activity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityEndedResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityFinalizedResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityInterceptResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ActivityParent",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityEnd",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityKind",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ClientActivityResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "ExecuteInterceptResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "Log",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` no longer publishes it: it was `RuntimeLog` of `@prisma/orm-framework/components/runtime` under another name. Import `RuntimeLog` from `@prisma/orm-postgres/components/runtime` instead. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "QueryInterceptResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "RuntimeMode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "StartActivity",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-runtime` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "ContractSpaceHeadRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/migration-tools/spaces` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/control`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecCallContext",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecDescriptor",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/contract-builder`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "CodecTrait",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/relational-core/ast` forwards a platform path that no longer re-exports it, and no path of this facade publishes it: it is declared in `@prisma/orm-framework/components/codec`, a platform package, and is not part of what an application uses. An application that imports it reaches into Prisma's internals; describe the use in an issue at https://github.com/prisma/prisma. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_CHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/target/codec-ids` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_RAW_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/target/codec-ids` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./target/codec-ids",
+    "export": "SQL_VARCHAR_CODEC_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/target/codec-ids` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract/types",
+    "export": "UNBOUND_DOMAIN_NAMESPACE_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-types",
+    "export": "UNBOUND_DOMAIN_NAMESPACE_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
+  },
+  {
+    "path": "./contract-types",
+    "export": "Scalars",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-types",
+    "export": "Shape",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/contract-types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract/types",
+    "export": "Scalars",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./family-contract/types",
+    "export": "Shape",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
   }
 ]

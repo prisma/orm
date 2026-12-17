@@ -1,4 +1,5 @@
 import { closeSync, openSync } from 'node:fs';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import type { HostProcess, LoadedConfig } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { join } from 'pathe';
@@ -11,6 +12,7 @@ import {
   runtimeFromProcess,
 } from '../../src/orm/cli';
 import { ormCommandFamily } from '../../src/orm/family';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 function recordingLoader(): {
@@ -67,11 +69,15 @@ describe('the orm command family', () => {
     expect(ormCommandFamily.configSection?.name).toBe('orm');
   });
 
-  it('publishes a docs base the engine can append a code to', () => {
-    expect(ormCommandFamily.docsBaseUrl?.endsWith('/')).toBe(true);
+  it('links a failure the engine settles to its entry in the error reference', async () => {
+    const run = await harness(recordingLoader().loadConfig).run(['migration', 'list', '--json']);
+    const error = erroredEnvelope(run).error;
+
+    expect(error.code).toBe('CLI.CONFIG_SECTION_INVALID');
+    expect(error.docsUrl).toBe(docsUrlFor(error.code));
   });
 
-  it('retires the removed verb, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
+  it('retires the removed verb, db migrate --show, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
     expect(
       ormCommandFamily.redirects.map(({ from, flag, replacement }) => ({
         from,
@@ -84,6 +90,7 @@ describe('the orm command family', () => {
         flag: undefined,
         replacement: ['{bin} db migrate --to <contract>'],
       },
+      { from: 'db migrate', flag: 'show', replacement: ['{bin} db migrate --dry-run'] },
       { from: 'migration status', flag: 'graph', replacement: ['{bin} migration graph'] },
       {
         from: 'migration status',
@@ -189,22 +196,19 @@ describe('a retired invocation', () => {
     const run = await harness(loader.loadConfig).run(['migration', 'apply', '--json']);
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.COMMAND_MOVED',
-          summary: '`migration apply` has been replaced',
-          why: 'Applying a migration is a move to a target contract, not a verb of its own.',
-          nextActions: [
-            {
-              kind: 'run-command',
-              label: 'Use the replacement',
-              command: 'prisma-test db migrate --to <contract>',
-            },
-          ],
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.COMMAND_MOVED',
+        summary: '`migration apply` has been replaced',
+        why: 'Applying a migration is a move to a target contract, not a verb of its own.',
+        nextActions: [
+          {
+            kind: 'run-command',
+            label: 'Use the replacement',
+            command: 'prisma-test db migrate --to <contract>',
+          },
+        ],
       },
     });
     expect(JSON.stringify(run.json)).not.toContain('Did you mean');
@@ -238,7 +242,7 @@ describe('a retired invocation', () => {
     },
     {
       path: 'migrate reset',
-      why: "Prisma 8 has no reset: `db update` moves the database to the contract without a reset and asks before losing data, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate reset` instead.",
+      why: "Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate reset` instead.",
       nextActions: [replacement('prisma-test db update'), help('db update')],
     },
     {
@@ -276,22 +280,17 @@ describe('a retired invocation', () => {
       const run = await harness(recordingLoader().loadConfig).run([...path.split(' '), '--json']);
 
       expect(run.exitCode).toBe(2);
-      const result = run.json.at(-1);
+      const result = run.envelope;
       expect(result).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'CLI.V7_COMMAND',
-            summary: `\`prisma-test ${path}\` is a Prisma 7 command and is not available in Prisma 8`,
-            why,
-          },
+        ok: false,
+        error: {
+          code: 'CLI.V7_COMMAND',
+          summary: `\`prisma-test ${path}\` is a Prisma 7 command and is not available in Prisma 8`,
+          why,
         },
       });
-      expect(
-        result?.kind === 'result' && !result.envelope.ok && result.envelope.error.nextActions,
-      ).toEqual(nextActions);
-      expect(result?.kind === 'result' && result.envelope.nextActions).toEqual(nextActions);
+      expect(result !== undefined && !result.ok && result.error.nextActions).toEqual(nextActions);
+      expect(result?.nextActions).toEqual(nextActions);
     },
   );
 
@@ -326,25 +325,41 @@ describe('a retired invocation', () => {
     }
   });
 
+  it('answers db migrate --show with db migrate --dry-run, at exit 2', async () => {
+    const loader = recordingLoader();
+
+    const run = await harness(loader.loadConfig).run(['db', 'migrate', '--show', '--json']);
+
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.COMMAND_MOVED' },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Use the replacement',
+          command: 'prisma-test db migrate --dry-run',
+        },
+      ],
+    });
+  });
+
   it('answers a retired status flag with the command that replaced it', async () => {
     const loader = recordingLoader();
 
     const run = await harness(loader.loadConfig).run(['migration', 'status', '--graph', '--json']);
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: { code: 'CLI.COMMAND_MOVED' },
-        nextActions: [
-          {
-            kind: 'run-command',
-            label: 'Use the replacement',
-            command: 'prisma-test migration graph',
-          },
-        ],
-      },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.COMMAND_MOVED' },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Use the replacement',
+          command: 'prisma-test migration graph',
+        },
+      ],
     });
   });
 });

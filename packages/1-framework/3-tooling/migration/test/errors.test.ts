@@ -104,23 +104,23 @@ describe('errorNoInvariantPath', () => {
     });
   });
 
-  it('includes refName on meta when provided', () => {
+  it('names the ref in meta when provided', () => {
     const err = errorNoInvariantPath({
       refName: 'prod',
       required: ['X'],
       missing: ['X'],
       structuralPath: baseStructural,
     });
-    expect(err.meta?.['refName']).toBe('prod');
+    expect(err.meta?.['ref']).toEqual({ name: 'prod' });
   });
 
-  it('omits refName from meta when not provided', () => {
+  it('omits the ref from meta when not provided', () => {
     const err = errorNoInvariantPath({
       required: ['X'],
       missing: ['X'],
       structuralPath: baseStructural,
     });
-    expect(err.meta).not.toHaveProperty('refName');
+    expect(err.meta).not.toHaveProperty('ref');
   });
 
   it('quotes the missing ids in the why message so a typo is readable', () => {
@@ -178,13 +178,13 @@ describe('errorUnknownInvariant', () => {
     });
   });
 
-  it('includes refName on meta when provided', () => {
+  it('names the ref in meta when provided', () => {
     const err = errorUnknownInvariant({
       refName: 'prod',
       unknown: ['x'],
       declared: [],
     });
-    expect(err.meta?.['refName']).toBe('prod');
+    expect(err.meta?.['ref']).toEqual({ name: 'prod' });
   });
 
   it('quotes unknown ids in the why message so a typo is readable', () => {
@@ -425,10 +425,49 @@ describe('errorContractSnapshotContentMismatch', () => {
   });
 });
 
+describe('errorSameSourceAndTarget', () => {
+  it('names the migration and the contract it starts and ends at', () => {
+    const error = errorSameSourceAndTarget('/tmp/m/20260101_init', 'a'.repeat(64));
+    expect({ code: error.code, meta: error.meta }).toEqual({
+      code: 'MIGRATION.SAME_SOURCE_AND_TARGET',
+      meta: { dirName: '20260101_init', storageHash: 'a'.repeat(64) },
+    });
+  });
+});
+
 describe('errorInstalledSpaceUnreachable', () => {
-  const args = { spaceId: 'pgvector', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
+  const args = { spaceId: '_prisma', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
   const recorded =
-    'The database records contract space "pgvector" at sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
+    'The records Prisma keeps for itself in this database are at contract sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
+
+  it("names Prisma's own records in its summary, and the space and signature in its meta", () => {
+    const error = errorInstalledSpaceUnreachable({ ...args, reason: 'unknownContract' });
+
+    expect({ message: error.message, meta: error.meta }).toEqual({
+      message:
+        'The records Prisma keeps for itself in this database are at a contract the installed Prisma does not know',
+      meta: {
+        spaceId: '_prisma',
+        signature: { storageHash: 'sha256:a' },
+        headRefHash: 'sha256:b',
+        reason: 'unknownContract',
+      },
+    });
+  });
+
+  it('names any other space it is given, since applyInstalledContractSpace takes any', () => {
+    const error = errorInstalledSpaceUnreachable({
+      ...args,
+      spaceId: 'pgvector',
+      reason: 'unknownContract',
+    });
+
+    expect({ message: error.message, why: error.why }).toEqual({
+      message:
+        'The database\'s contract space "pgvector" is at a contract the installed Prisma does not know',
+      why: 'The database records contract space "pgvector" at contract sha256:a, which the installed Prisma packages never reach: their newest is sha256:b. The space\'s ledger never recorded sha256:b, so no release of this major version brought the database there from this release\'s form; a release of another major version, or a change by hand, did.',
+    });
+  });
 
   it('says why for each reason', () => {
     const advice = (reason: string) => {
@@ -437,12 +476,12 @@ describe('errorInstalledSpaceUnreachable', () => {
     };
     expect([advice('laterMajor'), advice('unknownContract')]).toEqual([
       {
-        why: `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
+        why: `${recorded} They also record an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
         fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
         reason: 'laterMajor',
       },
       {
-        why: `${recorded} The space's ledger never recorded sha256:b, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
+        why: `${recorded} Their ledger never recorded sha256:b, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
         fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
         reason: 'unknownContract',
       },

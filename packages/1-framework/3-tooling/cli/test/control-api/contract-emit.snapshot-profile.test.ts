@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type * as configLoader from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { computeStorageHash } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import type { EmitResult } from '@internal/emitter';
@@ -128,7 +128,7 @@ function configWritingTo(output: string) {
       output,
       typesModule: '@acme/orm-db/contract-types',
     },
-  } as unknown as configLoader.PrismaConfig;
+  } as unknown as PrismaConfig;
 }
 
 describe('contract emit and the snapshot under the emitted storage hash', () => {

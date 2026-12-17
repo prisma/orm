@@ -1,4 +1,5 @@
-import { createMigrationPlan, type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import controlTarget from '@internal/target-mariadb/control';

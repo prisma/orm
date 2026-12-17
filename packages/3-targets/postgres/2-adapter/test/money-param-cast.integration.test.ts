@@ -2,10 +2,14 @@
  * Money parameters are cast through numeric (`$1::numeric::money`), so PostgreSQL never reads them with the session's lc_monetary separators. PGlite runs only the C locale, so this file shows the lowered SQL executes and round-trips; the unit test in sql-renderer.cast-policy.test.ts pins the cast itself.
  */
 
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import postgresRuntimeDriverDescriptor from '@internal/driver-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {
   BinaryExpr,

@@ -78,13 +78,7 @@ export function generatedFilesPrisma7PathReplaces(): readonly string[] {
   return [CONFIG_FILE, join(DEFAULT_CONTRACT_SOURCE_DIR, 'db.ts'), QUICK_REFERENCE_FILE];
 }
 
-const MANAGERS: ReadonlySet<string> = new Set<PackageManager>([
-  'pnpm',
-  'npm',
-  'yarn',
-  'bun',
-  'deno',
-]);
+const MANAGERS: ReadonlySet<string> = new Set<PackageManager>(['pnpm', 'npm', 'yarn', 'bun']);
 
 function isPackageManager(name: string): name is PackageManager {
   return MANAGERS.has(name);
@@ -124,16 +118,6 @@ export interface ScaffoldOutcome {
   readonly hasTypesNode: boolean;
 }
 
-/**
- * True when the parsed manifest declares `name` directly in `dependencies` or
- * `devDependencies`. Transitive presence is deliberately ignored: detecting it
- * needs the lockfile, and the realistic risk is a direct pin being clobbered.
- */
-function declaresRuntimeDependencies(parsed: Record<string, unknown> | null): boolean {
-  const value = parsed?.['dependencies'];
-  return value !== null && typeof value === 'object' && Object.keys(value).length > 0;
-}
-
 function declaredPackageType(parsed: Record<string, unknown> | null): string | undefined {
   const value = parsed?.['type'];
   return typeof value === 'string' ? value : undefined;
@@ -148,6 +132,11 @@ function listedCliPackageWarnings(parsed: Record<string, unknown> | null): strin
     );
 }
 
+/**
+ * True when the parsed manifest declares `name` directly in `dependencies` or
+ * `devDependencies`. Transitive presence is deliberately ignored: detecting it
+ * needs the lockfile, and the realistic risk is a direct pin being clobbered.
+ */
 function hasDirectDep(parsed: Record<string, unknown>, name: string): boolean {
   for (const field of ['dependencies', 'devDependencies'] as const) {
     const value = parsed[field];
@@ -182,11 +171,7 @@ export function defaultPackageJsonContent(rawName: string): string {
 }
 
 function hasProjectManifest(cwd: string): boolean {
-  return (
-    existsSync(join(cwd, 'package.json')) ||
-    existsSync(join(cwd, 'deno.json')) ||
-    existsSync(join(cwd, 'deno.jsonc'))
-  );
+  return existsSync(join(cwd, 'package.json'));
 }
 
 interface ScaffoldPlan {
@@ -350,7 +335,7 @@ function planScaffold(ctx: {
       changed = true;
     }
     const { content: withType, warning: typeWarning } = ensureEsmModuleType(working, {
-      existingProject: manifestExisted && declaresRuntimeDependencies(parsedManifest),
+      existingProject: inputs.existingProject,
     });
     if (withType !== null) {
       working = withType;

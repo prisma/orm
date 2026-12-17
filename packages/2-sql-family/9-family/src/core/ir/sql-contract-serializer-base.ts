@@ -15,7 +15,8 @@ import {
   type Namespace,
 } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
-import { normalizeSqlDomain, normalizeSqlStorage } from '@internal/sql-contract/normal-form';
+import { normalizeSqlDomain } from '@internal/sql-contract/family-wiring';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   isMaterializedSqlNamespace,
   type SqlModelStorage,

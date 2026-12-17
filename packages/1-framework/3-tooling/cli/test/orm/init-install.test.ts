@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { MountedTree, PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
+import { initWarnings } from '../helpers/init-warnings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -38,6 +39,7 @@ interface ScriptedResult {
 let projectDir: string;
 let calls: RunnerCall[];
 let script: ScriptedResult[];
+let onRun: (args: readonly string[]) => ScriptedResult | undefined;
 
 const PNPM_WORKSPACE_LEAK =
   'ERR_PNPM_WORKSPACE_PKG_NOT_FOUND  In : "@prisma/orm-postgres@workspace:*" is in the dependencies but no package named "@prisma/orm-postgres" is present in the workspace';
@@ -46,6 +48,7 @@ beforeEach(() => {
   projectDir = createTestProjectDir('orm-init-install');
   calls = [];
   script = [];
+  onRun = () => undefined;
   emit.mockReset().mockResolvedValue(undefined);
 });
 
@@ -55,7 +58,7 @@ afterEach(() => {
 
 const runner: PackageManagerRunner = async (request) => {
   calls.push({ file: request.file, args: [...request.args], cwd: request.cwd });
-  return script.shift() ?? { exitCode: 0, stderr: '' };
+  return onRun(request.args) ?? script.shift() ?? { exitCode: 0, stderr: '' };
 };
 
 function harness(packageManager?: PackageManagerId) {
@@ -71,13 +74,6 @@ function scaffoldArgv(...extra: string[]): string[] {
   return ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', ...extra];
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function skillCalls(): readonly RunnerCall[] {
   return calls.filter((call) => call.args.includes('skills'));
 }
@@ -89,33 +85,710 @@ describe('init installs', () => {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, ...extra }), 'utf-8');
   }
 
-  function cliAndFacadeAt(facadeVersion: string, peerRange: string): void {
-    installedAt('prisma', '8.1.2', { dependencies: { '@prisma/cli-engine': '0.1.1' } });
+  /** Installs `prisma`, and a facade naming the toolchain and the framework at `peerRange`. */
+  function cliAndFacadeAt(facadeVersion: string, peerRange: string, cliVersion: string): void {
+    installedAt('prisma', cliVersion, { dependencies: { '@prisma/cli-engine': '0.1.1' } });
     installedAt('@prisma/orm-postgres', facadeVersion, {
-      peerDependencies: { '@prisma/orm-framework': peerRange, pg: '^8.22.0' },
+      peerDependencies: {
+        '@prisma/orm-framework': peerRange,
+        '@prisma/orm-toolchain': peerRange,
+        pg: '^8.22.0',
+      },
     });
-    installedAt('@prisma/orm-framework', '8.1.0');
+    installedAt('@prisma/orm-framework', peerRange.replace(/^[~^]/, ''));
+    installedAt('@prisma/orm-toolchain', peerRange.replace(/^[~^]/, ''));
   }
 
   const engineCall = () =>
     calls.find((call) => call.args.some((arg) => arg.startsWith('@prisma/cli-engine')));
 
+  function readManifest(): Record<string, unknown> {
+    const manifestPath = join(projectDir, 'package.json');
+    return existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf-8')) : {};
+  }
+
+  function installedVersion(name: string): string {
+    const manifestPath = join(projectDir, 'node_modules', ...name.split('/'), 'package.json');
+    return existsSync(manifestPath)
+      ? String(JSON.parse(readFileSync(manifestPath, 'utf-8')).version)
+      : '1.0.0';
+  }
+
+  /**
+   * Writes a line for each package an `add` names, as a package manager does: a caret on the
+   * installed version for a bare name or a dist-tag, and `lineFor` of anything else.
+   */
+  function packageManagerWrites(lineFor: (asked: string) => string | undefined): void {
+    onRun = (args) => {
+      if (args[0] !== 'add') return undefined;
+      const field = args.includes('-D') ? 'devDependencies' : 'dependencies';
+      const manifest = readManifest();
+      const lines: Record<string, unknown> = { ...(manifest[field] as Record<string, unknown>) };
+      for (const arg of args.slice(1).filter((arg) => !arg.startsWith('-'))) {
+        const at = arg.indexOf('@', 1);
+        const name = at === -1 ? arg : arg.slice(0, at);
+        const asked = at === -1 ? 'latest' : arg.slice(at + 1);
+        const line = asked === 'latest' ? `^${installedVersion(name)}` : lineFor(asked);
+        if (line === undefined) delete lines[name];
+        else lines[name] = line;
+      }
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({ ...manifest, [field]: lines })}\n`,
+        'utf-8',
+      );
+      return undefined;
+    };
+  }
+
+  /** pnpm writes the line it is given, except an exact version for a pre-release. */
+  const pnpmLine = (asked: string) =>
+    /-/.test(asked) && /^[~^]/.test(asked) ? asked.slice(1) : asked;
+  /** npm adds its save prefix to an exact version. */
+  const npmLine = (asked: string) => (/^[~^]/.test(asked) ? asked : `^${asked}`);
+
+  /** The runs of `<manager> install` with no package names, which install package.json as written. */
+  const plainInstalls = () => calls.filter((call) => call.args[0] === 'install');
+
+  function listsBefore(dependencies: Record<string, string>): void {
+    writeFileSync(
+      join(projectDir, 'package.json'),
+      `${JSON.stringify({ name: 'app', dependencies })}\n`,
+      'utf-8',
+    );
+  }
+
+  const askedCli = (args: readonly string[]) =>
+    args.find((arg) => arg.startsWith('prisma@'))?.slice('prisma@'.length);
+
+  const cliCalls = () => calls.filter((call) => askedCli(call.args) !== undefined);
+
+  function listed(field: string, name: string): string | undefined {
+    const lines = readManifest()[field];
+    return typeof lines === 'object' && lines !== null && name in lines
+      ? String(Reflect.get(lines, name))
+      : undefined;
+  }
+
+  const cliLine = () => listed('devDependencies', 'prisma');
+
+  const cliWarnings = (run: Parameters<typeof initWarnings>[0]) =>
+    initWarnings(run).filter(
+      (warning) => warning.includes('prisma line') || warning.includes('lists prisma'),
+    );
+
   it.each([
-    ['below GA', '8.1.0-ea.0'],
-    ['at GA', '8.1.0'],
+    ['at GA, under pnpm', pnpmLine, '8.1.0', '~8.1.0', '8.1.2', '^8.1.0', '^8.1.2', 0],
+    ['at GA, under npm', npmLine, '8.1.0', '~8.1.0', '8.1.2', '^8.1.0', '^8.1.2', 0],
+    ['below GA, under pnpm', pnpmLine, '8.1.0-ea.0', '~8.1.0', '8.1.2', '~8.1.0', '~8.1.2', 1],
+    [
+      'naming its peers exactly, under pnpm',
+      pnpmLine,
+      '8.0.0-rc.28',
+      '8.0.0-rc.28',
+      '8.0.0-rc.37',
+      '8.0.0-rc.28',
+      '8.0.0-rc.37',
+      1,
+    ],
+    [
+      'naming its peers exactly, under npm',
+      npmLine,
+      '8.0.0-rc.28',
+      '8.0.0-rc.28',
+      '8.0.0-rc.37',
+      '8.0.0-rc.28',
+      '8.0.0-rc.37',
+      1,
+    ],
   ])(
-    'leaves the prisma line as prisma@latest wrote it beside a database package %s',
-    async (_level, facadeVersion) => {
-      cliAndFacadeAt(facadeVersion, '~8.1.0');
+    'in a new project, writes the toolchain, the framework and prisma with one kind of range itself, beside a database package %s',
+    async (_case, lineFor, facadeVersion, peerRange, cliVersion, pinned, line, installRuns) => {
+      cliAndFacadeAt(facadeVersion, peerRange, cliVersion);
+      packageManagerWrites(lineFor);
 
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
-      const cli = calls.find((call) => call.args.includes('prisma@latest'));
-      expect({ exitCode: run.exitCode, cli: cli?.args, engine: engineCall() }).toEqual({
+      expect({
+        exitCode: run.exitCode,
+        toolchain: listed('dependencies', '@prisma/orm-toolchain'),
+        framework: listed('dependencies', '@prisma/orm-framework'),
+        line: cliLine(),
+        cliAdds: cliCalls().map((call) => askedCli(call.args)),
+        installRuns: plainInstalls().length,
+        devDeps: run.presented?.data,
+        warnings: cliWarnings(run),
+        advice: JSON.stringify(run.presented?.presentation.next).includes('prisma@'),
+      }).toMatchObject({
         exitCode: 0,
-        cli: ['add', '-D', 'prisma@latest', '@types/node'],
-        engine: undefined,
+        toolchain: pinned,
+        framework: pinned,
+        line,
+        cliAdds: ['latest'],
+        installRuns,
+        devDeps: { packagesInstalled: { devDeps: [`prisma@${line}`, '@types/node'] } },
+        warnings: [],
+        advice: false,
       });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'writes a pre-release prisma with the kind of range of the toolchain and the framework',
+    async () => {
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.2.0-ea.3');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, line: cliLine(), warnings: cliWarnings(run) }).toEqual({
+        exitCode: 0,
+        line: '~8.2.0-ea.3',
+        warnings: [],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'fails at exit 2 when installing package.json as written fails, with the lines already written',
+    async () => {
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+      const writeLines = onRun;
+      onRun = (args) =>
+        args[0] === 'install' ? { exitCode: 1, stderr: 'ENOTFOUND registry' } : writeLines(args);
+
+      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        envelope: run.envelope,
+        line: cliLine(),
+        toolchain: listed('dependencies', '@prisma/orm-toolchain'),
+        installCwd: plainInstalls().map((call) => call.cwd),
+      }).toMatchObject({
+        exitCode: 2,
+        envelope: {
+          ok: false,
+          error: {
+            code: 'CLI.INIT_INSTALL_FAILED',
+            why: expect.stringContaining('package.json already holds the lines init wrote'),
+            nextActions: expect.arrayContaining([
+              expect.objectContaining({ command: 'pnpm install --no-frozen-lockfile' }),
+            ]),
+            meta: {
+              linesWritten: {
+                '@prisma/orm-postgres': '~8.1.0-ea.0',
+                '@prisma/orm-toolchain': '~8.1.0',
+                '@prisma/orm-framework': '~8.1.0',
+                prisma: '~8.1.2',
+              },
+            },
+          },
+        },
+        line: '~8.1.2',
+        toolchain: '~8.1.0',
+        installCwd: [projectDir],
+      });
+      expect(emit).not.toHaveBeenCalled();
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'keeps the dependencies range of a facade the project already lists, whatever its peer range says',
+    async () => {
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({
+          name: 'app',
+          dependencies: { '@prisma/orm-postgres': '~8.1.0' },
+          peerDependencies: { '@prisma/orm-postgres': '^8.1.0' },
+        })}\n`,
+        'utf-8',
+      );
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        facade: listed('dependencies', '@prisma/orm-postgres'),
+        peer: listed('peerDependencies', '@prisma/orm-postgres'),
+        reported: run.presented?.data,
+      }).toMatchObject({
+        exitCode: 0,
+        facade: '~8.1.0',
+        peer: '^8.1.0',
+        reported: {
+          packagesInstalled: { deps: expect.arrayContaining(['@prisma/orm-postgres@~8.1.0']) },
+        },
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'writes no dependencies line for a facade the project lists only as a peer',
+    async () => {
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({ name: 'app', peerDependencies: { '@prisma/orm-postgres': '^8.1.0' } })}\n`,
+        'utf-8',
+      );
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        facade: listed('dependencies', '@prisma/orm-postgres'),
+        peer: listed('peerDependencies', '@prisma/orm-postgres'),
+      }).toEqual({ exitCode: 0, facade: undefined, peer: '^8.1.0' });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'does not claim the lines are written when the failed install changed one of them',
+    async () => {
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+      const writeLines = onRun;
+      onRun = (args) => {
+        if (args[0] !== 'install') return writeLines(args);
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ ...manifest, devDependencies: { prisma: '^8.1.2' } })}\n`,
+          'utf-8',
+        );
+        return { exitCode: 1, stderr: 'postinstall failed' };
+      };
+
+      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const error = run.envelope?.ok === false ? run.envelope.error : undefined;
+
+      expect({
+        code: error?.code,
+        claims: error?.why?.includes('package.json already holds'),
+        linesWritten: JSON.stringify(error?.meta ?? {}).includes('linesWritten'),
+      }).toEqual({ code: 'CLI.INIT_INSTALL_FAILED', claims: false, linesWritten: false });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'does not claim the lines are written when a failed install changed prisma in one of the two fields that list it',
+    async () => {
+      listsBefore({ prisma: '8.0.4' });
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+      const writeLines = onRun;
+      onRun = (args) => {
+        if (args[0] !== 'install') return writeLines(args);
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ ...manifest, devDependencies: { prisma: '^8.1.2' } })}\n`,
+          'utf-8',
+        );
+        return { exitCode: 1, stderr: 'postinstall failed' };
+      };
+
+      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const error = run.envelope?.ok === false ? run.envelope.error : undefined;
+
+      expect({
+        runtimeLine: listed('dependencies', 'prisma'),
+        code: error?.code,
+        claims: error?.why?.includes('package.json already holds'),
+        linesWritten: JSON.stringify(error?.meta ?? {}).includes('linesWritten'),
+      }).toEqual({
+        runtimeLine: '~8.1.2',
+        code: 'CLI.INIT_INSTALL_FAILED',
+        claims: false,
+        linesWritten: false,
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'reports no prisma entry when the toolchain and framework lines do not decide it and package.json lists none',
+    async () => {
+      listsBefore({
+        '@prisma/orm-postgres': '^8.1.0',
+        '@prisma/orm-toolchain': 'catalog:',
+        '@prisma/orm-framework': '^8.1.0',
+      });
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+      const writeLines = onRun;
+      onRun = (args) => {
+        writeLines(args);
+        const manifest = readManifest();
+        const { prisma: _dropped, ...devDependencies } = {
+          ...(manifest['devDependencies'] as Record<string, string>),
+        };
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ ...manifest, devDependencies })}\n`,
+          'utf-8',
+        );
+        return undefined;
+      };
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        line: cliLine(),
+        devDeps: run.presented?.data,
+      }).toMatchObject({
+        exitCode: 0,
+        line: undefined,
+        devDeps: { packagesInstalled: { devDeps: ['@types/node'] } },
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  describe('in an application that uses Prisma Composer', () => {
+    const composerWarnings = (run: Parameters<typeof initWarnings>[0]) =>
+      initWarnings(run).filter((warning) => warning.includes('Composer'));
+
+    function composerProject(): void {
+      listsBefore({
+        '@prisma/composer-prisma-cloud': '0.43.0',
+        '@prisma/orm-extension-pgvector': '^8.1.0',
+      });
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      installedAt('@prisma/orm-extension-pgvector', '8.1.0');
+      installedAt('@prisma/composer-prisma-cloud', '0.43.0');
+    }
+
+    it.each([
+      ['pnpm', pnpmLine],
+      ['npm', npmLine],
+    ])(
+      'writes every Prisma line exactly itself under %s, installs once, and reports the lines written',
+      async (_case, lineFor) => {
+        composerProject();
+        packageManagerWrites(lineFor);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          lines: [
+            '@prisma/orm-postgres',
+            '@prisma/orm-toolchain',
+            '@prisma/orm-framework',
+            '@prisma/orm-extension-pgvector',
+            '@prisma/composer-prisma-cloud',
+          ].map((name) => listed('dependencies', name)),
+          prisma: cliLine(),
+          installRuns: plainInstalls().length,
+          output: run.presented?.data,
+          warnings: composerWarnings(run),
+        }).toMatchObject({
+          exitCode: 0,
+          lines: ['8.1.0', '8.1.0', '8.1.0', '8.1.0', '0.43.0'],
+          prisma: '8.1.2',
+          installRuns: 1,
+          output: {
+            packagesInstalled: {
+              deps: expect.arrayContaining([
+                '@prisma/orm-postgres@8.1.0',
+                '@prisma/orm-toolchain@8.1.0',
+                '@prisma/orm-extension-pgvector@8.1.0',
+              ]),
+              devDeps: ['prisma@8.1.2', '@types/node'],
+              requiredPeers: expect.arrayContaining([
+                expect.objectContaining({ name: '@prisma/orm-toolchain', version: '8.1.0' }),
+                expect.objectContaining({ name: '@prisma/orm-framework', version: '8.1.0' }),
+              ]),
+            },
+          },
+          warnings: [],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'accepts a Composer range in prisma that the installed Composer satisfies',
+      async () => {
+        composerProject();
+        installedAt('prisma', '8.1.2', {
+          dependencies: {
+            '@prisma/cli-engine': '0.1.1',
+            '@prisma/composer-prisma-cloud': '^0.43.0',
+          },
+        });
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect(composerWarnings(run)).toEqual([]);
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'writes a Composer line listed with a range exactly, at its installed version',
+      async () => {
+        composerProject();
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({
+            ...manifest,
+            dependencies: {
+              ...(manifest['dependencies'] as Record<string, string>),
+              '@prisma/composer-prisma-cloud': '^0.43.0',
+            },
+          })}\n`,
+          'utf-8',
+        );
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          composer: listed('dependencies', '@prisma/composer-prisma-cloud'),
+          output: run.presented?.data,
+          warnings: composerWarnings(run),
+        }).toMatchObject({
+          exitCode: 0,
+          composer: '0.43.0',
+          output: {
+            packagesInstalled: {
+              deps: expect.arrayContaining(['@prisma/composer-prisma-cloud@0.43.0']),
+            },
+          },
+          warnings: [],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'pins a Composer package listed in devDependencies there, exactly',
+      async () => {
+        composerProject();
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({
+            ...manifest,
+            devDependencies: { '@prisma/composer-cli': '^0.43.0' },
+          })}\n`,
+          'utf-8',
+        );
+        installedAt('@prisma/composer-cli', '0.43.0');
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          dev: listed('devDependencies', '@prisma/composer-cli'),
+          runtime: listed('dependencies', '@prisma/composer-cli'),
+        }).toEqual({
+          exitCode: 0,
+          dev: '0.43.0',
+          runtime: undefined,
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'leaves a peer it left at another version as it is',
+      async () => {
+        composerProject();
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({
+            ...manifest,
+            dependencies: {
+              ...(manifest['dependencies'] as Record<string, string>),
+              '@prisma/orm-framework': '8.0.4',
+            },
+          })}\n`,
+          'utf-8',
+        );
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          exitCode: run.exitCode,
+          framework: listed('dependencies', '@prisma/orm-framework'),
+          pinned: calls.some((call) => call.args.includes('@prisma/orm-framework@8.1.0')),
+        }).toEqual({ exitCode: 0, framework: '8.0.4', pinned: false });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'warns about a listed Prisma package whose installed version it cannot read',
+      async () => {
+        composerProject();
+        const manifest = readManifest();
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({
+            ...manifest,
+            dependencies: {
+              ...(manifest['dependencies'] as Record<string, string>),
+              '@prisma/orm-extension-unread': '^8.1.0',
+            },
+          })}\n`,
+          'utf-8',
+        );
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect({
+          line: listed('dependencies', '@prisma/orm-extension-unread'),
+          warnings: composerWarnings(run),
+        }).toEqual({
+          line: '^8.1.0',
+          warnings: [
+            'init could not read the installed version of @prisma/orm-extension-unread, so it left its line in package.json as it is. This project uses Prisma Composer, so list @prisma/orm-extension-unread at an exact version: the one installed, or the one your Composer version names.',
+          ],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'warns when prisma asks for a Composer range the installed Composer does not satisfy',
+      async () => {
+        composerProject();
+        installedAt('prisma', '8.1.2', {
+          dependencies: {
+            '@prisma/cli-engine': '0.1.1',
+            '@prisma/composer-prisma-cloud': '^0.44.0',
+          },
+        });
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect(composerWarnings(run)).toEqual([
+          expect.stringContaining(
+            'prisma 8.1.2 carries @prisma/composer-prisma-cloud ^0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0',
+          ),
+        ]);
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'warns when the installed prisma carries another Composer version than the project lists',
+      async () => {
+        composerProject();
+        installedAt('prisma', '8.1.2', {
+          dependencies: {
+            '@prisma/cli-engine': '0.1.1',
+            '@prisma/composer-prisma-cloud': '0.44.0',
+          },
+        });
+        packageManagerWrites(pnpmLine);
+
+        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+        expect(composerWarnings(run)).toEqual([
+          'prisma 8.1.2 carries @prisma/composer-prisma-cloud 0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0. Update Composer and prisma together, so that prisma carries the Composer version the project lists.',
+        ]);
+      },
+      timeouts.coldTransformImport,
+    );
+  });
+
+  it(
+    'writes a caret on prisma beside a kept facade whose toolchain and framework lines have carets',
+    async () => {
+      listsBefore({
+        '@prisma/orm-postgres': '^8.1.0',
+        '@prisma/orm-toolchain': '^8.1.0',
+        '@prisma/orm-framework': '^8.1.0',
+      });
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, line: cliLine(), warnings: cliWarnings(run) }).toEqual({
+        exitCode: 0,
+        line: '^8.1.2',
+        warnings: [],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it.each([
+    [
+      'a toolchain at a caret beside a framework at a tilde',
+      '^8.1.0',
+      '~8.1.0',
+      '^8.1.0 and ~8.1.0',
+    ],
+    ['a toolchain on a catalog line', 'catalog:', '^8.1.0', 'catalog: and ^8.1.0'],
+  ])(
+    'leaves the prisma line as written and says what to write, for %s',
+    async (_case, toolchain, framework, named) => {
+      listsBefore({
+        '@prisma/orm-postgres': '^8.1.0',
+        '@prisma/orm-toolchain': toolchain,
+        '@prisma/orm-framework': framework,
+      });
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        cliInstalls: cliCalls().length,
+        line: cliLine(),
+        warnings: cliWarnings(run),
+      }).toEqual({
+        exitCode: 0,
+        cliInstalls: 1,
+        line: '^8.1.2',
+        warnings: [expect.stringContaining(`they are listed at ${named}`)],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'replaces a prisma line the project listed before init with the line it writes',
+    async () => {
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({ name: 'app', devDependencies: { prisma: '8.0.4' } })}\n`,
+        'utf-8',
+      );
+      cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
+      packageManagerWrites(pnpmLine);
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, line: cliLine() }).toEqual({ exitCode: 0, line: '~8.1.2' });
     },
     timeouts.coldTransformImport,
   );
@@ -134,9 +807,7 @@ describe('init installs', () => {
           ['add', '-D', 'prisma@latest', '@types/node'],
         ],
       });
-      const warnings: unknown = Reflect.get(run.presented?.data ?? {}, 'warnings');
-      expect(Array.isArray(warnings)).toBe(true);
-      expect(JSON.stringify(warnings)).not.toContain('cli-engine');
+      expect(JSON.stringify(initWarnings(run))).not.toContain('cli-engine');
     },
     timeouts.coldTransformImport,
   );
@@ -160,11 +831,11 @@ describe('init installs', () => {
         engine: engineCall(),
         line: manifest.devDependencies?.['@prisma/cli-engine'],
       }).toEqual({ exitCode: 0, engine: undefined, line: '0.9.0' });
-      expect(run.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
           "package.json lists @prisma/cli-engine. The prisma package already brings it, at the version it runs on, so you can remove that line unless the project's own code imports @prisma/cli-engine.",
         ]),
-      });
+      );
     },
     timeouts.coldTransformImport,
   );
@@ -172,6 +843,7 @@ describe('init installs', () => {
   it(
     'adds the runtime and development dependencies through the capability, then emits',
     async () => {
+      packageManagerWrites(pnpmLine);
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
       expect(run.exitCode).toBe(0);
@@ -192,7 +864,7 @@ describe('init installs', () => {
         packagesInstalled: {
           status: 'installed',
           deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
-          devDeps: ['prisma@latest', '@types/node'],
+          devDeps: [`prisma@^${installedVersion('prisma')}`, '@types/node'],
         },
         contractEmitted: true,
       });
@@ -217,17 +889,17 @@ describe('init installs', () => {
   );
 
   it(
-    'completes at exit 4 with the install failure as a finding',
+    'fails at exit 2 with the install failure as its error',
     async () => {
       script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
 
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        ok: true,
-        exitCode: 4,
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', severity: 'error' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_INSTALL_FAILED', severity: 'error' },
       });
       expect(emit).not.toHaveBeenCalled();
       expect(skillCalls()).toEqual([]);
@@ -236,7 +908,7 @@ describe('init installs', () => {
   );
 
   it(
-    'completes at exit 4 with the files on disk when an install after the scaffold fails',
+    'fails at exit 2, naming the files on disk, when an install after the scaffold fails',
     async () => {
       script = [
         { exitCode: 0, stderr: '' },
@@ -245,22 +917,23 @@ describe('init installs', () => {
 
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
+      expect(run.exitCode).toBe(2);
       expect(calls.map((call) => call.args)).toEqual([
         ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
         ['add', '-D', 'prisma@latest', '@types/node'],
       ]);
-      expect(run.presented?.data).toMatchObject({
-        filesWritten: expect.arrayContaining(['prisma.config.ts', 'src/prisma/contract.prisma']),
-        packagesInstalled: { status: 'failed' },
-      });
-      expect(envelopeOf(run)).toMatchObject({
-        diagnostics: [
-          {
-            code: 'CLI.INIT_INSTALL_FAILED',
-            meta: { filesWritten: expect.arrayContaining(['prisma.config.ts']) },
+      expect(run.envelope).toMatchObject({
+        error: {
+          code: 'CLI.INIT_INSTALL_FAILED',
+          meta: {
+            filesWritten: expect.arrayContaining([
+              'prisma.config.ts',
+              'src/prisma/contract.prisma',
+            ]),
+            filesDeleted: [],
+            filesRenamed: [],
           },
-        ],
+        },
       });
       expect(emit).not.toHaveBeenCalled();
     },
@@ -268,40 +941,33 @@ describe('init installs', () => {
   );
 
   it(
-    'writes a document that says the install failed, not that it was skipped',
-    async () => {
-      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
-
-      const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
-
-      expect(run.presented?.data).toMatchObject({
-        ok: true,
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
-        contractEmitted: false,
-      });
-      expect(run.presented?.presentation.json).toMatchObject({
-        nextSteps: expect.arrayContaining([
-          expect.stringMatching(/Install the project dependencies.*failed/),
-        ]),
-      });
-    },
-    timeouts.coldTransformImport,
-  );
-
-  it(
-    'completes at exit 5 when the contract emit fails after a good install',
+    'fails at exit 2, naming the files on disk, when the contract emit fails after a good install',
     async () => {
       emit.mockRejectedValue(new Error('contract source is not readable'));
+      packageManagerWrites(pnpmLine);
 
       const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(5);
-      expect(envelopeOf(run)).toMatchObject({
-        ok: true,
-        exitCode: 5,
-        diagnostics: [{ code: 'CLI.INIT_EMIT_FAILED', severity: 'error' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_EMIT_FAILED', severity: 'error' },
       });
-      expect(run.presented?.data).toMatchObject({ contractEmitted: false });
+      expect(run.envelope).toMatchObject({
+        error: {
+          meta: {
+            filesWritten: expect.arrayContaining(['prisma.config.ts']),
+            filesDeleted: [],
+            filesRenamed: [],
+            packagesInstalled: {
+              deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
+              devDeps: [`prisma@^${installedVersion('prisma')}`, '@types/node'],
+            },
+            cause: expect.stringContaining('contract source is not readable'),
+          },
+        },
+      });
       expect(skillCalls()).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -327,9 +993,9 @@ describe('init installs', () => {
 
       const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        error: { code: 'CLI.INIT_INSTALL_FAILED' },
       });
       expect(calls.map((call) => `${call.file} ${call.args.join(' ')}`)).toEqual([
         'pnpm add @prisma/orm-postgres dotenv pg',
@@ -575,9 +1241,9 @@ describe('init installs', () => {
           cwd: projectDir,
         });
 
-        expect(run.exitCode).toBe(4);
-        expect(envelopeOf(run)).toMatchObject({
-          diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+        expect(run.exitCode).toBe(2);
+        expect(run.envelope).toMatchObject({
+          error: { code: 'CLI.INIT_INSTALL_FAILED' },
         });
       },
       timeouts.coldTransformImport,

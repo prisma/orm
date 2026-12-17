@@ -26,12 +26,13 @@ import type {
 import {
   APP_SPACE_ID,
   createControlStack,
+  hasContractStore,
   hasMigrations,
   hasOperationPreview,
   hasPslContractInfer,
   hasSchemaView,
-  isPrismaSpace,
-  PRISMA_SPACE_ID,
+  isPrismaContractSpace,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
@@ -44,14 +45,15 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { structuredError } from '@internal/utils/structured-error';
+import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { errorContractTypesModuleMissing } from '../utils/cli-errors';
 import { contractValidationMeta } from '../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../utils/framework-components';
-import { prismaSpaceRunnerFailureError } from '../utils/prisma-space-failure';
+import { prismaContractSpaceRunnerFailureError } from '../utils/prisma-contract-space-failure';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
 import { enrichContract } from './contract-enrichment';
 import { isReportedAsItself } from './operations/caught-errors';
+import { type ContractStoring, contractStoringOf } from './operations/contract-storing';
 import { executeDbInit } from './operations/db-init';
 import { type ExecuteDbSignResult, executeDbSign } from './operations/db-sign';
 import { executeDbUpdate } from './operations/db-update';
@@ -60,6 +62,7 @@ import { loadContractSourceWithStack } from './operations/load-contract-source';
 import { executeMigrate } from './operations/migrate';
 import type { RenderContractDtsOptions, RenderContractDtsResult } from './render-contract-dts';
 import type {
+  ContractStoringOption,
   ControlActionName,
   ControlClient,
   ControlClientOptions,
@@ -75,6 +78,7 @@ import type {
   MigrateOptions,
   MigrateResult,
   OnControlProgress,
+  ReadContractResult,
   SchemaVerifyOptions,
   VerifyOptions,
 } from './types';
@@ -93,6 +97,11 @@ function sourceWarningsOf(warnings: readonly ContractSourceDiagnostic[]): {
   readonly sourceWarnings?: readonly ContractSourceDiagnostic[];
 } {
   return ifDefined('sourceWarnings', warnings.length > 0 ? warnings : undefined);
+}
+
+/** Whether bringing the Prisma contract space up to date applied a migration in this command. */
+function appliedNow(prismaContractSpace: InstalledContractSpaceApplied | undefined): boolean {
+  return prismaContractSpace?.outcome === 'applied';
 }
 
 export function createControlClient(options: ControlClientOptions): ControlClient {
@@ -389,6 +398,8 @@ class ControlClientImpl implements ControlClient {
 
   async dbInit(options: DbInitOptions): Promise<DbInitResult> {
     const { onProgress } = options;
+    const storing = this.contractStoring(options.ledgerContracts);
+    if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'dbInit', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
@@ -413,12 +424,17 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
+    let prismaContractSpaceApplied = false;
     if (options.mode === 'apply') {
-      const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
-      if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+      const prismaContractSpace = await this.applyPrismaContractSpace(
+        options.onPrismaContractSpaceApplied,
+      );
+      if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
+      prismaContractSpaceApplied = appliedNow(prismaContractSpace.value);
     }
     return executeDbInit({
       driver,
+      prismaContractSpaceApplied,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
@@ -427,10 +443,12 @@ class ControlClientImpl implements ControlClient {
       contract,
       mode: options.mode,
       migrations: this.options.target.migrations,
+      contractSerializer: this.options.target.contractSerializer,
       frameworkComponents,
       migrationsDir: options.migrationsDir,
       targetId: this.options.target.targetId,
       extensions: this.options.extensions ?? [],
+      ...ifDefined('ledgerContracts', options.ledgerContracts),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });
@@ -438,6 +456,8 @@ class ControlClientImpl implements ControlClient {
 
   async dbUpdate(options: DbUpdateOptions): Promise<DbUpdateResult> {
     const { onProgress } = options;
+    const storing = this.contractStoring(options.ledgerContracts);
+    if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'dbUpdate', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
@@ -462,12 +482,17 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
+    let prismaContractSpaceApplied = false;
     if (options.mode === 'apply') {
-      const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
-      if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+      const prismaContractSpace = await this.applyPrismaContractSpace(
+        options.onPrismaContractSpaceApplied,
+      );
+      if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
+      prismaContractSpaceApplied = appliedNow(prismaContractSpace.value);
     }
     return executeDbUpdate({
       driver,
+      prismaContractSpaceApplied,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
@@ -477,6 +502,7 @@ class ControlClientImpl implements ControlClient {
       contract,
       mode: options.mode,
       migrations: this.options.target.migrations,
+      contractSerializer: this.options.target.contractSerializer,
       frameworkComponents,
       migrationsDir: options.migrationsDir,
       targetId: this.options.target.targetId,
@@ -488,6 +514,7 @@ class ControlClientImpl implements ControlClient {
       ...ifDefined('emittedContractHash', options.emittedContractHash),
       ...ifDefined('statements', options.statements),
       answerQuestions: options.answerQuestions,
+      ...ifDefined('ledgerContracts', options.ledgerContracts),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });
@@ -509,7 +536,7 @@ class ControlClientImpl implements ControlClient {
       mode: options.strict ? 'strict' : 'lenient',
       skipSchema: options.skipSchema,
       skipSignature: options.skipSignature,
-      ...ifDefined('prismaSpace', this.options.target.contractSpace),
+      ...ifDefined('prismaContractSpace', this.options.target.contractSpace),
       ...ifDefined('invocation', options.invocation),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
@@ -521,8 +548,10 @@ class ControlClientImpl implements ControlClient {
     await this.connectWithProgress(options.connection, 'dbSign', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
-    const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
-    if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+    const prismaContractSpace = await this.applyPrismaContractSpace(
+      options.onPrismaContractSpaceApplied,
+    );
+    if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
     return executeDbSign({
       driver,
       familyInstance,
@@ -538,14 +567,18 @@ class ControlClientImpl implements ControlClient {
     });
   }
 
-  async bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined> {
-    const applied = await this.applyPrismaSpace(undefined);
+  async bringPrismaContractSpaceUpToDate(
+    options?: ContractStoringOption,
+  ): Promise<InstalledContractSpaceApplied | undefined> {
+    const storing = this.contractStoring(options?.ledgerContracts);
+    if (!storing.ok) throw storing.failure;
+    const applied = await this.applyPrismaContractSpace(undefined);
     if (!applied.ok) throw applied.failure;
     return applied.value;
   }
 
-  /** The Prisma space brought up to date, with a failure returned rather than thrown, for the methods that return a `Result`. */
-  private async applyPrismaSpace(
+  /** The Prisma contract space brought up to date, with a failure returned rather than thrown, for the methods that return a `Result`. */
+  private async applyPrismaContractSpace(
     onApplied: ((applied: InstalledContractSpaceApplied) => void) | undefined,
   ): Promise<Result<InstalledContractSpaceApplied | undefined, CliStructuredError>> {
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
@@ -554,7 +587,7 @@ class ControlClientImpl implements ControlClient {
     let applied: Awaited<ReturnType<typeof applyInstalledContractSpace>>;
     try {
       applied = await applyInstalledContractSpace({
-        spaceId: PRISMA_SPACE_ID,
+        spaceId: PRISMA_CONTRACT_SPACE_ID,
         contractSpace: target.contractSpace,
         driver,
         familyInstance,
@@ -570,9 +603,27 @@ class ControlClientImpl implements ControlClient {
       }
       throw error;
     }
-    if (!applied.ok) return notOk(prismaSpaceRunnerFailureError(applied.failure));
+    if (!applied.ok) {
+      const earlierReleaseRecords =
+        applied.failure.meta.failedCheck === undefined || (await this.holdsEarlierReleaseRecords());
+      return notOk(
+        prismaContractSpaceRunnerFailureError(applied.failure, { earlierReleaseRecords }),
+      );
+    }
     if (applied.value.outcome === 'applied') onApplied?.(applied.value);
     return ok(applied.value);
+  }
+
+  /**
+   * Whether an earlier release of Prisma 8 set up its records in the database: the Prisma contract space has a signature row, or the family refuses the read because the records are still where a release candidate kept them. Any other result, a refused read included, reads as a database getting Prisma's records for the first time: there, a project's own table or schema of one of Prisma's names is what the read meets, and the failed check already says what to do with it.
+   */
+  private async holdsEarlierReleaseRecords(): Promise<boolean> {
+    const { driver, familyInstance } = await this.ensureConnected();
+    try {
+      return (await familyInstance.readAllSignatures({ driver })).has(PRISMA_CONTRACT_SPACE_ID);
+    } catch (error) {
+      return isStructuredError(error) && error.code === 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND';
+    }
   }
 
   async readSignature(): Promise<ContractSignatureRecord | null> {
@@ -587,7 +638,7 @@ class ControlClientImpl implements ControlClient {
   async readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const { driver, familyInstance } = await this.ensureConnected();
     const signatures = await familyInstance.readAllSignatures({ driver });
-    return new Map([...signatures].filter(([space]) => !isPrismaSpace(space)));
+    return new Map([...signatures].filter(([space]) => !isPrismaContractSpace(space)));
   }
 
   async readDatabaseConfig(): Promise<DatabaseConfigRecord> {
@@ -595,15 +646,37 @@ class ControlClientImpl implements ControlClient {
     return familyInstance.readDatabaseConfig({ driver });
   }
 
-  /** Reads the per-migration journal of `space`, or, without it, of every recorded space except the Prisma space. */
+  /** Reads the per-migration journal of `space`, or, without it, of every recorded space except the Prisma contract space. */
   async readLedger(space?: string): Promise<readonly LedgerEntryRecord[]> {
     const { driver, familyInstance } = await this.ensureConnected();
     const entries = await familyInstance.readLedger({ driver, ...ifDefined('space', space) });
-    return space === undefined ? entries.filter((entry) => !isPrismaSpace(entry.space)) : entries;
+    return space === undefined
+      ? entries.filter((entry) => !isPrismaContractSpace(entry.space))
+      : entries;
+  }
+
+  async readContract(storageHash: string): Promise<ReadContractResult> {
+    const { driver, familyInstance } = await this.ensureConnected();
+    if (!hasContractStore(familyInstance)) return { kind: 'unsupported' };
+    const contractJson = await familyInstance.readContract({ driver, storageHash });
+    return contractJson === undefined ? { kind: 'missing' } : { kind: 'found', contractJson };
+  }
+
+  /** Refuses `ledgerContracts: true` where the family keeps no contract store, before the client connects. */
+  private contractStoring(
+    ledgerContracts: boolean | undefined,
+  ): Result<ContractStoring, CliStructuredError> {
+    this.init();
+    if (!this.familyInstance) {
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
+    }
+    return contractStoringOf(ledgerContracts, this.familyInstance, this.options.target.targetId);
   }
 
   async migrate(options: MigrateOptions): Promise<MigrateResult> {
     const { onProgress } = options;
+    const storing = this.contractStoring(options.ledgerContracts);
+    if (!storing.ok) return storing;
     await this.connectWithProgress(options.connection, 'migrate', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
@@ -626,20 +699,26 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
-    const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
-    if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+    const prismaContractSpace = await this.applyPrismaContractSpace(
+      options.onPrismaContractSpaceApplied,
+    );
+    if (!prismaContractSpace.ok) return notOk(prismaContractSpace.failure);
     return executeMigrate({
       driver,
+      prismaContractSpaceApplied:
+        options.prismaContractSpaceApplied === true || appliedNow(prismaContractSpace.value),
       invocation: options.invocation,
       familyInstance,
       contract,
       migrations: this.options.target.migrations,
+      contractSerializer: this.options.target.contractSerializer,
       frameworkComponents,
       migrationsDir: options.migrationsDir,
       extensions: this.options.extensions ?? [],
       targetId: this.options.target.targetId,
       ...ifDefined('target', options.target),
       ...ifDefined('permitPolicyChange', options.permitPolicyChange),
+      ...ifDefined('ledgerContracts', options.ledgerContracts),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
       ...ifDefined('onProgress', onProgress),

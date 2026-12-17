@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -11,6 +12,7 @@ import type { SnapshotContentVerifier } from '@internal/migration-tools/contract
 import { ifDefined } from '@internal/utils/defined';
 import type { CliInvocation } from '../../utils/printed-command';
 import type {
+  ContractStoringOption,
   DbInitResult,
   OnControlProgress,
   PlannerWarningsListener,
@@ -37,7 +39,8 @@ import { executeRun } from './db-run';
  */
 export interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extends string>
   extends PlannerWarningsListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly adapter: ControlAdapterInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
@@ -49,6 +52,8 @@ export interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extend
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   /**
    * On-disk migrations directory the aggregate loader reads on-disk
    * artefacts from. Required.
@@ -67,6 +72,8 @@ export interface ExecuteDbInitOptions<TFamilyId extends string, TTargetId extend
   readonly extensions?: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   /** The command line the advice of a failure repeats. */
   readonly invocation: CliInvocation;
   /** Optional progress callback for observing operation progress */
@@ -91,6 +98,7 @@ export async function executeDbInit<TFamilyId extends string, TTargetId extends 
     mode: options.mode,
     migrations: options.migrations,
     frameworkComponents: options.frameworkComponents,
+    contractSerializer: options.contractSerializer,
     migrationsDir: options.migrationsDir,
     targetId: options.targetId,
     extensions: options.extensions ?? [],
@@ -98,8 +106,10 @@ export async function executeDbInit<TFamilyId extends string, TTargetId extends 
     invocation: options.invocation,
     action: 'dbInit',
     ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
+    ...ifDefined('prismaContractSpaceApplied', options.prismaContractSpaceApplied),
     ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
     ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
+    ...ifDefined('ledgerContracts', options.ledgerContracts),
     ...ifDefined('onProgress', options.onProgress),
   });
   return result as DbInitResult;

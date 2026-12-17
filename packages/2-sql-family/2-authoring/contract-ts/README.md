@@ -386,6 +386,16 @@ typescriptContractFromPath('prisma/contract.ts', 'prisma/contract.json', {
 });
 ```
 
+`typescriptContractFromPath` loads the contract module as an ES module, as Prisma 8 is ESM-only (ADR 222), even in a package whose `package.json` says `"type": "commonjs"`.
+
+How it loads:
+
+- On Node, it uses `module.registerHooks`, which Node 24 marks as experimental.
+- While the contract loads, every `.ts` file the contract reaches, directly or through other files, loads as an ES module. That includes a file reached through a module an earlier contract load cached.
+- `.cts` files and everything else load as Node decides.
+- The hook is removed when the load ends.
+- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type.
+
 ## Editor JSON schema
 
 `schemas/data-contract-sql-v1.json` is an editor-facing JSON schema for emitted SQL `contract.json` files (reference it via a `$schema` key or an IDE schema mapping). It is generated from the authoritative arktype schemas in `@internal/sql-contract` — never edit it by hand. Regenerate with `pnpm schemas:generate` in this package; a drift test (`test/data-contract-json-schema.test.ts`) fails when the checked-in file and the generator output diverge. Constraints JSON schema cannot express (narrow predicates, pack-contributed namespace entry kinds) are rendered permissively; arktype validation stays authoritative.

@@ -1,7 +1,7 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import type { MigrationPlan } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
 import { renameCollection } from '@internal/target-mongo/migration';
@@ -9,6 +9,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -36,6 +37,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 const CLOSED_PROFILE_SCHEMA = {
@@ -69,8 +71,8 @@ function usersContract(): MongoContract {
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: { users } },
         },
@@ -172,7 +174,7 @@ describe('MongoMigrationRunner - renameCollection', () => {
       const reset = await controlAdapter.updateSignature(
         new MongoControlDriver(db, client),
         'app',
-        'dest',
+        { storageHash: 'dest' },
         { storageHash: 'origin', profileHash: 'p1' },
       );
       expect(reset).toBe(true);

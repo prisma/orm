@@ -414,7 +414,7 @@ export type ExtractTypeMapsFromContract<T> = TypeMapsPhantomKey extends keyof T
 export type FieldOutputTypesOf<T> = [T] extends [never]
   ? Record<string, never>
   : T extends { readonly fieldOutputTypes: infer F }
-    ? F extends NamespacedFieldTypeMap
+    ? F extends Record<string, unknown>
       ? F
       : Record<string, never>
     : Record<string, never>;
@@ -422,7 +422,7 @@ export type FieldOutputTypesOf<T> = [T] extends [never]
 export type FieldInputTypesOf<T> = [T] extends [never]
   ? Record<string, never>
   : T extends { readonly fieldInputTypes: infer F }
-    ? F extends NamespacedFieldTypeMap
+    ? F extends Record<string, unknown>
       ? F
       : Record<string, never>
     : Record<string, never>;
@@ -430,7 +430,7 @@ export type FieldInputTypesOf<T> = [T] extends [never]
 export type StorageColumnTypesOf<T> = [T] extends [never]
   ? Record<string, never>
   : T extends { readonly storageColumnTypes: infer F }
-    ? F extends NamespacedStorageColumnTypeMap
+    ? F extends Record<string, unknown>
       ? F
       : Record<string, never>
     : Record<string, never>;
@@ -438,7 +438,7 @@ export type StorageColumnTypesOf<T> = [T] extends [never]
 export type StorageColumnInputTypesOf<T> = [T] extends [never]
   ? Record<string, never>
   : T extends { readonly storageColumnInputTypes: infer F }
-    ? F extends NamespacedStorageColumnTypeMap
+    ? F extends Record<string, unknown>
       ? F
       : Record<string, never>
     : Record<string, never>;

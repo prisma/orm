@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import type { Refs } from '@internal/migration-tools/refs';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { describe, expect, it } from 'vitest';
 import {
   resolveFromForPlan,
@@ -98,7 +98,7 @@ describe('migration plan --from a ref whose contract no migration records', () =
     expect(resolved).toMatchObject({ ok: false });
     expect(!resolved.ok && resolved.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-      meta: { resolvedHash: UNRECORDED },
+      meta: { storageHash: UNRECORDED },
     });
   });
 });

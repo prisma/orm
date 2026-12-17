@@ -29,11 +29,11 @@ A complete five-step example — see [`examples/prisma-8-postgis-demo`](../../..
 **1. Register the extension in `prisma.config.ts`:**
 
 ```typescript
-import { defineConfig, postgres18, postgresDriver } from '@internal/postgres/config';
+import { defineConfig } from '@internal/postgres/config';
 import postgis from '@internal/extension-postgis/control';
 
 export default defineConfig({
-  contract: { path: './prisma/schema.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+  contract: './prisma/schema.prisma',
   extensions: [postgis],
 });
 ```
@@ -42,6 +42,11 @@ export default defineConfig({
 
 ```prisma
 // use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
 
 types {
   WgsGeometry = postgis.Geometry(4326)

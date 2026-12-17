@@ -41,7 +41,8 @@ async function load(schema: string) {
 describe('a Prisma 8 Mongo schema read through defineConfig', () => {
   it.each([
     ['BigInt', 'mongo/int64@1'],
-    ['Decimal', 'mongo/decimal128@1'],
+    ['Decimal', 'mongo/decimal128-bignumber@1'],
+    ['Decimal(as: string)', 'mongo/decimal128@1'],
     ['Bytes', 'mongo/binary@1'],
   ])('reads the convenience type %s as codec %s', async (name, codecId) => {
     const result = await load(
@@ -50,7 +51,7 @@ describe('a Prisma 8 Mongo schema read through defineConfig', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(
-      result.value.domain.namespaces['__unbound__']?.models['Post']?.fields['value']?.type,
+      result.value.domain.namespaces['unbound']?.models['Post']?.fields['value']?.type,
     ).toEqual({ kind: 'scalar', codecId });
   });
 

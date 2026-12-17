@@ -70,8 +70,7 @@ withTempDir(({ createTempDir }) => {
         expect(schemaJson.exitCode, 'AA.02: db schema --json').toBe(0);
         const schemaData = parseJsonOutput(schemaJson);
         expect(schemaData, 'AA.02: json envelope').toMatchObject({
-          ok: true,
-          summary: 'Schema read successfully',
+          target: { familyId: 'sql', id: 'postgres' },
           schema: expect.any(Object),
         });
         const schemaJsonText = JSON.stringify(schemaData['schema']);

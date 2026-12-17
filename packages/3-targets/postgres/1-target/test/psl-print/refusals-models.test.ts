@@ -158,7 +158,7 @@ describe('models and relations', () => {
         on: { localFields: ['postId'], targetFields: ['id'] },
       },
     };
-    const expected = refusal({ model: 'Widget', field: 'user', space: 'supabase' });
+    const expected = refusal({ model: 'Widget', field: 'user', spaceId: 'supabase' });
     expect(postAndWidget({ relations })).toThrow(expected);
     expect(
       postAndWidget({

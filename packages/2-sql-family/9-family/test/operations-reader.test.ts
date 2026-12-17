@@ -155,6 +155,24 @@ describe('createSqlOperationsReader', () => {
     );
   });
 
+  it('names the migration and space in meta', () => {
+    expect(() =>
+      readOperations([operation(), withKey(['target'])], {
+        space: 'app',
+        migrations: [{ dirName: '20260101T0000_init', operationCount: 2 }],
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        meta: expect.objectContaining({
+          index: 1,
+          dirName: '20260101T0000_init',
+          spaceId: 'app',
+        }),
+      }),
+    );
+  });
+
   it('refuses the entry with the code the migration tooling uses for a malformed operation', () => {
     let thrown: unknown;
     try {

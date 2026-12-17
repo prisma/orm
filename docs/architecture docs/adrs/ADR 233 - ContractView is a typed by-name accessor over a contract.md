@@ -14,7 +14,7 @@ view.collection.carts.validator;
 instead of the entity's full storage coordinate:
 
 ```ts
-contractJson.storage.namespaces.__unbound__.entries.collection.carts.validator;
+contractJson.storage.namespaces.unbound.entries.collection.carts.validator;
 ```
 
 The view is a **superset of the contract** — usable anywhere the contract is — so a single value serves both roles.

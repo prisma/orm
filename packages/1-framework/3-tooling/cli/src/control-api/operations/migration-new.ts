@@ -13,9 +13,10 @@ import {
   writeContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
+import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
+import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import {
   EMPTY_CONTRACT_REF,
   isReservedContractRef,
@@ -25,6 +26,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
 import {
   type CliStructuredError,
+  errorContractNotInGraph,
   errorRuntime,
   errorTargetMigrationNotSupported,
 } from '../../utils/cli-errors';
@@ -40,13 +42,14 @@ import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../../utils/framework-components';
 import { cliCommand, cliInvocation } from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
+import { shellQuoted } from '../statements/statement-flag';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import {
   loadContractSpaceAggregateForCli,
   refusePackageCorruptionOnAggregate,
 } from './contract-space-aggregate-loader';
-import { resolveDefaultOriginHash, resolveExplicitOrigin } from './plan-resolution';
+import { planSpaceOf, resolveDefaultOriginHash, resolveExplicitOrigin } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 export interface MigrationNewOptions {
@@ -162,6 +165,11 @@ export async function executeMigrationNewCommand(
   const packages = aggregate.app.packages;
 
   let fromHash: string | null = null;
+  const rerun = {
+    command: 'migration new',
+    name: options.name,
+    flags: options.name === undefined ? [] : [`--name=${shellQuoted(options.name)}`],
+  } as const;
 
   if (options.from !== undefined) {
     const from = options.from;
@@ -183,19 +191,27 @@ export async function executeMigrationNewCommand(
       space: aggregate.app,
       migrationDirResolution: migrationDirResolutionFor(config, cwd),
       invocation,
-      notInGraph: (hash) =>
-        errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
-          why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
-          fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
-          meta: { input: from, resolvedHash: hash },
-        }),
+      notInGraph: (hash, refName) => {
+        if (refName === undefined) {
+          return errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
+            why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
+            fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
+            meta: { input: from, storageHash: hash },
+          });
+        }
+        return errorContractNotInGraph(hash, refName, planSpaceOf(aggregate.app), {
+          invocation,
+          meta: { input: from },
+          rerun,
+        });
+      },
     });
     if (!origin.ok) {
       return notOk(origin.failure);
     }
     fromHash = origin.value.kind === 'empty' ? null : origin.value.ref.hash;
   } else {
-    const origin = resolveDefaultOriginHash(aggregate.app, invocation);
+    const origin = resolveDefaultOriginHash(aggregate.app, invocation, rerun);
     if (!origin.ok) {
       return notOk(origin.failure);
     }
@@ -204,7 +220,7 @@ export async function executeMigrationNewCommand(
         errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'The db ref is not a graph node yet', {
           why: `The db ref points at ${origin.value.fromHash}, but ${appMigrationsRelative} contains no migrations, so that contract is not a graph node and nothing can chain from it.`,
           fix: `Run \`${cliCommand(invocation, 'migration plan')}\` first: on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed. Then run \`migration new\` with \`--from\` the contract the new migration starts at, which \`${cliCommand(invocation, 'migration list')}\` shows: without it, \`migration new\` starts from the db ref, where a contract that did not change leaves nothing to scaffold.`,
-          meta: { refName: origin.value.refName, resolvedHash: origin.value.fromHash },
+          meta: { ref: { name: origin.value.refName }, storageHash: origin.value.fromHash },
         }),
       );
     }

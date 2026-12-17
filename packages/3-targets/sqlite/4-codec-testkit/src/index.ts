@@ -32,8 +32,7 @@ import { inspect, isDeepStrictEqual } from 'node:util';
 import { renderLoweredSql } from '@internal/adapter-sqlite/sql-renderer';
 import type { SqliteContract } from '@internal/adapter-sqlite/types';
 import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
-import type { JsonValue } from '@internal/contract/types';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { Codec, CodecRef, DataTypeValue } from '@internal/framework-components/codec';
 import { dataTypeValuesEqual, validateCodecTypeParams } from '@internal/framework-components/codec';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
@@ -181,7 +180,7 @@ function buildConformanceContract(): SqliteContract {
     target,
     targetFamily,
     roots: {},
-    domain: { namespaces: { [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: {} } } },
+    domain: { namespaces: { [UNBOUND_NAMESPACE_ID]: { models: {} } } },
     storage,
     requiredCapabilities: [],
     extensions: {},

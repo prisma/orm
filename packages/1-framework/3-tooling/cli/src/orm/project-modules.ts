@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type } from 'arktype';
 import { dirname, join } from 'pathe';
-import { resolverChildCommand } from './resolver-child-command';
 
 /** What the project resolves a module specifier to, and what importing it gave. */
 export type ProjectImport =
@@ -46,19 +45,17 @@ function answerIn(stdout: string): string | undefined {
 }
 
 /**
- * The child runs on the runtime running the CLI. Node, Bun and Deno each load an exported module
- * and report a missing package the same way, but report a subpath the package does not export
- * differently: Node sets `ERR_PACKAGE_PATH_NOT_EXPORTED`, Bun sets `ERR_MODULE_NOT_FOUND` and Deno
- * sets no code. Under Bun and Deno that case is therefore `unloadable`, not `not-exported`.
+ * The child runs on the runtime running the CLI. Node and Bun each load an exported module and
+ * report a missing package the same way, but report a subpath the package does not export
+ * differently: Node sets `ERR_PACKAGE_PATH_NOT_EXPORTED` and Bun sets `ERR_MODULE_NOT_FOUND`.
+ * Under Bun that case is therefore `unloadable`, not `not-exported`.
  */
 function resolveWithNode(cwd: string, specifier: string): NodeResolution {
-  const { command: runtime, args } = resolverChildCommand(
-    process.versions,
+  const child = spawnSync(
     process.execPath,
-    RESOLVE_IN_PROJECT,
-    specifier,
+    ['--input-type=module', '-e', RESOLVE_IN_PROJECT, '--', specifier],
+    { cwd, encoding: 'utf-8' },
   );
-  const child = spawnSync(runtime, args, { cwd, encoding: 'utf-8' });
   const command = `${process.execPath} resolving ${specifier} in ${cwd}`;
   if (child.error !== undefined) {
     return { failed: new Error(`${command} could not start`, { cause: child.error }) };
@@ -98,7 +95,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * The `package.json` of `name` in the nearest `node_modules` from `cwd` upwards, where Node looks
- * for a bare specifier. `module.findPackageJSON` does this too, but Bun and Deno do not have it.
+ * for a bare specifier. `module.findPackageJSON` does this too, but Bun does not have it.
  */
 export function installedManifest(cwd: string, name: string): string | undefined {
   for (let dir = cwd; ; dir = dirname(dir)) {

@@ -28,9 +28,10 @@ import {
   unreachableSpaceFailure,
 } from '../../src/control-api/operations/migrate';
 import type { CliInvocation } from '../../src/utils/printed-command';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const DEFAULT = { kind: 'default' } as const;
 
@@ -74,11 +75,7 @@ function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta: {},
     invariants: [],
   };
 }
@@ -107,7 +104,7 @@ function fakeFamily(args: {
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => args.signatures,
-    readDatabaseConfig: async () => configOfAppSignature(args.signatures),
+    readDatabaseConfig: async () => databaseConfig(),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<
@@ -140,6 +137,7 @@ function migrate(args: {
       'no path is found, so no runner is created'
     >({}),
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir: join(args.projectDir, 'migrations'),
     extensions: [],
     targetId: 'postgres',
@@ -168,14 +166,15 @@ describe('executeMigrate with no path to the target', () => {
       summary: 'The database is at a contract that is not in the migration graph',
       why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
       fix: [
-        'Move it with db update; its data stays:',
+        'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:',
         `  {bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
         `  {bin} db update --to ${APP_HEAD} --db <url>`,
       ].join('\n'),
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Preview the changes',
+          label:
+            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
           command: `{bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
         },
         {
@@ -186,7 +185,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        signatureHash: DELETED,
+        signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         lastGraphHash: APP_HEAD,
@@ -199,7 +198,8 @@ describe('executeMigrate with no path to the target', () => {
     const projectDir = createTestProjectDir('migrate-no-path');
     projectDirs.push(projectDir);
     await mkdir(join(projectDir, 'migrations', 'app'), { recursive: true });
-    const choice = 'Move it with db update; its data stays:';
+    const choice =
+      'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:';
 
     const result = await migrate({
       projectDir,
@@ -219,7 +219,8 @@ describe('executeMigrate with no path to the target', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Preview the changes',
+          label:
+            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
           command: '{bin} db update --dry-run --db <url>',
         },
         {
@@ -230,7 +231,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        signatureHash: DELETED,
+        signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         missingMigrations: [],

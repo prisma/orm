@@ -7,6 +7,7 @@ import {
   mysqlDriver,
   rel,
 } from '../../src/exports/contract-builder';
+import { BigNumber } from '../../src/exports/runtime';
 
 /** The example contract with a nullable `nickname` on `User`. */
 export function contractWithNickname() {
@@ -160,8 +161,10 @@ export function contractWithScalarTypes() {
             id: field.column(type.Int()).id(),
             count: field.column(type.BigInt({ as: 'number' })).default(7),
             ratio: field.column(type.Float()).default(0.25),
-            amount: field.column(type.Decimal()).default('1.5'),
-            price: field.column(type.Decimal({ precision: 10, scale: 2 })).default('-0.5'),
+            amount: field.column(type.Decimal()).default(new BigNumber('1.5')),
+            price: field
+              .column(type.Decimal({ precision: 10, scale: 2 }))
+              .default(new BigNumber('-0.5')),
             label: field.column(type.String({ storage: 'text' })).optional(),
             name: field.column(type.String({ length: 40 })).default("it's"),
             on: field.column(type.Boolean()).default(true),
@@ -193,7 +196,9 @@ export function contractWithEdgeDefaults() {
             jsonArray: field.column(type.Json()).default([]),
             jsonObject: field.column(type.Json()).default({}),
             jsonAccented: field.column(type.Json()).default({ k: 'é€😀' }),
-            zero: field.column(type.Decimal({ precision: 10, scale: 2 })).default('0'),
+            zero: field
+              .column(type.Decimal({ precision: 10, scale: 2 }))
+              .default(new BigNumber('0')),
             whole: field.column(type.NumericString()).default('-12'),
             wholeText: field.column(type.NumericString()).default('12.0'),
             zeroText: field.column(type.NumericString()).default('0.0'),

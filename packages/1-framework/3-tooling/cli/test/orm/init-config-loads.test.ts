@@ -57,6 +57,8 @@ function inputs(
     warnings: [],
     install: false,
     requiredPeers: { facade: target.packageName, packages: [], unread: [], warnings: [] },
+    facadeAdded: false,
+    existingProject: false,
     preinstalled: [],
     writeEnv: false,
     probeDb: false,

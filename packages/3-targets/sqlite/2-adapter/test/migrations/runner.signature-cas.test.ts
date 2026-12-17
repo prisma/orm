@@ -1,4 +1,4 @@
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { timeouts } from '@repo/test-utils';
@@ -99,7 +99,7 @@ describe('SqliteMigrationRunner signature compare-and-swap', {
       code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'storageHash',
-        space: APP_SPACE_ID,
+        spaceId: APP_SPACE_ID,
         expectedStorageHash: 'origin',
         foundStorageHash: 'moved',
         destinationStorageHash: contract.storage.storageHash,

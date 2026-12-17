@@ -1,4 +1,5 @@
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import type { TableProperties } from './contract-definition';
@@ -328,7 +329,7 @@ function refusalError(
       refusal.kind === 'unique'
         ? refusal.unique.columns
         : refusal.kind === 'index'
-          ? (refusal.index.columns ?? [])
+          ? (refusal.index.columns ?? []).map(indexColumnName)
           : [],
     );
   const listed = unscoped.map((columns) => `(${columns.join(', ')})`).join(', ');

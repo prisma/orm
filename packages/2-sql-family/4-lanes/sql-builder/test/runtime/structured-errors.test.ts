@@ -1,5 +1,5 @@
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
@@ -19,7 +19,7 @@ const stubBase = {
   operations: {},
   codecs: {},
   codecDescriptors: booleanCodecDescriptors,
-  queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],

@@ -1,6 +1,5 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
-  MigrationOperationPolicy,
   PlannedStatements,
   SqlMigrationPlanner,
   SqlMigrationPlannerPlanOptions,
@@ -18,6 +17,7 @@ import {
   plannerFailure,
   planStatements,
   planStoredRewrites,
+  reservedNameConflicts,
   sqlTypeLookupsOf,
   subjectsOfCalls,
 } from '@internal/family-sql/control';
@@ -27,6 +27,7 @@ import type {
   AppliedMigrationStatement,
   MigrationAccessChange,
   MigrationDataLoss,
+  MigrationOperationPolicy,
   MigrationPlanner,
   MigrationScaffoldContext,
   MigrationTemporaryValue,
@@ -36,7 +37,6 @@ import type {
   SchemaOwnership,
 } from '@internal/framework-components/control';
 import { isRenameStatement, issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   RelationalSchemaNodeKind,
   type SqlSchemaIR,
@@ -64,7 +64,7 @@ import {
 } from './planner-produced-sqlite-migration';
 import { sqlitePlannerStrategies } from './planner-strategies';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
-import { RESERVED_TABLE_WHY, reservedTableSummary, reservedTableUses } from './reserved-tables';
+import { SQLITE_RESERVED_TABLES } from './reserved-tables';
 import { sqliteSchemaTables } from './schema-tables';
 import {
   sqliteStoredKeyCalls,
@@ -182,19 +182,13 @@ export class SqliteMigrationPlanner
   private planSql(options: SqlMigrationPlannerPlanOptions): SqlitePlanResult {
     const policyResult = this.ensureAdditivePolicy(options.policy);
     if (policyResult) return policyResult;
-    const reservedTables = reservedTableUses(options.spaceId, options.contract.storage);
-    if (reservedTables.length > 0) {
-      return plannerFailure(
-        reservedTables.map(
-          (table): SqlPlannerConflict => ({
-            kind: 'unsupportedOperation',
-            summary: reservedTableSummary(table),
-            why: RESERVED_TABLE_WHY,
-            location: { entityKind: 'table', entityName: table },
-          }),
-        ),
-      );
-    }
+    const reservedTables = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      SQLITE_RESERVED_TABLES,
+    );
+    if (reservedTables.length > 0) return plannerFailure(reservedTables);
 
     const statements = this.planStatements(options);
     if (!statements.ok) return plannerFailure([statements.failure]);

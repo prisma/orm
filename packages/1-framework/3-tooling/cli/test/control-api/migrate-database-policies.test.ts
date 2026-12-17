@@ -22,8 +22,9 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_CONTRACT: Contract = createSqlContract();
 const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -67,18 +68,11 @@ async function migrationsDirWithOneAppEdge(): Promise<string> {
   return migrationsDir;
 }
 
-function signatureAt(
-  storageHash: string,
-  meta: Record<string, unknown> = {},
-): ContractSignatureRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
-    contractJson: null,
-    canonicalVersion: null,
     updatedAt: new Date(0),
-    appTag: null,
-    meta,
     invariants: [],
   };
 }
@@ -103,7 +97,7 @@ function fakeFamily(
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => signatures,
-    readDatabaseConfig: async () => config ?? configOfAppSignature(signatures),
+    readDatabaseConfig: async () => config ?? databaseConfig(),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -156,6 +150,7 @@ async function migrate(args: {
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: [],
     targetId: 'postgres',
@@ -187,7 +182,7 @@ describe('executeMigrate, database policies', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.POLICY_MISMATCH',
-      meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
+      meta: { spaceId: 'app', ref: { name: 'production' }, differences: [CHANGE_DIFFERENCE] },
     });
     expect(runnerCalls).toEqual([]);
   });
@@ -264,7 +259,7 @@ describe('executeMigrate, database policies', () => {
     expect(runnerCalls).toEqual([]);
   });
 
-  it("compares the ref with the policies the database's config records, whatever the signatures record", async () => {
+  it("compares the ref with the policies the database's config records", async () => {
     const { result } = await migrate({
       signatures: new Map(),
       config: { policies: { change: ['migrate'] } },
@@ -276,9 +271,8 @@ describe('executeMigrate, database policies', () => {
 
   it('refuses a database whose change policy does not permit migrations', async () => {
     const { result, runnerCalls } = await migrate({
-      signatures: new Map([
-        ['app', signatureAt(EMPTY_CONTRACT_HASH, { policies: { change: ['reconcile'] } })],
-      ]),
+      signatures: new Map([['app', signatureAt(EMPTY_CONTRACT_HASH)]]),
+      config: { policies: { change: ['reconcile'] } },
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
@@ -312,7 +306,10 @@ describe('executeMigrate, database policies', () => {
 
   it('reports policies that are not valid as corrupt policies, naming where they are recorded', async () => {
     await expect(
-      migrate({ signatures: new Map([['app', signatureAt(APP_HEAD, { policies: 'strict' })]]) }),
+      migrate({
+        signatures: new Map([['app', signatureAt(APP_HEAD)]]),
+        config: { policies: 'strict' },
+      }),
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
       why: expect.stringContaining(

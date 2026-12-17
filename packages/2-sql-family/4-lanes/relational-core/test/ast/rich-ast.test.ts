@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { AnyOperationArg } from '../../src/ast/types';
 import {
   AggregateExpr,
   AndExpr,
-  type AnyOperationArg,
   BinaryExpr,
   ColumnRef,
   DefaultValueExpr,

@@ -7,6 +7,7 @@ import type {
   MigrationPlanOperation,
 } from '@internal/framework-components/control';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { errorInvalidManifest, errorInvalidRefFile } from './errors';
 import { notContractHashText } from './formats/contract-hash';
 import { parseMigrationMetadataDocument } from './formats/migration-metadata/versions';
@@ -40,6 +41,8 @@ import { parseRefDocument } from './formats/ref/versions';
  * is validated by `family.deserializeContract` (codec-aware, invoked at
  * control-stack construction); the operations are not validated here, as
  * `migration.json`'s version covers them and the runner checks them.
+ * A migration's end contract is refused unless its storage hash is the
+ * migration's `to` hash.
  */
 export function contractSpaceFromJson<TContract extends Contract = Contract>(inputs: {
   /** The extension's id, which names it in an error about one of its files. */
@@ -49,6 +52,8 @@ export function contractSpaceFromJson<TContract extends Contract = Contract>(inp
     readonly dirName: string;
     readonly metadata: unknown;
     readonly ops: unknown;
+    /** The contract the migration ends at, from the extension's snapshot store, so a project can store it in the database. */
+    readonly endContractJson?: unknown;
   }>;
   readonly headRef: unknown;
 }): ContractSpace<TContract> {
@@ -57,14 +62,23 @@ export function contractSpaceFromJson<TContract extends Contract = Contract>(inp
     path: 'contract.json',
     bundledIn: spaceId,
   });
-  const migrations: readonly MigrationPackage[] = inputs.migrations.map((m) => ({
-    dirName: m.dirName,
-    metadata: bundledMigrationMetadata(spaceId, m.dirName, m.metadata),
-    ops: blindCast<
-      readonly MigrationPlanOperation[],
-      'the emit pipeline wrote ops.json; the runner validates each operation'
-    >(m.ops),
-  }));
+  const migrations: readonly MigrationPackage[] = inputs.migrations.map((m) => {
+    const metadata = bundledMigrationMetadata(spaceId, m.dirName, m.metadata);
+    return {
+      dirName: m.dirName,
+      metadata,
+      ops: blindCast<
+        readonly MigrationPlanOperation[],
+        'the emit pipeline wrote ops.json; the runner validates each operation'
+      >(m.ops),
+      ...ifDefined(
+        'endContractJson',
+        m.endContractJson === undefined
+          ? undefined
+          : bundledEndContract(spaceId, m.dirName, metadata.to, m.endContractJson),
+      ),
+    };
+  });
   return {
     contractJson: blindCast<
       TContract,
@@ -84,6 +98,30 @@ function bundledMigrationMetadata(spaceId: string, dirName: string, document: un
   const metadata = parseMigrationMetadataDocument(document, file, spaceId);
   if (!metadata.ok) throw errorInvalidManifest(bundledFileLabel(spaceId, file), metadata.failure);
   return metadata.value;
+}
+
+function bundledEndContract(
+  spaceId: string,
+  dirName: string,
+  to: string,
+  document: unknown,
+): unknown {
+  const file = `${dirName}/migration.json`;
+  const contract = convertContractDocument(document, {
+    path: `snapshots/${to}/contract.json`,
+    bundledIn: spaceId,
+  });
+  const storageHash = blindCast<
+    { readonly storage?: { readonly storageHash?: unknown } },
+    'only storage.storageHash of the converted contract is read'
+  >(contract).storage?.storageHash;
+  if (storageHash !== to) {
+    throw errorInvalidManifest(
+      bundledFileLabel(spaceId, file),
+      `the contract shipped as the one it ends at has the storage hash "${String(storageHash)}", not its \`to\` hash "${to}"`,
+    );
+  }
+  return contract;
 }
 
 function bundledHeadRef(spaceId: string, document: unknown): ContractSpaceHeadRef {

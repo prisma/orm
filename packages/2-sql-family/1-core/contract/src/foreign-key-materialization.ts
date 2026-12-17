@@ -1,11 +1,10 @@
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { AuthoringWarningSink } from '@internal/framework-components/authoring';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   defaultIndexName,
-  nameOf,
   truncateToWireNamePrefixBytes,
-} from '@internal/sql-schema-ir/naming';
+} from '@internal/sql-schema-ir/family-wiring';
+import { indexColumnName, nameOf } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import {
   type BackingObject,
@@ -156,7 +155,7 @@ export function defaultForeignKeyIndex(
   const [foreignKey] = materializeForeignKeysAndIndexes({
     tableName,
     foreignKeys: [{ source: reference, target: reference, constraint: true, index: true }],
-    declaredIndexes: table.indexes.map((index) => ({ index, namedByUser: true })),
+    declaredIndexes: table.indexes.map((index) => ({ index, origin: 'named' })),
     uniques: table.uniques,
     primaryKey: table.primaryKey,
     warnings: [],
@@ -176,7 +175,7 @@ function derivedBackingIndex(tableName: string, columns: readonly string[]): Ind
       type: undefined,
       options: undefined,
     }),
-    namedByUser: false,
+    origin: 'derived',
   };
 }
 
@@ -205,7 +204,7 @@ function namedBackingObject(
   };
   const indexes = table.declaredIndexes.filter(
     (candidate) =>
-      (candidate.namedByUser && writtenName(candidate.index) === name) ||
+      (candidate.origin === 'named' && writtenName(candidate.index) === name) ||
       nameOf(candidate.index.naming) === name,
   );
   const keys = [
@@ -255,7 +254,8 @@ function namedBackingObject(
       },
     );
   }
-  const objectColumns = match !== undefined ? match.index.index.columns : key?.columns;
+  const objectColumns =
+    match !== undefined ? match.index.index.columns?.map(indexColumnName) : key?.columns;
   if (objectColumns === undefined || !startsWithColumns(objectColumns, columns)) {
     const reason =
       objectColumns === undefined

@@ -17,20 +17,21 @@ import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { writeRef } from '@internal/migration-tools/refs';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
-import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
+import type { EngineEvent, Envelope } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildPathNotFoundFailure } from '../../src/control-api/operations/migrate';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
-import type { ControlClient } from '../../src/control-api/types';
+import type { ControlClient, MigrateOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
-import { configOfAppSignature } from '../helpers/database-config';
-import { stdoutErrorMeta } from '../helpers/json-frames';
+import { databaseConfig } from '../helpers/database-config';
+import { stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { reference } from '../utils/plan-origins';
 import { onDisk } from '../utils/runner-failure-errors';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
@@ -44,6 +45,7 @@ const MISSING_COLUMN: SchemaDiffIssue = {
 
 const mocks = {
   connect: vi.fn(),
+  bringPrismaContractSpaceUpToDate: vi.fn(),
   readAllSignatures: vi.fn(),
   migrate: vi.fn(),
   renderContractDts: vi.fn(),
@@ -55,9 +57,9 @@ const SNAPSHOT_CONTRACT_DTS = '/* rendered */ export type Contract = { rendered:
 /** The command tree mounted over a control-client double instead of the real client. */
 const clientDouble = {
   connect: mocks.connect,
-  bringPrismaSpaceUpToDate: async () => undefined,
+  bringPrismaContractSpaceUpToDate: mocks.bringPrismaContractSpaceUpToDate,
   readAllSignatures: mocks.readAllSignatures,
-  readDatabaseConfig: async () => configOfAppSignature(mocks.readAllSignatures()),
+  readDatabaseConfig: async () => databaseConfig(),
   migrate: mocks.migrate,
   renderContractDts: mocks.renderContractDts,
   close: mocks.close,
@@ -204,6 +206,7 @@ function appliedSuccess(): Record<string, unknown> {
 
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
+  mocks.bringPrismaContractSpaceUpToDate.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.readAllSignatures.mockReset().mockResolvedValue(new Map());
   mocks.migrate.mockReset().mockResolvedValue(ok(appliedSuccess()));
@@ -222,11 +225,8 @@ async function storeSnapshot(cwd: string, hash: string): Promise<void> {
 }
 
 /** Runs the first next action of the settled result's first diagnostic, as printed. */
-function runSuggestedCommand(cwd: string, json: readonly StreamEvent[]) {
-  const envelope = envelopeOf(json) as {
-    diagnostics: { nextActions: { kind: string; command?: string }[] }[];
-  };
-  const command = envelope.diagnostics[0]?.nextActions.find(
+function runSuggestedCommand(cwd: string, run: { readonly envelope: Envelope | undefined }) {
+  const command = run.envelope?.diagnostics[0]?.nextActions.find(
     (action) => action.kind === 'run-command',
   )?.command;
   if (command === undefined) throw new Error('no command to run');
@@ -236,11 +236,6 @@ function runSuggestedCommand(cwd: string, json: readonly StreamEvent[]) {
 
 function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups: BIN_GROUPS, orm: config });
-}
-
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
 }
 
 function stepEvents(events: readonly EngineEvent[]): readonly EngineEvent[] {
@@ -254,13 +249,37 @@ describe('migrate', () => {
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
-      migrationsApplied: 2,
-      migrationsTotal: 1,
-      signatureHash: C2,
-      summary: 'Applied 2 migration(s)',
+    expect(resultMatchingOutputSchema('db migrate', run.envelope)).toMatchObject({
+      mode: 'apply',
+      migrations: [expect.objectContaining({ to: C1, operationsExecuted: expect.any(Number) })],
+      signature: { storageHash: C2 },
       advancedRef: { name: 'db', hash: C2 },
+    });
+  });
+
+  it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
+    const cwd = await buildProject();
+    mocks.migrate.mockImplementation(async (options: MigrateOptions) => {
+      options.onUnrecordedSnapshot?.({
+        spaceId: 'app',
+        dirName: '20260101T0000_init',
+        path: join(cwd, 'migrations', 'snapshots', C1, 'contract.json'),
+        reason: 'not JSON',
+      });
+      return ok(appliedSuccess());
+    });
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(run.envelope).toMatchObject({
+      diagnostics: [
+        expect.objectContaining({
+          code: 'MIGRATION.SNAPSHOT_UNRECORDED',
+          severity: 'warn',
+          summary: `Could not read the contract snapshot migrations/snapshots/${C1}/contract.json, where the migration app/20260101T0000_init ends`,
+          why: 'not JSON. When db migrate applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to, nor what the next migration changes. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
+        }),
+      ],
     });
   });
 
@@ -292,7 +311,8 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
@@ -306,9 +326,10 @@ describe('migrate', () => {
       });
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: true,
         diagnostics: [
           {
@@ -320,7 +341,7 @@ describe('migrate', () => {
           },
         ],
       });
-      expect(JSON.stringify(envelopeOf(run.json))).not.toContain('"why"');
+      expect(JSON.stringify(run.envelope)).not.toContain('"why"');
     });
 
     it('is not advanced when a CI service variable is set without CI', async () => {
@@ -331,8 +352,9 @@ describe('migrate', () => {
         env: { BUILD_NUMBER: '17' },
       });
 
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
+      expect(run.envelope).toMatchObject({
         diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }],
       });
     });
@@ -361,7 +383,7 @@ describe('migrate', () => {
         { cwd, env: { CI: 'true' } },
       );
 
-      expect(envelopeOf(run.json)).toMatchObject({ ok: true, diagnostics: [] });
+      expect(run.envelope).toMatchObject({ ok: true, diagnostics: [] });
     });
 
     it('does not render a snapshot the store already holds', async () => {
@@ -389,11 +411,14 @@ describe('migrate', () => {
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
       expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [
           {
             code: 'MIGRATION.REF_NOT_WRITTEN',
-            meta: { name: 'db', hash: C1, causeCode: 'MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH' },
+            meta: {
+              ref: { name: 'db', hash: C1 },
+              causeCode: 'MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH',
+            },
           },
         ],
       });
@@ -420,7 +445,8 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
       expect(existsSync(refsDirOf(cwd))).toBe(false);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
@@ -434,7 +460,7 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.ADVANCE_REF_ARG_CONFLICT' },
       });
@@ -452,8 +478,9 @@ describe('migrate', () => {
         .finally(() => chmod(snapshotsDir, 0o755));
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({ ok: true, advancedRef: null });
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
+      expect(run.envelope).toMatchObject({
         ok: true,
         diagnostics: [
           {
@@ -468,14 +495,14 @@ describe('migrate', () => {
                 command: 'prisma-test db migrate --advance-ref db --config prisma.config.ts',
               },
             ],
-            meta: { name: 'db', hash: C2, causeCode: 'EACCES' },
+            meta: { ref: { name: 'db', hash: C2 }, causeCode: 'EACCES' },
           },
         ],
       });
       expect(await dbRefHash(cwd)).toBeUndefined();
-      expect(JSON.stringify(envelopeOf(run.json))).not.toContain('The command below');
+      expect(JSON.stringify(run.envelope)).not.toContain('The command below');
 
-      const suggested = await runSuggestedCommand(cwd, run.json);
+      const suggested = await runSuggestedCommand(cwd, run);
       expect(suggested.exitCode).toBe(0);
       expect(await dbRefHash(cwd)).toBe(C2);
     });
@@ -494,7 +521,7 @@ describe('migrate', () => {
       }).run(['db', 'migrate', '--json'], { cwd });
 
       expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [
           {
             code: 'MIGRATION.REF_NOT_WRITTEN',
@@ -505,7 +532,7 @@ describe('migrate', () => {
       });
       expect(existsSync(contractSnapshotDir(join(cwd, 'migrations'), C2))).toBe(true);
       expect(await dbRefHash(cwd)).toBeUndefined();
-      const suggested = await runSuggestedCommand(cwd, run.json);
+      const suggested = await runSuggestedCommand(cwd, run);
       expect(suggested.exitCode).toBe(0);
       expect(await dbRefHash(cwd)).toBe(C2);
     });
@@ -520,7 +547,7 @@ describe('migrate', () => {
         .run(['db', 'migrate', '--json'], { cwd })
         .finally(() => chmod(refsDirOf(cwd), 0o755));
 
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [
           {
             code: 'MIGRATION.REF_NOT_WRITTEN',
@@ -528,7 +555,7 @@ describe('migrate', () => {
           },
         ],
       });
-      const suggested = await runSuggestedCommand(cwd, run.json);
+      const suggested = await runSuggestedCommand(cwd, run);
       expect(suggested.exitCode).toBe(0);
       expect(await dbRefHash(cwd)).toBe(C2);
     });
@@ -541,7 +568,7 @@ describe('migrate', () => {
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
       expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         diagnostics: [
           {
             code: 'MIGRATION.REF_NOT_WRITTEN',
@@ -566,7 +593,7 @@ describe('migrate', () => {
         .finally(() => chmod(snapshotsDir, 0o755));
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
       });
@@ -584,7 +611,7 @@ describe('migrate', () => {
         .finally(() => chmod(entryDir, 0o755));
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.CONTRACT_SPACE_VIOLATION' },
       });
@@ -606,7 +633,7 @@ describe('migrate', () => {
       }).run(['db', 'migrate', '--json'], { cwd });
 
       expect(run.exitCode).toBe(1);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INTERNAL_ERROR' },
       });
@@ -623,7 +650,7 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.INVALID_REF_NAME' },
       });
@@ -647,9 +674,10 @@ describe('migrate', () => {
         );
 
         expect(run.exitCode).toBe(0);
-        expect(run.presented?.data).toMatchObject({ advancedRef: null });
+        expect(run.presented?.data).toBeDefined();
+        expect(run.presented?.data).not.toHaveProperty('advancedRef');
         expect(await dbRefHash(cwd)).toBe(C2);
-        expect(envelopeOf(run.json)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           diagnostics: [
             {
               code: 'MIGRATION.REF_NOT_ADVANCED_TO_EMPTY',
@@ -661,7 +689,7 @@ describe('migrate', () => {
             },
           ],
         });
-        const suggested = await runSuggestedCommand(cwd, run.json);
+        const suggested = await runSuggestedCommand(cwd, run);
         expect(suggested.exitCode).toBe(0);
         expect(await dbRefHash(cwd)).toBeUndefined();
       });
@@ -689,7 +717,7 @@ describe('migrate', () => {
           { cwd, env: { CI: 'true' } },
         );
 
-        expect(envelopeOf(run.json)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_TO_EMPTY' }],
         });
         expect(JSON.stringify(run.json)).not.toContain('MIGRATION.REF_NOT_ADVANCED_IN_CI');
@@ -704,10 +732,11 @@ describe('migrate', () => {
         );
 
         expect(run.exitCode).toBe(2);
-        expect(envelopeOf(run.json)).toMatchObject({
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'MIGRATION.REF_TARGET_EMPTY',
+            meta: { ref: { name: 'staging' } },
             nextActions: [{ command: 'prisma-test db migrate --to @empty --no-advance-ref' }],
           },
         });
@@ -787,9 +816,7 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(0);
-      expect(run.presented?.data).toMatchObject({
-        advancedRef: { name: 'staging', hash: C2 },
-      });
+      expect(run.presented?.data).toMatchObject({ advancedRef: { name: 'staging', hash: C2 } });
       expect(mocks.renderContractDts).toHaveBeenCalledWith({
         contract: expect.objectContaining({ storage: { storageHash: C2, namespaces: {} } }),
         typesModule: '@acme/orm-db/contract-types',
@@ -817,7 +844,7 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
       });
@@ -835,7 +862,7 @@ describe('migrate', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'MIGRATION.INVALID_REF_NAME' },
       });
@@ -962,6 +989,24 @@ describe('migrate', () => {
     expect(mocks.connect).toHaveBeenCalledWith('postgres://other/db');
   });
 
+  it('tells the client whether it updated the Prisma contract space first, so a failed apply says so', async () => {
+    const cwd = await buildProject();
+    mocks.bringPrismaContractSpaceUpToDate.mockResolvedValueOnce({
+      outcome: 'applied',
+      operationsExecuted: 1,
+    });
+    await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+    mocks.bringPrismaContractSpaceUpToDate.mockResolvedValueOnce({
+      outcome: 'atHead',
+      operationsExecuted: 0,
+    });
+    await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(mocks.migrate.mock.calls.map(([options]) => options.prismaContractSpaceApplied)).toEqual(
+      [true, false],
+    );
+  });
+
   it('errors when the target has no migration runner', async () => {
     const cwd = await buildProject();
     const config = ormConfig(cwd);
@@ -971,7 +1016,7 @@ describe('migrate', () => {
     }).run(['db', 'migrate', '--json'], { cwd });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.TARGET_UNSUPPORTED' },
     });
@@ -998,7 +1043,7 @@ describe('migrate', () => {
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.PATH_UNREACHABLE' },
     });
@@ -1030,7 +1075,7 @@ describe('migrate', () => {
     const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
@@ -1074,7 +1119,7 @@ describe('migrate', () => {
       mocks.close.mockRejectedValue(new Error('close on an unconnected client'));
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).toContain('ECONNREFUSED 127.0.0.1:5432');
@@ -1088,7 +1133,7 @@ describe('migrate', () => {
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
       expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run.json)).toMatchObject({ ok: true });
+      expect(run.envelope).toMatchObject({ ok: true });
     });
   });
 });

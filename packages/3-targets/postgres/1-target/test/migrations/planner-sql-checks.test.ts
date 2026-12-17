@@ -7,6 +7,6 @@ describe('qualifyTableName', () => {
   });
 
   it('elides the qualifier for the unbound schema sentinel', () => {
-    expect(qualifyTableName('__unbound__', 'post')).toBe('"post"');
+    expect(qualifyTableName('unbound', 'post')).toBe('"post"');
   });
 });

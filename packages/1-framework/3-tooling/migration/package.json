@@ -1,7 +1,7 @@
 {
   "name": "@internal/migration-tools",
   "private": true,
-  "version": "8.0.0-rc.28",
+  "version": "8.0.0-rc.29",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -16,18 +16,18 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.28",
-    "@internal/errors": "workspace:8.0.0-rc.28",
-    "@internal/framework-components": "workspace:8.0.0-rc.28",
-    "@internal/utils": "workspace:8.0.0-rc.28",
+    "@internal/contract": "workspace:8.0.0-rc.29",
+    "@internal/errors": "workspace:8.0.0-rc.29",
+    "@internal/framework-components": "workspace:8.0.0-rc.29",
+    "@internal/utils": "workspace:8.0.0-rc.29",
     "arktype": "catalog:",
     "pathe": "^2.0.3",
     "prettier": "^3.9.10"
   },
   "devDependencies": {
-    "@repo/test-utils": "workspace:8.0.0-rc.28",
-    "@repo/tsconfig": "workspace:8.0.0-rc.28",
-    "@repo/tsdown": "workspace:8.0.0-rc.28",
+    "@repo/test-utils": "workspace:8.0.0-rc.29",
+    "@repo/tsconfig": "workspace:8.0.0-rc.29",
+    "@repo/tsdown": "workspace:8.0.0-rc.29",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
@@ -112,6 +112,42 @@
     "./aggregate": {
       "types": "./dist/exports/aggregate.d.mts",
       "import": "./dist/exports/aggregate.mjs"
+    },
+    "./aggregate-loading": {
+      "types": "./dist/exports/aggregate-loading.d.mts",
+      "import": "./dist/exports/aggregate-loading.mjs"
+    },
+    "./aggregate-planning": {
+      "types": "./dist/exports/aggregate-planning.d.mts",
+      "import": "./dist/exports/aggregate-planning.mjs"
+    },
+    "./aggregate-verification": {
+      "types": "./dist/exports/aggregate-verification.d.mts",
+      "import": "./dist/exports/aggregate-verification.mjs"
+    },
+    "./test": {
+      "types": "./dist/exports/test.d.mts",
+      "import": "./dist/exports/test.mjs"
+    },
+    "./migration-reading": {
+      "types": "./dist/exports/migration-reading.d.mts",
+      "import": "./dist/exports/migration-reading.mjs"
+    },
+    "./migration-writing": {
+      "types": "./dist/exports/migration-writing.d.mts",
+      "import": "./dist/exports/migration-writing.mjs"
+    },
+    "./ref-files": {
+      "types": "./dist/exports/ref-files.d.mts",
+      "import": "./dist/exports/ref-files.mjs"
+    },
+    "./space-planning": {
+      "types": "./dist/exports/space-planning.d.mts",
+      "import": "./dist/exports/space-planning.mjs"
+    },
+    "./space-directories": {
+      "types": "./dist/exports/space-directories.d.mts",
+      "import": "./dist/exports/space-directories.mjs"
     },
     "./package.json": "./package.json"
   },

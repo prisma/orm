@@ -11,10 +11,21 @@ export const adapter = '@prisma/orm-better-auth';
 export const facade = '@prisma/orm-sqlite';
 export const cliEngine = '@prisma/cli-engine';
 
-export const corePsl = readFileSync(
-  join(repoRoot, 'examples/better-auth/prisma/contract.prisma'),
-  'utf8',
-);
+const postgresBlock = 'capabilities {\n  +postgres18\n  +postgresDriver\n}';
+
+/** The example's schema, which the SQLite project shares, with the SQLite capabilities in place of PostgreSQL's. */
+export const corePsl = (() => {
+  const example = readFileSync(
+    join(repoRoot, 'examples/better-auth/prisma/contract.prisma'),
+    'utf8',
+  );
+  const psl = example.replace(postgresBlock, 'capabilities {\n  +sqlite3_38\n  +sqliteDriver\n}');
+  if (psl === example)
+    throw new Error(
+      'examples/better-auth/prisma/contract.prisma has no PostgreSQL capabilities block',
+    );
+  return psl;
+})();
 
 export const twoFactorMissing = `Your Prisma contract is missing models or fields that Better Auth needs.
 
@@ -65,16 +76,14 @@ export function twoFactorAdded(path: string): string {
 
 export const notChanged = '`auth generate` did not change your contract, because';
 
-/** The `contract:` value of a SQLite config for `path`: a Prisma schema lists the capabilities it requires, a TypeScript contract is given by its path alone. */
+/** The `contract:` value of a SQLite config for `path`: the path alone, since a Prisma schema lists its capabilities in its `capabilities` block and a TypeScript contract in `defineContract`. */
 export function sqliteContractEntry(path: string): string {
-  return path.endsWith('.ts')
-    ? `'${path}'`
-    : `{ path: '${path}', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }`;
+  return `'${path}'`;
 }
 
 function prismaConfig(contract: string): string {
   return `import { definePrismaConfig } from '${cliEngine}';
-import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
+import { defineConfig } from '${facade}/config';
 
 export default definePrismaConfig({ orm: defineConfig({ contract: ${sqliteContractEntry(contract)} }) });
 `;
@@ -203,7 +212,7 @@ export function authProject(
   }
   const emit = `
     import { writeFileSync } from 'node:fs';
-    import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
+    import { defineConfig } from '${facade}/config';
     import { createSqliteControlClient } from '${facade}/control';
 
     const { contract: contractConfig } = defineConfig({ contract: ${sqliteContractEntry(emitFrom)} });

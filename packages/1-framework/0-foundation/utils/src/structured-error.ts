@@ -99,9 +99,8 @@ export function structuredError(
   });
 }
 
-export const DOCS_ERRORS_VERSION = 'v8';
-export const DOCS_BASE = `https://docs.prisma.io/docs/orm/${DOCS_ERRORS_VERSION}/reference/error-reference`;
+export const DOCS_BASE = 'https://www.prisma.io/docs/orm/reference/error-reference';
 
 export function docsUrlFor(code: string): string {
-  return `${DOCS_BASE}#${code}`;
+  return `${DOCS_BASE}/${code}`;
 }

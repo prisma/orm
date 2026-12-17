@@ -7,6 +7,11 @@
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import { requireSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
 import {
+  SQL_CHAR_CODEC_ID,
+  SQL_RAW_CODEC_ID,
+  SQL_VARCHAR_CODEC_ID,
+} from '@internal/sql-relational-core/ast';
+import {
   PG_BIT_CODEC_ID,
   PG_BOOL_CODEC_ID,
   PG_BYTEA_CODEC_ID,
@@ -21,6 +26,7 @@ import {
   PG_INTERVAL_STRING_CODEC_ID,
   PG_JSON_CODEC_ID,
   PG_JSONB_CODEC_ID,
+  PG_NUMERIC_BIGNUMBER_CODEC_ID,
   PG_NUMERIC_CODEC_ID,
   PG_TEXT_CODEC_ID,
   PG_TIME_STRING_CODEC_ID,
@@ -34,9 +40,6 @@ import {
   PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID,
   PG_TIMETZ_CODEC_ID,
   PG_VARBIT_CODEC_ID,
-  SQL_CHAR_CODEC_ID,
-  SQL_RAW_CODEC_ID,
-  SQL_VARCHAR_CODEC_ID,
 } from '@internal/target-postgres/codec-ids';
 
 export const textColumn = {
@@ -126,6 +129,35 @@ export function numericStringColumn(
 } {
   return {
     codecId: PG_NUMERIC_CODEC_ID,
+    typeParams: scale === undefined ? { precision } : { precision, scale },
+  } as const;
+}
+
+export function numericBigNumberColumn<const Precision extends number>(
+  precision: Precision,
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
+  readonly typeParams: { readonly precision: Precision };
+};
+export function numericBigNumberColumn<const Precision extends number, const Scale extends number>(
+  precision: Precision,
+  scale: Scale,
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
+  readonly typeParams: { readonly precision: Precision; readonly scale: Scale };
+};
+export function numericBigNumberColumn(
+  precision: number,
+  scale?: number,
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
+  readonly typeParams: { readonly precision: number; readonly scale?: number };
+};
+export function numericBigNumberColumn(
+  precision: number,
+  scale?: number,
+): ColumnTypeDescriptor<typeof PG_NUMERIC_BIGNUMBER_CODEC_ID> & {
+  readonly typeParams: { readonly precision: number; readonly scale?: number };
+} {
+  return {
+    codecId: PG_NUMERIC_BIGNUMBER_CODEC_ID,
     typeParams: scale === undefined ? { precision } : { precision, scale },
   } as const;
 }

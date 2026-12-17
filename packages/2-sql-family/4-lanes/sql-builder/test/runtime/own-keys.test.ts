@@ -1,6 +1,6 @@
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
 import type { InsertAst } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { mergeScopes } from '../../src/runtime/builder-base';
 import { sql } from '../../src/runtime/sql';
@@ -17,7 +17,7 @@ function db() {
       operations: {},
       codecs: {},
       codecDescriptors: booleanCodecDescriptors,
-      queryOperations: { byCodecId: new Map(), byName: new Map(), fromExtensions: new Map() },
+      queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
       types: {},
       applyMutationDefaults: () => [],

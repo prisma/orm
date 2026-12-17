@@ -7,9 +7,7 @@ import type {
 } from '../src/execution/execution-descriptors';
 import type {
   AdapterDescriptor,
-  AdapterPackRef,
   DriverDescriptor,
-  DriverPackRef,
   ExtensionDescriptor,
   ExtensionPackRef,
   TargetDescriptor,
@@ -22,8 +20,6 @@ test('no control descriptor or pack ref has a capabilities member', () => {
   expectTypeOf<'capabilities'>().not.toExtend<keyof DriverDescriptor<'sql', 'postgres'>>();
   expectTypeOf<'capabilities'>().not.toExtend<keyof ExtensionDescriptor<'sql', 'postgres'>>();
   expectTypeOf<'capabilities'>().not.toExtend<keyof TargetPackRef<'sql', 'postgres'>>();
-  expectTypeOf<'capabilities'>().not.toExtend<keyof AdapterPackRef<'sql', 'postgres'>>();
-  expectTypeOf<'capabilities'>().not.toExtend<keyof DriverPackRef<'sql', 'postgres'>>();
   expectTypeOf<'capabilities'>().not.toExtend<keyof ExtensionPackRef<'sql', 'postgres'>>();
   expectTypeOf<'capabilities'>().not.toExtend<keyof RuntimeTargetDescriptor<'sql', 'postgres'>>();
 });

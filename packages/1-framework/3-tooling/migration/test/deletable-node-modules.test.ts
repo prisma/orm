@@ -24,24 +24,25 @@
 
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadContractSpaceAggregate } from '../src/aggregate/loader';
 import { verifyMigration } from '../src/aggregate/verifier';
-import { concatenateSpaceApplyInputs } from '../src/concatenate-space-apply-inputs';
-import { contractSnapshotDir } from '../src/contract-snapshot-store';
 import {
-  type ContractSpaceHeadRecord,
-  emitContractSpaceArtifacts,
-  listContractSpaceDirectories,
+  concatenateSpaceApplyInputs,
   type SpaceApplyInput,
+} from '../src/concatenate-space-apply-inputs';
+import { contractSnapshotDir } from '../src/contract-snapshot-store';
+import { emitContractSpaceArtifacts } from '../src/exports/spaces';
+import type { ContractSpaceHeadRecord } from '../src/verify-contract-spaces';
+import {
+  listContractSpaceDirectories,
   type SpaceSignatureRecord,
   verifyContractSpaces,
-} from '../src/exports/spaces';
+} from '../src/verify-contract-spaces';
 import { writeTestPackage } from './fixtures';
 
 const TEST_SPACE_ID = 'test-contract-space';

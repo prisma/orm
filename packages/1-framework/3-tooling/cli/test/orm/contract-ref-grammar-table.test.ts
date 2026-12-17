@@ -1,8 +1,9 @@
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
 import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
+import type { Envelope } from '@prisma/cli-engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveContractRefToSnapshot } from '../../src/control-api/operations/contract-snapshot-resolution';
 import {
@@ -81,7 +82,7 @@ function viaContractRef(input: string): Outcome {
   );
 }
 
-/** `migration status`, `db migrate` and `db migrate --show` read `@db` from the database instead of resolving it, which needs a connection this test does not open. */
+/** `migration status`, `db migrate` and `db migrate --dry-run` read `@db` from the database instead of resolving it, which needs a connection this test does not open. */
 function viaLiveSignatureOr(isLive: (input: string) => boolean) {
   return async (input: string): Promise<Outcome> =>
     isLive(input) ? { accepted: "from the database's contract signature" } : viaContractRef(input);
@@ -100,20 +101,14 @@ async function viaMigrationNew(input: string, withMigrations: boolean): Promise<
   const run = await offlineHarness(project).run(['migration', 'new', '--from', input, '--json'], {
     cwd: project.dir,
   });
-  return envelopeOutcome(run.json.at(-1));
+  return envelopeOutcome(run.envelope);
 }
 
-function envelopeOutcome(
-  terminal: { readonly kind: string; readonly envelope?: unknown } | undefined,
-): Outcome {
-  const envelope =
-    terminal !== undefined && terminal.kind === 'result'
-      ? (terminal.envelope as { ok: boolean; error?: { code: string } })
-      : undefined;
+function envelopeOutcome(envelope: Envelope | undefined): Outcome {
   if (envelope === undefined) {
     throw new Error('The run ended with no result envelope');
   }
-  return envelope.ok ? { accepted: true } : { accepted: false, code: envelope.error?.code ?? '' };
+  return envelope.ok ? { accepted: true } : { accepted: false, code: envelope.error.code };
 }
 
 async function viaSnapshot(input: string): Promise<Outcome> {
@@ -145,7 +140,7 @@ const ROWS: ReadonlyArray<{
   readonly '@empty': Outcome;
 }> = [
   {
-    argument: 'migration status --from, db migrate --show --from',
+    argument: 'migration status --from, db migrate --dry-run --from',
     resolve: viaLiveSignatureOr(
       (input) => liveSignatureUse({ from: input, to: undefined }).liveOrigin,
     ),
@@ -154,7 +149,7 @@ const ROWS: ReadonlyArray<{
     '@empty': ACCEPTED,
   },
   {
-    argument: 'migration status --to, db migrate --show --to',
+    argument: 'migration status --to, db migrate --dry-run --to',
     resolve: viaLiveSignatureOr(
       (input) => liveSignatureUse({ from: '@empty', to: input }).liveTarget,
     ),
@@ -217,7 +212,7 @@ const ROWS: ReadonlyArray<{
       const run = await harness().run(['migration', 'ref', 'set', 'staging', input, '--json'], {
         cwd: dir,
       });
-      return envelopeOutcome(run.json.at(-1));
+      return envelopeOutcome(run.envelope);
     },
     '@contract': WRONG_GRAMMAR,
     '@db': WRONG_GRAMMAR,

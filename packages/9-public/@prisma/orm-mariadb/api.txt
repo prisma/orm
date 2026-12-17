@@ -11,6 +11,7 @@
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
 ./components/runtime: export type FutureCase from @prisma/orm-framework/utils/types
 ./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
+./config: const capabilityMixins: readonly CapabilityMixin[]
 ./config: const defineConfig: MysqlDefineConfig<'mariadb'>
 ./config: const mariadb10_11: readonly ["db.defaultInInsert", "db.jsonAgg"]
 ./config: const mariadbDriver: readonly ["conn.interactiveTransactions"]
@@ -31,6 +32,7 @@
 ./contract-builder: export now from @prisma/orm-mysql/contract-builder
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
+./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ColumnDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-mysql/contract-builder
@@ -69,6 +71,7 @@
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
 ./contract-types: everything from @prisma/orm-target-mariadb/adapter/codec-types, as types
 ./contract-types: everything from @prisma/orm-target-mysql/target/operation-types, as types
+./contract-types: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-types: export type FutureCase from @prisma/orm-framework/utils/types
 ./contract-types: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./contract/types: everything from @prisma/orm-framework/contract/types
@@ -113,6 +116,7 @@
 ./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
 ./relational-core/ast: export type FutureCase from @prisma/orm-framework/utils/types
 ./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
+./runtime: export BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./runtime: export IsolationLevel from @prisma/orm-mysql/runtime
 ./runtime: export default = const mariadb: MysqlClientFactory<MariadbTargetId, typeof mariadbAdapter, typeof @prisma/orm-target-mariadb.mariadbDriver>
 ./runtime: export isStructuredError from @prisma/orm-mysql/runtime

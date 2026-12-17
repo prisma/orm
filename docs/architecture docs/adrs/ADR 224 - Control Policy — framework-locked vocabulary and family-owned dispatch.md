@@ -65,7 +65,7 @@ A first note on naming, because the word "control" is overloaded in this system.
 
 ## Decision
 
-Every persisted object in a contract carries an optional control policy drawn from a **fixed, framework-defined vocabulary of four values** — `managed`, `tolerated`, `external`, `observed` — that ranges from "the framework owns this completely" to "the framework knows about this but never touches it". A single resolver computes each object's effective policy; the schema verifier and the migration planner both **dispatch** on that policy. The dispatch logic lives **once, on each family's abstract base**; targets contribute only the small, target-specific hooks the dispatch needs. Targets may widen the set of *object kinds* that carry a policy, but they may not add a fifth *value*.
+Every persisted object in a contract carries an optional control policy drawn from a **framework-defined vocabulary**, today four values — `managed`, `tolerated`, `external`, `observed` — that ranges from "the framework owns this completely" to "the framework knows about this but never touches it". A single resolver computes each object's effective policy; the schema verifier and the migration planner both **dispatch** on that policy. The dispatch logic lives **once, on each family's abstract base**; targets contribute only the small, target-specific hooks the dispatch needs. Targets may widen the set of *object kinds* that carry a policy, but they may not add a fifth *value*.
 
 The rest of this document builds that up: the vocabulary, then how an object's policy is resolved and serialized, then where the dispatch lives, then the safety floor that makes `external` trustworthy, then the authoring surfaces. Rejected alternatives are collected at the end.
 
@@ -84,21 +84,41 @@ The four values sit on a spectrum of framework ownership:
 
 `managed` is the framework's home ground: it owns the object end to end. `external` is the opposite pole — the framework will *check* the object against a declaration but will never *write* to it, which is exactly what referencing someone else's schema requires. `tolerated` and `observed` fill the middle: `tolerated` creates an object once and then leaves it alone (useful for objects the framework introduces but does not keep in lockstep), and `observed` is purely informational, a declaration the framework reports on but never acts upon.
 
+A later 8.x release may add a value, so the type is an open set: `NonExhaustive<…>` accepts the four values and any other string, as [ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) asks of a set users both write and read.
+
 ```ts
-export type ControlPolicy = 'managed' | 'tolerated' | 'external' | 'observed';
+export type ControlPolicy = NonExhaustive<'managed' | 'tolerated' | 'external' | 'observed'>;
 ```
 
-The vocabulary is **framework-locked**. A target may extend the set of IR node *kinds* that carry a policy — Postgres enums carry one, and roles or RLS policies would when they become persisted kinds — but no target may introduce a fifth *value*. The four values let the verifier and planner dispatch exhaustively without ever inspecting which target produced the object. A new value is a deliberate framework-level change, made only when a concrete need for a fifth posture appears; it is not an extension point targets reach for.
+The vocabulary is **framework-locked**. A target may extend the set of IR node *kinds* that carry a policy — Postgres enums carry one, and roles or RLS policies would when they become persisted kinds — but no target may introduce a fifth *value*. Because only the framework defines values, the verifier and planner dispatch over every value a release knows without ever inspecting which target produced the object, and a value a release does not know never reaches them (below). A new value is a deliberate framework-level change, made only when a concrete need for a fifth posture appears; it is not an extension point targets reach for.
+
+A policy decides two things at once, whether Prisma may write to an object and how strictly the verifier grades it, so code that meets a value it does not know must not guess either: treating it as `managed` could write to a schema the application must never touch, and treating it as any value that never writes picks a strictness the new value may not share. The safe answer is to refuse, or to change nothing:
+
+- **Loading.** The SQL and MongoDB contract validators refuse a contract holding a policy this release does not know, naming the value, so a planner or verifier normally never sees one.
+- **Resolving.** Should one get past them, an unknown contract default wins over every object's own policy, in `effectiveControlPolicy`.
+- **Planning.** The planners emit no change for an object under an unknown policy.
+- **Verifying.** The verifier grades every difference under an unknown policy a `fail`. Lenient verification still skips an extra table before any policy is read, as it does for every policy.
+- **Skipping migrations.** A contract space with an unknown policy on any storage element, or an unknown default over any storage element, is not treated as all-`external`, so it cannot advance without migrations. A space with no storage elements is all-`external` whatever its default, since there is nothing to change.
+- **Code outside our packages** that switches over a policy should refuse a value it does not know in its `default` branch.
+
+The cost is the one ADR 341 accepts for such sets: the compiler no longer checks how a policy is written, so a misspelled `control: 'extrenal'` is caught when the contract is validated, not when it compiles.
+
+Adding a value is a change to the framework: its meaning for the verifier and for each family's planner, its place in the SQL, Postgres and MongoDB validators and in the framework's list of known policies, and upgrade instructions for code that switches over the set.
 
 ## Resolving an object's effective policy
 
-Most objects never name a policy. An object's effective policy is resolved by a three-level fallback: its own value, else the contract's default, else `managed`.
+Most objects never name a policy. An object's effective policy is resolved by a three-level fallback: its own value, else the contract's default, else `managed`. A contract default this release does not know comes first, so no object's own policy can turn it into a known one.
 
 ```ts
+const knownControlPolicies: ReadonlySet<string> = new Set(['managed', 'tolerated', 'external', 'observed']);
+
 export function effectiveControlPolicy(
   nodeControl: ControlPolicy | undefined,
   defaultControlPolicy: ControlPolicy | undefined,
 ): ControlPolicy {
+  if (defaultControlPolicy !== undefined && !knownControlPolicies.has(defaultControlPolicy)) {
+    return defaultControlPolicy;
+  }
   return nodeControl ?? defaultControlPolicy ?? 'managed';
 }
 ```
@@ -178,7 +198,7 @@ The cost is borne at the IR leaves. Because the framework namespace interface ca
 
 ## Alternatives considered
 
-**A fifth value, contributed per target.** A target could be allowed to introduce its own posture — say, `read-only` — alongside the four. Rejected: the value set is what lets the verifier and planner dispatch exhaustively without inspecting the target, and an open-ended set forces every framework-level consumer to handle an unknown it cannot reason about. A genuine need for a fifth posture is a framework decision, made once for everyone, not a target escape hatch.
+**A fifth value, contributed per target.** A target could be allowed to introduce its own posture — say, `read-only` — alongside the four. Rejected: the values come from the framework alone so that the verifier and planner can dispatch without inspecting the target, and a value each target defines for itself would force every framework-level consumer to handle a posture it cannot reason about. A genuine need for a fifth posture is a framework decision, made once for everyone, not a target escape hatch.
 
 **Per-column policy overrides.** Letting a column carry a policy distinct from its table. Rejected: no consumer needs a `managed` table with an `external` column, and supporting it adds a resolution level (object, then column, then default) that both the verifier and planner would have to thread through. Columns inherit their table's effective policy. The field could be added to columns later without disturbing the resolver's shape if a real case appears.
 

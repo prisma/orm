@@ -5,8 +5,9 @@ import { structuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
+import { erroredEnvelope } from '../helpers/envelope';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
-  erroredEnvelope,
   harness,
   harnessWithConfigIn,
   mocks,
@@ -62,20 +63,48 @@ describe('contract print', () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
+  it('pipes a backslash and a tab in the PSL unescaped, since the PSL is a document', async () => {
+    const dir = await projectDir();
+    const psl = 'model User {\n\tid Int @id\n\tpath String @default("C:\\\\dir")\n}\n';
+    mocks.printPsl.mockReturnValue(psl);
+
+    const run = await harness(ormConfig(dir)).run(['contract', 'print', '--format', 'human'], {
+      cwd: dir,
+      isTty: { stdout: false, stderr: true },
+    });
+
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toBe(psl);
+  });
+
+  it('declares in the command list that it prints a document', async () => {
+    const dir = await projectDir();
+
+    const run = await harness(ormConfig(dir)).run(['contract', 'print', '--help', '--json'], {
+      cwd: dir,
+    });
+
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      result: {
+        commands: [
+          expect.objectContaining({ commandPath: 'contract print', printsDocument: true }),
+        ],
+      },
+    });
+  });
+
   it('carries the printed text in the JSON result when no --output is given', async () => {
     const dir = await projectDir();
 
     const run = await harness(ormConfig(dir)).run(['contract', 'print', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Contract printed successfully',
+    expect(resultMatchingOutputSchema('contract print', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { text: PSL },
-      source: ['prisma/schema.prisma'],
+      sourcePaths: ['prisma/schema.prisma'],
       sourceSettings: {},
-      timings: { total: expect.any(Number) },
     });
     expect(await readdir(dir)).toEqual([]);
   });
@@ -89,14 +118,11 @@ describe('contract print', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Contract printed successfully',
+    expect(resultMatchingOutputSchema('contract print', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { path: 'generated/contract.prisma' },
-      source: ['prisma/schema.prisma'],
+      sourcePaths: ['prisma/schema.prisma'],
       sourceSettings: {},
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -115,6 +141,42 @@ describe('contract print', () => {
       }),
     );
     expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(PSL);
+  });
+
+  it("prints the contract's required capabilities, and says to keep them in one place", async () => {
+    const dir = await projectDir();
+    mocks.deserializeContract.mockReturnValue({
+      ...VALIDATED_CONTRACT,
+      requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
+    });
+
+    const run = await harness(ormConfig(dir)).run(
+      ['contract', 'print', '--output', 'generated/contract.prisma'],
+      { cwd: dir, isTty: { stdout: true, stderr: true } },
+    );
+
+    expect(mocks.printPsl).toHaveBeenCalledWith(
+      { kind: 'psl-document' },
+      expect.objectContaining({
+        requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
+      }),
+    );
+    expect(run.presented?.presentation.next).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'Point contract in prisma.config.ts at generated/contract.prisma',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          "The printed file lists the contract's required capabilities in a capabilities block. If the contract entry in prisma.config.ts lists requiredCapabilities, delete that line, so the list is in one place",
+      },
+      {
+        kind: 'run-command',
+        label: 'Emit the printed contract',
+        command: 'prisma-test contract emit',
+      },
+    ]);
   });
 
   it('loads the source, creates the family instance and renders the text with one control stack', async () => {
@@ -187,13 +249,11 @@ describe('contract print', () => {
       { cwd: dir },
     );
 
-    expect(run1.events).not.toContainEqual(expect.objectContaining({ severity: 'warn' }));
+    expect(run1.envelope?.diagnostics).toEqual([]);
     expect(run2.exitCode).toBe(0);
-    expect(run2.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'Overwriting existing file: contract.prisma',
-    });
+    expect(run2.envelope?.diagnostics).toMatchObject([
+      { code: 'CLI.OUTPUT_FILE_OVERWRITTEN', severity: 'warn', where: { path: 'contract.prisma' } },
+    ]);
     expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(PSL);
   });
 
@@ -244,11 +304,16 @@ describe('contract print', () => {
     );
 
     expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: "The contract's default control policy is 'external', and a PSL file cannot carry it. Set defaultControlPolicy: 'external' on the PSL source in prisma.config.ts. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed.",
-    });
+    expect(run.envelope?.diagnostics).toEqual([
+      {
+        code: 'CONTRACT.DEFAULT_CONTROL_POLICY_NOT_IN_PSL',
+        severity: 'warn',
+        summary: "A PSL file cannot carry the contract's default control policy 'external'",
+        why: "The contract's default control policy is 'external', and a PSL file cannot carry it. Set defaultControlPolicy: 'external' on the PSL source in prisma.config.ts. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed.",
+        nextActions: [],
+        meta: { defaultControlPolicy: 'external' },
+      },
+    ]);
     expect(run.presented?.data).toMatchObject({
       sourceSettings: { defaultControlPolicy: 'external' },
     });
@@ -288,8 +353,8 @@ describe('contract print', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'print', '--json'], { cwd: dir });
 
     expect(run.exitCode).toBe(0);
-    const terminal = run.json.at(-1);
-    expect(terminal?.kind === 'result' && terminal.envelope).toMatchObject({
+    const envelope = run.envelope;
+    expect(envelope).toMatchObject({
       ok: true,
       diagnostics: [
         expect.objectContaining({

@@ -18,9 +18,9 @@ import {
   renderSqlTypeName,
   type SqlDataType,
   sqlDataTypeOfCodec,
-  sqlStorageType,
   unquotedSqlBaseName,
 } from '@internal/sql-contract/data-type';
+import { sqlStorageType } from '@internal/sql-contract/family-wiring';
 import { printSqlExpressionLiteral, sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
 import {
   type CheckConstraint,
@@ -31,7 +31,7 @@ import {
   StorageTable,
   type UniqueConstraint,
 } from '@internal/sql-contract/types';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlCheckConstraintIRInput,
@@ -102,11 +102,16 @@ function convertColumn(
             rawColumnDefault.value,
             codecForRef(types.codecLookup, buildColumnCodecRef(column, undefined)),
           )
-        : contractDefaultValue(
-            rawColumnDefault,
+        : asCodecReadsIt(
+            contractDefaultValue(
+              rawColumnDefault,
+              dataType,
+              dataTypeParams(dataType, column.typeParams),
+              many,
+            ),
             dataType,
-            dataTypeParams(dataType, column.typeParams),
-            many,
+            column,
+            types,
           ),
     ),
     sqlExpressionLiteralFor,
@@ -115,6 +120,33 @@ function convertColumn(
 
 function sqlExpressionLiteralFor(text: string): string | undefined {
   return sqlTextsReadBack([text]) ? printSqlExpressionLiteral(text) : undefined;
+}
+
+function asCodecReadsIt(
+  value: SqlDefaultValue | undefined,
+  dataType: DataType,
+  column: StorageColumn,
+  types: TypeLookups,
+): SqlDefaultValue | undefined {
+  if (value === undefined || dataType.equalityKey === undefined) return value;
+  const descriptor = types.codecLookup.descriptorFor(column.codecId);
+  if (descriptor === undefined || descriptor.keepsWrittenForm === true) return value;
+  const codec = codecForRef(types.codecLookup, buildColumnCodecRef(column, undefined));
+  if (codec === undefined) return value;
+  const read = (element: DataTypeValue): DataTypeValue =>
+    codec.toDataTypeValue(codec.fromDataTypeValue(element));
+  try {
+    return isDefaultList(value)
+      ? value.map((element) => (element === null ? null : read(element)))
+      : read(value);
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    return value;
+  }
+}
+
+function isDefaultList(value: SqlDefaultValue): value is readonly (DataTypeValue | null)[] {
+  return Array.isArray(value);
 }
 
 /**
@@ -234,7 +266,7 @@ function convertIndex(
     // An expression index's chains cover every column of its table — the
     // opaque expression is never parsed, so this deterministic
     // over-approximation keeps drops ordered without a SQL parser.
-    dependsOn: flatColumnDependsOn(tableName, index.columns ?? tableColumns),
+    dependsOn: flatColumnDependsOn(tableName, index.columns?.map(indexColumnName) ?? tableColumns),
   };
   return index.expression !== undefined
     ? { ...base, expression: index.expression }

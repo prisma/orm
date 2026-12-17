@@ -24,7 +24,11 @@ import {
   type Namespace,
 } from '@internal/framework-components/ir';
 import { canonicalizeJson } from '@internal/framework-components/utils';
-import { computeCheckContentHash, computeIndexContentHash } from '@internal/sql-schema-ir/naming';
+import {
+  computeCheckContentHash,
+  computeIndexContentHash,
+  indexColumnName,
+} from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
@@ -185,7 +189,7 @@ export function createSqlStorageSchema(
     '+': 'reject',
     storageHash: 'string',
     'types?': type({ '[string]': DocumentScopedStorageTypeSchema }),
-    // `__unbound__` is NOT required here: cross-namespace contracts can
+    // `unbound` is NOT required here: cross-namespace contracts can
     // declare only named namespaces (see cross-namespace FK fixtures). The
     // unbound slot is injected when absent by `ensureUnboundNamespaceSlot`
     // in `build-contract.ts`, not enforced here structurally.
@@ -406,7 +410,7 @@ function rejectRepeatedIndexColumns(
   errors: string[],
 ): void {
   for (const index of indexes) {
-    const duplicateColumn = findDuplicateValue(index.columns ?? []);
+    const duplicateColumn = findDuplicateValue((index.columns ?? []).map(indexColumnName));
     if (duplicateColumn !== undefined) {
       errors.push(`${coordinate}: index contains duplicate column "${duplicateColumn}"`);
     }
@@ -431,7 +435,7 @@ function rejectDuplicateWireNamedIndexContent(
     const content = computeIndexContentHash(index);
     if (seenContent.has(content)) {
       errors.push(
-        `${coordinate}: duplicate index definition on columns [${(index.columns ?? []).join(', ')}]`,
+        `${coordinate}: duplicate index definition on columns [${(index.columns ?? []).map(indexColumnName).join(', ')}]`,
       );
       continue;
     }
@@ -708,7 +712,8 @@ function foreignKeyBackingError(table: StorageTable, fk: ForeignKey): string | u
     if (named === undefined) {
       return `is indexed by "${index.name}", but the table has no index with that name`;
     }
-    return named.columns !== undefined && startsWithColumns(named.columns, columns)
+    return named.columns !== undefined &&
+      startsWithColumns(named.columns.map(indexColumnName), columns)
       ? undefined
       : `is indexed by "${index.name}", but that index does not start with those columns`;
   }
@@ -1073,7 +1078,7 @@ export function validateSqlStorageConsistency(contract: Contract<SqlStorage>): v
     }
 
     for (const index of table.indexes) {
-      for (const colName of index.columns ?? []) {
+      for (const colName of (index.columns ?? []).map(indexColumnName)) {
         if (!columnNames.has(colName)) {
           throw new ContractValidationError(
             `Namespace "${namespaceId}" table "${tableName}" index references non-existent column "${colName}"`,

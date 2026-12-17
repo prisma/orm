@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PRISMA_SPACE_ID } from '@prisma/orm-framework/components/control';
+import { PRISMA_CONTRACT_SPACE_ID } from '@prisma/orm-framework/components/control';
 import postgresTargetDescriptor from '@prisma/orm-target-postgres/target/control';
 import { describe, expect, it } from 'vitest';
 import { releaseCandidatePrismaTables } from '../../../../packages/3-targets/postgres/2-adapter/test/migrations/fixtures/release-candidate-prisma-tables';
@@ -44,7 +44,7 @@ import {
 const PRISMA_TABLES_HEAD = postgresTargetDescriptor.contractSpace!.headRef.hash;
 const FIRST_PRISMA_TABLES_MIGRATION =
   postgresTargetDescriptor.contractSpace!.migrations[0]!.dirName;
-const PRISMA_SPACE_BEHIND = 'CONTRACT.PRISMA_SPACE_BEHIND';
+const PRISMA_CONTRACT_SPACE_BEHIND = 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND';
 const UPGRADE_INSTRUCTIONS =
   'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
 const BROUGHT_UP_TO_DATE =
@@ -58,8 +58,8 @@ const SIGN_AS_THE_UPGRADE_GUIDE_SAYS = [
     ),
   },
 ];
-/** A space key in a command's JSON output that names the Prisma space. */
-const LISTS_PRISMA_SPACE = /"(space|spaceId|id)":\s*"_prisma"/;
+/** A space key in a command's JSON output that names the Prisma contract space. */
+const LISTS_PRISMA_CONTRACT_SPACE = /"(space|spaceId|id)":\s*"_prisma"/;
 
 interface WrittenMigration {
   readonly dirName: string;
@@ -284,7 +284,7 @@ withTempDir(({ createTempDir }) => {
             destination_core_hash: first.to,
           },
           {
-            space: PRISMA_SPACE_ID,
+            space: PRISMA_CONTRACT_SPACE_ID,
             migration_name: FIRST_PRISMA_TABLES_MIGRATION,
             origin_core_hash: EMPTY_CONTRACT_HASH,
             destination_core_hash: PRISMA_TABLES_HEAD,
@@ -301,7 +301,7 @@ withTempDir(({ createTempDir }) => {
           tables: ['config', 'contract', 'ledger', 'signatures'],
           policies: [MIGRATE_ONLY],
           signatures: [
-            { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+            { space: PRISMA_CONTRACT_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: second.to },
           ],
           ledger: expectedLedger,
@@ -328,12 +328,12 @@ withTempDir(({ createTempDir }) => {
         const log = await runMigrationLog(ctx, ['--json']);
         expect(log.exitCode, 'migration log').toBe(0);
         expect(
-          parseJsonOutput<{ records: { space: string; name: string }[] }>(log).records.map(
-            ({ space, name }) => ({ space, name }),
+          parseJsonOutput<{ records: { spaceId: string; dirName: string }[] }>(log).records.map(
+            ({ spaceId, dirName }) => ({ spaceId, dirName }),
           ),
         ).toEqual([
-          { space: 'app', name: first.dirName },
-          { space: 'app', name: second.dirName },
+          { spaceId: 'app', dirName: first.dirName },
+          { spaceId: 'app', dirName: second.dirName },
         ]);
       },
       timeouts.spinUpPpgDev,
@@ -363,7 +363,7 @@ withTempDir(({ createTempDir }) => {
         const again = await runMigrate(ctx);
         expect(again.exitCode, `db migrate after signing: ${again.stderr}`).toBe(0);
         expect(await signatures(db.connectionString)).toEqual([
-          { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+          { space: PRISMA_CONTRACT_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
           { space: 'app', core_hash: second.to },
         ]);
       },
@@ -407,7 +407,7 @@ withTempDir(({ createTempDir }) => {
           tables: await publicTables(db.connectionString),
         }).toEqual({
           signatures: [
-            { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+            { space: PRISMA_CONTRACT_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: third.to },
           ],
           appLedger: [
@@ -452,7 +452,7 @@ withTempDir(({ createTempDir }) => {
         const log = await runMigrationLog(ctx, ['--json']);
         const initDryRun = await runDbInit(ctx, ['--dry-run', '--json']);
         const updateDryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
-        const migrateShow = await runMigrate(ctx, ['--show', '--json']);
+        const migrateDryRun = await runMigrate(ctx, ['--dry-run', '--json']);
 
         for (const [name, run] of Object.entries({
           verify,
@@ -461,10 +461,10 @@ withTempDir(({ createTempDir }) => {
           log,
           initDryRun,
           updateDryRun,
-          migrateShow,
+          migrateDryRun,
         })) {
           expect(engineError(run), name).toMatchObject({
-            code: PRISMA_SPACE_BEHIND,
+            code: PRISMA_CONTRACT_SPACE_BEHIND,
             nextActions: [
               expect.objectContaining({
                 kind: 'run-command',
@@ -479,7 +479,7 @@ withTempDir(({ createTempDir }) => {
                 command: expect.stringContaining('db sign'),
               }),
             ],
-            meta: { spaceId: PRISMA_SPACE_ID, situation: 'releaseCandidateSchema' },
+            meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
           });
         }
         const humanOutput = `${verifyHuman.stdout}${verifyHuman.stderr}`;
@@ -541,7 +541,7 @@ withTempDir(({ createTempDir }) => {
           userColumns: await userColumns(db.connectionString),
         }).toEqual({
           schemas: ['prisma'],
-          spaces: [PRISMA_SPACE_ID, 'app'],
+          spaces: [PRISMA_CONTRACT_SPACE_ID, 'app'],
           firstLedgerRow: {
             space: 'app',
             migration_name: first.dirName,
@@ -572,7 +572,7 @@ withTempDir(({ createTempDir }) => {
         }).toEqual({
           schemas: ['prisma'],
           signatures: [
-            { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+            { space: PRISMA_CONTRACT_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: first.to },
           ],
         });
@@ -596,14 +596,14 @@ withTempDir(({ createTempDir }) => {
           schemas: await schemas(db.connectionString),
           spaces: (await signatures(db.connectionString)).map((row) => row['space']),
           prismaLedger: (await ledger(db.connectionString)).filter(
-            (row) => row['space'] === PRISMA_SPACE_ID,
+            (row) => row['space'] === PRISMA_CONTRACT_SPACE_ID,
           ),
         }).toEqual({
           schemas: ['prisma'],
-          spaces: [PRISMA_SPACE_ID, 'app'],
+          spaces: [PRISMA_CONTRACT_SPACE_ID, 'app'],
           prismaLedger: [
             {
-              space: PRISMA_SPACE_ID,
+              space: PRISMA_CONTRACT_SPACE_ID,
               migration_name: FIRST_PRISMA_TABLES_MIGRATION,
               origin_core_hash: EMPTY_CONTRACT_HASH,
               destination_core_hash: PRISMA_TABLES_HEAD,
@@ -654,7 +654,7 @@ withTempDir(({ createTempDir }) => {
           objects: output.includes(
             'In this database, those objects are table prisma.users and view prisma.emails.',
           ),
-          upgradeFraming: output.includes('could not be brought up to date'),
+          upgradeFraming: output.includes('could not be updated'),
           schemas: await schemas(db.connectionString),
           tables: (
             await sql(
@@ -694,7 +694,7 @@ withTempDir(({ createTempDir }) => {
           broughtUpToDate: true,
           schemas: ['prisma'],
           signatures: [
-            { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
+            { space: PRISMA_CONTRACT_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: first.to },
           ],
         });
@@ -718,7 +718,7 @@ withTempDir(({ createTempDir }) => {
         expect(engineError(migrate)).toMatchObject({
           code: 'MIGRATION.PRECHECK_FAILED',
           summary:
-            'The records Prisma keeps for itself in this database could not be brought up to date',
+            'Prisma could not bring the records it keeps for itself in this database up to date',
           why: expect.stringContaining('"prisma_contract"."marker"'),
           nextActions: [expect.objectContaining({ kind: 'open-url', url: UPGRADE_INSTRUCTIONS })],
         });
@@ -778,7 +778,7 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('commands that list spaces, on a database that has the Prisma space', () => {
+  describe('commands that list spaces, on a database that has the Prisma contract space', () => {
     const db = useDevDatabase();
 
     it(
@@ -797,15 +797,15 @@ withTempDir(({ createTempDir }) => {
         expect(status.exitCode, `migration status: ${status.stderr}`).toBe(0);
 
         expect((await signatures(db.connectionString)).map((row) => row['space'])).toEqual([
-          PRISMA_SPACE_ID,
+          PRISMA_CONTRACT_SPACE_ID,
           'app',
         ]);
         expect({
-          migrate: LISTS_PRISMA_SPACE.test(migrate.stdout),
-          sign: LISTS_PRISMA_SPACE.test(sign.stdout),
-          status: LISTS_PRISMA_SPACE.test(status.stdout),
+          migrate: LISTS_PRISMA_CONTRACT_SPACE.test(migrate.stdout),
+          sign: LISTS_PRISMA_CONTRACT_SPACE.test(sign.stdout),
+          status: LISTS_PRISMA_CONTRACT_SPACE.test(status.stdout),
         }).toEqual({ migrate: false, sign: false, status: false });
-        expect(sign.stdout).toMatch(/"(space|spaceId)":\s*"app"/);
+        expect(sign.stdout).toMatch(/"spaceId":\s*"app"/);
       },
       timeouts.spinUpPpgDev,
     );

@@ -1,4 +1,5 @@
 import { sqliteAdapterContractContributions } from '@internal/adapter-sqlite/adapter';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import type {
@@ -19,7 +20,6 @@ import type {
 import type {
   ComposedAuthoringHelpers,
   ContractInput,
-  EnumTypeHandle,
   MergeEnums,
   ModelLike,
 } from '@internal/sql-contract-ts/contract-builder';

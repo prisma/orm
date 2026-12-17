@@ -32,13 +32,24 @@ Compose the pack into your application contract via `extensions`. The pack's con
 
 ```ts
 // prisma.config.ts
-import { defineConfig, postgres17, postgresDriver } from '@internal/postgres/config';
+import { defineConfig } from '@internal/postgres/config';
 import supabasePack from '@internal/extension-supabase/pack';
 
 export default defineConfig({
-  contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres17, ...postgresDriver] },
+  contract: './src/contract.prisma',
   extensions: [supabasePack],
 });
+```
+
+The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`. Include the list for the PostgreSQL version your Supabase project runs, here 17:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres17
+  +postgresDriver
+}
 ```
 
 See [`examples/supabase`](../../../examples/supabase) for the full runnable walking-skeleton app.
@@ -65,7 +76,7 @@ export const db = await supabase({
 
 `supabase()` takes the options `postgres()` takes, with the same types (`PostgresOptionsBase` from `@internal/postgres/runtime`): `extensions`, `middleware`, `verifyContractSignature`, `log`, `mode`, `poolOptions`, `cursor` and `transactionOptions`. A pool of one connection works: the contract signature is checked as the login role before a role-bound query takes its connection. Reads are buffered by default; pass `cursor: { batchSize: 500 }` to stream them through a server-side cursor in batches of 500 (`{}` gives batches of 100). The client's application runtime and the `.supabase` runtime share one driver, so both read the same way. A `batchSize` that is not a positive integer fails the call with `RUNTIME.ARGUMENT_INVALID`. With `cursor` set, a read holds its database connection until the loop over it ends. Inside `transaction(async (tx) => ...)`, finish or `break` a `for await` over a read before sending another query through `tx`: the cursor holds the transaction's only connection until the loop ends, so a query inside the loop waits forever. For the same reason, an iterator started by hand with `next()` and never finished or returned holds its connection. With `url` or `binding: { kind: 'url' }`, `close()` ends the pool the client created, so it waits for that connection for ever. With a pool you pass in, as `pg` or `binding: { kind: 'pgPool' }`, `close()` returns, and the connection stays checked out of your pool until the iterator is finished or returned.
 
-Give the database as one of `url`, `pg` (a `pg.Pool`) or `binding` (`{ kind: 'url', url }` or `{ kind: 'pgPool', pool }`); passing more than one fails with `RUNTIME.BINDING_INVALID`. A `pg.Client`, as `pg` or as `binding: { kind: 'pgClient', client }`, fails with `SUPABASE.CONFIG_INVALID` ("Supabase takes a pg.Pool or a url, not a pg.Client"): each role-bound query needs a connection of its own, which one client cannot give. A `pg` value that is neither a pool nor a client fails with `RUNTIME.BINDING_INVALID`, as on `postgres()`. The other checks of the input are those of `postgres()` (see the [Postgres facade README](../../3-targets/postgres/9-facade/README.md)), with messages that list only the inputs `supabase()` takes and `meta.extension: 'supabase'`.
+Give the database as one of `url`, `pg` (a `pg.Pool`) or `binding` (`{ kind: 'url', url }` or `{ kind: 'pgPool', pool }`); passing more than one fails with `RUNTIME.BINDING_INVALID`. A `pg.Client`, as `pg` or as `binding: { kind: 'pgClient', client }`, fails with `SUPABASE.CONFIG_INVALID` ("Supabase takes a pg.Pool or a url, not a pg.Client"): each role-bound query needs a connection of its own, which one client cannot give. A `pg` value that is neither a pool nor a client fails with `RUNTIME.BINDING_INVALID`, as on `postgres()`. With `url` or `binding: { kind: 'url', url }`, pass `password` when the url has none: a string, or a function that returns the password or a promise of it, such as a short-lived IAM token. It goes next to `url`, or inside the binding as `binding: { kind: 'url', url, password }`, and pg calls a `password` function each time the pool opens a new connection and the server asks for a password, as on `postgres()` (see [Logging in with a password or a token](../../3-targets/postgres/9-facade/README.md#logging-in-with-a-password-or-a-token)). The other checks of the input are those of `postgres()` (see the [Postgres facade README](../../3-targets/postgres/9-facade/README.md)), with messages that list only the inputs `supabase()` takes and `meta.extension: 'supabase'`: among them, a `password` next to a `pg.Pool` or inside a `pgPool` binding, and a `password` with a url that already has one, fail with `RUNTIME.BINDING_INVALID`. A `pg.Client` input fails with `SUPABASE.CONFIG_INVALID` first, whatever `password` holds.
 
 Bind each request to the role that should run it. `asUser` is async (it verifies the JWT); `asAnon` / `asServiceRole` are sync:
 
@@ -101,7 +112,7 @@ await userDb.transaction(async (tx) => {
 });
 ```
 
-Import `{ supabase, IsolationLevel }` from `@prisma/orm-extension-supabase/runtime`; the constant object is the exact PostgreSQL object and string literals remain accepted. Callback isolation uses PostgreSQL's `PostgresTransactionOptions`: set `transactionOptions: { isolationLevel: IsolationLevel.RepeatableRead }` on `supabase(...)`, or pass `{ isolationLevel: IsolationLevel.Serializable }` as the second argument to a role-bound `transaction(fn, options)`. Supported levels are `ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, and `Serializable`; PostgreSQL treats ReadUncommitted as ReadCommitted. Omitted or undefined local levels inherit the factory default; without either, the database default applies. Invalid options reject before role-session acquisition. Role/claims setup and BEGIN use the same connection. Defaults affect callback transactions only: implicit ORM transactions on either root and manual role sessions do not inherit them, and the `.supabase` secondary root still has no callback transaction API.
+Import `{ supabase }` from `@prisma/orm-extension-supabase/runtime` and `{ IsolationLevel }` from `@prisma/orm-postgres/runtime`; string literals are accepted too. Callback isolation uses PostgreSQL's `PostgresTransactionOptions`: set `transactionOptions: { isolationLevel: IsolationLevel.RepeatableRead }` on `supabase(...)`, or pass `{ isolationLevel: IsolationLevel.Serializable }` as the second argument to a role-bound `transaction(fn, options)`. Supported levels are `ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, and `Serializable`; PostgreSQL treats ReadUncommitted as ReadCommitted. Omitted or undefined local levels inherit the factory default; without either, the database default applies. Invalid options reject before role-session acquisition. Role/claims setup and BEGIN use the same connection. Defaults affect callback transactions only: implicit ORM transactions on either root and manual role sessions do not inherit them, and the `.supabase` secondary root still has no callback transaction API.
 
 Callback options also accept `timeout` defaults and overrides independently of isolation. The clock starts at successful BEGIN, after role/claims binding. Expiry destroys the session without rollback, role reset or release for reuse. Local `null` disables an inherited deadline. See [callback timeouts](../../../docs/reference/transaction-options.md#timeout).
 
@@ -109,7 +120,7 @@ A prepared statement runs on what it is given. `ps.query(roleBound, params)` run
 
 Pass `collections` to give models custom collection classes: `supabase({ contract, url, jwksUrl, collections: { Profile: ProfileCollection } })`, where `ProfileCollection` extends `Collection<Contract, 'Profile'>` from `@prisma/orm-postgres/orm-client`. Every role-bound client's `.orm` (from `asUser`, `asAnon` and `asServiceRole`) then returns a `ProfileCollection` for `Profile`. So does `tx.orm` inside a role-bound client's `transaction(...)`. The classes do not reach the `.supabase` ORM over `auth.*` and `storage.*`.
 
-Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-family-sql/runtime`. It receives:
+Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`. It receives:
 
 - the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
 - the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when the client is created and its connection does not provide a capability the contract requires;

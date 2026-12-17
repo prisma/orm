@@ -1,9 +1,3 @@
-export type {
-  RelationNamesOf,
-  Scalars,
-  Shape,
-  ShapeSpec,
-} from '@internal/framework-components/runtime';
 export { RelationKeys } from '@internal/framework-components/runtime';
 export type {
   HasExecutionCreateDefault,

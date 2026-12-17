@@ -11,7 +11,7 @@ import { typescriptContract, typescriptContractFromPath } from '../src/config-ty
 
 const emptyContext: ContractSourceContext = {
   composedExtensions: [],
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   composedExtensionContracts: new Map(),
 
   authoringContributions: {

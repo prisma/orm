@@ -25,7 +25,7 @@ describe('executeMigrate, data protection', () => {
   it('refuses a migration that loses data under data-loss-forbidden, and runs nothing', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [CREATE_TABLE, DROP_COLUMN],
-      signatures: forbidding(DATA_LOSS_FORBIDDEN),
+      ...forbidding(DATA_LOSS_FORBIDDEN),
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual({
@@ -44,7 +44,7 @@ describe('executeMigrate, data protection', () => {
           {
             setting: 'dataLoss',
             spaceId: 'app',
-            migration: APP_MIGRATION,
+            dirName: APP_MIGRATION,
             operationId: DROP_COLUMN.id,
             subject: 'stored column.user.legacy_name.drop',
             label: DROP_COLUMN.label,
@@ -58,7 +58,7 @@ describe('executeMigrate, data protection', () => {
   it('refuses a migration that disables row-level security under access-widening-forbidden', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [CREATE_TABLE, DISABLE_RLS],
-      signatures: forbidding(ACCESS_FORBIDDEN),
+      ...forbidding(ACCESS_FORBIDDEN),
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
@@ -70,7 +70,7 @@ describe('executeMigrate, data protection', () => {
           {
             setting: 'accessWidening',
             spaceId: 'app',
-            migration: APP_MIGRATION,
+            dirName: APP_MIGRATION,
             operationId: DISABLE_RLS.id,
             subject: 'public.post',
             label: DISABLE_RLS.label,
@@ -84,7 +84,7 @@ describe('executeMigrate, data protection', () => {
   it('reports both settings in one error when the migration breaks both', async () => {
     const { result } = await migrate({
       appOps: [DROP_COLUMN, DISABLE_RLS],
-      signatures: forbidding({
+      ...forbidding({
         dataProtection: {
           dataLoss: 'data-loss-forbidden',
           accessWidening: 'access-widening-forbidden',
@@ -104,10 +104,10 @@ describe('executeMigrate, data protection', () => {
     { level: 'data-loss-with-consent', signatures: new Map<string, ContractSignatureRecord>() },
     {
       level: 'data-loss-permitted',
-      signatures: forbidding({ dataProtection: { dataLoss: 'data-loss-permitted' } }),
+      ...forbidding({ dataProtection: { dataLoss: 'data-loss-permitted' } }),
     },
-  ])('runs a migration that loses data under $level', async ({ signatures }) => {
-    const { result, runnerCalls } = await migrate({ appOps: [DROP_COLUMN], signatures });
+  ])('runs a migration that loses data under $level', async ({ level: _level, ...database }) => {
+    const { result, runnerCalls } = await migrate({ appOps: [DROP_COLUMN], ...database });
 
     expect({ ok: result.ok, spaces: runnerCalls.map((call) => call.map((o) => o.space)) }).toEqual({
       ok: true,
@@ -118,7 +118,7 @@ describe('executeMigrate, data protection', () => {
   it('runs under the settings the ref declares when the run consents to loosening forbidden', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [DROP_COLUMN],
-      signatures: forbidding(DATA_LOSS_FORBIDDEN),
+      ...forbidding(DATA_LOSS_FORBIDDEN),
       ref: production({ dataProtection: { dataLoss: 'data-loss-with-consent' } }),
       permitPolicyChange: true,
     });
@@ -170,13 +170,13 @@ describe('executeMigrate, data protection', () => {
     const { result } = await migrate({
       earlierOps: [CREATE_TABLE],
       appOps: [DROP_COLUMN],
-      signatures: forbidding(DATA_LOSS_FORBIDDEN),
+      ...forbidding(DATA_LOSS_FORBIDDEN),
     });
 
     const envelope = result.ok ? undefined : result.failure.toEnvelope();
     expect({ why: envelope?.why, meta: envelope?.meta }).toMatchObject({
       why: expect.stringContaining(`in migration ${LATER_MIGRATION} of contract space "app"`),
-      meta: { operations: [{ migration: LATER_MIGRATION, operationId: DROP_COLUMN.id }] },
+      meta: { operations: [{ dirName: LATER_MIGRATION, operationId: DROP_COLUMN.id }] },
     });
   });
 });

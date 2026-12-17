@@ -10,7 +10,7 @@ This ADR's worked example is CipherStash as it was on version 2 of its Encrypt Q
 
 ## At a glance
 
-A Prisma Next application's database is the integration point for many parties: the application itself, plus every schema-contributing extension installed in `prisma.config.ts`. This ADR makes each of those parties a **contract space** — a disjoint `(contract.json, migration-graph, head-ref)` tuple — and runs the same per-space planner, runner, and verifier across all of them. The user's repo holds a pinned mirror of every space the application and its extensions own, so apply-time and verify-time flows never need to read an extension package from `node_modules`. One space is the exception: the Prisma space, `_prisma`, holds the tables Prisma keeps for itself, is carried by the target package, and is read from the installed package; on PostgreSQL, every command that changes a database applies it before it reads anything, and commands that only read do not apply it ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
+A Prisma Next application's database is the integration point for many parties: the application itself, plus every schema-contributing extension installed in `prisma.config.ts`. This ADR makes each of those parties a **contract space** — a disjoint `(contract.json, migration-graph, head-ref)` tuple — and runs the same per-space planner, runner, and verifier across all of them. The user's repo holds a pinned mirror of every space the application and its extensions own, so apply-time and verify-time flows never need to read an extension package from `node_modules`. One space is the exception: the Prisma contract space, `_prisma`, holds the tables Prisma keeps for itself, is carried by the target package, and is read from the installed package; on PostgreSQL, every command that changes a database applies it before it reads anything, and commands that only read do not apply it ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
 
 ```mermaid
 flowchart TB
@@ -193,11 +193,11 @@ App-space's current `contract.json` continues to live at the project root (today
 
 The framework owns the pinned files: every `migrate` invocation overwrites them from each loaded extension's descriptor `contractSpace` values, alongside materialising any new migration directories. The user reviews the resulting diff in their PR.
 
-Space identifiers are constrained to `[a-z][a-z0-9_-]{0,63}` (filesystem-safe and round-trippable through path manipulation). The Prisma space's name, `_prisma`, is outside that pattern and never names a folder: it is not in the user's repository ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
+Space identifiers are constrained to `[a-z][a-z0-9_-]{0,63}` (filesystem-safe and round-trippable through path manipulation). The Prisma contract space's name, `_prisma`, is outside that pattern and never names a folder: it is not in the user's repository ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
 
 ### Contract signature schema gains a `space` column
 
-The signature table was a single-row table keyed by `id`. It becomes one row per loaded contract space (on PostgreSQL, a row of `prisma.signatures`), primary-keyed by `space`, plus, on a target that carries the Prisma space (PostgreSQL today), one row for that space. Prisma 8 does not convert a signature of the single-row layout: reading one fails; see [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md).
+The signature table was a single-row table keyed by `id`. It becomes one row per loaded contract space (on PostgreSQL, a row of `prisma.signatures`), primary-keyed by `space`, plus, on a target that carries the Prisma contract space (PostgreSQL today), one row for that space. Prisma 8 does not convert a signature of the single-row layout: reading one fails; see [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md).
 
 | `space`       | `applied_content_hash` | `applied_invariants`                          |
 | ------------- | ---------------------- | --------------------------------------------- |
@@ -208,8 +208,8 @@ The signature table was a single-row table keyed by `id`. It becomes one row per
 Three properties hold:
 
 1. **The signature is the truth-of-record** for the live database's per-space applied state.
-2. **The set of signature rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma space's row counted as declared. Mismatches surface as verifier errors with clear remediation.
-3. **A signature never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's signature advances or none does. The Prisma space's signature is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On a target whose DDL is not, a space's signature advances only after its operations ran and its schema verified.
+2. **The set of signature rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma contract space's row counted as declared. Mismatches surface as verifier errors with clear remediation.
+3. **A signature never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's signature advances or none does. The Prisma contract space's signature is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On a target whose DDL is not, a space's signature advances only after its operations ran and its schema verified.
 
 ### Per-space planner, runner, verifier
 
@@ -232,28 +232,19 @@ The runner's `execute({ driver, perSpaceOptions })` takes every space's plan in 
 
 Either way the failure's payload names the space that failed (`failingSpace`) and says whether the database changed (`databaseUnchanged`). The CLI's `why` names the space when it is not the application's own.
 
-**Cross-space ordering**: extension spaces alphabetical-by-spaceId first, app-space last. The Prisma space is not in this order: it is brought up to date in a phase of its own before the command reads any row ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The convention is sufficient for v1 (a formal cross-space dependency graph is deferred), and matches the implicit dependency direction — application schema may reference extension-provided types (`Encrypted<String>` → `eql_v2_encrypted`), so extension types must exist before the app's `CREATE TABLE` runs.
+**Cross-space ordering**: extension spaces alphabetical-by-spaceId first, app-space last. The Prisma contract space is not in this order: it is brought up to date in a phase of its own before the command reads any row ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The convention is sufficient for v1 (a formal cross-space dependency graph is deferred), and matches the implicit dependency direction — application schema may reference extension-provided types (`Encrypted<String>` → `eql_v2_encrypted`), so extension types must exist before the app's `CREATE TABLE` runs.
 
-### Disjoint per-space ownership: schema-prune
+### Disjoint per-space ownership
 
 Inside a multi-space apply, the app-space planner is invoked against the *full* introspected live schema. Without intervention it would see extension-owned tables (e.g. `eql_v2_configuration`, owned by cipherstash) as "extras" and emit `DROP TABLE` ops.
 
-The fix is `pruneSchemaByOtherSpaceContracts`: before passing the introspected schema to the app-space planner, the runner reads the pinned `contract.json` of every *other* space and removes its tables from the introspection. The same property is enforced verifier-side by scoping `verifySqlSchema` to `space='app'` (per-space integrity is covered by `verifyContractSpaces` independently).
+The planner is given the aggregate as an ownership oracle (`ownership`, a `SchemaOwnership`): for each extra it would drop, it asks whether any contract space owns it, and leaves alone what a sibling space owns. The introspected schema is not pruned before planning, because cross-space foreign keys need every sibling table visible to the diff. The same property is enforced verifier-side by scoping `verifySqlSchema` to `space='app'` (per-space integrity is covered by `verifyContractSpaces` independently).
 
 Both layers enforce the same invariant — disjoint per-space ownership — at different pipeline stages.
 
-### `db init` and `db update`: per-space `findPathWithDecision`
+### `db init` and `db update`: planning each space
 
-Both flows reduce to the same per-space recipe (per [ADR 208 — Invariant-aware migration routing](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md)):
-
-1. For each loaded space, read the target ref:
-   - app-space: read from the project root contract (or compute inline for greenfield).
-   - extension-space: read the pinned `migrations/<space-id>/refs/head.json`.
-2. Compute `effectiveRequired = ref.invariants − contract signature.invariants`.
-3. Run `findPathWithDecision(currentSignature, ref.hash, effectiveRequired)`.
-4. Concatenate all per-space results in the cross-space ordering convention and apply them in that order.
-
-For app-space, the existing greenfield synthesis is preserved: when no app-space migrations are on disk, the framework synthesises a `∅ → head` edge from the contract IR. For extension-space, synthesis from the contract alone is impossible (the IR vocabulary doesn't admit functions / operators / etc., which are the body of opaque DDL ops), so the runner walks the explicit migration graph emitted under `migrations/<space-id>/`.
+Both commands plan every loaded space with the aggregate planner and apply the plans in the cross-space ordering convention. The application space is planned from the diff between the emitted contract and the introspected live schema. The plan asserts no origin, so the runner does not compare it with the space's signature, which is rewritten to the new contract whatever it named before. `db update` also gives the planner the contract the signature names, read from the snapshot store when it can be, to name what an operation would lose and to resolve renames; `db init` gives it none. Each extension space walks its migration graph under `migrations/<space-id>/` from its signature to its pinned head ref, because a plan synthesised from the contract cannot express what an extension's migrations create, such as functions and operators. The [Migration System subsystem doc](../subsystems/7.%20Migration%20System.md#db-init) has the details.
 
 ### Descriptor self-consistency
 
@@ -261,7 +252,7 @@ At family-create time the framework asserts `hash(canonicalize(descriptor.contra
 
 ### What apply-time does not need
 
-Once `migrate` has run, the user's repo carries everything `db init` / `db apply` / `db verify` need: app-space `contract.json` at the project root, plus pinned per-space `contract.json` / `contract.d.ts` / `refs/head.json` and migration directories under `migrations/<space-id>/`. Apply-time and verify-time paths read **only** the user's repo for these spaces — they never import an extension descriptor module. The Prisma space is read from the target descriptor, which is always loaded when migrations are applied because the runner is in the target package. This is what makes the system work in CI / production environments where the extension package may not even be installed:
+Once `migrate` has run, the user's repo carries everything `db init` / `db apply` / `db verify` need: app-space `contract.json` at the project root, plus pinned per-space `contract.json` / `contract.d.ts` / `refs/head.json` and migration directories under `migrations/<space-id>/`. Apply-time and verify-time paths read **only** the user's repo for these spaces — they never import an extension descriptor module. The Prisma contract space is read from the target descriptor, which is always loaded when migrations are applied because the runner is in the target package. This is what makes the system work in CI / production environments where the extension package may not even be installed:
 
 ```bash
 $ rm -rf node_modules/@internal/extension-cipherstash
@@ -384,6 +375,6 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 - [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md) — signature schema gain of `space` column; PK change to `(space)`.
 - [ADR 154 — Component-owned database dependencies](./ADR%20154%20-%20Component-owned%20database%20dependencies.md) — superseded by this ADR.
 - [ADR 197 — Migration packages snapshot their own contract](./ADR%20197%20-%20Migration%20packages%20snapshot%20their%20own%20contract.md) — per-package metadata shape used by `MigrationPackage`.
-- [ADR 208 — Invariant-aware migration routing](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithDecision` primitive that `db init` / `db update` use per space.
+- [ADR 208 — Invariant-aware migration routing](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithDecision`, which `db init` and `db update` use to walk an extension space's migration graph.
 - [ADR 169 — On-disk migration persistence](./ADR%20169%20-%20On-disk%20migration%20persistence.md) — the migration directory shape extended per-space.
 - [ADR 213 — Codec lifecycle hooks](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md) — schema-driven companion mechanism that emits app-space ops in response to per-field events.

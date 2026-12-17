@@ -4,8 +4,8 @@
  * value objects.
  */
 import type { Contract } from '@internal/contract/types';
-import { asNamespaceId } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
@@ -13,7 +13,6 @@ import {
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   buildSqlContractFromDefinition,

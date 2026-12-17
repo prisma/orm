@@ -17,8 +17,9 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
-import { configOfAppSignature } from '../helpers/database-config';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -52,18 +53,14 @@ const destination = contractWithModels(DESTINATION_HASH, ['User']);
 const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
-  contractJson: null,
-  canonicalVersion: null,
   updatedAt: new Date(0),
-  appTag: null,
-  meta: {},
   invariants: [],
 };
 
 const family = {
   familyId: 'sql',
   readAllSignatures: async () => new Map([['app', signature]]),
-  readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signature]])),
+  readDatabaseConfig: async () => databaseConfig(),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),
@@ -156,6 +153,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
       mode: 'apply',
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       migrationsDir,
       answerQuestions: async (questions) =>
         questions.map(() => ({ verb: 'rename', text: 'Profile:User' })),

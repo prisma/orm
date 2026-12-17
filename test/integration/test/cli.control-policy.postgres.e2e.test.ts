@@ -121,12 +121,12 @@ async function runDbVerifyJson(testSetup: DbUpdateTestSetup): Promise<EngineRunR
 
 function expectVerifyFailed(run: EngineRunResult): void {
   expect(run.exitCode).toBe(4);
-  expect(run.presented?.data).toMatchObject({ ok: false });
+  expect(run.presented?.data).not.toMatchObject({ outcome: 'match' });
 }
 
 function expectVerifyPassed(run: EngineRunResult): void {
   expect(run.exitCode).toBe(0);
-  expect(run.presented?.data).toMatchObject({ ok: true });
+  expect(run.presented?.data).toMatchObject({ outcome: 'match' });
 }
 
 withTempDir(({ createTempDir }) => {
@@ -287,10 +287,17 @@ withTempDir(({ createTempDir }) => {
           // not fail: the verify passes AND the warning is surfaced in the
           // output (watch-without-failing, not silent suppression).
           const data = verify.presented?.data as {
-            schema: { summary: string; warnings: readonly string[] };
+            spaces: readonly {
+              issues: readonly unknown[];
+              warnings: readonly { path: readonly string[] }[];
+            }[];
           };
-          expect(data.schema.summary).toBe('Database schema satisfies contract');
-          expect(data.schema.warnings.some((w) => w.includes('legacy_jobs'))).toBe(true);
+          expect(data.spaces.flatMap((space) => space.issues)).toEqual([]);
+          expect(
+            data.spaces
+              .flatMap((space) => space.warnings)
+              .some((w) => w.path.join('/').includes('legacy_jobs')),
+          ).toBe(true);
         });
       },
       timeouts.spinUpPpgDev,

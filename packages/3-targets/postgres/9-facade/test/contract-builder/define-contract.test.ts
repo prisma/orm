@@ -1,4 +1,4 @@
-import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/control';
+import { createPostgresBuiltinCodecLookup } from '@internal/adapter-postgres/test';
 import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import { sqlEmission } from '@internal/sql-contract-emitter';

@@ -113,9 +113,9 @@ export function requireVerifyConnection(inputs: {
   readonly config: PrismaConfig;
   readonly db: string | undefined;
   readonly commandLine: string;
-}): Result<string, CliStructuredError> {
+}): Result<unknown, CliStructuredError> {
   const dbConnection = inputs.db ?? inputs.config.db?.connection;
-  if (typeof dbConnection !== 'string' || dbConnection.length === 0) {
+  if (dbConnection === undefined || dbConnection === '') {
     return notOk(
       normalizeError(
         errorDatabaseConnectionRequired({
@@ -142,13 +142,13 @@ export function requireVerifyConnection(inputs: {
 export function verificationThrow(inputs: {
   readonly error: unknown;
   readonly commandLine: string;
-  readonly connection: string;
+  readonly connection: unknown;
 }): CliStructuredError {
   return normalizeError(
     errorFromCaught(
       inputs.error,
       (message) => `Unexpected error during ${inputs.commandLine}: ${message}`,
-      { connection: inputs.connection },
+      typeof inputs.connection === 'string' ? { connection: inputs.connection } : {},
     ),
   );
 }
@@ -271,7 +271,7 @@ export function schemaVerdictDiagnostic(inputs: {
     ...ifDefined('why', schemaVerdictWhy(issues, inputs.refusingSpaces)),
     nextActions: inputs.nextActions,
     meta: {
-      ...(inputs.space === undefined ? {} : { space: inputs.space }),
+      ...(inputs.space === undefined ? {} : { spaceId: inputs.space }),
       schemaIssues: issues,
       ...(dotted || code === undefined ? {} : { code }),
     },

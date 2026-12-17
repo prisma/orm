@@ -46,13 +46,6 @@ function harness() {
   return createTestCli({ commands: BIN_COMMANDS, groups: BIN_GROUPS });
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 function writeProjectFile(relative: string, content: string): void {
   mkdirSync(join(projectDir, dirname(relative)), { recursive: true });
   writeFileSync(join(projectDir, relative), content, 'utf-8');
@@ -143,6 +136,8 @@ function prisma7Inputs(overrides: Partial<ResolvedInitInputs> = {}): ResolvedIni
       unread: [],
       warnings: [],
     },
+    facadeAdded: false,
+    existingProject: true,
     preinstalled: [],
     writeEnv: false,
     probeDb: false,
@@ -490,7 +485,6 @@ describe('the Prisma 7 scaffold', () => {
           { cwd: projectDir },
         );
 
-        expect(envelopeOf(run)?.error).toBeUndefined();
         expect(run.exitCode).toBe(0);
         expect(hashTree(join(projectDir, 'prisma'))).toBe(prismaBefore);
         expect(readProjectFile('prisma7.config.ts')).toBe(prisma7Config);

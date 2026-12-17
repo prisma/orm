@@ -2,7 +2,7 @@
 
 Status: **Accepted**
 
-Related: [ADR 223 — Target-owned default namespace](ADR%20223%20-%20Target-owned%20default%20namespace.md) establishes the `__unbound__` namespace id that this ADR keeps explicit in emitted type names. [ADR 242 — Public npm surface](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md) names the facade entrypoints the examples import from.
+Related: [ADR 223 — Target-owned default namespace](ADR%20223%20-%20Target-owned%20default%20namespace.md) establishes the `unbound` namespace id that this ADR keeps explicit in emitted type names. [ADR 242 — Public npm surface](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md) names the facade entrypoints the examples import from.
 
 ## At a glance
 
@@ -62,7 +62,7 @@ export declare const models: {
     Bug: Models.public_Bug;
     AnyTask: Models.public_AnyTask;
   };
-  __unbound__: {
+  unbound: {
     Audit: Models.unbound_Audit;
   };
 };
@@ -72,7 +72,7 @@ Every model has two spellings of one type: `Models.public_User`, an importable n
 
 Field lines index `FieldOutputTypes` (`FieldOutputTypes["<namespace>"]["<Model>"]["<field>"]`), which the shared `FieldTypesFromDomain` generic computes from the contract's shape, in declaration order. Relation lines follow the fields, in declaration order, typed as the related model's member. `'1:N'` and `'N:M'` give `X[]`; `'1:1'` and `'N:1'` give `X | null` when the relation's `nullable` flag in the contract is true and `X` otherwise (see decision 9). A relation whose target model is not in this contract is omitted from the member and from the phantom.
 
-**3. The namespace is present in the name on every target that has namespaces.** The member name is `<nsSegment>_<ModelName>`, where `nsSegment` is the namespace id verbatim except that `__unbound__` becomes `unbound`. On Postgres and Mongo, models in the unbound namespace (declared without a schema) are `Models.unbound_Audit` and `typeof models.__unbound__.Audit`, never a bare `Audit`. This is the existing convention: `db.enums.__unbound__.X` and the contract views keep the namespace explicit and never promote one to the root, because a Postgres contract can hold `__unbound__` and `public` models side by side and a bare name would collide with a prefixed one. On a target whose descriptor declares `supportsNamespaces: false` (SQLite today) there is only ever one namespace, so the segment is noise: the member is `Models.Audit` and the constant nests models directly under the root, `typeof models.Audit`. The emitter reads the declaration from `GenerateContractTypesOptions.supportsNamespaces`, threaded from the target descriptor at the CLI call site; it never switches on the target id and never counts the namespaces in a contract. Every emitted name is therefore a pure function of the target declaration, namespace, and model, so nothing a user adds later renames or removes an existing type. If two emitted member names are equal (a separator collision such as schema `public_User` with model `X` against schema `public` with model `User_X`, or a model literally named `AnyTask` beside a base `Task`), the emitter throws its existing structured validation error naming both sources and emits nothing.
+**3. The namespace is present in the name on every target that has namespaces.** The member name is `<nsSegment>_<ModelName>`, where `nsSegment` is the namespace id verbatim. On Postgres and Mongo, models in the unbound namespace (declared without a schema) are `Models.unbound_Audit` and `typeof models.unbound.Audit`, never a bare `Audit`. This is the existing convention: `db.enums.unbound.X` and the contract views keep the namespace explicit and never promote one to the root, because a Postgres contract can hold `unbound` and `public` models side by side and a bare name would collide with a prefixed one. On a target whose descriptor declares `supportsNamespaces: false` (SQLite, MySQL and MariaDB) there is only ever one namespace, so the segment is noise: the member is `Models.Audit` and the constant nests models directly under the root, `typeof models.Audit`. The emitter reads the declaration from `GenerateContractTypesOptions.supportsNamespaces`, threaded from the target descriptor at the CLI call site; it never switches on the target id and never counts the namespaces in a contract. Every emitted name is therefore a pure function of the target declaration, namespace, and model, so nothing a user adds later renames or removes an existing type. If two emitted member names are equal (a separator collision such as schema `public_User` with model `X` against schema `public` with model `User_X`, or a model literally named `AnyTask` beside a base `Task`), the emitter throws its existing structured validation error naming both sources and emits nothing.
 
 **4. `FieldOutputTypes`, `FieldInputTypes`, and `TypeMaps` are untouched.** They serve `TypeMaps` and the lanes, and the lanes' row derivations are built on them. `Models` and `models` are new exports beside them. The ORM's row derivations are also unchanged; equality between the emitted model types and the ORM's rows is enforced by type tests, not by redefinition, because threading the emitted map through `TypeMaps` would change `TypeMaps`.
 

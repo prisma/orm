@@ -3,10 +3,10 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DbSignSpaceOutcome } from '../../src/control-api/operations/db-sign';
+import { erroredEnvelope } from '../helpers/envelope';
 import {
   cleanupProjectDirs,
   conflictSpace,
-  envelopeOf,
   failedSpace,
   HASH_A,
   HASH_EXT,
@@ -36,15 +36,6 @@ async function withReadOnlyAppRefs<T>(dir: string, run: () => Promise<T>): Promi
   }
 }
 
-function settledError(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result') {
-    throw new Error('the run did not settle');
-  }
-  const envelope = Reflect.get(terminal, 'envelope');
-  return Reflect.get(Object(envelope), 'error');
-}
-
 describe('db sign when a ref cannot be written after the signatures are written', () => {
   beforeEach(() => {
     mocks.dbSign.mockResolvedValue(
@@ -63,11 +54,11 @@ describe('db sign when a ref cannot be written after the signatures are written'
     );
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.SIGN_REFS_NOT_WRITTEN' },
     });
-    expect(settledError(run)).toMatchObject({
+    expect(erroredEnvelope(run).error).toMatchObject({
       summary: 'Database signed, but 1 ref was not written',
       why: expect.stringMatching(
         /^The database was signed: the contract signatures of spaces "app", "pgvector" hold their contracts\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
@@ -83,8 +74,8 @@ describe('db sign when a ref cannot be written after the signatures are written'
         signedSpaces: ['app', 'pgvector'],
         failedSpaces: [],
         conflictSpaces: [],
-        unwrittenRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
-        advancedRefs: [{ space: 'pgvector', name: 'db', hash: HASH_EXT }],
+        unwrittenRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
+        advancedRefs: [{ spaceId: 'pgvector', name: 'db', hash: HASH_EXT }],
       },
     });
     expect(await refHashOf(dir, 'db', 'pgvector')).toBe(HASH_EXT);
@@ -113,7 +104,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
     );
 
     expect(run.exitCode).toBe(2);
-    expect(settledError(run)).toMatchObject({
+    expect(erroredEnvelope(run).error).toMatchObject({
       nextActions: [
         {
           kind: 'run-command',
@@ -142,7 +133,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
     );
 
     expect(run.exitCode).toBe(2);
-    expect(settledError(run)).toMatchObject({
+    expect(erroredEnvelope(run).error).toMatchObject({
       why: expect.stringMatching(
         /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because its schema does not satisfy its contract\. Space "audit" was not signed, because its signature changed while db sign ran\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
@@ -150,7 +141,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
         signedSpaces: ['app'],
         failedSpaces: ['pgvector'],
         conflictSpaces: ['audit'],
-        unwrittenRefs: [{ space: 'app', name: 'db', hash: HASH_A }],
+        unwrittenRefs: [{ spaceId: 'app', name: 'db', hash: HASH_A }],
         advancedRefs: [],
       },
     });
@@ -170,7 +161,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
     );
 
     expect(run.exitCode).toBe(2);
-    expect(settledError(run)).toMatchObject({
+    expect(erroredEnvelope(run).error).toMatchObject({
       why: expect.stringMatching(
         /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
@@ -200,7 +191,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
     );
 
     expect(run.exitCode).toBe(2);
-    expect(settledError(run)).toMatchObject({
+    expect(erroredEnvelope(run).error).toMatchObject({
       why: expect.stringMatching(
         /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because its signature does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
@@ -220,14 +211,12 @@ describe('db sign when a ref cannot be written after the signatures are written'
         signedSpaces: ['app'],
         failedSpaces: [],
         conflictSpaces: [],
-        refusedSpaces: [{ space: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
+        refusedSpaces: [{ spaceId: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
       },
     });
-    expect(
-      Reflect.get(Object(envelopeOf(run)), 'diagnostics').map(
-        (diagnostic: { readonly code: string }) => diagnostic.code,
-      ),
-    ).toEqual(['MIGRATION.SIGN_INVARIANTS_MISSING']);
+    expect(run.envelope?.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'MIGRATION.SIGN_INVARIANTS_MISSING',
+    ]);
   });
 
   it('offers no db migrate for missing invariants while the database does not provide what a contract requires', async () => {
@@ -251,7 +240,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
     );
 
     expect(run.exitCode).toBe(2);
-    const error = settledError(run);
+    const error = erroredEnvelope(run).error;
     expect(error).toMatchObject({
       why: expect.stringMatching(
         /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. Space "pgvector" was not signed, because its signature does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
@@ -261,7 +250,7 @@ describe('db sign when a ref cannot be written after the signatures are written'
         failedSpaces: [],
         lackingSpaces: ['pgvector'],
         conflictSpaces: [],
-        refusedSpaces: [{ space: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
+        refusedSpaces: [{ spaceId: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
       },
     });
     expect(Reflect.get(Object(error), 'nextActions')).toEqual([
@@ -290,10 +279,9 @@ describe('db sign when a ref cannot be written after the signatures are written'
       harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir }),
     );
 
-    expect(
-      Reflect.get(Object(envelopeOf(run)), 'diagnostics').map(
-        (diagnostic: { readonly code: string }) => diagnostic.code,
-      ),
-    ).toEqual(['CONTRACT.SCHEMA_VERIFICATION_FAILED', 'MIGRATION.CONCURRENT_CHANGE']);
+    expect(run.envelope?.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+      'MIGRATION.CONCURRENT_CHANGE',
+    ]);
   });
 });

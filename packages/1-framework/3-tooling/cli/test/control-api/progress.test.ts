@@ -10,6 +10,7 @@ import { ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
 import type { ControlProgressEvent } from '../../src/control-api/types';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -71,6 +72,7 @@ describe('executeDbInit progress emission', () => {
       mode: 'plan',
       migrations: mockMigrations,
       frameworkComponents: mockFrameworkComponents,
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       targetId: 'postgres',
       onProgress: (event) => {
@@ -160,6 +162,7 @@ describe('executeDbInit progress emission', () => {
       mode: 'apply',
       migrations: mockMigrations,
       frameworkComponents: mockFrameworkComponents,
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       targetId: 'postgres',
       onProgress: (event) => {
@@ -231,6 +234,7 @@ describe('executeDbInit progress emission', () => {
       mode: 'plan',
       migrations: mockMigrations,
       frameworkComponents: mockFrameworkComponents,
+      contractSerializer: stubContractSerializer,
       migrationsDir: FAKE_MIGRATIONS_DIR,
       targetId: 'postgres',
     });

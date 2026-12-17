@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { publicShells } from '../src/shells';
+import { excludedSubpaths, publicShells } from '../src/shells';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
@@ -92,6 +92,53 @@ describe('publicShells', () => {
     expect(dangling).toEqual([]);
   });
 
+  it('decides for every subpath a framework, SQL family, PostgreSQL target or toolchain package exports whether it is published', () => {
+    const shells = [
+      '@prisma/orm-framework',
+      '@prisma/orm-family-sql',
+      '@prisma/orm-target-postgres',
+      '@prisma/orm-toolchain',
+    ] as const;
+    const undecided = shells
+      .flatMap((shell) => publicShells.get(shell)?.packages ?? [])
+      .flatMap((pkg) => {
+        const manifest: unknown = JSON.parse(
+          readFileSync(join(repoRoot, pkg.dir, 'package.json'), 'utf8'),
+        );
+        const exported = Object.keys(
+          (manifest as { exports?: Record<string, unknown> }).exports ?? {},
+        ).filter(
+          (subpath) =>
+            subpath !== './package.json' &&
+            !excludedSubpaths.some((pattern) => pattern.test(subpath)),
+        );
+        const decidable = exported.map((subpath) => (subpath === '.' ? '.' : subpath.slice(2)));
+        if (pkg.subpaths === undefined) return [`${pkg.name}: lists no subpaths`];
+        const unpublished = Object.keys(pkg.unpublished ?? {});
+        return [
+          ...decidable
+            .filter((subpath) => !pkg.subpaths?.includes(subpath) && !unpublished.includes(subpath))
+            .map(
+              (subpath) =>
+                `${pkg.name}: ${subpath} is neither published nor recorded as unpublished`,
+            ),
+          ...unpublished
+            .filter((subpath) => pkg.subpaths?.includes(subpath) || !decidable.includes(subpath))
+            .map(
+              (subpath) =>
+                `${pkg.name}: ${subpath} is recorded as unpublished but is published or not exported`,
+            ),
+          ...Object.entries(pkg.unpublished ?? {})
+            .filter(([, reason]) => reason.trim() === '')
+            .map(
+              ([subpath]) => `${pkg.name}: ${subpath} is recorded as unpublished with no reason`,
+            ),
+        ];
+      });
+
+    expect(undecided).toEqual([]);
+  });
+
   it('publishes each contrib module only through its per-plane entrypoints', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(
@@ -154,8 +201,8 @@ describe('publicShells', () => {
   });
 
   // Every path a facade publishes is promised for a major version, so a change to these lists is a
-  // decision; projects/reduce-exported-apis/audit.md gives the reason each path is there.
-  it('publishes from each facade exactly the paths the audit keeps', () => {
+  // decision judged against the tests of ADR 345.
+  it('publishes from each facade exactly the paths it lists', () => {
     const published = (shellDir: string): string[] => {
       const manifest: unknown = JSON.parse(
         readFileSync(join(repoRoot, shellDir, 'package.json'), 'utf8'),
@@ -329,8 +376,8 @@ describe('publicShells', () => {
   });
 
   // Nothing outside its own package imports these paths, so the platform packages stop publishing them;
-  // projects/reduce-exported-apis/audit.md lists who imported each one.
-  it('publishes from no GA platform package a path the audit removes', () => {
+  // ADR 345 gives the tests a published path must pass.
+  it('publishes from no GA platform package a path it stopped publishing before 8.0', () => {
     const removed: Record<string, readonly string[]> = {
       '@prisma/orm-framework': [
         'contract/resolve-domain-model',

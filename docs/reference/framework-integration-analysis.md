@@ -160,9 +160,9 @@ Prisma 8 is designed around streaming (ADR 124, ADR 125). All queries return `As
 
 ### Layer 1: Database → Runtime (designed)
 
-The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. The runtime decides buffer vs. stream based on EXPLAIN estimates or a probe fetch (ADR 125). When streaming, rows arrive via server-side cursor. Backpressure is natural via the async iterator protocol.
+The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. How rows arrive depends on the driver (ADR 124). On PostgreSQL, when the client is given a `cursor` option, rows come from a server-side cursor in batches, so a slow consumer slows the reads. With cursors disabled, or when the driver falls back to a buffered read, the driver reads every row before yielding the first. SQLite yields rows from a local statement iterator.
 
-Well-specified and partially implemented. The adapter SPI defines `openCursor()`, `execute()`, and `explain()`. Capability flags (`canServerCursor`, `canExplain`) let the runtime degrade gracefully.
+Implemented in the drivers. The runtime does not choose between buffering and streaming, and the adapter has no cursor method and no streaming flags (ADR 125 describes that design, which is not built).
 
 ### Layer 2: Runtime → Framework response (not designed)
 
@@ -204,7 +204,7 @@ When a query streams via cursor, the connection is held for the entire stream du
 |---|---|---|
 | **Long-lived server** | Slow client holds connection longer → pool pressure | Abort the stream when the client disconnects (see `AbortSignal` integration above). A client that stays connected but reads slowly still holds the connection |
 | **Serverless** | Connection held for HTTP response duration; frozen function orphans cursor | External poolers time out; but mid-stream freeze is genuinely dangerous |
-| **Edge (HTTP driver)** | HTTP drivers don't support cursors — each query is a stateless HTTP request | Force `defaultMode: 'buffer'` when `canServerCursor: false` |
+| **Edge (HTTP driver)** | HTTP drivers don't support cursors — each query is a stateless HTTP request | Read buffered: give the client no `cursor` option |
 | **Edge (Hyperdrive)** | TCP-like connections, cursors may work within request scope | Should work if cursor completes within the request |
 
 **Key observation**: Row-level streaming use cases (CSV export, large NDJSON feeds) are most common on long-lived backend servers, not edge functions. Edge functions typically serve page renders (Pattern A). Defaulting to `'buffer'` on edge is acceptable — the API surface (`AsyncIterable`) is the same, only the internal strategy changes.
@@ -217,7 +217,7 @@ The contract emit step must be invisible to the developer. If users have to reme
 
 ### Why Prisma 8 can solve this
 
-In Prisma ORM, the query engine was a Rust binary invoked via a child process. Building build tool plugins that transparently re-run it was impractical — too slow, too fragile, too many platform-specific binaries. In Prisma 8, the entire emit pipeline is pure TypeScript, invoked via `executeContractEmit()` from `@internal/cli/control-api`. This makes build tool plugin integration trivial.
+In Prisma ORM, the query engine was a Rust binary invoked via a child process. Building build tool plugins that transparently re-run it was impractical — too slow, too fragile, too many platform-specific binaries. In Prisma 8, the entire emit pipeline is pure TypeScript, run by the control client's `emit`, from `createControlClient` in `@prisma/orm-toolchain/cli/control-api`, which returns the contract as text; `prisma contract emit` writes the files. This makes build tool plugin integration trivial.
 
 ### Proof of concept: Vite plugin
 
@@ -329,7 +329,7 @@ NestJS (~5M/week) is the only framework that structurally requires a DI wrapper 
 
 | # | Gap | Hard problem | Impact |
 |---|---|---|---|
-| 9 | **Streaming + connection lifetime undesigned** — no `'buffer'` policy when `canServerCursor: false` | Streaming | Edge/serverless safety |
+| 9 | **Streaming + connection lifetime undesigned** — no `'buffer'` policy for drivers without cursors | Streaming | Edge/serverless safety |
 | 10 | **Bundle size unmeasured** — key competitive claim without data | Other | Can't substantiate edge advantage |
 | 11 | **`contract.json` import compatibility** — `with { type: 'json' }` untested across bundlers | Other | Could break specific framework setups |
 

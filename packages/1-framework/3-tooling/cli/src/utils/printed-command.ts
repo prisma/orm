@@ -575,8 +575,17 @@ const STATEMENT_FLAGS: ReadonlySet<string> = new Set([
   '--backfill',
 ]);
 
+function isStatement(flag: string): boolean {
+  return STATEMENT_FLAGS.has(flag.split(/[\s=]/)[0] ?? '');
+}
+
 function carriesStatement(flags: readonly string[]): boolean {
-  return flags.some((flag) => STATEMENT_FLAGS.has(flag.split(/[\s=]/)[0] ?? ''));
+  return flags.some(isStatement);
+}
+
+/** `flags` without `--rename`, `--delete`, `--convert` and `--backfill`, each written as one word. */
+export function withoutStatements(flags: readonly string[]): readonly string[] {
+  return flags.filter((flag) => !isStatement(flag));
 }
 
 /**

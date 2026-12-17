@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -30,19 +31,20 @@ const runner: PackageManagerRunner = async (request) => {
 };
 
 /**
- * What npm writes for `<name>@<version>`: the version with a caret. A bare name gets the fixed
- * range of the shared fake.
+ * What npm writes for `<name>@<version>`: the version with a caret, and for `<name>@<range>` the
+ * range as given. A bare name gets the fixed range of the shared fake.
  */
 function declareWithCaret(request: Parameters<PackageManagerRunner>[0]): void {
   declareAddedPackages(request);
-  const versioned = request.args.filter((arg) => /^@?[^@]+@\d/.test(arg));
+  const versioned = request.args.filter((arg) => /^@?[^@]+@[~^]?\d/.test(arg));
   if (versioned.length === 0) return;
   const manifestPath = join(request.cwd, 'package.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
   const field = request.args.includes('-D') ? 'devDependencies' : 'dependencies';
   for (const spec of versioned) {
     const at = spec.lastIndexOf('@');
-    manifest[field][spec.slice(0, at)] = `^${spec.slice(at + 1)}`;
+    const asked = spec.slice(at + 1);
+    manifest[field][spec.slice(0, at)] = /^[~^]/.test(asked) ? asked : `^${asked}`;
   }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
 }
@@ -328,9 +330,6 @@ describe('init lists the packages the facade names as peers', () => {
       );
       expect(declared()['@prisma/orm-framework']).toBe('8.0.0');
       expect(run.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
-          `package.json lists @prisma/orm-framework at 8.0.0, installed at 8.0.0, but @prisma/orm-postgres needs ${VERSION}; init left it as it is. Install @prisma/orm-framework@${VERSION} so every Prisma ORM package is at one version.`,
-        ]),
         packagesInstalled: {
           deps: [
             ...POSTGRES_STACK.filter((spec) => !spec.startsWith('@prisma/orm-framework@')),
@@ -362,6 +361,40 @@ describe('init lists the packages the facade names as peers', () => {
           ],
         },
       });
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
+          `package.json lists @prisma/orm-framework at 8.0.0, installed at 8.0.0, but @prisma/orm-postgres needs ${VERSION}; init left it as it is. Install @prisma/orm-framework@${VERSION} so every Prisma ORM package is at one version.`,
+        ]),
+      );
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'judges a peer listed in both peerDependencies and devDependencies by its devDependencies line',
+    async () => {
+      installedPostgresStack();
+      installed('@prisma/orm-framework', {}, '8.0.4');
+      writeProjectFile(
+        'package.json',
+        JSON.stringify({
+          name: 'app',
+          private: true,
+          type: 'module',
+          peerDependencies: { '@prisma/orm-framework': '^8.0.0' },
+          devDependencies: { '@prisma/orm-framework': '8.0.4' },
+        }),
+      );
+
+      const run = await (await harness('@prisma/orm-postgres')).run(POSTGRES, {
+        cwd: projectDir,
+      });
+
+      expect(initWarnings(run)).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('package.json lists @prisma/orm-framework at 8.0.4,'),
+        ]),
+      );
     },
     timeouts.coldTransformImport,
   );
@@ -418,8 +451,8 @@ describe('init lists the packages the facade names as peers', () => {
         cwd: projectDir,
       });
 
-      const terminal = run.json.at(-1);
-      expect(terminal === undefined ? undefined : Reflect.get(terminal, 'envelope')).toMatchObject({
+      const envelope = run.envelope;
+      expect(envelope).toMatchObject({
         ok: false,
         error: {
           meta: expect.objectContaining({
@@ -438,12 +471,12 @@ describe('init lists the packages the facade names as peers', () => {
   );
 
   it(
-    'warns about nothing on a second run after the package manager wrote carets',
+    'writes the lines exactly though the package manager writes carets, and warns about nothing on a second run',
     async () => {
       installedPostgresStack();
       declares = declareWithCaret;
       await (await harness('@prisma/orm-postgres')).run(POSTGRES, { cwd: projectDir });
-      expect(declared()['@prisma/orm-framework']).toBe(`^${VERSION}`);
+      expect(declared()['@prisma/orm-framework']).toBe(VERSION);
       installs = [];
 
       const second = await (await harness('@prisma/orm-postgres')).run(
@@ -457,9 +490,9 @@ describe('init lists the packages the facade names as peers', () => {
           .flat()
           .filter((arg) => arg.startsWith('@prisma/orm-')),
       ).toEqual([]);
-      expect(second.presented?.data).toMatchObject({
-        warnings: expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
-      });
+      expect(initWarnings(second)).toEqual(
+        expect.not.arrayContaining([expect.stringContaining('package.json lists @prisma/orm-')]),
+      );
     },
     timeouts.coldTransformImport,
   );
@@ -477,7 +510,6 @@ describe('init lists the packages the facade names as peers', () => {
       const run = await (await harness('@prisma/orm-postgres')).run(POSTGRES, { cwd: projectDir });
 
       expect(run.presented?.data).toMatchObject({
-        warnings: expect.not.arrayContaining([expect.stringContaining('package.json lists')]),
         packagesInstalled: {
           requiredPeers: expect.arrayContaining([
             {
@@ -488,6 +520,9 @@ describe('init lists the packages the facade names as peers', () => {
           ]),
         },
       });
+      expect(initWarnings(run)).toEqual(
+        expect.not.arrayContaining([expect.stringContaining('package.json lists @prisma/orm-')]),
+      );
       expect(declared()['@prisma/orm-framework']).toBe(line);
     },
     timeouts.coldTransformImport,

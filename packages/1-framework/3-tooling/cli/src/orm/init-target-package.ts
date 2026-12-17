@@ -66,7 +66,7 @@ const InitContributionSchema = type({
  * Checks the members' presence and the data members' shapes. The functions' signatures cannot be
  * checked at run time; the package's own `satisfies InitContribution` checks them when it builds.
  */
-function isInitContribution(value: unknown): value is InitContribution {
+export function isInitContribution(value: unknown): value is InitContribution {
   return !(InitContributionSchema(value) instanceof type.errors);
 }
 
@@ -106,13 +106,17 @@ export function installCommand(
   packageManager: PackageManager,
   packages: readonly string[],
 ): string {
-  return [packageManager, ...formatAddArgs(packageManager, [...packages])].join(' ');
+  return [packageManager, ...formatAddArgs([...packages])].join(' ');
 }
 
 /** The facade and the contribution it exports, with what installing it changed. */
 export interface PreparedTargetPackage {
   readonly contribution: InitContribution;
   readonly requiredPeers: RequiredPeers;
+  /** Whether init added the facade, so its line is init's to write; a facade the project listed keeps its own. */
+  readonly facadeAdded: boolean;
+  /** Whether `package.json` listed `dependencies` before init installed anything, which marks an existing app. */
+  readonly existingProject: boolean;
   /** Every package the step installed or found in place, so the install phase skips them. */
   readonly installed: readonly string[];
   /** The installed packages the project did not declare before; `undefined` when there are none. */
@@ -167,6 +171,7 @@ export function createTargetPackagePreparation(ctx: {
     const drivers = firstInstallDrivers(target);
     rejectUnparseableManifest(ctx.cwd);
     const declaredBefore = declaredPackages(ctx.cwd);
+    const existingProject = declaredPackages(ctx.cwd, ['dependencies']).size > 0;
     const manifestPath = installedManifest(ctx.cwd, packageName);
     // Asking again for a package the project declares rewrites its declared range, which a
     // refusal later would leave behind; the later install puts those in place instead. The
@@ -272,6 +277,8 @@ export function createTargetPackagePreparation(ctx: {
       return {
         contribution,
         requiredPeers,
+        facadeAdded: installsTarget && !declaredBefore.has(packageName),
+        existingProject,
         installed,
         added,
         warnings,
@@ -533,8 +540,20 @@ function manifestChanges(
   };
 }
 
-/** Every package the project's `package.json` declares, in any dependency field, with its range. */
-function declaredPackages(cwd: string): ReadonlyMap<string, string> {
+/**
+ * Every package the project's `package.json` declares in `fields`, by default any dependency field,
+ * with its range. A later field wins: an installed line over a peer range, and, as npm reads it,
+ * `optionalDependencies` over `dependencies`.
+ */
+export function declaredPackages(
+  cwd: string,
+  fields: readonly string[] = [
+    'peerDependencies',
+    'devDependencies',
+    'dependencies',
+    'optionalDependencies',
+  ],
+): ReadonlyMap<string, string> {
   let manifest: unknown;
   try {
     manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8'));
@@ -544,12 +563,7 @@ function declaredPackages(cwd: string): ReadonlyMap<string, string> {
   if (!isRecord(manifest)) {
     return new Map();
   }
-  const entries = [
-    'dependencies',
-    'devDependencies',
-    'optionalDependencies',
-    'peerDependencies',
-  ].flatMap((field) => {
+  const entries = fields.flatMap((field) => {
     const section = manifest[field];
     return isRecord(section)
       ? Object.entries(section).map(([name, range]) => [name, String(range)] as const)

@@ -329,7 +329,7 @@ the `role` column is:
   "dataType": "mysql/enum",
   "nullable": false,
   "typeParams": { "values": ["USER", "ADMIN"] },
-  "valueSet": { "entityKind": "valueSet", "entityName": "Role", "namespaceId": "__unbound__", "plane": "storage" }
+  "valueSet": { "entityKind": "valueSet", "entityName": "Role", "namespaceId": "unbound", "plane": "storage" }
 }
 ```
 

@@ -159,7 +159,7 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     'examples/supabase/src/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
     },
   ],
   // Prisma 7 `@ignore`, `@@ignore` and `Unsupported(...)` keep storage that no field or model maps, which Prisma 8 PSL cannot write until TML-3469.
@@ -275,21 +275,21 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     'packages/3-extensions/supabase/test/fixtures/example-app/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
     },
   ],
   [
     'packages/3-extensions/supabase/test/fixtures/no-policy/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
     },
   ],
   [
     'packages/3-extensions/supabase/test/fixtures/renamed-policy/contract.json',
     {
       reason: 'in contract space "supabase"',
-      meta: { model: 'Profile', field: 'user', space: 'supabase' },
+      meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
     },
   ],
   [
@@ -303,7 +303,7 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     'packages/3-targets/postgres/1-target/test/fixtures/snapshot-read-shapes/codec-instance.json',
     {
       reason: 'has no model stored in it',
-      meta: { namespaceId: '__unbound__', table: 'embeddings' },
+      meta: { namespaceId: 'unbound', table: 'embeddings' },
     },
   ],
   [

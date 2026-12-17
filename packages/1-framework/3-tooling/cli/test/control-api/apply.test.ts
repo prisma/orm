@@ -10,12 +10,10 @@ import {
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
-  PerSpacePlan,
-} from '@internal/migration-tools/aggregate';
-import {
-  buildFabricatedMigrationEdge,
-  createContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-loading';
+import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import { createContractSpaceAggregate } from '@internal/migration-tools/test';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -25,6 +23,7 @@ import {
   runnerFailureFacts,
 } from '../../src/control-api/operations/run-migration';
 import type { ControlProgressEvent } from '../../src/control-api/types';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_HASH = `${'a'.repeat(64)}`;
 
@@ -114,8 +113,10 @@ async function runWithAction(action: RunAction): Promise<ControlProgressEvent[]>
     familyInstance: { familyId: 'sql' } as unknown as ControlFamilyInstance<'sql', unknown>,
     migrations: makeMigrations(),
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
     action,
+    contractStoring: 'where-readable',
     onProgress: (event) => events.push(event),
   });
   return events;
@@ -179,8 +180,10 @@ describe('runMigration, a runner failure', () => {
       familyInstance: { familyId: 'sql' } as unknown as ControlFamilyInstance<'sql', unknown>,
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
       action: 'migrate',
+      contractStoring: 'where-readable',
     });
 
     expect(result.ok).toBe(false);
@@ -248,8 +251,10 @@ describe('runMigration, a type change that failed', () => {
       familyInstance: { familyId: 'sql' } as unknown as ControlFamilyInstance<'sql', unknown>,
       migrations,
       frameworkComponents: [],
+      contractSerializer: stubContractSerializer,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
       action: 'migrate',
+      contractStoring: 'where-readable',
     });
 
     const facts = result.ok

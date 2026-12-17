@@ -26,7 +26,7 @@
  * `PostgresOpFactoryCall` union.
  */
 
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
 import { errorUnfilledPlaceholder, unfilledPlaceholderOperation } from '@internal/errors/migration';
 import {
@@ -58,7 +58,6 @@ import type {
   MigrationOperationClass,
 } from '@internal/framework-components/control';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { AnyDdlColumnDefault, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import {
   DdlColumn,
@@ -67,7 +66,7 @@ import {
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
 import { col } from '@internal/sql-relational-core/contract-free';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   type ImportRequirement,
   jsonToTsSource,
@@ -1619,6 +1618,15 @@ export class DropCheckConstraintCall extends PostgresOpFactoryCallNode {
 // Indexes
 // ============================================================================
 
+function canonicalIndexColumn(column: IndexColumn): IndexColumn {
+  if (typeof column === 'string') return column;
+  return {
+    name: column.name,
+    ...(column.direction !== undefined && { direction: column.direction }),
+    ...(column.nulls !== undefined && { nulls: column.nulls }),
+  };
+}
+
 export class CreateIndexCall extends PostgresOpFactoryCallNode {
   readonly factoryName = 'createIndex' as const;
   readonly operationClass = 'additive' as const;
@@ -1626,7 +1634,7 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
   readonly tableName: string;
   readonly indexName: string;
   /** Column tuple when the index is column-based; absent for expression indexes. */
-  readonly columns: readonly string[] | undefined;
+  readonly columns: readonly IndexColumn[] | undefined;
   /** Opaque whole element list when the index is expression-based. */
   readonly expression: string | undefined;
   // Named indexType (not typeName): `locationForCall` in issue-planner.ts reads
@@ -1705,7 +1713,7 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
     opts.push(`table: ${jsonToTsSource(this.tableName)}`);
     opts.push(`index: ${jsonToTsSource(this.indexName)}`);
     if (this.columns !== undefined) {
-      opts.push(`columns: ${jsonToTsSource(this.columns)}`);
+      opts.push(`columns: ${jsonToTsSource(this.columns.map(canonicalIndexColumn))}`);
     } else {
       opts.push(`expression: ${sql.source(this.expression ?? '')}`);
     }

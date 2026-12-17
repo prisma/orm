@@ -2,20 +2,20 @@ import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import { type ControlPolicy, effectiveControlPolicy } from '@internal/contract/types';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import { lowerAuthoredCheck } from '@internal/sql-contract/authored-check-naming';
-import { materializeForeignKeysAndIndexes } from '@internal/sql-contract/foreign-key-materialization';
-import { type AuthoredIndexInput, lowerAuthoredIndex } from '@internal/sql-contract/index-naming';
-import type { IndexTypeRegistry } from '@internal/sql-contract/index-types';
+import type { IndexTypeRegistry } from '@internal/sql-contract/family-wiring';
+import {
+  type AuthoredIndexInput,
+  lowerAuthoredIndex,
+  materializeForeignKeysAndIndexes,
+} from '@internal/sql-contract/family-wiring';
 import {
   CheckConstraint,
   Index,
   type StorageColumn,
   type StorageTableInput,
 } from '@internal/sql-contract/types';
-import {
-  CHECK_KINDS,
-  composeCheckWirePrefix,
-  derivedCheckPrefixes,
-} from '@internal/sql-schema-ir/naming';
+import { derivedCheckPrefixes } from '@internal/sql-schema-ir/family-wiring';
+import { CHECK_KINDS, composeCheckWirePrefix } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { CheckNode, IndexNode } from './contract-definition';
@@ -74,15 +74,18 @@ export function lowerTable(
     columns: u.columns,
     ...ifDefined('name', u.name),
   }));
-  const declaredIndexes = table.indexes.map((index) => ({
-    namedByUser: index.name !== undefined || index.map !== undefined,
-    index: lowerAuthoredIndex(
-      tableName,
-      authoredIndexInput(index),
-      context.warnings,
-      context.indexTypeRegistry,
-    ),
-  }));
+  const declaredIndexes = table.indexes.map(
+    (index) =>
+      ({
+        origin: index.name !== undefined || index.map !== undefined ? 'named' : 'unnamed',
+        index: lowerAuthoredIndex(
+          tableName,
+          authoredIndexInput(index),
+          context.warnings,
+          context.indexTypeRegistry,
+        ),
+      }) as const,
+  );
   checks.push(...lowerAuthoredChecks(tableName, Object.keys(columns), table.checks, context));
   const primaryKey = table.id
     ? { columns: table.id.columns, ...ifDefined('name', table.id.name) }

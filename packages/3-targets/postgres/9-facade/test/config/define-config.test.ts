@@ -162,10 +162,55 @@ describe('defineConfig facade', () => {
         path: './prisma/contract.prisma',
         requiredCapabilities: [...postgres18, ...postgresDriver],
       },
-      db: { connection: 'postgres://localhost:5432/db' },
+      db: { connection: 'postgres://localhost:5432/db', ledgerContracts: false },
     });
 
-    expect(config.db?.connection).toBe('postgres://localhost:5432/db');
+    expect(config.db).toEqual({
+      connection: 'postgres://localhost:5432/db',
+      ledgerContracts: false,
+    });
+  });
+
+  it('gives no connection for a connection object whose url is unset, as for an unset url string', () => {
+    const contract = {
+      path: './prisma/contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    };
+    const unset: string = process.env['PRISMA_8_UNSET_DATABASE_URL'] as string;
+
+    const config = defineConfig({ contract, db: { connection: { url: unset, password: 'x' } } });
+
+    expect(config.db?.connection).toBeUndefined();
+    expect(
+      defineConfig({ contract, db: { connection: null as unknown as string } }).db?.connection,
+    ).toBeNull();
+  });
+
+  it('keeps the other db settings when it drops a connection object whose url is unset', () => {
+    const contract = {
+      path: './prisma/contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    };
+    const unset: string = process.env['PRISMA_8_UNSET_DATABASE_URL'] as string;
+
+    const config = defineConfig({
+      contract,
+      db: { connection: { url: unset, password: 'x' }, ledgerContracts: true },
+    });
+
+    expect(config.db).toEqual({ ledgerContracts: true });
+  });
+
+  it('gives no connection for a connection object whose url is empty, as for an empty url string', () => {
+    const config = defineConfig({
+      contract: {
+        path: './prisma/contract.prisma',
+        requiredCapabilities: [...postgres18, ...postgresDriver],
+      },
+      db: { connection: { url: '', password: 'x' }, ledgerContracts: true },
+    });
+
+    expect(config.db).toEqual({ ledgerContracts: true });
   });
 
   it('passes migrations config through', () => {

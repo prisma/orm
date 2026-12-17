@@ -23,13 +23,27 @@ const convenienceRows = [
   [
     'Decimal',
     [],
+    'NumericBigNumber',
+    [65, 30],
+    { codecId: 'mysql/decimal-bignumber@1', typeParams: { precision: 65, scale: 30 } },
+  ],
+  [
+    'Decimal',
+    ['bigNumber', 'decimal', 10, 2],
+    'NumericBigNumber',
+    [10, 2],
+    { codecId: 'mysql/decimal-bignumber@1', typeParams: { precision: 10, scale: 2 } },
+  ],
+  [
+    'Decimal',
+    ['string'],
     'NumericString',
     [65, 30],
     { codecId: 'mysql/decimal@1', typeParams: { precision: 65, scale: 30 } },
   ],
   [
     'Decimal',
-    ['decimal', 10, 2],
+    ['string', 'decimal', 10, 2],
     'NumericString',
     [10, 2],
     { codecId: 'mysql/decimal@1', typeParams: { precision: 10, scale: 2 } },
@@ -68,7 +82,7 @@ describe('the MySQL scalar convenience types', () => {
       Int: ['typeChoice', false, ['storage']],
       BigInt: ['typeChoice', false, ['as', 'storage']],
       Float: ['typeChoice', false, ['storage']],
-      Decimal: ['typeChoice', false, ['storage', 'precision', 'scale']],
+      Decimal: ['typeChoice', false, ['as', 'storage', 'precision', 'scale']],
       String: ['typeChoice', false, ['storage', 'length']],
       Boolean: ['typeChoice', false, ['storage']],
       Bytes: ['typeChoice', false, ['storage']],
@@ -139,7 +153,7 @@ describe('the MySQL explicit scalar types', () => {
       'Int4',
       'Int8BigInt',
       'Float8',
-      'NumericString',
+      'NumericBigNumber',
       'Varchar',
       'Text',
       'Bool',
@@ -153,9 +167,9 @@ describe('the MySQL explicit scalar types', () => {
     ['Int8BigInt', [], 'BigInt', []],
     ['Int8Number', [], 'BigInt', [{ name: 'as', value: 'number' }]],
     ['Float8', [], 'Float', []],
-    ['NumericString', [65, 30], 'Decimal', []],
+    ['NumericBigNumber', [65, 30], 'Decimal', []],
     [
-      'NumericString',
+      'NumericBigNumber',
       [10, 2],
       'Decimal',
       [
@@ -164,12 +178,23 @@ describe('the MySQL explicit scalar types', () => {
       ],
     ],
     [
-      'NumericString',
+      'NumericBigNumber',
       [10, 0],
       'Decimal',
       [
         { name: 'precision', value: 10 },
         { name: 'scale', value: 0 },
+      ],
+    ],
+    ['NumericString', [65, 30], 'Decimal', [{ name: 'as', value: 'string' }]],
+    [
+      'NumericString',
+      [10, 2],
+      'Decimal',
+      [
+        { name: 'as', value: 'string' },
+        { name: 'precision', value: 10 },
+        { name: 'scale', value: 2 },
       ],
     ],
     ['Varchar', [191], 'String', []],
@@ -187,6 +212,8 @@ describe('the MySQL explicit scalar types', () => {
   it.each([
     ['NumericString', []],
     ['NumericString', [10]],
+    ['NumericBigNumber', []],
+    ['NumericBigNumber', [10]],
   ])(
     'has no convenience call for %s(%j) as written, since every Decimal call writes a scale',
     (explicit, args) => {

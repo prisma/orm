@@ -1,7 +1,7 @@
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { hasContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefName } from '@internal/migration-tools/errors';
-import { readMigrationsDir } from '@internal/migration-tools/io';
+import { readMigrationsDir } from '@internal/migration-tools/migration-reading';
 import { validateRefName } from '@internal/migration-tools/refs';
 import { spaceMigrationDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
@@ -311,8 +311,7 @@ function refNotWrittenDiagnostic(inputs: {
     why: `The database is at contract ${ref.hash}, and ref "${ref.name}" could not be moved there: ${failure.reason}${rerunNote}`,
     nextActions: [nextAction],
     meta: {
-      name: ref.name,
-      hash: ref.hash,
+      ref: { name: ref.name, hash: ref.hash },
       reason: failure.reason,
       ...ifDefined('causeCode', failure.causeCode),
     },

@@ -6,12 +6,12 @@
   "roots": {
     "lists": {
       "model": "Lists",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Lists": {
             "fields": {
@@ -55,7 +55,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Entry",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -68,7 +68,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Entry",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -143,7 +143,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "lists": {
@@ -272,11 +272,11 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "66c301ee0e00dbb0b57a43de893a9d3a871ad2db40c0442a1ebc6627bd5fb8fc"
+    "storageHash": "e362f5d54b614409163ac0ddfb1793461394a58bfe8775f94112259bb1fdcba9"
   },
   "requiredCapabilities": [],
   "extensions": {},

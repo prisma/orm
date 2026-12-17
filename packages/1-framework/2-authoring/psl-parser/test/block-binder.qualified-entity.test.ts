@@ -41,6 +41,7 @@ function bind(source: string, rule: ArgType<unknown, AttributeCtx>) {
     documentation: 'references',
   };
   const result = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: binderContext({

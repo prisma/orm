@@ -1,6 +1,9 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import type { ContractModel, ExecutionMutationDefault } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type ContractModel,
+  type ExecutionMutationDefault,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

@@ -15,7 +15,7 @@ export type Location = {
   readonly zip: CodecTypes['mongo/string@1']['output'];
 };
 export type FieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Shop: {
       readonly _id: CodecTypes['mongo/objectId@1']['output'];
       readonly name: CodecTypes['mongo/string@1']['output'];
@@ -25,7 +25,7 @@ export type FieldOutputTypes = {
   };
 };
 export type FieldInputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Shop: {
       readonly _id: CodecTypes['mongo/objectId@1']['output'];
       readonly name: CodecTypes['mongo/string@1']['output'];
@@ -46,7 +46,7 @@ type ContractBase = {
   readonly roots: { readonly shop: { readonly model: 'Shop'; readonly namespace: NamespaceId } };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Shop: {
             readonly fields: {
@@ -63,7 +63,7 @@ type ContractBase = {
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Location';
                 };
@@ -73,7 +73,7 @@ type ContractBase = {
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Location';
                 };
@@ -88,8 +88,8 @@ type ContractBase = {
   };
   readonly storage: {
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-namespace';
         readonly entries: {
           readonly collection: {

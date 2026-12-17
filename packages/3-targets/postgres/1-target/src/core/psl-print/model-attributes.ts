@@ -8,6 +8,7 @@ import {
   computeCheckContentHash,
   computeIndexContentHash,
   formatWireName,
+  indexColumnName,
 } from '@internal/sql-schema-ir/naming';
 import { postgresRenderCheckExpressions } from '../check-expressions';
 import { PG_ENUM_CODEC_ID } from '../codec-ids';
@@ -20,7 +21,7 @@ import {
   buildModelConstraintAttribute,
 } from '../psl-build/index-attributes';
 import { buildAttribute, buildMapAttribute, positionalArg } from '../psl-build/psl-literals';
-import { type ModelWithTable, pslNamespaceName, type VariantInfo } from './contract-model-index';
+import type { ModelWithTable, VariantInfo } from './contract-model-index';
 import {
   refuseSqlTextThatDoesNotReadBack,
   refuseUnwritableIndexOptions,
@@ -143,7 +144,7 @@ export function buildModelAttributes(input: {
         positionalArg(
           variant.base.namespaceId === entry.namespaceId
             ? variant.base.name
-            : `${pslNamespaceName(variant.base.namespaceId)}.${variant.base.name}`,
+            : `${variant.base.namespaceId}.${variant.base.name}`,
         ),
         positionalArg(`"${escapePslString(variant.value)}"`),
       ]),
@@ -189,7 +190,7 @@ export function buildModelAttributes(input: {
     );
   }
   for (const index of entry.table.indexes) {
-    if (!owns(index.columns)) continue;
+    if (!owns(index.columns?.map(indexColumnName))) continue;
     const naming = attributeNaming({
       kind: 'index',
       entry,
@@ -210,7 +211,13 @@ export function buildModelAttributes(input: {
       continue;
     }
     refuseUnwritableIndexOptions(entry, index);
-    attributes.push(buildIndexAttribute(index, index.columns?.map(fieldNameOf), naming));
+    attributes.push(
+      buildIndexAttribute(
+        index,
+        index.columns?.map((column) => fieldNameOf(indexColumnName(column))),
+        naming,
+      ),
+    );
   }
   if (entry.table.control !== undefined && variant?.singleTable !== true) {
     attributes.push(buildAttribute('model', 'control', [positionalArg(entry.table.control)]));

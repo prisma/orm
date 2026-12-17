@@ -5,6 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { initWarnings } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
   flags,
@@ -103,6 +104,12 @@ describe(
             kind: 'edit-file',
             label:
               'In package.json, keep the Prisma 6 CLI under another name: replace the "prisma" dev dependency with "prisma6": "npm:prisma@^6.19.0", add the script "prisma6": "node node_modules/prisma6/build/index.js --config prisma6.config.ts", and run every Prisma 6 command through it, as in `pnpm prisma6 db push` and `pnpm prisma6 generate`.',
+          },
+          {
+            kind: 'edit-file',
+            label: `In package.json, add the script "postinstall": ${JSON.stringify(
+              "node -e \"if (require('fs').existsSync('node_modules/prisma6')) require('child_process').execSync('pnpm prisma6 generate', { stdio: 'inherit' })\"",
+            )}, so that every install generates the Prisma 6 client, which @prisma/client no longer does once the Prisma 6 CLI is not named prisma. If package.json already has a "postinstall", add this command to it with && instead.`,
           },
           {
             kind: 'edit-file',
@@ -350,6 +357,11 @@ describe(
               'as in `npm run prisma6 -- db push` and `npm run prisma6 -- generate`',
             ),
           }),
+          expect.objectContaining({
+            label: expect.stringContaining(
+              "execSync('npm run prisma6 -- generate', { stdio: 'inherit' })",
+            ),
+          }),
         ]),
       });
     });
@@ -397,11 +409,11 @@ describe(
 
         expect(run.exitCode).toBe(0);
         expect(manifest).not.toHaveProperty('type');
-        expect(run.presented?.data).toMatchObject({
-          warnings: expect.arrayContaining([
+        expect(initWarnings(run)).toEqual(
+          expect.arrayContaining([
             'prisma/schema.prisma is a Prisma 6 MongoDB schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest. Run `prisma orm init` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.',
           ]),
-        });
+        );
         expect(existsSync(join(projectDir, 'prisma/schema.prisma'))).toBe(true);
         expect(installs).toBe(0);
       },

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createSqlOperationRegistry } from '@internal/sql-operations';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import targetDescriptor from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import adapterDescriptor from '../src/exports/runtime';

@@ -25,7 +25,7 @@ const mongoTargetPack = {
   familyId: 'mongo',
   targetId: 'mongo',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
 } as const satisfies TargetPackRef<'mongo', 'mongo'>;
 
 const Address = valueObject('Address', {
@@ -343,7 +343,7 @@ test('F12M: enum lists preserve both nullability axes on output and input', () =
 });
 
 test('F14: namespace enum slot is typed with literal value preservation', () => {
-  type Ns = (typeof F11Contract)['domain']['namespaces']['__unbound__'];
+  type Ns = (typeof F11Contract)['domain']['namespaces']['unbound'];
   type RoleEntry = NonNullable<Ns['enum']>['F11Role'];
   type MemberValue = RoleEntry['members'][number]['value'];
   expectTypeOf<MemberValue>().toEqualTypeOf<'user' | 'admin'>();
@@ -433,13 +433,13 @@ type VORow = InferModelRow<typeof VOContract, 'VOModel'>;
 type VOInput = MongoUnboundFieldInputTypes<typeof VOContract>['VOModel'];
 
 test('value objects are typed in the storage namespace, not the domain', () => {
-  type Namespace = (typeof VOContract)['storage']['namespaces']['__unbound__'];
+  type Namespace = (typeof VOContract)['storage']['namespaces']['unbound'];
   expectTypeOf<keyof Namespace['entries']['valueObject']>().toEqualTypeOf<'Inner' | 'Outer'>();
   expectTypeOf<
     Namespace['entries']['valueObject']['Outer']['fields']['inner']['type']['entityName']
   >().toEqualTypeOf<'Inner'>();
   expectTypeOf<
-    keyof (typeof VOContract)['domain']['namespaces']['__unbound__']
+    keyof (typeof VOContract)['domain']['namespaces']['unbound']
   >().toEqualTypeOf<'models'>();
 });
 
@@ -592,7 +592,7 @@ test('a vector with a length reads as the type the target pack gives it, and wri
 test('a vector without type parameters keeps the codec output type', () => {
   expectTypeOf<VectorRow['plain']>().toEqualTypeOf<readonly number[]>();
   expectTypeOf<
-    (typeof VectorContract)['domain']['namespaces']['__unbound__']['models']['Doc']['fields']['plain']['type']
+    (typeof VectorContract)['domain']['namespaces']['unbound']['models']['Doc']['fields']['plain']['type']
   >().toEqualTypeOf<{ readonly kind: 'scalar'; readonly codecId: 'mongo/vector@1' }>();
 });
 

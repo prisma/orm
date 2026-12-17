@@ -1,5 +1,4 @@
-import { type ContractModelBase, UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type ContractModelBase, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { storageWithNamespacedTables } from './storage-with-namespaced-tables';
 
@@ -50,7 +49,7 @@ export function validSqlContractJson(overrides: Record<string, unknown> = {}) {
       domain ??
       applicationDomainOf({
         models: normalizeModels((models ?? {}) as Record<string, ContractModelBase>),
-        namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+        namespaceId: UNBOUND_NAMESPACE_ID,
       }),
     storage:
       storage ??
@@ -80,7 +79,7 @@ export function domainModelsRecord(
   const domain = contract['domain'] as {
     namespaces: Record<string, { models: Record<string, Record<string, unknown>> }>;
   };
-  return domain.namespaces[UNBOUND_DOMAIN_NAMESPACE_ID]!.models;
+  return domain.namespaces[UNBOUND_NAMESPACE_ID]!.models;
 }
 
 export function sqlStorageFixture(tables: Record<string, unknown>) {

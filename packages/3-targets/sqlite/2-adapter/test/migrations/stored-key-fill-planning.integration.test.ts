@@ -4,12 +4,9 @@
  * value, in single objects, lists of them and nested value objects.
  */
 import type { Contract } from '@internal/contract/types';
-import { asNamespaceId } from '@internal/contract/types';
-import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlMigrationPlan,
-} from '@internal/family-sql/control';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import type { SqlMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
@@ -17,7 +14,6 @@ import {
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   buildSqlContractFromDefinition,

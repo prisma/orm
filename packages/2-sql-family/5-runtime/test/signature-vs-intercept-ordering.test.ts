@@ -1,12 +1,14 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
+import type {
+  RuntimeDriverInstance,
+  RuntimeExtensionInstance,
+} from '@internal/framework-components/execution';
+import type { RuntimeLog } from '@internal/framework-components/runtime';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-  type RuntimeExtensionInstance,
-} from '@internal/framework-components/execution';
-import type { RuntimeLog } from '@internal/framework-components/runtime';
+} from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type { Codec, SqlDriver, SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import { SelectAst, TableSource } from '@internal/sql-relational-core/ast';
@@ -42,7 +44,7 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+      unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
     },
   }),
   extensions: {},
@@ -78,11 +80,7 @@ function createStubAdapter(codecs: ReadonlyArray<Codec<string>>) {
           record: {
             storageHash: 'stale',
             profileHash: 'test',
-            contractJson: null,
-            canonicalVersion: 1,
             updatedAt: new Date('2026-01-01T00:00:00Z'),
-            appTag: null,
-            meta: {},
             invariants: [],
           },
         }) as const,

@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   MongoControlFamilyInstance,
   MongoControlTargetDescriptor,
@@ -9,21 +9,36 @@ import type {
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
+  isPrismaContractSpace,
   type MigrationRunner,
+  type MigrationRunnerFailure,
   type MigrationRunnerPerSpaceSuccessValue,
   type MigrationRunnerResult,
+  migrationRunnerFailure,
+  PRISMA_CONTRACT_SPACE_ID,
   type VerifyDatabaseSchemaResult,
+  withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
 import type { MongoContract } from '@internal/mongo-contract';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok } from '@internal/utils/result';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
+import createCollectionsMetadata from '../../../migrations/20261214T1200_create_prisma_collections/migration.json' with {
+  type: 'json',
+};
+import createCollectionsOps from '../../../migrations/20261214T1200_create_prisma_collections/ops.json' with {
+  type: 'json',
+};
+import headRef from '../../../migrations/refs/head.json' with { type: 'json' };
+import contractJson from '../../contract.json' with { type: 'json' };
 import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
+import { mongoTargetError } from '../mongo-target-errors';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -31,11 +46,80 @@ import {
   type MongoMigrationRunnerExecuteOptions,
 } from './mongo-runner';
 import { MongoTargetSchemaVerifier } from './mongo-target-schema-verifier';
+import {
+  reservedCollectionSummary,
+  reservedCollectionUses,
+  reservedCollectionWhy,
+} from './reserved-collections';
 import { entityNamesDeclaredBy, scopeVerifyResultToSpace } from './scope-verify-result';
 
 export type { MongoControlTargetDescriptor };
 
 setFallbackTemporal(fallbackTemporal);
+
+/** The contract space of Prisma's own collections. */
+const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
+  spaceId: PRISMA_CONTRACT_SPACE_ID,
+  contractJson,
+  migrations: [
+    {
+      dirName: '20261214T1200_create_prisma_collections',
+      metadata: createCollectionsMetadata,
+      ops: createCollectionsOps,
+    },
+  ],
+  headRef,
+});
+
+/**
+ * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma contract space is left out: the user's policies do not govern its migrations.
+ */
+function signatureMovedByAnotherRun(
+  before: ReadonlyMap<string, ContractSignatureRecord>,
+  after: ReadonlyMap<string, ContractSignatureRecord>,
+  leftAt: ReadonlyMap<string, string>,
+): MigrationRunnerFailure | undefined {
+  for (const space of new Set([...before.keys(), ...after.keys()])) {
+    if (isPrismaContractSpace(space)) continue;
+    const expected = leftAt.get(space) ?? before.get(space)?.storageHash ?? null;
+    const found = after.get(space)?.storageHash ?? null;
+    if (expected === found) continue;
+    return migrationRunnerFailure(
+      'MIGRATION.CONCURRENT_CHANGE',
+      "The contract signature was changed by another process while this run recorded the database's policies.",
+      {
+        why: `The signature of space "${space}" moved from ${expected ?? 'nothing'} to ${found ?? 'nothing'} while this run recorded the database's policies, under the policies the other process read before this run changed them. The policies and the signatures stand as written. Check the database's state with db verify and migration status before you run anything else.`,
+        meta: {
+          reason: 'storageHash',
+          spaceId: space,
+          expectedStorageHash: expected,
+          foundStorageHash: found,
+        },
+      },
+    );
+  }
+  return undefined;
+}
+
+/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a collection reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
+function ensureNoSpaceDeclaresReservedCollection(
+  perSpaceOptions: ReadonlyArray<{ readonly space: string; readonly destinationContract: unknown }>,
+): void {
+  for (const { space, destinationContract } of perSpaceOptions) {
+    const [collection] = reservedCollectionUses(
+      space,
+      blindCast<Contract, 'destinationContract validated at aggregate boundary'>(
+        destinationContract,
+      ),
+    );
+    if (collection === undefined) continue;
+    throw mongoTargetError(
+      'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      reservedCollectionSummary(collection),
+      { why: reservedCollectionWhy(collection, undefined), meta: { spaceId: space, collection } },
+    );
+  }
+}
 
 /**
  * `migration.ts` default-exports a `Migration` subclass whose `operations`
@@ -50,6 +134,7 @@ setFallbackTemporal(fallbackTemporal);
 export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetContract> = {
   ...mongoTargetDescriptorMeta,
   contractSerializer: new MongoTargetContractSerializer(),
+  contractSpace: prismaCollectionsSpace,
   schemaVerifier: new MongoTargetSchemaVerifier(),
   migrations: {
     createPlanner(_adapter: MongoControlAdapter<'mongo'>) {
@@ -108,10 +193,17 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           perSpaceOptions,
           expectedDatabasePolicies,
         }): Promise<MigrationRunnerResult> {
+          ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
+          const writesPolicies = perSpaceOptions.some(
+            ({ databasePolicies }) => databasePolicies !== undefined,
+          );
+          const signaturesBefore = writesPolicies
+            ? await family.readAllSignatures({ driver })
+            : undefined;
           if (expectedDatabasePolicies !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
             const checked = await checkDatabasePolicies(
-              cachedDeps.signatureOps,
+              cachedDeps.prismaCollectionOps,
               expectedDatabasePolicies,
             );
             if (!checked.ok) return notOk(checked.failure);
@@ -126,6 +218,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             value: MigrationRunnerPerSpaceSuccessValue;
           }> = [];
           let changedDatabase = false;
+          let policiesInForce = expectedDatabasePolicies;
           for (let i = 0; i < perSpaceOptions.length; i++) {
             const spaceOptions = perSpaceOptions[i];
             if (!spaceOptions) continue;
@@ -141,14 +234,25 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
               ...runnerOptions,
               scopeVerifyResult,
               databaseChangedBefore: changedDatabase,
-              ...ifDefined('policiesInForce', expectedDatabasePolicies),
+              ...ifDefined('policiesInForce', policiesInForce),
             });
             if (!result.ok) {
               return notOk(withFailingSpace(result.failure, space));
             }
+            policiesInForce = spaceOptions.databasePolicies ?? policiesInForce;
             const { changedDatabase: spaceChanged, ...value } = result.value;
             changedDatabase ||= spaceChanged;
             perSpaceResults.push({ space, value });
+          }
+          if (signaturesBefore !== undefined) {
+            const moved = signatureMovedByAnotherRun(
+              signaturesBefore,
+              await family.readAllSignatures({ driver }),
+              new Map(
+                perSpaceOptions.map(({ space, plan }) => [space, plan.destination.storageHash]),
+              ),
+            );
+            if (moved !== undefined) return notOk(withDatabaseUnchanged(moved, false));
           }
           return ok({ perSpaceResults });
         },

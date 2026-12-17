@@ -1,4 +1,4 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { SqlConnectionError } from '@internal/sql-errors';
 import type {
   ContractSignatureReadResult,
@@ -27,7 +27,7 @@ const contract = createTestContract({ storageHash: 'signature-before-connection'
 
 class RawConnectionRuntime extends SqlRuntimeBase {
   rawConnection(): Promise<SqlConnection> {
-    return this.acquireRawConnection();
+    return this.ea_acquireRawConnection();
   }
 }
 

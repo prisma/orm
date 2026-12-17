@@ -6,15 +6,14 @@ import {
 import {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
-  prismaSchemaPathWithoutCapabilities,
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
 } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
-  requiredCapabilitiesFix,
-  requiredCapabilitiesFor,
+  capabilitiesBlockMissing,
+  requiredCapabilitiesBesideSchemaFor,
 } from '@internal/sql-contract/required-capabilities';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContractFromPath } from '@internal/sql-contract-ts/config-types';
@@ -24,31 +23,29 @@ import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
+import { capabilityMixins } from '../contract/capability-mixins';
 import { requiredCapabilityLists } from '../contract/required-capability-lists';
-import {
-  configModule,
-  contractBuilderModule,
-  contractTypesModule,
-  controlComponents,
-} from './components';
+import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { moduleBase } from './module-base';
 
 /**
- * A contract entry of a SQLite config: a Prisma schema (`.prisma`, a glob or a directory) lists the capabilities it requires here, in `requiredCapabilities`; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
+ * A contract entry of a SQLite config: a Prisma schema (`.prisma` or a glob) lists the capabilities it requires in a `capabilities` block, or here, in `requiredCapabilities`, but not in both; a TypeScript contract (`.ts`) lists them in `defineContract`, so its entry takes none.
  */
 export type SqliteContractEntry<Path extends string = string> = {
   readonly path: Path;
 } & (Path extends `${string}.ts`
   ? { readonly requiredCapabilities?: never }
-  : { readonly requiredCapabilities: RequiredCapabilities });
+  : { readonly requiredCapabilities?: RequiredCapabilities });
 
 /** The options of the SQLite `defineConfig`. */
 export interface SqliteConfigOptions<Path extends string = string> {
-  /** A TypeScript contract's path, or a contract entry: a Prisma schema's entry lists the capabilities the contract requires. */
-  readonly contract: `${string}.ts` | SqliteContractEntry<Path>;
+  /** A contract's path, or a contract entry: a Prisma schema lists the capabilities the contract requires in a `capabilities` block, or in its entry. */
+  readonly contract: string | SqliteContractEntry<Path>;
   readonly output?: string;
   readonly db?: {
     readonly connection?: string;
+    /** Whether commands that change the database store each migration's contract in it. Unset, where the target can store them. */
+    readonly ledgerContracts?: boolean;
   };
   readonly extensions?: readonly ControlExtensionDescriptor<'sql', 'sqlite'>[];
   readonly migrations?: {
@@ -62,22 +59,16 @@ interface UntypedEntry {
   readonly requiredCapabilities?: unknown;
 }
 
-const fix = requiredCapabilitiesFix(configModule, requiredCapabilityLists);
-
 function contractEntryOf(contract: unknown): UntypedEntry {
-  if (typeof contract === 'string') {
-    const extension = extname(contract);
-    if (extension === '.ts' || isOtherTypescriptExtension(extension)) return { path: contract };
-    throw prismaSchemaPathWithoutCapabilities(contract, fix);
-  }
+  if (typeof contract === 'string') return { path: contract };
   if (typeof contract === 'object' && contract !== null && Object.hasOwn(contract, 'path')) {
     const entry = blindCast<UntypedEntry, 'an object with a path is a contract entry'>(contract);
     if (typeof entry.path === 'string') return entry;
   }
-  throw contractNeitherPathNorEntry(contract, fix);
+  throw contractNeitherPathNorEntry(contract, requiredCapabilityLists);
 }
 
-/** The SQLite `defineConfig`. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema's entry: a `.prisma` file, a folder of them, or a glob, with the capabilities the contract requires. */
+/** The SQLite `defineConfig`. The contract is a TypeScript contract in a `.ts` file, or a Prisma schema: a `.prisma` file or a glob. A schema that lists its capabilities neither in a `capabilities` block nor in its entry is refused when the contract is loaded. */
 export function defineConfig<const Path extends string>(
   options: SqliteConfigOptions<Path>,
 ): PrismaConfig<'sql', 'sqlite'> {
@@ -100,14 +91,24 @@ export function defineConfig<const Path extends string>(
           createNamespace: sqliteCreateNamespace,
           enumInferenceCodecs: { text: SQLITE_TEXT_CODEC_ID, int: SQLITE_INTEGER_CODEC_ID },
           composedExtensionPackRefs: extensions,
-          requiredCapabilities: requiredCapabilitiesFor(
-            blindCast<
-              RequiredCapabilities | undefined,
-              'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
-            >(entry.requiredCapabilities),
-            `beside the contract path '${entry.path}' in the config`,
-            fix,
+          ...ifDefined(
+            'requiredCapabilities',
+            entry.requiredCapabilities === undefined
+              ? undefined
+              : requiredCapabilitiesBesideSchemaFor(
+                  blindCast<
+                    RequiredCapabilities,
+                    'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
+                  >(entry.requiredCapabilities),
+                  `beside the contract path '${entry.path}' in the config`,
+                  requiredCapabilityLists,
+                ),
           ),
+          capabilityMixins,
+          missingRequiredCapabilities: {
+            kind: 'refuse',
+            message: capabilitiesBlockMissing(requiredCapabilityLists),
+          },
         });
 
   return coreDefineConfig({

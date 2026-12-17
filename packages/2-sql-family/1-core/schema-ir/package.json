@@ -1,7 +1,7 @@
 {
   "name": "@internal/sql-schema-ir",
   "private": true,
-  "version": "8.0.0-rc.28",
+  "version": "8.0.0-rc.29",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -16,14 +16,14 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/contract": "workspace:8.0.0-rc.28",
-    "@internal/framework-components": "workspace:8.0.0-rc.28",
-    "@internal/utils": "workspace:8.0.0-rc.28"
+    "@internal/contract": "workspace:8.0.0-rc.29",
+    "@internal/framework-components": "workspace:8.0.0-rc.29",
+    "@internal/utils": "workspace:8.0.0-rc.29"
   },
   "devDependencies": {
-    "@repo/test-utils": "workspace:8.0.0-rc.28",
-    "@repo/tsconfig": "workspace:8.0.0-rc.28",
-    "@repo/tsdown": "workspace:8.0.0-rc.28",
+    "@repo/test-utils": "workspace:8.0.0-rc.29",
+    "@repo/tsconfig": "workspace:8.0.0-rc.29",
+    "@repo/tsdown": "workspace:8.0.0-rc.29",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
@@ -43,7 +43,9 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./family-wiring": "./dist/exports/family-wiring.mjs",
     "./naming": "./dist/exports/naming.mjs",
+    "./test": "./dist/exports/test.mjs",
     "./types": "./dist/exports/types.mjs",
     "./package.json": "./package.json"
   },

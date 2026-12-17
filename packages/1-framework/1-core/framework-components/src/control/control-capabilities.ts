@@ -1,6 +1,6 @@
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import type { ControlTargetDescriptor } from './control-descriptors';
-import type { ControlFamilyInstance } from './control-instances';
+import type { ControlDriverInstance, ControlFamilyInstance } from './control-instances';
 import type { MigrationPlanOperation, TargetMigrationsCapability } from './control-migration-types';
 import type { OperationPreview } from './control-operation-preview';
 import type { CoreSchemaView } from './control-schema-view';
@@ -86,6 +86,23 @@ export function hasPslContractBuild<TFamilyId extends string, TSchemaIR>(
 }
 
 /**
+ * Capability declaring that a family keeps a contract store in the database: it stores the destination contract of every migration its runner is handed one for, before that migration's ledger row, and reads one back by its storage hash.
+ */
+export interface ContractStoreCapable<TFamilyId extends string = string> {
+  /** The contract JSON stored under `storageHash`, as stored, or `undefined` when none is. */
+  readContract(options: {
+    readonly driver: ControlDriverInstance<TFamilyId, string>;
+    readonly storageHash: string;
+  }): Promise<unknown>;
+}
+
+export function hasContractStore<TFamilyId extends string, TSchemaIR>(
+  instance: ControlFamilyInstance<TFamilyId, TSchemaIR>,
+): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & ContractStoreCapable<TFamilyId> {
+  return 'readContract' in instance && typeof Reflect.get(instance, 'readContract') === 'function';
+}
+
+/**
  * Capability declaring that a family can render a textual preview of migration
  * operations for the CLI's "DDL preview" output. SQL families emit
  * `language: 'sql'` statements; Mongo families emit `language: 'mongodb-shell'`.
@@ -113,7 +130,9 @@ export function hasOperationPreview<TFamilyId extends string, TSchemaIR>(
  * - `auxiliary`: a secondary part of an entity (an index, a default, a key).
  * - `structural`: a cross-cutting object (an access policy, a tree root) that
  *   is the owning space's own concern, never a sibling's unclaimed entity —
- *   its extras fail verify in both modes.
+ *   its extras that reach the verdict fail verify in both modes. A target may
+ *   leave out of its diff an extra that belongs to an undeclared entity, so it
+ *   is reported only through that entity.
  */
 export type DiffSubjectGranularity = 'namespace' | 'entity' | 'field' | 'auxiliary' | 'structural';
 

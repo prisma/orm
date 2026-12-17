@@ -5,11 +5,11 @@ import type {
   SqlMigrationPlanOperationStep,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { CheckExpectation } from '@internal/framework-components/control';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import {
-  type CodecRef,
   DdlColumn,
   FunctionColumnDefault,
   LiteralColumnDefault,

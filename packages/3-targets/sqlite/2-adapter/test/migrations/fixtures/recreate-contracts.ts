@@ -1,6 +1,11 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { ReferentialAction, StorageColumn } from '@internal/sql-contract/types';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';

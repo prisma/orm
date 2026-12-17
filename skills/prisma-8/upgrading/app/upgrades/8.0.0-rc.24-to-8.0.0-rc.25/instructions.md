@@ -503,6 +503,8 @@ import type { PrismaConfig } from '@prisma/orm-toolchain/cli/config-types';
 const config: PrismaConfig<'sql', 'postgres'> = defineConfig({ /* ... */ });
 ```
 
+Prisma 8.0 no longer publishes `PrismaConfig` on `@prisma/orm-toolchain/cli/config-types`. Drop the annotation: the facade's `defineConfig` already returns the config's type.
+
 
 ## Generated files import from the module the facade names
 
@@ -534,7 +536,9 @@ Leave the copies of the contract kept beside each migration, under `migrations/s
 
 This applies only to a config that imports `defineConfig` from `@prisma/orm-framework/config/config-types` or `@prisma/orm-toolchain/cli/config-types` and passes the family, target, adapter and driver itself. A config that calls a target package's `defineConfig` already names both modules.
 
-Add `typesModule` to the `contract` section and `module` to the `migrations` section of the object passed to that `defineConfig`, leaving the rest of the file as it is:
+Prisma 8.0 keeps publishing the generic `defineConfig` on `@prisma/orm-toolchain/cli/config-types`, for a config that names its own family, target, adapter and driver. A config that fits its facade's options may instead import `defineConfig` from the facade's `config` path, such as `@prisma/orm-postgres/config`, which supplies those four itself.
+
+If you keep the generic `defineConfig`, add `typesModule` to the `contract` section and `module` to the `migrations` section of the object passed to it, leaving the rest of the file as it is. A config that switched to the facade's `config` skips this step: the facade sets both itself, and its `migrations` option takes only `dir`.
 
 ```ts
 defineConfig({

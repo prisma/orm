@@ -6,7 +6,8 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   type AuthoringTypeNamespace,
   isAuthoringTypeAliasDescriptor,
@@ -15,7 +16,7 @@ import {
 } from '@internal/framework-components/authoring';
 import { dataTypeParams } from '@internal/framework-components/codec';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { printPsl } from '@internal/psl-printer';
 import { isSqlDataType } from '@internal/sql-contract/data-type';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -55,9 +56,9 @@ const AUTHORED_TYPES = [
   'Int',
   'BigInt',
   'Float',
-  'NumericString',
-  'NumericString(10)',
-  'NumericString(10, 2)',
+  'NumericBigNumber',
+  'NumericBigNumber(10)',
+  'NumericBigNumber(10, 2)',
   'Json',
   'Jsonb',
   'Bytes',

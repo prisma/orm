@@ -1,30 +1,41 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { withSignatureReadErrorHandling } from '@internal/errors/execution';
+import { unlessPrismaContractSpace } from '@internal/family-sql/control';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
+import { isPrismaContractSpace } from '@internal/framework-components/control';
 import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
-import { MARKER_TABLE_NAME } from '@internal/target-mysql/control-tables';
+import {
+  PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS,
+  PRISMA_TABLE_NAMES,
+} from '@internal/target-mysql/contract-free';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
 import { structuredError } from '@internal/utils/structured-error';
+import {
+  type PrismaTablesState,
+  readPrismaTablesState,
+  readSignaturesTable,
+  type StatementRunner,
+} from './prisma-tables-state';
 
-/** What reading the signature needs of a connection: one statement at a time, its rows returned whole. */
-export interface ContractSignatureQuery {
-  query<Row = Record<string, unknown>>(
-    sql: string,
-    params?: readonly unknown[],
-  ): Promise<{ readonly rows: Row[] }>;
-}
+const SIGNATURE_COLUMNS = [...PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS, 'signed_at'] as const;
 
-const SIGNATURE_COLUMNS =
-  'space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants';
+/** A read of a space's signature, which for tables of the Prisma contract space's earlier contract still there names them, so its error names what that one look saw. */
+export type MysqlSignatureReadResult =
+  | Exclude<ContractSignatureReadResult, { readonly kind: 'earlier-contract' }>
+  | { readonly kind: 'earlier-contract'; readonly tablesLeft: readonly string[] };
 
-/** Whether the connection's database has the table `name`. */
-export async function tableExists(driver: ContractSignatureQuery, name: string): Promise<boolean> {
-  const { rows } = await driver.query(
-    'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
-    [name],
+/** What the Prisma contract space's tables say before a read of `space`: for any space but `_prisma`, whether tables of the space's earlier contract are still there too. */
+async function readPrismaTablesStateFor(
+  driver: StatementRunner,
+  space: string | undefined,
+): Promise<PrismaTablesState> {
+  return (
+    (await unlessPrismaContractSpace(space, () => readPrismaTablesState(driver))) ?? {
+      signaturesTable: await readSignaturesTable(driver),
+      releaseCandidateTablesLeft: undefined,
+    }
   );
-  return rows.length > 0;
 }
 
 export function parseJsonColumn(column: string, text: unknown): unknown {
@@ -41,48 +52,62 @@ export function parseJsonColumn(column: string, text: unknown): unknown {
   }
 }
 
-/** A signature row as MySQL's text arrives, in the shape the family's signature parser reads. */
+/** A row of `prisma_signatures` as MySQL's text arrives, in the shape the family's signature parser reads: its `signed_at` is the record's `updated_at`. A row read without `signed_at`, as the Prisma contract space's is, carries the read's time. */
 export function decodeMysqlSignatureRow(
   row: Readonly<Record<string, unknown>>,
 ): ContractSignatureRecord {
-  const canonicalVersion = row['canonical_version'];
-  const updatedAt = row['updated_at'];
+  const { signed_at: signedAt, ...columns } = row;
   return parseContractSignatureRow({
-    ...row,
-    canonical_version:
-      typeof canonicalVersion === 'string' ? Number(canonicalVersion) : canonicalVersion,
-    updated_at: typeof updatedAt === 'string' ? decodeMysqlDatetime(updatedAt) : updatedAt,
+    ...columns,
+    ...(signedAt === undefined
+      ? {}
+      : { updated_at: typeof signedAt === 'string' ? decodeMysqlDatetime(signedAt) : signedAt }),
     invariants: parseJsonColumn('invariants', row['invariants']),
   });
 }
 
-export async function readSignatureRows(
-  driver: ContractSignatureQuery,
+/**
+ * The rows of `prisma_signatures`, of `space` or of every space, read once the table is known to exist. The rows of every space, which include the Prisma contract space's, and that space's own row are read through {@link PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS} only, so a later major that changes `signed_at` does not break the read; their records carry the read's time as `updatedAt`.
+ */
+export async function selectSignatureRows(
+  driver: StatementRunner,
   space: string | undefined,
-): Promise<readonly Readonly<Record<string, unknown>>[] | undefined> {
-  if (!(await tableExists(driver, MARKER_TABLE_NAME))) return undefined;
-  const select = `SELECT ${SIGNATURE_COLUMNS} FROM ${quoteIdentifier(MARKER_TABLE_NAME)}`;
+): Promise<readonly Readonly<Record<string, unknown>>[]> {
+  const columns =
+    space === undefined || isPrismaContractSpace(space)
+      ? PRISMA_CONTRACT_SPACE_SIGNATURE_COLUMNS
+      : SIGNATURE_COLUMNS;
+  const select = `SELECT ${columns.map(quoteIdentifier).join(', ')} FROM ${quoteIdentifier(PRISMA_TABLE_NAMES.signatures)}`;
   const { rows } =
     space === undefined
       ? await driver.query(select)
-      : await driver.query(`${select} WHERE space = ?`, [space]);
+      : await driver.query(`${select} WHERE ${quoteIdentifier('space')} = ?`, [space]);
   return rows;
 }
 
-/** The signature of `space`, or whether the signature table or the space's row is missing. */
+/**
+ * The signature of `space`, or why there is none: the table is missing, the space has no row, or the Prisma contract space is behind, still with tables of its earlier contract, the release candidates', which a command that changes the database brings up to date first. The `_prisma` space's own row is read whatever those tables hold, so the space's migration runs.
+ *
+ * A `prisma_signatures` that lacks a column the Prisma contract space's row is read through, or has it with another data type, was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
+ */
 export async function readSignatureResult(
-  driver: ContractSignatureQuery,
+  driver: StatementRunner,
   space: string,
-): Promise<ContractSignatureReadResult> {
+): Promise<MysqlSignatureReadResult> {
   return withSignatureReadErrorHandling(
-    async () => {
-      const rows = await readSignatureRows(driver, space);
-      if (rows === undefined) return { kind: 'no-table' };
-      const [row] = rows;
+    async (): Promise<MysqlSignatureReadResult> => {
+      const state = await readPrismaTablesStateFor(driver, space);
+      if (state.releaseCandidateTablesLeft !== undefined) {
+        return { kind: 'earlier-contract', tablesLeft: state.releaseCandidateTablesLeft };
+      }
+      if (state.signaturesTable === 'missing') return { kind: 'no-table' };
+      if (isPrismaContractSpace(space) && state.signaturesTable === 'other')
+        return { kind: 'absent' };
+      const [row] = await selectSignatureRows(driver, space);
       return row === undefined
         ? { kind: 'absent' }
         : { kind: 'present', record: decodeMysqlSignatureRow(row) };
     },
-    { space, signatureLocation: MARKER_TABLE_NAME },
+    { space, signatureLocation: PRISMA_TABLE_NAMES.signatures },
   );
 }

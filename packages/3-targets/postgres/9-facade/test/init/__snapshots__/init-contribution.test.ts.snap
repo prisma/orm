@@ -71,6 +71,11 @@ This project is set up for PostgreSQL. Prisma ORM also supports other databases.
 Your data contract is the heart of your application. It lives at [\`src/prisma/contract.prisma\`](src/prisma/contract.prisma) and describes your models:
 
 \`\`\`prisma
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
 model User {
   id       Int     @id @default(autoincrement())
   email    String  @unique
@@ -107,15 +112,12 @@ If you use a framework like Next.js or Vite, the Prisma ORM plugin will do this 
 
 \`\`\`typescript
 import 'dotenv/config';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@internal/postgres/config';
+import { defineConfig as ormConfig } from '@internal/postgres/config';
 import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: {
-      path: "./src/prisma/contract.prisma",
-      requiredCapabilities: [...postgres18, ...postgresDriver],
-    },
+    contract: "./src/prisma/contract.prisma",
     db: {
       connection: process.env['DATABASE_URL']!,
     },
@@ -168,6 +170,11 @@ If this project lives inside a pnpm workspace, a few things are worth knowing:
 
 exports[`templates > per-cell snapshots (FR5.4) > postgres + psl > starterSchema is stable 1`] = `
 "// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
 
 model User {
   id        Int                @id @default(autoincrement())

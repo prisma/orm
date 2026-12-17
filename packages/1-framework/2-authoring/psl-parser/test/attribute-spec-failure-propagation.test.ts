@@ -30,6 +30,7 @@ function build(text: string) {
   });
   const model = symbolTable.defaultNamespace.models['User']!;
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: binderContext(),

@@ -7,10 +7,8 @@ import {
   type MigrationPlanOperation,
   planOriginOf,
 } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
@@ -26,6 +24,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -53,6 +52,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 /** One edge for `plan`; a plan with a dataTransform, which only a migration.ts holds, runs as an application migration. */
@@ -96,8 +96,8 @@ function makeContract(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: storageCollections },
         },
@@ -115,8 +115,8 @@ function bareContract(storageHash: string): MongoContract {
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: {} },
         },
@@ -132,6 +132,7 @@ function planForContract(
 ) {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -358,10 +359,16 @@ describe('MongoMigrationRunner', () => {
       frameworkComponents: [],
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.failure.code).toBe('MIGRATION.SIGNATURE_ORIGIN_MISMATCH');
-    }
+    expect(
+      result.ok ? undefined : { code: result.failure.code, meta: result.failure.meta },
+    ).toEqual({
+      code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+      meta: {
+        signature: { storageHash: 'different' },
+        expectedOriginStorageHash: 'expected',
+        databaseUnchanged: true,
+      },
+    });
   });
 
   it('proceeds when signature exists but plan has no origin (db update path)', async () => {
@@ -437,7 +444,7 @@ describe('MongoMigrationRunner', () => {
       callbacks: {
         async onOperationComplete() {
           await db
-            .collection('_prisma_migrations')
+            .collection('prisma_signatures')
             .updateOne(
               { _id: 'app' as never },
               { $set: { storageHash: 'tampered-by-other-process' } },
@@ -453,7 +460,7 @@ describe('MongoMigrationRunner', () => {
         code: 'MIGRATION.CONCURRENT_CHANGE',
         meta: {
           reason: 'storageHash',
-          space: 'app',
+          spaceId: 'app',
           expectedStorageHash: 'origin',
           foundStorageHash: 'tampered-by-other-process',
           destinationStorageHash: contract.storage.storageHash,
@@ -506,10 +513,7 @@ describe('MongoMigrationRunner', () => {
     expect(signature).not.toBeNull();
     expect(signature?.storageHash).toBe('dest');
 
-    const ledgerEntries = await db
-      .collection('_prisma_migrations')
-      .find({ type: 'ledger' })
-      .toArray();
+    const ledgerEntries = await db.collection('prisma_ledger').find({}).toArray();
     expect(ledgerEntries).toHaveLength(1);
   });
 });
@@ -776,6 +780,7 @@ describe('MongoMigrationRunner - E2E round-trip', () => {
       },
     });
     const ddlResult = planner.plan({
+      spaceId: 'app',
       contract,
       schema: new MongoSchemaIR([], { fromDatabase: false }),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -928,7 +933,7 @@ describe('MongoMigrationRunner - E2E round-trip', () => {
     const docsAfterFirst = await db.collection('accounts').find().toArray();
     expect(docsAfterFirst.every((d) => typeof d['active'] === 'boolean')).toBe(true);
 
-    await db.collection('_prisma_migrations').drop();
+    await db.collection('prisma_signatures').deleteMany({});
 
     const result2 = await runner.execute({
       plan,

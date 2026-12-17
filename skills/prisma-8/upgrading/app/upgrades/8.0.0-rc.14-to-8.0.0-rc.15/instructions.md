@@ -826,6 +826,8 @@ A migration package an earlier version planned keeps the old check in `ops.json`
 
 `mapCaughtMigrationError(error)`, exported from `@prisma/orm-toolchain/cli/control-api` (`@internal/cli/control-api`), returned a CLI error unchanged and `null` for anything else, which the caller wrapped as `CLI.UNEXPECTED`. `errorFromCaught(error, why)`, exported from the same place, does the whole job: it returns a CLI error unchanged, reports any other error with a structured `NAMESPACE.SUBCODE` code as itself, reports anything else as `CLI.UNEXPECTED` with `why` given the error's message, and throws an `InternalError` again. Replace `mapCaughtMigrationError(error) ?? errorUnexpected(...)` with `errorFromCaught(error, (message) => ...)`. A caller that holds a database connection string passes it as `errorFromCaught(error, why, { connection })`, which removes it from every field of the reported error.
 
+Prisma 8.0 no longer publishes `errorFromCaught`: only the toolchain's own commands use it. Code that catches an error from the control client reads the error's structured `code` and message itself. If you need the helper, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ## `sql-with-a-line-comment-gets-a-new-wire-name`
 
 Prisma names an index, check or policy after a hash of its SQL body. Before hashing, it normalizes the body. A body that contains `--` now keeps its line breaks, because a line break ends the comment and so changes what the body means. Every other body normalizes as before.

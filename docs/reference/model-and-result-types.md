@@ -2,15 +2,14 @@
 
 The model is what you wrote in PSL: every field and every relation. Each related model includes its own relations in turn, so no query returns a value of the model type. A query returns the fields it fetched. The default fetch, `db.orm.public.User.first()` or `db.orm.public.User.all()`, returns `Scalars<Model>`: the model without its relations. A fetch with `.include()` returns `Scalars<Model>` plus the relations you asked for. A fetch with `.select()` returns what you selected.
 
-Every type on this page is emitted into `contract.d.ts` or exported by the family package. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
+The model and result types on this page are emitted into `contract.d.ts` or exported by your database package's `components/runtime`; the input types come from its ORM client, as [Input types](#input-types) says. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
 
 ```ts
 import type { models, Models } from './prisma/contract';
-import type { Scalars, Shape } from '@prisma/orm-postgres/family-contract/types';
-import type { ResultType } from '@prisma/orm-postgres/components/runtime';
+import type { ResultType, Scalars, Shape } from '@prisma/orm-postgres/components/runtime';
 ```
 
-On Mongo the imports are `./prisma/contract`, `@prisma/orm-mongo/family-contract`, and `@prisma/orm-mongo/components/runtime`.
+On Mongo the imports are `./prisma/contract` and `@prisma/orm-mongo/components/runtime`.
 
 ## The model
 
@@ -74,7 +73,7 @@ export declare const models: {
 };
 ```
 
-On a database with schemas, such as Postgres, the schema is part of the name: `Models.public_User` and `typeof models.public.User`. A model declared without a schema is in the unbound namespace, written `Models.unbound_User` and `typeof models.__unbound__.User`. This is the same convention as `db.enums.__unbound__.X`. Mongo names its models the same way.
+On a database with schemas, such as Postgres, the schema is part of the name: `Models.public_User` and `typeof models.public.User`. A model declared without a schema is in the unbound namespace, written `Models.unbound_User` and `typeof models.unbound.User`. This is the same convention as `db.enums.unbound.X`. Mongo names its models the same way.
 
 Adding a schema later never renames an existing type.
 

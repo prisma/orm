@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
@@ -12,6 +12,7 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const HASH_A = `4cb4256${'0'.repeat(57)}`;
@@ -100,7 +101,7 @@ function harness(config: Record<string, unknown>) {
 }
 
 describe('migration graph', () => {
-  it('settles as a completed envelope carrying the graph document', async () => {
+  it('settles as a completed envelope carrying the graph, in a result its published schema describes', async () => {
     const dir = await projectDir();
     await seedMigration(join(dir, 'migrations'));
 
@@ -109,18 +110,16 @@ describe('migration graph', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
-      summary: '1 space(s), 2 contract(s), 1 migration(s)',
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('migration graph', run.envelope)).toEqual({
       spaces: [
         {
-          space: 'app',
+          spaceId: 'app',
           contracts: [
-            { hash: EMPTY_CONTRACT_HASH, refs: [] },
-            { hash: HASH_A, refs: [] },
+            { storageHash: EMPTY_CONTRACT_HASH, refs: [] },
+            { storageHash: HASH_A, refs: [] },
           ],
-          migrations: [{ name: MIGRATION_DIR, fromContract: null, toContract: HASH_A }],
+          migrations: [{ dirName: MIGRATION_DIR, migrationHash: expect.any(String), to: HASH_A }],
         },
       ],
     });
@@ -169,6 +168,30 @@ describe('migration graph', () => {
     expect(run.stderr).toContain('\u001B[');
     expect(rendered).toContain('○   4cb4256');
     expect(rendered).toContain(`│↑  ${MIGRATION_DIR}        ∅ → 4cb4256  1 ops`);
+  });
+
+  it('declares in the command list that --dot prints a document, and the command otherwise does not', async () => {
+    const dir = await projectDir();
+
+    const run = await harness(ormConfig()).run(['migration', 'graph', '--help', '--json'], {
+      cwd: dir,
+    });
+
+    expect(run.envelope).toMatchObject({
+      ok: true,
+      result: {
+        commands: [
+          expect.objectContaining({
+            commandPath: 'migration graph',
+            printsDocument: false,
+            flags: expect.arrayContaining([
+              expect.objectContaining({ name: '--dot', printsDocument: true }),
+              expect.objectContaining({ name: '--ascii', printsDocument: false }),
+            ]),
+          }),
+        ],
+      },
+    });
   });
 
   it('puts the DOT text on stdout in human mode', async () => {
@@ -240,9 +263,7 @@ describe('migration graph', () => {
         cwd: dir,
       },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({
@@ -275,10 +296,7 @@ describe('migration graph', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'MIGRATION.SPACE_NOT_FOUND' } });
   });
 
   it('names the narrowed space in the human header', async () => {

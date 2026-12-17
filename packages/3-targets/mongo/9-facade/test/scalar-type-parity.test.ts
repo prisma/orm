@@ -73,6 +73,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       Int64BigInt: { codecId: 'mongo/int64@1' },
       Int64Number: { codecId: 'mongo/int64Number@1' },
       Decimal128: { codecId: 'mongo/decimal128@1' },
+      Decimal128BigNumber: { codecId: 'mongo/decimal128-bignumber@1' },
       Binary: { codecId: 'mongo/binary@1' },
       PlainJson: { codecId: 'mongo/json@1' },
       Bson: { codecId: 'mongo/bson@1' },
@@ -80,7 +81,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       Int: { codecId: 'mongo/int32@1' },
       BigInt: { codecId: 'mongo/int64@1' },
       Float: { codecId: 'mongo/double@1' },
-      Decimal: { codecId: 'mongo/decimal128@1' },
+      Decimal: { codecId: 'mongo/decimal128-bignumber@1' },
       Boolean: { codecId: 'mongo/bool@1' },
       Bytes: { codecId: 'mongo/binary@1' },
       String: { codecId: 'mongo/string@1' },
@@ -119,6 +120,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       'DateTime',
       'Decimal',
       'Decimal128',
+      'Decimal128BigNumber',
       'Double',
       'Duration',
       'DurationString',
@@ -149,7 +151,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.domain.namespaces['__unbound__']?.models['doc']?.fields).toMatchObject({
+    expect(result.value.domain.namespaces['unbound']?.models['doc']?.fields).toMatchObject({
       embedding: { type: { kind: 'scalar', codecId: 'mongo/vector@1', typeParams: { length: 3 } } },
       plain: { type: { kind: 'scalar', codecId: 'mongo/vector@1' } },
     });
@@ -163,7 +165,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               sample: {
                 fields: {
@@ -187,7 +189,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value).toMatchObject({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               post: {
                 fields: {
@@ -205,7 +207,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
       },
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               collection: {
                 post: {
@@ -241,7 +243,7 @@ describe('mongo scalar types derived from the unified namespace', () => {
     expect(result.value.storage).toHaveProperty(
       [
         'namespaces',
-        '__unbound__',
+        'unbound',
         'entries',
         'collection',
         'post',

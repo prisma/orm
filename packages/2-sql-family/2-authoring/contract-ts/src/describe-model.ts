@@ -3,7 +3,7 @@ import type {
   ContractModel,
   ExecutionMutationDefault,
 } from '@internal/contract/types';
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import {
   type FieldNode,

@@ -16,19 +16,21 @@
  * context, per the slice's scope.
  */
 
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   CodecControlHooks,
   FieldStatementColumns,
-  MigrationOperationPolicy,
   SqlPlannerConflict,
   SqlPlannerConflictLocation,
 } from '@internal/family-sql/control';
 import type { DataType, TypeLookups } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
+import type {
+  DiffableNode,
+  MigrationOperationPolicy,
+  SchemaDiffIssue,
+} from '@internal/framework-components/control';
 import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import * as contractFree from '@internal/sql-relational-core/contract-free';
@@ -970,7 +972,7 @@ export function createIndexCallFromNode(
     tableName,
     index.name,
     index.columns !== undefined
-      ? { columns: [...index.columns] }
+      ? { columns: index.columns }
       : { expression: index.expression ?? '' },
     extras,
   );

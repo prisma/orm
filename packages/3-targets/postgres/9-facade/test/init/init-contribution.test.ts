@@ -79,21 +79,21 @@ describe('templates', () => {
       { moduleSpecifier: '@internal/postgres/config', symbol: 'postgresDriver' },
     ];
 
-    it('lists the newest PostgreSQL version’s and the driver’s capabilities beside a Prisma schema contract', () => {
+    it('is the path of a Prisma schema, which lists its required capabilities in its capabilities block', () => {
       const entry = contractEntryOf({
         kind: 'starter',
         mode: 'psl',
         path: './prisma/contract.prisma',
       });
 
-      expect(entry.renderTypeScript()).toBe(
-        `{\n  path: "./prisma/contract.prisma",\n  ${required},\n}`,
+      expect(entry.renderTypeScript()).toBe('"./prisma/contract.prisma"');
+      expect(entry.importRequirements()).toEqual([]);
+      expect(entry.contractValue(configModuleExports)).toBe('./prisma/contract.prisma');
+      expect(contribution.starterContract('psl')).toMatch(
+        new RegExp(
+          `^// use prisma-8\\n\\ncapabilities \\{\\n {2}\\+postgres${POSTGRES_NEWEST_VERSION}\\n {2}\\+postgresDriver\\n\\}\\n\\nmodel User \\{`,
+        ),
       );
-      expect(entry.importRequirements()).toEqual(capabilityImports);
-      expect(entry.contractValue(configModuleExports)).toEqual({
-        path: './prisma/contract.prisma',
-        requiredCapabilities: [...postgres18, ...postgresDriver],
-      });
     });
 
     it('is the path of a TypeScript contract, which lists its required capabilities in defineContract', () => {
@@ -148,13 +148,9 @@ describe('templates', () => {
     });
 
     it('refuses to build its value from a config module that lacks an export its text imports', () => {
-      const entry = contractEntryOf({
-        kind: 'starter',
-        mode: 'psl',
-        path: './prisma/contract.prisma',
-      });
+      const entry = contractEntryOf({ kind: 'prisma7-schema', path: 'prisma/schema.prisma' });
 
-      expect(() => entry.contractValue({ postgresDriver: [] })).toThrow(
+      expect(() => entry.contractValue({ prisma7Schema, postgresDriver: [] })).toThrow(
         expect.objectContaining({
           message: `@internal/postgres/config exports no postgres${POSTGRES_NEWEST_VERSION}, which the config's contract entry imports.`,
         }),
@@ -171,13 +167,11 @@ describe('templates', () => {
 
     it('refuses to build its value from a config module whose export is of the wrong kind', () => {
       const newestList = `postgres${POSTGRES_NEWEST_VERSION}`;
-      const entry = contractEntryOf({
-        kind: 'starter',
-        mode: 'psl',
-        path: './prisma/contract.prisma',
-      });
+      const entry = contractEntryOf({ kind: 'prisma7-schema', path: 'prisma/schema.prisma' });
 
-      expect(() => entry.contractValue({ [newestList]: 'x', postgresDriver: [] })).toThrow(
+      expect(() =>
+        entry.contractValue({ prisma7Schema, [newestList]: 'x', postgresDriver: [] }),
+      ).toThrow(
         expect.objectContaining({
           message: `@internal/postgres/config exports a ${newestList} that is not a list.`,
         }),
@@ -198,7 +192,7 @@ describe('templates', () => {
 
   describe('the quick references show the config init writes', () => {
     const configImports = [
-      `import { defineConfig as ormConfig, postgres${POSTGRES_NEWEST_VERSION}, postgresDriver } from '@internal/postgres/config';`,
+      "import { defineConfig as ormConfig } from '@internal/postgres/config';",
       "import { definePrismaConfig } from 'prisma/config';",
     ].join('\n');
 
@@ -381,9 +375,12 @@ describe('templates', () => {
         const md = quickReferenceFor('psl', 'src/prisma/contract.prisma');
 
         expect(md).toContain('```prisma');
-        expect(md).toContain('model User');
+        expect(md).toContain(
+          `\`\`\`prisma\ncapabilities {\n  +postgres${POSTGRES_NEWEST_VERSION}\n  +postgresDriver\n}\n\nmodel User`,
+        );
         expect(md).toContain('@id @default(autoincrement())');
         expect(md).not.toContain('defineContract');
+        expect(md).not.toContain('requiredCapabilities');
       });
 
       it.each([

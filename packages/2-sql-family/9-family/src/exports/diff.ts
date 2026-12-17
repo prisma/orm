@@ -7,18 +7,8 @@
  * no database connection required.
  */
 
-export type {
-  SqlDiffVerdict,
-  SqlDiffVerdictInput,
-  StorageTypeVerdict,
-  StorageTypeVerdictInput,
-  VerifySqlSchemaByDiffInput,
-} from '../core/diff/schema-verify';
+export type { VerifySqlSchemaByDiffInput } from '../core/diff/schema-verify';
 export {
   classifyDiffSubjectGranularity,
-  classifySqlDiffIssue,
-  computeSqlDiffVerdict,
-  computeStorageTypeVerdict,
   verifySqlSchemaByDiff,
 } from '../core/diff/schema-verify';
-export { arraysEqual } from '../core/diff/sql-schema-diff';

@@ -11,7 +11,6 @@ alwaysApply: false
 The `@internal/cli` package exports several subpaths:
 
 - **`@internal/cli`** (main export): Exports `loadContractFromTs` and `createContractEmitCommand`
-- **`@internal/cli/config-types`**: Exports `defineConfig` and config types
 - **`@internal/cli/commands/*`**: Exports command factory functions (e.g., `createDbIntrospectCommand`, `createDbVerifyCommand`)
 - **`@internal/cli/config-loader`**: Exports `loadConfig` function
 - **`@internal/cli/control-api`**: Exports control-plane API surface used by tooling

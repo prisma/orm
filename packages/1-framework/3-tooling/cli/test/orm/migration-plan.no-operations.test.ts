@@ -39,11 +39,25 @@ async function run(
   options: { readonly storageAsClassInstance?: boolean } = {},
 ) {
   const result = await cli(project, options).run([...args, '--json'], { cwd: project.dir });
-  const terminal = result.json.at(-1);
   return {
     exitCode: result.exitCode,
-    envelope: terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined,
+    envelope: result.envelope,
     data: result.presented?.data,
+  };
+}
+
+/** A run in human output: the data it presents, and the first summary line it prints for people. */
+async function runHuman(
+  project: OfflineProject,
+  args: readonly string[],
+  options: { readonly storageAsClassInstance?: boolean } = {},
+) {
+  const result = await cli(project, options).run(args, { cwd: project.dir });
+  const summary = result.presented?.presentation.human.find((block) => block.kind === 'summary');
+  return {
+    exitCode: result.exitCode,
+    data: result.presented?.data,
+    summary: summary?.kind === 'summary' ? summary.text : undefined,
   };
 }
 
@@ -159,14 +173,13 @@ function writtenWithNoOperations(to: string) {
   return {
     exitCode: 0,
     data: {
-      ok: true,
       noOp: false,
       from: HASH_FROM,
       to,
       operations: [],
       changedStorageEntities: CHANGED_ELEMENT_COORDINATES,
-      summary: NO_OPERATIONS_SUMMARY,
     },
+    summary: NO_OPERATIONS_SUMMARY,
   };
 }
 
@@ -175,7 +188,7 @@ describe('migration plan when the planner produces no operations', () => {
     it('writes a migration with no operations and names what changed in storage', async () => {
       const project = await projectWithHistory();
 
-      const plan = await run(project, ['migration', 'plan']);
+      const plan = await runHuman(project, ['migration', 'plan']);
 
       expect(plan).toMatchObject(writtenWithNoOperations(HASH_TO));
       expect(await migrationsOf(project)).toEqual(
@@ -207,16 +220,14 @@ describe('migration plan when the planner produces no operations', () => {
         });
         await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });
 
-        expect(await run(project, ['migration', 'plan'], { storageAsClassInstance })).toMatchObject(
-          {
-            exitCode: 0,
-            data: {
-              changedStorageEntities: [],
-              summary:
-                'Planned 0 operation(s). The storage the contract describes changed, but the database needs no operation for it, so the migration has none. No storage entity changed; what changed is storage.types.',
-            },
-          },
-        );
+        expect(
+          await runHuman(project, ['migration', 'plan'], { storageAsClassInstance }),
+        ).toMatchObject({
+          exitCode: 0,
+          data: { changedStorageEntities: [] },
+          summary:
+            'Planned 0 operation(s). The storage the contract describes changed, but the database needs no operation for it, so the migration has none. No storage entity changed; what changed is storage.types.',
+        });
       },
     );
 
@@ -241,9 +252,8 @@ describe('migration plan when the planner produces no operations', () => {
           noOp: false,
           operations: [expect.objectContaining({ id: ADDITIVE_OP.id })],
           changedStorageEntities: CHANGED_ELEMENT_COORDINATES,
-          summary: 'Planned 1 operation(s)',
         },
-        summary: { status: 'ok' },
+        summary: { status: 'ok', text: 'Planned 1 operation(s)' },
       });
     });
 
@@ -270,16 +280,22 @@ describe('migration plan when the planner produces no operations', () => {
         orm: offlineConfig({ project, script: { operationsByPlan: [[ADDITIVE_OP], []] } }),
       });
 
-      const plan = await harness.run(['migration', 'plan', '--json'], { cwd: project.dir });
+      const plan = await harness.run(['migration', 'plan'], { cwd: project.dir });
 
-      expect({ exitCode: plan.exitCode, data: plan.presented?.data }).toMatchObject({
+      expect({
+        exitCode: plan.exitCode,
+        data: plan.presented?.data,
+        summary: plan.presented?.presentation.human.find((block) => block.kind === 'summary'),
+      }).toMatchObject({
         exitCode: 0,
         data: {
           from: HASH_FROM,
           to: HASH_TO,
           operations: [],
           changedStorageEntities: CHANGED_ELEMENT_COORDINATES,
-          summary: `Planned baseline (1 operation(s)) + 0 operation(s). ${NO_OPERATIONS_TEXT}`,
+        },
+        summary: {
+          text: `Planned baseline (1 operation(s)) + 0 operation(s). ${NO_OPERATIONS_TEXT}`,
         },
       });
       expect(await migrationsOf(project)).toEqual(
@@ -300,7 +316,7 @@ describe('migration plan when the planner produces no operations', () => {
       });
       await seedOtherContract(project);
 
-      expect(await run(project, ['migration', 'plan', '--to', 'target'])).toMatchObject(
+      expect(await runHuman(project, ['migration', 'plan', '--to', 'target'])).toMatchObject(
         writtenWithNoOperations(HASH_OTHER),
       );
     });
@@ -320,9 +336,9 @@ describe('migration plan when the planner produces no operations', () => {
       });
       await seedOtherContract(project);
 
-      expect(await run(project, ['migration', 'plan', '--from', from, '--to', to])).toMatchObject(
-        writtenWithNoOperations(HASH_OTHER),
-      );
+      expect(
+        await runHuman(project, ['migration', 'plan', '--from', from, '--to', to]),
+      ).toMatchObject(writtenWithNoOperations(HASH_OTHER));
     });
   });
 

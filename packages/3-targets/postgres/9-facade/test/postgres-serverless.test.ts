@@ -12,6 +12,7 @@ type QueryMock = ReturnType<typeof vi.fn>;
 interface RecordedClient {
   readonly database: string | undefined;
   readonly connectionTimeoutMillis: number | undefined;
+  readonly password: unknown;
   readonly connect: QueryMock;
   readonly query: QueryMock;
   readonly end: QueryMock;
@@ -46,9 +47,15 @@ vi.mock('pg', () => {
     end = vi.fn(() => recorded.endImpl());
     readonly database: string | undefined;
     readonly connectionTimeoutMillis: number | undefined;
-    constructor(config?: { database?: string; connectionTimeoutMillis?: number }) {
+    readonly password: unknown;
+    constructor(config?: {
+      database?: string;
+      connectionTimeoutMillis?: number;
+      password?: unknown;
+    }) {
       this.database = config?.database;
       this.connectionTimeoutMillis = config?.connectionTimeoutMillis;
+      this.password = config?.password;
       recorded.clients.push(this);
     }
   }
@@ -209,6 +216,14 @@ describe('postgresServerless connect()', () => {
 
     await first.close();
     await second.close();
+  });
+
+  it('gives the pg.Client it opens the password', async () => {
+    const password = async () => 'token';
+
+    await using _db = await postgresServerless({ contract }).connect({ url, password });
+
+    expect(recorded.clients.map((client) => client.password)).toEqual([password]);
   });
 
   it('never constructs a pg.Pool over a full connect and dispose lifecycle', async () => {
@@ -554,5 +569,52 @@ describe('postgresServerless checks its stack against the contract', () => {
       [expect.objectContaining({ missing: ['conn.pipelining'] })],
       [expect.objectContaining({ missing: ['conn.pipelining'] })],
     ]);
+  });
+});
+
+describe('postgresServerless().connect() refuses a password', () => {
+  const secret = 'hunter2-secret';
+  const host = 'db.example.com';
+
+  function visibleTextOf(error: unknown): string {
+    const { message, why, fix, meta } = error as {
+      message?: string;
+      why?: string;
+      fix?: string;
+      meta?: unknown;
+    };
+    return JSON.stringify({ message, why, fix, meta });
+  }
+
+  it('that is neither a string nor a function, naming only its type', async () => {
+    const serverless = postgresServerless({ contract });
+    const error = await serverless
+      .connect({ url: `postgres://app@${host}/app`, password: { token: secret } } as unknown as {
+        url: string;
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'RUNTIME.BINDING_INVALID',
+      message: 'The password option must be a string or a function',
+      meta: { extension: 'postgres', reason: 'invalid password input', receivedType: 'object' },
+    });
+    expect(visibleTextOf(error)).not.toContain(secret);
+    expect(visibleTextOf(error)).not.toContain(host);
+  });
+
+  it('next to a url that has one, without either password or the url in the error', async () => {
+    const serverless = postgresServerless({ contract });
+    const error = await serverless
+      .connect({ url: `postgres://app:url-secret@${host}/app`, password: secret })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'RUNTIME.BINDING_INVALID',
+      meta: { extension: 'postgres', reason: 'password in url and password option' },
+    });
+    for (const value of [secret, 'url-secret', host]) {
+      expect(visibleTextOf(error)).not.toContain(value);
+    }
   });
 });

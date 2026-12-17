@@ -1,5 +1,5 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
-import { createMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -21,7 +21,21 @@ function recorder(options: RecorderOptions = {}) {
   const driver = {
     familyId: 'sql',
     targetId: 'mysql',
-    async query(sql: string) {
+    async query(sql: string, params: readonly unknown[] = []) {
+      if (sql.includes('information_schema.TABLES')) {
+        return {
+          rows: ['prisma_signatures', 'prisma_config', 'prisma_ledger']
+            .filter((name) => params.includes(name))
+            .map((name) => ({ name })),
+        };
+      }
+      if (/^SELECT 1 FROM `\w+` LIMIT 0$/.test(sql)) return { rows: [] };
+      if (
+        sql.includes('information_schema.COLUMNS') ||
+        sql.includes('FROM `prisma_signatures` WHERE')
+      ) {
+        return { rows: [{ result: '1' }] };
+      }
       const name = sql.startsWith('SELECT GET_LOCK')
         ? 'GET_LOCK'
         : sql.startsWith('SELECT RELEASE_LOCK')
@@ -45,7 +59,6 @@ function recorder(options: RecorderOptions = {}) {
     async close() {},
   } as unknown as SqlControlDriverInstance<'mysql'>;
   const family = {
-    bootstrapControlTableQueries: () => [],
     async readSignature() {
       events.push('readSignature');
       const thrown = options.throwOn?.('readSignature');
@@ -102,7 +115,10 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
       space,
       plan: planFor(space),
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH }, requiredCapabilities: [] } as never,
+      destinationContract: {
+        storage: { storageHash: HASH, namespaces: {} },
+        requiredCapabilities: [],
+      } as never,
       policy: { allowedOperationClasses: ['additive'] },
       frameworkComponents: [],
       migrationEdges: [
@@ -254,7 +270,7 @@ describe('the MySQL migration runner, when something throws', () => {
     const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Signature row is corrupt', {
       fix: 'Delete the row, then run db sign.',
       docsUrl: 'https://pris.ly/signature',
-      meta: { space: 'app' },
+      meta: { spaceId: 'app' },
     });
     let reads = 0;
     const recorded = recorder({
@@ -273,7 +289,7 @@ describe('the MySQL migration runner, when something throws', () => {
       code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
       fix: 'Delete the row, then run db sign.',
       docsUrl: 'https://pris.ly/signature',
-      meta: { space: 'app', failingSpace: 'app', databaseUnchanged: false },
+      meta: { spaceId: 'app', failingSpace: 'app', databaseUnchanged: false },
       released: 'RELEASE_LOCK',
     });
   });
@@ -294,11 +310,7 @@ describe('the MySQL migration runner, when something throws', () => {
           ? {
               storageHash: HASH,
               profileHash: HASH,
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             }
           : null;
@@ -311,7 +323,10 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH }, requiredCapabilities: [] } as never,
+      destinationContract: {
+        storage: { storageHash: HASH, namespaces: {} },
+        requiredCapabilities: [],
+      } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],
@@ -355,11 +370,7 @@ describe('the MySQL migration runner, when something throws', () => {
           ? {
               storageHash: HASH,
               profileHash: HASH,
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             }
           : null;
@@ -372,7 +383,10 @@ describe('the MySQL migration runner, when something throws', () => {
       space,
       plan,
       driver: recorded.driver,
-      destinationContract: { storage: { storageHash: HASH }, requiredCapabilities: [] } as never,
+      destinationContract: {
+        storage: { storageHash: HASH, namespaces: {} },
+        requiredCapabilities: [],
+      } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
       migrationEdges: [],

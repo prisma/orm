@@ -75,8 +75,7 @@ export interface ShellPackageMapping {
    * or, for a package without one, the aggregate synthesized from the listed
    * subpaths. A subpath left off stays importable by the other packages of
    * this shell, which bundle it, but neither it nor its names are published.
-   * `projects/reduce-exported-apis/audit.md` gives the reason for each path a
-   * GA package keeps.
+   * ADR 345 gives the tests a path must pass to be published.
    */
   readonly subpaths?: readonly string[];
   /**
@@ -87,11 +86,24 @@ export interface ShellPackageMapping {
    */
   readonly outsideAggregate?: readonly string[];
   /**
+   * Subpaths the package exports that the shell leaves unpublished on
+   * purpose, each with the reason. A package that lists `subpaths` must
+   * account for every subpath it exports here or there, apart from `test`
+   * subpaths, which `excludedSubpaths` keeps out of every shell.
+   */
+  readonly unpublished?: Readonly<Record<string, string>>;
+  /**
    * Subpaths built into the shell's `dist` but not exported, for code that
    * finds a file at run time through the shell's own `imports` field, such as
    * a script it starts as a separate process.
    */
   readonly privateEntries?: readonly string[];
+  /**
+   * A folder of the package, relative to its directory, whose `*.schema.json` files the shell copies and publishes
+   * as `<entry>/<file>`: the JSON Schemas of the results its commands print under `--json`, which a reader in any
+   * language reads without running code.
+   */
+  readonly schemaFiles?: string;
 }
 
 export interface ShellReexportMapping {
@@ -164,7 +176,7 @@ export type ShellName =
  *
  * Every entry lists its subpaths, so a subpath a platform package adds stays
  * off the facade until someone decides an application needs it.
- * `projects/reduce-exported-apis/audit.md` gives the reason for each.
+ * ADR 345 gives the tests a path must pass to be published.
  */
 const COMMON_FACADE_REEXPORTS: readonly ShellReexportMapping[] = [
   { package: '@internal/contract', entry: 'contract', subpaths: ['types'] },
@@ -296,6 +308,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // contract/internal/format-version, which the aggregate left out, so re-exporting
           // it now would add its names to @prisma/orm-framework/contract.
           outsideAggregate: ['stored-format'],
+          unpublished: {
+            'resolve-domain-model': 'nothing outside its own package imports it',
+          },
         },
         {
           dir: 'packages/1-framework/0-foundation/utils',
@@ -322,46 +337,98 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'types',
             'upgrade-guides',
           ],
+          unpublished: {
+            'result-combinators':
+              'only psl-parser uses `and` and `or`; publishing them later beside `result` is a plain addition',
+          },
         },
-        { dir: 'packages/1-framework/1-core/config', name: '@internal/config', entry: 'config' },
-        { dir: 'packages/1-framework/1-core/errors', name: '@internal/errors', entry: 'errors' },
+        {
+          dir: 'packages/1-framework/1-core/config',
+          name: '@internal/config',
+          entry: 'config',
+          subpaths: ['.', 'config-types'],
+        },
+        {
+          dir: 'packages/1-framework/1-core/errors',
+          name: '@internal/errors',
+          entry: 'errors',
+          subpaths: ['.', 'control', 'execution', 'migration'],
+          unpublished: {
+            'enum-codec-errors': 'only contract-authoring raises this error',
+          },
+        },
         {
           dir: 'packages/1-framework/1-core/framework-components',
           name: '@internal/framework-components',
           entry: 'components',
+          subpaths: [
+            '.',
+            'authoring',
+            'codec',
+            'components',
+            'control',
+            'emission',
+            'execution',
+            'ir',
+            'psl-ast',
+            'runtime',
+            'utils',
+          ],
+          unpublished: {
+            'authoring-namespaces':
+              'only contract-authoring merges and checks authoring namespaces',
+            'tagged-literal': "only psl-parser resolves a backtick string's escapes",
+            'type-choice-messages': 'only psl-parser words its type-choice argument errors with it',
+          },
         },
         {
           dir: 'packages/1-framework/1-core/operations',
           name: '@internal/operations',
           entry: 'operations',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/1-framework/1-core/ts-render',
           name: '@internal/ts-render',
           entry: 'ts-render',
+          subpaths: ['.'],
+          unpublished: {
+            'ts-template-text': 'only framework-components writes TypeScript template literals',
+          },
         },
         {
           dir: 'packages/1-framework/2-authoring/contract',
           name: '@internal/contract-authoring',
           entry: 'contract-authoring',
+          subpaths: ['.'],
         },
-        { dir: 'packages/1-framework/2-authoring/ids', name: '@internal/ids', entry: 'ids' },
+        {
+          dir: 'packages/1-framework/2-authoring/ids',
+          name: '@internal/ids',
+          entry: 'ids',
+          subpaths: ['.', 'runtime'],
+        },
         {
           dir: 'packages/1-framework/2-authoring/psl-parser',
           name: '@internal/psl-parser',
           entry: 'psl-parser',
           subpaths: ['.', 'format', 'interpret', 'syntax'],
+          unpublished: {
+            tokenizer: 'only our maintainers’ documents name it',
+          },
         },
         {
           dir: 'packages/1-framework/2-authoring/psl-printer',
           name: '@internal/psl-printer',
           entry: 'psl-printer',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/3-targets/0-shared/type-implementations',
           name: '@internal/type-implementations',
           entry: 'type-implementations',
           subpaths: [
+            'big-number',
             'boolean',
             'date',
             'decimal',
@@ -397,6 +464,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // commander-era `./cli/commands/*` factories are gone, and the
           // workspace-local standalone bin is not published.
           subpaths: ['.', 'migration-cli', 'control-api', 'config-types', 'init-contribution'],
+          schemaFiles: 'output-schemas',
+          unpublished: {
+            'contract-emit': 'only the Vite plugin, another package of the toolchain, imports it',
+            'control-api/testing': 'nothing imports it',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/cli-telemetry',
@@ -406,17 +478,26 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // the sender as a separate process through the `#cli-telemetry-sender` import.
           subpaths: [],
           privateEntries: ['sender'],
+          unpublished: {
+            '.': 'only the commands of the toolchain import it',
+            sender: 'nothing imports it: the commands start it as a separate process',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/config-loader',
           name: '@internal/config-loader',
           entry: 'config-loader',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/1-framework/3-tooling/emitter',
           name: '@internal/emitter',
           entry: 'emitter',
           subpaths: ['domain-type-generation'],
+          unpublished: {
+            '.': "only other packages of the toolchain, and the repository's publishing tools, import it",
+            'type-expression-safety': 'nothing imports it',
+          },
         },
         // Bundled, not published. Editors reach the language server by
         // spawning the CLI's `lsp` command and talking to it over stdio,
@@ -428,6 +509,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/language-server',
           entry: 'language-server',
           published: false,
+          subpaths: [],
+          unpublished: {
+            '.': 'only the CLI imports it, for its `lsp` command',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/migration',
@@ -446,11 +531,29 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'refs',
             'spaces',
           ],
+          unpublished: {
+            'aggregate-loading': 'only the CLI imports it',
+            'aggregate-planning': 'only the CLI imports it',
+            'aggregate-verification': 'only the CLI imports it',
+            constants: 'only the CLI imports it',
+            'contract-snapshot-store': 'only the CLI imports it',
+            errors: 'only the CLI imports it',
+            graph: 'only the CLI imports it',
+            metadata: 'only the CLI imports it',
+            'migration-reading': 'only the CLI imports it',
+            'migration-writing': 'only the CLI imports it',
+            'migration-graph': 'only the CLI imports it',
+            'ref-files': 'only the CLI imports it',
+            'ref-resolution': 'only the CLI imports it',
+            'space-directories': 'only the CLI imports it',
+            'space-planning': 'only the CLI imports it',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/vite-plugin-contract-emit',
           name: '@internal/vite-plugin-contract-emit',
           entry: 'vite-plugin-contract-emit',
+          subpaths: ['.'],
         },
       ],
     },
@@ -488,23 +591,41 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'types',
             'value-set-derivation-hook',
           ],
+          unpublished: {
+            'refused-value':
+              'only other packages of the SQL family import it, from code an init entrypoint loads, so it stays off the wide `family-wiring` module',
+            'authored-check-naming': 'only other packages of the SQL family import it',
+            factories: 'only tests import it',
+            'index-type-validation': 'only other packages of the SQL family import it',
+            validators: 'only other packages of the SQL family import it',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/1-core/errors',
           name: '@internal/sql-errors',
           entry: 'errors',
+          subpaths: ['.'],
         },
         {
           dir: 'packages/2-sql-family/1-core/operations',
           name: '@internal/sql-operations',
           entry: 'operations',
           subpaths: ['.'],
+          unpublished: {
+            'query-operation-settlement': 'only other packages of the SQL family import it',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/1-core/schema-ir',
           name: '@internal/sql-schema-ir',
           entry: 'schema-ir',
           subpaths: ['naming', 'types'],
+          unpublished: {
+            '.': 'nothing imports it: its names are on the `naming` and `types` subpaths',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-prisma7',
@@ -517,12 +638,23 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-contract-psl',
           entry: 'contract-psl',
           subpaths: ['map-names', 'provider'],
+          unpublished: {
+            '.': 'only tests import it',
+            'attribute-specs': 'only other packages of the SQL family import it',
+            'default-table-name': 'only other packages of the SQL family import it',
+            diagnostics: 'only other packages of the SQL family import it',
+            resolution: 'only other packages of the SQL family import it',
+            'sources-given-no-capabilities': 'only other packages of the SQL family import it',
+          },
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-ts',
           name: '@internal/sql-contract-ts',
           entry: 'contract-ts',
           subpaths: ['config-types', 'contract-builder'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         // Bundled, not published: the family's control descriptor is the one
         // importer, and it lives in this shell.
@@ -531,6 +663,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/sql-contract-emitter',
           entry: 'contract-emitter',
           published: false,
+          subpaths: [],
+          unpublished: {
+            '.': "the family's control descriptor, in this shell, is its one importer",
+          },
         },
         {
           dir: 'packages/2-sql-family/4-lanes/relational-core',
@@ -550,14 +686,31 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'query-operations',
             'types',
           ],
+          unpublished: {
+            'execution-context': 'only other packages of the SQL family import it',
+            functions: 'only other packages of the SQL family import it',
+            middleware: 'only other packages of the SQL family import it',
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
         },
         {
           dir: 'packages/2-sql-family/4-lanes/sql-builder',
           name: '@internal/sql-builder',
           entry: 'builder',
           subpaths: ['runtime', 'types'],
+          unpublished: {
+            '.': 'only tests import it',
+          },
         },
-        { dir: 'packages/2-sql-family/5-runtime', name: '@internal/sql-runtime', entry: 'runtime' },
+        {
+          dir: 'packages/2-sql-family/5-runtime',
+          name: '@internal/sql-runtime',
+          entry: 'runtime',
+          subpaths: ['.'],
+          unpublished: {
+            'family-wiring': 'names only other packages of the SQL family import',
+          },
+        },
         {
           dir: 'packages/2-sql-family/9-family',
           name: '@internal/family-sql',
@@ -583,6 +736,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/3-extensions/sql-orm-client',
           name: '@internal/sql-orm-client',
           entry: 'orm-client',
+          subpaths: ['.'],
         },
       ],
     },
@@ -703,17 +857,56 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'sql-utils',
             'types',
           ],
+          unpublished: {
+            aggregates: 'only other packages of the PostgreSQL target import it',
+            'codec-registry': 'only other packages of the PostgreSQL target import it',
+            'contract-free': 'only other packages of the PostgreSQL target import it',
+            'data-transform': 'only tests import it',
+            'date-time-now-generators': 'only other packages of the PostgreSQL target import it',
+            ddl: 'only other packages of the PostgreSQL target import it',
+            'default-normalizer': 'only other packages of the PostgreSQL target import it',
+            'diff-database-schema': 'only tests import it',
+            errors: 'only other packages of the PostgreSQL target import it',
+            'issue-planner': 'only tests import it',
+            'list-decoder': 'only other packages of the PostgreSQL target import it',
+            'native-type-normalizer': 'only other packages of the PostgreSQL target import it',
+            'op-factory-call': 'only tests import it',
+            planner: 'only tests import it',
+            'planner-ddl-builders': 'only tests import it',
+            'planner-identity-values': 'only tests import it',
+            'planner-produced-postgres-migration': 'only tests import it',
+            'planner-schema-lookup': 'only tests import it',
+            'planner-sql-checks': 'only tests import it',
+            registry: 'only other packages of the PostgreSQL target import it',
+            'render-ops': 'only tests import it',
+            'render-typescript': 'only tests import it',
+            'schema-ir-annotations': 'only tests import it',
+            'rls-policy-sql': 'only other packages of the PostgreSQL target import it',
+            'schema-node-kinds': 'only other packages of the PostgreSQL target import it',
+            'server-version-number': 'only other packages of the PostgreSQL target import it',
+            'signature-lock': 'only other packages of the PostgreSQL target import it',
+            'sql-identifiers': 'only other packages of the PostgreSQL target import it',
+            'sql-literals': 'only other packages of the PostgreSQL target import it',
+            'transaction-isolation': 'only other packages of the PostgreSQL target import it',
+          },
         },
         {
           dir: 'packages/3-targets/postgres/2-adapter',
           name: '@internal/adapter-postgres',
           entry: 'adapter',
           subpaths: ['adapter', 'column-types', 'control', 'runtime'],
+          unpublished: {
+            capabilities: 'nothing imports it',
+            'sql-renderer': 'only the PostgreSQL codec testkit, which is not published, imports it',
+            types: 'only the PostgreSQL codec testkit, which is not published, imports it',
+          },
         },
         {
           dir: 'packages/3-targets/postgres/3-driver',
           name: '@internal/driver-postgres',
           entry: 'driver',
+          subpaths: ['.', 'capabilities', 'connection-password', 'control', 'runtime'],
+          outsideAggregate: ['connection-password'],
         },
       ],
     },

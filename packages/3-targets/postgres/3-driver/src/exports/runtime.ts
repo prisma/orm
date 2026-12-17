@@ -192,10 +192,9 @@ const postgresRuntimeDriverDescriptor: Omit<
 };
 
 export default postgresRuntimeDriverDescriptor;
-export { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
+export type { PostgresPassword } from '../connection-password';
 export type {
   PostgresBinding,
   PostgresDriverCreateOptions,
-  QueryResult,
 } from '../postgres-driver';
 export { createPgClient, createPgPool } from '../session-settings';

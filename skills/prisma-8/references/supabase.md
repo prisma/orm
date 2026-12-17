@@ -39,11 +39,11 @@ The concept: the pack registers the Supabase contract space so your contract can
 // prisma.config.ts
 import { definePrismaConfig } from 'prisma/config';
 import supabasePack from '@prisma/orm-extension-supabase/pack';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+    contract: './src/contract.prisma',
     extensions: [supabasePack],
     migrations: { dir: 'migrations' },
   }),
@@ -55,6 +55,13 @@ export default definePrismaConfig({
 The concept: your models live in your namespaces (`public`); Supabase's live in the pack's (`auth`, `storage`). A relation field typed `supabase:auth.AuthUser` is a **cross-space FK** — the planner emits `REFERENCES "auth"."users"("id")`, and the target table is verified, never migrated. RLS policies are top-level `policy_<operation>` blocks in the same namespace as their target model, and the target model must opt in with `@@rls`. Mirror `examples/supabase/src/contract.prisma`:
 
 ```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
 namespace public {
   model Profile {
     id       Uuid   @id @onCreate(uuid())
@@ -122,7 +129,7 @@ export const db = await supabase({
 });
 ```
 
-Options beyond the basics: `middleware` (same composition as `postgres()` — see `references/runtime.md`; middleware never sees the role-binding `set_config` calls), `poolOptions`, `pg` (BYO `pg.Pool` instead of `url`; a `pg.Client` is rejected with `SUPABASE.CONFIG_INVALID`). Teardown is `await db.close()` / `await using` exactly as in `references/runtime.md` — the same script-hang rules apply.
+Options beyond the basics: `middleware` (same composition as `postgres()` — see `references/runtime.md`; middleware never sees the role-binding `set_config` calls), `poolOptions`, `pg` (BYO `pg.Pool` instead of `url`; a `pg.Client` is rejected with `SUPABASE.CONFIG_INVALID`), `password` (with `url` or `binding: { kind: 'url', url, password }` when the URL has none: a string, or a function that returns one or a promise of one, such as a short-lived token; the same checks as on `postgres()` apply, apart from a `pg.Client`, which fails with `SUPABASE.CONFIG_INVALID` first; for example, `password` next to a `pg.Pool` or with a URL that already has a password fails with `RUNTIME.BINDING_INVALID`). Teardown is `await db.close()` / `await using` exactly as in `references/runtime.md` — the same script-hang rules apply.
 
 ## Workflow — Role-bound queries
 

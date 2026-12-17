@@ -1,9 +1,12 @@
-import type { Contract, LedgerEntryRecord } from '@internal/contract/types';
+import {
+  type Contract,
+  type LedgerEntryRecord,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
+import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
+import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { planEverySpace, planSpacePath } from '../../src/control-api/operations/migrate';
@@ -217,7 +220,7 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-      meta: { spaceId: 'pgvector', signatureHash: EXT_DELETED, targetHash: EXT_HEAD },
+      meta: { spaceId: 'pgvector', signature: { storageHash: EXT_DELETED }, targetHash: EXT_HEAD },
     });
   });
 
@@ -232,7 +235,7 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      signatureHash: APP_DELETED,
+      signature: { storageHash: APP_DELETED },
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       missingMigrations: [],
@@ -261,7 +264,7 @@ describe('planEverySpace', () => {
     expect(readLedger).toHaveBeenCalledWith('app');
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      signatureHash: APP_DELETED,
+      signature: { storageHash: APP_DELETED },
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
       lastGraphHash: APP_A,
@@ -280,7 +283,7 @@ describe('planEverySpace', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope().meta).toEqual({
       spaceId: 'app',
-      signatureHash: APP_DELETED,
+      signature: { storageHash: APP_DELETED },
       targetHash: APP_B,
       change: ['migrate', 'reconcile'],
     });

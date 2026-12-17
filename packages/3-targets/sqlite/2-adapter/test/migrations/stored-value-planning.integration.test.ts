@@ -4,8 +4,9 @@
  * the runner leaves no row holding the old value.
  */
 import { asNamespaceId, type Contract } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { enumType, member } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
@@ -14,7 +15,7 @@ import {
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { buildBoundContract, enumType, member } from '@internal/sql-contract-ts/contract-builder';
+import { buildBoundContract } from '@internal/sql-contract-ts/contract-builder';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
 import sqlitePack from '@internal/target-sqlite/pack';
@@ -186,7 +187,7 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     expect(result.kind === 'success' && result.dataLoss.map(({ subject }) => subject)).toEqual([
       {
         kind: 'enumValue',
-        namespaceId: asNamespaceId('__unbound__'),
+        namespaceId: asNamespaceId('unbound'),
         enum: 'Role',
         member: 'GUEST',
       },
@@ -207,8 +208,8 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     const statement: ResolvedMigrationStatement = {
       kind: 'rename',
       entity: 'enumValue',
-      from: { namespaceId: asNamespaceId('__unbound__'), enum: 'Role', member: 'GUEST' },
-      to: { namespaceId: asNamespaceId('__unbound__'), enum: 'Role', member: 'VISITOR' },
+      from: { namespaceId: asNamespaceId('unbound'), enum: 'Role', member: 'GUEST' },
+      to: { namespaceId: asNamespaceId('unbound'), enum: 'Role', member: 'VISITOR' },
     };
 
     const result = await plan(from, to, [statement]);
@@ -380,7 +381,7 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     expect(result.dataLoss.map(({ subject }) => subject)).toEqual([
       {
         kind: 'enumValue',
-        namespaceId: asNamespaceId('__unbound__'),
+        namespaceId: asNamespaceId('unbound'),
         enum: 'Role',
         member: 'GUEST',
       },
@@ -413,7 +414,7 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     const to = rankContract({ HIGH: 3 });
     await apply(await plan(null, from), from);
     await testDb.driver.query(`INSERT INTO "User" (id, rank) VALUES ('1', 1), ('2', 3)`);
-    const stored = from.domain.namespaces['__unbound__']?.enum?.['Rank']?.members[0]?.value;
+    const stored = from.domain.namespaces['unbound']?.enum?.['Rank']?.members[0]?.value;
 
     const result = await plan(from, to);
     if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));

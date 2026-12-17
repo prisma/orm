@@ -133,6 +133,17 @@ describe('the row a write returns', () => {
     >();
   });
 
+  test('after include, every overload of a read or a create returns the included relation', () => {
+    const posts = Post.include('author');
+    type AuthorRow = CollectionRowOf<typeof posts>;
+    expectTypeOf(posts.all).returns.toEqualTypeOf<AsyncIterableResult<AuthorRow>>();
+    expectTypeOf(posts.first).returns.toEqualTypeOf<Promise<AuthorRow | null>>();
+    expectTypeOf(posts.firstOrThrow).returns.toEqualTypeOf<Promise<AuthorRow>>();
+    expectTypeOf(posts.create).returns.toEqualTypeOf<Promise<AuthorRow>>();
+    expectTypeOf(posts.createAll).returns.toEqualTypeOf<AsyncIterableResult<AuthorRow>>();
+    expectTypeOf(posts.upsert).returns.toEqualTypeOf<Promise<AuthorRow>>();
+  });
+
   test('after select, a write returns the selected fields', async () => {
     const posts = Post.published().select('id');
     expectTypeOf(await posts.updateFirst({ title: 'x' })).toEqualTypeOf<{ id: number } | null>();

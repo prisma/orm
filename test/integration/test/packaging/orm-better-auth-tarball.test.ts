@@ -139,7 +139,7 @@ describe('the Better Auth adapter installed next to the SQLite facade', () => {
       import { mkdirSync } from 'node:fs';
       import { betterAuth } from 'better-auth';
       import { prismaAdapter } from '${adapter}';
-      import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
+      import { defineConfig } from '${facade}/config';
       import { createSqliteControlClient } from '${facade}/control';
       import sqlite from '${facade}/runtime';
       import { contractFromJson } from '${facade}/static';
@@ -181,7 +181,7 @@ describe('the Better Auth adapter installed next to the SQLite facade', () => {
       import { betterAuth } from 'better-auth';
       import { twoFactor } from 'better-auth/plugins';
       import { prismaAdapter } from '${adapter}';
-      import { defineConfig, sqlite3_38, sqliteDriver } from '${facade}/config';
+      import { defineConfig } from '${facade}/config';
       import { createSqliteControlClient } from '${facade}/control';
       import sqlite from '${facade}/runtime';
       import { contractFromJson } from '${facade}/static';

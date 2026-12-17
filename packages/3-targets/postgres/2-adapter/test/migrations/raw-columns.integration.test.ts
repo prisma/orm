@@ -1,7 +1,12 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY, type MigrationOperationPolicy } from '@internal/family-sql/control';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageColumnInput } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -21,6 +26,7 @@ import {
   synthEdges,
   testTimeout,
 } from './fixtures/runner-fixtures';
+import { createVectorTypeInPdb } from './fixtures/vector-type-in-pdb';
 
 const table = 'Shapes';
 
@@ -88,6 +94,8 @@ describe('raw columns', { concurrent: false }, () => {
 
   beforeEach(async () => {
     driver = await createDriver(database.connectionString);
+    await driver.query('RESET search_path');
+    await driver.query('DROP SCHEMA IF EXISTS pdb CASCADE');
     await resetDatabase(driver);
   }, testTimeout);
 
@@ -246,6 +254,62 @@ describe('raw columns', { concurrent: false }, () => {
     const result = verify(contract, await introspect(contract));
 
     expect(result.schema.issues).toEqual([]);
+  });
+
+  it('creates, changes and verifies a raw extension type named with its schema, beside pgvector', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('CREATE EXTENSION vector');
+    await createVectorTypeInPdb(driver!);
+    const before = contractOf({ embedding: raw('pdb.vector(8)'), other: raw('vector(3)') });
+    const after = contractOf({ embedding: raw('pdb.vector(9)'), other: raw('pdb.vector(3)[]') });
+    const issuesOnPath = async (contract: Contract<SqlStorage>, searchPath: string) => {
+      await driver!.query(`SET search_path TO ${searchPath}`);
+      return verify(contract, await introspect(contract)).schema.issues;
+    };
+
+    await migrate(before, emptySchema);
+    const created = await issuesOnPath(before, 'public');
+    await driver!.query(`ALTER TABLE "${table}" DROP COLUMN "other", ADD COLUMN "other" text[]`);
+    await migrate(after, await introspect(after), TYPE_CHANGE_POLICY);
+    const changed = await issuesOnPath(after, 'public');
+    const onPath = await issuesOnPath(after, 'public, pdb');
+
+    expect({ created, changed, onPath }).toEqual({
+      created: [],
+      changed: [],
+      onPath: [],
+    });
+  });
+
+  it('reports a column of the type another extension has under the same name', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('CREATE EXTENSION vector');
+    await createVectorTypeInPdb(driver!);
+    await driver!.query(
+      `CREATE TABLE "${table}" ("id" int4 PRIMARY KEY, "ours" vector(3), "theirs" pdb.vector(3))`,
+    );
+    const swapped = contractOf({ ours: raw('pdb.vector(3)'), theirs: raw('vector(3)') });
+
+    const { issues } = verify(swapped, await introspect(swapped)).schema;
+
+    expect(issues.map((issue) => issue.explanation?.text)).toEqual([
+      'The column type is "pdb.vector(3)", but the database reports "public.vector(3)". A type named by its catalog text is compared with the text the database reports, exactly.',
+      'The column type is "vector(3)", but the database reports "pdb.vector(3)". A type named by its catalog text is compared with the text the database reports, exactly.',
+    ]);
+  });
+
+  it('verifies a raw extension type off the search_path by its name alone, when the name finds no other type', {
+    timeout: testTimeout,
+  }, async () => {
+    await createVectorTypeInPdb(driver!);
+    await driver!.query(
+      `CREATE TABLE "${table}" ("id" int4 PRIMARY KEY, "embedding" pdb.vector(8))`,
+    );
+    const contract = contractOf({ embedding: raw('vector(8)') });
+
+    expect(verify(contract, await introspect(contract)).schema.issues).toEqual([]);
   });
 
   it('rolls back a migration whose raw text adds a column clause, since verify then finds another type', {

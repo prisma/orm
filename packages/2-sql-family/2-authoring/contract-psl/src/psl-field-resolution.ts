@@ -1,4 +1,5 @@
 import type { ExecutionMutationDefaultPhases } from '@internal/contract/types';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import type {
   AuthoringContributions,
   DataTypeSupport,
@@ -25,11 +26,8 @@ import {
 import type { PslSources } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
-import {
-  type AuthoredColumnDefault,
-  type EnumTypeHandle,
-  storedAsListColumn,
-} from '@internal/sql-contract-ts/contract-builder';
+import type { AuthoredColumnDefault } from '@internal/sql-contract-ts/contract-builder';
+import { storedAsListColumn } from '@internal/sql-contract-ts/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -109,7 +107,8 @@ export interface CollectResolvedFieldsInput {
   readonly binder: Binder;
   readonly scalarColumnDescriptors: ReadonlyMap<string, ColumnDescriptor>;
   readonly enumHandles: ReadonlyMap<BlockSymbol, EnumTypeHandle>;
-  readonly capabilities: readonly string[];
+  /** `undefined` when the list is not known; the checks that read it are then skipped. */
+  readonly capabilities: readonly string[] | undefined;
   /** The model's resolved namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref value-set scoping. */
   readonly namespaceId?: string;
   /** Extension entities already lowered, keyed by namespace id — forwarded to `resolveFieldTypeDescriptor` for entity-ref type-constructor resolution (e.g. `pg.enum(Ref)`). */
@@ -336,7 +335,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
         );
       }
     } else if (isListField) {
-      if (!capabilities.includes(`${DATABASE}.scalarList`)) {
+      if (capabilities !== undefined && !capabilities.includes(`${DATABASE}.scalarList`)) {
         diagnostics.push({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(

@@ -13,7 +13,6 @@ import {
   renderPreviewStatement,
 } from '../../utils/formatters/migrations';
 import { runCommandAction } from '../../utils/next-actions';
-import { plannerWarningText } from '../../utils/planner-warning-text';
 import { declaredSettingsText } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
 import {
@@ -120,13 +119,6 @@ function operationBlocks(result: MigrationCommandResult): readonly Block[] {
     { kind: 'tree', roots: result.plan.operations.map(operationNode) },
     ...destructiveWarningBlocks(hasDestructive),
   ];
-}
-
-/** What the planner flagged without refusing to plan it, each its summary followed by its why. */
-function plannerWarningBlocks(result: MigrationCommandResult): readonly Block[] {
-  return (result.plannerWarnings ?? []).map(
-    (warning): Block => ({ kind: 'summary', status: 'warn', text: plannerWarningText(warning) }),
-  );
 }
 
 /** The statements a database would run, printed verbatim rather than laid out. */
@@ -291,7 +283,6 @@ function planBlocks(
   const planned = result.plannedAdvanceRef;
   return [
     { kind: 'summary', status: 'ok', text: planSummaryText(result) },
-    ...plannerWarningBlocks(result),
     ...operationBlocks(result),
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
@@ -390,7 +381,6 @@ function applyBlocks(
   const advanced = result.advancedRef;
   return [
     { kind: 'summary', status: 'ok', text: applySummaryText(result) },
-    ...plannerWarningBlocks(result),
     ...operationBlocks(result),
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),

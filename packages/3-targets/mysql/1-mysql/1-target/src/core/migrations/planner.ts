@@ -1,10 +1,10 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CallSubjects,
   exactName,
-  type MigrationOperationPolicy,
   NO_RENAMED_ORIGINS,
   plannerFailure,
+  reservedNameConflicts,
   type SqlMigrationPlanner,
   type SqlMigrationPlannerPlanOptions,
   type SqlPlannerConflict,
@@ -21,6 +21,7 @@ import {
   issueOutcome,
   type MigrationAccessChange,
   type MigrationDataLoss,
+  type MigrationOperationPolicy,
   type MigrationPlanner,
   type MigrationScaffoldContext,
   type MigrationTemporaryValue,
@@ -29,7 +30,6 @@ import {
   type SchemaDiffIssue,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { RelationalSchemaNodeKind, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { mysqlError } from '../errors';
@@ -48,6 +48,7 @@ import {
   TypeScriptRenderableMysqlMigration,
 } from './planner-produced-mysql-migration';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
+import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 
 export type MysqlPlanResult<TargetId extends string = 'mysql'> =
   | {
@@ -160,6 +161,13 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
         },
       ]);
     }
+    const reservedTables = reservedNameConflicts(
+      options.spaceId,
+      options.contract.storage,
+      options.fromContract,
+      MYSQL_RESERVED_TABLES,
+    );
+    if (reservedTables.length > 0) return plannerFailure(reservedTables);
     const [statement] = options.statements;
     if (statement !== undefined) {
       return plannerFailure([statementNotYetSupported(statement)]);

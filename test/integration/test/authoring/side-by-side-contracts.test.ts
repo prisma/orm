@@ -2,8 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import mongoAdapter from '@internal/adapter-mongo/control';
 import postgresAdapter from '@internal/adapter-postgres/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
@@ -295,24 +295,22 @@ describe('side-by-side contract examples', () => {
       const validatedContract = validateEmittedMongoContract(emittedContractJson);
 
       expect(validatedContract.contract.roots).toEqual({
-        posts: { namespace: '__unbound__', model: 'Post' },
-        tasks: { namespace: '__unbound__', model: 'Task' },
-        users: { namespace: '__unbound__', model: 'User' },
+        posts: { namespace: 'unbound', model: 'Post' },
+        tasks: { namespace: 'unbound', model: 'Task' },
+        users: { namespace: 'unbound', model: 'User' },
       });
       expect(
-        validatedContract.contract.domain.namespaces['__unbound__']!.models['User']?.relations[
-          'posts'
-        ],
+        validatedContract.contract.domain.namespaces['unbound']!.models['User']?.relations['posts'],
       ).toMatchObject({
         cardinality: '1:N',
-        to: { namespace: '__unbound__', model: 'Post' },
+        to: { namespace: 'unbound', model: 'Post' },
         on: {
           localFields: ['id'],
           targetFields: ['authorId'],
         },
       });
       expect(
-        validatedContract.contract.domain.namespaces['__unbound__']!.models['User']?.storage,
+        validatedContract.contract.domain.namespaces['unbound']!.models['User']?.storage,
       ).toEqual({
         collection: 'users',
         fields: {
@@ -325,12 +323,12 @@ describe('side-by-side contract examples', () => {
         },
       });
       expect(
-        validatedContract.contract.domain.namespaces['__unbound__']!.models['Post']?.relations[
+        validatedContract.contract.domain.namespaces['unbound']!.models['Post']?.relations[
           'author'
         ],
       ).toMatchObject({
         cardinality: 'N:1',
-        to: { namespace: '__unbound__', model: 'User' },
+        to: { namespace: 'unbound', model: 'User' },
         on: {
           localFields: ['authorId'],
           targetFields: ['id'],
@@ -361,9 +359,9 @@ describe('side-by-side contract examples', () => {
       users: { namespace: 'public', model: 'User' },
     });
     expect(mongoContractJson['roots']).toEqual({
-      posts: { namespace: '__unbound__', model: 'Post' },
-      tasks: { namespace: '__unbound__', model: 'Task' },
-      users: { namespace: '__unbound__', model: 'User' },
+      posts: { namespace: 'unbound', model: 'Post' },
+      tasks: { namespace: 'unbound', model: 'Task' },
+      users: { namespace: 'unbound', model: 'User' },
     });
 
     const postgresModels = (
@@ -375,20 +373,20 @@ describe('side-by-side contract examples', () => {
       mongoContractJson['domain'] as {
         namespaces: Record<string, { models: Record<string, unknown> }>;
       }
-    ).namespaces['__unbound__']!.models;
+    ).namespaces['unbound']!.models;
 
     type SideBySideModel = { relations?: Record<string, unknown> };
     expect((postgresModels['User'] as SideBySideModel | undefined)?.relations).toMatchObject({
       posts: { cardinality: '1:N', to: { namespace: 'public', model: 'Post' } },
     });
     expect((mongoModels['User'] as SideBySideModel | undefined)?.relations).toMatchObject({
-      posts: { cardinality: '1:N', to: { namespace: '__unbound__', model: 'Post' } },
+      posts: { cardinality: '1:N', to: { namespace: 'unbound', model: 'Post' } },
     });
     expect((postgresModels['Post'] as SideBySideModel | undefined)?.relations).toMatchObject({
       author: { cardinality: 'N:1', to: { namespace: 'public', model: 'User' } },
     });
     expect((mongoModels['Post'] as SideBySideModel | undefined)?.relations).toMatchObject({
-      author: { cardinality: 'N:1', to: { namespace: '__unbound__', model: 'User' } },
+      author: { cardinality: 'N:1', to: { namespace: 'unbound', model: 'User' } },
     });
   });
 });

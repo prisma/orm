@@ -138,7 +138,7 @@ export type DiscriminatorValues<
   ? keyof V & string
   : never;
 
-type VariantModelName<
+export type VariantModelName<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,
   VariantValue extends string,
@@ -258,6 +258,22 @@ export type IncludedRow<
   TIncludes extends MongoIncludeSpec<TContract, ModelName> = NoIncludes,
 > = InferRootRow<TContract, ModelName> & IncludeResultFields<TContract, ModelName, TIncludes>;
 
+type PickEach<Row, Keys extends PropertyKey> = Row extends unknown
+  ? Pick<Row, Keys & keyof Row>
+  : never;
+
+/**
+ * The row a read returns. After `select`, it has only the selected fields and the included relations: the projection drops the rest, and drops `_id` unless it is selected.
+ */
+export type SelectedRow<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  TIncludes extends MongoIncludeSpec<TContract, ModelName>,
+  TSelected extends string,
+> = [TSelected] extends [never]
+  ? IncludedRow<TContract, ModelName, TIncludes>
+  : PickEach<IncludedRow<TContract, ModelName, TIncludes>, TSelected | keyof TIncludes>;
+
 export type DefaultModelRow<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
   ModelName extends string & keyof MongoModelsMap<TContract>,
@@ -268,11 +284,25 @@ export type DefaultModelRow<
  */
 type ClosedWhenEmpty<T> = [keyof T] extends [never] ? Record<string, never> : T;
 
-/** The fields an update of the model takes. For a model with no fields, it rejects every key. */
+type VariantUpdateRow<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  VariantValue extends string,
+> = VariantValue extends string
+  ? VariantModelName<TContract, ModelName, VariantValue> extends infer VK extends string &
+      keyof MongoModelsMap<TContract>
+    ? DefaultModelRow<TContract, ModelName> & DefaultModelRow<TContract, VK>
+    : DefaultModelRow<TContract, ModelName>
+  : never;
+
+/** The fields an update of the model, or of its selected variant, takes. For a model with no fields, it rejects every key. */
 export type UpdateInput<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
   ModelName extends string & keyof MongoModelsMap<TContract>,
-> = ClosedWhenEmpty<Partial<DefaultModelRow<TContract, ModelName>>>;
+  TVariantValue extends string = never,
+> = [TVariantValue] extends [never]
+  ? ClosedWhenEmpty<Partial<DefaultModelRow<TContract, ModelName>>>
+  : ClosedWhenEmpty<Partial<Simplify<VariantUpdateRow<TContract, ModelName, TVariantValue>>>>;
 
 type ModelCollectionName<
   TContract extends MongoContract,

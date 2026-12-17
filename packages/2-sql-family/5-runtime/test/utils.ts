@@ -4,18 +4,15 @@ import {
   type ContractModelBase,
   coreHash,
   profileHash,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import type { CodecDescriptor, CodecTrait } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import {
-  instantiateExecutionStack,
-  type RuntimeDriverDescriptor,
-} from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import type { RuntimeDriverDescriptor } from '@internal/framework-components/execution';
 import type { ResultType } from '@internal/framework-components/runtime';
 import { runtimeError } from '@internal/framework-components/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { builtinGeneratorIds } from '@internal/ids';
 import { generateId } from '@internal/ids/runtime';
@@ -92,7 +89,7 @@ function applicationDomainOf(params: {
 }): ApplicationDomain {
   return {
     namespaces: {
-      [params.namespaceId ?? UNBOUND_DOMAIN_NAMESPACE_ID]: { models: params.models ?? {} },
+      [params.namespaceId ?? UNBOUND_NAMESPACE_ID]: { models: params.models ?? {} },
     },
   };
 }
@@ -539,13 +536,13 @@ export function createTestContract(
           ...rest['storage'],
           storageHash: storageHashValue,
           namespaces: rest['storage'].namespaces ?? {
-            __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+            unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
           },
         })
       : new SqlStorage({
           storageHash: storageHashValue,
           namespaces: {
-            __unbound__: createTestSqlNamespace({ id: '__unbound__', entries: { table: {} } }),
+            unbound: createTestSqlNamespace({ id: 'unbound', entries: { table: {} } }),
           },
         }),
     domain: rest['domain'] ?? applicationDomainOf({ models: rest['models'] ?? {} }),

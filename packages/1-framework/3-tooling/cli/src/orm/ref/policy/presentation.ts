@@ -1,5 +1,5 @@
 import { databasePolicyValueText } from '@internal/framework-components/control';
-import type { Block, Presentations, Span, Text, Tone } from '@prisma/cli-engine';
+import type { Block, DataLine, Presentations, Span, Text, Tone } from '@prisma/cli-engine';
 import { relative } from 'pathe';
 import type {
   RefPoliciesOutcome,
@@ -12,7 +12,7 @@ import {
   type PolicySetting,
   type PolicySettingValue,
 } from '../../../utils/policy-settings';
-import { fieldLines } from '../../data-lines';
+import type { MigrationRefPolicyEditOutput, MigrationRefPolicyShowOutput } from '../../output/ref';
 
 const EFFECT_TONE: Readonly<Record<RefPolicyChange['effect'], Tone>> = {
   tightens: 'ok',
@@ -20,13 +20,11 @@ const EFFECT_TONE: Readonly<Record<RefPolicyChange['effect'], Tone>> = {
   unchanged: 'muted',
 };
 
-function dataLines(outcome: RefPoliciesOutcome): readonly string[] {
-  return fieldLines(
-    declaredEntries(outcome.declared).map(([setting, value]) => [
-      setting,
-      typeof value === 'string' ? value : value.join(','),
-    ]),
-  );
+function dataLines(outcome: RefPoliciesOutcome): readonly DataLine[] {
+  return declaredEntries(outcome.declared).map(([setting, value]) => [
+    setting,
+    typeof value === 'string' ? value : value.join(','),
+  ]);
 }
 
 /** A value before the change: one the ref did not declare is shown as the default it stood for. */
@@ -53,18 +51,26 @@ function refHeading(text: string, outcome: RefPoliciesOutcome, cwd: string): Tex
   ];
 }
 
-function presentations(outcome: RefPoliciesOutcome, human: () => readonly Block[]): Presentations {
+function presentations(
+  outcome: RefPoliciesOutcome,
+  output: unknown,
+  human: () => readonly Block[],
+): Presentations {
   return {
     stdout: () => dataLines(outcome),
     next: () => [],
     human,
-    json: () => outcome.result,
+    json: () => output,
   };
 }
 
-export function showPresentations(outcome: RefPoliciesOutcome, cwd: string): Presentations {
+export function showPresentations(
+  outcome: RefPoliciesOutcome,
+  output: MigrationRefPolicyShowOutput,
+  cwd: string,
+): Presentations {
   const { ref } = outcome.result;
-  return presentations(outcome, () => [
+  return presentations(outcome, output, () => [
     { kind: 'summary', status: 'info', text: refHeading('Policies ref ', outcome, cwd) },
     {
       kind: 'fields',
@@ -107,6 +113,7 @@ function changesCard(changes: readonly RefPolicyChange[]): Block {
 /** What a `set` or `delete` did to the ref file, and what it did not do to any database. */
 export function editPresentations(
   outcome: RefPoliciesOutcome,
+  output: MigrationRefPolicyEditOutput,
   cwd: string,
   wording: {
     /** Why nothing changed, after "ref <name>". */
@@ -115,7 +122,7 @@ export function editPresentations(
   },
 ): Presentations {
   const { ref, changes } = outcome.result;
-  return presentations(outcome, () =>
+  return presentations(outcome, output, () =>
     changes.length === 0
       ? [
           {

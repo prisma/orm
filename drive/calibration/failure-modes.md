@@ -1009,7 +1009,7 @@ Per-repo stop conditions beyond the canonical ones:
 
 **Root cause.** The message was written from inside the code that raises it, using the names in scope there. Reviews checked that the message was true and tested, not whether a user could act on it. Six review rounds and an automated reviewer passed the first example; the operator caught it after approving.
 
-**Detection signal.** In the diff's user-facing strings (`summary`, `why`, `fix`, diagnostics, and docs that quote them): a function name used as a noun the user owns ("this X", "its X", "the X of"), or an internal noun (lowering, adapter, component, provider, registry, descriptor, an internal id such as `__unbound__`).
+**Detection signal.** In the diff's user-facing strings (`summary`, `why`, `fix`, diagnostics, and docs that quote them): a function name used as a noun the user owns ("this X", "its X", "the X of"), or an internal noun (lowering, adapter, component, provider, registry, descriptor, an internal id such as `__unspecified__`).
 
 **Mitigation.** Every implementer and reviewer brief for a dispatch that adds or changes a user-facing message says: read each message as a user who has never seen our source; it must say what the user has, what is wrong with it, and what to change. Naming an API inside an instruction ("Import defineContract from X") is fine. If no user action reaches a message, it is an internal error and needs no rewording.
 
@@ -1036,3 +1036,87 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** Before keeping or adding a hash input, list every place the hash is compared and say what goes wrong in each one without that input. Where no comparison needs it, take it out, and put the protection it seemed to give into an explicit check (here, a target check on every command that loads a contract).
 
 **Reference incident.** Stored files project, 2026-11: the contract hashes covered the target and the family. Two explanations for keeping them were wrong; tracing the comparisons showed none needed them, and prisma/orm#31203 removed them and added a target check to the CLI.
+
+### F62. A design exempts a command from a rule because of what the command was believed to do, and the belief is never checked against the code
+
+**Symptom.** A spec says a command is not governed by a new rule, with a reason about the command's behaviour ("it only runs on a database with no marker"). Every slice builds around the exemption. Much later a reviewer or a user finds the command does something else, and the rule has had a hole in it all along.
+
+**Root cause.** The reason was written from memory of how the command was meant to work. The exemption looked harmless because the reason made the command's input look empty, so nobody traced the code path, and no test tried the rule on that command.
+
+**Detection signal.** A spec or decision record that exempts a command, a target or a case from a rule, with a reason about what that command does and no file or test cited for it.
+
+**Mitigation.** When a design exempts anything from a rule, cite the code or the test that shows the reason holds, and add a test that runs the rule on the exempt case and shows the outcome the exemption expects.
+
+**Reference incident.** Database change policies, 2026-10 to 2026-12: the spec exempted `db init` from the change policy on the belief that it runs only on a database with no marker. `db init` plans from the live schema on any database and rewrites its signature, so from the merge that added policies (prisma/orm#30926) until the fix it could change a database whose policy allowed only migrations. prisma/orm#31357 made it obey the policy, and rewrote the docs that described the old belief.
+
+### F63. A slice built in another repository departs from the design, and our decision record and skill keep describing the design
+
+**Symptom.** A project's design says another repository will do X. That repository's team builds the slice, decides on Y for a good reason, and merges it. Our decision record, our skill and our docs still say X, and agents act on X.
+
+**Root cause.** Our project tracks the other repository's slice as done when its pull request merges. Nobody reads the merged pull request against the documents in our repository that describe it, because those documents were written and reviewed before the slice started.
+
+**Detection signal.** A merged pull request in another repository whose description names an alternative our design chose, or rejects a setting our documents describe.
+
+**Mitigation.** When a slice merges in another repository, read its pull request description against every document in this repository that names that repository's behaviour (decision records, the `prisma-8` skill, the error reference), and correct them in the project's next pull request.
+
+**Reference incident.** Database change policies, 2026-11: ADR 320 and the plan said a Composer deploy would accept `permitPolicyChange` and pass it to the ORM. prisma/composer#463 chose never to give that consent, because a setting on the deployment would stay in place after the change it was meant for. ADR 320 still described the setting, and the `prisma-8` skill still said deploys migrate to the contract built with the deploy, until the close-out corrected both two weeks later.
+
+### F64. A use found in another repository is counted as an outside user, and it is a copy of our own skill or guide
+
+**Symptom.** A decision keeps a published name, path or re-export because "an outside product imports it". The import is in another repository's copy of our own agent skill or upgrade guide (for example under its `.agents/skills/` folder), not in that product's code.
+
+**Root cause.** A census that scans other repositories for imports of our names counts every file it finds. Our skills and upgrade guides are installed into other repositories as copies, and their code samples import our names, so our own documentation shows up as evidence that someone outside uses them.
+
+**Detection signal.** The only outside evidence for a name is under a folder that holds installed skills or copied guides, or the file is byte-for-byte one of ours.
+
+**Mitigation.** Exclude installed skill folders and copies of our guides when scanning other repositories, and before keeping anything on outside evidence, open the file the evidence names and confirm it is the product's own code.
+
+**Reference incident.** Reduce exports, 2026-12: the MongoDB family's `EnumTypeHandle` re-export, and the SQL family's `Scalars` and `Shape`, were kept as "an outside product imports it". The only hits were copies of the `prisma-8` skill in another repository's `.agents/` folder. A later review found it, and the re-exports left.
+
+### F65. Emptying a module's exports passes typecheck, and a test fixture that loads the module by file path fails at runtime
+
+**Symptom.** A change removes every export of a module, or the module itself, and typecheck and the touched test files pass. CI then fails in unrelated-looking tests, such as a migration that reports "No config found", because a fixture wrote a file that imports the module through a `file://` URL built from its source path.
+
+**Root cause.** A scan for importers of a module searches import specifiers (`@internal/cli/config-types`), and typecheck follows them. A fixture that builds the module's path as a string (`pathToFileURL(resolve(repoRoot, 'packages/.../src/exports/config-types.ts'))`) and writes it into a generated file is seen by neither; the failure only appears when the generated file runs.
+
+**Detection signal.** A module under `src/exports/` that loses its last export, or is deleted.
+
+**Mitigation.** Before emptying or deleting an exported module, search the repository for its file path as text (`src/exports/<name>.ts`), as well as its package specifier, and run the test files that do. Prefer removing a published subpath that would otherwise be empty over leaving it published with nothing in it.
+
+**Reference incident.** Reduce exports, 2026-12: removing the toolchain's re-exports left `packages/1-framework/3-tooling/cli/src/exports/config-types.ts` empty. The render round-trip tests of two adapters and the MongoDB migration test wrote a `prisma.config.ts` importing `defineConfig` from that file by path, and failed in CI with `CLI.MIGRATION_CONFIG_NOT_FOUND`.
+
+### F66. Users are sent to a replacement API that does not accept what they were doing
+
+**Symptom.** A change stops publishing an API and its guide tells users to use another one, described as doing the same job. Users whose code used an option or a shape the replacement does not accept are left with nothing that works.
+
+**Root cause.** The replacement was judged by its name and its common use. Nobody compared its interface with the removed one, so the cases only the removed one served were not seen.
+
+**Detection signal.** A guide or break record that says "use X instead" where X is a different function, not the same declaration at another path.
+
+**Mitigation.** Before pointing users at a different API, compare the two interfaces option by option and list what the replacement does not accept. If anything is missing, keep the old API, or add what is missing first.
+
+**Reference incident.** Reduce exports, 2026-12: the toolchain's `cli/config-types` path was removed and its generic `defineConfig` sent applications to the facade's `defineConfig`. A bot review pointed out that the facade's helper supplies its own driver, takes only a string connection, requires a contract and rejects `migrations.module`, so a config that names its own family, target, adapter and driver could not move. The path was restored and kept as a listed exception (TML-4078).
+
+### F67. An error's payload names its cases after one target's mechanism, when every case needs the same action
+
+**Symptom.** An error code's `--json` payload carries a field whose values name situations (`situation: 'releaseCandidateSchema'`), and each value is named after how one target happens to be built. A caller has nothing to do differently for each value.
+
+**Root cause.** The writer described what the code saw, not what the caller must do. A payload field with several values is right when callers act differently on each, as `reason` does on `MIGRATION.INSTALLED_SPACE_UNREACHABLE` ([ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When every case has one remedy, the field only adds a value set that every caller must handle for all of Prisma 8, and a name tied to one target misleads on the others.
+
+**Detection signal.** A new key in an error's `meta` whose values are named after a target's internals, or whose values all lead to the same advice.
+
+**Mitigation.** For each value, write down what the caller does. If the actions differ, keep the field (or split the code) and name the values after what the caller must know. If they are the same, drop the field.
+
+**Reference incident.** Prisma's own tables, 2026-12: `CONTRACT.PRISMA_SPACE_BEHIND` carried `meta.situation`, named after PostgreSQL's schema rename, though every case was handled by running the project's usual command. prisma/orm#31429 renamed the code to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload.
+
+### F68. A reader is designed to explain a state that its data cannot tell apart
+
+**Symptom.** A spec has a viewer or an API explain why something is missing ("storing is turned off", "the snapshot could not be read"), or a doc comment says the caller can tell those reasons apart. The data the reader has records only that the thing is missing.
+
+**Root cause.** The design listed the causes of the state and gave each its message, without checking what the reader can see. A missing row looks the same whatever caused it.
+
+**Detection signal.** A message or doc that names a cause, where the code that chooses it reads only presence or absence.
+
+**Mitigation.** Before designing messages per cause, list what the reader receives. Where causes cannot be told apart, show one plain, consistent state and say only what is known.
+
+**Reference incident.** Prisma's own tables, 2026-12: the first scope for Prisma Studio and the Console had them explain why a migration's contract was not stored. Neither can know: the ledger row simply has no contract. The slice was cut to one simple, consistent display (prisma/studio#1687, prisma/pdp-control-plane#6574). The doc comment of `ControlClient.readContract` had made the same claim, and prisma/orm#31453 corrected it.

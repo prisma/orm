@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma db schema --json",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "object",
+      "description": "The live schema as the database family reads it. Its shape is each family's own and is not promised"
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": ["familyId", "id"]
+    }
+  },
+  "required": ["schema", "target"]
+}

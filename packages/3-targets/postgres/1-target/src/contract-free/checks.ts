@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SelectAst } from '@internal/sql-relational-core/ast';
 import {
   type CfExpr,
@@ -7,8 +7,10 @@ import {
   cfTable,
   exprSelect,
 } from '@internal/sql-relational-core/contract-free';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { PostgresTableSource } from '../core/ast/table-source';
 import { PG_BOOL_CODEC_ID, PG_TEXT_CODEC_ID } from '../core/codec-ids';
+import { defaultIndexNulls } from '../core/index-column-nulls';
 import { postgresCreateNamespace } from '../core/postgres-schema';
 
 /**
@@ -35,7 +37,7 @@ export interface TableExistsCheckBuilder {
  * FROM-less `SELECT to_regclass($1) IS [NOT] NULL AS "result"` ASTs with the
  * qualified table name bound as a text parameter — never inlined into the SQL.
  *
- * `schema` is a namespace coordinate: the framework `__unbound__` sentinel
+ * `schema` is a namespace coordinate: the framework `unbound` sentinel
  * elides the qualifier (search_path decides at runtime); any other id
  * qualifies as `"schema"."table"`.
  */
@@ -66,7 +68,7 @@ export interface ConstraintExistsCheckBuilder {
  * When `table` is omitted the check matches by name + schema across all
  * tables. Pass `table` to scope the check to a single table (prevents false
  * matches on identically-named constraints in different tables). `schema`
- * is a namespace coordinate: the `__unbound__` sentinel compares `nspname`
+ * is a namespace coordinate: the `unbound` sentinel compares `nspname`
  * against `current_schema()` instead of a bound parameter.
  */
 export function constraintExistsAst(options: {
@@ -283,6 +285,9 @@ export function sequenceNameAvailableAst(options: {
  * Typed column-type check: EXISTS over `pg_attribute` joined to `pg_class`
  * and `pg_namespace`, comparing `format_type(a.atttypid, a.atttypmod)`
  * against the bound expected display type and excluding dropped columns.
+ * `format_type` prints a type's schema only when that schema is off the
+ * search path, so an expected type that names its schema also matches the
+ * type of that schema printed without it.
  */
 export function columnTypeAst(options: {
   readonly schema: string;
@@ -297,6 +302,18 @@ export function columnTypeAst(options: {
     args: [cfExpr.columnRef('a', 'atttypmod')],
     returns: { codecId: PG_TEXT_CODEC_ID, nullable: false },
   });
+  const qualifiedFormatType = cfExpr.fn({
+    method: 'qualified_format_type',
+    template:
+      '(SELECT quote_ident("tn"."nspname") || \'.\' || format_type("t"."oid", {{arg0}}) FROM "pg_catalog"."pg_type" AS "t" JOIN "pg_catalog"."pg_namespace" AS "tn" ON "tn"."oid" = "t"."typnamespace" WHERE "t"."oid" = {{self}} AND "tn"."nspname" <> \'pg_catalog\')',
+    self: cfExpr.columnRef('a', 'atttypid'),
+    args: [cfExpr.columnRef('a', 'atttypmod')],
+    returns: { codecId: PG_TEXT_CODEC_ID, nullable: true },
+  });
+  const isPrinted = formatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID);
+  const hasExpectedType = options.expectedType.includes('.')
+    ? isPrinted.or(qualifiedFormatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID))
+    : isPrinted;
   const inner = exprSelect()
     .from(cfTable('pg_attribute', 'a'))
     .join(
@@ -315,7 +332,7 @@ export function columnTypeAst(options: {
           .eqExpr(checkNamespace(options.schema).schemaFilterExpression()),
         cfExpr.columnRef('c', 'relname').eqParam(options.table, PG_TEXT_CODEC_ID),
         cfExpr.columnRef('a', 'attname').eqParam(options.column, PG_TEXT_CODEC_ID),
-        formatType.eqParam(options.expectedType, PG_TEXT_CODEC_ID),
+        hasExpectedType,
         cfExpr.columnRef('a', 'attisdropped').not(),
       ]),
     );
@@ -541,7 +558,7 @@ export interface NativeEnumTypeExistsCheckBuilder {
  * Typed native-enum type existence check over `pg_type` joined to
  * `pg_namespace`, restricted to enum types (`typtype = 'e'`). Schema and
  * type name are bound as text parameters; `schema` is a namespace
- * coordinate (the `__unbound__` sentinel compares against
+ * coordinate (the `unbound` sentinel compares against
  * `current_schema()`), matching {@link tableExistsAst} et al.
  */
 export function nativeEnumTypeExistsAst(
@@ -625,6 +642,28 @@ function keyColumnsAre(keys: CfExpr, relation: CfExpr, names: readonly string[])
     returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
   });
 }
+
+function keyOptionsAre(options: CfExpr, expected: readonly number[]): CfExpr {
+  return cfExpr.fn({
+    method: 'key_options_are',
+    template:
+      "(SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest({{self}}::int2[]) WITH ORDINALITY AS key_option(option, position)) = ({{arg0}})::jsonb",
+    self: options,
+    args: [cfExpr.param(JSON.stringify(expected), PG_TEXT_CODEC_ID)],
+    returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
+  });
+}
+
+function indoptionOf(column: IndexColumn): number {
+  if (typeof column === 'string') return defaultIndoption;
+  const descending = column.direction === 'desc';
+  const nullsFirst = (column.nulls ?? defaultIndexNulls(column.direction)) === 'first';
+  return (descending ? INDOPTION_DESC : 0) + (nullsFirst ? INDOPTION_NULLS_FIRST : 0);
+}
+
+const INDOPTION_DESC = 1;
+const INDOPTION_NULLS_FIRST = 2;
+const defaultIndoption = 0;
 
 /**
  * Typed check that the relation `name` exists and its `pg_class.relkind` is one of `kinds`, so a view, sequence or index of the same name does not pass as a table.
@@ -719,7 +758,7 @@ export function constraintDefinitionAst(options: {
 }
 
 /**
- * Typed check that `index` is an index on `table` with the given uniqueness and access method, on the columns `columns` in order, and with or without a predicate. For an index written as an element list (`expression`) it checks no elements: the list can be a real expression, which Postgres stores in `indexprs`, or plain columns with a sort order, operator class or collation, which it stores as columns, and comparing its text would need the form Postgres prints.
+ * Typed check that `index` is an index on `table` with the given uniqueness and access method, on the columns `columns` in order, and with or without a predicate. For an index written as a column tuple it checks the names and the sort options of each column, with the nulls placement a column leaves unwritten taken from its direction. For an index written as an element list (`expression`) it checks no elements: the list can be a real expression, which Postgres stores in `indexprs`, or plain columns with a sort order, operator class or collation, which it stores as columns, and comparing its text would need the form Postgres prints.
  */
 export function indexDefinitionAst(options: {
   readonly schema: string;
@@ -727,7 +766,7 @@ export function indexDefinitionAst(options: {
   readonly index: string;
   readonly unique: boolean;
   readonly method: string;
-  readonly elements: { readonly columns: readonly string[] } | { readonly expression: true };
+  readonly elements: { readonly columns: readonly IndexColumn[] } | { readonly expression: true };
   readonly hasPredicate: boolean;
 }): SelectAst {
   const namespace = checkNamespace(options.schema);
@@ -761,7 +800,13 @@ export function indexDefinitionAst(options: {
                   keyColumnsAre(
                     indexColumn('indkey'),
                     indexColumn('indrelid'),
-                    options.elements.columns,
+                    options.elements.columns.map(indexColumnName),
+                  ),
+                )
+                .and(
+                  keyOptionsAre(
+                    indexColumn('indoption'),
+                    options.elements.columns.map(indoptionOf),
                   ),
                 ),
             ]

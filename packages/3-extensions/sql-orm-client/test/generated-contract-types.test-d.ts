@@ -1,7 +1,7 @@
 import type { Contract, NamespaceId, StorageHashBase } from '@internal/contract/types';
 import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { Expression, ScopeField } from '@internal/sql-relational-core/expression';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { CollectionRowOf, CollectionTypeStateOf } from '../src/collection-types';
@@ -28,7 +28,7 @@ type GeneratedLikeCodecTypes = {
 };
 
 type GeneratedLikeFieldOutputTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       id: string;
       name: string;
@@ -72,8 +72,8 @@ type GeneratedLikeTypeMaps = TypeMaps<
 type GeneratedLikeStorage = {
   storageHash: StorageHashBase<string>;
   namespaces: {
-    __unbound__: {
-      id: '__unbound__';
+    unbound: {
+      id: 'unbound';
       kind: 'schema';
       entries: {
         table: {
@@ -188,7 +188,7 @@ type GeneratedLikeModels = {
     };
     relations: {
       posts: {
-        to: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Post' };
+        to: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
         cardinality: '1:N';
         on: {
           localFields: readonly ['id'];
@@ -230,7 +230,7 @@ type GeneratedLikeModels = {
 type GeneratedLikeContractBase = Omit<Contract<GeneratedLikeStorage>, 'domain' | 'capabilities'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: GeneratedLikeModels };
+      readonly unbound: { readonly models: GeneratedLikeModels };
     };
   };
   // Only the one capability this file's inference assertions exercise —
@@ -494,7 +494,7 @@ type VOCodecTypes = {
 type ExpectedAddressShape = { street: string; city: string; zip: string };
 
 type VOFieldOutputTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       id: number;
       name: string;
@@ -510,8 +510,8 @@ type VOContractBase = Omit<
   Contract<{
     storageHash: StorageHashBase<string>;
     namespaces: {
-      __unbound__: {
-        id: '__unbound__';
+      unbound: {
+        id: 'unbound';
         kind: 'schema';
         entries: {
           valueObject: {
@@ -577,11 +577,11 @@ type VOContractBase = Omit<
 > & {
   readonly target: 'postgres';
   readonly roots: {
-    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly User: {
             readonly storage: {
@@ -609,7 +609,7 @@ type VOContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Address';
                 };
@@ -620,7 +620,7 @@ type VOContractBase = Omit<
                 readonly type: {
                   readonly kind: 'valueObject';
                   readonly plane: 'storage';
-                  readonly namespaceId: '__unbound__';
+                  readonly namespaceId: 'unbound';
                   readonly entityKind: 'valueObject';
                   readonly entityName: 'Address';
                 };

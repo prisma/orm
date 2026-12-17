@@ -9,6 +9,8 @@ export type {
   NamespaceId,
   StorageHashBase,
 } from '@internal/contract/types';
+export type { EnumMember, EnumTypeHandle } from '@internal/contract-authoring';
+export { member } from '@internal/contract-authoring';
 export type { CodecDescriptor, DataType } from '@internal/framework-components/codec';
 export type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 export type { IndexTypeBuilder, IndexTypeRegistration } from '@internal/sql-contract/index-types';
@@ -19,8 +21,6 @@ export type {
   ContractDefinition,
   ContractInput,
   ContractModelBuilder,
-  EnumMember,
-  EnumTypeHandle,
   FieldNode,
   ForeignKeyNode,
   IndexNode,
@@ -35,7 +35,6 @@ export {
   autoincrement,
   buildSqlContractFromDefinition,
   check,
-  member,
   model,
   now,
   rel,
@@ -68,6 +67,7 @@ export type {
   FullTextRankOptions,
   TsqueryArgument,
 } from '@internal/target-postgres/operation-types';
+export type { BigNumber } from '@internal/type-implementations/big-number';
 export type { Temporal } from 'temporal-spec';
 export {
   postgres15,

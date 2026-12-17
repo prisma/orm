@@ -12,7 +12,7 @@
  *
  * Member changes are in `native-enum-changes-e2e.integration.test.ts`.
  */
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { issueOutcome } from '@internal/framework-components/control';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

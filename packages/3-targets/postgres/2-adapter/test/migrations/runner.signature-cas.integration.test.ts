@@ -1,4 +1,4 @@
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -108,7 +108,7 @@ describe('PostgresMigrationRunner signature compare-and-swap', { concurrent: fal
       code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'storageHash',
-        space: APP_SPACE_ID,
+        spaceId: APP_SPACE_ID,
         expectedStorageHash: 'origin',
         foundStorageHash: 'moved',
         destinationStorageHash: contract.storage.storageHash,

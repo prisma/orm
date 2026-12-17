@@ -1,12 +1,9 @@
-import type {
-  MigrationOperationClass,
-  SqlMigrationPlanOperation,
-} from '@internal/family-sql/control';
+import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import type {
   ExecuteRequestLowerer,
   SqlControlAdapter,
 } from '@internal/family-sql/control-adapter';
-import type { ControlStack } from '@internal/framework-components/control';
+import type { ControlStack, MigrationOperationClass } from '@internal/framework-components/control';
 import { SqlExpression } from '@internal/sql-contract/sql-expression';
 import type { SqlTextInput } from '@internal/sql-relational-core/contract-free';
 import { describe, expect, it } from 'vitest';

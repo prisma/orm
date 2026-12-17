@@ -54,12 +54,12 @@ export function errorPolicyMismatch(args: {
       why,
       fix: report,
       nextActions: [chooseAction(report)],
-      meta: { spaceId, refName, differences },
+      meta: { spaceId, ref: { name: refName }, differences },
     },
   );
 }
 
-export type ChangePolicyCheckedCommand = 'db update' | 'db sign' | 'db migrate';
+export type ChangePolicyCheckedCommand = 'db init' | 'db update' | 'db sign' | 'db migrate';
 
 /** Where a refused policy comes from: the database, or the ref a run consents to record or a plan is made for. */
 export type PolicySource =
@@ -147,7 +147,7 @@ export type DataProtectionCheckedCommand = 'db migrate' | 'db update' | 'migrati
 /** An operation a data protection setting refuses: its subject as the user names it, and for `db migrate` the migration that holds it. */
 export interface DataProtectionRefusedOperation {
   readonly spaceId: string;
-  readonly migration?: string;
+  readonly dirName?: string;
   readonly operationId?: string;
   readonly subject: string;
   readonly label: string;
@@ -337,9 +337,9 @@ function keepProtected(
 
 function refusedOperationText(operation: DataProtectionRefusedOperation): string {
   const where =
-    operation.migration === undefined
+    operation.dirName === undefined
       ? `in contract space "${operation.spaceId}"`
-      : `in migration ${operation.migration} of contract space "${operation.spaceId}"`;
+      : `in migration ${operation.dirName} of contract space "${operation.spaceId}"`;
   return `${operation.label} (${operation.subject}), ${where}.`;
 }
 
@@ -471,7 +471,7 @@ export function errorDatabasePoliciesMovedDuringSign(args: {
       nextActions: [runCommandAction('Sign again', rerun)],
       meta: {
         reason: 'databasePolicies',
-        space: args.spaceId,
+        spaceId: args.spaceId,
         checkedDatabasePolicies: args.checked,
         foundDatabasePolicies: args.found,
       },

@@ -11,7 +11,7 @@ import type { NonExhaustive } from '@internal/utils/types';
  * `DiffableNode` (the five `Postgres*SchemaNode` classes). `SqlSchemaIRNode`
  * alone is not a `DiffableNode` — its relational subclasses (`SqlColumnIR`, …)
  * carry no `id`/`isEqualTo`/`children` — so this intersection is the honest node
- * type the differ produces and the planner consumes (`SchemaDiff<SqlSchemaDiffNode>`).
+ * type the differ produces and the planner consumes (`SchemaDiffIssue<SqlSchemaDiffNode>`).
  */
 export type SqlSchemaDiffNode = SqlSchemaIRNode & DiffableNode;
 

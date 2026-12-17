@@ -1,4 +1,4 @@
-import type { Contract, JsonValue } from '@internal/contract/types';
+import { type Contract, type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { errorMigrationOperationOptionRemoved } from '@internal/errors/migration';
 import {
   type ColumnRenameRequest,
@@ -18,12 +18,11 @@ import { Migration as SqlMigration } from '@internal/family-sql/migration';
 import type { CodecRef } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { ControlStack, EnumValueCoordinateJson } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { MigrationContractViews } from '@internal/migration-tools/migration';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlColumn, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import { type SqlTextInput, sqlTextOf } from '@internal/sql-relational-core/contract-free';
-import { nameOf } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, nameOf } from '@internal/sql-schema-ir/naming';
 import { sqlColumnTypesEqual } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -933,7 +932,7 @@ export abstract class PostgresMigration<
       readonly index: string;
       readonly extras?: CreateIndexExtrasInput;
     } & (
-      | { readonly columns: readonly string[]; readonly expression?: never }
+      | { readonly columns: readonly IndexColumn[]; readonly expression?: never }
       | { readonly expression: SqlTextInput; readonly columns?: never }
     ),
   ): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {

@@ -165,7 +165,10 @@ describe('writeRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.INVALID_REF_NAME');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.INVALID_REF_NAME',
+        meta: { ref: { name: '../escape' } },
+      });
     }
   });
 
@@ -211,7 +214,10 @@ describe('readRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.UNKNOWN_REF');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.UNKNOWN_REF',
+        meta: { ref: { name: 'nonexistent' }, filePath: join(refsDir, 'nonexistent.json') },
+      });
     }
   });
 
@@ -416,7 +422,10 @@ describe('deleteRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.UNKNOWN_REF');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.UNKNOWN_REF',
+        meta: { ref: { name: 'nonexistent' }, filePath: join(refsDir, 'nonexistent.json') },
+      });
     }
   });
 
@@ -444,7 +453,10 @@ describe('resolveRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.UNKNOWN_REF');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.UNKNOWN_REF',
+        meta: { ref: { name: 'production' }, availableRefs: ['staging'] },
+      });
     }
   });
 

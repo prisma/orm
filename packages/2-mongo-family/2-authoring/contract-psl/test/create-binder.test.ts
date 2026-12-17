@@ -100,14 +100,14 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
 
     const defaultFunctionRegistry = new Map();
 
     const context: ContractSourceContext = {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         dataTypes: {},
@@ -125,7 +125,12 @@ describe('createBinder', () => {
       resolvedInputs: [],
     };
 
-    const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
+    const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
+      symbolTable,
+      sources,
+      context,
+    });
 
     expect(diagnostics).toEqual([
       {
@@ -207,10 +212,10 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
     const context: ContractSourceContext = {
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensions: [],
       composedExtensionContracts: new Map(),
       authoringContributions: {
@@ -232,7 +237,7 @@ describe('createBinder', () => {
       resolvedInputs: [],
     };
 
-    const { diagnostics } = createBinder({ symbolTable, sources, context });
+    const { diagnostics } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
 
     expect(
       diagnostics.map(({ code, message, range }) => ({ code, message, line: range.start.line })),
@@ -276,10 +281,10 @@ describe('createBinder', () => {
     const { symbolTable } = buildSymbolTable({
       documents: [document],
       sources,
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
     });
     const context: ContractSourceContext = {
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensions: [],
       composedExtensionContracts: new Map(),
       authoringContributions: {
@@ -301,7 +306,7 @@ describe('createBinder', () => {
       resolvedInputs: [],
     };
 
-    const { diagnostics } = createBinder({ symbolTable, sources, context });
+    const { diagnostics } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
 
     expect(
       diagnostics.map(({ code, message, range }) => ({ code, message, line: range.start.line })),

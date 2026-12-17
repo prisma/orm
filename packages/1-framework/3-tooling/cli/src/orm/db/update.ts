@@ -1,13 +1,12 @@
 import { ormConfigSection } from '@internal/config-loader';
-import {
-  APP_SPACE_ID,
-  type MigrationPlannerConflict,
-  migrationSubjectJson,
-} from '@internal/framework-components/control';
+import { APP_SPACE_ID, migrationSubjectJson } from '@internal/framework-components/control';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
-import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
-import { advanceRef, readRefs } from '@internal/migration-tools/refs';
+import {
+  readMigrationPackage,
+  readMigrationsDir,
+} from '@internal/migration-tools/migration-reading';
+import { advanceRef, readRefs } from '@internal/migration-tools/ref-files';
 import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -25,6 +24,7 @@ import {
   type ResolveContractRefToSnapshotSuccess,
   resolveContractRefToSnapshot,
 } from '../../control-api/operations/contract-snapshot-resolution';
+import { contractStoringOfConfig } from '../../control-api/operations/contract-storing';
 import {
   type DatabasePosition,
   databasePositionOf,
@@ -80,12 +80,14 @@ import {
 } from '../flags';
 import { displayPath, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
+import { type DbUpdateOutput, dbRunOutputOf } from '../output/db';
+import { outputSchemaSpecifier } from '../output/schema-files';
+import { targetOf } from '../output/shapes';
 import { promptPlanQuestions } from '../plan-question-prompt';
-import { reportPrismaSpaceApplied } from '../prisma-space-report';
+import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
-import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun, storageHashOf } from './prepare';
 import {
   planOrApplyRefFields,
@@ -94,10 +96,12 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
+import { runFindingsCollector } from './run-findings';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function updatePresentations(inputs: {
   readonly document: MigrationCommandResult;
+  readonly output: DbUpdateOutput;
   /** Where the CLI ran and the `--config`, `--db` and other flags it was given, which printed commands repeat. */
   readonly invocation: CliInvocation;
   /** The `migration plan` that takes the database, as it was before the run, where the run went. */
@@ -126,7 +130,7 @@ function updatePresentations(inputs: {
       },
       ...migrationResultBlocks(document, inputs.invocation, inputs.migrationPlan),
     ],
-    json: () => document,
+    json: () => inputs.output,
     next: () =>
       migrationResultNextActions(
         document,
@@ -221,20 +225,15 @@ function accessEntriesJson(
 function updateDocument(inputs: {
   readonly mode: 'plan' | 'apply';
   readonly value: DbUpdateSuccess;
-  readonly targetId: string;
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef: { readonly name: string; readonly hash: string } | null;
-  readonly startedAt: number;
   /** The statements the run was given, which a dry run's questions are marked answered by. */
   readonly statements: readonly StatementText[];
-  readonly plannerWarnings: readonly MigrationPlannerConflict[];
 }): MigrationCommandResult {
   const { value } = inputs;
   return {
-    ok: true,
     mode: inputs.mode,
     plan: {
-      targetId: inputs.targetId,
       destination: {
         storageHash: value.destination.storageHash,
         ...ifDefined('profileHash', value.destination.profileHash),
@@ -284,11 +283,9 @@ function updateDocument(inputs: {
           addedNamespaces: value.namespaces?.added ?? [],
         }
       : {}),
-    ...(inputs.plannerWarnings.length > 0 ? { plannerWarnings: inputs.plannerWarnings } : {}),
     advancedRef: inputs.advancedRef,
     plannedAdvanceRef: inputs.plannedAdvanceRef,
     summary: value.summary,
-    timings: { total: Date.now() - inputs.startedAt },
   };
 }
 
@@ -326,6 +323,7 @@ export function createDbUpdateCommand(
         'db update --no-advance-ref',
       ],
     },
+    outputSchema: outputSchemaSpecifier('db update'),
     args: {
       flags: {
         db: dbFlag,
@@ -346,6 +344,10 @@ export function createDbUpdateCommand(
         return notOk(
           normalizeError(errorAdvanceRefArgConflict({ advanceRef: args.flags.advanceRef })),
         );
+      }
+      const storing = contractStoringOfConfig(ctx.config);
+      if (!storing.ok) {
+        return notOk(normalizeError(storing.failure));
       }
       const startedAt = Date.now();
       const given = ctx.statements
@@ -491,17 +493,19 @@ export function createDbUpdateCommand(
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
+      const findings = runFindingsCollector();
+      const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
 
-        const plannerWarnings = plannerWarningsCollector(ctx.report);
         const statementArgs = [
           ...planned,
           ...previewConsents,
           ...unansweredConsents(ctx.statements),
         ].map(statementFlag);
         const result = await client.dbUpdate({
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db update', ctx.cwd),
+          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db update', ctx.cwd),
           contract: contractJson,
           mode,
           migrationsDir,
@@ -518,19 +522,21 @@ export function createDbUpdateCommand(
             ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
-          onPlannerWarnings: plannerWarnings.onPlannerWarnings,
-          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
+          onPlannerWarnings: findings.onPlannerWarnings,
+          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
           onUnreadableOrigin: ({ path, reason }) =>
-            ctx.report({
-              kind: 'message',
+            findings.add({
+              code: 'MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE',
               severity: 'warn',
-              text: `Could not read the contract snapshot ${displayPath(path, ctx.cwd)}, which holds the contract the database is at: ${reason}. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
+              summary: `Could not read the contract snapshot ${displayPath(path, ctx.cwd)}, which holds the contract the database is at`,
+              why: `${reason}. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
+              nextActions: [],
+              where: { path: displayPath(path, ctx.cwd) },
             }),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
-          plannerWarnings.reportCollected();
-          return notOk(normalizeError(result.failure));
+          return notOk(findings.failure(normalizeError(result.failure)));
         }
 
         const refs = await planOrApplyRefFields(
@@ -551,18 +557,15 @@ export function createDbUpdateCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = refs.diagnostics;
+        diagnostics = [...findings.diagnostics(), ...refs.diagnostics];
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({
           mode,
           value: result.value,
-          targetId: ctx.config.target.targetId,
           advancedRef: refs.advancedRef,
           plannedAdvanceRef: refs.plannedAdvanceRef,
-          startedAt,
           statements: previewConsents,
-          plannerWarnings: plannerWarnings.collected(),
         });
       } catch (error) {
         // A refused, mistyped or cancelled answer is the engine's own error, and
@@ -577,7 +580,7 @@ export function createDbUpdateCommand(
           error.code === 'CONTRACT.VALIDATION_FAILED'
         ) {
           return notOk(
-            normalizeError(
+            failedWithFindings(
               errorContractValidationFailed(
                 `Contract at ${snapshotContractPath} failed to deserialize: ${error.message}`,
                 {
@@ -595,7 +598,7 @@ export function createDbUpdateCommand(
           );
         }
         return notOk(
-          normalizeError(
+          failedWithFindings(
             errorFromCaught(error, (message) => `Unexpected error during db update: ${message}`, {
               connection: typeof dbConnection === 'string' ? dbConnection : undefined,
             }),
@@ -608,14 +611,19 @@ export function createDbUpdateCommand(
       ctx.report({
         kind: 'message',
         severity: 'verbose',
-        text: `Total time: ${document.timings.total}ms`,
+        text: `Total time: ${Date.now() - startedAt}ms`,
       });
 
+      const output = dbRunOutputOf(
+        document,
+        targetOf({ familyId: ctx.config.family.familyId, targetId: ctx.config.target.targetId }),
+      );
       return ok(
         ctx.present(
-          { data: document, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
+          { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           updatePresentations({
             document,
+            output,
             invocation: {
               ...cliInvocation(ctx, args.flags.db),
               rerunArgs: rerunFlags(args.flags),

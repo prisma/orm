@@ -21,6 +21,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  engineDiagnosticCodes,
+  engineDiagnostics,
   engineError,
   injectMigrationSqlDbSetup,
   type JourneyContext,
@@ -178,16 +180,16 @@ withTempDir(({ createTempDir }) => {
         const applyRef = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(applyRef.exitCode, 'apply --to prod').toBe(0);
         const applyResult = parseJsonOutput<{
-          ok: boolean;
-          signatureHash: string;
+          mode: string;
+          signature: { storageHash: string };
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
-            selectedPath: readonly { dirName: string; invariants: readonly string[] }[];
+            selectedPath: readonly { dirName: string; providedInvariants: readonly string[] }[];
           };
         }>(applyRef);
-        expect(applyResult.ok, 'O.07: ok').toBe(true);
-        expect(applyResult.signatureHash, 'O.07: signature advanced to C2').toBe(c2Hash);
+        expect(applyResult.mode, 'O.07: applied').toBe('apply');
+        expect(applyResult.signature.storageHash, 'O.07: signature advanced to C2').toBe(c2Hash);
         expect(applyResult.pathDecision?.requiredInvariants, 'O.07: required reflects ref').toEqual(
           [INVARIANT_ID],
         );
@@ -196,7 +198,7 @@ withTempDir(({ createTempDir }) => {
           'O.07: satisfied = required (path covers it)',
         ).toEqual([INVARIANT_ID]);
         expect(
-          applyResult.pathDecision?.selectedPath.at(-1)?.invariants,
+          applyResult.pathDecision?.selectedPath.at(-1)?.providedInvariants,
           'O.07: selectedPath edge carries the invariant',
         ).toEqual([INVARIANT_ID]);
 
@@ -215,11 +217,12 @@ withTempDir(({ createTempDir }) => {
         const statusRef = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
         expect(statusRef.exitCode, 'status --to prod').toBe(0);
         const statusResult = parseMigrationStatusJson(statusRef);
-        expect(
-          statusResult.diagnostics?.some((d) => d.code === 'MIGRATION.MISSING_INVARIANTS'),
-          'O.09: status missing is empty',
-        ).toBeFalsy();
-        expect(statusResult.summary, 'O.09: status up to date').toMatch(/up to date/i);
+        expect(engineDiagnosticCodes(statusRef), 'O.09: status missing is empty').not.toContain(
+          'MIGRATION.MISSING_INVARIANTS',
+        );
+        expect(migrationStatusAppSpace(statusResult).state, 'O.09: status up to date').toBe(
+          'up-to-date',
+        );
         expect(
           migrationStatusAppSpace(statusResult).migrations.every((m) => m.status === 'applied'),
           'O.09: path migrations applied',
@@ -232,13 +235,13 @@ withTempDir(({ createTempDir }) => {
         const reapply = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(reapply.exitCode, 're-apply --to prod').toBe(0);
         const reapplyResult = parseJsonOutput<{
-          ok: boolean;
-          signatureHash: string;
-          summary: string;
+          mode: string;
+          signature: { storageHash: string };
+          migrations: readonly unknown[];
         }>(reapply);
-        expect(reapplyResult.ok, 'O.10: ok').toBe(true);
-        expect(reapplyResult.signatureHash, 'O.10: signature unchanged').toBe(c2Hash);
-        expect(reapplyResult.summary, 'O.10: noop summary').toMatch(/up to date/i);
+        expect(reapplyResult.mode, 'O.10: applied').toBe('apply');
+        expect(reapplyResult.signature.storageHash, 'O.10: signature unchanged').toBe(c2Hash);
+        expect(reapplyResult.migrations, 'O.10: nothing to apply').toEqual([]);
       },
       timeouts.spinUpPpgDev,
     );
@@ -510,7 +513,7 @@ withTempDir(({ createTempDir }) => {
         const apply1 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply1.exitCode, 'apply --to prod after rollback').toBe(0);
         expect(
-          parseJsonOutput<{ signatureHash: string }>(apply1).signatureHash,
+          parseJsonOutput<{ signature: { storageHash: string } }>(apply1).signature.storageHash,
           'R.02: signature at C2',
         ).toBe(c2Hash);
 
@@ -538,13 +541,15 @@ withTempDir(({ createTempDir }) => {
         const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
         expect(apply2.exitCode, 're-apply --to prod after rollback').toBe(0);
         const apply2Result = parseJsonOutput<{
-          signatureHash: string;
+          signature: { storageHash: string };
           pathDecision?: {
             requiredInvariants: readonly string[];
             satisfiedInvariants: readonly string[];
           };
         }>(apply2);
-        expect(apply2Result.signatureHash, 'R.04: signature advanced back to C2').toBe(c2Hash);
+        expect(apply2Result.signature.storageHash, 'R.04: signature advanced back to C2').toBe(
+          c2Hash,
+        );
         // effectiveRequired empties out: the signature still has the id, so the
         // CLI's signature-subtraction strips it from the required set before
         // routing. requiredInvariants in pathDecision reflects the EFFECTIVE
@@ -660,20 +665,26 @@ MigrationCLI.run(import.meta.url, M);
           `apply --to prod (subset ref): ${applyRef.stdout}\n${applyRef.stderr}`,
         ).toBe(0);
         const applyResult = parseJsonOutput<{
-          signatureHash: string;
-          applied: readonly {
+          signature: { storageHash: string };
+          migrations: readonly {
             dirName: string;
-            from: string;
+            from?: string;
             to: string;
-            operationsExecuted: number;
+            operationsExecuted?: number;
           }[];
           pathDecision?: {
             satisfiedInvariants: readonly string[];
-            selectedPath: readonly { from: string; to: string; invariants: readonly string[] }[];
+            selectedPath: readonly {
+              from?: string;
+              to: string;
+              providedInvariants: readonly string[];
+            }[];
           };
         }>(applyRef);
-        expect(applyResult.signatureHash, 'S.05: signature still at C1').toBe(c1Hash);
-        expect(applyResult.applied[0]?.operationsExecuted, 'S.05: data transform executed').toBe(1);
+        expect(applyResult.signature.storageHash, 'S.05: signature still at C1').toBe(c1Hash);
+        expect(applyResult.migrations[0]?.operationsExecuted, 'S.05: data transform executed').toBe(
+          1,
+        );
         expect(
           applyResult.pathDecision?.satisfiedInvariants,
           'S.05: self-edge satisfies the invariant',
@@ -681,7 +692,7 @@ MigrationCLI.run(import.meta.url, M);
         const selectedEdge = applyResult.pathDecision?.selectedPath.at(-1);
         expect(selectedEdge?.from, 'S.05: from === c1Hash').toBe(c1Hash);
         expect(selectedEdge?.to, 'S.05: to === c1Hash (self-edge)').toBe(c1Hash);
-        expect(selectedEdge?.invariants).toEqual(['normalize-user-email']);
+        expect(selectedEdge?.providedInvariants).toEqual(['normalize-user-email']);
 
         const rows = await sql(
           db.connectionString,
@@ -817,13 +828,12 @@ MigrationCLI.run(import.meta.url, M);
         // status --to must report INVARIANTS_PENDING, NOT UP_TO_DATE.
         const statusResult = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
         expect(statusResult.exitCode, 'T.05: status exits 0').toBe(0);
-        const envelope = parseMigrationStatusJson(statusResult);
-        const missingDiagnostic = envelope.diagnostics?.find(
+        const missingDiagnostic = engineDiagnostics(statusResult).find(
           (d) => d.code === 'MIGRATION.MISSING_INVARIANTS',
         );
         expect(missingDiagnostic, 'T.05: MISSING_INVARIANTS diagnostic present').toBeDefined();
-        expect(missingDiagnostic?.message, 'T.05: missing invariant surfaced').toMatch(
-          /missing invariant\(s\): normalize-user-email/i,
+        expect(missingDiagnostic?.meta?.['invariants'], 'T.05: missing invariant surfaced').toEqual(
+          ['normalize-user-email'],
         );
       },
       timeouts.spinUpPpgDev,

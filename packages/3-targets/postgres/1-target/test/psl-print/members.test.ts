@@ -78,8 +78,8 @@ describe('value-object members are written as the type their domain type reads b
         namespace.compositeTypes.flatMap((compositeType) => compositeType.fields.map(fieldText)),
       ),
     ).toEqual([
-      'amount Decimal(precision: 65, scale: 30)',
-      'history Decimal(precision: 65, scale: 30)[]',
+      'amount Decimal(as: string, precision: 65, scale: 30)',
+      'history Decimal(as: string, precision: 65, scale: 30)[]',
     ]);
   });
 

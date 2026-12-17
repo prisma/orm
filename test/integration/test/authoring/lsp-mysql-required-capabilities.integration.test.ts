@@ -36,6 +36,19 @@ async function mysqlProject(contractEntry: string): Promise<string> {
   return join(dir, 'prisma.config.ts');
 }
 
+async function interpretInEditor(configPath: string) {
+  const uri = pathToFileURL(join(configPath, '..', 'contract.prisma')).href;
+  const resolution = await resolveConfigInputs(configPath, () => schema);
+  const interpretation = resolution.interpretation;
+  if (interpretation === undefined) throw new Error('the config gave no interpretation');
+  const bound = bindPslSchema(schema, {
+    sourceId: uri,
+    context: interpretation.context,
+    capabilityMixins: interpretation.source.capabilityMixins ?? [],
+  });
+  return interpretation.source.interpret(bound, interpretation.context);
+}
+
 describe('the language server on a MySQL project', {
   timeout: timeouts.coldTransformImport,
 }, () => {
@@ -43,24 +56,25 @@ describe('the language server on a MySQL project', {
     const configPath = await mysqlProject(
       "{ path: './contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }",
     );
-    const uri = pathToFileURL(join(configPath, '..', 'contract.prisma')).href;
 
-    const resolution = await resolveConfigInputs(configPath, () => schema);
-    const interpretation = resolution.interpretation;
-    if (interpretation === undefined) throw new Error('the config gave no interpretation');
-    const bound = bindPslSchema(schema, { sourceId: uri, context: interpretation.context });
-    const result = interpretation.source.interpret(bound, interpretation.context);
+    const result = await interpretInEditor(configPath);
 
     expect(result.ok ? [...result.value.requiredCapabilities].sort() : result.failure).toEqual(
       ['conn.interactiveTransactions', ...mysqlCapabilitiesByVersion['8.4']].sort(),
     );
   });
 
-  it("reports the config's refusal of a Prisma schema path without its list", async () => {
+  it('refuses a Prisma schema that lists its capabilities nowhere, showing the block to add', async () => {
     const configPath = await mysqlProject("'./contract.prisma'");
 
-    await expect(resolveConfigInputs(configPath, () => schema)).rejects.toThrow(
-      "A Prisma schema lists the capabilities it requires in the config. Replace contract: './contract.prisma' with:",
+    const result = await interpretInEditor(configPath);
+
+    expect(
+      result.ok ? [] : result.failure.diagnostics.map(({ message }) => message),
+    ).toContainEqual(
+      expect.stringContaining(
+        'State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none.',
+      ),
     );
   });
 });

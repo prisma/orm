@@ -57,9 +57,6 @@ export const DATA_PROTECTION_KEYS = [
   'accessWidening',
 ] as const satisfies readonly (keyof DatabasePolicies['dataProtection'])[];
 
-/** The key of the application space's signature's `meta` that holds the database's policies, on a target that records them there. */
-export const DATABASE_POLICIES_META_KEY = 'policies';
-
 export const DEFAULT_DATABASE_POLICIES: DatabasePolicies = {
   change: ['migrate', 'reconcile'],
   dataProtection: {
@@ -280,7 +277,7 @@ export function databasePoliciesMovedFailure(
       why: `${movedDatabasePoliciesWhy('this run', checked, found)} Run the command again to check them anew.`,
       meta: {
         reason: 'databasePolicies',
-        space: APP_SPACE_ID,
+        spaceId: APP_SPACE_ID,
         checkedDatabasePolicies: checked,
         foundDatabasePolicies: found,
       },

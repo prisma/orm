@@ -5,6 +5,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlExtensionDescriptor,
@@ -23,17 +24,17 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
-  isPrismaSpace,
+  isPrismaContractSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
 import {
   type PlannerSuccess as AggregatePlan,
-  type ContractSignatureRecordLike,
-  type ContractSpaceAggregate,
   collectAggregateNamespaces,
   planMigration,
-} from '@internal/migration-tools/aggregate';
+} from '@internal/migration-tools/aggregate-planning';
+import type { ContractSignatureRecordLike } from '@internal/migration-tools/aggregate-verification';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,
@@ -82,6 +83,7 @@ import { reportTemporaryValues, type TemporaryValueReport } from '../statements/
 import type {
   AskedAccessChange,
   AskedDataLoss,
+  ContractStoringOption,
   DbInitResult,
   DbInitSuccess,
   DbUpdateResult,
@@ -101,8 +103,8 @@ import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
 } from './contract-space-aggregate-loader';
+import { checkContractsToStore, contractStoringOf } from './contract-storing';
 import {
-  type CheckedDatabasePolicies,
   checkRunPolicies,
   databasePoliciesInForce,
   forbiddingSettingsOfRun,
@@ -124,7 +126,6 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
-import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
  * Span IDs emitted via `onProgress` during the run flow.
@@ -147,7 +148,8 @@ const SPAN_IDS = {
  */
 export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId extends string>
   extends PlannerWarningsListener,
-    UnrecordedSnapshotListener {
+    UnrecordedSnapshotListener,
+    ContractStoringOption {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly adapter: ControlAdapterInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
@@ -159,6 +161,8 @@ export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId ext
     ControlFamilyInstance<TFamilyId, unknown>
   >;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
+  /** The target's contract serializer, which prints a contract built in memory as the document the run stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   readonly migrationsDir: string;
   readonly extensions: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   readonly targetId: TTargetId;
@@ -167,6 +171,8 @@ export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId ext
   readonly invocation: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
+  readonly prismaContractSpaceApplied?: boolean;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -234,6 +240,10 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     onProgress,
   } = options;
 
+  const storing = contractStoringOf(options.ledgerContracts, familyInstance, targetId);
+  if (!storing.ok) return storing;
+  const contractStoring = storing.value;
+
   // 1. Load aggregate from descriptors + on-disk state.
   const loadInputs: BuildAggregateInputs<TFamilyId, TTargetId> = {
     targetId,
@@ -264,29 +274,26 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     cliCommand(options.invocation, 'db sign'),
   );
 
-  // 2c. The database's policies decide whether `db update` may move it, before anything is planned.
-  let checkedPolicies: CheckedDatabasePolicies | undefined;
-  if (options.action === 'dbUpdate') {
-    const checked = checkRunPolicies({
-      command: 'db update',
-      app: appSpace,
-      signatures: signatureRows,
-      inForce: databasePoliciesInForce(
-        await familyInstance.readDatabaseConfig({ driver }),
-        familyInstance.databaseConfigLocation,
-      ),
-      ref: options.ref,
-      permitPolicyChange: options.permitPolicyChange,
-      overrideChangePolicy: false,
-      targetHash: contract.storage.storageHash,
-      invocation: options.invocation,
-    });
-    if (!checked.ok) {
-      return notOk(checked.failure);
-    }
-    checkedPolicies = checked.value;
+  // 2c. The database's policies decide whether the run may move it, before anything is planned.
+  const checked = checkRunPolicies({
+    command: options.action === 'dbUpdate' ? 'db update' : 'db init',
+    app: appSpace,
+    signatures: signatureRows,
+    inForce: databasePoliciesInForce(
+      await familyInstance.readDatabaseConfig({ driver }),
+      familyInstance.databaseConfigLocation,
+    ),
+    ref,
+    permitPolicyChange: options.action === 'dbUpdate' && options.permitPolicyChange,
+    overrideChangePolicy: false,
+    targetHash: contract.storage.storageHash,
+    invocation: options.invocation,
+  });
+  if (!checked.ok) {
+    return notOk(checked.failure);
   }
-  const policiesToWrite = checkedPolicies?.toWrite;
+  const checkedPolicies = checked.value;
+  const policiesToWrite = checkedPolicies.toWrite;
 
   // 2b. The application space's origin is the contract its signature names, read from the snapshot
   // store. The planner names each subject it would lose through it, and rename statements resolve
@@ -383,7 +390,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     planned: PlannedRun,
     texts: readonly StatementText[],
   ): CliStructuredError | undefined => {
-    if (options.action !== 'dbUpdate' || checkedPolicies === undefined) return undefined;
+    if (options.action !== 'dbUpdate') return undefined;
     const operations = (
       entries: readonly (MigrationOperationSubject & { readonly loss?: MigrationDataLossKind })[],
     ) =>
@@ -478,7 +485,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   let run = first.value;
   let plannedTexts: readonly StatementText[] = statementTexts.filter(isPlannedStatement);
   let consented: readonly ConsentedSubject[] = [];
-  const permitted = checkedPolicies === undefined ? [] : permittedSettingsOfRun(checkedPolicies);
+  const permitted = options.action === 'dbUpdate' ? permittedSettingsOfRun(checkedPolicies) : [];
   const consentAll =
     options.action === 'dbUpdate'
       ? {
@@ -632,12 +639,15 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   // differs (planFromDiff + resolveRecordedPath via planMigration here;
   // resolveRecordedPath only for migrate). Each caller produces
   // perSpacePlans differently; this helper handles the shared run tail.
-  await reportUnrecordedSnapshots(
-    orderedResolutions,
+  const contractsChecked = await checkContractsToStore({
+    storing: contractStoring,
+    resolutions: orderedResolutions,
     migrationsDir,
-    options.verifySnapshotContent,
-    options.onUnrecordedSnapshot,
-  );
+    verifySnapshotContent: options.verifySnapshotContent,
+    onUnrecordedSnapshot: options.onUnrecordedSnapshot,
+    invocation: options.invocation,
+  });
+  if (!contractsChecked.ok) return contractsChecked;
   const applied = await runMigration({
     aggregate,
     perSpacePlans: planned.perSpace,
@@ -648,12 +658,16 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     frameworkComponents,
     policy,
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
-    ...ifDefined('expectedDatabasePolicies', checkedPolicies?.inForce),
+    expectedDatabasePolicies: checkedPolicies.inForce,
     action,
+    contractStoring,
+    contractSerializer: options.contractSerializer,
     ...ifDefined('onProgress', onProgress),
   });
   if (!applied.ok) {
-    const facts = await withEditsAsWritten(runnerFailureFacts(applied.failure, orderedResolutions));
+    const facts = await withEditsAsWritten(
+      runnerFailureFacts(applied.failure, orderedResolutions, options.prismaContractSpaceApplied),
+    );
     return notOk(
       action === 'dbInit'
         ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
@@ -871,7 +885,7 @@ function detectOrphanSignatures(
       row !== null &&
       row !== undefined &&
       !aggregateSpaceIds.has(spaceId) &&
-      !isPrismaSpace(spaceId)
+      !isPrismaContractSpace(spaceId)
     ) {
       orphans.push(spaceId);
     }

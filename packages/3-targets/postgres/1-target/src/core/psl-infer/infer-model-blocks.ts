@@ -20,6 +20,7 @@ import {
   composeCheckWirePrefix,
   computeCheckContentHash,
   formatWireName,
+  indexColumnName,
 } from '@internal/sql-schema-ir/naming';
 import type { SqlColumnIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
@@ -141,8 +142,8 @@ export function buildModel(
       skipNote('index', index.name);
       continue;
     }
-    const indexFieldNames = printable.columns?.map((columnName) =>
-      resolveColumnFieldName(fieldNamesByTable, table.name, columnName),
+    const indexFieldNames = printable.columns?.map((column) =>
+      resolveColumnFieldName(fieldNamesByTable, table.name, indexColumnName(column)),
     );
     modelAttributes.push(buildIndexAttribute(printable, indexFieldNames));
   }

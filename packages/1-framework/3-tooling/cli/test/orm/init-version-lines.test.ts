@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { lineStandsFor, requirementAdmits, versionLines } from '../../src/orm/init-version-lines';
+import {
+  cliLineBeside,
+  lineStandsFor,
+  requirementAdmits,
+  versionLines,
+} from '../../src/orm/init-version-lines';
 
 describe('the lines init writes, read from how the facade names its peers', () => {
   it('keeps the versions as they are when every peer is an exact version', () => {
@@ -100,6 +105,26 @@ describe('the lines init writes, read from how the facade names its peers', () =
 
   it('reads a manifest that mixes exact versions and ranges as ranges', () => {
     expect(versionLines('8.1.2', ['8.1.2', '~8.1.0'], { addsFacade: true }).facade).toBe('^8.1.0');
+  });
+});
+
+describe('the prisma line, from the lines of the packages prisma pins', () => {
+  it.each([
+    ['exact lines', ['8.0.0-rc.28', '8.0.0-rc.28'], '8.0.0-rc.37'],
+    ['caret lines', ['^8.1.0', '^8.1.0'], '^8.1.3'],
+    ['tilde lines', ['~8.1.0', '~8.1.0'], '~8.1.3'],
+  ])('takes their kind of range, for %s', (_case, lines, written) => {
+    expect(cliLineBeside(lines, written.replace(/^[~^]/, ''))).toBe(written);
+  });
+
+  it.each([
+    ['a caret and a tilde', ['^8.1.0', '~8.1.0']],
+    ['an exact line and a range', ['8.1.0', '^8.1.0']],
+    ['a catalog line', ['catalog:', '^8.1.0']],
+    ['a workspace line', ['workspace:^8.1.0', '^8.1.0']],
+    ['a missing line', [undefined, '^8.1.0']],
+  ])('writes no line for %s', (_case, lines) => {
+    expect(cliLineBeside(lines, '8.1.3')).toBeUndefined();
   });
 });
 

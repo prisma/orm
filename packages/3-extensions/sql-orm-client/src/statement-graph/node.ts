@@ -6,7 +6,7 @@ import type {
   SqlStatementStats,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { Edge, NodeId, StorageRow } from './edge';
 import type { Graph } from './graph';
 

@@ -3,7 +3,8 @@ import { coreHash, profileHash } from '@internal/contract/types';
 import type { CodecDescriptor, CodecInstanceContext } from '@internal/framework-components/codec';
 import { dataTypeId } from '@internal/framework-components/codec';
 import { SqlStorage, type SqlStorageTypeEntry } from '@internal/sql-contract/types';
-import type { Codec, SqlCodecInstanceContext } from '@internal/sql-relational-core/ast';
+import type { Codec } from '@internal/sql-relational-core/ast';
+import type { SqlCodecInstanceContext } from '@internal/sql-relational-core/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { applicationDomainOf } from '@repo/test-utils';
 import type { Type } from 'arktype';
@@ -55,8 +56,8 @@ function createParamTypesTestContract(
     storage: new SqlStorage({
       storageHash: coreHash('test'),
       namespaces: {
-        __unbound__: createTestSqlNamespace({
-          id: '__unbound__',
+        unbound: createTestSqlNamespace({
+          id: 'unbound',
           entries: {
             table: {
               test: {

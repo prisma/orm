@@ -22,14 +22,14 @@ describe('test-mongo-contract-space fixture descriptor', () => {
   it('exposes a contractSpace whose contract declares the test_audit_event collection', () => {
     const space = mongoTestContractSpaceExtensionDescriptor.contractSpace;
     expect(space).toBeDefined();
-    const ns = space!.contractJson.storage.namespaces['__unbound__'];
+    const ns = space!.contractJson.storage.namespaces['unbound'];
     expect(Object.keys(ns!.entries.collection ?? {})).toEqual([MONGO_TEST_COLLECTION]);
   });
 
   it('declares one unique index and one strict validator on the test collection', () => {
     const ns =
       mongoTestContractSpaceExtensionDescriptor.contractSpace!.contractJson.storage.namespaces[
-        '__unbound__'
+        'unbound'
       ];
     const collection = ns!.entries.collection?.[MONGO_TEST_COLLECTION];
     expect(collection).toBeDefined();

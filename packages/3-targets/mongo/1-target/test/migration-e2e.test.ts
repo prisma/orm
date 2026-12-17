@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { storageHashHex } from '@internal/framework-components/control';
-import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
+import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
 import { join, resolve } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

@@ -2,8 +2,6 @@ import { supabaseRuntimeDescriptor } from '../runtime/descriptor';
 
 export default supabaseRuntimeDescriptor;
 
-export { IsolationLevel } from '@internal/postgres/runtime';
-
 export type { SupabaseSchemasContract } from '../runtime/ext-contract-type';
 export type {
   RoleBoundDb,

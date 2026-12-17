@@ -1,6 +1,6 @@
 import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import type {
-  ContractSignatureDestination,
+  ContractSignatureInsert,
   ControlAdapterDescriptor,
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -14,37 +14,46 @@ import type {
 } from '@internal/mongo-query-ast/control';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
+/** A ledger entry as the runner writes it, one per applied migration. */
+export interface LedgerEntryInsert {
+  readonly from: string;
+  readonly to: string;
+  readonly migrationName: string;
+  readonly migrationHash: string;
+  readonly operations: readonly unknown[];
+}
+
 /**
- * Signature / ledger operations the Mongo runner depends on. Every method
- * takes a `space` parameter so each loaded contract space addresses its
- * own signature row independently — see ADR 212 for the per-space
- * mechanism.
+ * The operations on Prisma's own collections the Mongo runner depends on, bound to one driver. Every signature method takes a `space` so each contract space addresses its own signature (ADR 212).
  */
-export interface ContractSignatureOperations {
+export interface PrismaCollectionOperations {
   /** Where the database keeps the contract signatures, as messages name it to the user. */
   readonly signatureLocation: string;
   /** Where the database records its config, as messages name it to the user. */
   readonly databaseConfigLocation: string;
+  /** The names of Prisma's own collections the database lacks, which only the Prisma contract space's first migration creates. */
+  missingPrismaCollections(): Promise<readonly string[]>;
   readSignature(space: string): Promise<ContractSignatureRecord | null>;
   /** Reads the database's config; see `MongoControlAdapter.readDatabaseConfig`. */
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
-  initSignature(space: string, destination: ContractSignatureDestination): Promise<void>;
+  /** Inserts the signature of a space that has none. Returns `false` when another process wrote the space's signature first. */
+  initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>;
+  /** Updates the signature of `space`; see `MongoControlAdapter.updateSignature`. */
   updateSignature(
     space: string,
-    expectedFrom: string,
-    destination: ContractSignatureDestination,
-    checkedPolicies?: DatabasePolicies,
+    expected: { readonly storageHash: string; readonly profileHash?: string },
+    destination: ContractSignatureInsert,
   ): Promise<boolean>;
-  writeLedgerEntry(
+  /** Records the database's policies; see `MongoControlAdapter.recordDatabasePolicies`. */
+  recordDatabasePolicies(
+    policies: DatabasePolicies,
+    checkedPolicies: DatabasePolicies | undefined,
+  ): Promise<boolean>;
+  /** Writes the ledger entries of one run; see `MongoControlAdapter.writeLedgerEntries`. */
+  writeLedgerEntries(
     space: string,
-    entry: {
-      readonly edgeId: string;
-      readonly from: string;
-      readonly to: string;
-      readonly migrationName: string;
-      readonly migrationHash: string;
-      readonly operations: readonly unknown[];
-    },
+    startedFrom: string | null,
+    entries: readonly LedgerEntryInsert[],
   ): Promise<void>;
 }
 
@@ -56,7 +65,7 @@ export interface MongoRunnerDependencies {
   readonly adapter: MongoAdapter;
   readonly driver: MongoQueryable;
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
-  readonly signatureOps: ContractSignatureOperations;
+  readonly prismaCollectionOps: PrismaCollectionOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
 }
 
@@ -78,21 +87,23 @@ export interface MongoControlAdapter<TTarget extends string = string>
   /** Where the database keeps the contract signatures, as messages name it to the user. */
   readonly signatureLocation: string;
 
-  /** Where the database records its config, as messages name it to the user: the application space's signature, in its collection. */
+  /** Where the database records its config, as messages name it to the user. */
   readonly databaseConfigLocation: string;
 
+  /** The names of Prisma's own collections the database lacks, which only the Prisma contract space's first migration creates. MongoDB creates a collection on its first write, so a write before that migration would create one without its validator. */
+  missingPrismaCollections(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+  ): Promise<readonly string[]>;
+
   /**
-   * Reads the database's config. MongoDB records the policies in the application space's signature, under `meta.policies`, so they are written in the same guarded write as that signature; the record is built from it. A database with no application signature records no policies.
+   * Reads the database's config, the one document of `prisma_config`, whatever the signatures hold. A database without it records no policies. A read that fails fails closed, and a database whose records are still where a release candidate of Prisma 8 kept them is behind.
    */
   readDatabaseConfig(
     driver: ControlDriverInstance<'mongo', TTarget>,
   ): Promise<DatabaseConfigRecord>;
 
   /**
-   * Reads the contract signature document for `space`, or returns `null`
-   * if no signature document has been written for that space yet. Each
-   * space owns one document keyed by `_id: <space>` in the
-   * `_prisma_migrations` collection.
+   * Reads the contract signature document of `space`, or `null` when there is none. A database whose records are still where a release candidate of Prisma 8 kept them is behind, for every space but the Prisma contract space.
    */
   readSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
@@ -110,41 +121,41 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
   /**
-   * Inserts an initial signature document for the given space.
+   * Inserts the signature document of a space that has none. Returns `false` when another process wrote the space's signature first.
    */
   initSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    destination: ContractSignatureDestination,
-  ): Promise<void>;
+    destination: ContractSignatureInsert,
+  ): Promise<boolean>;
 
   /**
-   * Atomically updates the signature document for `space` while it holds `expectedFrom` and, when `checkedPolicies` is given, while its `meta.policies` reads as them, however it is stored. Returns `true` when the swap succeeded, `false` when another process changed the signature first.
+   * Atomically updates the signature document of `space` while it holds the storage hash of `expected` and, when `expected` gives one, its profile hash. Returns `true` when the swap succeeded, `false` when another process changed the signature first.
    */
   updateSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    expectedFrom: string,
-    destination: ContractSignatureDestination,
-    checkedPolicies?: DatabasePolicies,
+    expected: { readonly storageHash: string; readonly profileHash?: string },
+    destination: ContractSignatureInsert,
   ): Promise<boolean>;
 
   /**
-   * Appends a ledger entry for the given space. Ledger entries co-exist
-   * with signature documents in the same collection; their key shape
-   * distinguishes them at read time.
+   * Records the database's policies in `prisma_config`, and, when `checkedPolicies` is given, only while the policies it records read as them, however they are stored, so a change another process made is never overridden. Returns `false` when they no longer do.
    */
-  writeLedgerEntry(
+  recordDatabasePolicies(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    policies: DatabasePolicies,
+    checkedPolicies: DatabasePolicies | undefined,
+  ): Promise<boolean>;
+
+  /**
+   * Writes the ledger entries one run applied in `space`, in order. `startedFrom` is the storage hash the space's signature recorded when the run began, or `null` when it had none. Each entry is written once for its migration, `startedFrom`, and the latest entry that recorded reaching `startedFrom` when the run began, so a run retried after its signature write failed, or two runs at once, record each migration once. An entry of a self-edge, which starts where it ends, does not count as reaching its point, so a self-edge applied again from the same arrival, as by a retry after its signature write failed, is recorded once. A starting point the ledger never recorded reaching, such as no signature or one `db sign` or a hand edit set, records a repeat application of the same migration only once, and so does one whose arrival another process recorded with an earlier clock; the operations still ran, and the signature says where the database is.
+   */
+  writeLedgerEntries(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    entry: {
-      readonly edgeId: string;
-      readonly from: string;
-      readonly to: string;
-      readonly migrationName: string;
-      readonly migrationHash: string;
-      readonly operations: readonly unknown[];
-    },
+    startedFrom: string | null,
+    entries: readonly LedgerEntryInsert[],
   ): Promise<void>;
 
   /**

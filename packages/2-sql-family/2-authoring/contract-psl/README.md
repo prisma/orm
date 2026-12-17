@@ -18,8 +18,9 @@ This keeps core/CLI source-agnostic while giving PSL-first SQL users a one-line 
 - Interpret SQL timestamp semantics: `DateTime @default(now())` as a storage default, and `temporal.CreatedAt` / `temporal.UpdatedAt` as client-side execution mutation defaults
 - Lower shared constructor expressions in both `types {}` blocks and inline field positions (for example `ShortName = sql.Varchar(length: 35)` and `embedding pgvector.Vector(length: 1536)?`)
 - Lower supported default functions through composed registry inputs
-- Resolve Postgres native storage types from bare names and constructor calls in type position (`Text`, `Char`, `Varchar`, `NumericString`, `Int2`, `Int4`, `Int8BigInt`, `Int8Number`, `NumericBigInt`, `Float4`, `Float8`, `Bool`, `Bytea`, `Uuid`, `Inet`, `TimestampTemporal`, `TimestamptzTemporal`, `DateTemporal`, `TimeTemporal`, `Timetz`, `IntervalParts`, `Bit`, `Varbit`, `PlainJson`, `Jsonb`), and resolve a type choice, such as the convenience types `Int`, `BigInt`, `String`, `Decimal`, `Json`, `DateTime`, `Date`, `Time` and `Duration`, to the constructor its arguments choose, in a field and in a `types {}` alias; `@default` and `@onCreate`/`@onUpdate` are read against the chosen constructor's codec
+- Resolve Postgres native storage types from bare names and constructor calls in type position (`Text`, `Char`, `Varchar`, `NumericBigNumber`, `NumericString`, `Int2`, `Int4`, `Int8BigInt`, `Int8Number`, `NumericBigInt`, `Float4`, `Float8`, `Bool`, `Bytea`, `Uuid`, `Inet`, `TimestampTemporal`, `TimestamptzTemporal`, `DateTemporal`, `TimeTemporal`, `Timetz`, `IntervalParts`, `Bit`, `Varbit`, `PlainJson`, `Jsonb`), and resolve a type choice, such as the convenience types `Int`, `BigInt`, `String`, `Decimal`, `Json`, `DateTime`, `Date`, `Time` and `Duration`, to the constructor its arguments choose, in a field and in a `types {}` alias; `@default` and `@onCreate`/`@onUpdate` are read against the chosen constructor's codec
 - Report `PSL_DEPRECATED_SCALAR_NAME` as a warning, through the source's `reportWarning`, at the type of a field or `types {}` alias written with a type constructor marked `deprecated`, naming its replacement
+- Read the schema's `capabilities` block as the contract's `requiredCapabilities`: its keys, with the keys of each mixin it includes, whether the schema declares the mixin or the target supplies it. A block beside a list in the config is an error, reported at the block, and interpretation goes on with the block's keys. A block the binder could not complete (an inclusion it could not find, or no keys) gives no list, so no capability-dependent construct is reported against a partial one
 - Map PSL relation action tokens to SQL contract referential actions and emit diagnostics for unsupported values
 - Emit deterministic relation metadata in `models.<Model>.relations`
 - Enforce extension composition for namespaced constructor expressions and emit strict diagnostics for unsupported namespaced attributes
@@ -49,7 +50,7 @@ Current scope is SQL target-specific: callers pass scalar descriptors and target
 
 Unsupported PSL constructs in v1 (strict errors):
 
-- **Scalar lists need the target's `scalarList` capability.** `String[]`, `Int[]` and enum lists such as `Role[]` lower to native array columns when the adapter reports `scalarList` (Postgres). On a target that does not (SQLite) they are `PSL_SCALAR_LIST_UNSUPPORTED_TARGET`.
+- **Scalar lists need the `db.scalarList` capability.** `String[]`, `Int[]` and enum lists such as `Role[]` lower to native array columns when the contract requires `db.scalarList`, which PostgreSQL provides. Without it, as on MySQL, MariaDB and SQLite, they are `PSL_SCALAR_LIST_UNSUPPORTED_TARGET`.
 - **Value-object fields need the stack's value-object storage type.** A field typed by a composite type is stored in one column of the storage type the adapter declares (`Jsonb` on Postgres, `Json` on SQLite), a list of value objects included. On a stack that declares none, each such field is `PSL_UNSUPPORTED_FIELD_TYPE`.
 - **Composite types take no attributes.** An attribute on a member, such as `street String @default("x")`, is `PSL_UNSUPPORTED_FIELD_ATTRIBUTE`, and a block attribute on the type, such as `@@map`, is `PSL_UNSUPPORTED_COMPOSITE_TYPE_ATTRIBUTE`. A default for a value object is written on the model field, as a whole value.
 - **Relation navigation lists are supported** when they can be matched to an FK-side relation:
@@ -132,9 +133,18 @@ Integer representation authoring surface:
 @@index(expression: sql`eql_v3.eq_term(email)`, name: "users_email_eq")
 @@index(expression: sql`lower(email)`, unique: true, name: "users_email_lower_key")
 @@index([email], type: "hash", name: "users_email_hash")
+@@index([userId, sort(createdAt, Desc)], name: "posts_user_recent")
+@@index([sort(score, Desc, nulls: Last)], name: "posts_score")
 @@check(expression: sql`length(email) > 3`, name: "users_email_length")
 ```
 
+- A field in an `@@index` list is written as itself or as one of these, which stores the column with that direction and nulls placement:
+  - `sort(field, Asc|Desc)`
+  - `sort(field, Asc|Desc, nulls: First|Last)`
+  - `sort(field, nulls: First|Last)`
+- A `sort(...)` with neither a direction nor `nulls` is `PSL_INDEX_SORT_NEEDS_ORDER`, and a field listed twice in one `@@index` is refused.
+- The contract keeps what was written, so `sort(x, Asc)` is a different index definition, with a different wire name, from `x`. The two compare equal against a database, which stores no explicit ascending order.
+- `sort(...)` is accepted only in `@@index`: `@@unique` and `@@id` take plain fields.
 - Every argument that holds raw SQL takes a `sql` literal and nothing else: `@@index(where:)`, `@@index(expression:)`, `@@check(expression:)`, and on Postgres `@@fullTextIndex(where:)` and a policy's `using` and `withCheck`. Each receives the data type `sql/expression`, which casts from nothing, so a plain string is `PSL_VALUE_TYPE_INCOMPATIBLE` with the rewrite, ``Expected sql`...`; write sql`(archived_at IS NULL)` ``. A number, a boolean or another tag is refused the same way, and an identifier is `PSL_INVALID_ATTRIBUTE_SYNTAX`. The literal's canonical text is stored. See [ADR 268](../../../../docs/architecture%20docs/adrs/ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md).
 - Exactly one of a fields list or `expression:` (the whole CREATE INDEX element list as one opaque SQL text); violating this raises `PSL_INDEX_FIELDS_XOR_EXPRESSION`.
 - `expression:` requires `name:` or `map:` (`PSL_INDEX_EXPRESSION_REQUIRES_NAME` — no default name can be derived from an expression); at most one of `name:`/`map:` (`PSL_INDEX_NAME_XOR_MAP`).
@@ -155,7 +165,10 @@ Contract-level default (specifier options bag):
 - `@internal/sql-contract-psl`
   - `interpretPslDocumentToSqlContract({ symbolTable, sourceFile, sourceId, target, scalarColumnDescriptors, composedExtensionContracts, seedDiagnostics?, authoringContributions?, controlMutationDefaults?, composedExtensions? })` — build `symbolTable`/`sourceFile` via `parse(schema)` + `buildSymbolTable(...)` from `@internal/psl-parser`.
 - `@internal/sql-contract-psl/provider`
-  - `prismaContract(schemaPath, { output?, target, createNamespace, composedExtensionPackRefs?, defaultControlPolicy?, enumInferenceCodecs? })` — scalar column descriptors are derived from the composed stack's authoring type namespace at load time.
+  - `prismaContract(schemaPath, { output?, target, createNamespace, composedExtensionPackRefs?, defaultControlPolicy?, enumInferenceCodecs?, requiredCapabilities?, capabilityMixins?, missingRequiredCapabilities? })` — scalar column descriptors are derived from the composed stack's authoring type namespace at load time.
+    - `requiredCapabilities`: the list the author writes in the config, beside the schema's path. A schema with a `capabilities` block lists them there; writing both is refused with `CONTRACT.ARGUMENT_INVALID`.
+    - `capabilityMixins`: the named lists a `capabilities` block includes as `+<name>`, which a target's config supplies. The source exposes them, and `interpret` refuses a binder built without them.
+    - `missingRequiredCapabilities`: what a schema that lists its capabilities in neither place gets: a default list, with a callback `load` calls on the contract it returns, or a refusal with the target's message, reported at the start of the first schema file. With no rule, such a contract requires nothing.
   - Provider input is fully preassembled by composition layers (for example `@internal/family-sql/control` helpers).
 - `@internal/sql-contract-psl/map-names`
   - `pslModelMapName(modelName, tableName)` and `pslFieldMapName(fieldName, columnName)` — the `@@map` or `@map` name a model or field must carry to read back with that table or column name, or `undefined` when the name this source derives already matches. Code that writes PSL uses them to decide when to write the attribute.
