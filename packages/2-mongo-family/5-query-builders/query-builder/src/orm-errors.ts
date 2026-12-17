@@ -16,3 +16,12 @@ export function ormError(
 ): StructuredError {
   return structuredError(code, message, options);
 }
+
+/** The message for a root name the contract does not have. A root is a model's name on the ORM client, such as `users` in `db.orm.users`. */
+export function unknownRootMessage(
+  call: string,
+  rootName: string,
+  roots: Readonly<Record<string, unknown>>,
+): string {
+  return `${call}: the contract has no root "${rootName}". A root is a model's name on the ORM client, such as "users" in db.orm.users. Roots: ${Object.keys(roots).join(', ')}`;
+}
