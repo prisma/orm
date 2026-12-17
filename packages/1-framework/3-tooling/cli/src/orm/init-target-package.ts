@@ -115,6 +115,8 @@ export interface PreparedTargetPackage {
   readonly requiredPeers: RequiredPeers;
   /** Whether init added the facade, so its line is init's to write; a facade the project listed keeps its own. */
   readonly facadeAdded: boolean;
+  /** Whether `package.json` listed `dependencies` before init installed anything, which marks an existing app. */
+  readonly existingProject: boolean;
   /** Every package the step installed or found in place, so the install phase skips them. */
   readonly installed: readonly string[];
   /** The installed packages the project did not declare before; `undefined` when there are none. */
@@ -169,6 +171,7 @@ export function createTargetPackagePreparation(ctx: {
     const drivers = firstInstallDrivers(target);
     rejectUnparseableManifest(ctx.cwd);
     const declaredBefore = declaredPackages(ctx.cwd);
+    const existingProject = declaredPackages(ctx.cwd, ['dependencies']).size > 0;
     const manifestPath = installedManifest(ctx.cwd, packageName);
     // Asking again for a package the project declares rewrites its declared range, which a
     // refusal later would leave behind; the later install puts those in place instead. The
@@ -275,6 +278,7 @@ export function createTargetPackagePreparation(ctx: {
         contribution,
         requiredPeers,
         facadeAdded: installsTarget && !declaredBefore.has(packageName),
+        existingProject,
         installed,
         added,
         warnings,
