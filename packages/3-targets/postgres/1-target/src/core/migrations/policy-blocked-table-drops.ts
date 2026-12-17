@@ -61,9 +61,10 @@ function blockedDropConflict(input: {
 /**
  * Refuses each table drop that a live policy on another table uses, whether the plan keeps that
  * table or drops it too. Postgres refuses to drop a table while a policy on another table uses it,
- * and the plan neither orders drops around policies nor drops a policy to clear the way, since
- * dropping a policy changes who can read or write rows. A policy on the dropped table itself goes
- * with it, and a policy the plan drops anyway blocks nothing.
+ * and the plan does not order drops around it: a correct order needs foreign keys and policies in
+ * one graph, and coalescing has removed the foreign-key edges by then. Nor does it drop a policy to
+ * clear the way, since dropping a policy changes who can read or write rows. A policy on the
+ * dropped table itself goes with it, and a policy the plan drops anyway blocks nothing.
  */
 export function policyBlockedTableDrops(input: {
   readonly calls: readonly PostgresOpFactoryCall[];
