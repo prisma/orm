@@ -30,7 +30,7 @@ changes:
         - '(?<![\w$])fn\.toObjectId\('
   - id: mongo-query-builder-operators-take-bson-scalars
     summary: |
-      In the MongoDB query builder, the filter operators (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `nin`) and the update operators (`set`, `min`, `max`, `push`, `addToSet`, `pull`, `pullAll`, `setOnInsert`) now take a BSON scalar such as an `ObjectId` directly as the operand. A BSON scalar inside an array or document operand, such as `f.refs.set([id])`, still needs a `MongoParamRef`. A `MongoParamRef` written only to pass one still works.
+      In the MongoDB query builder, the filter operators (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `nin`) and the update operators (`set`, `min`, `max`, `push`, `addToSet`, `pull`, `pullAll`, `setOnInsert`) now take a BSON scalar such as an `ObjectId` directly as the operand. A BSON scalar inside an array or document operand, such as `f.refs.set([id])`, still needs a `MongoParamRef`; the lists of `in`, `nin` and `pullAll` are the exception and take one directly. A `MongoParamRef` written only to pass one still works.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
@@ -70,7 +70,7 @@ Remove any workaround for `fn.toObjectId(...)` throwing a `TypeError`. Where the
 
 ## `mongo-query-builder-operators-take-bson-scalars`
 
-Optionally, where the code wraps an `ObjectId` or another BSON scalar in a `MongoParamRef` only to pass it as the whole operand of a query builder filter or update operator, pass the value itself. Keep the `MongoParamRef` for one inside an array or document operand. Nothing else changes.
+Optionally, where the code wraps an `ObjectId` or another BSON scalar in a `MongoParamRef` only to pass it as the whole operand of a query builder filter or update operator, pass the value itself. Keep the `MongoParamRef` for one inside an array or document operand, except in the lists of `in`, `nin` and `pullAll`. Nothing else changes.
 
 ## `mongo-query-builder-unknown-root-message`
 

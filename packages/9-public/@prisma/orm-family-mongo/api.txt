@@ -247,7 +247,6 @@
 (not exported) type NumericOperandOf<T> = [NonNullable<T>] extends [never] ? never : [NonNullable<T>] extends [number] ? number : [NonNullable<T>] extends [bigint] ? bigint : never
 (not exported) type NumericOps<Operand> = { inc(value: Operand): FieldOperation; mul(value: Operand): FieldOperation; }
 (not exported) type OnlyKeys<Params, Allowed extends PropertyKey> = Params & { readonly [Key in Exclude<keyof Params, Allowed>]: never; }
-(not exported) type OperandValue = BsonScalar | MongoValue
 (not exported) type OptionalOnCreate<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = DocumentIdField<TContract, ModelName> | GeneratedOnCreateFields<TContract, ModelName> | NullableFields<TContract, ModelName>
 (not exported) type OptionalRowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = { readonly [Argument in Args[number] as Argument extends { readonly kind: 'option'; } ? RowTakesDefault<Argument, Row> extends true ? Argument['name'] : never : Argument['name'] extends ParameterNames<Chosen> ? Argument['name'] : never]?: (Argument extends { readonly kind: 'option'; } ? RowValue<Row, Argument['name']> : Argument extends AuthoringArgumentDescriptor ? ArgTypeFromDescriptor<Argument, ValueTypes> : never) | undefined; }
 (not exported) type ParameterNames<Chosen> = Chosen extends { readonly args: readonly (infer Parameter)[]; } ? Parameter extends { readonly name: infer Name extends string; } ? Name : never : never
@@ -3091,28 +3090,28 @@
 ./query-builder: interface InsertOneResult, readonly required property document: unknown
 ./query-builder: interface InsertOneResult, readonly required property insertedId: unknown
 ./query-builder: interface LeafExpression, readonly required property _path: string
-./query-builder: interface LeafExpression, required method addToSet(value: OperandValue): TypedUpdateOp
+./query-builder: interface LeafExpression, required method addToSet(value: BsonScalar | MongoValue): TypedUpdateOp
 ./query-builder: interface LeafExpression, required method currentDate(): TypedUpdateOp
-./query-builder: interface LeafExpression, required method eq(value: OperandValue): MongoFilterExpr
+./query-builder: interface LeafExpression, required method eq(value: BsonScalar | MongoValue): MongoFilterExpr
 ./query-builder: interface LeafExpression, required method exists(flag?: boolean): MongoFilterExpr
-./query-builder: interface LeafExpression, required method gt(value: OperandValue): MongoFilterExpr
-./query-builder: interface LeafExpression, required method gte(value: OperandValue): MongoFilterExpr
-./query-builder: interface LeafExpression, required method in(values: ReadonlyArray<OperandValue>): MongoFilterExpr
+./query-builder: interface LeafExpression, required method gt(value: BsonScalar | MongoValue): MongoFilterExpr
+./query-builder: interface LeafExpression, required method gte(value: BsonScalar | MongoValue): MongoFilterExpr
+./query-builder: interface LeafExpression, required method in(values: ReadonlyArray<BsonScalar | MongoValue>): MongoFilterExpr
 ./query-builder: interface LeafExpression, required method inc(amount: number): TypedUpdateOp
-./query-builder: interface LeafExpression, required method lt(value: OperandValue): MongoFilterExpr
-./query-builder: interface LeafExpression, required method lte(value: OperandValue): MongoFilterExpr
-./query-builder: interface LeafExpression, required method max(value: OperandValue): TypedUpdateOp
-./query-builder: interface LeafExpression, required method min(value: OperandValue): TypedUpdateOp
+./query-builder: interface LeafExpression, required method lt(value: BsonScalar | MongoValue): MongoFilterExpr
+./query-builder: interface LeafExpression, required method lte(value: BsonScalar | MongoValue): MongoFilterExpr
+./query-builder: interface LeafExpression, required method max(value: BsonScalar | MongoValue): TypedUpdateOp
+./query-builder: interface LeafExpression, required method min(value: BsonScalar | MongoValue): TypedUpdateOp
 ./query-builder: interface LeafExpression, required method mul(factor: number): TypedUpdateOp
-./query-builder: interface LeafExpression, required method ne(value: OperandValue): MongoFilterExpr
-./query-builder: interface LeafExpression, required method nin(values: ReadonlyArray<OperandValue>): MongoFilterExpr
+./query-builder: interface LeafExpression, required method ne(value: BsonScalar | MongoValue): MongoFilterExpr
+./query-builder: interface LeafExpression, required method nin(values: ReadonlyArray<BsonScalar | MongoValue>): MongoFilterExpr
 ./query-builder: interface LeafExpression, required method pop(direction?: -1 | 1): TypedUpdateOp
-./query-builder: interface LeafExpression, required method pull(value: OperandValue): TypedUpdateOp
-./query-builder: interface LeafExpression, required method pullAll(values: ReadonlyArray<OperandValue>): TypedUpdateOp
-./query-builder: interface LeafExpression, required method push(value: OperandValue): TypedUpdateOp
+./query-builder: interface LeafExpression, required method pull(value: BsonScalar | MongoValue): TypedUpdateOp
+./query-builder: interface LeafExpression, required method pullAll(values: ReadonlyArray<BsonScalar | MongoValue>): TypedUpdateOp
+./query-builder: interface LeafExpression, required method push(value: BsonScalar | MongoValue): TypedUpdateOp
 ./query-builder: interface LeafExpression, required method rename(newName: string): TypedUpdateOp
-./query-builder: interface LeafExpression, required method set(value: OperandValue): TypedUpdateOp
-./query-builder: interface LeafExpression, required method setOnInsert(value: OperandValue): TypedUpdateOp
+./query-builder: interface LeafExpression, required method set(value: BsonScalar | MongoValue): TypedUpdateOp
+./query-builder: interface LeafExpression, required method setOnInsert(value: BsonScalar | MongoValue): TypedUpdateOp
 ./query-builder: interface LeafExpression, required method type(bsonType: MongoValue): MongoFilterExpr
 ./query-builder: interface LeafExpression, required method unset(): TypedUpdateOp
 ./query-builder: interface LeafExpression<F extends DocField> extends TypedAggExpr<F>
