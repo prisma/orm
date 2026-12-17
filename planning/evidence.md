@@ -179,3 +179,14 @@ The earlier refresh's header said 2026-12-01, 20:30 UTC; it ran on 2026-11-30 at
 - Stream 6 row 10: Will requested changes on prisma/orm#31269 at 02:14 UTC and it is a draft again.
 - Unchanged: prisma/orm#31299 in review; #31296 and #31295 drafts; #31265 waiting for review; #30535 approved and not merged. No release since `8.0.0-rc.25`; the dev tag is `8.0.1-dev.29`.
 - Stream 7 was updated by khan-87 since the earlier refresh (row 7 done, totals 42 of 61). prisma/orm#31312 (TML-3978: a role that may not read Prisma's tables is told the grant it needs) is open after row 7 was marked done; left to khan-87.
+
+## Refresh of 2026-12-17, 12:00 UTC (lear-98)
+
+- Stream 6 row 8: Serhii is removing the `budgets` and `lints` middleware (Will, 2026-12-17). Owner changed to Serhii.
+- Stream 6 rows 9, 11, 12: the session `value-decisions` started 2026-12-17 to prepare each decision for Will.
+- Stream 6 row 13: the session `cross-space-queries` started the research on 2026-12-17.
+- Stream 6 row 18: the session `ext-install-schema` started 2026-12-17, from the sketch godot-67 handed back.
+- Stream 6 row 20: Serhii is building the type-check benchmarks (Will, 2026-12-17). Owner changed to Serhii.
+- Stream 6 row 22: slice 1 of 4 of `projects/index-sort-order` merged 2026-12-17 as prisma/orm#31444 (StevenMcClankerton): the SQL contract, PSL and PostgreSQL create, read back and verify `DESC` and `NULLS` ordering.
+- Stream 7 row 9: prisma/orm#31460 merged 2026-12-17: every pull request states its kind of change, and the release notes list changes by kind.
+- Totals: stream 6 now 7 done, 7 in progress, 5 not started; all streams 53 done, 10 in progress, 6 not started.
