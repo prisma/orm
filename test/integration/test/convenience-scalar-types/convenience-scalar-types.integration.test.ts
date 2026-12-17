@@ -184,34 +184,21 @@ async function emitWithWarnings(text: string) {
   }
 }
 
-describe('a renamed explicit type name', () => {
+describe('an explicit type name renamed during the release candidates', () => {
   it.each([
-    ['SmallInt', 'Int2'],
-    ['BigIntNumber', 'Int8Number'],
-    ['Numeric(10, 2)', 'NumericString(10, 2)'],
-    ['UnboundedInt', 'NumericBigInt'],
-    ['Real', 'Float4'],
-    ['VarChar(12)', 'Varchar(12)'],
-    ['VarBit(8)', 'Varbit(8)'],
-  ])(
-    '%s warns that it is deprecated, and emits the contract %s emits',
-    async (written, current) => {
-      const deprecated = await emitWithWarnings(model(`value ${written}`));
-      const replaced = await emitWithWarnings(model(`value ${current}`));
-      const name = written.replace(/\(.*$/, '');
-      const replacement = current.replace(/\(.*$/, '');
-
-      expect(deprecated.warnings).toEqual([
-        expect.objectContaining({
-          code: 'PSL_DEPRECATED_SCALAR_NAME',
-          message: `Scalar type "${name}" is deprecated and will be removed; use "${replacement}".`,
-          severity: 'warning',
-        }),
-      ]);
-      expect(replaced.warnings).toEqual([]);
-      expect(deprecated.contract).toEqual(replaced.contract);
-    },
-  );
+    'SmallInt',
+    'BigIntNumber',
+    'Numeric(10, 2)',
+    'UnboundedInt',
+    'Real',
+    'VarChar(12)',
+    'VarBit(8)',
+  ])('%s is refused as a type that does not exist', async (written) => {
+    const name = written.replace(/\(.*$/, '');
+    await expect(readPsl(model(`value ${written}`))).rejects.toThrow(
+      `"code":"PSL_UNRESOLVED_REFERENCE","message":"Cannot find type \\"${name}\\""`,
+    );
+  });
 });
 
 describe('a current type name', () => {
@@ -224,7 +211,7 @@ describe('a current type name', () => {
     .filter(([, member]) => writtenBare(member))
     .map(([name]) => name);
 
-  it('covers every convenience type and every renamed explicit type', () => {
+  it('covers every convenience type and every explicit type a row names', () => {
     expect(currentNames).toEqual(
       expect.arrayContaining([
         ...new Set(rows.flatMap((row) => row.map((written) => written.replace(/[([?].*$/, '')))),

@@ -1897,5 +1897,32 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-target-mongo/target/codec-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "668c7f2ecb7547de",
+    "reason": "`Int64`, renamed `Int64BigInt` during the release candidates, is removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target/pack",
+    "export": "MongoTargetPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "668c7f2ecb7547de",
+    "reason": "`Int64`, renamed `Int64BigInt` during the release candidates, is removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7933236374d44cd4",
+    "reason": "`Int64`, renamed `Int64BigInt` during the release candidates, is removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]

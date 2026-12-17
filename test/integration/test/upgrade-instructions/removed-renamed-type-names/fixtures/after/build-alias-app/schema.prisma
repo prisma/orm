@@ -1,0 +1,6 @@
+// use prisma-8
+
+model Score {
+  id    Int @id
+  score Real
+}

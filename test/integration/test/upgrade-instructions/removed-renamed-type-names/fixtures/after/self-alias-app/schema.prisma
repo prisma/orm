@@ -1,0 +1,11 @@
+// use prisma-8
+
+types {
+  Real = Float4
+}
+
+model Reading {
+  id     Int @id
+  ratio  Real
+  visits Int2
+}
