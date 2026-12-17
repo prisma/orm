@@ -2598,7 +2598,7 @@ The database's contract signature names a contract that no migration in the spac
 - each ends either at the hash of its migration on disk or at a hash outside the graph (a release can change only some hashes, as one that renames a namespace only some contracts have);
 - the signature names the hash of the ledger's last entry;
 - the migrations it records follow one another on disk: the first starts at the empty contract, and each next one starts where the one before it ends, or at the empty contract again, so a migration inserted before one the database applied rules it out;
-- when only some of its migrations are at another hash: the space is an extension's, or it is the application's and at least two of its migrations are at another hash, since one application migration planned again gives the same ledger.
+- the space is an extension's, or it is the application's and at least two of its migrations are at another hash, since one application migration planned again gives the same ledger.
 
 This is read from the database, so every run gives the same advice, whichever command ran first. The `why` says that the database's migrations are on disk, but its contract signature and ledger record the hashes an earlier release gave those contracts. The ledger does not show which release that was, so the next actions are one user choice for each upgrade that changes the hashes a database records, newest first, each with a link to its upgrade instructions, which say whether the database needs signing, at which contract and with which command:
 
