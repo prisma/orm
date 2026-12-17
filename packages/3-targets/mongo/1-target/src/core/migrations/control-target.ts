@@ -91,7 +91,7 @@ function signatureMovedByAnotherRun(
         why: `The signature of space "${space}" moved from ${expected ?? 'nothing'} to ${found ?? 'nothing'} while this run recorded the database's policies, under the policies the other process read before this run changed them. The policies and the signatures stand as written. Check the database's state with db verify and migration status before you run anything else.`,
         meta: {
           reason: 'storageHash',
-          space,
+          spaceId: space,
           expectedStorageHash: expected,
           foundStorageHash: found,
         },
@@ -116,7 +116,7 @@ function ensureNoSpaceDeclaresReservedCollection(
     throw mongoTargetError(
       'MIGRATION.CONTRACT_SPACE_VIOLATION',
       reservedCollectionSummary(collection),
-      { why: reservedCollectionWhy(collection, undefined), meta: { space, collection } },
+      { why: reservedCollectionWhy(collection, undefined), meta: { spaceId: space, collection } },
     );
   }
 }

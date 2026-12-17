@@ -121,7 +121,7 @@ describe('postgresError sites', () => {
     } as unknown as Parameters<typeof runner.executeOnConnection>[0];
     await expect(runner.executeOnConnection(options)).rejects.toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      meta: { space: 'other', planSpaceId: 'app' },
+      meta: { spaceId: 'other', planSpaceId: 'app' },
     });
   });
 });

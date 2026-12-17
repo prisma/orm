@@ -143,7 +143,7 @@ describe('a contract that declares a schema reserved for Prisma’s own tables',
       message:
         'Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma\'s own tables.',
       why,
-      meta: { space: APP_SPACE_ID, namespaceId: 'prisma', schema: 'prisma' },
+      meta: { spaceId: APP_SPACE_ID, namespaceId: 'prisma', schema: 'prisma' },
     });
     expect(sent).toEqual(['BEGIN', 'ROLLBACK']);
   });

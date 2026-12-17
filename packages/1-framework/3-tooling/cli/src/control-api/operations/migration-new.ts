@@ -196,7 +196,7 @@ export async function executeMigrationNewCommand(
           return errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
             why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
             fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
-            meta: { input: from, resolvedHash: hash },
+            meta: { input: from, storageHash: hash },
           });
         }
         return errorContractNotInGraph(hash, refName, planSpaceOf(aggregate.app), {
@@ -220,7 +220,7 @@ export async function executeMigrationNewCommand(
         errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'The db ref is not a graph node yet', {
           why: `The db ref points at ${origin.value.fromHash}, but ${appMigrationsRelative} contains no migrations, so that contract is not a graph node and nothing can chain from it.`,
           fix: `Run \`${cliCommand(invocation, 'migration plan')}\` first: on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed. Then run \`migration new\` with \`--from\` the contract the new migration starts at, which \`${cliCommand(invocation, 'migration list')}\` shows: without it, \`migration new\` starts from the db ref, where a contract that did not change leaves nothing to scaffold.`,
-          meta: { ref: { name: origin.value.refName }, resolvedHash: origin.value.fromHash },
+          meta: { ref: { name: origin.value.refName }, storageHash: origin.value.fromHash },
         }),
       );
     }

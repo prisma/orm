@@ -570,7 +570,7 @@ describe('a contract the language cannot carry is refused by name', () => {
     expect(() => printContract(loadContract('examples/supabase/src/contract.json'))).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PRINT_UNSUPPORTED',
-        meta: { model: 'Profile', field: 'user', space: 'supabase' },
+        meta: { model: 'Profile', field: 'user', spaceId: 'supabase' },
       }),
     );
   });

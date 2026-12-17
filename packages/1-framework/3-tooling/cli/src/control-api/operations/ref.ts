@@ -74,6 +74,7 @@ function cliErrorInvalidRefName(name: string): CliStructuredError {
   return errorRuntime('MIGRATION.INVALID_REF_NAME', `Invalid ref name "${name}"`, {
     why: `Ref name "${name}" does not match the required format`,
     fix: 'Ref names must be lowercase alphanumeric with hyphens or forward slashes, no `.` or `..` segments',
+    meta: { ref: { name } },
   });
 }
 

@@ -7,14 +7,14 @@ const invocation: CliInvocation = { cwd: '/work/app', configPath: undefined, dbG
 describe('errorDataProtectionForbids, the re-run to the emitted contract', () => {
   const dropColumn = {
     spaceId: 'app',
-    migration: '20261118T0900_drop_legacy',
+    dirName: '20261118T0900_drop_legacy',
     operationId: 'column.user.legacy_name.drop',
     subject: 'user.legacy_name',
     label: 'Drop column "legacy_name" from "user"',
   };
   const disableRls = {
     spaceId: 'app',
-    migration: '20261118T0900_drop_legacy',
+    dirName: '20261118T0900_drop_legacy',
     operationId: 'rowLevelSecurity.public.post.disable',
     subject: 'post',
     label: 'Disable row-level security on "post"',
@@ -23,8 +23,8 @@ describe('errorDataProtectionForbids, the re-run to the emitted contract', () =>
     "This database's data protection policy forbids losing data, so these operations cannot run on it.";
 
   describe('on db update and migration plan, a run with --to', () => {
-    const { migration: _dropMigration, ...plannedDrop } = dropColumn;
-    const { migration: _rlsMigration, ...plannedRls } = disableRls;
+    const { dirName: _dropMigration, ...plannedDrop } = dropColumn;
+    const { dirName: _rlsMigration, ...plannedRls } = disableRls;
     const toProduction: CliInvocation = {
       ...invocation,
       rerunArgs: ['--to', 'production'],

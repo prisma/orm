@@ -539,7 +539,7 @@ describe('MongoMigrationRunner database policies', () => {
       why: expect.stringContaining(
         'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       ),
-      meta: { reason: 'signatureChanged', space: 'app', expectedStorageHash: 'start' },
+      meta: { reason: 'signatureChanged', spaceId: 'app', expectedStorageHash: 'start' },
     });
   });
 
@@ -570,7 +570,7 @@ describe('MongoMigrationRunner database policies', () => {
 
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      meta: { reason: 'storageHash', space: 'app', foundStorageHash: 'other' },
+      meta: { reason: 'storageHash', spaceId: 'app', foundStorageHash: 'other' },
     });
   });
 
@@ -937,7 +937,7 @@ describe('MongoMigrationRunner across spaces, after it records the policies', ()
       code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'storageHash',
-        space: 'audit',
+        spaceId: 'audit',
         expectedStorageHash: 'a1',
         foundStorageHash: 'a2',
         databaseUnchanged: false,
@@ -974,7 +974,7 @@ describe('MongoMigrationRunner across spaces, after it records the policies', ()
 
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      meta: { space: 'audit', expectedStorageHash: DEST, foundStorageHash: 'moved' },
+      meta: { spaceId: 'audit', expectedStorageHash: DEST, foundStorageHash: 'moved' },
     });
   });
 

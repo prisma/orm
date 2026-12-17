@@ -415,7 +415,10 @@ describe('migrate', () => {
         diagnostics: [
           {
             code: 'MIGRATION.REF_NOT_WRITTEN',
-            meta: { name: 'db', hash: C1, causeCode: 'MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH' },
+            meta: {
+              ref: { name: 'db', hash: C1 },
+              causeCode: 'MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH',
+            },
           },
         ],
       });
@@ -492,7 +495,7 @@ describe('migrate', () => {
                 command: 'prisma-test db migrate --advance-ref db --config prisma.config.ts',
               },
             ],
-            meta: { name: 'db', hash: C2, causeCode: 'EACCES' },
+            meta: { ref: { name: 'db', hash: C2 }, causeCode: 'EACCES' },
           },
         ],
       });
@@ -733,6 +736,7 @@ describe('migrate', () => {
           ok: false,
           error: {
             code: 'MIGRATION.REF_TARGET_EMPTY',
+            meta: { ref: { name: 'staging' } },
             nextActions: [{ command: 'prisma-test db migrate --to @empty --no-advance-ref' }],
           },
         });

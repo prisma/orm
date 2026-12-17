@@ -79,7 +79,10 @@ describe('readSignature', () => {
     );
 
     await expect(controlAdapter.readSignature(driver, APP)).rejects.toSatisfy((err: unknown) => {
-      expect((err as CliStructuredError).toEnvelope().code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
+      expect((err as CliStructuredError).toEnvelope()).toMatchObject({
+        code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+        meta: { spaceId: APP },
+      });
       return true;
     });
   });

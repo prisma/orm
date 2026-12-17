@@ -198,7 +198,7 @@ describe('Runtime Errors', () => {
     expect(error.message).toBe('Could not read the contract signature');
     expect(error.fix).toContain('space "app"');
     expect(error.fix).toContain('prisma.signatures');
-    expect(error.meta).toEqual({ space: 'app' });
+    expect(error.meta).toEqual({ spaceId: 'app' });
   });
 
   it('rethrowSignatureReadError maps a CONTRACT.SIGNATURE_ROW_CORRUPT error to the corrupt-row error, whatever its message', () => {
@@ -213,6 +213,22 @@ describe('Runtime Errors', () => {
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
         why: 'the signature is broken',
+        cause: corrupt,
+      }),
+    );
+  });
+
+  it("rethrowSignatureReadError names only the space, and keeps the reader's error as the cause", () => {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the signature is broken', {
+      meta: { detail: 'invariants is not valid JSON' },
+    });
+
+    expect(() =>
+      rethrowSignatureReadError(corrupt, { space: 'app', signatureLocation: 'prisma.signatures' }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+        meta: { spaceId: 'app' },
         cause: corrupt,
       }),
     );
@@ -244,7 +260,7 @@ describe('Runtime Errors', () => {
       expect(CliStructuredError.is(err)).toBe(true);
       if (CliStructuredError.is(err)) {
         expect(err.toEnvelope().code).toBe('CONTRACT.SIGNATURE_READ_FAILED');
-        expect(err.meta).toEqual({ space: 'app' });
+        expect(err.meta).toEqual({ spaceId: 'app' });
       }
     }
   });

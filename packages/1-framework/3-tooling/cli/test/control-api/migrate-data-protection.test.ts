@@ -44,7 +44,7 @@ describe('executeMigrate, data protection', () => {
           {
             setting: 'dataLoss',
             spaceId: 'app',
-            migration: APP_MIGRATION,
+            dirName: APP_MIGRATION,
             operationId: DROP_COLUMN.id,
             subject: 'stored column.user.legacy_name.drop',
             label: DROP_COLUMN.label,
@@ -70,7 +70,7 @@ describe('executeMigrate, data protection', () => {
           {
             setting: 'accessWidening',
             spaceId: 'app',
-            migration: APP_MIGRATION,
+            dirName: APP_MIGRATION,
             operationId: DISABLE_RLS.id,
             subject: 'public.post',
             label: DISABLE_RLS.label,
@@ -176,7 +176,7 @@ describe('executeMigrate, data protection', () => {
     const envelope = result.ok ? undefined : result.failure.toEnvelope();
     expect({ why: envelope?.why, meta: envelope?.meta }).toMatchObject({
       why: expect.stringContaining(`in migration ${LATER_MIGRATION} of contract space "app"`),
-      meta: { operations: [{ migration: LATER_MIGRATION, operationId: DROP_COLUMN.id }] },
+      meta: { operations: [{ dirName: LATER_MIGRATION, operationId: DROP_COLUMN.id }] },
     });
   });
 });

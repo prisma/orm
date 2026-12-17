@@ -530,7 +530,7 @@ function recordedOperations(
     }
     return {
       spaceId,
-      ...ifDefined('migration', migrationAt(entry.migrationEdges, operationIndex)),
+      ...ifDefined('dirName', migrationAt(entry.migrationEdges, operationIndex)),
       operationId: operation.id,
       subject: subjectText(subject, { origin: entry.destinationContract, statements: [] }),
       label: operation.label,

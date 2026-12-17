@@ -256,7 +256,7 @@ describe.each([
         {
           code: 'MIGRATION.REF_NOT_WRITTEN',
           why: expect.stringContaining(snapshotsDir),
-          meta: { name: 'db', hash: SIGNATURE_HASH, causeCode: 'EACCES' },
+          meta: { ref: { name: 'db', hash: SIGNATURE_HASH }, causeCode: 'EACCES' },
         },
       ],
     });
@@ -393,7 +393,7 @@ describe.each([
               command: `prisma-test db ${command} --advance-ref db`,
             },
           ],
-          meta: { name: 'db', hash: SIGNATURE_HASH, causeCode: 'EACCES' },
+          meta: { ref: { name: 'db', hash: SIGNATURE_HASH }, causeCode: 'EACCES' },
         },
       ],
     });

@@ -120,7 +120,7 @@ describe('db verify and the Prisma contract space', () => {
       code: 'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
       meta: {
         spaceId: PRISMA_CONTRACT_SPACE_ID,
-        signatureHash: 'third',
+        signature: { storageHash: 'third' },
         headRefHash: 'second',
         reason: 'unknownContract',
       },

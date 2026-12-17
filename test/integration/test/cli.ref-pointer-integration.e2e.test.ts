@@ -139,7 +139,7 @@ withTempDir(({ createTempDir }) => {
           expect(result.exitCode, 'ref set exit code').toBe(2);
           expect(result.envelope).toMatchObject({
             ok: false,
-            error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH', meta: { resolvedHash: HASH_FLOAT } },
+            error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH', meta: { storageHash: HASH_FLOAT } },
           });
           expect(refFilesAbsent(appRefsDir(ctx.testDir), 'staging')).toBe(true);
         });

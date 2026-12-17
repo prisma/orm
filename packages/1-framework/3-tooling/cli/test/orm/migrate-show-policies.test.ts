@@ -192,7 +192,7 @@ describe('db migrate --dry-run, a database whose data protection policy forbids 
             {
               setting: 'dataLoss',
               spaceId: 'app',
-              migration: dirName,
+              dirName,
               operationId: 'column.users.nickname.drop',
             },
           ],

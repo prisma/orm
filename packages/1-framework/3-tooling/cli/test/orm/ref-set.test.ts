@@ -305,7 +305,7 @@ describe('ref set', () => {
         code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
         summary: `A ref cannot point at the empty contract: "${typed}"`,
         why: `"${typed}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
-        meta: { input: typed, hash: EMPTY_CONTRACT_HASH },
+        meta: { input: typed, storageHash: EMPTY_CONTRACT_HASH },
       },
     });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);

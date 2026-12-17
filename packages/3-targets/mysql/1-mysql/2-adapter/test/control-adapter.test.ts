@@ -244,6 +244,21 @@ describe('MysqlControlAdapter', () => {
     });
   });
 
+  it('refuses a locked row whose invariants are not JSON as a corrupt signature of its space', async () => {
+    const adapter = createAdapter();
+    const stored = { core_hash: 'sha256:old', invariants: '{not json' };
+    const driver = recordingDriver((sql) => (sql.includes('FOR UPDATE') ? [stored] : []));
+    const destination = { storageHash: 'sha256:new', profileHash: 'p', invariants: ['a'] };
+
+    await expect(
+      adapter.updateSignature(driver, 'app', 'sha256:old', destination),
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+      meta: { spaceId: 'app' },
+      cause: expect.objectContaining({ meta: { detail: expect.any(String) } }),
+    });
+  });
+
   it('advances the signature only when the locked row still holds the expected hash', async () => {
     const adapter = createAdapter();
     const stored = { core_hash: 'sha256:old', invariants: '["b"]' };
