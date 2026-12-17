@@ -93,6 +93,7 @@ export {
   errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,
   type PrismaTablesLocations,
+  type PrismaTablesMissing,
   prismaTablesMissingFailure,
   unlessPrismaContractSpace,
 } from '../core/migrations/prisma-tables';

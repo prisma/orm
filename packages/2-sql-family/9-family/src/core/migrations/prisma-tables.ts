@@ -61,7 +61,7 @@ export function errorPrismaTablesAtEarlierContract(
 }
 
 /** What to tell about Prisma's own tables missing: the tables, as the target writes their names, where the target keeps them, and where it keeps the signatures. */
-interface PrismaTablesMissing {
+export interface PrismaTablesMissing {
   readonly missing: readonly string[];
   readonly locations: PrismaTablesLocations;
   readonly signatureLocation: string;

@@ -26,7 +26,7 @@ function prismaCollectionsMissingWhy(locations: PrismaCollectionsLocations): str
 }
 
 /** What to tell about Prisma's own collections missing: the collections, where the target keeps them, and where it keeps the signatures. */
-interface PrismaCollectionsMissing {
+export interface PrismaCollectionsMissing {
   readonly missing: readonly string[];
   readonly locations: PrismaCollectionsLocations;
   readonly signatureLocation: string;
