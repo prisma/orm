@@ -54,6 +54,10 @@ function inferPresentations(inputs: {
   };
 }
 
+function overwriteQuestion(displayPath: string): string {
+  return `contract infer replaces ${displayPath} with the contract it reads from the database, losing anything you wrote in it.`;
+}
+
 /** What `contract infer` uses of the control client; doubles implement just this. */
 export type InferControlClient = Pick<
   ControlClient,
@@ -75,8 +79,9 @@ export function createContractInferCommand({
       description:
         'Reads the live database schema and writes an inferred PSL contract to\n' +
         'disk. This command stops at contract.prisma; follow it with\n' +
-        '`contract emit` and `db sign` as separate steps. An existing file at the\n' +
-        'output path is overwritten, with a warning.',
+        '`contract emit` and `db sign` as separate steps. Before replacing an\n' +
+        'existing file at the output path, it asks you to type that path,\n' +
+        'or to pass it as `--confirm <path>`.',
       examples: [
         'contract infer --db $DATABASE_URL',
         'contract infer --db $DATABASE_URL --output ./src/prisma/contract.prisma',
@@ -111,6 +116,26 @@ export function createContractInferCommand({
         return notOk(
           normalizeError(
             errorDriverRequired({ why: 'Config.driver is required for contract infer' }),
+          ),
+        );
+      }
+
+      const outputPath = inferredContractPathFor({
+        config: ctx.config,
+        cwd: ctx.cwd,
+        output: args.flags.output,
+      });
+      const displayPath = relative(ctx.cwd, outputPath);
+      const overwrites = existsSync(outputPath);
+      if (
+        overwrites &&
+        !(await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath }))
+      ) {
+        return notOk(
+          normalizeError(
+            errorRuntime('CLI.CONTRACT_INFER_USER_ABORTED', 'contract infer cancelled', {
+              why: `${displayPath} was left as it was.`,
+            }),
           ),
         );
       }
@@ -166,15 +191,7 @@ export function createContractInferCommand({
         await closeQuietly(client);
       }
 
-      const outputPath = inferredContractPathFor({
-        config: ctx.config,
-        cwd: ctx.cwd,
-        output: args.flags.output,
-      });
-      const displayPath = relative(ctx.cwd, outputPath);
-      const diagnostics = existsSync(outputPath)
-        ? [outputFileOverwrittenDiagnostic(displayPath)]
-        : [];
+      const diagnostics = overwrites ? [outputFileOverwrittenDiagnostic(displayPath)] : [];
       await publishTextArtifact({
         path: outputPath,
         content: pslContent,

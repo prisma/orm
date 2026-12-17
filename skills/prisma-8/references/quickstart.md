@@ -234,10 +234,10 @@ pnpm dlx prisma@latest orm init --yes --target postgres --authoring psl
 Then, with `DATABASE_URL` set in `.env`:
 
 ```bash
-pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma
+pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma --confirm src/prisma/contract.prisma
 ```
 
-(Note: the flag is `--output`, not `--out`. Run `prisma contract infer --help` for the full surface.)
+(Note: the flag is `--output`, not `--out`. `--confirm` consents to replacing the starter contract `init` wrote there; without it, a run that cannot ask fails with `CLI.CONSENT_REQUIRED`, and `--yes` does not consent. Run `prisma contract infer --help` for the full surface.)
 
 The agent should pause here and read the inferred PSL. Symptoms a re-author pass is needed:
 
