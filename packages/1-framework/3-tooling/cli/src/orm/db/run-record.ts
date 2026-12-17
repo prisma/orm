@@ -34,12 +34,13 @@ export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Dia
 }
 
 /**
- * Collects what a run finds while it runs: the planner's warnings it hands to `onPlannerWarnings`, any other
- * finding `add` records, and whether it brought the Prisma contract space up to date first. A successful run reports
- * the findings on its envelope, and a failed one attaches them to its error, with `prismaContractSpaceApplied: true`
- * in the error's meta when it changed Prisma's own records, so `--json` carries them either way.
+ * What a run records while it runs, to report on its result or on its error: the planner's warnings it hands to
+ * `onPlannerWarnings`, any other finding `add` records, and whether it brought the Prisma contract space up to date
+ * (`onPrismaContractSpaceApplied`). A successful run reports the findings on its envelope. `failure` gives a failed
+ * run's error the findings and, when Prisma changed its own records, `prismaContractSpaceApplied: true` in its meta,
+ * keeping its code, so `--json` says both either way.
  */
-export function runFindingsCollector() {
+export function createRunRecord() {
   let plannerWarnings: readonly MigrationPlannerConflict[] = [];
   let prismaContractSpaceApplied = false;
   const found: Diagnostic[] = [];

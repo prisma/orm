@@ -58,7 +58,7 @@ import { outputSchemaSpecifier } from '../output/schema-files';
 import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
-import { runFindingsCollector } from './run-findings';
+import { createRunRecord } from './run-record';
 import {
   databaseRefusedWhy,
   includesDatabaseCapabilitiesNotProvided,
@@ -708,7 +708,7 @@ export function createDbSignCommand(
         database: maskConnectionUrl(dbConnection),
       });
 
-      const findings = runFindingsCollector();
+      const findings = createRunRecord();
       try {
         const signed = await client.dbSign({
           contract,

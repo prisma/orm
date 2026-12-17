@@ -474,6 +474,22 @@ describe('db init', () => {
     });
   });
 
+  it('says in --json that Prisma brought its own records up to date before the failure', async () => {
+    mocks.dbInit.mockImplementation(
+      async (options: { onPrismaContractSpaceApplied?: () => void }) => {
+        options.onPrismaContractSpaceApplied?.();
+        return notOk(dbInitPlanningFailedError([], PLAN_CONTEXT));
+      },
+    );
+
+    const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
+
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.PLANNING_FAILED', meta: { prismaContractSpaceApplied: true } },
+    });
+  });
+
   it('points a planning failure the additive policy caused at db update', async () => {
     mocks.dbInit.mockResolvedValue(
       notOk(

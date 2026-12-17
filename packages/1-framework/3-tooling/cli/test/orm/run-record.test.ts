@@ -1,7 +1,7 @@
 import { asNamespaceId } from '@internal/contract/types';
 import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { describe, expect, it } from 'vitest';
-import { plannerWarningDiagnostic, runFindingsCollector } from '../../src/orm/db/run-findings';
+import { createRunRecord, plannerWarningDiagnostic } from '../../src/orm/db/run-record';
 
 const app = asNamespaceId('app');
 
@@ -46,14 +46,14 @@ describe('plannerWarningDiagnostic', () => {
   });
 });
 
-describe('runFindingsCollector', () => {
+describe('createRunRecord', () => {
   const refused = () =>
     new CliStructuredError('MIGRATION.CHANGE_POLICY_FORBIDS', 'Refused', {
       meta: { change: ['migrate'] },
     });
 
   it('marks a failure after the Prisma contract space was brought up to date, keeping the meta it had', () => {
-    const findings = runFindingsCollector();
+    const findings = createRunRecord();
     findings.onPrismaContractSpaceApplied();
 
     expect(findings.failure(refused()).meta).toEqual({
@@ -65,6 +65,6 @@ describe('runFindingsCollector', () => {
   it('leaves a failure as it is when nothing was found and Prisma changed none of its own records', () => {
     const error = refused();
 
-    expect(runFindingsCollector().failure(error)).toBe(error);
+    expect(createRunRecord().failure(error)).toBe(error);
   });
 });

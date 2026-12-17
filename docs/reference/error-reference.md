@@ -1781,7 +1781,7 @@ When the command updated the Prisma contract space before the apply, `databaseUn
 
 `MIGRATION.DATA_TRANSFORM_CHECK_NOT_READ_ONLY` is the exception: the MongoDB runner throws it rather than returning it, so the CLI reports it as it is.
 
-Any other error `db init`, `db update`, `db migrate` or `db sign` fails with after it brought the Prisma contract space up to date also carries `prismaContractSpaceApplied: true` in its payload, so `--json` says what the text line "The records Prisma keeps for itself in this database were brought up to date." says. The payload has no such key when the command did not change Prisma's own records.
+Any other error `db init`, `db update`, `db migrate` or `db sign` fails with after it brought the Prisma contract space up to date also carries `prismaContractSpaceApplied: true` in its payload, including `CLI.CONSENT_REQUIRED` when `db update` stops for answers nobody can give, so `--json` says what the text line "The records Prisma keeps for itself in this database were brought up to date." says. The payload has no such key when the command did not change Prisma's own records.
 
 ### MIGRATION.ALTER_COLUMN_TYPE_USING_WITHOUT_TYPE_CHANGE
 

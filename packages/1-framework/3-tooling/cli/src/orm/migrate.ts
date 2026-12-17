@@ -78,7 +78,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './db/ref-advancement';
-import { runFindingsCollector } from './db/run-findings';
+import { createRunRecord } from './db/run-record';
 import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import {
@@ -92,7 +92,7 @@ import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
 import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
 import { outputSchemaSpecifier } from './output/schema-files';
-import { reportPrismaContractSpaceApplied } from './prisma-contract-space-report';
+import { prismaContractSpaceAppliedReporter } from './prisma-contract-space-report';
 import { controlProgressReporter } from './progress';
 
 /** What `migrate --dry-run` reports. Read-only; no writes performed. */
@@ -404,7 +404,7 @@ export function createMigrateCommand(
       }
       const liveTarget = isLiveSignatureRef(args.flags.to);
       const startedAt = Date.now();
-      const findings = runFindingsCollector();
+      const findings = createRunRecord();
       const prepared = await prepareMigrationRun({
         config: ctx.config,
         cwd: ctx.cwd,
@@ -493,10 +493,7 @@ export function createMigrateCommand(
           ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
         );
         const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
-        if (prismaContractSpaceApplied) {
-          reportPrismaContractSpaceApplied(ctx.report);
-          findings.onPrismaContractSpaceApplied();
-        }
+        if (prismaContractSpaceApplied) prismaContractSpaceAppliedReporter(ctx.report, findings)();
         const appGraph = aggregate.app.graph();
         const signatures = await client.readAllSignatures();
         const appSignature = signatures.get(aggregate.app.spaceId) ?? null;

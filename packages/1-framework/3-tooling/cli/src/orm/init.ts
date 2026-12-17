@@ -14,7 +14,7 @@ import {
   type TargetPackage,
 } from '../commands/init/target-packages';
 import { chooseAction } from '../utils/next-actions';
-import { runFindingsCollector } from './db/run-findings';
+import { createRunRecord } from './db/run-record';
 import { defineOrmCommand } from './define-command';
 import { buildInitNextActions, initPresentations } from './init-blocks';
 import { emitFailedError, installFailedError, NO_FILES_CHANGED } from './init-diagnostics';
@@ -221,7 +221,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
     outputSchema: outputSchemaSpecifier('orm init'),
     installsPackages: true,
     handler: async (args, ctx) => {
-      const findings = runFindingsCollector();
+      const findings = createRunRecord();
       const warn = (text: string): void => {
         findings.add({
           code: 'CLI.INIT_WARNING',

@@ -96,7 +96,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
-import { runFindingsCollector } from './run-findings';
+import { createRunRecord } from './run-record';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function updatePresentations(inputs: {
@@ -493,7 +493,7 @@ export function createDbUpdateCommand(
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
-      const findings = runFindingsCollector();
+      const findings = createRunRecord();
       const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
@@ -569,10 +569,10 @@ export function createDbUpdateCommand(
         });
       } catch (error) {
         // A refused, mistyped or cancelled answer is the engine's own error, and
-        // the engine settles it: cancellation exits 3, everything else 2. Catching
-        // it here would restate it as this command's failure and lose that.
+        // the engine settles it by its code: cancellation exits 3, everything else 2.
+        // It is thrown on, keeping its code, with what the run recorded.
         if (error instanceof EngineStructuredError) {
-          throw error;
+          throw findings.failure(error);
         }
         if (
           !CliStructuredError.is(error) &&

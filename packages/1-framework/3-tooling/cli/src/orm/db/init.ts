@@ -41,7 +41,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
-import { runFindingsCollector } from './run-findings';
+import { createRunRecord } from './run-record';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
@@ -221,7 +221,7 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
-      const findings = runFindingsCollector();
+      const findings = createRunRecord();
       const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);

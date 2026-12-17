@@ -210,6 +210,24 @@ describe('db update questions', () => {
     expect(actions).not.toContain('--delete User');
   });
 
+  it('says in --json that Prisma brought its own records up to date before nobody could answer', async () => {
+    const apply = askThenApply(planQuestions);
+    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+      options.onPrismaContractSpaceApplied?.();
+      return apply(options);
+    });
+
+    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+    expect({ exitCode: run.exitCode, envelope: run.envelope }).toMatchObject({
+      exitCode: 2,
+      envelope: {
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED', meta: { prismaContractSpaceApplied: true } },
+      },
+    });
+  });
+
   it('gives a value the subject it equals when another subject is its prefix', async () => {
     mocks.dbUpdate.mockImplementation(
       askThenApply(() => [
