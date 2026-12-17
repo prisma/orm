@@ -66,7 +66,25 @@ describe('the extension guide', () => {
       matches(
         "import { prisma7PostgresBinding } from '@prisma/orm-target-postgres/target/prisma7-binding';",
       ),
+      matches('const types = stack.authoringContributions.type; pack.authoring.type.BigIntNumber;'),
+      matches("control.authoring?.type?.['sql'];"),
       matches('field.column(type.IntegerNumber());'),
-    ]).toEqual([true, true, true, false]);
+    ]).toEqual([true, true, true, true, true, false]);
+  });
+
+  it('detects PSL with a removed name inside a TypeScript string, and not a current name or a type helper call', () => {
+    const inString = (content: string) =>
+      detectionPatterns(GUIDES.extension, 'removed-type-names-in-typescript-strings').some(
+        (pattern) => pattern.test(content),
+      );
+    expect([
+      inString('const schema = `model A {\n  id Int @id\n  value SmallInt\n}`;'),
+      inString("interpret(model('rank BigIntNumber?'));"),
+      inString('const schema = "model A {\\n  label sql.String(12)\\n}";'),
+      inString("interpret(model('value Int64'));"),
+      inString("interpret(model('value Int64BigInt'));"),
+      inString("interpret(model('value NumericString(10, 2)'));"),
+      inString('field.column(type.SmallInt());'),
+    ]).toEqual([true, true, true, true, false, false, false]);
   });
 });

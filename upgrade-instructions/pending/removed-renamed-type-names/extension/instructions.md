@@ -2,7 +2,7 @@
 changes:
   - id: removed-renamed-type-names
     summary: |
-      The type names renamed during the release candidates are no longer accepted. On PostgreSQL, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are now `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite, `BigIntNumber` is now `IntegerNumber`. On MongoDB, `Int64` is now `Int64BigInt`. On every SQL target, `sql.String` is now `sql.Varchar`. A schema that writes an old name fails to emit with `PSL_UNRESOLVED_REFERENCE`, and a TypeScript contract that calls an old `type.*` helper no longer compiles. This covers an extension's own contract, its example and test projects, and PSL written inside TypeScript strings in its tests.
+      The type names renamed during the release candidates are no longer accepted. On PostgreSQL, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` are now `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite, `BigIntNumber` is now `IntegerNumber`. On MongoDB, `Int64` is now `Int64BigInt`. On every SQL target, `sql.String` is now `sql.Varchar`. A schema that writes an old name fails to emit with `PSL_UNRESOLVED_REFERENCE`, and a TypeScript contract that calls an old `type.*` helper no longer compiles. This covers an extension's own contract and its example and test projects.
     detection:
       glob: "**/*.{prisma,psl}"
       matches:
@@ -16,6 +16,13 @@ changes:
       matches:
         - '(?<![\w$])type\s*\.\s*(?:SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|sql\s*\.\s*String)\s*\('
     script: scripts/rename-removed-type-names.ts
+  - id: removed-type-names-in-typescript-strings
+    summary: |
+      PSL written inside a TypeScript or JavaScript string, such as a schema a test builds and interprets, is not rewritten by the script. Rewrite each removed name in it by hand, for the target the string is interpreted against.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '[\s''"`(](?:SmallInt|BigIntNumber|Numeric|UnboundedInt|VarChar|VarBit|Int64|sql\.String)(?![\w$.])'
   - id: removed-scalar-type-set-keys
     summary: |
       The scalar type sets a target or the SQL family exports no longer hold the removed names. `sqliteScalarTypeConstructors`, from `@prisma/orm-target-sqlite/target` and `@prisma/orm-target-sqlite/target/control`, has no `BigIntNumber`. The `sql` namespace that `sqlTargetTypeConstructors(...)`, from `@prisma/orm-family-sql/family/pack`, returns has no `String`. The `authoring.type` of each target's pack and control descriptor, and of `prisma7PostgresBinding` from `@prisma/orm-target-postgres/target/prisma7-binding`, no longer holds the PostgreSQL names, SQLite's `BigIntNumber`, MongoDB's `Int64` or `sql.String`. Code that reads one of those keys reads `undefined` now, or fails to compile.
@@ -23,6 +30,7 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\w$])(?:sqliteScalarTypeConstructors|sqlTargetTypeConstructors|prisma7PostgresBinding)(?![\w$])'
+        - '(?<![\w$])authoring\s*\??\.\s*type\s*(?:\??\.|\[|\?\.\[)'
 ---
 
 # The renamed type names are removed
@@ -54,18 +62,19 @@ node <path to this guide>/scripts/rename-removed-type-names.ts
 
 It finds each `prisma.config.*`, reads which target it imports, and rewrites the schemas that config reads and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry. A name is rewritten only on the target where it was renamed: SQLite's `Real` and MySQL's types are current names and stay. Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, are left alone. A schema that declares its own model, type or enum with an old name keeps that name, and the script prints a line for it.
 
-The script does not reach two places an extension often writes types:
-
-- **PSL inside TypeScript strings**, such as a schema a test builds and interprets. Search for the old names and rewrite each one by the table, for the target the test uses:
-
-  ```sh
-  grep -rnwE 'SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|Int64|sql\.String' --include='*.ts' --include='*.mts' --include='*.cts' .
-  ```
-
-  `Real` is a current SQLite type, and a test may declare its own type namespace with these names; rewrite only a type name the test writes against a real target.
-- **A `.prisma` or `.psl` file that no `prisma.config.*` reads**, such as a fixture loaded by a test. The script cannot tell its target; rewrite it by hand.
+The script does not reach a `.prisma` or `.psl` file that no `prisma.config.*` reads, such as a fixture loaded by a test: it cannot tell its target. Rewrite such a file by hand by the table.
 
 Update comments and documentation that name an old type the same way.
+
+## `removed-type-names-in-typescript-strings`
+
+The script reads PSL only in schema files, so a schema written inside a TypeScript or JavaScript string, such as one a test builds and interprets, keeps its old names. The detection finds a file that names one; it leaves out `Real`, a common word. Search for every old name, `Real` included:
+
+```sh
+grep -rnwE 'SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|Int64|sql\.String' --include='*.ts' --include='*.mts' --include='*.cts' --include='*.js' --include='*.mjs' .
+```
+
+Rewrite each one by the table, for the target the string is interpreted against. `Real` is a current SQLite type, and a test may declare its own type namespace with these names; rewrite only a type name the test writes against a real target.
 
 ## `removed-scalar-type-set-keys`
 
