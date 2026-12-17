@@ -12,10 +12,10 @@ import { parse } from 'pg-connection-string';
 import { postgresError } from '../errors';
 import { DEFAULT_CONNECT_TIMEOUT_MILLIS, type PostgresPoolOptions } from './postgres-options';
 
-export const isPgPool = (pg: Pool | Client): pg is Pool =>
+export const isPgPool = (pg: object): pg is Pool =>
   'totalCount' in pg && 'idleCount' in pg && 'waitingCount' in pg;
 
-export const isPgClient = (pg: Pool | Client): pg is Client =>
+export const isPgClient = (pg: object): pg is Client =>
   'escapeIdentifier' in pg && 'escapeLiteral' in pg;
 
 export type PostgresPassword = string | (() => string | Promise<string>);
@@ -421,9 +421,11 @@ function checkBindingContents(binding: PostgresBinding, wording: BindingWording)
     }
     return urlBinding(validatePostgresUrl(url, wording.extension), password, wording);
   }
-  const [name, value]: readonly [string, unknown] =
-    binding.kind === 'pgPool' ? ['pool', binding.pool] : ['client', binding.client];
-  if (!isObject(value)) {
+  const [name, value, isExpectedObject]: readonly [string, unknown, (pg: object) => boolean] =
+    binding.kind === 'pgPool'
+      ? ['pool', binding.pool, isPgPool]
+      : ['client', binding.client, isPgClient];
+  if (!isObject(value) || !isExpectedObject(value)) {
     const objectName = binding.kind === 'pgPool' ? 'pg.Pool' : 'pg.Client';
     throw invalidInput(
       wording,
