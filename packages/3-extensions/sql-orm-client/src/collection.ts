@@ -2292,7 +2292,7 @@ export class CollectionBase<
    * });
    * ```
    *
-   * Not supported on MTI variants.
+   * Not supported on MTI variants. Refused after `where()`, which upsert() would ignore.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
@@ -2321,6 +2321,14 @@ export class CollectionBase<
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
     this.#assertNotMtiVariant('upsert()');
+    const variantFilterCount = this.state.variantValue === undefined ? 0 : 1;
+    if (this.state.filters.length > variantFilterCount) {
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `upsert() on model "${this.modelName}" cannot follow where(): it finds its row by the conflict columns, so the filter would be ignored. Remove the where() and name the row in conflictOn.`,
+        { meta: { method: 'upsert', model: this.modelName } },
+      );
+    }
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 
     const conflictColumns = resolveUpsertConflictColumns(

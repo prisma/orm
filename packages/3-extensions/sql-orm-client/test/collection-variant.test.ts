@@ -678,6 +678,24 @@ describe('MTI variant mutation guards', () => {
 });
 
 describe('STI variant upsert (discriminator auto-injection)', () => {
+  it('refuses a filter besides the variant itself', async () => {
+    const { collection, runtime } = createReturningMixedPolyCollection();
+    const narrowed = collection.variant('bug' as never) as typeof collection;
+
+    await expect(
+      narrowed.where({ title: 'Crash' } as never).upsert({
+        create: { title: 'Crash', severity: 'critical' } as never,
+        update: { title: 'Updated' } as never,
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'upsert', model: 'Task' },
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
+  });
+
   it('injects discriminator into upsert create values for STI variant', async () => {
     const { collection, runtime } = createReturningMixedPolyCollection();
     runtime.setNextResults([[{ id: 1, title: 'Crash', type: 'bug', severity: 'critical' }]]);
