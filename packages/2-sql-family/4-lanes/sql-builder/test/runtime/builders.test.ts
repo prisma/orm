@@ -172,7 +172,7 @@ describe('select', () => {
     expect(ast.projection.map((item) => item.codec)).toEqual([{ codecId: 'pg/bool@1' }]);
   });
 
-  it('a computed projection whose codec id the stack does not register carries no codec', () => {
+  it('a computed projection whose codec id the stack does not register is refused', () => {
     const d = sql({
       context: {
         ...stubBase,
@@ -181,8 +181,9 @@ describe('select', () => {
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
     });
-    const ast = getAst(d.public.users.select('isFirst', (f, fns) => fns.eq(f.id, 1)));
-    expect(ast.projection.map((item) => item.codec)).toEqual([undefined]);
+    expect(() => d.public.users.select('isFirst', (f, fns) => fns.eq(f.id, 1))).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING' }),
+    );
   });
 
   it('a computed projection whose codec needs type parameters carries no codec', () => {
