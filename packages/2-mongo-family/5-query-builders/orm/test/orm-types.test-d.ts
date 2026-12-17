@@ -13,6 +13,7 @@ import type {
   ResolveDotPathType,
 } from '../src/field-accessor';
 import type { MongoOrmClient } from '../src/mongo-orm';
+import type { MongoPreparedCollection } from '../src/prepared-collection';
 import type {
   CreateInput,
   EmbedRelationKeys,
@@ -258,13 +259,55 @@ test('orderBy() rejects unknown field names', () => {
 
 // --- Chained method result types ---
 
-test('where().select().all() returns AsyncIterableResult<InferRootRow>', () => {
+test('where().select().all() returns rows of the selected fields only', () => {
   const col = {} as MongoCollection<Contract, 'User'>;
   const result = col
     .where({} as never)
     .select('name')
     .all();
-  expectTypeOf(result).toExtend<AsyncIterableResult<InferRootRow<Contract, 'User'>>>();
+  expectTypeOf(result).toEqualTypeOf<AsyncIterableResult<{ name: string }>>();
+});
+
+test('select() adds to the fields an earlier select() chose, and _id only when selected', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  expectTypeOf(col.select('name').select('email').first()).toEqualTypeOf<
+    Promise<{ name: string; email: string } | null>
+  >();
+  expectTypeOf(col.select('_id', 'name').firstOrThrow()).resolves.toHaveProperty('_id');
+  expectTypeOf(col.select('name').firstOrThrow()).resolves.not.toHaveProperty('_id');
+});
+
+test('select() keeps included relations in the row', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  expectTypeOf(col.include('tasks').select('name').firstOrThrow()).toEqualTypeOf<
+    Promise<{ name: string; tasks: InferFullRow<Contract, 'Task'>[] }>
+  >();
+});
+
+test('select() narrows each variant row of a polymorphic model', () => {
+  const col = {} as MongoCollection<Contract, 'Task'>;
+  expectTypeOf(col.select('title', 'type').firstOrThrow()).toEqualTypeOf<
+    Promise<{ title: string; type: 'bug' } | { title: string; type: 'feature' }>
+  >();
+});
+
+test('select() narrows the prepared reads and the reads behind updateAll and deleteAll', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  const selected = col.where({ name: 'x' }).select('name');
+  expectTypeOf(selected._row).toEqualTypeOf<{ name: string } | undefined>();
+  expectTypeOf(selected.prepared).toEqualTypeOf<MongoPreparedCollection<{ name: string }>>();
+  expectTypeOf(selected.updateAll({ email: 'x' })).toEqualTypeOf<
+    AsyncIterableResult<{ name: string }>
+  >();
+  expectTypeOf(selected.deleteAll()).toEqualTypeOf<AsyncIterableResult<{ name: string }>>();
+});
+
+test('select() leaves the rows of writes that return the whole document', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  const selected = col.where({ name: 'x' }).select('name');
+  expectTypeOf(selected.deleteFirst()).toEqualTypeOf<
+    Promise<IncludedRow<Contract, 'User', NoIncludes> | null>
+  >();
 });
 
 type AssigneeRelation<Nullable extends boolean> = {

@@ -258,6 +258,22 @@ export type IncludedRow<
   TIncludes extends MongoIncludeSpec<TContract, ModelName> = NoIncludes,
 > = InferRootRow<TContract, ModelName> & IncludeResultFields<TContract, ModelName, TIncludes>;
 
+type PickEach<Row, Keys extends PropertyKey> = Row extends unknown
+  ? Pick<Row, Keys & keyof Row>
+  : never;
+
+/**
+ * The row a read returns. After `select`, it has only the selected fields and the included relations: the projection drops the rest, and drops `_id` unless it is selected.
+ */
+export type SelectedRow<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  TIncludes extends MongoIncludeSpec<TContract, ModelName>,
+  TSelected extends string,
+> = [TSelected] extends [never]
+  ? IncludedRow<TContract, ModelName, TIncludes>
+  : PickEach<IncludedRow<TContract, ModelName, TIncludes>, TSelected | keyof TIncludes>;
+
 export type DefaultModelRow<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
   ModelName extends string & keyof MongoModelsMap<TContract>,
