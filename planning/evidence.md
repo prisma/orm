@@ -156,6 +156,15 @@ The evidence for each project is in the gap reports under `projects/ga-compatibi
 
 **Row 13, querying other contract spaces.** Added 2026-11-20 on Will's word. No ticket: a Linear search for "contract space" on 2026-11-20 found none about querying across spaces. No code read yet. The decision records to start from: ADR 212 (contract spaces) and ADR 226 (foreign-key references across contracts). The count is 1.
 
+Research, 2026-12-17 (faust-64), read on `main` at dad6eb9456. No spike was needed: the code settles every point.
+
+- `contract.json` already records a cross-space relation. The relation's `to` has an optional `space` (`packages/1-framework/0-foundation/contract/src/cross-reference.ts`), and a foreign key's target has an optional `spaceId` (`packages/2-sql-family/1-core/contract/src/ir/foreign-key-reference.ts`). Both are left out when absent, so other contracts are byte-identical. `examples/supabase/src/contract.json` has both.
+- No hash covers `domain` or `roots` (`hashing.ts` has the storage, execution and profile hashes only), so a new domain field changes no hash.
+- `contract.d.ts` types a cross-space relation as `never` (`emitter/src/domain-type-generation.ts`), and the ORM's `RelationNames` drops `never` relations (`sql-orm-client/src/types.ts`), so `include` of one is a compile error. Making it navigable turns a compile error into working code, which is an addition. It changes `contract.d.ts` only for an application that declares such a relation, and only when it emits again; an 8.0 file keeps working, with the relation still hidden.
+- `db.orm` and `db.sql` are keyed only by the contract's namespaces, and ADR 342 keeps them for names from the contract and `db` for ours. So another space's models go under a new member of `db`, never a key of `db.orm`. `postgres()` takes an options object, so a new optional option is additive. `PostgresClient<TContract, TCollections>` can take a third type parameter whose default means "no other spaces", so `PostgresClient<Contract>`, which users write, keeps its meaning.
+- What has to be built is internal: a runtime extension descriptor carries no `contractSpace`, the execution context holds one contract, and the client's signature check reads only the `app` row. A statement that joins an app table and another space's table carries the app's storage hash and passes the plan hash check. The Supabase pack's `asServiceRole().supabase` (a second context and runtime on the same driver) is the pattern that exists today.
+- One limit for whoever builds it: an 8.0 runtime rejects a `contract.json` with a field it does not know (every level of the schema rejects unknown keys). The compatibility policy lets that direction fail, but a new field must be one that a contract not using the feature never writes.
+
 ## Refresh of 2026-12-01 (neville-41)
 
 Checked against GitHub (prisma/orm, prisma/prisma-cli, prisma/composer, prisma/web) and Linear at 20:30 UTC. Stream 7 rows were left to its lead, khan-87, who updated them the same day.
