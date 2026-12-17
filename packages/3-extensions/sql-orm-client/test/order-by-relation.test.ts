@@ -358,7 +358,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
     );
 
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."views" AS "views" FROM (SELECT "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC NULLS LAST) AS "prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE "posts"."prisma_distinct_rn" = 1 ORDER BY "posts"."__order_0" ASC NULLS LAST LIMIT 2) AS "posts""`,
+      `"SELECT SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."views" AS "views" FROM (SELECT "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC NULLS LAST) AS "__prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE "posts"."__prisma_distinct_rn" = 1 ORDER BY "posts"."__order_0" ASC NULLS LAST LIMIT 2) AS "posts""`,
     );
   });
 
@@ -377,7 +377,7 @@ describe('orderBy a relation under an aggregate over distinct rows', () => {
     );
 
     expect(sqlOf(plan)).toMatchInlineSnapshot(
-      `"SELECT "posts"."user_id" AS "user_id", SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC) AS "prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE "posts"."prisma_distinct_rn" = 1 ORDER BY "posts"."__order_0" ASC) AS "posts" GROUP BY "posts"."user_id""`,
+      `"SELECT "posts"."user_id" AS "user_id", SUM("posts"."views") AS "totalViews" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views" FROM (SELECT "posts"."user_id" AS "user_id", "posts"."views" AS "views", (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") AS "__order_0", ROW_NUMBER() OVER (PARTITION BY "posts"."title" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC) AS "__prisma_distinct_rn" FROM "public"."posts") AS "posts" WHERE "posts"."__prisma_distinct_rn" = 1 ORDER BY "posts"."__order_0" ASC) AS "posts" GROUP BY "posts"."user_id""`,
     );
   });
 });

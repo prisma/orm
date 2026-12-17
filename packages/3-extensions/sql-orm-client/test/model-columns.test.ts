@@ -195,7 +195,7 @@ describe('a query with no select reads only the model columns', () => {
     expect(projectedColumns(selectAstOf(source.query).projection)).toEqual([
       'id',
       'email',
-      'prisma_distinct_rn',
+      '__prisma_distinct_rn',
     ]);
   });
 

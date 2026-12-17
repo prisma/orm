@@ -170,7 +170,7 @@ function wrapWithRowNumberDedup(options: {
   readonly rankedAlias: string;
 }): SelectAst {
   const { base, distinctColumnRefs, rankingOrderBy, rankedAlias } = options;
-  const rnAlias = 'prisma_distinct_rn';
+  const rnAlias = '__prisma_distinct_rn';
   // SQLite requires an ORDER BY inside the window spec for ranking
   // functions; Postgres allows omitting it but the result is
   // unspecified. Default to ordering by the partition columns so the
@@ -228,7 +228,7 @@ function buildDedupedTableSource(
   let inner = SelectAst.from(root.tableSource(contract)).withProjection([
     ...wrapProjection,
     ProjectionItem.of(
-      'prisma_distinct_rn',
+      '__prisma_distinct_rn',
       WindowFuncExpr.rowNumber({ partitionBy: distinctColumnRefs, orderBy: rankingOrderBy }),
     ),
   ]);
@@ -241,7 +241,7 @@ function buildDedupedTableSource(
 
   return {
     source: DerivedTableSource.as(root.alias, inner),
-    where: BinaryExpr.eq(root.column('prisma_distinct_rn'), LiteralExpr.of(1)),
+    where: BinaryExpr.eq(root.column('__prisma_distinct_rn'), LiteralExpr.of(1)),
   };
 }
 

@@ -526,7 +526,7 @@ function buildManyToManyJunctionArtifacts(
  */
 type IncludeTie = 'outerReference' | 'parentJoin';
 
-const PARENT_KEY_ALIAS_PREFIX = 'prisma_parent_key_';
+const PARENT_KEY_ALIAS_PREFIX = '__prisma_parent_key_';
 
 function buildIncludeChildRowsSelect(
   contract: Contract<SqlStorage>,
@@ -869,7 +869,7 @@ interface RowsLevel {
   readonly order: readonly OrderByItem[];
 }
 
-const PAGE_ROW_NUMBER_ALIAS = 'prisma_page_rn';
+const PAGE_ROW_NUMBER_ALIAS = '__prisma_page_rn';
 
 function pagesOrRemovesDuplicates(state: CollectionState): boolean {
   return (
@@ -1812,7 +1812,7 @@ export interface RelatedRowsSelect {
   readonly parentKey: readonly string[];
 }
 
-export const RELATED_AGGREGATE_ALIAS = 'prisma_aggregate';
+export const RELATED_AGGREGATE_ALIAS = '__prisma_aggregate';
 
 export function relatedRowsSelect(
   contract: Contract<SqlStorage>,

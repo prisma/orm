@@ -999,7 +999,7 @@ describe('M:N include correlated subquery', () => {
         proj('name', 'projects_2', 'name', 'projects'),
         proj('tenant_id', 'projects_2', 'tenant_id', 'projects'),
         ProjectionItem.of(
-          'prisma_distinct_rn',
+          '__prisma_distinct_rn',
           WindowFuncExpr.rowNumber({
             partitionBy: [ColumnRef.of('projects_2', 'name')],
             orderBy: [OrderByItem.asc(ColumnRef.of('projects_2', 'name'))],
@@ -1063,7 +1063,7 @@ describe('M:N include correlated subquery', () => {
         proj('tenant_id', 'related__ranked', 'tenant_id', 'projects'),
       ])
       .withWhere(
-        BinaryExpr.eq(ColumnRef.of('related__ranked', 'prisma_distinct_rn'), LiteralExpr.of(1)),
+        BinaryExpr.eq(ColumnRef.of('related__ranked', '__prisma_distinct_rn'), LiteralExpr.of(1)),
       );
 
     // Distinct SELECT over the deduped rows: re-attach codecs and the nested

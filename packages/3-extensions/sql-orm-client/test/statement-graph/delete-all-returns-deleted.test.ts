@@ -47,7 +47,7 @@ const strategies = [
     onePerRelation: true,
     results: (users: readonly { id: number; name: string; title: string }[]) => [
       users.map(({ id, name }) => ({ id, name })),
-      users.map(({ id, title }) => ({ prisma_parent_key_0: id, title })),
+      users.map(({ id, title }) => ({ __prisma_parent_key_0: id, title })),
     ],
   },
 ] as const;
