@@ -12290,5 +12290,15 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "Follows from the `Scalars` and `Shape` import on line 11, which this release removes from @prisma/orm-postgres/family-contract/types: without them the types the directive expects an error from are unresolved. It goes once the import is changed."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/slow-query-warning.test.ts",
+    "line": 77,
+    "code": "TS2554",
+    "message": "Expected 3 arguments, but got 2.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "reason": "The last release's demo test calls a middleware's `beforeEncode` without `params`, which is now required because both runtimes always pass it; the demo test now passes it."
   }
 ]
