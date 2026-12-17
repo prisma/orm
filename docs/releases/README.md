@@ -24,7 +24,7 @@ These files are drafted automatically by the [`draft-release-notes`](../../skill
 
 The section order is: **Breaking changes → Security fixes → Features → Bug fixes → Changes to undocumented detail → Dropped support → Known problems → New contributors**.
 
-1. **Breaking changes**: changes or removals of behaviour the reference documentation describes, such as API removals or renames and contract-format changes. Say what the reader must *do*, not just what changed. From release 8.0 these are allowed only in a new major version or to something below GA, so in an 8.x release every entry names the package or API and its maturity level, for example "`@prisma/orm-mongo` (Early Access)".
+1. **Breaking changes**: changes or removals of behaviour the reference documentation describes, such as API removals or renames and contract-format changes. Say what the reader must *do*, not just what changed. From release 8.0 these are allowed only in a new major version, to something below GA, or as a security fix. So in an 8.x release every entry names the package or API and its maturity level, for example "`@prisma/orm-mongo` (Early Access)", and the second entry of a security fix says it is a security fix and links its Security fixes entry.
 2. **Security fixes**: every security fix the release ships, always listed. Say who is affected. Link the advisory; if it is not yet published when the notes are written, say that the advisory will be linked here once it is published.
 3. **Features**: new features, such as a new API, command, option or capability.
 4. **Bug fixes**: behaviour that was a mistake and now works as the reference documentation describes or as was intended.
@@ -35,7 +35,7 @@ The section order is: **Breaking changes → Security fixes → Features → Bug
 
 Pull requests that change no behaviour are left out. Every other pull request has an entry, though related small ones may share one. A pull request with several kinds goes in the section of its kind that comes first in this order, with two exceptions:
 
-- A security fix always has an entry under Security fixes. When it changes behaviour the reference documentation describes, it has a second entry under Breaking changes that says what to do. If it rejects input, the Security fixes entry is the one that starts with **Now rejected:**. The maturity-level rule for Breaking changes applies to the second entry.
+- A security fix always has an entry under Security fixes. When it changes behaviour the reference documentation describes, it has a second entry under Breaking changes that says what to do. If it rejects input, the Security fixes entry is the one that starts with **Now rejected:**. The second entry names the package or API and its maturity level, says it is a security fix, and links the Security fixes entry, so a reader sees why a GA package appears there.
 - A pull request whose parts are separate changes a reader would look for in different sections gets an entry in each.
 
 An entry for a change that rejects input an earlier release accepted starts with **Now rejected:**, in whichever section its kind puts it, and says what to write instead. These entries are never left out, because they are the ones that stop an application working after an upgrade. [Rejected input](#rejected-input) says which kind such a change is.
