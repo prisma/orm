@@ -50,10 +50,18 @@ test('a type name renamed during the release candidates does not compile', () =>
   defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }, ({ type }) => {
     // @ts-expect-error SmallInt is Int2
     type.SmallInt();
-    // @ts-expect-error VarChar is Varchar
-    type.VarChar(12);
+    // @ts-expect-error BigIntNumber is Int8Number
+    type.BigIntNumber();
     // @ts-expect-error Numeric is NumericString
     type.Numeric(10, 2);
+    // @ts-expect-error UnboundedInt is NumericBigInt
+    type.UnboundedInt();
+    // @ts-expect-error Real is Float4
+    type.Real();
+    // @ts-expect-error VarChar is Varchar
+    type.VarChar(12);
+    // @ts-expect-error VarBit is Varbit
+    type.VarBit(8);
     // @ts-expect-error sql.String is sql.Varchar
     type.sql.String(12);
     return { models: {} };
