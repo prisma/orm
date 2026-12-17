@@ -22,6 +22,7 @@ import { settleAggregateOverloads } from '@internal/framework-components/compone
 import type { ImportRequirement } from '@internal/framework-components/control';
 import type { GenerateContractTypesOptions } from '@internal/framework-components/emission';
 import { entityAt, type Namespace } from '@internal/framework-components/ir';
+import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import {
   nonEmptyTypeParams,
   type SqlModelStorage,
@@ -35,6 +36,16 @@ import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { sqlEmitterError } from './errors';
+
+function serializeIndexColumn(column: IndexColumn): string {
+  if (typeof column === 'string') return serializeValue(column);
+  const parts = [`readonly name: ${serializeValue(column.name)}`];
+  if (column.direction !== undefined) {
+    parts.push(`readonly direction: ${serializeValue(column.direction)}`);
+  }
+  if (column.nulls !== undefined) parts.push(`readonly nulls: ${serializeValue(column.nulls)}`);
+  return `{ ${parts.join('; ')} }`;
+}
 
 /**
  * Render the aggregate result map from the overloads the stack contributes, settled against the codecs it contributes.
@@ -456,7 +467,7 @@ function generateTableLiteralType(table: StorageTable): string {
       }
       if (i.columns !== undefined) {
         parts.push(
-          `readonly columns: readonly [${i.columns.map((c: string) => serializeValue(c)).join(', ')}]`,
+          `readonly columns: readonly [${i.columns.map(serializeIndexColumn).join(', ')}]`,
         );
       }
       if (i.expression !== undefined) {

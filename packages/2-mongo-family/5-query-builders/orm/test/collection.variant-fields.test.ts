@@ -62,4 +62,28 @@ describe('a variant collection', () => {
       fields: { severity: { kind: 'leaf', codecId: 'mongo/string@1' } },
     });
   });
+
+  it("encodes a variant field an update sets, by object and by callback, with the variant field's codec", async () => {
+    const { executor, plans } = recordingExecutor();
+    const bugs = createMongoCollection(collectionContext(contract, executor), 'Task')
+      .variant('bug')
+      .where({ title: 'Crash' });
+    await bugs.updateAndCount({ severity: 'high' });
+    await bugs.updateAndCount((u) => [u.severity.set('high')]);
+
+    expect(
+      plans.map((plan) => paramRefs(plan.command).find((ref) => ref.name === 'severity')),
+    ).toEqual([
+      new MongoParamRef('high', {
+        codecId: 'mongo/string@1',
+        name: 'severity',
+        collection: 'tasks',
+      }),
+      new MongoParamRef('high', {
+        codecId: 'mongo/string@1',
+        name: 'severity',
+        collection: 'tasks',
+      }),
+    ]);
+  });
 });

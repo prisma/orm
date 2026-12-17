@@ -68,6 +68,16 @@ describe('postgresColumnRenameCall companions', () => {
     expect(rest).toEqual([]);
   });
 
+  it('renames an index that orders the column to the wire name the destination gives it', () => {
+    const indexed = { emailOrderedIndex: true };
+    const [table, index, ...rest] = labelsFor({ before: indexed, after: indexed });
+    expect(table).toBe('Rename column "Profile"."email" to "emailAddress"');
+    expect(index).toMatch(
+      /^Rename index "Profile_email_desc_idx_[0-9a-f]+" to "Profile_emailAddress_desc_idx_[0-9a-f]+" on "Profile"$/,
+    );
+    expect(rest).toEqual([]);
+  });
+
   it('renames a derived foreign key on the column to the name derived from the new column', () => {
     const keyed = { accountForeignKey: {} };
     expect(

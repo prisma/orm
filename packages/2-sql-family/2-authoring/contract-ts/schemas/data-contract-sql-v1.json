@@ -797,7 +797,43 @@
                               "columns": {
                                 "type": "array",
                                 "items": {
-                                  "type": "string"
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "direction": {
+                                          "enum": ["asc", "desc"]
+                                        },
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "nulls": {
+                                          "enum": ["first", "last"]
+                                        }
+                                      },
+                                      "required": ["direction", "name"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "nulls": {
+                                          "enum": ["first", "last"]
+                                        },
+                                        "direction": {
+                                          "enum": ["asc", "desc"]
+                                        }
+                                      },
+                                      "required": ["name", "nulls"],
+                                      "additionalProperties": false
+                                    }
+                                  ]
                                 }
                               },
                               "expression": {

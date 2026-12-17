@@ -1,11 +1,12 @@
-import { pathToFileURL } from 'node:url';
 import type { ContractConfig } from '@internal/config/config-types';
 import { applySpecifierDefaultControlPolicy } from '@internal/contract/apply-specifier-default-control-policy';
 import type { Contract, ControlPolicy } from '@internal/contract/types';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { ok } from '@internal/utils/result';
 import { contractError } from './contract-errors';
+import { importTypeScriptModule } from './import-typescript-module';
 
 export interface TypeScriptContractSpecifierOptions {
   readonly defaultControlPolicy?: ControlPolicy;
@@ -44,8 +45,11 @@ export function typescriptContractFromPath(
             'typescriptContractFromPath: context.resolvedInputs is empty. The CLI config loader should populate it from source.inputs.',
           );
         }
-        const mod = await import(pathToFileURL(absolutePath).href);
-        const contract: Contract | undefined = mod.default ?? mod.contract;
+        const mod = await importTypeScriptModule(absolutePath);
+        const contract = blindCast<
+          Contract | undefined,
+          'the module is the contract source the user named, and its export is taken as the contract it authored'
+        >(mod.default ?? mod.contract);
         if (contract === undefined) {
           throw contractError(
             'CONTRACT.MODULE_EXPORT_MISSING',

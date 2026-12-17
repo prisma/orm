@@ -344,12 +344,17 @@ export async function runContractEmit(
   return runOnEngine(ctx, ['contract', 'emit', ...extraArgs], options);
 }
 
+/** Consents to replacing the `contract.prisma` a PSL journey starts with, which infer writes over. */
 export async function runContractInfer(
   ctx: JourneyContext,
   extraArgs: readonly string[] = [],
   options?: RunCommandOptions,
 ): Promise<EngineCommandResult> {
-  return runOnEngine(ctx, ['contract', 'infer', ...extraArgs], options);
+  return runOnEngine(
+    ctx,
+    ['contract', 'infer', '--confirm', 'contract.prisma', ...extraArgs],
+    options,
+  );
 }
 
 export async function runContractPrint(

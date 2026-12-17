@@ -130,7 +130,9 @@ export function hasOperationPreview<TFamilyId extends string, TSchemaIR>(
  * - `auxiliary`: a secondary part of an entity (an index, a default, a key).
  * - `structural`: a cross-cutting object (an access policy, a tree root) that
  *   is the owning space's own concern, never a sibling's unclaimed entity —
- *   its extras fail verify in both modes.
+ *   its extras that reach the verdict fail verify in both modes. A target may
+ *   leave out of its diff an extra that belongs to an undeclared entity, so it
+ *   is reported only through that entity.
  */
 export type DiffSubjectGranularity = 'namespace' | 'entity' | 'field' | 'auxiliary' | 'structural';
 

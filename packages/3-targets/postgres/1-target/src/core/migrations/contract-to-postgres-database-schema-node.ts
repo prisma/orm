@@ -2,7 +2,7 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ContractToSchemaIROptions } from '@internal/family-sql/control';
 import { contractNamespaceToSchemaIR } from '@internal/family-sql/control';
 import type { SchemaNodeRef } from '@internal/framework-components/control';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   PrimaryKey,
   RelationalSchemaNodeKind,
@@ -14,6 +14,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { postgresError } from '../errors';
 import { FULL_TEXT_INDEX_TYPE, fullTextIndexDefinitionOf } from '../full-text-index-definition';
 import { renderFullTextIndexDocument } from '../full-text-search-document';
+import { withoutDefaultNulls } from '../index-column-nulls';
 import { postgresAccessMethodOf } from '../index-types';
 import { setOwnEntry } from '../own-entry';
 import type { PostgresRlsPolicy } from '../postgres-rls-policy';
@@ -244,13 +245,13 @@ export function contractToPostgresDatabaseSchemaNode(
           dependsOn: columnDependsOn(
             ddlSchema,
             tableName,
-            i.columns ?? Object.keys(sqlTable.columns),
+            i.columns?.map(indexColumnName) ?? Object.keys(sqlTable.columns),
           ),
         };
         return new SqlIndexIR(
           i.expression !== undefined
             ? { ...base, expression: i.expression }
-            : { ...base, columns: i.columns ?? [] },
+            : { ...base, columns: (i.columns ?? []).map(withoutDefaultNulls) },
         );
       });
       const primaryKey =

@@ -972,7 +972,7 @@ export function createIndexCallFromNode(
     tableName,
     index.name,
     index.columns !== undefined
-      ? { columns: [...index.columns] }
+      ? { columns: index.columns }
       : { expression: index.expression ?? '' },
     extras,
   );

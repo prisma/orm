@@ -107,6 +107,12 @@ describe(
           },
           {
             kind: 'edit-file',
+            label: `In package.json, add the script "postinstall": ${JSON.stringify(
+              "node -e \"if (require('fs').existsSync('node_modules/prisma6')) require('child_process').execSync('pnpm prisma6 generate', { stdio: 'inherit' })\"",
+            )}, so that every install generates the Prisma 6 client, which @prisma/client no longer does once the Prisma 6 CLI is not named prisma. If package.json already has a "postinstall", add this command to it with && instead.`,
+          },
+          {
+            kind: 'edit-file',
             label: `Write prisma6.config.ts for the Prisma 6 CLI:\n${PRISMA6_CONFIG.trimEnd()}`,
           },
           {
@@ -349,6 +355,11 @@ describe(
           expect.objectContaining({
             label: expect.stringContaining(
               'as in `npm run prisma6 -- db push` and `npm run prisma6 -- generate`',
+            ),
+          }),
+          expect.objectContaining({
+            label: expect.stringContaining(
+              "execSync('npm run prisma6 -- generate', { stdio: 'inherit' })",
             ),
           }),
         ]),

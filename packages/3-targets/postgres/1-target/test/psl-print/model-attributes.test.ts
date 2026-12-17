@@ -65,6 +65,47 @@ describe('keys and indexes', () => {
     expect(withIndex?.fields.map(fieldText)).toEqual(['id Int @id', 'email String']);
   });
 
+  it.each([
+    [
+      [{ name: 'created', direction: 'desc' }],
+      '@@index([sort(createdAt, Desc)], map: "Widget_idx")',
+    ],
+    [[{ name: 'created', direction: 'asc' }], '@@index([sort(createdAt, Asc)], map: "Widget_idx")'],
+    [
+      [{ name: 'created', direction: 'desc', nulls: 'last' }],
+      '@@index([sort(createdAt, Desc, nulls: Last)], map: "Widget_idx")',
+    ],
+    [
+      [{ name: 'created', nulls: 'first' }],
+      '@@index([sort(createdAt, nulls: First)], map: "Widget_idx")',
+    ],
+    [
+      ['email', { name: 'created', direction: 'desc' }],
+      '@@index([email, sort(createdAt, Desc)], map: "Widget_idx")',
+    ],
+  ])('prints ordered index columns as sort(...): %j', (columns, expected) => {
+    const [model] = buildModels({
+      models: {
+        Widget: {
+          table: 'Widget',
+          fields: {
+            id: { column: 'id' },
+            email: { column: 'email' },
+            createdAt: { column: 'created' },
+          },
+        },
+      },
+      tables: {
+        Widget: table({
+          columns: { id: INT_COLUMN, email: TEXT_COLUMN, created: INT_COLUMN },
+          primaryKey: { columns: ['id'] },
+          indexes: [{ name: 'Widget_idx', unique: false, columns }],
+        }),
+      },
+    });
+    expect(model?.attributes.map(attributeText)).toEqual([expected]);
+  });
+
   describe('a full-text index', () => {
     const fullTextModel = (index: Record<string, unknown>) =>
       buildModels({

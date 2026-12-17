@@ -8,6 +8,7 @@ import {
   computeCheckContentHash,
   computeIndexContentHash,
   formatWireName,
+  indexColumnName,
 } from '@internal/sql-schema-ir/naming';
 import { postgresRenderCheckExpressions } from '../check-expressions';
 import { PG_ENUM_CODEC_ID } from '../codec-ids';
@@ -189,7 +190,7 @@ export function buildModelAttributes(input: {
     );
   }
   for (const index of entry.table.indexes) {
-    if (!owns(index.columns)) continue;
+    if (!owns(index.columns?.map(indexColumnName))) continue;
     const naming = attributeNaming({
       kind: 'index',
       entry,
@@ -210,7 +211,13 @@ export function buildModelAttributes(input: {
       continue;
     }
     refuseUnwritableIndexOptions(entry, index);
-    attributes.push(buildIndexAttribute(index, index.columns?.map(fieldNameOf), naming));
+    attributes.push(
+      buildIndexAttribute(
+        index,
+        index.columns?.map((column) => fieldNameOf(indexColumnName(column))),
+        naming,
+      ),
+    );
   }
   if (entry.table.control !== undefined && variant?.singleTable !== true) {
     attributes.push(buildAttribute('model', 'control', [positionalArg(entry.table.control)]));

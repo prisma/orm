@@ -31,7 +31,7 @@ import {
   StorageTable,
   type UniqueConstraint,
 } from '@internal/sql-contract/types';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlCheckConstraintIRInput,
@@ -266,7 +266,7 @@ function convertIndex(
     // An expression index's chains cover every column of its table — the
     // opaque expression is never parsed, so this deterministic
     // over-approximation keeps drops ordered without a SQL parser.
-    dependsOn: flatColumnDependsOn(tableName, index.columns ?? tableColumns),
+    dependsOn: flatColumnDependsOn(tableName, index.columns?.map(indexColumnName) ?? tableColumns),
   };
   return index.expression !== undefined
     ? { ...base, expression: index.expression }

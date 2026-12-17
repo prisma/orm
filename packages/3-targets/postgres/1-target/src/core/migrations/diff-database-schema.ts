@@ -1,7 +1,6 @@
 import { type Contract, type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlSchemaDiffResult } from '@internal/family-sql/control';
 import { sqlTypeLookupsOf } from '@internal/family-sql/control';
-import { classifyDiffSubjectGranularity } from '@internal/family-sql/diff';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
 import { diffSchemas, issueOutcome } from '@internal/framework-components/control';
@@ -14,10 +13,8 @@ import type { PostgresContract } from '../postgres-schema';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import { PostgresExtensionSchemaNode } from '../schema-ir/postgres-extension-schema-node';
 import { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-schema-node';
-import {
-  postgresDiffSubjectGranularity,
-  type SqlSchemaDiffNode,
-} from '../schema-ir/schema-node-kinds';
+import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
+import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { contractToPostgresDatabaseSchemaNode } from './contract-to-postgres-database-schema-node';
 import { resolvePostgresNodeIssueControlPolicySubject } from './control-policy';
 
@@ -57,6 +54,23 @@ function undeclaredExtensionName(issue: SchemaDiffIssue): string | undefined {
   return PostgresExtensionSchemaNode.is(node) ? node.name : undefined;
 }
 
+/**
+ * Whether a `not-expected` issue reports a policy on a table the contract does not declare. Such a policy is not listed: a policy set belongs to the table it attaches to, so only the table is. Strict verification lists the table with its columns and indexes, but not its policies, and a plan drops the policies only by dropping the table.
+ */
+function isPolicyOnUndeclaredTable(
+  issue: SchemaDiffIssue,
+  expected: PostgresDatabaseSchemaNode,
+): boolean {
+  if (issueOutcome(issue) !== 'not-expected' || issue.actual === undefined) return false;
+  const node = blindCast<SqlSchemaIRNode, 'every Postgres diff-tree node is a SqlSchemaIRNode'>(
+    issue.actual,
+  );
+  if (!PostgresPolicySchemaNode.is(node)) return false;
+  const [, schemaName, tableName] = issue.path;
+  if (schemaName === undefined || tableName === undefined) return false;
+  return ownEntry(ownEntry(expected.namespaces, schemaName)?.tables, tableName) === undefined;
+}
+
 function ownedSchemaNames(expected: PostgresDatabaseSchemaNode): ReadonlySet<string> {
   const policyNamespaces = Object.values(expected.namespaces).flatMap((ns) =>
     Object.values(ns.tables).flatMap((t) => t.policies.map((p) => p.namespaceId)),
@@ -66,15 +80,13 @@ function ownedSchemaNames(expected: PostgresDatabaseSchemaNode): ReadonlySet<str
 
 /**
  * Drops contract namespaces that declare no tables from the verdict-diff
- * expected tree and the relational owned-schema set. The legacy relational
+ * expected tree and the owned-schema set. The legacy relational
  * walk skipped a table-less namespace (e.g. an enums-only schema) before
  * pairing, so neither its DDL schema's absence nor that schema's live
- * relational contents ever reached the verdict — the pruned tree
- * reproduces that. The prune loses no expected policies: policies attach
- * to tables, so a table-less namespace carries none (the projection
- * throws on a policy referencing an absent table). Live policies in a
- * pruned schema remain governed via the full owned set (see
- * {@link diffPostgresSchema}).
+ * contents ever reached the verdict — the pruned tree reproduces that. The
+ * prune loses no expected policies: policies attach to tables, so a
+ * table-less namespace carries none (the projection throws on a policy
+ * referencing an absent table).
  */
 function pruneTableLessNamespaces(
   expected: PostgresDatabaseSchemaNode,
@@ -121,14 +133,8 @@ function resolveControlPolicy(
  * the expected tree (resolved leaf values, FK schemas
  * resolved, table-less namespaces pruned), run the generic
  * differ over the trees as derived, and scope out `not-expected` findings under namespaces the
- * contract does not own. Ownership scoping bypasses cluster-scoped subjects
- * (roles today), mirroring the legacy decomposition: relational extras check
- * the PRUNED owned set (the legacy
- * per-namespace walk never visited a table-less namespace, so its live
- * relational contents are invisible), while `structural` extras (RLS
- * policies) check the FULL owned set (the legacy policy diff governed
- * every contract schema regardless of tables — RLS governance does not
- * shrink because a namespace declares no tables). The codec `verifyType`
+ * contract does not own, and policies on tables it does not declare. Ownership scoping bypasses
+ * cluster-scoped subjects (roles today). The codec `verifyType`
  * hooks run once per contract namespace with tables against that
  * namespace's paired actual node (the hooks read namespace-scoped state
  * such as `nativeEnums`).
@@ -145,24 +151,22 @@ export function diffPostgresSchema(input: {
   PostgresDatabaseSchemaNode.assert(input.schema);
   const actual = input.schema;
   const types = sqlTypeLookupsOf(input.frameworkComponents);
-  const fullExpected = contractToPostgresDatabaseSchemaNode(postgresContract, {
-    annotationNamespace: 'pg',
-    dataTypeLookup: types.dataTypeLookup,
-    codecLookup: types.codecLookup,
-    resolveDefault: postgresResolveDefault,
-  });
-  const expected = pruneTableLessNamespaces(fullExpected);
-  const relationalOwned = ownedSchemaNames(expected);
-  const structuralOwned = ownedSchemaNames(fullExpected);
+  const expected = pruneTableLessNamespaces(
+    contractToPostgresDatabaseSchemaNode(postgresContract, {
+      annotationNamespace: 'pg',
+      dataTypeLookup: types.dataTypeLookup,
+      codecLookup: types.codecLookup,
+      resolveDefault: postgresResolveDefault,
+    }),
+  );
+  const owned = ownedSchemaNames(expected);
   const issues = diffSchemas(expected, actual).filter((issue) => {
     if (undeclaredExtensionName(issue) !== undefined) return false;
+    if (isPolicyOnUndeclaredTable(issue, expected)) return false;
     if (issueOutcome(issue) !== 'not-expected') return true;
     if (isClusterScopedIssue(issue)) return true;
-    const granularity = classifyDiffSubjectGranularity(issue, postgresDiffSubjectGranularity);
     const namespaceSegment = issue.path[1];
-    if (namespaceSegment === undefined) return true;
-    const owned = granularity === 'structural' ? structuralOwned : relationalOwned;
-    return owned.has(namespaceSegment);
+    return namespaceSegment === undefined || owned.has(namespaceSegment);
   });
   const namespacePairs = Object.values(expected.namespaces).map((ns) => ({
     actual: ownEntry(actual.namespaces, ns.schemaName),
@@ -256,26 +260,24 @@ export function buildPostgresPlanDiff(input: {
     codecLookup: types.codecLookup,
     resolveDefault: postgresResolveDefault,
   };
-  const fullExpected = contractToPostgresDatabaseSchemaNode(postgresContract, projectionOptions);
-  const expected = pruneTableLessNamespaces(fullExpected);
+  const expected = pruneTableLessNamespaces(
+    contractToPostgresDatabaseSchemaNode(postgresContract, projectionOptions),
+  );
   const paddedActual = padActualNamespaces(expected, actual);
   const originSchemas = input.originSchemas ?? [];
   const originExtensions = new Set(input.originExtensions ?? []);
-  const relationalOwned = new Set([...ownedSchemaNames(expected), ...originSchemas]);
-  const structuralOwned = new Set([...ownedSchemaNames(fullExpected), ...originSchemas]);
+  const owned = new Set([...ownedSchemaNames(expected), ...originSchemas]);
   const issues = blindCast<
     readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
     'both trees are PostgresDatabaseSchemaNodes, so every diff-issue node is a SqlSchemaDiffNode'
   >(diffSchemas(expected, paddedActual)).filter((issue) => {
     const extensionName = undeclaredExtensionName(issue);
     if (extensionName !== undefined) return originExtensions.has(extensionName);
+    if (isPolicyOnUndeclaredTable(issue, expected)) return false;
     if (issueOutcome(issue) !== 'not-expected') return true;
     if (isClusterScopedIssue(issue)) return true;
-    const granularity = classifyDiffSubjectGranularity(issue, postgresDiffSubjectGranularity);
     const namespaceSegment = issue.path[1];
-    if (namespaceSegment === undefined) return true;
-    const owned = granularity === 'structural' ? structuralOwned : relationalOwned;
-    return owned.has(namespaceSegment);
+    return namespaceSegment === undefined || owned.has(namespaceSegment);
   });
   return { expected, actual: paddedActual, issues };
 }
