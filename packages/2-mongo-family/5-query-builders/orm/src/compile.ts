@@ -19,6 +19,7 @@ import {
 import { contractModelToMongoResultShape } from '@internal/mongo-query-builder';
 import { ifDefined } from '@internal/utils/defined';
 import type { MongoCollectionState, MongoIncludeExpr } from './collection-state';
+import { keptStoredKeys, projectionOf } from './selection';
 
 function isToOne(include: MongoIncludeExpr): boolean {
   return include.cardinality === 'N:1' || include.cardinality === '1:1';
@@ -91,18 +92,9 @@ export function compileMongoQuery(
     stages.push(new MongoLimitStage(state.limit));
   }
 
-  if (state.selectedFields && state.selectedFields.length > 0) {
-    const projection: Record<string, 0 | 1> = {};
-    for (const field of state.selectedFields) {
-      projection[field] = 1;
-    }
-    for (const inc of state.includes) {
-      projection[inc.relationName] = 1;
-    }
-    if (!Object.hasOwn(projection, '_id')) {
-      projection['_id'] = 0;
-    }
-    stages.push(new MongoProjectStage(projection));
+  const kept = keptStoredKeys(state);
+  if (kept !== undefined) {
+    stages.push(new MongoProjectStage(projectionOf(kept)));
   }
 
   const meta: PlanMeta = {
@@ -112,12 +104,8 @@ export function compileMongoQuery(
   };
   const command = new AggregateCommand(collection, stages);
 
-  const selection =
-    state.selectedFields !== undefined && state.selectedFields.length > 0
-      ? state.selectedFields
-      : undefined;
   const resultShape = contractModelToMongoResultShape(model, {
-    ...ifDefined('selection', selection),
+    ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
     includes: Object.fromEntries(
       state.includes.map((inc) => [inc.relationName, includeShape(inc, storage)]),
     ),

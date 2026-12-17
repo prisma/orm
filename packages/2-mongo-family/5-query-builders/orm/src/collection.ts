@@ -104,6 +104,7 @@ import {
   type WherePlaceholderField,
   wherePlaceholder,
 } from './prepared-placeholders';
+import { keptStoredKeys, projectDocument } from './selection';
 import type {
   DiscriminatorValues,
   MongoIncludeSpec,
@@ -185,11 +186,11 @@ export interface MongoCollection<
   readonly prepared: MongoPreparedCollection<
     SelectedRow<TContract, ModelName, TIncludes, TSelected>
   >;
-  /** Inserts the document and returns it as stored, decoded like a read, without reading it back. */
+  /** Inserts the document and returns it as stored, decoded like a read and limited to the selected fields, without reading it back. */
   create(
     data: ResolvedCreateInput<TContract, ModelName, TVariantValue>,
   ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Inserts the documents and returns them as stored, in input order and decoded like a read, without reading them back. */
+  /** Inserts the documents and returns them as stored, in input order, decoded like a read and limited to the selected fields, without reading them back. */
   createAll(
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
@@ -197,11 +198,11 @@ export interface MongoCollection<
   createAndCount(
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
   ): Promise<number>;
-  /** Updates one matching document via `findOneAndUpdate`. Returns the updated document or `null`. Requires `.where()`. */
+  /** Updates one matching document via `findOneAndUpdate`. Returns the updated document, limited to the selected fields, or `null`. Requires `.where()`. */
   updateFirst(
     data: UpdateInput<TContract, ModelName, TVariantValue>,
   ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
-  /** Updates one matching document using field operations from a callback. Requires `.where()`. */
+  /** Updates one matching document using field operations from a callback. Returns it as `updateFirst(data)` does. Requires `.where()`. */
   updateFirst(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
@@ -219,7 +220,7 @@ export interface MongoCollection<
   updateAndCount(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<number>;
-  /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document or `null`. Requires `.where()`. */
+  /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document, limited to the selected fields, or `null`. Requires `.where()`. */
   deleteFirst(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
   /** Non-atomic: reads matching docs then deletes them. Concurrent writes may cause stale results. Requires `.where()`. */
   deleteAll(): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
@@ -229,6 +230,7 @@ export interface MongoCollection<
    * On insert: `update` fields are applied via `$set`, remaining `create` fields via `$setOnInsert`.
    * This means `update` values take precedence over `create` for overlapping fields on insert.
    * A field that `create` sets and that has an update default (such as `temporal.UpdatedAt`) keeps the `create` value on insert and advances on update; that case is sent as one upsert with an update pipeline that tells an insert from an update.
+   * Returns the inserted or updated document, limited to the selected fields.
    * Requires `.where()`.
    */
   upsert(input: {
@@ -1012,16 +1014,9 @@ export class MongoCollectionImpl<
     );
   }
 
-  /** A document a write returns, as a row: only the selected fields, as a read's projection keeps them. */
+  /** A document a write returns, as a row: only what a read's projection keeps. */
   #rowOf(document: unknown): unknown {
-    return this.#rowMapper()(this.#projected(document));
-  }
-
-  #projected(document: unknown): unknown {
-    const selected = this.#state.selectedFields;
-    if (selected === undefined || selected.length === 0) return document;
-    if (typeof document !== 'object' || document === null) return document;
-    return Object.fromEntries(Object.entries(document).filter(([key]) => selected.includes(key)));
+    return this.#rowMapper()(projectDocument(document, keptStoredKeys(this.#state)));
   }
 
   #variantModelName(): string | undefined {
@@ -1150,12 +1145,17 @@ export class MongoCollectionImpl<
       : { kind: 'unknown' };
   }
 
+  /** The shape a write's returned document is decoded against: only the fields the selection keeps, so a field it drops is never decoded. */
   #modelResultShape(): MongoResultShape {
     const model = this.#modelWithVariantFields();
     if (!model) {
       return Object.freeze({ kind: 'unknown' as const });
     }
-    return contractModelToMongoResultShape(model, { storage: this.#contract.storage });
+    const kept = keptStoredKeys(this.#state);
+    return contractModelToMongoResultShape(model, {
+      ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
+      storage: this.#contract.storage,
+    });
   }
 
   #valueObjectAt(reference: ValueObjectReference): ContractValueObject | undefined {

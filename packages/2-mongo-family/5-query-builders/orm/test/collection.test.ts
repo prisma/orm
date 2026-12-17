@@ -800,6 +800,17 @@ describe('MongoCollection write methods', () => {
       });
     });
 
+    it('return the row a read with the same selection returns, decoded against the same shape', async () => {
+      const executor = createMockExecutor([{ name: 'Alice' }], [stored]);
+      const users = selected(executor);
+      const read = await users.first();
+      const written = await users.updateFirst({ email: 'b@b.c' });
+      expect({ written, shape: executor.plans[1]?.resultShape }).toEqual({
+        written: read,
+        shape: executor.plans[0]?.resultShape,
+      });
+    });
+
     it('return _id when it is selected', async () => {
       const executor = createMockExecutor([{ insertedId: 'id-1', document: stored }]);
       expect(await selected(executor).select('_id').create(defaultUserData)).toEqual({
