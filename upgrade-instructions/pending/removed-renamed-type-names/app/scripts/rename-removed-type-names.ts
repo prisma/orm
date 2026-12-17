@@ -37,6 +37,8 @@ const RENAMES: Readonly<Record<Target, Readonly<Record<string, string>>>> = {
   mongo: { Int64: 'Int64BigInt' },
 };
 
+const OLD_NAMES = new Set(Object.values(RENAMES).flatMap((renames) => Object.keys(renames)));
+
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'build']);
 const CONFIG_FILE = /^prisma\.config\.(?:[cm]?ts|[cm]?js)$/;
 const SOURCE_FILE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/;
@@ -149,21 +151,16 @@ function schemaConfigOf(file: string, configs: Configs): Config | undefined {
   return file.startsWith(`${join(nearest.dir, 'migrations')}${sep}`) ? nearest : undefined;
 }
 
-type Declaration = 'block' | 'alias';
-
 type PslSyntax = typeof import('@prisma/orm-framework/psl-parser/syntax');
-type TypeAnnotation = NonNullable<ReturnType<PslSyntax['TypeAnnotationAst']['cast']>>;
+type PslBinding = typeof import('@prisma/orm-framework/psl-parser');
 
-let pslSyntax: PslSyntax | undefined;
+/** The PSL parser and binder of the project's `@prisma/orm-framework`. */
+interface Psl {
+  readonly syntax: PslSyntax;
+  readonly binding: PslBinding;
+}
 
-/** The PSL parser of the project's `@prisma/orm-framework`, which every Prisma 8 project has, or of the folder the script is in. */
-const AST_CLASSES_USED = [
-  'GenericBlockDeclarationAst',
-  'ModelDeclarationAst',
-  'CompositeTypeDeclarationAst',
-  'NamedTypeDeclarationAst',
-  'TypeAnnotationAst',
-] as const;
+let loadedPsl: Psl | undefined;
 
 function hasFunction(value: unknown, key: string): boolean {
   return (
@@ -173,13 +170,26 @@ function hasFunction(value: unknown, key: string): boolean {
   );
 }
 
-/** Whether a loaded module has the parser functions this script calls. */
+/** Whether a loaded `psl-parser/syntax` module has what this script calls. */
 function isPslSyntax(value: unknown): value is PslSyntax {
   return (
-    hasFunction(value, 'parse') &&
     typeof value === 'object' &&
     value !== null &&
-    AST_CLASSES_USED.every((name) => hasFunction(Reflect.get(value, name), 'cast'))
+    hasFunction(value, 'parse') &&
+    ['GenericBlockDeclarationAst', 'TypeAnnotationAst'].every((name) =>
+      hasFunction(Reflect.get(value, name), 'cast'),
+    )
+  );
+}
+
+/** Whether a loaded `psl-parser` module has what this script calls. */
+function isPslBinding(value: unknown): value is PslBinding {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    hasFunction(value, 'buildSymbolTable') &&
+    hasFunction(value, 'createBinder') &&
+    typeof Reflect.get(value, 'EMPTY_DATA_TYPES') === 'object'
   );
 }
 
@@ -198,24 +208,33 @@ function installedVersion(path: string): string {
   return 'of unknown version';
 }
 
-async function loadPslParser(): Promise<PslSyntax> {
-  if (pslSyntax !== undefined) return pslSyntax;
+async function loadPsl(): Promise<Psl> {
+  if (loadedPsl !== undefined) return loadedPsl;
   for (const from of [join(process.cwd(), 'package.json'), import.meta.url]) {
-    let path: string;
+    const require = createRequire(from);
+    let syntaxPath: string;
     try {
-      path = createRequire(from).resolve('@prisma/orm-framework/psl-parser/syntax');
+      syntaxPath = require.resolve('@prisma/orm-framework/psl-parser/syntax');
     } catch {
       continue;
     }
-    const loaded: unknown = await import(pathToFileURL(path).href);
-    if (!isPslSyntax(loaded)) {
+    let binding: unknown;
+    try {
+      binding = await import(
+        pathToFileURL(require.resolve('@prisma/orm-framework/psl-parser')).href
+      );
+    } catch {
+      binding = undefined;
+    }
+    const syntax: unknown = await import(pathToFileURL(syntaxPath).href);
+    if (!isPslSyntax(syntax) || !isPslBinding(binding)) {
       console.error(
-        `The PSL parser of the installed "@prisma/orm-framework" ${installedVersion(path)} does not have the functions this script reads schemas with. Upgrade the project's Prisma 8 packages to the release these instructions are for, and run the script again. No file was changed.`,
+        `The PSL parser of the installed "@prisma/orm-framework" ${installedVersion(syntaxPath)} does not have the functions this script reads schemas with. Upgrade the project's Prisma 8 packages to the release these instructions are for, and run the script again. No file was changed.`,
       );
       process.exit(1);
     }
-    pslSyntax = loaded;
-    return pslSyntax;
+    loadedPsl = { syntax, binding };
+    return loadedPsl;
   }
   console.error(
     'The script reads schemas with the PSL parser of "@prisma/orm-framework", which this project does not have. Run the script from the root of the Prisma 8 project, after installing its dependencies.',
@@ -223,68 +242,115 @@ async function loadPslParser(): Promise<PslSyntax> {
   process.exit(1);
 }
 
-/** What the parser finds in one schema file: whether it has a `datasource` block, the names it declares, and its type annotations, each with the alias it is the base of. */
-interface ParsedSchema {
-  readonly hasDatasource: boolean;
-  readonly declarations: ReadonlyMap<string, Declaration>;
-  readonly annotations: ReadonlyArray<{
-    readonly path: string;
-    readonly start: number;
-    readonly end: number;
-    readonly aliasOf: string | undefined;
-  }>;
-}
-
-function parseSchema(psl: PslSyntax, file: string, text: string): ParsedSchema {
-  const { document } = psl.parse(text, file);
-  let hasDatasource = false;
-  const declarations = new Map<string, Declaration>();
-  const annotations: ParsedSchema['annotations'][number][] = [];
-  const declare = (name: string | undefined, kind: Declaration) => {
-    if (name !== undefined && declarations.get(name) !== 'block') declarations.set(name, kind);
-  };
-  for (const element of document.syntax.descendants()) {
-    if (!('descendants' in element)) continue;
-    const block = psl.GenericBlockDeclarationAst.cast(element);
-    const keyword = block?.keyword()?.text;
-    if (keyword === 'datasource') hasDatasource = true;
-    if (keyword === 'enum' || keyword === 'view') declare(block?.name()?.name(), 'block');
-    declare(psl.ModelDeclarationAst.cast(element)?.name()?.name(), 'block');
-    declare(psl.CompositeTypeDeclarationAst.cast(element)?.name()?.name(), 'block');
-    declare(psl.NamedTypeDeclarationAst.cast(element)?.name()?.name(), 'alias');
-    const annotation: TypeAnnotation | undefined = psl.TypeAnnotationAst.cast(element);
-    const name = annotation?.name();
-    if (annotation === undefined || name === undefined) continue;
-    const segments = [...name.segments()].map((segment) => segment.token());
-    const first = segments[0];
-    const last = segments.at(-1);
-    if (first === undefined || last === undefined) continue;
-    const parent = annotation.syntax.parent;
-    const alias = parent === undefined ? undefined : psl.NamedTypeDeclarationAst.cast(parent);
-    annotations.push({
-      path: name.path().join('.'),
-      start: first.offset,
-      end: last.offset + last.textLength,
-      aliasOf: alias?.name()?.name(),
-    });
-  }
-  return { hasDatasource, declarations, annotations };
-}
-
-/** The old names a set of schema files declares as its own model, type or enum (`block`) or `types {}` alias (`alias`). A block wins over an alias of the same name. */
-function declaredNames(
-  schemas: Iterable<ParsedSchema>,
-  target: Target,
-): ReadonlyMap<string, Declaration> {
-  const names = new Map<string, Declaration>();
-  for (const schema of schemas) {
-    if (schema.hasDatasource) continue;
-    for (const [name, kind] of schema.declarations) {
-      if (!Object.hasOwn(RENAMES[target], name) || names.get(name) === 'block') continue;
-      names.set(name, kind);
+/** The types the binder resolves names against: each removed name of `target` and its replacement. A name a schema declares hides them, as it hides the target's own types, so a reference that resolves to one of them is the built-in type. */
+function contributedTypes(target: Target): Record<string, unknown> {
+  const placeholder = () => ({
+    kind: 'typeConstructor',
+    output: { codecId: 'removed-renamed-type-names/placeholder@1' },
+  });
+  const types: Record<string, unknown> = {};
+  const namespaces = new Map<string, Record<string, unknown>>();
+  for (const [old, replacement] of Object.entries(RENAMES[target])) {
+    for (const name of [old, replacement]) {
+      const [first = '', member] = name.split('.');
+      if (member === undefined) {
+        types[first] = placeholder();
+        continue;
+      }
+      const namespace = namespaces.get(first) ?? {};
+      namespace[member] = placeholder();
+      namespaces.set(first, namespace);
+      types[first] = namespace;
     }
   }
-  return names;
+  return types;
+}
+
+/** A type written in a schema: its name as written, where it is, and what the binder resolves it to. */
+interface TypeReference {
+  readonly path: string;
+  readonly start: number;
+  readonly end: number;
+  /** The built-in type it names, such as `Real` or `sql.String`, when it names one. */
+  readonly builtIn: string | undefined;
+  /** Whether it names a declaration of the schema: a model, composite type, enum or `types {}` alias. */
+  readonly declared: boolean;
+}
+
+interface BoundSchemaFile {
+  readonly hasDatasource: boolean;
+  readonly references: readonly TypeReference[];
+}
+
+interface SchemaInput {
+  readonly file: string;
+  readonly text: string;
+}
+
+/** Parses and binds the files of one schema together, as the contract source does, and returns each file's type references. */
+function bindSchema(
+  psl: Psl,
+  target: Target,
+  inputs: readonly SchemaInput[],
+): ReadonlyMap<string, BoundSchemaFile> {
+  const parsed = inputs.map(({ file, text }) => ({ file, result: psl.syntax.parse(text, file) }));
+  const [first, ...rest] = parsed.map(({ result }) => result.sources);
+  const bound = new Map<string, BoundSchemaFile>();
+  if (first === undefined) return bound;
+  const sources = first.merge(...rest);
+  const { symbolTable } = psl.binding.buildSymbolTable({
+    documents: parsed.map(({ result }) => result.document),
+    sources,
+    defaultNamespaceId: 'public',
+  });
+  const { binder } = psl.binding.createBinder({
+    capabilityMixins: [],
+    symbolTable,
+    sources,
+    context: {
+      authoringContributions: {
+        type: contributedTypes(target),
+        entityTypes: {},
+        pslBlockDescriptors: {},
+        modelAttributes: {},
+        attributeSpecs: { model: {}, field: {}, block: {} },
+      },
+      dataTypes: psl.binding.EMPTY_DATA_TYPES,
+      generatorFunctions: {},
+      controlMutationDefaults: { defaultFunctionRegistry: new Map() },
+    },
+  });
+  for (const { file, result } of parsed) {
+    let hasDatasource = false;
+    const references: TypeReference[] = [];
+    for (const element of result.document.syntax.descendants()) {
+      if (!('descendants' in element)) continue;
+      if (psl.syntax.GenericBlockDeclarationAst.cast(element)?.keyword()?.text === 'datasource') {
+        hasDatasource = true;
+      }
+      const name = psl.syntax.TypeAnnotationAst.cast(element)?.name();
+      if (name === undefined) continue;
+      const tokens = [...name.segments()].map((segment) => segment.token());
+      const firstToken = tokens[0];
+      const lastToken = tokens.at(-1);
+      if (firstToken === undefined || lastToken === undefined) continue;
+      const resolution = binder.symbolForNode(name.syntax);
+      const builtIn =
+        resolution?.kind === 'contributedType' ? resolution.symbol.path.join('.') : undefined;
+      references.push({
+        path: name.path().join('.'),
+        start: firstToken.offset,
+        end: lastToken.offset + lastToken.textLength,
+        builtIn,
+        declared:
+          resolution !== undefined &&
+          resolution.kind !== 'contributedType' &&
+          resolution.kind !== 'contributedNamespace',
+      });
+    }
+    bound.set(file, { hasDatasource, references });
+  }
+  return bound;
 }
 
 interface Edit {
@@ -308,34 +374,84 @@ function applied(text: string, edits: readonly Edit[]): string {
     );
 }
 
+function lineAt(text: string, offset: number): number {
+  return text.slice(0, offset).split('\n').length;
+}
+
+/** Rewrites the removed names `edited` files of one schema write where each names the built-in type, and only where its replacement, bound in the same place, names the built-in replacement too. */
 function rewriteSchema(
-  text: string,
-  schema: ParsedSchema,
+  psl: Psl,
   target: Target,
-  declared: ReadonlyMap<string, Declaration>,
-): Rewrite {
-  if (schema.hasDatasource) return { text, count: 0, left: [] };
+  schema: readonly SchemaInput[],
+  edited: ReadonlySet<string>,
+): ReadonlyMap<string, Rewrite> {
   const renames = RENAMES[target];
-  const edits: Edit[] = [];
-  const kept = new Set<string>();
-  for (const annotation of schema.annotations) {
-    const replacement = Object.hasOwn(renames, annotation.path)
-      ? renames[annotation.path]
-      : undefined;
-    if (replacement === undefined) continue;
-    const declaration = declared.get(annotation.path);
-    const keeps =
-      annotation.aliasOf === undefined ? declaration !== undefined : declaration === 'block';
-    if (keeps) {
-      kept.add(annotation.path);
-      continue;
+  const bound = bindSchema(psl, target, schema);
+  const candidates = new Map<string, (Edit & { readonly from: string })[]>();
+  const kept = new Map<string, Set<string>>();
+  for (const { file } of schema) {
+    const references = bound.get(file);
+    if (!edited.has(file) || references === undefined || references.hasDatasource) continue;
+    for (const reference of references.references) {
+      const replacement = Object.hasOwn(renames, reference.path)
+        ? renames[reference.path]
+        : undefined;
+      if (replacement === undefined) continue;
+      if (reference.builtIn === reference.path) {
+        const edits = candidates.get(file) ?? [];
+        edits.push({ ...reference, text: replacement, from: reference.path });
+        candidates.set(file, edits);
+      } else if (reference.declared) {
+        const names = kept.get(file) ?? new Set<string>();
+        names.add(reference.path);
+        kept.set(file, names);
+      }
     }
-    edits.push({ start: annotation.start, end: annotation.end, text: replacement });
   }
-  const left = [...kept].map(
-    (name) => `${name} names the ${name} this schema declares, so the script leaves it`,
-  );
-  return { text: applied(text, edits), count: edits.length, left };
+  const proposed = schema.map(({ file, text }) => ({
+    file,
+    text: applied(text, candidates.get(file) ?? []),
+  }));
+  const rebound = bindSchema(psl, target, proposed);
+  const results = new Map<string, Rewrite>();
+  for (const { file, text } of schema) {
+    if (!edited.has(file)) continue;
+    const edits = [...(candidates.get(file) ?? [])].sort((a, b) => a.start - b.start);
+    const references = rebound.get(file)?.references ?? [];
+    const verified: Edit[] = [];
+    const left = [...(kept.get(file) ?? [])].map(
+      (name) => `${name} names the ${name} this schema declares, so the script leaves it`,
+    );
+    let shift = 0;
+    for (const edit of edits) {
+      const start = edit.start + shift;
+      shift += edit.text.length - (edit.end - edit.start);
+      const after = references.find((reference) => reference.start === start);
+      if (after?.builtIn === edit.text) verified.push(edit);
+      else {
+        left.push(
+          `line ${lineAt(text, edit.start)}: ${edit.from} stays, because ${edit.text} names another declaration of this schema there; rewrite it by hand`,
+        );
+      }
+    }
+    results.set(file, { text: applied(text, verified), count: verified.length, left });
+  }
+  return results;
+}
+
+/** The old names a schema file no config reads writes as types, which the script reports and leaves. */
+function oldNamesIn(psl: Psl, file: string, text: string): readonly string[] {
+  const { document } = psl.syntax.parse(text, file);
+  const names = new Set<string>();
+  for (const element of document.syntax.descendants()) {
+    if (!('descendants' in element)) continue;
+    if (psl.syntax.GenericBlockDeclarationAst.cast(element)?.keyword()?.text === 'datasource') {
+      return [];
+    }
+    const path = psl.syntax.TypeAnnotationAst.cast(element)?.name()?.path().join('.');
+    if (path !== undefined && OLD_NAMES.has(path)) names.add(path);
+  }
+  return [...names];
 }
 
 let typescript: typeof TypeScript | undefined;
@@ -366,6 +482,8 @@ interface Receiver {
   readonly kind: 'identifier' | 'helpers';
   readonly symbol: TypeScript.Symbol;
   readonly target: Target;
+  /** The helpers object this binding was read from, when it was. */
+  readonly holder: TypeScript.Symbol | undefined;
 }
 
 function rewriteContract(file: string, text: string): Rewrite {
@@ -392,8 +510,20 @@ function rewriteContract(file: string, text: string): Rewrite {
   const receivers: Receiver[] = [];
   /** Every binding something assigns to: by `=` and the compound assignments, by `++` and `--`, and as a target of a destructuring assignment or of a `for` loop that declares nothing. */
   const assigned = new Set<TypeScript.Symbol>();
+  /** Every binding a member of which something writes: `helpers.type = …`, `type['Real'] = …`, `delete type.Real`, `Object.assign(type, …)`. */
+  const memberWritten = new Set<TypeScript.Symbol>();
+  const markMemberOf = (expression: TypeScript.Expression): void => {
+    let root = expression;
+    while (ts.isPropertyAccessExpression(root) || ts.isElementAccessExpression(root)) {
+      root = root.expression;
+    }
+    const symbol = ts.isIdentifier(root) ? symbolOf(root) : undefined;
+    if (symbol !== undefined) memberWritten.add(symbol);
+  };
   const markTargets = (target: TypeScript.Node): void => {
-    if (ts.isIdentifier(target)) {
+    if (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) {
+      markMemberOf(target);
+    } else if (ts.isIdentifier(target)) {
       const symbol = symbolOf(target);
       if (symbol !== undefined) assigned.add(symbol);
     } else if (ts.isShorthandPropertyAssignment(target)) {
@@ -433,15 +563,35 @@ function rewriteContract(file: string, text: string): Rewrite {
       !ts.isVariableDeclarationList(node.initializer)
     ) {
       markTargets(node.initializer);
+    } else if (ts.isDeleteExpression(node)) {
+      markMemberOf(node.expression);
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'Object' &&
+      ['assign', 'defineProperty', 'defineProperties', 'setPrototypeOf'].includes(
+        node.expression.name.text,
+      ) &&
+      node.arguments[0] !== undefined
+    ) {
+      markMemberOf(node.arguments[0]);
     }
     ts.forEachChild(node, findAssignments);
   };
   findAssignments(source);
 
   /** Records `name` as a holder of the builder's `type` helpers, unless something assigns to it, when what it holds at a call is not known. */
-  const add = (kind: Receiver['kind'], name: TypeScript.Node, target: Target) => {
+  const add = (
+    kind: Receiver['kind'],
+    name: TypeScript.Node,
+    target: Target,
+    holder?: TypeScript.Symbol,
+  ) => {
     const symbol = symbolOf(name);
-    if (symbol !== undefined && !assigned.has(symbol)) receivers.push({ kind, symbol, target });
+    if (symbol !== undefined && !assigned.has(symbol)) {
+      receivers.push({ kind, symbol, target, holder });
+    }
   };
 
   for (const statement of source.statements) {
@@ -525,11 +675,15 @@ function rewriteContract(file: string, text: string): Rewrite {
     return undefined;
   };
 
-  const addTypeBindings = (pattern: TypeScript.ObjectBindingPattern, target: Target) => {
+  const addTypeBindings = (
+    pattern: TypeScript.ObjectBindingPattern,
+    target: Target,
+    holder?: TypeScript.Symbol,
+  ) => {
     for (const element of pattern.elements) {
       const key = element.propertyName ?? element.name;
       if (ts.isIdentifier(key) && key.text === 'type' && ts.isIdentifier(element.name)) {
-        add('identifier', element.name, target);
+        add('identifier', element.name, target, holder);
       }
     }
   };
@@ -579,12 +733,12 @@ function rewriteContract(file: string, text: string): Rewrite {
       const init = node.initializer;
       if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(init)) {
         const holder = find('helpers', init);
-        if (holder !== undefined) addTypeBindings(node.name, holder.target);
+        if (holder !== undefined) addTypeBindings(node.name, holder.target, holder.symbol);
       } else if (ts.isIdentifier(node.name)) {
         const member = memberOf(init);
         if (member?.name === 'type' && ts.isIdentifier(member.object)) {
           const holder = find('helpers', member.object);
-          if (holder !== undefined) add('identifier', node.name, holder.target);
+          if (holder !== undefined) add('identifier', node.name, holder.target, holder.symbol);
         }
       }
     }
@@ -592,29 +746,38 @@ function rewriteContract(file: string, text: string): Rewrite {
   };
   collect(source);
 
-  const receiverTarget = (expression: TypeScript.Expression): Target | undefined => {
-    if (ts.isIdentifier(expression)) return find('identifier', expression)?.target;
+  const isWritten = (receiver: Receiver) =>
+    memberWritten.has(receiver.symbol) ||
+    (receiver.holder !== undefined && memberWritten.has(receiver.holder));
+  const receiverOf = (expression: TypeScript.Expression): Receiver | undefined => {
+    if (ts.isIdentifier(expression)) return find('identifier', expression);
     const member = memberOf(expression);
     if (member?.name === 'type' && ts.isIdentifier(member.object)) {
-      return find('helpers', member.object)?.target;
+      return find('helpers', member.object);
     }
     return undefined;
   };
 
   const edits: Edit[] = [];
+  const left: string[] = [];
   const visit = (node: TypeScript.Node): void => {
     const callee = ts.isCallExpression(node) ? memberOf(node.expression) : undefined;
     if (callee !== undefined) {
-      const direct = receiverTarget(callee.object);
+      const direct = receiverOf(callee.object);
       const sql = callee.name === 'String' ? memberOf(callee.object) : undefined;
-      const viaSql = sql?.name === 'sql' ? receiverTarget(sql.object) : undefined;
-      const target = direct ?? viaSql;
+      const viaSql = sql?.name === 'sql' ? receiverOf(sql.object) : undefined;
+      const receiver = direct ?? viaSql;
       const name = direct !== undefined ? callee.name : 'sql.String';
       const replacement =
-        target !== undefined && Object.hasOwn(RENAMES[target], name)
-          ? RENAMES[target][name]
+        receiver !== undefined && Object.hasOwn(RENAMES[receiver.target], name)
+          ? RENAMES[receiver.target][name]
           : undefined;
-      if (replacement !== undefined) {
+      if (replacement !== undefined && receiver !== undefined && isWritten(receiver)) {
+        const { line } = source.getLineAndCharacterOfPosition(callee.start);
+        left.push(
+          `line ${line + 1}: the call of ${name} stays, because the file writes to the type helpers it is called on; rewrite it by hand`,
+        );
+      } else if (replacement !== undefined) {
         edits.push({
           start: callee.start,
           end: callee.end,
@@ -625,7 +788,7 @@ function rewriteContract(file: string, text: string): Rewrite {
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { text: applied(text, edits), count: edits.length, left: [] };
+  return { text: applied(text, edits), count: edits.length, left };
 }
 
 const root = process.cwd();
@@ -648,53 +811,63 @@ const unread = given.filter(
     !isEarlierSchema(file, configs),
 );
 
-const psl = selected.some(isSchemaFile) || unread.length > 0 ? await loadPslParser() : undefined;
-const OLD_NAMES = new Set(Object.values(RENAMES).flatMap((renames) => Object.keys(renames)));
-const parsed = new Map<string, ParsedSchema>();
-function parsedOf(parser: PslSyntax, file: string): ParsedSchema {
-  const known = parsed.get(file);
-  if (known !== undefined) return known;
-  const schema = parseSchema(parser, file, readFileSync(file, 'utf8'));
-  parsed.set(file, schema);
-  return schema;
+const psl = selected.some(isSchemaFile) || unread.length > 0 ? await loadPsl() : undefined;
+
+/** Every file under `dir` but those in `node_modules` and `.git`, as a contract glob can match a file in a `build` or `dist` folder. */
+function everyFileUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return entry.name === 'node_modules' || entry.name === '.git' ? [] : everyFileUnder(path);
+    }
+    return entry.isFile() ? [path] : [];
+  });
 }
 
-let everyFile: readonly string[] | undefined;
-/** The schema files whose declarations `file` sees: those its config's contract selects that opt in to Prisma 8, as the PSL provider reads them, when `file` is one of them, otherwise only `file`. */
-function schemaOf(file: string, config: Config): readonly string[] {
+/** The files of the schema `file` is part of: every opted-in file its config's contract reads, when it is one of them, otherwise `file` alone, such as a copy in a migrations folder. */
+function schemaFilesOf(file: string, config: Config): readonly string[] {
   const entries = configs.named.filter((entry) => entry.dir === config.dir);
   if (!entries.some((entry) => entry.matches(file))) return [file];
-  everyFile ??= filesUnder(root);
-  return everyFile.filter(
+  return everyFileUnder(config.dir).filter(
     (other) => entries.some((entry) => entry.matches(other)) && isOptedIn(other),
   );
 }
 
+const schemaResults = new Map<string, Rewrite>();
+if (psl !== undefined) {
+  const schemas = new Map<
+    string,
+    { target: Target; files: readonly string[]; edited: Set<string> }
+  >();
+  for (const file of selected) {
+    const config = isSchemaFile(file) ? schemaConfigOf(file, configs) : undefined;
+    if (config?.target === undefined) continue;
+    const files = schemaFilesOf(file, config);
+    const key = files.length === 1 ? file : `config:${config.dir}`;
+    const schema = schemas.get(key) ?? { target: config.target, files, edited: new Set<string>() };
+    schema.edited.add(file);
+    schemas.set(key, schema);
+  }
+  for (const { target, files, edited } of schemas.values()) {
+    const inputs = files.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+    for (const [file, result] of rewriteSchema(psl, target, inputs, edited)) {
+      schemaResults.set(file, result);
+    }
+  }
+}
+
 const results = selected.map((file) => {
-  const text = readFileSync(file, 'utf8');
-  const config = isSchemaFile(file) ? schemaConfigOf(file, configs) : undefined;
-  const result =
-    config?.target === undefined || psl === undefined
-      ? rewriteContract(file, text)
-      : rewriteSchema(
-          text,
-          parsedOf(psl, file),
-          config.target,
-          declaredNames(
-            schemaOf(file, config).map((other) => parsedOf(psl, other)),
-            config.target,
-          ),
-        );
-  return { file, isSchema: config !== undefined, result };
+  const isSchema = isSchemaFile(file);
+  const result = isSchema
+    ? (schemaResults.get(file) ?? { text: '', count: 0, left: [] })
+    : rewriteContract(file, readFileSync(file, 'utf8'));
+  return { file, isSchema, result };
 });
 
 for (const file of unread) {
   if (psl === undefined) break;
-  const schema = parseSchema(psl, file, readFileSync(file, 'utf8'));
-  const names = [
-    ...new Set(schema.annotations.map(({ path }) => path).filter((path) => OLD_NAMES.has(path))),
-  ];
-  if (schema.hasDatasource || names.length === 0) continue;
+  const names = oldNamesIn(psl, file, readFileSync(file, 'utf8'));
+  if (names.length === 0) continue;
   results.push({
     file,
     isSchema: true,
