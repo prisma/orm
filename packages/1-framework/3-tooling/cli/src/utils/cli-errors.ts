@@ -1277,20 +1277,28 @@ export function noSignatureSteps(invocation: CliInvocation | undefined): readonl
   ];
 }
 
-/** {@link noSignatureSteps} as next actions, each step its own, since a command's error reaches the user through its next actions. */
+/** {@link REF_NAME_ADVICE} as a next action's label says it. */
+const REF_NAME_ACTION_ADVICE =
+  'db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to';
+
+/** The last step of a recovery that stored the contract the database is at: back to the new contract, and the refused command again. */
+function rerunWithNewContractAction(): NextAction {
+  return chooseAction(
+    'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+  );
+}
+
+/** {@link noSignatureSteps} as next actions, each step its own, since a command's error reaches the user through its next actions. The first is a choice: the contract source is the user's to write. */
 function noSignatureActions(invocation: CliInvocation | undefined): readonly NextAction[] {
   return [
-    runCommandAction(
+    chooseAction(
       'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
-      cliCommand(invocation, 'contract emit'),
     ),
     runCommandAction(
-      "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+      `Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REF_NAME_ACTION_ADVICE}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
       cliCommand(invocation, 'db sign', ['--advance-ref', 'db']),
     ),
-    chooseAction(
-      'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
-    ),
+    rerunWithNewContractAction(),
   ];
 }
 
@@ -1377,16 +1385,14 @@ export function errorStatementOriginUnknown(
       nextActions: [
         chooseAction('Put the contract source back to the version the database is at, and emit it'),
         runCommandAction(
-          'Check that it plans no operations. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to',
+          `Check that it plans no operations. ${REF_NAME_ACTION_ADVICE}`,
           cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
         ),
         runCommandAction(
           'Then store its snapshot, which changes nothing in the database',
           cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
         ),
-        chooseAction(
-          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
-        ),
+        rerunWithNewContractAction(),
       ],
       meta,
     },

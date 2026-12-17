@@ -230,16 +230,18 @@ describe('db update questions', () => {
   });
 
   it('gives each step that records the contract a database with no signature is at as a next action when it refuses a rename', async () => {
-    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-      throw errorStatementOriginUnknown(
-        {
-          hash: null,
-          snapshotDirectory: join(projectDir, 'migrations', 'snapshots'),
-          unreadable: undefined,
-        },
-        options.invocation,
-      );
-    });
+    mocks.dbUpdate.mockResolvedValue(
+      notOk(
+        errorStatementOriginUnknown(
+          {
+            hash: null,
+            snapshotDirectory: join(projectDir, 'migrations', 'snapshots'),
+            unreadable: undefined,
+          },
+          undefined,
+        ),
+      ),
+    );
 
     const run = await harness().run(['db', 'update', '--rename', 'Profile:User', '--json'], {
       cwd: projectDir,
@@ -262,7 +264,6 @@ describe('db update questions', () => {
       ],
       [
         'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
-        'prisma-test contract emit',
       ],
       [
         "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
