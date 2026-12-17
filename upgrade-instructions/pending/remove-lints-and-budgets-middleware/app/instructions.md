@@ -22,7 +22,7 @@ changes:
 
 ## lints-and-budgets-middleware-removed
 
-Remove `lints`, `budgets`, `LintsOptions` and `BudgetsOptions` from the import, and delete the import when nothing else is left in it. Remove each `lints(…)` and `budgets(…)` call from the `middleware` array passed to `postgres()`, `postgresServerless()`, `sqlite()`, `mysql()`, `mariadb()` or `supabase()`. When the array is then empty, remove the `middleware` option. When a helper function only built those middleware, remove the helper and the options that called it. Remove `lints` and `budgets` from comments and READMEs that list the middleware a client runs.
+Remove `lints`, `budgets`, `LintsOptions` and `BudgetsOptions` from the import, and delete the import when nothing else is left in it; when only types are left, make it an `import type`. Remove each `lints(…)` and `budgets(…)` call from the `middleware` array passed to `postgres()`, `postgresServerless()`, `sqlite()`, `mysql()`, `mariadb()` or `supabase()`. When the array is then empty, remove the `middleware` option, also where a README or comment shows it in the call. When a helper function only built those middleware, remove the helper and the options that called it. Remove `lints` and `budgets` from comments and READMEs that list the middleware a client runs, and remove references to their settings, such as a comment that sizes something to a `maxRows` or `tableRows` value.
 
 Before:
 
