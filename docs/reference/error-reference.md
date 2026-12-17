@@ -629,7 +629,7 @@ A CLI or control operation could not read the ledger of applied migrations, beca
 
 - **Where it is.** `prisma.ledger` on PostgreSQL, `prisma_ledger` on SQLite, MySQL and MariaDB, and the `prisma_ledger` collection on MongoDB. `migration status`, `migration log` and `db migrate` read it.
 - **Advice.** On PostgreSQL a refused read names the table and the grant the role needs, `USAGE` on the schema `prisma`, `SELECT` on the table, or both; on MySQL and MariaDB `why` is the server's refusal, which names the table; otherwise the advice names where the ledger is kept.
-- **Other codes.** A failure that already has a code of its own keeps it: an error in the `DRIVER` namespace, `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, or a fault in Prisma itself.
+- **Other codes.** Three kinds of error keep their own code: a Prisma error with a code of its own, such as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`; an error in the `DRIVER` namespace; and a fault in Prisma itself. Any other failure, including a plain driver error with a code such as `ECONNRESET`, is this code.
 - **Before 8.0.0** it was `CONTRACT.SIGNATURE_READ_FAILED`, with `spaceId: "*"` for a read of every space's ledger.
 
 ### CONTRACT.LITERAL_VALUES_ABSENT
@@ -2616,9 +2616,9 @@ The database's contract signature names a contract that no migration in the spac
 
 **From `migration status`.** In `migration status` it is a warning, not a failure, for each contract space whose signature is outside its graph, and it says what `db migrate` says above, from the same ledger and change policy. When the database's policies cannot be read, `migration status` still gives its report, and adds a warning `CONTRACT.DATABASE_POLICIES_CORRUPT` or `CONTRACT.DATABASE_POLICIES_READ_FAILED` finding with that error's advice. This warning's payload then has no `change`, and its advice depends on the case:
 
-- For the application space, it recommends no command, since the policy might forbid it, and its `why` ends by saying that the policies must be made readable first.
+- For the application space, unless the earlier-hash-rules case below applies, it recommends no command, since the policy might forbid it, and its `why` ends by saying that the policies must be made readable first.
 - For an extension space, it still says to install a version of the extension that includes the database's contract, and lists the space's migrations: that advice does not depend on the change policy.
-- When the ledger shows that an earlier release computed the hashes by other rules, it still says to sign the database as the upgrade instructions say.
+- When the ledger shows that an earlier release computed the hashes by other rules, it still says to sign the database as the upgrade instructions say, for either kind of space, and its `why` says nothing about the policies.
 
 Renamed from `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY`, the codes `db migrate` and `migration status` raised for this before.
 
