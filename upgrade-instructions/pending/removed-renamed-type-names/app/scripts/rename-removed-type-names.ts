@@ -4,7 +4,7 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, whatever its extension, except a `.ts` contract. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and one a config reads with `prisma6Schema(...)` or `prisma7Schema(...)` are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry; in it, a call of an old name on `type`, or on a name `type` is imported or destructured as, is rewritten.
+ * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and one a config reads with `prisma6Schema(...)` or `prisma7Schema(...)` are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry; in it, a call of an old name on `type`, or on a name `type` is imported or destructured as, is rewritten.
  *
  * A schema that declares a model, type or enum with an old name, in any of its files, keeps that name, because it names the declaration there. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
@@ -38,7 +38,7 @@ const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'build']);
 const CONFIG_FILE = /^prisma\.config\.(?:[cm]?ts|[cm]?js)$/;
 const SOURCE_FILE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/;
 const TARGET_ENTRY = /['"]@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)(?:\/[\w/-]*)?['"]/;
-const CONTRACT_PATH = /\bcontract\s*:\s*['"]([^'"]+?)(?<!\.ts)['"]/g;
+const CONTRACT_PATH = /\bcontract\s*:\s*['"]([^'"]+)['"]/g;
 const EARLIER_SCHEMA_PATH = /\bprisma[67]Schema\s*\(\s*['"]([^'"]+)['"]/g;
 const DATASOURCE_BLOCK = /(?:^|\n)[ \t]*datasource[ \t]+\w+[ \t]*\{/;
 const BUILDER_IMPORT =
@@ -111,6 +111,7 @@ function readConfigs(root: string): Configs {
     configs.push({ dir, target });
     if (target === undefined) continue;
     for (const [, path = ''] of text.matchAll(CONTRACT_PATH)) {
+      if (SOURCE_FILE.test(path)) continue;
       named.push({ matches: pathMatcher(resolve(dir, path)), dir, target });
     }
     for (const [, path = ''] of text.matchAll(EARLIER_SCHEMA_PATH)) earlier.add(resolve(dir, path));

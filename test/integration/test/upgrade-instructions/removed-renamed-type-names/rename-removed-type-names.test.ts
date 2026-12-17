@@ -17,14 +17,16 @@ const DECLARES_REAL =
 const EXPECTED_STDOUT = [
   'declares-real/schema.prisma: rewrote 1 type name.',
   DECLARES_REAL,
+  'js-contract-app/contract.js: rewrote 1 type helper call.',
   'mongo-app/schema.prisma: rewrote 1 type name.',
+  'mts-contract-app/contract.mts: rewrote 1 type helper call.',
   'mysql-app/schema.psl: rewrote 1 type name.',
   'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
   'postgres-app/prisma/schema.prisma: rewrote 10 type names.',
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 8 files.',
+  'Changed 10 files.',
   '',
 ].join('\n');
 
@@ -66,7 +68,7 @@ function run(script: string, dir: string, args: readonly string[] = []) {
 describe.each(Object.entries(SCRIPT_PATHS))(
   'the %s rename-removed-type-names script',
   (_, script) => {
-    it("rewrites each removed name to its replacement on its own target, and leaves Prisma 7 schemas, other targets' names and declared names alone", () => {
+    it("rewrites each removed name to its replacement on its own target, in schemas and in TypeScript and JavaScript contracts whatever their extension, and leaves Prisma 7 schemas, other targets' names and declared names alone", () => {
       const dir = copyBefore();
       const result = run(script, dir);
       expect({ status: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
