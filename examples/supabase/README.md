@@ -13,12 +13,14 @@ The canonical runnable Prisma 8 + Supabase app, and the walking skeleton the [`e
 
 ## The stack
 
-[`prisma.config.ts`](prisma.config.ts) states the contract and the capabilities it requires, and composes the Supabase pack:
+[`prisma.config.ts`](prisma.config.ts) names the contract and composes the Supabase pack:
 
 ```ts
-contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+contract: './src/contract.prisma',
 extensions: [supabasePack],
 ```
+
+The contract states the capabilities it requires in its `capabilities` block, `+postgres18` and `+postgresDriver`.
 
 The contract is a single `Profile` model in `public` with a cross-contract FK into `auth.users` and three RLS policies (own-read, public-read, own-update-with-check). The queries live in [`src/profile-queries.ts`](src/profile-queries.ts) (app tables via a `RoleBoundDb`) and [`src/session-queries.ts`](src/session-queries.ts) (the `auth.sessions` admin read via `SupabaseSchemasDb`, typed by its native `aal_level` enum).
 
