@@ -161,7 +161,7 @@ export function errorSignatureReadFailed(options: {
 }
 
 /**
- * The ledger of applied migrations could not be read: the role may not read where it is recorded, or the read failed. It shares the signature read's code, since both are reads of Prisma's own records, and names the ledger in its summary and advice. `space` is undefined for a read of every space's ledger.
+ * The ledger of applied migrations could not be read: the role may not read where it is recorded, or the read failed. `space` is undefined for a read of every space's ledger.
  */
 export function errorLedgerReadFailed(options: {
   readonly why: string;
@@ -176,7 +176,7 @@ export function errorLedgerReadFailed(options: {
       ? options.ledgerLocation
       : `${options.ledgerLocation} for space "${options.space}"`;
   return new CliStructuredError(
-    'CONTRACT.SIGNATURE_READ_FAILED',
+    'CONTRACT.LEDGER_READ_FAILED',
     'Could not read the ledger of applied migrations',
     {
       why: options.why,

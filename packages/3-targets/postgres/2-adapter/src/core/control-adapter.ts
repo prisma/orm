@@ -573,7 +573,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads per-migration ledger rows from `prisma.ledger` in apply order. Probes the catalogues for the table first so a fresh database without the ledger table returns `[]` instead of raising "relation does not exist"; a role that may not read the table gets `CONTRACT.SIGNATURE_READ_FAILED`, whose summary and advice name the ledger, `prisma.ledger` and the grant the role needs.
+   * Reads per-migration ledger rows from `prisma.ledger` in apply order. Probes the catalogues for the table first so a fresh database without the ledger table returns `[]` instead of raising "relation does not exist"; a role that may not read the table gets `CONTRACT.LEDGER_READ_FAILED`, whose advice names `prisma.ledger` and the grant the role needs.
    */
   async readLedger(
     driver: SqlControlDriverInstance<'postgres'>,

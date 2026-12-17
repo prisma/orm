@@ -215,7 +215,7 @@ describe('Runtime Errors', () => {
       fix: error.fix,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      code: 'CONTRACT.LEDGER_READ_FAILED',
       summary: 'Could not read the ledger of applied migrations',
       fix: 'Could not read the ledger at prisma.ledger for space "app". Verify read permissions, connectivity, and locks, then retry.',
       meta: { spaceId: 'app' },
@@ -243,7 +243,7 @@ describe('Runtime Errors', () => {
         throw new Error('connection reset');
       }, context),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      code: 'CONTRACT.LEDGER_READ_FAILED',
       message: 'Could not read the ledger of applied migrations',
       why: 'connection reset',
     });

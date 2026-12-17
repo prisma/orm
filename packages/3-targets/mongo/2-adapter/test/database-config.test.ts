@@ -360,7 +360,7 @@ describe('a read that the server refuses', () => {
       code: 'CONTRACT.SIGNATURE_READ_FAILED',
     });
     await expect(controlAdapter.readLedger(driver, 'app')).rejects.toMatchObject({
-      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      code: 'CONTRACT.LEDGER_READ_FAILED',
       message: 'Could not read the ledger of applied migrations',
     });
   });

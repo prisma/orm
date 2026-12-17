@@ -182,8 +182,9 @@ describe('reading the applied migrations as a role that may read prisma.signatur
   it('fails, naming prisma.ledger and the grant, rather than reading no migrations', {
     timeout: testTimeout,
   }, async () => {
-    expect(await outcome(() => controlAdapter.readLedger(driver))).toEqual({
-      failed: 'CONTRACT.SIGNATURE_READ_FAILED',
+    await expect(controlAdapter.readLedger(driver)).rejects.toMatchObject({
+      code: 'CONTRACT.LEDGER_READ_FAILED',
+      message: 'Could not read the ledger of applied migrations',
       fix: 'Grant the role that runs this command SELECT on the table prisma.ledger, or run the command as a role that has it.',
     });
   });

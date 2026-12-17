@@ -302,7 +302,7 @@ describe("MysqlControlAdapter's reads of the Prisma contract space's tables, bes
       return [{ result: '1' }];
     });
     await expect(createAdapter().readLedger(driver, 'app')).rejects.toMatchObject({
-      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      code: 'CONTRACT.LEDGER_READ_FAILED',
       message: 'Could not read the ledger of applied migrations',
       why: expect.stringContaining('SELECT command denied'),
       fix: expect.stringContaining('prisma_ledger'),
