@@ -6,15 +6,14 @@ import postgres from '../src/exports/runtime';
 
 const url = 'postgres://localhost:5432/db';
 
-const providedByTheStack = defineContract({
-  requiredCapabilities: [...postgres18, ...postgresDriver],
-});
+// Each test builds its own contract: a warning is given once per process for a contract.
+const providedByTheStack = () =>
+  defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] });
 // A contract whose list names what a driver over HTTP provides, which the facade's own driver is not.
-const requiringBatches = defineContract({
-  requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
-});
+const requiringBatches = () =>
+  defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'] });
 
-const leavingOutTheDriver = defineContract({ requiredCapabilities: [...postgres18] });
+const leavingOutTheDriver = () => defineContract({ requiredCapabilities: [...postgres18] });
 
 function spyLog() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -46,26 +45,26 @@ async function runtimeCreatedFor(contract: Contract<SqlStorage>, options: object
 describe('postgres() checks its stack against the contract when its runtime is created', () => {
   it('warns nothing when the adapter and driver provide what the contract requires', async () => {
     const log = spyLog();
-    await runtimeCreatedFor(providedByTheStack, { log });
+    await runtimeCreatedFor(providedByTheStack(), { log });
     expect(log.warn).not.toHaveBeenCalled();
   });
 
   it('warns once, naming each capability the stack lacks', async () => {
     const log = spyLog();
-    await runtimeCreatedFor(requiringBatches, { log });
+    await runtimeCreatedFor(requiringBatches(), { log });
     expect(log.warn.mock.calls).toEqual([[notProvided]]);
   });
 
   it('warns once, naming each capability the driver provides that the contract leaves out', async () => {
     const log = spyLog();
-    await runtimeCreatedFor(leavingOutTheDriver, { log });
+    await runtimeCreatedFor(leavingOutTheDriver(), { log });
     expect(log.warn.mock.calls).toEqual([[notRequired]]);
   });
 
   it('warns nothing when the signature check is turned off', async () => {
     const log = spyLog();
-    await runtimeCreatedFor(requiringBatches, { log, verifyContractSignature: false });
-    await runtimeCreatedFor(leavingOutTheDriver, { log, verifyContractSignature: false });
+    await runtimeCreatedFor(requiringBatches(), { log, verifyContractSignature: false });
+    await runtimeCreatedFor(leavingOutTheDriver(), { log, verifyContractSignature: false });
     expect(log.warn).not.toHaveBeenCalled();
   });
 
@@ -76,12 +75,12 @@ describe('postgres() checks its stack against the contract when its runtime is c
         throw new Error('logger failed');
       },
     };
-    await expect(runtimeCreatedFor(requiringBatches, { log })).resolves.toBeUndefined();
+    await expect(runtimeCreatedFor(requiringBatches(), { log })).resolves.toBeUndefined();
   });
 
   it('warns nothing before the runtime is created', () => {
     const log = spyLog();
-    const contract: Contract<SqlStorage> = requiringBatches;
+    const contract: Contract<SqlStorage> = requiringBatches();
     postgres({ contract, url, log });
     expect(log.warn).not.toHaveBeenCalled();
   });
