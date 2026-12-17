@@ -12,7 +12,7 @@ A contract that does not list `conn.interactiveTransactions` gets a refusal from
 
 ## `init` writes the newest version, not the server's
 
-`init` writes the newest PostgreSQL version's list into a new project, because `--probe-db` is optional and runs after the files are written and the driver installed. All four versions' lists are equal today. When they differ, a user on an older server gets a refusal at signing that names the capabilities to remove. Done is `init` writing the list for the server's version when `--probe-db` is given, which needs the probe to run before the config is written or the config to be rewritten after it.
+`init` writes the newest PostgreSQL version's list into a new project, because `--probe-db` is optional and runs after the files are written and the driver installed. All four versions' lists are equal today. When they differ, a user on an older server gets a refusal at signing that names the capabilities to remove. Done is `init` writing the list for the server's version when `--probe-db` is given, which needs the probe to run before the starter schema's `capabilities` block (or a TypeScript contract's `defineContract`) is written, or that list to be rewritten after it.
 
 ## The CLI's general advice after a drift guesses the workflow
 

@@ -4,7 +4,7 @@ import type {
   ContractSourceDiagnostic,
 } from '@internal/config/config-types';
 import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
-import { capabilitiesBlockFix } from '@internal/sql-contract/required-capabilities';
+import { capabilitiesBlockSource } from '@internal/sql-contract/required-capabilities';
 import type {
   MissingRequiredCapabilities,
   SourceRebuild,
@@ -64,7 +64,7 @@ const DEFAULTED =
 
 /** The warning for a Prisma schema that lists no required capabilities: the `capabilities` block to add to it. Prisma 8.0 removes it. */
 export function capabilitiesBlockNotListed(sourceId: string): ContractSourceDiagnostic {
-  const block = capabilitiesBlockFix(defaultRequiredCapabilityLists);
+  const block = capabilitiesBlockSource(defaultRequiredCapabilityLists);
   return {
     code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
     message: `${DEFAULTED} Add this to your schema:\n\n${block}`,

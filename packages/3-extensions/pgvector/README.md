@@ -37,13 +37,24 @@ The pack declares the extension in the unbound namespace, so it is found through
 Add the extension to your `prisma.config.ts`:
 
 ```typescript
-import { defineConfig, postgres18, postgresDriver } from '@internal/postgres/config';
+import { defineConfig } from '@internal/postgres/config';
 import pgvector from '@internal/extension-pgvector/control';
 
 export default defineConfig({
-  contract: { path: './prisma/schema.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+  contract: './prisma/schema.prisma',
   extensions: [pgvector],
 });
+```
+
+The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`, as `prisma orm init` writes it:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
 ```
 
 ## Usage
