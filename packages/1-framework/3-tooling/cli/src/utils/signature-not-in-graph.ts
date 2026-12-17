@@ -225,22 +225,41 @@ function ledgerTellsHashRulesApart(
 function earlierHashRulesCause(owner: SpaceOwner, ledger: readonly LedgerEntryRecord[]): string {
   const [only, ...others] = appliedMigrationNames(ledger);
   if (only === undefined || others.length > 0) {
-    return 'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release computed by other rules.';
+    return 'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts.';
   }
   const onDisk = `The one migration its ledger records, ${only}, is still on disk under the same name,`;
   return ledgerTellsHashRulesApart(owner, ledger)
-    ? `${onDisk} but its contract signature and ledger record the hash an earlier release computed by other rules.`
-    : `${onDisk} but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.`;
+    ? `${onDisk} but its contract signature and ledger record the hash an earlier release gave that contract.`
+    : `${onDisk} but with another hash: either an earlier release, which gave its contract another hash, applied it, or it has since been planned again with different content.`;
 }
 
-const HASH_RULES_UPGRADE_GUIDE_URL = `${APP_UPGRADE_GUIDES_URL}/upgrades/8.0.0-rc.25-to-8.0.0-rc.26`;
+/** An upgrade that changes the hashes of contracts a database already records, newest first, with where its instructions say how to sign each database. */
+const UPGRADES_THAT_CHANGE_HASHES = [
+  { from: '8.0.0-rc.28', to: '8.0.0-rc.29', where: 'under "Deploy and sign every database"' },
+  {
+    from: '8.0.0-rc.25',
+    to: '8.0.0-rc.26',
+    where: 'in `contract-hash-inputs`, under "Sign every database in that release\'s deploy"',
+  },
+] as const;
 
 /**
- * The upgrade instructions say whether each database needs signing and at which contract. The error prints no `db sign`: the ledger cannot show every history in which signing skips a migration, and a migrations-only policy would need `--force`, which no advice suggests.
+ * The ledger does not show which release gave the database its hashes, so the advice names each upgrade that changes them, by the releases a database was last deployed with. The upgrade instructions say whether each database needs signing and at which contract. The error prints no `db sign`: the ledger cannot show every history in which signing skips a migration, and a migrations-only policy would need `--force`, which no advice suggests.
  */
 function signAsTheUpgradeGuideSaysAdvice(): Advice {
-  const sign = `Sign the database as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in \`contract-hash-inputs\`, under "Sign every database in that release's deploy": they say whether the database needs signing, at which contract, and with which command. ${HASH_RULES_UPGRADE_GUIDE_URL}`;
-  return { fix: sign, nextActions: [chooseAction(sign)] };
+  const signs = UPGRADES_THAT_CHANGE_HASHES.map((upgrade, index) => {
+    const older = UPGRADES_THAT_CHANGE_HASHES[index + 1];
+    const deployed =
+      older === undefined ? `before ${upgrade.to}` : `with ${older.to} to ${upgrade.from}`;
+    return `If the database was last deployed ${deployed}, sign it as the upgrade instructions from ${upgrade.from} to ${upgrade.to} say, ${upgrade.where}. ${APP_UPGRADE_GUIDES_URL}/upgrades/${upgrade.from}-to-${upgrade.to}`;
+  });
+  return {
+    fix: [
+      'The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.',
+      ...signs,
+    ].join('\n'),
+    nextActions: signs.map((sign) => chooseAction(sign)),
+  };
 }
 
 function extensionAdvice(found: ContractSignatureOutsideGraph): Advice {
