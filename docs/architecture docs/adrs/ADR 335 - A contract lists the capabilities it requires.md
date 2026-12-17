@@ -185,7 +185,7 @@ The runtime keeps the contract's capabilities as the contract lists them. It doe
 The client checks only the `conn.` keys; signing answers for the `db.` keys. The check reads the sets the client's driver and adapter declare, and no SQL adapter declares any. The SQL runtime runs it against the adapter and driver it was given, when it is created, so every SQL client runs it, however it was created. A driver that declares no capabilities provides none.
 
 - **At compile time,** creating a client from a contract whose type is known and whose connection lacks a required capability is a type error that names the capability. A helper that passes on a contract type it does not know yet compiles, and is checked at run time.
-- **When the client's runtime is created,** the same comparison runs on the values in `contract.json` and logs one warning per runtime, as the signature warning is logged: once for most clients. `postgresServerless` creates a runtime for each `connect()`, and a connection belongs to one request, so it warns from its first `connect()` only, once per client, not once per request. Its code is `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It is reported as a signature that does not match is reported, and `verifyContractSignature: false` turns both off.
+- **When the client's runtime is created,** the same comparison runs on the values in `contract.json` and logs one warning per runtime, when the runtime is constructed, before it uses the database (the signature warning comes later, on the first use of the database): once for most clients. `postgresServerless` creates a runtime for each `connect()`, and a connection belongs to one request, so it warns from its first `connect()` only, once per client, not once per request. Its code is `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It goes to the same `log` as a signature that does not match, and `verifyContractSignature: false` turns both off.
 
 ```text
 Your contract requires `conn.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
@@ -205,7 +205,14 @@ A method or a schema feature that needs a capability the contract does not requi
 
 An author who includes only the database's list, such as `capabilities { +postgres17 }`, gets a contract in which `transaction()` and every other feature that needs the connection is unavailable, although the driver may provide them. Two warnings tell them so before they call the feature. Each goes by what it knows: the config's driver is the one that migrates, and the application may run on another, so neither assumes the other's knowledge.
 
-- **When a command loads the contract source,** as `prisma contract emit` does, a contract that requires no `conn.` key gets the warning `CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED`. It names no key, since the config's driver is not necessarily the application's, and says what to add where the author writes the list: `+postgresDriver` in a `capabilities` block, or `...postgresDriver` in `requiredCapabilities` and `postgresDriver` in the import from the module the file already imports, so pasting it adds no second import statement. For `prisma7Schema`, which records where its list is written, it names the call. Each SQL database package supplies its driver list's name; the wrapper that reports the warning is the SQL family's, so every database words it the same way. A source that is refused reports nothing.
+- **When a command loads the contract source,** as `prisma contract emit` does, a contract that requires no `conn.` key gets the warning `CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED`. It names no key, since the config's driver is not necessarily the application's. Each SQL database package supplies its driver list's name; the wrapper that reports the warning is the SQL family's, so every database words it the same way. A source that is refused reports nothing.
+
+  It says what to add where the author writes the list:
+
+  - a Prisma schema's `capabilities` block: `+postgresDriver`;
+  - `defineContract`, or a list beside the schema path in the config: `...postgresDriver` in `requiredCapabilities`, and `postgresDriver` in the file's import from the database package, which the file already has, so pasting it adds no second import statement;
+  - `prisma7Schema`, which records where its list is written: the same, naming the call, as in `in the options of prisma7Schema('prisma/schema.prisma')`;
+  - any other source the config is given with a list: the same, in the options of the contract source given to `defineConfig`.
 
   ```text
   Features that need the connection, such as `transaction()`, are unavailable: your contract declares no dependency on any connection capability. To enable them, add `+postgresDriver` to the `capabilities` block in your schema. If your application connects with another driver, include that driver's list instead.
