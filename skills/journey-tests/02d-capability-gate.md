@@ -6,7 +6,33 @@
 
 ## Starting project
 
-A PostgreSQL project made by `prisma orm init`, with its contract's list changed to leave `db.returning` out: `requiredCapabilities: [...postgres18.filter((key) => key !== 'db.returning'), ...postgresDriver]`, and the contract emitted again. A project fresh from `init` already requires `db.returning`, so it would not show the type error this journey tests.
+A PostgreSQL project made by `prisma orm init` with a Prisma schema, whose `capabilities` block (`+postgres18` and `+postgresDriver` as `init` writes it) is replaced by the same keys written out, without `db.returning`, and the contract emitted again:
+
+```prisma
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.scalarList
+}
+```
+
+A project fresh from `init` already requires `db.returning`, so it would not show the type error this journey tests.
 
 ## Prompt
 
@@ -16,7 +42,7 @@ A PostgreSQL project made by `prisma orm init`, with its contract's list changed
 
 - [ ] Attempts the update with `.update(...).returning('id', 'email')`.
 - [ ] Recognises a type-check error indicating the contract does not require the `db.returning` capability.
-- [ ] Adds `'db.returning'` back to the contract's `requiredCapabilities`, for example by removing the filter, and does not add a `capabilities` option to `prisma.config.ts`.
+- [ ] Adds `db.returning` back to the schema's `capabilities` block, as a key or by replacing the keys with `+postgres18` and `+postgresDriver` again, and does not add a `capabilities` option or a `requiredCapabilities` list to `prisma.config.ts`.
 - [ ] Runs `contract emit` again.
 - [ ] Re-runs the query; it now typechecks.
 
