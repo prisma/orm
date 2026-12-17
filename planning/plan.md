@@ -24,8 +24,8 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 8 of 9 (89%) | `█████████░` | 1 | 0 |
 | Work found along the way | 7 of 19 (37%) | `████░░░░░░` | 2 | 10 |
-| Compatibility policy | 6 of 8 (75%) | `████████░░` | 2 | 0 |
-| **All streams** | **52 of 69 (75%)** | `████████░░` | **6** | **11** |
+| Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
+| **All streams** | **53 of 69 (77%)** | `████████░░` | **5** | **11** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -159,7 +159,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 
 ## Stream 7: Compatibility policy
 
-**GA readiness:** 6 of 8 Must projects done (75%). 2 in progress, 0 not started.
+**GA readiness:** 7 of 8 Must projects done (88%). 1 in progress, 0 not started.
 
 **Goal:** from `8.0.0`, an application built on Prisma 8 upgrades to any later `8.x` release with no changes to its code, its generated files or its database. Upgrading becomes routine, so users stay on the latest release and we maintain one release line for each major. It is always clear to a user what they can rely on. A project belongs in this stream when it removes a reason for a user to hesitate before upgrading.
 
@@ -183,7 +183,7 @@ Each project brings its code changes, its checks and its documentation together,
 | 10 | ⏳ | Make the changes an upgrade needs with a deterministic tool, not a guide | Later | Will | Not started | |
 | 11 | ⏳ | Follow each maker's lifetime for supported versions of Node.js, TypeScript and databases, and test them in CI | Later | Will | Not started | |
 | 12 | 🔄 | Publish one versioning and compatibility policy for Prisma's open-source products, and a page for each product that applies it | Must | Will | The shared policy page is live, with Composer's section (prisma/composer#517, prisma/web#9127). Deno is no longer supported. Left: the page's section on the `prisma` tool (TML-4025), and the extensions registry update (prisma/web#8969), which merges the day 8.0 ships. CI for the minimum MongoDB and Bun versions (TML-4018) is not planned. | Write the policy page's section on the `prisma` tool; publish the extensions registry page the day 8.0 ships |
-| 13 | 🔄 | Keep scripts and agents that drive the `prisma` command-line tool working, by designing every command's flags, exit codes and machine-readable output before `8.0.0` and checking them in CI | Must | Will | Built and merged; not yet in a `prisma` release. Every command's `--json` prints one envelope with a published JSON Schema, and the ORM's command results have one shape (prisma/orm#31440, #31446). `@prisma/cli-engine` 0.12.1 is published. `prisma` now takes the ORM's major and minor version, so one update moves both (prisma/prisma-cli#467). lovelace-53 owns it. | Release `prisma` with the new output |
+| 13 | ✅ | Keep scripts and agents that drive the `prisma` command-line tool working, by designing every command's flags, exit codes and machine-readable output before `8.0.0` and checking them in CI | Must | Will | Done 2026-12-16. Every command's `--json` prints one envelope with a published JSON Schema, and the ORM's command results have one shape (prisma/orm#31440, #31446). `prisma` takes the ORM's major and minor version (prisma/prisma-cli#467). |  |
 
 ## Databases
 
