@@ -191,6 +191,8 @@ function applicationAdvice(
 interface EarlierRelease {
   readonly applied: readonly string[];
   readonly changed: readonly string[];
+  /** The migration of the ledger's last row, which ended at the hash the signature names. */
+  readonly last: string;
 }
 
 /** What the ledger shows of the space whose signature is outside its graph. */
@@ -227,6 +229,7 @@ function migratedByEarlierRelease({
   return {
     applied: [...new Set(ledger.map((applied) => applied.migrationName))],
     changed: [...changed],
+    last: ledger.at(-1)?.migrationName ?? '',
   };
 }
 
@@ -248,7 +251,7 @@ function earlierReleaseCause(owner: Pick<SpaceOwner, 'kind'>, earlier: EarlierRe
   const { applied, changed } = earlier;
   if (changed.length < applied.length) {
     const one = changed.length === 1;
-    return `Every migration its ledger records is still on disk under the same name, but for ${andList(changed)} the ledger records the ${one ? 'hash' : 'hashes'} an earlier release gave ${one ? 'that contract, and its contract signature names it' : 'those contracts, and its contract signature names the last of them'}.`;
+    return `Every migration its ledger records is still on disk under the same name, but for ${andList(changed)} the ledger records the ${one ? 'hash' : 'hashes'} an earlier release gave ${one ? 'that contract, and its contract signature names it' : `those contracts, and its contract signature names the one ${earlier.last} ended at`}.`;
   }
   const [only, ...others] = applied;
   if (only === undefined || others.length > 0) {
