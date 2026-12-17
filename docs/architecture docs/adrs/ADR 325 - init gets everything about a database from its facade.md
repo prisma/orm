@@ -86,15 +86,18 @@ Two facts are shared by the CLI and every contribution, and the `InitContributio
 
 ### The config's contract entry
 
-A facade may need more in the config's `contract:` entry than the path, such as the PostgreSQL facade's list of required capabilities. `contractEntry(input)` returns the entry as a node of the kind migration files are written with: it renders itself as TypeScript and lists the imports it needs (`renderTypeScript()` and `importRequirements()`, the two methods of `TsExpression`). `input` says which contract source the project has: a contract file and its authoring mode, or a Prisma 7 schema.
+A facade may need more in the config's `contract:` entry than the path, such as the list of required capabilities the PostgreSQL facade writes beside a Prisma 7 schema. `contractEntry(input)` returns the entry as a node of the kind migration files are written with: it renders itself as TypeScript and lists the imports it needs (`renderTypeScript()` and `importRequirements()`, the two methods of `TsExpression`). `input` says which contract source the project has: a contract file and its authoring mode, or a Prisma 7 schema.
 
-For a Prisma schema, the PostgreSQL facade's node writes this entry, and its imports go in the config's one import block:
+For a project that keeps its Prisma 7 schema, the PostgreSQL facade's node writes this entry, and its imports go in the config's one import block:
 
 ```ts
-contract: { path: "./prisma/contract.prisma", requiredCapabilities: [...postgres18, ...postgresDriver] },
+contract: prisma7Schema(
+  "prisma/schema.prisma",
+  { requiredCapabilities: [...postgres18, ...postgresDriver] },
+),
 ```
 
-A TypeScript contract lists its required capabilities in `defineContract`, so PostgreSQL's entry for one is its path.
+A new contract lists its required capabilities in its own source, a Prisma schema in its `capabilities` block and a TypeScript contract in `defineContract`, so PostgreSQL's entry for one is its path. MySQL and SQLite need nothing more than the path, so they give no `contractEntry` and the CLI writes the path.
 
 The node has a third method, `contractValue(configModule)`, which returns the entry's real value, as a migration's operation call can also build the operation to run. Before writing anything for a project that keeps its Prisma 7 schema, `init` calls it to check that the facade can read the schema. The CLI passes the exports of the facade's config module, which it has already loaded to look for `prisma7Schema`. The node takes the functions and lists it calls from those exports, by the names its text imports, so the text and the value cannot use different ones, and the node imports nothing itself.
 
