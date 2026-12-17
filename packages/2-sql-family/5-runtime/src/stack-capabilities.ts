@@ -79,24 +79,8 @@ function notRequiredByTheContractMessage(notRequired: readonly string[]): string
   return `This client's connection provides ${capabilityKeysText(notRequired)}, which your contract declares no dependency on, so the features that need ${it} are unavailable. To enable them, add ${it} to your contract's required capabilities.`;
 }
 
-const warnedOf = new WeakMap<Contract<SqlStorage>, Set<string>>();
-
-/** Whether `contract` has been warned of `code` for `keys` in this process; records it as warned. */
-function alreadyWarned(
-  contract: Contract<SqlStorage>,
-  code: string,
-  keys: readonly string[],
-): boolean {
-  const warned = warnedOf.get(contract) ?? new Set<string>();
-  warnedOf.set(contract, warned);
-  const warning = `${code} ${keys.join(' ')}`;
-  if (warned.has(warning)) return true;
-  warned.add(warning);
-  return false;
-}
-
 /**
- * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires, and when they provide one it does not require. Each warning is given once per process for a contract, however many runtimes are created for it, as `postgresServerless` creates one per connection. A log that throws does not stop the caller. `verifyContractSignature: false`, which turns off the signature warning, turns these off too.
+ * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires, and when they provide one it does not require. A log that throws does not stop the caller. `verifyContractSignature: false`, which turns off the signature warning, turns these off too.
  */
 export function warnOfConnectionCapabilities(
   contract: Contract<SqlStorage>,
@@ -106,10 +90,7 @@ export function warnOfConnectionCapabilities(
   if (options.verifyContractSignature === false) return;
   const log = runtimeLog(options.log);
   const missing = capabilitiesNotProvided(contract, providers);
-  if (
-    missing.length > 0 &&
-    !alreadyWarned(contract, 'CONTRACT.CAPABILITIES_NOT_PROVIDED', missing)
-  ) {
+  if (missing.length > 0) {
     log.warn({
       code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
       scope: 'stack-verification',
@@ -118,10 +99,7 @@ export function warnOfConnectionCapabilities(
     });
   }
   const notRequired = capabilitiesNotRequired(contract, providers);
-  if (
-    notRequired.length > 0 &&
-    !alreadyWarned(contract, 'CONTRACT.CAPABILITIES_NOT_REQUIRED', notRequired)
-  ) {
+  if (notRequired.length > 0) {
     log.warn({
       code: 'CONTRACT.CAPABILITIES_NOT_REQUIRED',
       scope: 'stack-verification',

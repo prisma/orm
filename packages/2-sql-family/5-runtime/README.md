@@ -56,7 +56,7 @@ for await (const row of db.query(plan)) {
 }
 ```
 
-Pass `verifyContractSignature: false` to skip the contract signature read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated. The same setting turns off the warnings every SQL runtime gives when it is created and the adapter and driver it is given do not provide a connection capability the contract requires (`CONTRACT.CAPABILITIES_NOT_PROVIDED`), or provide one it does not require (`CONTRACT.CAPABILITIES_NOT_REQUIRED`): each once per process for a contract, so once, not once per connection, for a client that creates a runtime for each connection. A driver's descriptor and its instance must declare the same capabilities: the compile-time check of a client reads the descriptor, and this check reads the instance.
+Pass `verifyContractSignature: false` to skip the contract signature read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated. The same setting turns off the warnings every SQL runtime gives when it is created and the adapter and driver it is given do not provide a connection capability the contract requires (`CONTRACT.CAPABILITIES_NOT_PROVIDED`), or provide one it does not require (`CONTRACT.CAPABILITIES_NOT_REQUIRED`): each once per runtime. A client that creates a runtime for each connection, as `postgresServerless` does, passes `warnOfConnectionCapabilities: false` after its first, so it warns once. A driver's descriptor and its instance must declare the same capabilities: the compile-time check of a client reads the descriptor, and this check reads the instance.
 
 ```typescript
 const db = postgres({

@@ -306,22 +306,26 @@ describe('a SQL runtime whose connection provides capabilities its contract does
     expect(log.warn).not.toHaveBeenCalled();
   });
 
-  it('warns once per process for a contract, however many runtimes are created for it', () => {
+  it('warns from each runtime created for one contract, unless its owner turns the warnings off', () => {
     const log = spyLog();
     const contract = contractRequiring(['conn.pipelining']);
-    const runtimeOf = () => {
+    const runtimeOf = (warnOfConnectionCapabilities?: false) => {
       const stub = createStubAdapter();
       return createTestRuntime({
         stackInstance: { adapter: stub, stack: { target: createTestTargetDescriptor() } },
         context: createTestContext(contract, stub),
         driver: { ...unusedDriver, capabilities: ['conn.interactiveTransactions'] },
         log,
+        ...ifDefined('warnOfConnectionCapabilities', warnOfConnectionCapabilities),
       });
     };
     runtimeOf();
     runtimeOf();
+    runtimeOf(false);
 
     expect(log.warn.mock.calls.map(([warning]) => warning.code)).toEqual([
+      'CONTRACT.CAPABILITIES_NOT_PROVIDED',
+      'CONTRACT.CAPABILITIES_NOT_REQUIRED',
       'CONTRACT.CAPABILITIES_NOT_PROVIDED',
       'CONTRACT.CAPABILITIES_NOT_REQUIRED',
     ]);

@@ -156,6 +156,8 @@ export interface RuntimeOptions<TContract extends Contract<SqlStorage> = Contrac
   readonly adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>;
   readonly driver: SqlDriver<unknown>;
   readonly closeRefusal?: CloseRefusal | undefined;
+  /** Whether the runtime warns, when it is created, of connection capabilities its adapter and driver and the contract disagree on; `true` by default. A client that creates a runtime for each connection passes `false` after its first, so it warns once. */
+  readonly warnOfConnectionCapabilities?: boolean | undefined;
   /** Whether `close()` closes the driver; `true` by default. Pass `false` for a runtime that shares a driver its owner closes: its `close()` refuses new work and waits for work in flight, and leaves the driver open. */
   readonly ownsDriver?: boolean | undefined;
 }
@@ -367,6 +369,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       log,
       closeRefusal,
       ownsDriver,
+      warnOfConnectionCapabilities: warnOfCapabilities,
     } = options;
 
     if (middleware) {
@@ -392,11 +395,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
 
     super({ middleware: middleware ?? [], ctx: sqlCtx });
-    warnOfConnectionCapabilities(
-      context.contract,
-      { adapter: adapter.profile, driver },
-      { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
-    );
+    if (warnOfCapabilities !== false) {
+      warnOfConnectionCapabilities(
+        context.contract,
+        { adapter: adapter.profile, driver },
+        { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
+      );
+    }
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
     this.contract = context.contract;

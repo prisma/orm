@@ -6,7 +6,6 @@ import postgres from '../src/exports/runtime';
 
 const url = 'postgres://localhost:5432/db';
 
-// Each test builds its own contract: a warning is given once per process for a contract.
 const providedByTheStack = () =>
   defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] });
 // A contract whose list names what a driver over HTTP provides, which the facade's own driver is not.
