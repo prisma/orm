@@ -1,0 +1,6 @@
+// use prisma-8
+
+model Label {
+  id   Int @id
+  name sql.String(50)
+}

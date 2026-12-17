@@ -1,0 +1,109 @@
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, relative } from 'pathe';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const SCRIPT_PATHS = {
+  app: 'upgrade-instructions/pending/removed-renamed-type-names/app/scripts/rename-removed-type-names.ts',
+  extension:
+    'upgrade-instructions/pending/removed-renamed-type-names/extension/scripts/rename-removed-type-names.ts',
+} as const;
+
+const DECLARES_REAL =
+  'declares-real/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
+
+const EXPECTED_STDOUT = [
+  'declares-real/schema.prisma: rewrote 1 type name.',
+  DECLARES_REAL,
+  'mongo-app/schema.prisma: rewrote 1 type name.',
+  'mysql-app/schema.psl: rewrote 1 type name.',
+  'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
+  'postgres-app/prisma/schema.prisma: rewrote 10 type names.',
+  'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
+  'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
+  'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
+  'Changed 8 files.',
+  '',
+].join('\n');
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(here, '../../../../..');
+const fixturesDir = join(here, 'fixtures');
+const workDirs: string[] = [];
+
+afterAll(() => {
+  for (const dir of workDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function copyBefore(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'removed-renamed-type-names-'));
+  workDirs.push(dir);
+  cpSync(join(fixturesDir, 'before'), dir, { recursive: true });
+  return dir;
+}
+
+function filesOf(dir: string, under = dir): Record<string, string> {
+  return Object.fromEntries(
+    readdirSync(under).flatMap((name) => {
+      const path = join(under, name);
+      return statSync(path).isDirectory()
+        ? Object.entries(filesOf(dir, path))
+        : [[relative(dir, path), readFileSync(path, 'utf8')]];
+    }),
+  );
+}
+
+function run(script: string, dir: string, args: readonly string[] = []) {
+  const result = spawnSync(process.execPath, [join(repoRoot, script), ...args], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+describe.each(Object.entries(SCRIPT_PATHS))(
+  'the %s rename-removed-type-names script',
+  (_, script) => {
+    it("rewrites each removed name to its replacement on its own target, and leaves Prisma 7 schemas, other targets' names and declared names alone", () => {
+      const dir = copyBefore();
+      const result = run(script, dir);
+      expect({ status: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
+        status: 0,
+        stderr: '',
+        stdout: EXPECTED_STDOUT,
+      });
+      expect(filesOf(dir)).toEqual(filesOf(join(fixturesDir, 'after')));
+    });
+
+    it('rewrites only the files it is given', () => {
+      const dir = copyBefore();
+      const result = run(script, dir, ['sqlite-app']);
+      expect({
+        stdout: result.stdout,
+        postgres: readFileSync(join(dir, 'postgres-app/prisma/schema.prisma'), 'utf8'),
+      }).toEqual({
+        stdout: [
+          'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
+          'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
+          'Changed 2 files.',
+          '',
+        ].join('\n'),
+        postgres: readFileSync(
+          join(fixturesDir, 'before/postgres-app/prisma/schema.prisma'),
+          'utf8',
+        ),
+      });
+    });
+
+    it('leaves the files it rewrote unchanged on a second run', () => {
+      const dir = copyBefore();
+      run(script, dir);
+      expect({ stdout: run(script, dir).stdout, files: filesOf(dir) }).toEqual({
+        stdout: `${DECLARES_REAL}\nChanged 0 files.\n`,
+        files: filesOf(join(fixturesDir, 'after')),
+      });
+    });
+  },
+);
