@@ -1163,7 +1163,6 @@
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
 ./contract-psl/provider: function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig
 ./contract-psl/provider: function rebuildOfSourceGivenNoCapabilities(source: object): SourceRebuild | undefined
-./contract-psl/provider: function sourceGivenCapabilities(source: object): boolean
 ./contract-psl/provider: interface PrismaContractOptions
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./contract-psl/provider: interface PrismaContractOptions, readonly optional property composedExtensionPackRefs?: readonly ExtensionPackRef<'sql', string>[]
@@ -2139,7 +2138,7 @@
 ./family/contract-entry: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
 ./family/contract-entry: function warnWhenNoConnectionCapability(config: ContractConfig, driverList: string, place: CapabilityListPlace, path: string): ContractConfig
 ./family/contract-entry: type CapabilityListModuleExports = Readonly<Record<string, unknown>>
-./family/contract-entry: type CapabilityListPlace = { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string; } | { readonly kind: 'block'; } | { readonly kind: 'defineContract'; readonly module: string; } | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string; }
+./family/contract-entry: type CapabilityListPlace = { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string; } | { readonly kind: 'block'; } | { readonly kind: 'blockOrSourceOptions'; readonly module: string; } | { readonly kind: 'defineContract'; readonly module: string; } | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string; }
 ./family/control-adapter: function resolveIntrospectedColumnType(reported: ReportedSqlType, dataTypes: readonly DataType[]): Pick<SqlColumnIRInput, 'storedType' | 'storedTypeParams'>
 ./family/control-adapter: interface ExecuteRequestLowerer extends Lowerer
 ./family/control-adapter: interface ExecuteRequestLowerer, required method lowerToExecuteRequest(ast: AnyQueryAst | DdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>

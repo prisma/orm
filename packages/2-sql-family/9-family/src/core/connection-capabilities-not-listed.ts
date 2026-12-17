@@ -4,15 +4,19 @@ import { capabilityKeysProvidedBy } from '@internal/sql-contract/family-wiring';
 import { besideTheContractPath } from '@internal/sql-contract/required-capabilities';
 
 /**
- * Where the author writes a contract's required capabilities: a Prisma schema's `capabilities` block, or a TypeScript list whose lists are imported from `module`. The list is in `defineContract`, beside a Prisma schema's `path` in the config, or in the options of `source`, the call that builds the contract source, such as `prisma7Schema('prisma/schema.prisma')`.
+ * Where the author writes a contract's required capabilities: a Prisma schema's `capabilities` block, or a TypeScript list whose lists are imported from `module`. The list is in `defineContract`, beside a Prisma schema's `path` in the config, or in the options of `source`, the call that builds the contract source. `blockOrSourceOptions` is a Prisma 8 schema source built outside the config, whose list is in its block or in the options it was given; the config cannot tell which.
  */
 export type CapabilityListPlace =
   | { readonly kind: 'block' }
   | { readonly kind: 'defineContract'; readonly module: string }
   | { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string }
-  | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string };
+  | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string }
+  | { readonly kind: 'blockOrSourceOptions'; readonly module: string };
 
-type ListPlace = Exclude<CapabilityListPlace, { readonly kind: 'block' }>;
+type ListPlace = Exclude<
+  CapabilityListPlace,
+  { readonly kind: 'block' } | { readonly kind: 'blockOrSourceOptions' }
+>;
 
 function whereTheListIs(place: ListPlace): string {
   switch (place.kind) {
@@ -47,6 +51,15 @@ export function connectionCapabilitiesNotListed(
     };
   }
   const spread = `...${driverList}`;
+  if (place.kind === 'blockOrSourceOptions') {
+    const member = `+${driverList}`;
+    return {
+      ...diagnostic,
+      message: `${UNAVAILABLE} To enable them, add \`${member}\` to the \`capabilities\` block in your schema, or, if you gave the contract source its list in requiredCapabilities, add \`${spread}\` there and \`${driverList}\` to your import from '${place.module}'. ${OTHER_DRIVER}`,
+      severity: 'warning',
+      data: { member, spread, module: place.module },
+    };
+  }
   return {
     ...diagnostic,
     message: `${UNAVAILABLE} To enable them, add \`${spread}\` to requiredCapabilities ${whereTheListIs(place)}, and \`${driverList}\` to your import from '${place.module}'. ${OTHER_DRIVER}`,

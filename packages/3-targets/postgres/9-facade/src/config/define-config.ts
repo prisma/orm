@@ -15,7 +15,7 @@ import { requiredCapabilitiesBesideSchemaFor } from '@internal/sql-contract/requ
 import {
   prismaContract,
   rebuildOfSourceGivenNoCapabilities,
-  sourceGivenCapabilities,
+  type SourceRebuild,
 } from '@internal/sql-contract-psl/provider';
 import {
   refuseOtherTargetOnLoad,
@@ -32,7 +32,6 @@ import {
   capabilityLists,
   defaultRequiredCapabilityLists,
 } from '../contract/default-required-capability-lists';
-import { capabilityListPlaceOf } from './capability-list-places';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { configModule, moduleBase } from './module-base';
 import {
@@ -85,18 +84,22 @@ const listInDefineContract: CapabilityListPlace = {
   module: contractBuilderModule,
 };
 
-/** A TypeScript contract writes its list in `defineContract`. A source given a list writes it in the options of the call that built it, which `prisma7Schema` records; any other Prisma schema source writes it in its `capabilities` block. */
-function placeOfReadySource(contract: ContractConfig): CapabilityListPlace {
+/** A TypeScript contract writes its list in `defineContract`, and a Prisma 7 schema in the options of the call that built its source. A Prisma 8 schema built with no list or rule writes it in its `capabilities` block; any other writes it in its block or in those options, and the source does not say which. */
+function placeOfReadySource(
+  contract: ContractConfig,
+  rebuild: SourceRebuild | undefined,
+): CapabilityListPlace {
   const { source } = contract;
   if (source.format === 'typescript') return listInDefineContract;
-  const recorded = capabilityListPlaceOf(source);
-  if (recorded !== undefined) return recorded;
-  if (!sourceGivenCapabilities(source)) return inTheBlock;
-  return {
-    kind: 'sourceOptions',
-    source: 'the contract source given to defineConfig',
-    module: configModule,
-  };
+  if (rebuild?.kind === 'schema') return inTheBlock;
+  if (source.format === 'psl' && source.parserOptions?.grammar === 'prisma-7') {
+    return {
+      kind: 'sourceOptions',
+      source: 'the contract source given to defineConfig',
+      module: configModule,
+    };
+  }
+  return { kind: 'blockOrSourceOptions', module: configModule };
 }
 
 function isContractEntry(contract: object): contract is UntypedEntry {
@@ -180,7 +183,7 @@ function resolveContractConfig(
         refuseOtherTargetOnLoad(ready, postgresContractTarget),
       ),
       capabilityLists.driver,
-      placeOfReadySource(contract),
+      placeOfReadySource(contract, rebuild),
       firstInput ?? 'typescriptContract',
     ),
     ...ifDefined('output', output),

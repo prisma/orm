@@ -11,7 +11,6 @@ import {
   type PrismaContractOptions,
   prismaContract,
   rebuildOfSourceGivenNoCapabilities,
-  sourceGivenCapabilities,
 } from '../src/exports/provider';
 import { createPostgresTestContext, postgresTarget } from './fixtures';
 
@@ -302,20 +301,6 @@ describe('prismaContract loading a schema with the rule for a missing list', () 
       required: [...listedRoute].sort(),
     });
   });
-});
-
-describe('the record of sources given capabilities', () => {
-  it.each([
-    ['no requiredCapabilities option', {}, false],
-    ['a rule for a missing list', { missingRequiredCapabilities: refusal }, false],
-    ['a list', { requiredCapabilities: listedRoute }, true],
-    ['an empty list', { requiredCapabilities: [] }, true],
-  ])(
-    'records whether a source was given %s',
-    (_, options: Partial<PrismaContractOptions>, recorded) => {
-      expect(sourceGivenCapabilities(contractWith(options).source)).toBe(recorded);
-    },
-  );
 });
 
 describe('the record of sources given no capabilities', () => {

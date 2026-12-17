@@ -61,6 +61,20 @@ function inTheBlock(sourceId: string) {
   };
 }
 
+function inTheBlockOrTheSourceOptions(sourceId: string) {
+  return {
+    code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
+    message: `${unavailable} To enable them, add \`+postgresDriver\` to the \`capabilities\` block in your schema, or, if you gave the contract source its list in requiredCapabilities, add \`...postgresDriver\` there and \`postgresDriver\` to your import from '@internal/postgres/config'. ${otherDriver}`,
+    sourceId,
+    severity: 'warning',
+    data: {
+      member: '+postgresDriver',
+      spread: '...postgresDriver',
+      module: '@internal/postgres/config',
+    },
+  };
+}
+
 function inAList(sourceId: string, where: string, module: string) {
   return {
     code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
@@ -98,7 +112,7 @@ describe('contract emit for a contract that requires no connection capability', 
     ).toEqual([inTheBlock(schemaPath)]);
   });
 
-  it('warns the same for a block in a prismaContract source given its own rule for a missing list and the mixins', async () => {
+  it('warns a prismaContract source given its own rule for a missing list to add the driver list to its block or its options', async () => {
     const dir = await newDir();
     const schemaPath = await schemaIn(dir, databaseOnlyBlock);
     const source = prismaContract(schemaPath, {
@@ -110,7 +124,7 @@ describe('contract emit for a contract that requires no connection capability', 
     });
 
     expect(await warningsOf(defineConfig({ contract: source }), dir)).toEqual([
-      inTheBlock(schemaPath),
+      inTheBlockOrTheSourceOptions(schemaPath),
     ]);
   });
 
@@ -156,7 +170,7 @@ describe('contract emit for a contract that requires no connection capability', 
     ]);
   });
 
-  it('warns prisma7Schema given its list to spread the driver list in its options', async () => {
+  it('warns prisma7Schema given its list, a Prisma 7 schema, which has no block, to spread the driver list in the options of its source', async () => {
     const dir = await newDir();
     const schemaPath = join(dir, 'schema.prisma');
     await writeFile(schemaPath, `datasource db {\n  provider = "postgresql"\n}\n${model}`, 'utf-8');
@@ -169,25 +183,19 @@ describe('contract emit for a contract that requires no connection capability', 
     ).toEqual([
       inAList(
         schemaPath,
-        `in the options of prisma7Schema('${schemaPath}')`,
+        'in the options of the contract source given to defineConfig',
         '@internal/postgres/config',
       ),
     ]);
   });
 
-  it('warns any other source given its list to spread the driver list in the options of the contract source', async () => {
+  it('warns a prismaContract source given its list, without a block, to add the driver list to its block or its options', async () => {
     const dir = await newDir();
     const schemaPath = await schemaIn(dir, `// use prisma-8\n${model}`);
 
     expect(
       await warningsOf(defineConfig({ contract: prismaSchemaSource(schemaPath, postgres17) }), dir),
-    ).toEqual([
-      inAList(
-        schemaPath,
-        'in the options of the contract source given to defineConfig',
-        '@internal/postgres/config',
-      ),
-    ]);
+    ).toEqual([inTheBlockOrTheSourceOptions(schemaPath)]);
   });
 
   it('warns nothing for a contract that requires a connection capability', async () => {

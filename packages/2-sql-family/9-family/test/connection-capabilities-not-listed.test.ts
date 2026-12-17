@@ -31,6 +31,26 @@ describe('connectionCapabilitiesNotListed', () => {
     });
   });
 
+  it('tells a Prisma 8 schema source built outside the config to add the driver list to its block or to the list it was given', () => {
+    expect(
+      connectionCapabilitiesNotListed(
+        'postgresDriver',
+        { kind: 'blockOrSourceOptions', module: '@prisma/orm-postgres/config' },
+        'contract.prisma',
+      ),
+    ).toEqual({
+      code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
+      message: `${unavailable} To enable them, add \`+postgresDriver\` to the \`capabilities\` block in your schema, or, if you gave the contract source its list in requiredCapabilities, add \`...postgresDriver\` there and \`postgresDriver\` to your import from '@prisma/orm-postgres/config'. ${otherDriver}`,
+      sourceId: 'contract.prisma',
+      severity: 'warning',
+      data: {
+        member: '+postgresDriver',
+        spread: '...postgresDriver',
+        module: '@prisma/orm-postgres/config',
+      },
+    });
+  });
+
   it.each<[string, CapabilityListPlace, string]>([
     [
       'in defineContract',
@@ -58,7 +78,7 @@ describe('connectionCapabilitiesNotListed', () => {
   ])(
     'tells a list written %s to spread the driver list and import it from the module the file already imports',
     (_, place, where) => {
-      const module = place.kind === 'block' ? '' : place.module;
+      const module = 'module' in place ? place.module : '';
       expect(connectionCapabilitiesNotListed('mysqlDriver', place, 'contract.ts')).toEqual({
         code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
         message: `${unavailable} To enable them, add \`...mysqlDriver\` to requiredCapabilities ${where}, and \`mysqlDriver\` to your import from '${module}'. ${otherDriver}`,
