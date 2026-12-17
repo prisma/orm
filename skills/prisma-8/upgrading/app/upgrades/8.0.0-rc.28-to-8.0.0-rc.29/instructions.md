@@ -505,7 +505,7 @@ Skip a step that does not apply to the project.
 
 1. **Before you upgrade, with the release you are on now:**
    - MySQL, MariaDB or SQLite: check every database's version (`other-sql-oldest-supported-version-enforced`). An older database ends the upgrade.
-   - MySQL, MariaDB or MongoDB: do the checks in `mysql-prisma-tables-renamed` or `mongo-prisma-collections-renamed`. A rename migration they call for is planned with this release, before the next item.
+   - MySQL, MariaDB or MongoDB: do the checks in `mysql-prisma-tables-renamed` or `mongo-prisma-collections-renamed`. A rename migration they call for is planned and applied with the release you are on now, before the next item.
    - If any file in the project contains `__unbound__` (every SQLite, MySQL, MariaDB and MongoDB project, and some PostgreSQL ones), deploy every pending migration, the application's and every extension's, to every database, including any rename migration from the item above (`unbound-namespace-id`).
    - If the deploy script has the `8.0.0-rc.26` guard that matches `"situation":"releaseCandidateSchema"`, ask the user whether every database it reaches was deployed at least once with `8.0.0-rc.26` or later (`prisma-contract-space-behind-deploy-sign`).
    - If an extension the project uses has no release for `8.0.0-rc.29`, stop and tell the user.
