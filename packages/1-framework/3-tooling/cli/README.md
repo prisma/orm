@@ -677,10 +677,10 @@ By default, `contract infer` writes to:
 2. `contract.prisma` next to `config.contract.output`
 3. `contract.prisma` in the current working directory
 
-When a file is already at the output path, `contract infer`:
+When a file is at the output path, before or after it reads the database, `contract infer`:
 
 - replaces it without asking if it is the starter contract `orm init` wrote, unchanged: it compares the file with the starter of each installed target package's init contribution;
-- otherwise, such as for a contract you edited, asks you to type its path before replacing it, including when the starter is edited while the database is read;
+- otherwise, such as for a contract you edited, asks you to type its path before replacing it, including when the starter is edited, or a file is saved there, while the database is read;
 - fails with `CLI.CONSENT_REQUIRED` in a run that cannot ask, such as one in CI or an agent, unless you pass the path as `--confirm <path>`, for example `prisma contract infer --confirm src/prisma/contract.prisma`.
 
 `--yes` does not consent to replacing it.
