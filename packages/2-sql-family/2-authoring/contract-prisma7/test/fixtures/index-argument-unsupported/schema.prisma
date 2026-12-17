@@ -7,10 +7,40 @@ model Post {
   title String
   body  String
 
-  @@index([title(sort: Desc)])
   @@index([body(length: 10)])
+  @@index([title(ops: raw("text_pattern_ops"))])
+  @@index([title(collate: "C")])
   @@index([title], ops: raw("text_pattern_ops"))
   @@index([body], type: constructor)
   @@index([title.length])
   @@unique([body.length(sort: Desc)])
+  @@index([title(sort: Descending)])
+  @@index([title], sort: Desc)
+  @@index([title(sort: Desc)], type: Hash)
+  @@index([title(sort: Desc), body], type: Gin)
+  @@index([body(sort: Asc)], type: Brin)
+}
+
+model Hashed {
+  id    Int    @id
+  token String @unique(sort: Desc, type: Hash)
+  code  String @unique(sort: Descending)
+  size  Int    @unique(length: 4)
+}
+
+model KeyedByField {
+  id Int @id(sort: Desc)
+}
+
+model KeyedByModel {
+  a Int
+  b Int
+
+  @@id([a(sort: Desc), b])
+}
+
+model KeyedWithLength {
+  a String
+
+  @@id([a(length: 4)])
 }

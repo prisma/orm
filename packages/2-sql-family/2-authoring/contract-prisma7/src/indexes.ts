@@ -2,18 +2,26 @@ import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { PslSpan, ResolvedAttribute } from '@internal/psl-parser';
 import {
   ArrayLiteralAst,
+  type ExpressionAst,
+  FieldAttributeAst,
   FunctionCallAst,
   IdentifierAst,
   PathExprAst,
   StringLiteralExprAst,
 } from '@internal/psl-parser/syntax';
+import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import type { IndexNode } from '@internal/sql-contract-ts/contract-builder';
 import { clipToUtf8Bytes, utf8ByteLength } from '@internal/utils/text';
 import { prisma7Diagnostic } from './diagnostics';
+import type { Prisma7TargetBinding } from './target-binding';
+
+export type IndexDirection = 'asc' | 'desc';
 
 /** `@@index([...])`, `@@unique([...])`, `@unique`, `@@id([...])`, `@id` as Prisma 7 spells them. */
 export interface IndexAttribute {
   readonly fields: readonly string[] | undefined;
+  /** The `sort:` written for each field, in the order of `fields`; `undefined` where none is written. */
+  readonly directions: readonly (IndexDirection | undefined)[];
   readonly map: string | undefined;
   readonly type: string | undefined;
   readonly span: PslSpan;
@@ -23,9 +31,12 @@ export function parseIndexAttribute(
   attribute: ResolvedAttribute,
   owner: string,
   sourceId: string,
-  indexTypes: Readonly<Record<string, string>>,
+  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'orderedIndexTypes'>,
   diagnostics: ContractSourceDiagnostic[],
 ): IndexAttribute | undefined {
+  const { indexTypes, orderedIndexTypes } = binding;
+  const fieldLevel = attribute.node instanceof FieldAttributeAst;
+  const primaryKey = attribute.name === 'id';
   const unsupported = (what: string, span: PslSpan): undefined => {
     diagnostics.push(
       prisma7Diagnostic(
@@ -38,8 +49,10 @@ export function parseIndexAttribute(
     return undefined;
   };
   let fields: readonly string[] | undefined;
+  let directions: readonly (IndexDirection | undefined)[] = [];
   let map: string | undefined;
   let type: string | undefined;
+  let typeToken: string | undefined;
   for (const arg of attribute.args) {
     const key = arg.kind === 'positional' ? 'fields' : arg.name;
     const expression = arg.expression;
@@ -49,6 +62,7 @@ export function parseIndexAttribute(
           expression === undefined ? undefined : ArrayLiteralAst.cast(expression.syntax);
         if (array === undefined) return unsupported('expects a list of field names.', arg.span);
         const names: string[] = [];
+        const written: (IndexDirection | undefined)[] = [];
         for (const element of array.elements()) {
           const path =
             PathExprAst.cast(element.syntax) ?? FunctionCallAst.cast(element.syntax)?.memberPath();
@@ -59,14 +73,33 @@ export function parseIndexAttribute(
             );
           }
           const name = IdentifierAst.cast(element.syntax)?.name();
-          if (name === undefined) {
-            return unsupported(
-              'field arguments such as sort or length are not supported; Prisma 8 indexes carry none.',
-              arg.span,
-            );
+          if (name !== undefined) {
+            names.push(name);
+            written.push(undefined);
+            continue;
           }
-          names.push(name);
+          const call = FunctionCallAst.cast(element.syntax);
+          const callee = call?.path()[0];
+          if (call === undefined || callee === undefined) {
+            return unsupported('expects a list of field names.', arg.span);
+          }
+          let direction: IndexDirection | undefined;
+          for (const fieldArg of call.args()) {
+            const fieldKey = fieldArg.name()?.name();
+            if (fieldKey === 'sort') {
+              if (primaryKey) return unsupported(primaryKeySortMessage(callee), arg.span);
+              direction = directionOf(fieldArg.value());
+              if (direction === undefined) {
+                return unsupported(invalidSortMessage(callee), arg.span);
+              }
+            } else {
+              return unsupported(unsupportedFieldArgumentMessage(callee, fieldKey), arg.span);
+            }
+          }
+          names.push(callee);
+          written.push(direction);
         }
+        directions = written;
         fields = names;
         break;
       }
@@ -79,9 +112,26 @@ export function parseIndexAttribute(
         break;
       case 'name':
         break;
+      case 'sort': {
+        if (!fieldLevel) {
+          return unsupported(
+            'argument "sort" is not supported on the attribute; write it on a field of the list, as in title(sort: Desc).',
+            arg.span,
+          );
+        }
+        if (primaryKey) return unsupported(primaryKeySortMessage(undefined), arg.span);
+        const direction = directionOf(expression);
+        if (direction === undefined) return unsupported(invalidSortMessage(undefined), arg.span);
+        directions = [direction];
+        break;
+      }
+      case 'length':
+      case 'ops':
+        return unsupported(unsupportedFieldArgumentMessage(undefined, key), arg.span);
       case 'type': {
         const token =
           expression === undefined ? undefined : IdentifierAst.cast(expression.syntax)?.name();
+        typeToken = token;
         type =
           token !== undefined && Object.hasOwn(indexTypes, token) ? indexTypes[token] : undefined;
         if (type === undefined) {
@@ -96,7 +146,48 @@ export function parseIndexAttribute(
         return unsupported(`argument "${key ?? ''}" is not supported.`, arg.span);
     }
   }
-  return { fields, map, type, span: attribute.span };
+  if (type !== undefined && !orderedIndexTypes.includes(type)) {
+    const sorted = (fields ?? []).filter((_, position) => directions[position] !== undefined);
+    if (sorted.length > 0 || (fieldLevel && directions.length > 0)) {
+      return unsupported(
+        `sorts ${sorted.length > 0 ? sorted.map((name) => `"${name}"`).join(', ') : 'its field'} with "sort", but type "${typeToken ?? ''}" is an index type whose columns have no order, and Prisma 7 generates SQL the database refuses for it. Remove "sort", or drop type "${typeToken ?? ''}" to get a B-tree index.`,
+        attribute.span,
+      );
+    }
+  }
+  return { fields, directions, map, type, span: attribute.span };
+}
+
+function directionOf(expression: ExpressionAst | undefined): IndexDirection | undefined {
+  const token =
+    expression === undefined ? undefined : IdentifierAst.cast(expression.syntax)?.name();
+  return token === 'Asc' ? 'asc' : token === 'Desc' ? 'desc' : undefined;
+}
+
+function onField(field: string | undefined): string {
+  return field === undefined ? '' : ` on field "${field}"`;
+}
+
+function primaryKeySortMessage(field: string | undefined): string {
+  return `argument "sort"${onField(field)} is not supported: a primary key takes column names only, and Prisma 7 refuses "sort" on a primary key except on SQL Server. Remove "sort" from the primary key; to sort the same columns, add an @@index with sort.`;
+}
+
+function invalidSortMessage(field: string | undefined): string {
+  return `argument "sort"${onField(field)} must be Asc or Desc. Write sort: Asc or sort: Desc.`;
+}
+
+function unsupportedFieldArgumentMessage(
+  field: string | undefined,
+  key: string | undefined,
+): string {
+  switch (key) {
+    case 'length':
+      return `argument "length"${onField(field)} is not supported: a Prisma 8 index column has no prefix length, and Prisma 7 refuses "length" on PostgreSQL. Remove "length".`;
+    case 'ops':
+      return `argument "ops"${onField(field)} is not supported: a Prisma 8 index column carries no operator class. Remove "ops"; the index then uses the column type's default operator class.`;
+    default:
+      return `argument "${key ?? ''}"${onField(field)} is not supported: the only argument an index field takes is "sort". Remove it.`;
+  }
 }
 
 /**
@@ -131,8 +222,12 @@ export function indexNode(
   unique: boolean,
   maxBytes: number,
 ): IndexNode {
+  const indexColumns: readonly IndexColumn[] = columns.map((name, position) => {
+    const direction = attribute.directions[position];
+    return direction === undefined ? name : { name, direction };
+  });
   return {
-    columns,
+    columns: indexColumns,
     ...(attribute.type === undefined
       ? { type: undefined, options: undefined }
       : { type: attribute.type, options: {} }),
