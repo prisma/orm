@@ -4,7 +4,7 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. Comments, strings and backtick literals in a schema are left as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry, the `type` the `defineContract` callback destructures, under any name, or `.type` of the helpers object the callback takes. Code in strings, comments, regular expressions and template text is not a call, so it stays.
+ * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. Comments, strings and backtick literals in a schema are left as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. Code in strings, comments, regular expressions and template text is not a call, so it stays.
  *
  * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. An alias of the same name whose base is the old type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
@@ -320,6 +320,7 @@ function rewriteContract(file: string, text: string): Rewrite {
     if (target === undefined || target === 'mongo' || bindings === undefined) continue;
     if (ts.isNamespaceImport(bindings)) {
       namespaces.set(bindings.name.text, target);
+      receivers.push({ kind: 'helpers', name: bindings.name.text, scope: source, target });
       continue;
     }
     for (const element of bindings.elements) {
@@ -331,6 +332,18 @@ function rewriteContract(file: string, text: string): Rewrite {
     }
   }
   if (defines.size === 0 && namespaces.size === 0 && receivers.length === 0) return unchanged;
+
+  const within = (node: TypeScript.Node, scope: TypeScript.Node) =>
+    node.pos >= scope.pos && node.end <= scope.end;
+  const holderOf = (expression: TypeScript.Expression): Receiver | undefined =>
+    ts.isIdentifier(expression)
+      ? receivers.find(
+          (receiver) =>
+            receiver.kind === 'helpers' &&
+            receiver.name === expression.text &&
+            within(expression, receiver.scope),
+        )
+      : undefined;
 
   const defineTarget = (callee: TypeScript.Expression): Target | undefined => {
     if (ts.isIdentifier(callee)) return defines.get(callee.text);
@@ -370,12 +383,42 @@ function rewriteContract(file: string, text: string): Rewrite {
         }
       }
     }
+    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
+      const init = node.initializer;
+      if (ts.isObjectBindingPattern(node.name)) {
+        const holder = holderOf(init);
+        if (holder !== undefined) {
+          for (const element of node.name.elements) {
+            const key = element.propertyName ?? element.name;
+            if (ts.isIdentifier(key) && key.text === 'type' && ts.isIdentifier(element.name)) {
+              receivers.push({
+                kind: 'identifier',
+                name: element.name.text,
+                scope: holder.scope,
+                target: holder.target,
+              });
+            }
+          }
+        }
+      } else if (
+        ts.isIdentifier(node.name) &&
+        ts.isPropertyAccessExpression(init) &&
+        init.name.text === 'type'
+      ) {
+        const holder = holderOf(init.expression);
+        if (holder !== undefined) {
+          receivers.push({
+            kind: 'identifier',
+            name: node.name.text,
+            scope: holder.scope,
+            target: holder.target,
+          });
+        }
+      }
+    }
     ts.forEachChild(node, collect);
   };
   collect(source);
-
-  const within = (node: TypeScript.Node, scope: TypeScript.Node) =>
-    node.pos >= scope.pos && node.end <= scope.end;
   const receiverTarget = (expression: TypeScript.Expression): Target | undefined => {
     for (const receiver of receivers) {
       if (!within(expression, receiver.scope)) continue;

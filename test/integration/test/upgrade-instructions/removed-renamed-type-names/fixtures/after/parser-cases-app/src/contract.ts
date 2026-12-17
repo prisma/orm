@@ -14,3 +14,11 @@ export const contract = pg.defineContract({}, (helpers) => ({
   label: helpers.field.column(helpers.type.sql.Varchar(12)),
   note: `type.Real( stays in template text ${helpers.type.Float4()}`,
 }));
+
+export const viaNamespace = pg.type.Int2();
+
+export const rebound = pg.defineContract({}, (helpers) => {
+  const { type } = helpers;
+  const t = helpers.type;
+  return { code: type.Varchar(3), ratio: t.Float4() };
+});
