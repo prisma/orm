@@ -67,7 +67,11 @@ How to choose:
 
 ### Rejected input
 
-The compatibility policy promises that a contract, config or command one release accepts, every later release accepts, whether or not the reference documentation describes it. So a change that rejects input an earlier release accepted is one of three kinds: a **Bug fix**, when the input was accepted by mistake; a **Security fix**, when accepting it was a vulnerability; or **Dropped support**, when the input names a version whose maker has ended support. Otherwise it is a **Breaking change** instead. A change to undocumented detail never rejects input. In every case, also tick **Rejects input that an earlier release accepted**.
+For the contract, the config file and commands, the [compatibility policy](../oss/versioning.md#what-stays-compatible) promises that what one release accepts, every later release accepts, whether or not the reference documentation describes it. So a change that rejects such input is one of three kinds: a **Bug fix**, when the input was accepted by mistake; a **Security fix**, when accepting it was a vulnerability; or **Dropped support**, when the input names a version whose maker has ended support. Otherwise it is a **Breaking change** instead, never a change to undocumented detail.
+
+For other input, such as query arguments, the usual rule applies: rejecting input the reference documentation described as accepted is a breaking change; otherwise it is a bug fix or a change to undocumented detail.
+
+In every case, also tick **Rejects input that an earlier release accepted**, and the entry starts with **Now rejected:**.
 
 For example, a config key that was misspelled in the code and silently ignored is now refused with an error. Nobody could have relied on it doing anything, so this is a **Bug fix** that rejects input. A config key the docs described, or that plainly worked as intended, is now refused because a new option replaces it: that is a **Breaking change** instead.
 

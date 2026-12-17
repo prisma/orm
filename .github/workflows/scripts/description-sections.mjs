@@ -33,12 +33,7 @@ function readLines(text) {
       line = line.slice(end + 3);
       comment = false;
     }
-    line = line.replace(/<!--[\s\S]*?-->/g, '');
-    const open = line.indexOf('<!--');
-    if (open !== -1) {
-      line = line.slice(0, open);
-      comment = true;
-    }
+    ({ line, comment } = removeComments(line));
     const marker = comment ? null : FENCE.exec(line);
     if (marker !== null) {
       fence = marker[1];
@@ -48,6 +43,21 @@ function readLines(text) {
     lines.push({ text: line, prose: true });
   }
   return lines;
+}
+
+// Removes the HTML comments that start on this line outside inline code. Returns whether the last
+// one is still open at the end of the line.
+function removeComments(text) {
+  let line = text;
+  let masked = line.replace(/`[^`]*`/g, (span) => ' '.repeat(span.length));
+  for (;;) {
+    const open = masked.indexOf('<!--');
+    if (open === -1) return { line, comment: false };
+    const close = masked.indexOf('-->', open + 4);
+    if (close === -1) return { line: line.slice(0, open), comment: true };
+    line = line.slice(0, open) + line.slice(close + 3);
+    masked = masked.slice(0, open) + masked.slice(close + 3);
+  }
 }
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

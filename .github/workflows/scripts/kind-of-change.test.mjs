@@ -115,6 +115,21 @@ describe('checkDescription', () => {
     assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
   });
 
+  it('does not close a longer fence with a shorter one', () => {
+    const body = '## Kind of change\n\n````\n```\n- [x] **Security fix**\n````\n- [x] **Bug fix**';
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
+  it('does not close a backtick fence with a tilde fence', () => {
+    const body = '## Kind of change\n\n```\n~~~\n- [x] **Security fix**\n```\n- [x] **Bug fix**';
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
+  it('does not start a comment inside inline code', () => {
+    const body = 'We now escape `<!--` in output.\n\n' + tick('Bug fix');
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
   it('keeps reading the section past a third-level heading', () => {
     const body = '## Kind of change\n\n### Why\n\n- [x] **New feature**: a flag.';
     assert.deepEqual(checkDescription(body).kinds, ['New feature']);
@@ -199,11 +214,18 @@ describe('run', () => {
 });
 
 describe('the pull request template', () => {
+  const template = readFileSync(new URL('../../PULL_REQUEST_TEMPLATE.md', import.meta.url), 'utf8');
+
+  it('reads a kind ticked in the template as an author fills it in', () => {
+    assert.deepEqual(checkDescription(tickIn(template, 'Bug fix')), {
+      section: true,
+      kinds: ['Bug fix'],
+      rejectsInput: false,
+    });
+  });
+
   it('has the section exactly as the check describes it', () => {
-    const template = readFileSync(
-      new URL('../../PULL_REQUEST_TEMPLATE.md', import.meta.url),
-      'utf8',
-    ).replace(/<!--[\s\S]*?-->\n*/g, '');
-    assert.ok(template.includes(SECTION_TEMPLATE), 'the template section differs from the check');
+    const section = template.replace(/<!--[\s\S]*?-->\n*/g, '');
+    assert.ok(section.includes(SECTION_TEMPLATE), 'the template section differs from the check');
   });
 });
