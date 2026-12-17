@@ -26,6 +26,7 @@ import type {
   SchemaDiffIssue,
 } from '@internal/framework-components/control';
 import { issueOutcome, orderIssuesByDependencies } from '@internal/framework-components/control';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlColumnIR,
@@ -46,7 +47,6 @@ import {
   tableConstraintsFromNode,
 } from './column-ddl-rendering';
 import { sqliteIdentifiersCollide } from './identifier-case';
-import { unorderedIndexColumns } from './index-column-ordering';
 import {
   AddColumnCall,
   CreateIndexCall,
@@ -216,13 +216,7 @@ function buildCreateTableCalls(table: SqlTableIR): SqliteOpFactoryCall[] {
   ];
   for (const index of table.indexes) {
     const indexName = index.name;
-    calls.push(
-      new CreateIndexCall(
-        table.name,
-        indexName,
-        unorderedIndexColumns(indexName, index.columns ?? []),
-      ),
-    );
+    calls.push(new CreateIndexCall(table.name, indexName, index.columns ?? []));
   }
   return calls;
 }
@@ -326,13 +320,7 @@ function mapIndexIssue(
       'a not-found index issue always carries the expected index node'
     >(issue.expected);
     const indexName = index.name;
-    return ok([
-      new CreateIndexCall(
-        tableName,
-        indexName,
-        unorderedIndexColumns(indexName, index.columns ?? []),
-      ),
-    ]);
+    return ok([new CreateIndexCall(tableName, indexName, index.columns ?? [])]);
   }
   if (issueOutcome(issue) === 'not-expected') {
     const index = blindCast<
@@ -555,11 +543,13 @@ export function planIssues(
       : undefined;
     return (
       live !== undefined &&
-      call.columns.some(
-        (column) =>
-          !Object.hasOwn(live.columns, column) &&
-          !addedBeforeIndexes.has(indexKey(call.tableName, column)),
-      )
+      call.columns
+        .map(indexColumnName)
+        .some(
+          (column) =>
+            !Object.hasOwn(live.columns, column) &&
+            !addedBeforeIndexes.has(indexKey(call.tableName, column)),
+        )
     );
   };
   const combined = bucketed.filter(

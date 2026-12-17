@@ -47,6 +47,7 @@ import type {
   DdlColumn,
   DdlTableConstraint,
 } from '@internal/sql-relational-core/ast';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import {
   type ImportRequirement,
   jsonToTsSource,
@@ -67,6 +68,7 @@ import {
 import * as contractFreeDdl from '../../contract-free/ddl';
 import { sqliteError } from '../errors';
 import { quoteIdentifier, SQLITE_QUOTING } from '../sql-utils';
+import { refuseIndexNulls, writtenIndexColumn } from './index-column-ordering';
 import { addColumn, dropColumnExecuteSql, renameColumn } from './operations/columns';
 import type { SqliteColumnSpec, SqliteIndexSpec, SqliteTableSpec } from './operations/shared';
 import { INLINE_AUTOINCREMENT_PRIMARY_KEY, step } from './operations/shared';
@@ -755,6 +757,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
       args.copyExpressions ?? {},
       args.temporaryValues ?? {},
     );
+    for (const index of args.indexes) refuseIndexNulls(index.name, index.columns);
     this.copyExpressions = Object.freeze({ ...args.copyExpressions });
     this.temporaryValues = Object.freeze({ ...args.temporaryValues });
     this.retypedColumns = Object.freeze([...(args.retypedColumns ?? [])]);
@@ -826,7 +829,15 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
       ['tableName', jsonToTsSource(this.tableName)],
       ['contractTable', renderTableSpec(this.contractTable, sql)],
       ['schemaColumnNames', jsonToTsSource(this.schemaColumnNames)],
-      ['indexes', jsonToTsSource(this.indexes)],
+      [
+        'indexes',
+        jsonToTsSource(
+          this.indexes.map((index) => ({
+            name: index.name,
+            columns: index.columns.map(writtenIndexColumn),
+          })),
+        ),
+      ],
       ['summary', jsonToTsSource(this.summary)],
       ['postchecks', tsArraySource(this.postchecks.map(renderPostcheck))],
       ['operationClass', jsonToTsSource(this.operationClass)],
@@ -981,14 +992,16 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
   readonly operationClass = 'additive' as const;
   readonly tableName: string;
   readonly indexName: string;
-  readonly columns: readonly string[];
+  readonly columns: readonly IndexColumn[];
   readonly label: string;
+  readonly #createSql: string;
 
-  constructor(tableName: string, indexName: string, columns: readonly string[]) {
+  constructor(tableName: string, indexName: string, columns: readonly IndexColumn[]) {
     super();
     this.tableName = tableName;
     this.indexName = indexName;
     this.columns = columns;
+    this.#createSql = buildCreateIndexSql(tableName, indexName, columns);
     this.label = `Create index ${indexName} on ${tableName}`;
     this.freeze();
   }
@@ -1028,12 +1041,7 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
           expectAbsent(`index "${this.indexName}"`),
         ),
       ],
-      execute: [
-        step(
-          `create index "${this.indexName}"`,
-          buildCreateIndexSql(this.tableName, this.indexName, this.columns),
-        ),
-      ],
+      execute: [step(`create index "${this.indexName}"`, this.#createSql)],
       postcheck: [
         step(
           `verify index "${this.indexName}" exists`,
@@ -1047,7 +1055,7 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
   }
 
   renderTypeScript(): string {
-    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns)} })`;
+    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns.map(writtenIndexColumn))} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {
