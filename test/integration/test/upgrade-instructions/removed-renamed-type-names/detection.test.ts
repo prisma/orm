@@ -31,6 +31,13 @@ describe.each(Object.entries(GUIDES))('the %s guide', (_, guide) => {
     ).toBe(true);
   });
 
+  it('detects an unindented field, and a schema whose only datasource text is a comment', () => {
+    expect([
+      matches('removed-renamed-type-names', 'model A {\nid Int @id\nvalue SmallInt\n}\n'),
+      matches('removed-renamed-type-names', `// datasource db {\n${schema('value SmallInt')}`),
+    ]).toEqual([true, true]);
+  });
+
   it('does not detect a current name that starts with a removed one, or a Prisma 7 schema', () => {
     expect([
       matches('removed-renamed-type-names', schema('value NumericString(10, 2)')),
@@ -47,9 +54,11 @@ describe.each(Object.entries(GUIDES))('the %s guide', (_, guide) => {
     expect([
       matches('removed-renamed-type-helpers', 'field.column(type.SmallInt());'),
       matches('removed-renamed-type-helpers', 'field.column(type.sql.String(5));'),
+      matches('removed-renamed-type-helpers', '({ field, type: t }) => field.column(t.SmallInt())'),
+      matches('removed-renamed-type-helpers', 'helpers.type.VarChar(12);'),
       matches('removed-renamed-type-helpers', 'field.column(type.NumericString(10, 2));'),
       matches('removed-renamed-type-helpers', 'field.column(type.sql.Varchar(5));'),
-    ]).toEqual([true, true, false, false]);
+    ]).toEqual([true, true, true, true, false, false]);
   });
 });
 
@@ -82,6 +91,9 @@ describe('the extension guide', () => {
       inString("interpret(model('rank BigIntNumber?'));"),
       inString('const schema = "model A {\\n  label sql.String(12)\\n}";'),
       inString("interpret(model('value Int64'));"),
+      inString("interpret(model('ratio Real'));"),
+      inString('const schema = `model A {\n  ratio Real? @default(1)\n}`;'),
+      inString('// Real numbers only, as a Real database would store them.'),
       inString("interpret(model('value Int64BigInt'));"),
       inString("interpret(model('value NumericString(10, 2)'));"),
       inString('const schema = `types {\n  Code = VarChar(3)\n}`;'),
@@ -89,6 +101,21 @@ describe('the extension guide', () => {
       inString('const flags: VarBit<8> = value;'),
       inString("import type { Numeric, VarBit } from '@prisma/orm-postgres/contract-builder';"),
       inString('type Row = { readonly price: Numeric<10, 2>; readonly flags: VarBit<8> };'),
-    ]).toEqual([true, true, true, true, false, false, true, false, false, false, false]);
+    ]).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });

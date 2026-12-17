@@ -4,9 +4,9 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and one a config reads with `prisma6Schema(...)` or `prisma7Schema(...)` are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry; in it, a call of an old name on `type`, or on a name `type` is imported or destructured as, is rewritten.
+ * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry; in it, a call of an old name on `type`, or on a name `type` is imported or destructured as, is rewritten, and a call inside a string or a comment is left as it is.
  *
- * A schema that declares a model, type or enum with an old name, in any of its files, keeps that name, because it names the declaration there. The script prints one line per file it changes, and one line per name it leaves for that reason.
+ * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
  * Usage: node rename-removed-type-names.ts [file or directory ...]
  *
@@ -38,12 +38,17 @@ const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'build']);
 const CONFIG_FILE = /^prisma\.config\.(?:[cm]?ts|[cm]?js)$/;
 const SOURCE_FILE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/;
 const TARGET_ENTRY = /['"]@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)(?:\/[\w/-]*)?['"]/;
-const CONTRACT_PATH = /\bcontract\s*:\s*['"]([^'"]+)['"]/g;
+const CONTRACT_PATH = /\bcontract\s*:\s*(?:\{[^}]*?\bpath\s*:\s*)?['"]([^'"]+)['"]/g;
 const EARLIER_SCHEMA_PATH = /\bprisma[67]Schema\s*\(\s*['"]([^'"]+)['"]/g;
 const DATASOURCE_BLOCK = /(?:^|\n)[ \t]*datasource[ \t]+\w+[ \t]*\{/;
 const BUILDER_IMPORT =
   /['"](?:@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)|@internal\/(postgres|sqlite|mysql|mongo))\/contract-builder['"]/;
-const TYPE_ALIASES = /(?<![\w$])type\s*(?:as|:)\s*([A-Za-z_$][\w$]*)/g;
+const IMPORTED_TYPE_ALIAS = /\bimport\s*\{[^}]*?(?<![\w$])type\s+as\s+([A-Za-z_$][\w$]*)/g;
+const DESTRUCTURED_TYPE_ALIAS =
+  /\{[^{}]*?(?<![\w$])type\s*:\s*([A-Za-z_$][\w$]*)[^{}]*\}\s*(?:\)\s*=>|=(?![=>]))/g;
+const TYPES_BLOCK = /(?:^|\n)[ \t]*types[ \t]*\{([^}]*)\}/g;
+const TYPES_BLOCK_NAME = /^[ \t]*([A-Za-z_]\w*)[ \t]*=/gm;
+const BLOCK_KEYWORDS = 'model|type|enum|view|types|datasource|generator';
 
 const escaped = (text: string) => text.replace(/[.$]/g, '\\$&');
 
@@ -121,7 +126,9 @@ function readConfigs(root: string): Configs {
 
 /** The config whose schema `file` is part of, or `undefined` when it is no Prisma 8 schema of a known target. A schema's files share it, so a declaration one file makes is seen from every other. */
 function schemaConfigOf(file: string, configs: Configs): Config | undefined {
-  if (configs.earlier.has(file)) return undefined;
+  for (const earlier of configs.earlier) {
+    if (file === earlier || file.startsWith(`${earlier}${sep}`)) return undefined;
+  }
   const namedBy = configs.named.find((entry) => entry.matches(file));
   if (namedBy !== undefined) return namedBy;
   const nearest = configs.configs
@@ -130,7 +137,7 @@ function schemaConfigOf(file: string, configs: Configs): Config | undefined {
   return nearest?.target === undefined ? undefined : nearest;
 }
 
-/** The old names each schema declares as its own model, type or enum, by its config's folder. */
+/** The old names each schema declares as its own model, type, enum or `types {}` alias, by its config's folder. Every schema file under one config counts, so a declaration in any of them keeps the name in all. */
 function declaredNames(
   schemaFiles: readonly string[],
   configs: Configs,
@@ -151,6 +158,11 @@ function declaredNames(
         names.add(name);
       }
     }
+    for (const [, block = ''] of text.matchAll(TYPES_BLOCK)) {
+      for (const [, alias = ''] of block.matchAll(TYPES_BLOCK_NAME)) {
+        if (Object.hasOwn(RENAMES[config.target], alias)) names.add(alias);
+      }
+    }
     declared.set(config.dir, names);
   }
   return declared;
@@ -169,7 +181,7 @@ function rewriteSchema(text: string, target: Target, declared: ReadonlySet<strin
   let rewritten = text;
   for (const [name, replacement] of Object.entries(RENAMES[target])) {
     const written = new RegExp(
-      `^([ \\t]+[A-Za-z_]\\w*[ \\t]+(?:=[ \\t]*)?)${escaped(name)}(?![\\w$.])`,
+      `^([ \\t]*(?!(?:${BLOCK_KEYWORDS})(?![\\w$]))[A-Za-z_]\\w*[ \\t]+(?:=[ \\t]*)?)${escaped(name)}(?![\\w$.])`,
       'gm',
     );
     if (declared.has(name)) {
@@ -186,21 +198,57 @@ function rewriteSchema(text: string, target: Target, declared: ReadonlySet<strin
   return { text: rewritten, count, left };
 }
 
+/** The ranges of `text` that are comments or string and template literals, where a call is only text. */
+function inertRanges(text: string): ReadonlyArray<readonly [number, number]> {
+  const ranges: [number, number][] = [];
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    const start = index;
+    if (char === '/' && text[index + 1] === '/') {
+      const end = text.indexOf('\n', index);
+      index = end === -1 ? text.length : end;
+    } else if (char === '/' && text[index + 1] === '*') {
+      const end = text.indexOf('*/', index + 2);
+      index = end === -1 ? text.length : end + 2;
+    } else if (char === "'" || char === '"' || char === '`') {
+      index += 1;
+      while (index < text.length && text[index] !== char) index += text[index] === '\\' ? 2 : 1;
+      index += 1;
+    } else {
+      index += 1;
+      continue;
+    }
+    ranges.push([start, index]);
+  }
+  return ranges;
+}
+
 function rewriteContract(text: string): Rewrite {
   const imported = BUILDER_IMPORT.exec(text);
   const target = targetOf(imported?.[1] ?? imported?.[2]);
   if (target === undefined || target === 'mongo') return { text, count: 0, left: [] };
-  const receivers = ['type', ...[...text.matchAll(TYPE_ALIASES)].map(([, name = '']) => name)];
+  const receivers = [
+    'type',
+    ...[...text.matchAll(IMPORTED_TYPE_ALIAS), ...text.matchAll(DESTRUCTURED_TYPE_ALIAS)].map(
+      ([, name = '']) => name,
+    ),
+  ];
   const receiver = [...new Set(receivers)].map(escaped).join('|');
   let count = 0;
   let rewritten = text;
   for (const [name, replacement] of Object.entries(RENAMES[target])) {
     const path = name.split('.').map(escaped).join('\\s*\\.\\s*');
+    const inert = inertRanges(rewritten);
     const call = new RegExp(`(?<![\\w$])((?:${receiver})\\s*\\.\\s*)${path}(\\s*\\()`, 'g');
-    rewritten = rewritten.replace(call, (_whole, before: string, after: string) => {
-      count += 1;
-      return `${before}${replacement}${after}`;
-    });
+    rewritten = rewritten.replace(
+      call,
+      (whole: string, before: string, after: string, offset: number) => {
+        if (inert.some(([start, end]) => offset >= start && offset < end)) return whole;
+        count += 1;
+        return `${before}${replacement}${after}`;
+      },
+    );
   }
   return { text: rewritten, count, left: [] };
 }

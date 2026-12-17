@@ -13,20 +13,26 @@ const SCRIPT_PATHS = {
 
 const DECLARES_REAL =
   'declares-real/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
+const ALIASES_REAL =
+  'alias-real-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 
 const EXPECTED_STDOUT = [
+  'alias-real-app/schema.prisma: rewrote 1 type name.',
+  ALIASES_REAL,
   'declares-real/schema.prisma: rewrote 1 type name.',
   DECLARES_REAL,
   'js-contract-app/contract.js: rewrote 1 type helper call.',
   'mongo-app/schema.prisma: rewrote 1 type name.',
   'mts-contract-app/contract.mts: rewrote 1 type helper call.',
-  'mysql-app/schema.psl: rewrote 1 type name.',
+  'mysql-app/schema.psl: rewrote 2 type names.',
   'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
   'postgres-app/prisma/schema.prisma: rewrote 10 type names.',
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
+  'postgres-app/src/not-a-builder.ts: rewrote 1 type helper call.',
+  'psl-object-app/schema.psl: rewrote 1 type name.',
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 10 files.',
+  'Changed 13 files.',
   '',
 ].join('\n');
 
@@ -68,7 +74,7 @@ function run(script: string, dir: string, args: readonly string[] = []) {
 describe.each(Object.entries(SCRIPT_PATHS))(
   'the %s rename-removed-type-names script',
   (_, script) => {
-    it("rewrites each removed name to its replacement on its own target, in schemas and in TypeScript and JavaScript contracts whatever their extension, and leaves Prisma 7 schemas, other targets' names and declared names alone", () => {
+    it("rewrites each removed name on its own target, in schemas read from a path or a contract entry and in contracts of any extension, including unindented fields, and leaves alone Prisma 7 schema files and folders, names a schema declares or aliases in types {}, other targets' names, calls in strings and comments, and methods of objects that are not a builder's type", () => {
       const dir = copyBefore();
       const result = run(script, dir);
       expect({ status: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
@@ -103,7 +109,7 @@ describe.each(Object.entries(SCRIPT_PATHS))(
       const dir = copyBefore();
       run(script, dir);
       expect({ stdout: run(script, dir).stdout, files: filesOf(dir) }).toEqual({
-        stdout: `${DECLARES_REAL}\nChanged 0 files.\n`,
+        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\nChanged 0 files.\n`,
         files: filesOf(join(fixturesDir, 'after')),
       });
     });
