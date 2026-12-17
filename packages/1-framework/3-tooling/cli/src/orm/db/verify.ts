@@ -334,7 +334,7 @@ function headerBlock(inputs: {
   readonly contractPath: string;
   readonly mode: DbVerifyMode;
   readonly strict: boolean;
-  readonly database: string;
+  readonly database: string | undefined;
 }): Block {
   return {
     kind: 'fields',
@@ -342,7 +342,7 @@ function headerBlock(inputs: {
     rows: [
       { label: 'contract', value: inputs.contractPath },
       { label: 'mode', value: modeLabel(inputs.mode, inputs.strict) },
-      { label: 'database', value: inputs.database },
+      ...(inputs.database === undefined ? [] : [{ label: 'database', value: inputs.database }]),
     ],
   };
 }
@@ -575,7 +575,7 @@ export function createDbVerifyCommand(
         contractPath: emitted.value.displayPath,
         mode,
         strict,
-        database: maskConnectionUrl(dbConnection),
+        database: typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined,
       });
       const migrationsDir = migrationsDirFor(ctx.config);
       const invocation = cliInvocation(ctx, args.flags.db);

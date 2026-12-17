@@ -60,6 +60,7 @@
   ],
   "exports": {
     "./capabilities": "./dist/capabilities.mjs",
+    "./connection-password": "./dist/connection-password.mjs",
     "./control": "./dist/control.mjs",
     "./runtime": "./dist/runtime.mjs",
     "./package.json": "./package.json"

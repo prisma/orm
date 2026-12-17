@@ -3,6 +3,7 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
+import type { PostgresControlConnection } from '@internal/driver-postgres/control';
 import { typescriptContractEntryWithCapabilities } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
@@ -50,7 +51,7 @@ export interface PostgresConfigOptions<Path extends string = string> {
   readonly contract: string | PostgresContractEntry<Path> | ContractConfig;
   readonly output?: string;
   readonly db?: {
-    readonly connection?: string;
+    readonly connection?: PostgresControlConnection;
     /** Whether commands that change the database store each migration's contract in it. Unset, where the target can store them. */
     readonly ledgerContracts?: boolean;
   };
@@ -144,6 +145,16 @@ function resolveContractConfig(
   };
 }
 
+function dbOf(db: PostgresConfigOptions['db']): PostgresConfigOptions['db'] {
+  if (db === undefined) return db;
+  const { connection, ...rest } = db;
+  return typeof connection === 'object' &&
+    connection !== null &&
+    (connection.url === undefined || connection.url === '')
+    ? rest
+    : db;
+}
+
 /** The PostgreSQL `defineConfig`. */
 export function defineConfig<const Path extends string>(
   options: PostgresConfigOptions<Path>,
@@ -155,7 +166,7 @@ export function defineConfig<const Path extends string>(
     extensions,
     contract: { ...contractConfig, typesModule: contractTypesModule },
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },
-    ...ifDefined('db', options.db),
+    ...ifDefined('db', dbOf(options.db)),
     ...ifDefined('formatter', options.formatter),
   });
 }

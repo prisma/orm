@@ -59,6 +59,7 @@
     "./adapter/runtime": "./dist/adapter__runtime.mjs",
     "./driver": "./dist/driver.mjs",
     "./driver/capabilities": "./dist/driver__capabilities.mjs",
+    "./driver/connection-password": "./dist/driver__connection-password.mjs",
     "./driver/control": "./dist/driver__control.mjs",
     "./driver/runtime": "./dist/driver__runtime.mjs",
     "./target/codec-descriptor": "./dist/target__codec-descriptor.mjs",
