@@ -26,11 +26,27 @@ describe('schemaFor', () => {
       'model Invoice1 {',
       'model InvoiceLine1 {',
     ]);
-    expect(schema).toContain('next         Organization1[]');
-    expect(schema).toContain(
-      'previous     Organization0? @relation(fields: [previousId], references: [id])',
-    );
     expect(schema).not.toContain('Organization2');
+  });
+
+  it('links the organizations of every group in a ring, so each group has the same relations', () => {
+    const schema = schemaFor(20);
+    expect(schema).toContain(
+      'previous     Organization1? @relation("Chain0", fields: [previousId], references: [id])',
+    );
+    expect(schema).toContain('next         Organization1[] @relation("Chain1")');
+    expect(schema).toContain(
+      'previous     Organization0? @relation("Chain1", fields: [previousId], references: [id])',
+    );
+    expect(schema).toContain('next         Organization0[] @relation("Chain0")');
+  });
+
+  it('links the organization of a single group to itself', () => {
+    const schema = schemaFor(10);
+    expect(schema).toContain(
+      'previous     Organization0? @relation("Chain0", fields: [previousId], references: [id])',
+    );
+    expect(schema).toContain('next         Organization0[] @relation("Chain0")');
   });
 
   it('refuses a model count that is not a multiple of ten', () => {

@@ -1,24 +1,20 @@
 const MODELS_PER_GROUP = 10;
 
-function group(g: number): string {
-  const prev = g - 1;
-  const previousOrg =
-    g === 0
-      ? ''
-      : `
-  previousId   Uuid?
-  previous     Organization${prev}? @relation(fields: [previousId], references: [id])`;
-  const nextOrg = `
-  next         Organization${g + 1}[]`;
+function group(g: number, groups: number): string {
+  const previous = (g + groups - 1) % groups;
+  const next = (g + 1) % groups;
   return `model Organization${g} {
   id           Uuid     @id @onCreate(uuid())
   name         String
   slug         String   @unique
   settings     Json?
-  createdAt    DateTime @default(now())${previousOrg}
+  createdAt    DateTime @default(now())
+  previousId   Uuid?
+  previous     Organization${previous}? @relation("Chain${g}", fields: [previousId], references: [id])
+  next         Organization${next}[] @relation("Chain${next}")
   users        User${g}[]
   projects     Project${g}[]
-  invoices     Invoice${g}[]${nextOrg}
+  invoices     Invoice${g}[]
 }
 
 model User${g} {
@@ -156,8 +152,7 @@ export function schemaFor(models: number): string {
     '',
   ];
   for (let g = 0; g < groups; g++) {
-    const text = group(g);
-    parts.push(g === groups - 1 ? text.replace(/\n {2}next +Organization\d+\[\]/, '') : text);
+    parts.push(group(g, groups));
   }
   return parts.join('\n');
 }
