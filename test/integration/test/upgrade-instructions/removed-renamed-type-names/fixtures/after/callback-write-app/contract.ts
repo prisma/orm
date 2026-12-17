@@ -17,3 +17,15 @@ export const reflectsOnType = defineContract({}, ({ type }) => {
 });
 
 export const untouched = defineContract({}, ({ type }) => ({ visits: type.Int2() }));
+
+export const writesThroughConstAlias = defineContract({}, (helpers) => {
+  const type = helpers.type;
+  type.SmallInt = () => 1;
+  return { visits: helpers.type.SmallInt() };
+});
+
+export const writesThroughDestructuredAlias = defineContract({}, (helpers) => {
+  const { type } = helpers;
+  type.SmallInt = () => 1;
+  return { value: helpers.type.SmallInt() };
+});

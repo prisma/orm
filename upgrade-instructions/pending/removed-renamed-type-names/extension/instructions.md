@@ -81,7 +81,7 @@ What it leaves alone:
 
 What it needs: the project's `@prisma/orm-framework`, whose PSL parser it reads schemas with, and its `typescript` package, for contracts. Run it from the project's root after installing dependencies. It loads each package only when the files it is given need it, so a run over schemas alone works without `typescript`.
 
-It checks what it needs and works out every rewrite before it writes any file, so a missing package or a PSL parser it does not expect changes nothing: it says which and stops. A write that fails part way through, such as on a full disk or a read-only file, can leave the files written before it rewritten. Run the script from a clean working tree, and restore the tree with your version control before running it again.
+It checks what it needs and works out every rewrite before it writes any file, so a missing package or a PSL parser it does not expect changes nothing: it says which and stops. A write that fails part way through, such as on a full disk or a read-only file, can leave the files written before it rewritten, and the file it was writing truncated. So run the script from a clean working tree, and restore the tree with your version control before running it again.
 
 A `.prisma` or `.psl` file that no config's contract reads, other than a copy in the `migrations` folder beside a config, such as a fixture a test loads, is reported, not rewritten: the script prints its path and the old names it writes. Rewrite them by hand by the table, for the target the file is for.
 
