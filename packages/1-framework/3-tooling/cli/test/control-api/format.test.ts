@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { executeFormat, resolveNewline } from '../../src/control-api/operations/format';
+import { executeFormat } from '../../src/control-api/operations/format';
 
 function mockConfig(overrides: Record<string, unknown>) {
   return overrides as unknown as PrismaConfig;
@@ -38,18 +38,6 @@ const FORMATTED_PSL = `model User {
 }
 `;
 
-describe('resolveNewline', () => {
-  it('explicit formatter newline wins over os EOL', () => {
-    expect(resolveNewline('CRLF', '\n')).toBe('CRLF');
-    expect(resolveNewline('LF', '\r\n')).toBe('LF');
-  });
-
-  it('falls back to os EOL mapping when newline is absent', () => {
-    expect(resolveNewline(undefined, '\r\n')).toBe('CRLF');
-    expect(resolveNewline(undefined, '\n')).toBe('LF');
-  });
-});
-
 describe('executeFormat', () => {
   let tmpDir = '';
 
@@ -70,11 +58,33 @@ describe('executeFormat', () => {
     const result = await executeFormat({
       config: pslConfig(inputPath),
       cwd: tmpDir,
-      eol: '\n',
     });
 
     expect(result.ok).toBe(true);
     expect(await readFile(inputPath, 'utf-8')).toBe(FORMATTED_PSL);
+  });
+
+  it('writes LF line endings when the config names none, as the language server does', async () => {
+    const inputPath = join(tmpDir, 'schema.prisma');
+    await writeFile(inputPath, MESSY_PSL, 'utf-8');
+
+    const result = await executeFormat({ config: pslConfig(inputPath), cwd: tmpDir });
+
+    expect(result.ok).toBe(true);
+    expect(await readFile(inputPath, 'utf-8')).toBe(FORMATTED_PSL);
+  });
+
+  it('writes the line endings the config names', async () => {
+    const inputPath = join(tmpDir, 'schema.prisma');
+    await writeFile(inputPath, MESSY_PSL, 'utf-8');
+
+    const result = await executeFormat({
+      config: pslConfig(inputPath, { newline: 'CRLF' }),
+      cwd: tmpDir,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(await readFile(inputPath, 'utf-8')).toBe(FORMATTED_PSL.replaceAll('\n', '\r\n'));
   });
 
   it('leaves a typescript source untouched', async () => {
@@ -90,7 +100,6 @@ describe('executeFormat', () => {
         },
       }),
       cwd: tmpDir,
-      eol: '\n',
     });
 
     expect(result.ok).toBe(true);
@@ -112,7 +121,6 @@ describe('executeFormat', () => {
         },
       }),
       cwd: tmpDir,
-      eol: '\n',
     });
 
     expect(result.ok).toBe(true);
@@ -130,7 +138,6 @@ describe('executeFormat', () => {
     const result = await executeFormat({
       config: pslConfig(inputPath),
       cwd: tmpDir,
-      eol: '\n',
     });
 
     expect(result.ok).toBe(false);
@@ -154,7 +161,6 @@ describe('executeFormat', () => {
         },
       }),
       cwd: tmpDir,
-      eol: '\n',
     });
 
     expect(result.ok).toBe(true);
@@ -172,7 +178,6 @@ describe('executeFormat', () => {
     const result = await executeFormat({
       config: pslConfigMulti([a, b]),
       cwd: tmpDir,
-      eol: '\n',
     });
 
     expect(result.ok).toBe(true);
@@ -192,7 +197,7 @@ describe('executeFormat', () => {
     await writeFile(b, MESSY_PSL, 'utf-8');
     await writeFile(join(dir, 'notes.txt'), 'model    X{', 'utf-8');
 
-    const result = await executeFormat({ config: pslConfig(dir), cwd: tmpDir, eol: '\n' });
+    const result = await executeFormat({ config: pslConfig(dir), cwd: tmpDir });
 
     expect(result.ok && result.value).toEqual({ formatted: true, paths: [a, b] });
     expect(await readFile(a, 'utf-8')).toBe(FORMATTED_PSL);
@@ -210,7 +215,6 @@ describe('executeFormat', () => {
     const result = await executeFormat({
       config: pslConfigMulti([a, missing, c]),
       cwd: tmpDir,
-      eol: '\n',
     });
 
     expect(result.ok).toBe(false);
@@ -231,7 +235,6 @@ describe('executeFormat', () => {
       const result = await executeFormat({
         config: pslConfig(inputPath),
         cwd: tmpDir,
-        eol: '\n',
       });
 
       expect(result.ok).toBe(false);
