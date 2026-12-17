@@ -4066,5 +4066,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "178b9a980dec2088",
     "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "type",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1b4530a70b9b2349",
+    "reason": "The `type` helpers lose the type names renamed during the release candidates: `type.SmallInt()`, `type.BigIntNumber()`, `type.Numeric()`, `type.UnboundedInt()`, `type.Real()`, `type.VarChar()`, `type.VarBit()` and `type.sql.String()`. Call `type.Int2()`, `type.Int8Number()`, `type.NumericString()`, `type.NumericBigInt()`, `type.Float4()`, `type.Varchar()`, `type.Varbit()` and `type.sql.Varchar()`; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]

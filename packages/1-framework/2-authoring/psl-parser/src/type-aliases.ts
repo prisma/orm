@@ -59,7 +59,7 @@ export type TypeAliasBase = NonExhaustive<
 export interface TypeAlias {
   readonly symbol: NamedTypeSymbol;
   readonly base: TypeAliasBase;
-  /** The base as written, such as `VarChar(64)`'s `VarChar` or an enum's name. */
+  /** The base as written, such as `Varchar(64)`'s `Varchar` or an enum's name. */
   readonly baseName: string;
   readonly baseResolution: Resolution;
   /** The alias's `@default`, `@onCreate` and `@onUpdate`. */

@@ -13,7 +13,7 @@ import { rejectionShape } from './error-shape';
 import type { Contract } from './fixtures/decimal-sqlite/generated/contract';
 import contractJson from './fixtures/decimal-sqlite/generated/contract.json' with { type: 'json' };
 
-describe('integration/Decimal and BigIntNumber on sqlite', () => {
+describe('integration/Decimal and IntegerNumber on sqlite', () => {
   let directory: string | undefined;
   let database: DatabaseSync | undefined;
   let client: SqliteClient<Contract> | undefined;
@@ -68,7 +68,7 @@ describe('integration/Decimal and BigIntNumber on sqlite', () => {
     if (directory !== undefined) rmSync(directory, { recursive: true, force: true });
   });
 
-  it('emits sqlite/decimal@1 for Decimal and sqlite/integer@1 for BigIntNumber', () => {
+  it('emits sqlite/decimal@1 for Decimal and sqlite/integer@1 for IntegerNumber', () => {
     const columns = contractJson.storage.namespaces.unbound.entries.table.invoice.columns;
     expect({
       total: columns.total.codecId,
@@ -139,7 +139,7 @@ describe('integration/Decimal and BigIntNumber on sqlite', () => {
     });
   });
 
-  it('refuses to write a BigIntNumber past the safe integer range', async () => {
+  it('refuses to write an IntegerNumber past the safe integer range', async () => {
     const shape = await rejectionShape(
       invoices().create({ id: 3, total: '1', rebate: null, visits: 9007199254740992 }),
     );
