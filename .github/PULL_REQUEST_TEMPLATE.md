@@ -16,6 +16,22 @@ Before you submit:
 
 <!-- One or two sentences focused on *why* the change exists, not file-by-file *what*. -->
 
+## Kind of change
+
+<!-- Tick every kind of change this pull request contains, at least one. The release notes list each change under its kind, and the "Kind of change stated" check fails until a kind is ticked. docs/releases/README.md, under "Kinds of change", says how to choose. -->
+
+- [ ] **No change to behaviour**: refactoring, tests, docs, CI or internal code; nothing a user can observe changes. Tick no other box with it.
+- [ ] **New feature**: a new API, command, option or capability. Existing behaviour is unchanged.
+- [ ] **Bug fix**: the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended.
+- [ ] **Change to undocumented detail**: changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, the wording of an error message, human-readable output, or timing.
+- [ ] **Security fix**: fixes a vulnerability. Tick it instead of Breaking change, even when the fix changes behaviour the reference documentation describes.
+- [ ] **Dropped support**: drops a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it. Tick it instead of Breaking change.
+- [ ] **Breaking change**: changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only before release 8.0, in a new major version, or to something below GA.
+
+Also tick this when it applies:
+
+- [ ] **Rejects input that an earlier release accepted**: config, schema, CLI arguments or query input that worked before now fails. Tick a kind above as well. For schema, config or command input, that kind is Bug fix (it was accepted by mistake), Security fix or Dropped support, and otherwise Breaking change, never Change to undocumented detail.
+
 ## Testing performed
 
 <!-- List the suites you ran. Examples:
