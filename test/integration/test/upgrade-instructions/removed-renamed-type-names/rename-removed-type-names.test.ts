@@ -33,7 +33,7 @@ const EXPECTED_STDOUT = [
   'one-line-types-app/schema.prisma: rewrote 3 type names.',
   ONE_LINE,
   'parser-cases-app/schema.prisma: rewrote 1 type name.',
-  'parser-cases-app/src/contract.ts: rewrote 7 type helper calls.',
+  'parser-cases-app/src/contract.ts: rewrote 8 type helper calls.',
   'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
   'postgres-app/prisma/schema.prisma: rewrote 10 type names.',
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',

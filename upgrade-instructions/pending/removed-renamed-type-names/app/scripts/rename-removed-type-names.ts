@@ -4,7 +4,7 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. Comments, strings and backtick literals in a schema are left as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. Code in strings, comments, regular expressions and template text is not a call, so it stays.
+ * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. Comments, strings and backtick literals in a schema are left as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. It follows bindings, not names, so a parameter or variable of the same name that shadows one of these is left alone. Code in strings, comments, regular expressions and template text is not a call, so it stays.
  *
  * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. An alias of the same name whose base is the old type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
@@ -287,11 +287,10 @@ function scriptKindOf(ts: typeof TypeScript, file: string): TypeScript.ScriptKin
   return /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
 }
 
-/** A name that holds a contract builder's `type` helpers: `type` itself (`identifier`), or an object whose `type` property holds them (`helpers`), within `scope`. */
+/** A binding that holds a contract builder's `type` helpers: `type` itself (`identifier`), or an object whose `type` property holds them (`helpers`). */
 interface Receiver {
   readonly kind: 'identifier' | 'helpers';
-  readonly name: string;
-  readonly scope: TypeScript.Node;
+  readonly symbol: TypeScript.Symbol;
   readonly target: Target;
 }
 
@@ -306,9 +305,21 @@ function rewriteContract(file: string, text: string): Rewrite {
     true,
     scriptKindOf(ts, file),
   );
-  const defines = new Map<string, Target>();
-  const namespaces = new Map<string, Target>();
+  const options = { allowJs: true, noLib: true, noResolve: true, types: [] };
+  const host = ts.createCompilerHost(options);
+  host.getSourceFile = (name) => (name === file ? source : undefined);
+  host.fileExists = (name) => name === file;
+  host.readFile = (name) => (name === file ? text : undefined);
+  const checker = ts.createProgram([file], options, host).getTypeChecker();
+  const symbolOf = (node: TypeScript.Node) => checker.getSymbolAtLocation(node);
+
+  const defines = new Map<TypeScript.Symbol, Target>();
+  const namespaces = new Map<TypeScript.Symbol, Target>();
   const receivers: Receiver[] = [];
+  const add = (kind: Receiver['kind'], name: TypeScript.Node, target: Target) => {
+    const symbol = symbolOf(name);
+    if (symbol !== undefined) receivers.push({ kind, symbol, target });
+  };
 
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
@@ -319,42 +330,50 @@ function rewriteContract(file: string, text: string): Rewrite {
     const bindings = statement.importClause?.namedBindings;
     if (target === undefined || target === 'mongo' || bindings === undefined) continue;
     if (ts.isNamespaceImport(bindings)) {
-      namespaces.set(bindings.name.text, target);
-      receivers.push({ kind: 'helpers', name: bindings.name.text, scope: source, target });
+      const symbol = symbolOf(bindings.name);
+      if (symbol !== undefined) namespaces.set(symbol, target);
+      add('helpers', bindings.name, target);
       continue;
     }
     for (const element of bindings.elements) {
       const imported = (element.propertyName ?? element.name).text;
-      if (imported === 'defineContract') defines.set(element.name.text, target);
-      if (imported === 'type') {
-        receivers.push({ kind: 'identifier', name: element.name.text, scope: source, target });
-      }
+      const symbol = symbolOf(element.name);
+      if (imported === 'defineContract' && symbol !== undefined) defines.set(symbol, target);
+      if (imported === 'type') add('identifier', element.name, target);
     }
   }
   if (defines.size === 0 && namespaces.size === 0 && receivers.length === 0) return unchanged;
 
-  const within = (node: TypeScript.Node, scope: TypeScript.Node) =>
-    node.pos >= scope.pos && node.end <= scope.end;
-  const holderOf = (expression: TypeScript.Expression): Receiver | undefined =>
-    ts.isIdentifier(expression)
-      ? receivers.find(
-          (receiver) =>
-            receiver.kind === 'helpers' &&
-            receiver.name === expression.text &&
-            within(expression, receiver.scope),
-        )
-      : undefined;
+  const find = (kind: Receiver['kind'], node: TypeScript.Node): Receiver | undefined => {
+    const symbol = symbolOf(node);
+    return symbol === undefined
+      ? undefined
+      : receivers.find((receiver) => receiver.kind === kind && receiver.symbol === symbol);
+  };
 
   const defineTarget = (callee: TypeScript.Expression): Target | undefined => {
-    if (ts.isIdentifier(callee)) return defines.get(callee.text);
+    if (ts.isIdentifier(callee)) {
+      const symbol = symbolOf(callee);
+      return symbol === undefined ? undefined : defines.get(symbol);
+    }
     if (
       ts.isPropertyAccessExpression(callee) &&
       callee.name.text === 'defineContract' &&
       ts.isIdentifier(callee.expression)
     ) {
-      return namespaces.get(callee.expression.text);
+      const symbol = symbolOf(callee.expression);
+      return symbol === undefined ? undefined : namespaces.get(symbol);
     }
     return undefined;
+  };
+
+  const addTypeBindings = (pattern: TypeScript.ObjectBindingPattern, target: Target) => {
+    for (const element of pattern.elements) {
+      const key = element.propertyName ?? element.name;
+      if (ts.isIdentifier(key) && key.text === 'type' && ts.isIdentifier(element.name)) {
+        add('identifier', element.name, target);
+      }
+    }
   };
 
   const collect = (node: TypeScript.Node): void => {
@@ -365,79 +384,40 @@ function rewriteContract(file: string, text: string): Rewrite {
           if (!ts.isArrowFunction(argument) && !ts.isFunctionExpression(argument)) continue;
           const [helpers] = argument.parameters;
           if (helpers === undefined) continue;
-          if (ts.isIdentifier(helpers.name)) {
-            receivers.push({ kind: 'helpers', name: helpers.name.text, scope: argument, target });
-          } else if (ts.isObjectBindingPattern(helpers.name)) {
-            for (const element of helpers.name.elements) {
-              const key = element.propertyName ?? element.name;
-              if (ts.isIdentifier(key) && key.text === 'type' && ts.isIdentifier(element.name)) {
-                receivers.push({
-                  kind: 'identifier',
-                  name: element.name.text,
-                  scope: argument,
-                  target,
-                });
-              }
-            }
+          if (ts.isIdentifier(helpers.name)) add('helpers', helpers.name, target);
+          else if (ts.isObjectBindingPattern(helpers.name)) {
+            addTypeBindings(helpers.name, target);
           }
         }
       }
     }
     if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
       const init = node.initializer;
-      if (ts.isObjectBindingPattern(node.name)) {
-        const holder = holderOf(init);
-        if (holder !== undefined) {
-          for (const element of node.name.elements) {
-            const key = element.propertyName ?? element.name;
-            if (ts.isIdentifier(key) && key.text === 'type' && ts.isIdentifier(element.name)) {
-              receivers.push({
-                kind: 'identifier',
-                name: element.name.text,
-                scope: holder.scope,
-                target: holder.target,
-              });
-            }
-          }
-        }
+      if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(init)) {
+        const holder = find('helpers', init);
+        if (holder !== undefined) addTypeBindings(node.name, holder.target);
       } else if (
         ts.isIdentifier(node.name) &&
         ts.isPropertyAccessExpression(init) &&
-        init.name.text === 'type'
+        init.name.text === 'type' &&
+        ts.isIdentifier(init.expression)
       ) {
-        const holder = holderOf(init.expression);
-        if (holder !== undefined) {
-          receivers.push({
-            kind: 'identifier',
-            name: node.name.text,
-            scope: holder.scope,
-            target: holder.target,
-          });
-        }
+        const holder = find('helpers', init.expression);
+        if (holder !== undefined) add('identifier', node.name, holder.target);
       }
     }
     ts.forEachChild(node, collect);
   };
   collect(source);
+
   const receiverTarget = (expression: TypeScript.Expression): Target | undefined => {
-    for (const receiver of receivers) {
-      if (!within(expression, receiver.scope)) continue;
-      if (
-        receiver.kind === 'identifier' &&
-        ts.isIdentifier(expression) &&
-        expression.text === receiver.name
-      ) {
-        return receiver.target;
-      }
-      if (
-        receiver.kind === 'helpers' &&
-        ts.isPropertyAccessExpression(expression) &&
-        expression.name.text === 'type' &&
-        ts.isIdentifier(expression.expression) &&
-        expression.expression.text === receiver.name
-      ) {
-        return receiver.target;
-      }
+    if (ts.isIdentifier(expression)) return find('identifier', expression)?.target;
+    if (
+      ts.isPropertyAccessExpression(expression) &&
+      expression.name.text === 'type' &&
+      ts.isIdentifier(expression.expression)
+    ) {
+      return find('helpers', expression.expression)?.target;
     }
     return undefined;
   };

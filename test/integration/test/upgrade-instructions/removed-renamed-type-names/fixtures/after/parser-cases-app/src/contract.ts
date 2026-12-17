@@ -22,3 +22,18 @@ export const rebound = pg.defineContract({}, (helpers) => {
   const t = helpers.type;
   return { code: type.Varchar(3), ratio: t.Float4() };
 });
+
+export const shadowed = pg.defineContract({}, ({ field, type }) => {
+  const useCustom = (type: { SmallInt: () => number }) => type.SmallInt();
+  const inner = () => {
+    const type = { Real: () => 1 };
+    return type.Real();
+  };
+  try {
+    inner();
+  } catch (type) {
+    type.VarChar();
+  }
+  for (const type of [{ VarBit: () => 0 }]) type.VarBit();
+  return { useCustom, kept: field.column(type.Int2()) };
+});
