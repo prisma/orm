@@ -14,6 +14,8 @@ const requiringBatches = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
 });
 
+const leavingOutTheDriver = defineContract({ requiredCapabilities: [...postgres18] });
+
 function spyLog() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 }
@@ -24,6 +26,14 @@ const notProvided = {
   missing: ['conn.pipelining'],
   message:
     "Your contract requires `conn.pipelining`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.",
+};
+
+const notRequired = {
+  code: 'CONTRACT.CAPABILITIES_NOT_REQUIRED',
+  scope: 'stack-verification',
+  notRequired: ['conn.interactiveTransactions'],
+  message:
+    "This client's connection provides `conn.interactiveTransactions`, which your contract declares no dependency on, so the features that need it are unavailable. To enable them, add it to your contract's required capabilities.",
 };
 
 // Typed as any contract, so the compile-time check, tested in stack-capabilities.types.test-d.ts, leaves the run-time one to be seen.
@@ -46,9 +56,16 @@ describe('postgres() checks its stack against the contract when its runtime is c
     expect(log.warn.mock.calls).toEqual([[notProvided]]);
   });
 
+  it('warns once, naming each capability the driver provides that the contract leaves out', async () => {
+    const log = spyLog();
+    await runtimeCreatedFor(leavingOutTheDriver, { log });
+    expect(log.warn.mock.calls).toEqual([[notRequired]]);
+  });
+
   it('warns nothing when the signature check is turned off', async () => {
     const log = spyLog();
     await runtimeCreatedFor(requiringBatches, { log, verifyContractSignature: false });
+    await runtimeCreatedFor(leavingOutTheDriver, { log, verifyContractSignature: false });
     expect(log.warn).not.toHaveBeenCalled();
   });
 

@@ -126,7 +126,7 @@ import {
 } from './runtime-transaction';
 import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
-import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
+import { warnOfConnectionCapabilities } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
 import {
   createTransactionStart,
@@ -392,7 +392,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
 
     super({ middleware: middleware ?? [], ctx: sqlCtx });
-    warnOfCapabilitiesNotProvided(
+    warnOfConnectionCapabilities(
       context.contract,
       { adapter: adapter.profile, driver },
       { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
