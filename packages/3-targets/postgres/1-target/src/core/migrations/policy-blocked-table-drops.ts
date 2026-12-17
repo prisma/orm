@@ -44,19 +44,16 @@ function droppedTableOf(
   return PostgresTableSchemaNode.is(issue.actual) ? issue.actual : undefined;
 }
 
-/**
- * Groups `keys` into strongly connected components of `uses`: tables that reach each other through
- * the tables their policies use.
- */
-function stronglyConnected(
+/** The keys of `keys` that lie on a cycle of `uses`, by Tarjan's strongly connected components. */
+function keysOnCycles(
   keys: readonly string[],
   uses: ReadonlyMap<string, ReadonlySet<string>>,
-): readonly (readonly string[])[] {
+): ReadonlySet<string> {
   const index = new Map<string, number>();
   const lowLink = new Map<string, number>();
   const stack: string[] = [];
   const onStack = new Set<string>();
-  const components: string[][] = [];
+  const onCycles = new Set<string>();
   const visit = (key: string): void => {
     index.set(key, index.size);
     lowLink.set(key, index.get(key) ?? 0);
@@ -77,79 +74,76 @@ function stronglyConnected(
       component.push(member);
       if (member === key) break;
     }
-    components.push(component);
+    if (component.length > 1) for (const member of component) onCycles.add(member);
   };
   for (const key of keys) {
     if (!index.has(key)) visit(key);
   }
-  return components;
+  return onCycles;
+}
+
+function isAtOrWithin(path: readonly string[], ancestor: readonly string[]): boolean {
+  return (
+    path.length >= ancestor.length && ancestor.every((segment, index) => path[index] === segment)
+  );
 }
 
 /**
- * Plans the drops of tables whose policies use other dropped tables. Postgres refuses to drop a
+ * Orders the drops of tables whose policies use other dropped tables. Postgres refuses to drop a
  * table while a policy on another table uses it, and a table's own policies go with it, so a table
- * is dropped before each other dropped table its policies use. Tables that use each other through
- * their policies, in a cycle of any length, can't be ordered that way: their policies that use
- * another table of the cycle are dropped first. Those drops still count as access changes under
- * the data protection policy: `access-widening-with-consent` asks for consent, and
- * `access-widening-forbidden` refuses the plan, so the tables have to be dropped by hand.
+ * is dropped before each other dropped table its policies use. Tables that need each other dropped
+ * first, through their policies or their policies and foreign keys, can't be ordered that way. They
+ * get no order here, and `policyBlockedTableDrops` refuses the plan: dropping their policies to
+ * break the cycle would change who can read or write rows.
  */
-export function planTableDropsByPolicyUse(issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[]): {
-  readonly issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[];
-  readonly policyDrops: readonly DropPostgresRlsPolicyCall[];
-} {
-  const dropped = new Map<
-    string,
-    {
-      readonly issue: SchemaDiffIssue<SqlSchemaDiffNode>;
-      readonly table: PostgresTableSchemaNode;
-      readonly schemaName: string;
-    }
-  >();
+export function orderTableDropsByPolicyUse(
+  issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
+): readonly SchemaDiffIssue<SqlSchemaDiffNode>[] {
+  const dropped = new Map<string, SchemaDiffIssue<SqlSchemaDiffNode>>();
   for (const issue of issues) {
     const table = droppedTableOf(issue);
     const schemaName = issue.path[1];
     if (table !== undefined && schemaName !== undefined) {
-      dropped.set(addressKey({ schemaName, tableName: table.name }), { issue, table, schemaName });
+      dropped.set(addressKey({ schemaName, tableName: table.name }), issue);
     }
   }
-  const droppedUsesOf = (policy: PostgresPolicySchemaNode): readonly string[] =>
-    tablesUsedBy(policy)
-      .map(addressKey)
-      .filter((key) => dropped.has(key));
-  const uses = new Map(
-    [...dropped].map(([key, { table }]) => [key, new Set(table.policies.flatMap(droppedUsesOf))]),
-  );
-  const componentOf = new Map<string, number>();
-  stronglyConnected([...dropped.keys()], uses).forEach((component, position) => {
-    if (component.length > 1) for (const key of component) componentOf.set(key, position);
-  });
-  const sameCycle = (from: string, to: string) =>
-    componentOf.has(from) && componentOf.get(from) === componentOf.get(to);
-
-  const policyDrops = [...dropped].flatMap(([key, { table, schemaName }]) =>
-    table.policies
-      .filter((policy) => droppedUsesOf(policy).some((used) => sameCycle(key, used)))
-      .map((policy) => new DropPostgresRlsPolicyCall(schemaName, table.name, policy.name)),
-  );
-  return {
-    issues: issues.map((issue) => {
-      const schemaName = issue.path[1];
+  const policyUses = new Map(
+    [...dropped].map(([key, issue]) => {
       const table = droppedTableOf(issue);
-      if (table === undefined || schemaName === undefined) return issue;
-      const key = addressKey({ schemaName, tableName: table.name });
-      const extra = [...(uses.get(key) ?? [])]
-        .filter((used) => !sameCycle(key, used))
-        .flatMap((used) => {
-          const target = dropped.get(used);
-          return target === undefined ? [] : [target.issue.path];
-        });
-      return extra.length === 0
-        ? issue
-        : { ...issue, dependsOn: [...(issue.dependsOn ?? []), ...extra] };
+      const used = (table?.policies ?? [])
+        .flatMap(tablesUsedBy)
+        .map(addressKey)
+        .filter((usedKey) => usedKey !== key && dropped.has(usedKey));
+      return [key, new Set(used)];
     }),
-    policyDrops,
-  };
+  );
+  const droppedKeyAt = (path: readonly string[]): string | undefined =>
+    [...dropped].find(([, issue]) => isAtOrWithin(path, issue.path))?.[0];
+  const allUses = new Map(
+    [...dropped].map(([key, issue]) => {
+      const existing = (issue.dependsOn ?? []).flatMap((path) => {
+        const usedKey = droppedKeyAt(path);
+        return usedKey === undefined || usedKey === key ? [] : [usedKey];
+      });
+      return [key, new Set([...existing, ...(policyUses.get(key) ?? [])])];
+    }),
+  );
+  const onCycles = keysOnCycles([...dropped.keys()], allUses);
+
+  return issues.map((issue) => {
+    const schemaName = issue.path[1];
+    const table = droppedTableOf(issue);
+    if (table === undefined || schemaName === undefined) return issue;
+    const key = addressKey({ schemaName, tableName: table.name });
+    if (onCycles.has(key)) return issue;
+    const extra = [...(policyUses.get(key) ?? [])].flatMap((used) => {
+      const target = dropped.get(used);
+      return target === undefined ? [] : [target.path];
+    });
+    return extra.length === 0
+      ? issue
+      : { ...issue, dependsOn: [...(issue.dependsOn ?? []), ...extra] };
+  });
 }
 
 function blockedDropConflict(input: {

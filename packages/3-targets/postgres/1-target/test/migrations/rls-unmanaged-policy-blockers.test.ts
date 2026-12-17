@@ -2,7 +2,7 @@
  * A live policy the plan leaves alone can use a table the plan drops: Postgres then refuses the
  * `DROP TABLE` (2BP01). The planner never drops such a policy to clear the way, since dropping a
  * policy changes who can read or write rows. It orders the drops so a policy goes with its own
- * table first, and otherwise refuses the plan.
+ * table first. Where that order is impossible, as in a cycle, it refuses the plan.
  */
 
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
@@ -17,7 +17,6 @@ import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { recordedAccessChangesOf } from '../../src/core/migrations/access-changes';
 import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';
 import { PostgresRlsEnablement } from '../../src/core/postgres-rls-enablement';
 import { PostgresRlsPolicy } from '../../src/core/postgres-rls-policy';
@@ -239,79 +238,68 @@ describe('a policy the plan leaves alone that uses a table the plan drops', () =
   });
 });
 
-describe('dropped tables whose policies use each other', () => {
+describe('dropped tables that need each other dropped first', () => {
   const uses = (from: string, to: string) =>
     liveTable(from, [policyUsing('public', from, { schemaName: 'public', tableName: to })]);
 
-  const usesBoth = (from: string, first: string, second: string) =>
-    liveTable(from, [
-      policyUsing('public', from, { schemaName: 'public', tableName: first }),
-      policyUsing('public', from, { schemaName: 'public', tableName: second }, `${from}_also`),
-    ]);
+  const blockingPolicies = (result: ReturnType<typeof plan>) =>
+    result.kind === 'failure'
+      ? result.conflicts.map(({ kind, location }) => [kind, location?.rlsPolicy])
+      : result.kind;
 
-  it('reports each policy drop of a cycle as an access change', async () => {
+  it('refuses a two-table cycle of policies and drops no policy', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
       public: [liveTable('kept'), uses('left', 'right'), uses('right', 'left')],
     });
 
-    const ops = await planOps(contract, schema);
-
-    expect(recordedAccessChangesOf(JSON.parse(JSON.stringify(ops)))).toEqual([
-      { operationIndex: 0, subject: { kind: 'storage', name: 'public.left' }, widens: false },
-      { operationIndex: 1, subject: { kind: 'storage', name: 'public.right' }, widens: false },
+    expect(blockingPolicies(plan(contract, schema))).toEqual([
+      ['rlsPolicyIncompatible', 'right_read_a1b2c3d4'],
     ]);
   });
 
-  it('drops a table that uses a cycle before the cycle', async () => {
+  it('refuses a three-table cycle of policies', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
-      public: [liveTable('kept'), uses('a', 'b'), uses('b', 'a'), uses('tail', 'a')],
+      public: [liveTable('kept'), uses('a', 'b'), uses('b', 'c'), uses('c', 'a')],
     });
 
-    expect(await planOpIds(contract, schema)).toEqual([
-      'rlsPolicy.public.a.a_read_a1b2c3d4.drop',
-      'rlsPolicy.public.b.b_read_a1b2c3d4.drop',
-      'dropTable.b',
-      'dropTable.tail',
-      'dropTable.a',
+    expect(blockingPolicies(plan(contract, schema))).toEqual([
+      ['rlsPolicyIncompatible', 'c_read_a1b2c3d4'],
     ]);
   });
 
-  it('drops a cycle before a table the cycle uses', async () => {
+  it('refuses a cycle of a foreign key and a policy', () => {
     const contract = contractDeclaring({ public: ['kept'] });
-    const schema = liveDatabase({
-      public: [liveTable('kept'), uses('a', 'b'), usesBoth('b', 'a', 'tail'), liveTable('tail')],
+    const referencing = new PostgresTableSchemaNode({
+      name: 'a',
+      columns: {
+        id: introspectedColumn({ name: 'id', typeText: 'int4', nullable: false }),
+        b_id: introspectedColumn({ name: 'b_id', typeText: 'int4', nullable: false }),
+      },
+      primaryKey: { columns: ['id'] },
+      foreignKeys: [
+        {
+          columns: ['b_id'],
+          referencedTable: 'b',
+          referencedSchema: 'public',
+          referencedColumns: ['id'],
+          dependsOn: [tableRef('public', 'b')],
+        },
+      ],
+      uniques: [],
+      indexes: [],
+      policies: [],
+      rlsEnabled: false,
     });
+    const schema = liveDatabase({ public: [liveTable('kept'), referencing, uses('b', 'a')] });
 
-    expect(await planOpIds(contract, schema)).toEqual([
-      'rlsPolicy.public.a.a_read_a1b2c3d4.drop',
-      'rlsPolicy.public.b.b_read_a1b2c3d4.drop',
-      'dropTable.a',
-      'dropTable.b',
-      'dropTable.tail',
+    expect(blockingPolicies(plan(contract, schema))).toEqual([
+      ['rlsPolicyIncompatible', 'b_read_a1b2c3d4'],
     ]);
   });
 
-  it('drops the policies of two separate cycles, then the tables', async () => {
-    const contract = contractDeclaring({ public: ['kept'] });
-    const schema = liveDatabase({
-      public: [liveTable('kept'), uses('a', 'b'), uses('b', 'a'), uses('c', 'd'), uses('d', 'c')],
-    });
-
-    expect(await planOpIds(contract, schema)).toEqual([
-      'rlsPolicy.public.a.a_read_a1b2c3d4.drop',
-      'rlsPolicy.public.b.b_read_a1b2c3d4.drop',
-      'rlsPolicy.public.c.c_read_a1b2c3d4.drop',
-      'rlsPolicy.public.d.d_read_a1b2c3d4.drop',
-      'dropTable.a',
-      'dropTable.b',
-      'dropTable.c',
-      'dropTable.d',
-    ]);
-  });
-
-  it('drops neither the tables nor the policies of a cycle the control policy keeps', async () => {
+  it('keeps a cycle the control policy keeps', async () => {
     const contract: Contract<SqlStorage> = {
       ...contractDeclaring({ public: ['kept'] }),
       defaultControlPolicy: 'tolerated',
@@ -323,33 +311,14 @@ describe('dropped tables whose policies use each other', () => {
     expect(await planOpIds(contract, schema)).toEqual([]);
   });
 
-  it('drops the policies of a two-table cycle, then the tables', async () => {
+  it('orders tables outside a cycle of policies and refuses the cycle', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
-      public: [liveTable('kept'), uses('left', 'right'), uses('right', 'left')],
+      public: [liveTable('kept'), uses('a', 'b'), uses('b', 'a'), uses('tail', 'a')],
     });
 
-    expect(await planOpIds(contract, schema)).toEqual([
-      'rlsPolicy.public.left.left_read_a1b2c3d4.drop',
-      'rlsPolicy.public.right.right_read_a1b2c3d4.drop',
-      'dropTable.left',
-      'dropTable.right',
-    ]);
-  });
-
-  it('drops the policies of a three-table cycle, then the tables', async () => {
-    const contract = contractDeclaring({ public: ['kept'] });
-    const schema = liveDatabase({
-      public: [liveTable('kept'), uses('a', 'b'), uses('b', 'c'), uses('c', 'a')],
-    });
-
-    expect(await planOpIds(contract, schema)).toEqual([
-      'rlsPolicy.public.a.a_read_a1b2c3d4.drop',
-      'rlsPolicy.public.b.b_read_a1b2c3d4.drop',
-      'rlsPolicy.public.c.c_read_a1b2c3d4.drop',
-      'dropTable.a',
-      'dropTable.b',
-      'dropTable.c',
+    expect(blockingPolicies(plan(contract, schema))).toEqual([
+      ['rlsPolicyIncompatible', 'a_read_a1b2c3d4'],
     ]);
   });
 });
