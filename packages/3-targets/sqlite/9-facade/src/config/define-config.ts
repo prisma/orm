@@ -25,10 +25,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
-import {
-  driverCapabilityList,
-  requiredCapabilityLists,
-} from '../contract/required-capability-lists';
+import { capabilityLists, requiredCapabilityLists } from '../contract/required-capability-lists';
 import {
   configModule,
   contractBuilderModule,
@@ -118,7 +115,7 @@ function typescriptContractOf(entry: UntypedEntry, output: string): ContractConf
       target: sqlitePackRef,
       contractBuilderModule,
     }),
-    driverCapabilityList,
+    capabilityLists.driver,
     { kind: 'defineContract', module: contractBuilderModule },
     entry.path,
   );
@@ -145,7 +142,7 @@ function prismaSchemaContractOf(
                 RequiredCapabilities,
                 'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
               >(entry.requiredCapabilities),
-              `beside the contract path '${entry.path}' in the config`,
+              entry.path,
               requiredCapabilityLists,
             ),
       ),
@@ -155,7 +152,7 @@ function prismaSchemaContractOf(
         message: capabilitiesBlockMissing(requiredCapabilityLists),
       },
     }),
-    driverCapabilityList,
+    capabilityLists.driver,
     entry.requiredCapabilities === undefined
       ? { kind: 'block' }
       : { kind: 'besideTheContractPath', path: entry.path, module: configModule },

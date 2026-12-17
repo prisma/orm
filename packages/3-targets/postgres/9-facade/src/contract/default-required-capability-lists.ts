@@ -1,10 +1,13 @@
 import { POSTGRES_NEWEST_VERSION } from '@internal/target-postgres/server-version-range';
 
-/** The name this package exports the driver's list under, which the warning of a contract that requires no connection capability tells the author to include. */
-export const driverCapabilityList = 'postgresDriver';
+/** The names this package exports the newest PostgreSQL version's list and the driver's list under. The warning of a contract that requires no connection capability tells the author to include the driver's. */
+export const capabilityLists = {
+  newestVersion: `postgres${POSTGRES_NEWEST_VERSION}`,
+  driver: 'postgresDriver',
+} as const;
 
-/** The lists `init` writes into a new project, by the names this package exports them under: the newest PostgreSQL version's and the driver's. A contract that lists no required capabilities requires these. */
+/** The lists `init` writes into a new project: the newest PostgreSQL version's and the driver's. A contract that lists no required capabilities requires these. */
 export const defaultRequiredCapabilityLists = [
-  `postgres${POSTGRES_NEWEST_VERSION}`,
-  driverCapabilityList,
+  capabilityLists.newestVersion,
+  capabilityLists.driver,
 ] as const;

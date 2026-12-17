@@ -196,7 +196,7 @@ export function createMysqlDefineConfig<TargetId extends string>(
                     RequiredCapabilities,
                     'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
                   >(listed),
-                  `beside the contract path '${entry.path}' in the config`,
+                  entry.path,
                   lists,
                 ),
           ),

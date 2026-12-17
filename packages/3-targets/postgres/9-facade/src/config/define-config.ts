@@ -28,8 +28,8 @@ import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
 import { hasDefaultRequiredCapabilities } from '../contract/contract-capabilities';
 import {
+  capabilityLists,
   defaultRequiredCapabilityLists,
-  driverCapabilityList,
 } from '../contract/default-required-capability-lists';
 import { capabilityListPlaceOf } from './capability-list-places';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
@@ -120,7 +120,7 @@ function contractConfigFromEntry(
         inDefineContract(entry.path),
         hasDefaultRequiredCapabilities,
       ),
-      driverCapabilityList,
+      capabilityLists.driver,
       listInDefineContract,
       entry.path,
     );
@@ -135,11 +135,7 @@ function contractConfigFromEntry(
       'requiredCapabilities',
       listed === undefined
         ? undefined
-        : requiredCapabilitiesBesideSchemaFor(
-            listed,
-            `beside the contract path '${entry.path}' in the config`,
-            defaultRequiredCapabilityLists,
-          ),
+        : requiredCapabilitiesBesideSchemaFor(listed, entry.path, defaultRequiredCapabilityLists),
     ),
     composedExtensionPackRefs: extensions,
     capabilityMixins,
@@ -147,7 +143,7 @@ function contractConfigFromEntry(
   });
   return warnWhenNoConnectionCapability(
     warnWhenPrismaSchemaDefaulted(config, entry.path),
-    driverCapabilityList,
+    capabilityLists.driver,
     listed === undefined
       ? inTheBlock
       : { kind: 'besideTheContractPath', path: entry.path, module: configModule },
@@ -184,7 +180,7 @@ function resolveContractConfig(
       defaultRequiredCapabilitiesOfReadySource(contract, rebuild, (ready) =>
         refuseOtherTargetOnLoad(ready, postgresContractTarget),
       ),
-      driverCapabilityList,
+      capabilityLists.driver,
       placeOfReadySource(contract, rebuild),
       firstInput ?? 'typescriptContract',
     ),

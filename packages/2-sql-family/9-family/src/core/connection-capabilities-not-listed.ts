@@ -1,6 +1,7 @@
 import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/config-types';
 import { CONNECTION } from '@internal/sql-contract/capability-providers';
 import { capabilityKeysProvidedBy } from '@internal/sql-contract/family-wiring';
+import { besideTheContractPath } from '@internal/sql-contract/required-capabilities';
 
 /**
  * Where the author writes a contract's required capabilities: a Prisma schema's `capabilities` block, or a TypeScript list whose lists are imported from `module`. The list is in `defineContract`, beside a Prisma schema's `path` in the config, or in the options of `source`, the call that builds the contract source, such as `prisma7Schema('prisma/schema.prisma')`.
@@ -18,7 +19,7 @@ function whereTheListIs(place: ListPlace): string {
     case 'defineContract':
       return 'in defineContract';
     case 'besideTheContractPath':
-      return `beside the contract path '${place.path}' in the config`;
+      return besideTheContractPath(place.path);
     case 'sourceOptions':
       return `in the options of ${place.source}`;
   }

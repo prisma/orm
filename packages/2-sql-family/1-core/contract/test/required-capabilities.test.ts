@@ -65,11 +65,12 @@ describe('requiredCapabilitiesFor', () => {
 });
 
 describe('requiredCapabilitiesBesideSchemaFor', () => {
+  const path = './prisma/contract.prisma';
   const where = "beside the contract path './prisma/contract.prisma' in the config";
 
   it('refuses an empty list with the capabilities block to add in its place', () => {
     expect(() =>
-      requiredCapabilitiesBesideSchemaFor([], where, ['mysql8_4', 'mysqlDriver']),
+      requiredCapabilitiesBesideSchemaFor([], path, ['mysql8_4', 'mysqlDriver']),
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.ARGUMENT_INVALID',
@@ -79,10 +80,10 @@ describe('requiredCapabilitiesBesideSchemaFor', () => {
   });
 
   it('returns a list, and refuses one that is not a list as requiredCapabilitiesFor does', () => {
-    expect(requiredCapabilitiesBesideSchemaFor(['db.returning'], where, [])).toEqual([
+    expect(requiredCapabilitiesBesideSchemaFor(['db.returning'], path, [])).toEqual([
       'db.returning',
     ]);
-    expect(() => requiredCapabilitiesBesideSchemaFor({} as never, where, [])).toThrow(
+    expect(() => requiredCapabilitiesBesideSchemaFor({} as never, path, [])).toThrow(
       `requiredCapabilities ${where} is not a list.`,
     );
   });
