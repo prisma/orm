@@ -57,7 +57,7 @@ The release candidates of Prisma 8 are published and keep the names they had. A 
 | Temporary names while a migration swaps enum values or storage names | `prisma_swap`, `prisma_swap_<name>` | unchanged; nothing is stored |
 | Column aliases in queries the ORM client generates | `__prisma_distinct_rn`, `__prisma_page_rn`, `__prisma_aggregate`, `__prisma_parent_key_…`, `__prisma_polymorphic_discriminator`, `__prisma_combine__…` | `prisma_…`; they are never stored and never seen by a user |
 
-PostgreSQL, SQLite, MySQL, MariaDB and MongoDB follow this table, and so do the query aliases the ORM client generates.
+PostgreSQL, SQLite, MySQL, MariaDB and MongoDB follow this table, and so do the six column aliases it lists. The ORM client's other generated names do not follow the rule yet: its subquery aliases, such as `posts__rows`, `posts__distinct` and `posts__ranked`, and its order and placeholder columns, `__order_<n>`, `<relation>__order_<n>` and `__row`.
 
 ## Prisma 7's `_prisma_migrations` table
 

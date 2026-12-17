@@ -144,7 +144,15 @@ If the envelope's `code` is not in this table, follow the envelope's `fix` field
 
 ## Look at the data
 
-**Browse and edit data with Prisma Studio.** Run `prisma studio`. It opens Prisma Studio in your browser, served from a local web server on port 5555 (or the next free port; `--port <n>` picks one, `--no-browser` only prints the address), and runs until you stop it with Ctrl-C. It connects to the database `db.connection` names in `prisma.config.ts`, or to `--db <url>`, and works with PostgreSQL (Prisma Postgres included), MySQL and SQLite, not MongoDB. Studio shows the migrations Prisma recorded in the database from its own tables; to show a migration whose contract the database did not store, it needs Prisma Studio 0.39.0 or later, and the `prisma` CLI still ships 0.38.0. For the live schema as a tree in the terminal, run `prisma db schema --db <url>`.
+**Browse and edit data with Prisma Studio.** Run `prisma studio`.
+
+- It opens Prisma Studio in your browser, served from a local web server, and runs until you stop it with Ctrl-C.
+- It listens on port 5555, or on the next free port. `--port <n>` picks the port, and `--no-browser` only prints the address.
+- It connects to the database `db.connection` names in `prisma.config.ts`, or to `--db <url>`.
+- It works with PostgreSQL (Prisma Postgres included), MySQL and SQLite, not MongoDB.
+- Its Migrations view lists the migrations Prisma recorded in the database. For a migration whose contract the database did not store (`db.ledgerContracts: false`), Studio 0.39.0 and later show the migration and its SQL, with the line "This migration's contract is not available, so its schema change cannot be shown." in place of its schema change: without the contract, no version can show it. Earlier versions draw such a migration as every model removed or every model added, which is not a real change. Until the `prisma` CLI serves Studio 0.39.0 (it served 0.38.0 when this was written), read that diff as unreliable.
+
+For the live schema as a tree in the terminal, run `prisma db schema --db <url>`.
 
 ## What Prisma 8 doesn't do yet
 

@@ -532,7 +532,13 @@ pnpm prisma db verify --db $DATABASE_URL
 
 ## Policies: what a database says about how it may change
 
-Every database records two policies, and every command that changes a database obeys them, except that `db init` checks only the change policy. On Postgres they are in `prisma.config`, and on SQLite, MySQL, MariaDB and MongoDB in `prisma_config`. `prisma migration status --db <url>` shows them, under `change policy` and `data protection` in its text and as `policies` in its `--json` result, with every setting the database does not record at its default; given `--to <ref>`, it also reports where the ref's declared policies differ from the database's. A role that may not read them gets no warning: the text says they could not be read, and `--json` has `policiesUnreadable` (`{ code, databaseConfigLocation }`) in place of `policies`. Policies that are not valid get the warning `CONTRACT.DATABASE_POLICIES_CORRUPT`.
+Every database records two policies, and every command that changes a database obeys them, except that `db init` checks only the change policy. On Postgres they are in `prisma.config`, and on SQLite, MySQL, MariaDB and MongoDB in `prisma_config`. `prisma migration status --db <url>` shows them:
+
+- In its text, under `change policy` and `data protection`; in its `--json` result, as `policies`. A setting the database does not record is shown at its default.
+- Given `--to <ref>`, it also reports where the ref's declared policies differ from the database's.
+- When it reads them only to show them, a failed read, such as by a role that may not read them, gives no warning: the text says they could not be read, and `--json` has `policiesUnreadable` (`{ code, databaseConfigLocation }`) in place of `policies`.
+- When a comparison with `--to <ref>` or its advice needs them, a failed read is a warning finding, such as `CONTRACT.DATABASE_POLICIES_READ_FAILED`.
+- Policies that are not valid always get the warning `CONTRACT.DATABASE_POLICIES_CORRUPT`.
 
 **Change policy.** The strategies the database may be changed by:
 
