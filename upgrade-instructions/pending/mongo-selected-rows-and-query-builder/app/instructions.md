@@ -28,13 +28,13 @@ changes:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - '(?<![\w$])fn\.toObjectId\('
-  - id: mongo-value-includes-bson-scalars
+  - id: mongo-query-builder-operators-take-bson-scalars
     summary: |
-      `MongoValue`, from `@prisma/orm-mongo/value`, now includes the BSON scalars the driver reads, such as an `ObjectId`, so filters and updates of the query builder take an `ObjectId` directly. Code that narrows a `MongoValue` exhaustively needs a case for them.
+      In the MongoDB query builder, the filter operators (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `nin`) and the update operators (`set`, `min`, `max`, `push`, `addToSet`, `pull`, `pullAll`, `setOnInsert`) now take a BSON scalar such as an `ObjectId` directly. A `MongoParamRef` written only to pass one still works.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - '(?<![\w$])MongoValue(?![\w$])'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-mongo)[\s\S]*(?<![\w$])MongoParamRef(?![\w$])'
   - id: mongo-query-builder-unknown-root-message
     summary: |
       The `ORM.MODEL_UNKNOWN` error that the MongoDB query builder's `from(name)`, and `from(name)` inside `lookup()`, raise for a name the contract has no root for now reads `from(): the contract has no root "<name>". A root is a model's name on the ORM client, such as "users" in db.orm.users. Roots: <roots>`, and its `meta` is `{ root }`. Code that matches the old text, `Unknown root: "<name>". Valid roots: ...` or `lookup() unknown root: ...`, must match the new text or the code.
@@ -68,9 +68,9 @@ Where the code uses the document `findOneAndUpdate()` or `findOneAndDelete()` of
 
 Remove any workaround for `fn.toObjectId(...)` throwing a `TypeError`. Where the code relied on its result having the type of its argument, use the `ObjectId` field type it now has.
 
-## `mongo-value-includes-bson-scalars`
+## `mongo-query-builder-operators-take-bson-scalars`
 
-Where the code narrows a `MongoValue` and assumes that an object which is not a parameter and not an array is a document, handle a BSON scalar first: an object with a `_bsontype` property, such as an `ObjectId`, or a `RegExp`. A `MongoParamRef` written only to pass an `ObjectId` to a query builder filter or update may be replaced with the `ObjectId` itself.
+Optionally, where the code wraps an `ObjectId` or another BSON scalar in a `MongoParamRef` only to pass it to a query builder filter or update operator, pass the value itself. Nothing else changes.
 
 ## `mongo-query-builder-unknown-root-message`
 
