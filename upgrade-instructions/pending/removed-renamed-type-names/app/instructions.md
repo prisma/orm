@@ -45,6 +45,17 @@ Run the script from the project's root:
 node <path to this guide>/scripts/rename-removed-type-names.ts
 ```
 
-It finds each `prisma.config.*`, reads which target it imports, and rewrites the schemas that config reads and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry. It also rewrites the `contract.prisma` copies in migration folders, so they match the schema. No command reads those copies, and they are not part of a migration's hash, so rewriting them changes no migration and fails no check. A name is rewritten only on the target where it was renamed: SQLite's `Real` and MySQL's types are current names and stay. Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, are left alone. A schema that declares its own model, type or enum with an old name keeps that name, and the script prints a line for it.
+What it rewrites:
+
+- It finds each `prisma.config.*` and reads which target it imports. It rewrites the schemas that config reads, as a path or a contract entry's `path`, and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry.
+- It also rewrites every other `.prisma` file under that config's folder, with that config's target, even one the config does not read, such as a test fixture. Review those changes.
+- It rewrites the `contract.prisma` copies in migration folders, so they match the schema. No command reads those copies, and they are not part of a migration's hash, so rewriting them changes no migration and fails no check.
+
+What it leaves alone:
+
+- A name on a target where it is current: SQLite's `Real` and MySQL's types stay.
+- Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, and every file a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder.
+- A name that a schema file under the same config declares as a model, type or enum, or as a `types {}` alias. The check covers every schema file under that config's folder, so a declaration in an unrelated file keeps the name everywhere. The script prints a line for each name it keeps: check it, and where the name is the removed type, rewrite it by the table.
+- A call inside a string or a comment.
 
 The detection cannot tell which target a file is for, so it also matches SQLite's `Real`; the script leaves that name as it is. Update comments and documentation that name an old type the same way. Then re-emit the contract with `prisma contract emit`: it is the same as before.

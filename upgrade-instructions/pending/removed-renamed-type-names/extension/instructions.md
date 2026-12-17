@@ -18,7 +18,7 @@ changes:
     script: scripts/rename-removed-type-names.ts
   - id: removed-type-names-in-typescript-strings
     summary: |
-      PSL written inside a TypeScript or JavaScript string, such as a schema a test builds and interprets, is not rewritten by the script. Rewrite each removed name in it by hand, for the target the string is interpreted against.
+      Prisma Schema Language (PSL) written inside a TypeScript or JavaScript string, such as a schema a test builds and interprets, is not rewritten by the script. Rewrite each removed name in it by hand, for the target the string is interpreted against.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -61,18 +61,28 @@ Run the script from the extension's root:
 node <path to this guide>/scripts/rename-removed-type-names.ts
 ```
 
-It finds each `prisma.config.*`, reads which target it imports, and rewrites the schemas that config reads and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry. A name is rewritten only on the target where it was renamed: SQLite's `Real` and MySQL's types are current names and stay. Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, are left alone. A schema that declares its own model, type or enum with an old name keeps that name, and the script prints a line for it.
+What it rewrites:
 
-The script does not reach a `.prisma` or `.psl` file that no `prisma.config.*` reads, such as a fixture loaded by a test: it cannot tell its target. Rewrite such a file by hand by the table.
+- It finds each `prisma.config.*` and reads which target it imports. It rewrites the schemas that config reads, as a path or a contract entry's `path`, and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry.
+- It also rewrites every other `.prisma` file under that config's folder, with that config's target, even one the config does not read, such as a test fixture. Review those changes.
+
+What it leaves alone:
+
+- A name on a target where it is current: SQLite's `Real` and MySQL's types stay.
+- Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, and every file a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder.
+- A name that a schema file under the same config declares as a model, type or enum, or as a `types {}` alias. The check covers every schema file under that config's folder, so a declaration in an unrelated file keeps the name everywhere. The script prints a line for each name it keeps: check it, and where the name is the removed type, rewrite it by the table.
+- A call inside a string or a comment.
+
+A `.psl` file no config names, and a `.prisma` file outside the folder of every config the script recognises, keep their names: rewrite them by hand by the table.
 
 Update comments and documentation that name an old type the same way.
 
 ## `removed-type-names-in-typescript-strings`
 
-The script reads PSL only in schema files, so a schema written inside a TypeScript or JavaScript string, such as one a test builds and interprets, keeps its old names. The detection finds a file that writes one as a field or alias type, after a field name or `=`; it leaves out `Real`, a common word. Search for every old name, `Real` included:
+The script reads PSL only in schema files, so a schema written inside a TypeScript or JavaScript string, such as one a test builds and interprets, keeps its old names. The detection finds a file that writes one as a field or alias type, after a field name or `=`; it matches `Real` only where a type ends, before an attribute, a line break or the end of the string, because it is a common word. Search for every old name, `Real` included:
 
 ```sh
-grep -rnwE 'SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|Int64|sql\.String' --include='*.ts' --include='*.mts' --include='*.cts' --include='*.js' --include='*.mjs' .
+grep -rnwE 'SmallInt|BigIntNumber|Numeric|UnboundedInt|Real|VarChar|VarBit|Int64|sql\.String' --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.jsx' .
 ```
 
 Rewrite only a name written as a PSL type, by the table, for the target the string is interpreted against. The TypeScript codec types `Numeric` and `VarBit`, such as `import type { Numeric, VarBit } from '@prisma/orm-postgres/contract-builder'` or `VarBit<8>`, keep their names: only PSL type names change. `Real` is a current SQLite type, and a test may declare its own type namespace with these names; rewrite only a type name the test writes against a real target.
