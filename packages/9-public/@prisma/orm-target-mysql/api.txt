@@ -831,6 +831,7 @@
 (not exported) interface MysqlForeignKeySpec, readonly required property name: string
 (not exported) interface MysqlForeignKeySpec, readonly required property references: { readonly table: string; readonly columns: readonly string[]; }
 (not exported) interface MysqlIndexRow
+(not exported) interface MysqlIndexRow, readonly optional property collation?: null | string
 (not exported) interface MysqlIndexRow, readonly required property column_name: null | string
 (not exported) interface MysqlIndexRow, readonly required property expression: null | string
 (not exported) interface MysqlIndexRow, readonly required property index_name: string
