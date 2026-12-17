@@ -3212,7 +3212,7 @@
 ./runtime: interface MongoMiddleware, optional method activityEnded?(activity: Activity, result: ActivityEndedResult, ctx: MongoMiddlewareContext): Promise<void>
 ./runtime: interface MongoMiddleware, optional method activityFinalized?(activity: Activity, result: ActivityFinalizedResult, ctx: MongoMiddlewareContext): Promise<void>
 ./runtime: interface MongoMiddleware, optional method activityStarted?(activity: Activity, ctx: MongoMiddlewareContext): Promise<void>
-./runtime: interface MongoMiddleware, optional method beforeEncode?(plan: MongoExecutionPlan, ctx: MongoMiddlewareContext, params?: MongoParamRefMutator): Promise<void> | void
+./runtime: interface MongoMiddleware, optional method beforeEncode?(plan: MongoExecutionPlan, ctx: MongoMiddlewareContext, params: MongoParamRefMutator): Promise<void> | void
 ./runtime: interface MongoMiddleware, optional method onRow?(row: Record<string, unknown>, plan: MongoExecutionPlan, ctx: MongoMiddlewareContext): Promise<void>
 ./runtime: interface MongoMiddleware, optional property intercept?: { onQuery?(plan: MongoExecutionPlan, ctx: MongoMiddlewareContext): Promise<QueryInterceptResult | undefined>; onExecute?(plan: MongoExecutionPlan, ctx: MongoMiddlewareContext): Promise<ExecuteInterceptResult | undefined>; }
 ./runtime: interface MongoMiddleware, readonly optional property familyId?: 'mongo'
