@@ -3643,5 +3643,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-sqlite/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-sqlite/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "type",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ed65c111d2a96cfc",
+    "reason": "The `type` helpers lose `type.BigIntNumber()` and `type.sql.String()`, renamed `type.IntegerNumber()` and `type.sql.Varchar()` during the release candidates; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]
