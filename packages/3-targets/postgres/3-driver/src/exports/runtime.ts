@@ -192,11 +192,7 @@ const postgresRuntimeDriverDescriptor: Omit<
 };
 
 export default postgresRuntimeDriverDescriptor;
-export {
-  checkedPassword,
-  type PostgresPassword,
-  whatwgUrlOf,
-} from '../connection-password';
+export type { PostgresPassword } from '../connection-password';
 export type {
   PostgresBinding,
   PostgresDriverCreateOptions,

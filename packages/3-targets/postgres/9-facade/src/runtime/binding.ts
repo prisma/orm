@@ -1,9 +1,8 @@
+import { checkedPassword, whatwgUrlOf } from '@internal/driver-postgres/connection-password';
 import {
-  checkedPassword,
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
   type PostgresPassword,
-  whatwgUrlOf,
 } from '@internal/driver-postgres/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
