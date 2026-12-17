@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { ormConfigSection } from '@internal/config-loader';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -22,6 +23,8 @@ import type { ContractInferOutput } from '../output/contract';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
+import { importFromProject } from '../project-modules';
+import { createIsInitStarter, type IsInitStarter } from './init-starter';
 import { inferredContractPathFor } from './paths';
 
 type InferDocument = ContractInferOutput;
@@ -67,11 +70,13 @@ export type InferControlClient = Pick<
 export interface ContractInferCommandDeps {
   readonly createControlClient: (options: ControlClientOptions) => InferControlClient;
   readonly printPsl: typeof printPslFromAst;
+  readonly isInitStarter: IsInitStarter;
 }
 
 export function createContractInferCommand({
   createControlClient,
   printPsl,
+  isInitStarter,
 }: ContractInferCommandDeps) {
   return defineOrmCommand({
     help: {
@@ -79,9 +84,10 @@ export function createContractInferCommand({
       description:
         'Reads the live database schema and writes an inferred PSL contract to\n' +
         'disk. This command stops at contract.prisma; follow it with\n' +
-        '`contract emit` and `db sign` as separate steps. Before replacing an\n' +
-        'existing file at the output path, it asks you to type that path,\n' +
-        'or to pass it as `--confirm <path>`.',
+        '`contract emit` and `db sign` as separate steps. It replaces the\n' +
+        'starter contract `orm init` wrote without asking. Before replacing any\n' +
+        'other file at the output path, it asks you to type that path, or to\n' +
+        'pass it as `--confirm <path>`.',
       examples: [
         'contract infer --db $DATABASE_URL',
         'contract infer --db $DATABASE_URL --output ./src/prisma/contract.prisma',
@@ -126,8 +132,12 @@ export function createContractInferCommand({
         output: args.flags.output,
       });
       const displayPath = relative(ctx.cwd, outputPath);
-      if (existsSync(outputPath)) {
-        await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath });
+      if (
+        existsSync(outputPath) &&
+        !(await isInitStarter(outputPath, ctx.config.baseDir ?? ctx.cwd)) &&
+        !(await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath }))
+      ) {
+        throw new InvariantError('A consent with a token either returns true or throws.');
       }
 
       const client = createControlClient({
@@ -205,4 +215,5 @@ export function createContractInferCommand({
 export const contractInferCommand = createContractInferCommand({
   createControlClient: createDefaultControlClient,
   printPsl: printPslFromAst,
+  isInitStarter: createIsInitStarter(importFromProject),
 });

@@ -526,7 +526,7 @@ pnpm prisma contract infer --db $DATABASE_URL --output ./src/prisma/contract.pri
 pnpm prisma contract emit
 ```
 
-When a file is already at the output path, such as the starter contract `orm init` wrote, infer asks you to type its path before replacing it. A run that cannot ask passes it as `--confirm src/prisma/contract.prisma`; `--yes` does not consent.
+Infer replaces the starter contract `orm init` wrote without asking. Any other file at the output path, such as a contract you edited, it replaces only after you type its path; a run that cannot ask passes it as `--confirm src/prisma/contract.prisma`. `--yes` does not consent.
 
 Infer captures indexes at full fidelity — expression, partial (`where:`), unique non-constraint, `type:`/`options:` — adopting each under `map:` with the live name, except that a name shaped like a wire name whose hash recomputes from the content re-detects as wire-named and emits `name:` with the prefix. RLS surfaces too: `@@rls` on RLS-enabled models, and every policy as a `policy_<operation>` block with `@@map("<live name>")`, verbatim predicate reprints, and `permissive = false` for RESTRICTIVE rows (a policy whose role name can't be spelled as a PSL identifier is skipped with a comment note). Replacing an adopted `map:` with the plain wire spelling later converges via a single rename migration.
 

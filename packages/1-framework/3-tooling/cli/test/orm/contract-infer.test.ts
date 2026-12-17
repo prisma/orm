@@ -6,6 +6,8 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { createContractInferCommand } from '../../src/orm/contract/infer';
+import { createIsInitStarter } from '../../src/orm/contract/init-starter';
+import { importFromProject } from '../../src/orm/project-modules';
 import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
@@ -36,6 +38,7 @@ const commands: MountedTree = {
       close: mocks.close,
     }),
     printPsl: mocks.printPsl,
+    isInitStarter: createIsInitStarter(importFromProject),
   }),
 };
 const groups = BIN_GROUPS;

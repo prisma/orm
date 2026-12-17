@@ -66,7 +66,7 @@ const InitContributionSchema = type({
  * Checks the members' presence and the data members' shapes. The functions' signatures cannot be
  * checked at run time; the package's own `satisfies InitContribution` checks them when it builds.
  */
-function isInitContribution(value: unknown): value is InitContribution {
+export function isInitContribution(value: unknown): value is InitContribution {
   return !(InitContributionSchema(value) instanceof type.errors);
 }
 
