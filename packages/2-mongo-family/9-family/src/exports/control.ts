@@ -15,8 +15,7 @@ export {
   errorPrismaCollectionsAtEarlierContract,
   errorPrismaCollectionsMissing,
   type PrismaCollectionsLocations,
-  prismaCollectionsMissingSummary,
-  prismaCollectionsMissingWhy,
+  prismaCollectionsMissingFailure,
 } from '../core/prisma-collections';
 export { diffMongoSchemas } from '../core/schema-diff';
 export { canonicalizeSchemasForVerification } from '../core/schema-verify/canonicalize-introspection';

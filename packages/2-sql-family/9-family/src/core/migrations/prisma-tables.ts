@@ -1,6 +1,8 @@
 import { CliStructuredError, errorPrismaContractSpaceBehind } from '@internal/errors/control';
 import {
   isPrismaContractSpace,
+  type MigrationRunnerFailure,
+  migrationRunnerFailure,
   PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
 
@@ -11,7 +13,7 @@ export interface PrismaTablesLocations {
 }
 
 /** Why a space cannot be applied or signed before Prisma's own tables exist, as a SQL target's runner and sign path say it. */
-export function prismaTablesMissingWhy(locations: PrismaTablesLocations): string {
+function prismaTablesMissingWhy(locations: PrismaTablesLocations): string {
   return `The tables are created, or moved from ${locations.releaseCandidateLocation} that the release candidates of Prisma 8 used, by applying the target's _prisma contract space, and nothing has applied it to this database. \`prisma db init\`, \`prisma db update\`, \`prisma db migrate\` and \`prisma db sign\` apply it before anything else; code that runs the migration runner or signs a database directly must apply it first: call bringPrismaContractSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces.`;
 }
 
@@ -24,7 +26,7 @@ function releaseCandidateTablesNamed(tables: readonly string[]): string {
 }
 
 /** The summary of a failure that names the missing tables, each as the target writes its name. */
-export function prismaTablesMissingSummary(missing: readonly string[]): string {
+function prismaTablesMissingSummary(missing: readonly string[]): string {
   const listed =
     missing.length > 1
       ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`
@@ -58,12 +60,29 @@ export function errorPrismaTablesAtEarlierContract(
   });
 }
 
-/** Writing a signature row before Prisma's own tables exist, as the migration runner refuses to do with the same code. */
-export function errorPrismaTablesMissing(options: {
+/** What to tell about Prisma's own tables missing: the tables, as the target writes their names, where the target keeps them, and where it keeps the signatures. */
+interface PrismaTablesMissing {
   readonly missing: readonly string[];
   readonly locations: PrismaTablesLocations;
   readonly signatureLocation: string;
-}): CliStructuredError {
+}
+
+/** A SQL target's migration runner refusing to apply a space before Prisma's own tables exist. */
+export function prismaTablesMissingFailure(
+  options: PrismaTablesMissing,
+): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING' } {
+  return migrationRunnerFailure(
+    'MIGRATION.PRISMA_TABLES_MISSING',
+    prismaTablesMissingSummary(options.missing),
+    {
+      why: prismaTablesMissingWhy(options.locations),
+      meta: { signatureLocation: options.signatureLocation },
+    },
+  );
+}
+
+/** Writing a signature row before Prisma's own tables exist, as the migration runner refuses to do with the same code. */
+export function errorPrismaTablesMissing(options: PrismaTablesMissing): CliStructuredError {
   return new CliStructuredError(
     'MIGRATION.PRISMA_TABLES_MISSING',
     prismaTablesMissingSummary(options.missing),
