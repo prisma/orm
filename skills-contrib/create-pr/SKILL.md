@@ -69,7 +69,7 @@ The PR description must follow a **decision-led, narrative** structure. A teamma
 
 #### Consult the PR template
 
-Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's required headers (today: `## Linked issue`, `## Summary`, `## Testing performed`, `## Skill update`, `## Checklist`, `## Notes for the reviewer`) must appear in the final body even when the skill's recommended structure below doesn't list them. Where the template and the skill overlap, use the template's richer header (e.g. `## Linked issue` — with the Linear ticket link and any prerequisite-PR / follow-up-PR context — replaces the bare close-line at the top).
+Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's required headers (today: `## Linked issue`, `## Summary`, `## Kind of change`, `## Testing performed`, `## Skill update`, `## Checklist`, `## Notes for the reviewer`) must appear in the final body even when the skill's recommended structure below doesn't list them. Where the template and the skill overlap, use the template's richer header (e.g. `## Linked issue` — with the Linear ticket link and any prerequisite-PR / follow-up-PR context — replaces the bare close-line at the top).
 
 #### Required structure (in this order)
 
@@ -83,7 +83,18 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
    - If the change is genuinely impossible to demonstrate in code (rare — even a refactor usually changes a signature), substitute a minimal representative diff or output sample. Do **not** open with abstract prose.
    - For PRs that ship a system rather than a behavior change (e.g. a new agent skill, a new CI gate, a new mechanism), the at-a-glance can show the artefact's *eventual* on-disk shape with a one-line note that the PR ships a placeholder. The point is grounding, not literal accuracy.
 
-3. **`## Decision` (or `## The decision`)** — lead with what we decided. State the deliverable in one paragraph or a short numbered list. If the PR carries more than one substantive piece (e.g. a feature + an enabling framework change), enumerate them so the reader can't miss any. Link to ADRs inline at the points they matter.
+3. **`## Summary`** (the decision) — the template's heading, so the body has no separate `## Decision`. Lead with what we decided. State the deliverable in one paragraph or a short numbered list. If the PR carries more than one substantive piece (e.g. a feature + an enabling framework change), enumerate them so the reader can't miss any. Link to ADRs inline at the points they matter.
+
+   **`## Kind of change`** — directly after `## Summary`, where the template puts it. Copy the template's boxes and tick every kind of change the PR contains, at least one; also tick **Rejects input that an earlier release accepted** when it applies. The release notes list each change under its kind, so a wrong tick puts the change in the wrong section, or leaves it out. The `Kind of change stated` check fails the PR until a kind is ticked, and fails it when **No change to behaviour** is ticked with any other box. It skips bot accounts, and passes a pull request opened before the check started that has no section at all; the release-notes drafter judges the kind of those itself. Choose from the diff, not the title's type:
+
+   - **No change to behaviour** only when nothing a user can observe changes: refactoring, tests, docs, CI, internal code. Tick nothing else with it.
+   - **New feature** for something new, with existing behaviour unchanged.
+   - **Bug fix** when the old behaviour was a mistake, against the reference documentation or the plain intent; **Breaking change** when it changes behaviour the reference documentation describes; **Change to undocumented detail** when the reference documentation does not describe it, such as the SQL Prisma sends or an error message's wording.
+   - **Security fix** and **Dropped support** (a Node.js, TypeScript, database or driver version whose maker has ended support) are exceptions of their own: tick whichever applies (both, if one change is both) instead of **Breaking change** for the same change. For example, a security fix that removes support for a driver version its maker no longer supports ticks both **Security fix** and **Dropped support**. A pull request with a separate breaking change ticks both.
+   - Rejecting contract, config or command input an earlier release accepted is a **Bug fix** only when the input was accepted by mistake, or a **Security fix** or **Dropped support**; otherwise it is a **Breaking change** instead, never a change to undocumented detail, because the compatibility promise covers whatever an earlier release accepted there, documented or not. Other input, such as query arguments, follows the usual rule: breaking only if the reference documentation described it as accepted. For example, refusing a config key that was silently ignored by mistake is a bug fix; refusing one the docs described is a breaking change. Tick **Rejects input that an earlier release accepted** as well in every case. See [Rejected input](../../docs/releases/README.md#rejected-input).
+   - A security fix goes through a private security advisory, not a public pull request opened with this skill; see [`SECURITY.md`](../../SECURITY.md).
+
+   [Kinds of change](../../docs/releases/README.md#kinds-of-change) has the full definitions. If you cannot tell which applies, tick the one you think most likely and say why under `## Notes for the reviewer`.
 
 4. **`## How it fits together`** — the narrative, built bit by bit. 3–6 numbered steps that walk the reader from substrate to delivery. Each step should have a clear job (e.g. "lift the substrate", "add the codecs", "widen the operator surface", "prove against live infra"). Inline ADR links where relevant.
 
@@ -96,7 +107,7 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
    - Avoid dumping every file in the package. The change map should be distributed across these bullets, not pasted as a separate section.
    - **System-design variant:** if the PR ships a mechanism without yet shipping observable behavior (e.g. dormant CI gate, placeholder content), replace this section with `## What lands in this PR` and a short commit-by-commit table (commit subject + one-line "what it adds"). Mention the AC count + link to the spec for the scoreboard; do not paste raw AC-IDs.
 
-6. **`## Reviewer notes`** (the gotchas) — strongly recommended. The 3–6 things you most expect a careful reviewer to push back on, surfaced proactively. Things that belong here:
+6. **`## Notes for the reviewer`** (the gotchas) — the template's heading, so the body has one such section, not a second `## Reviewer notes`. Strongly recommended. The 3–6 things you most expect a careful reviewer to push back on, surfaced proactively. Things that belong here:
    - Largest commit / largest diff and what to spot-check.
    - Decisions that look surprising on the diff but are deliberate (and why).
    - Pre-existing flakes / out-of-scope footnotes the reviewer will otherwise raise.
@@ -105,7 +116,7 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
 
    Place this near the top of the long-form sections — it's the most useful section to a skimming reviewer, so don't bury it after every other section.
 
-7. **`## Compatibility / migration / risk`** — SPI / API / behavioral compatibility notes. For small PRs, fold this into `## Reviewer notes` instead of carrying it as its own section.
+7. **`## Compatibility / migration / risk`** — SPI / API / behavioral compatibility notes. For small PRs, fold this into `## Notes for the reviewer` instead of carrying it as its own section.
 
 8. **`## Verification`** (or `## Testing performed` per the template) — list the suites you ran on the final HEAD, one per line, with the count of cases / tasks where useful. Note any flakes that reproduced and were ruled pre-existing.
 
@@ -120,7 +131,7 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
 - **Don't open with abstract prose.** The body opens with the Linear close line, immediately followed by `## At a glance` and its concrete code sample. No "Intent" paragraph in between.
 - **Don't paste a "Change map" section near the top** that lists every file. File links belong distributed across the narrative steps and behavior bullets where they have context.
 - **Don't dump file paths in behavior bullets.** Each bullet gets at most ~3 implementation anchors and ~2 evidence anchors. If a section needs more, it's two changes — split the bullet.
-- **Don't bury major decisions inside other sections.** If the PR carries a substantive framework change alongside a feature, the framework change must be enumerated in `## Decision` so a reader can't skim past it.
+- **Don't bury major decisions inside other sections.** If the PR carries a substantive framework change alongside a feature, the framework change must be enumerated in `## Summary` so a reader can't skim past it.
 - **Don't conflate "non-goals" with "alternatives considered".** Non-goals are scope statements ("we didn't ship X"); alternatives are decisions ("we considered X and chose Y because Z"). The PR ends with the latter.
 - **Don't include reviewer-coaching phrases** ("anchor", "read this first", "tl;dr"). Write like a normal narrative.
 - **Don't paste auto-generated review-tool comments** in the body you author. They're appended automatically by bots after creation.
@@ -142,10 +153,10 @@ Before pushing, do a fresh-eyes pass on the draft body. Imagine you're a teammat
 For each check, if it fails, **rewrite the draft** before pushing — don't ship and rely on review feedback to catch it.
 
 - **Grounding first.** Does the body open with a concrete artefact (code sample, real on-disk shape, CLI invocation) within the first screenful, after `## Linked issue`? If a fresh reader would have to read 3+ paragraphs of decision-prose before seeing a real example, the grounding is missing.
-- **Lead with the decision.** Is the headline sentence — *"this PR ships X"* — present and unmissable in `## Decision`? If the deliverables are diffused across bullets and a reader can't pin down "what's being shipped" on first scan, the lead is buried.
+- **Lead with the decision.** Is the headline sentence — *"this PR ships X"* — present and unmissable in `## Summary`? If the deliverables are diffused across bullets and a reader can't pin down "what's being shipped" on first scan, the lead is buried.
 - **Alternatives at the end, not the start.** Each "we did X, which avoids Y" sentence is rationale relative to a thing the reader has now seen. If the rationale appears *before* the reader sees what we built, it adds cognitive load (now they have rejected alternatives to model alongside the actual deliverable). Move all such content to `## Alternatives considered`.
 - **Jargon grounded by example.** Project-internal terminology (e.g. "co-shipping discipline", "in-flight minor", "transition-label split") is fine *iff* the at-a-glance / how-it-works sections have introduced the underlying mechanic first. Otherwise it's noise to a fresh reader.
-- **Reviewer notes near the top.** If you have "the gotchas" content, is `## Reviewer notes` placed before the long-form sections (e.g. `## What lands in this PR`, `## Verification`)? It's the most useful section to a skimming reviewer.
+- **Reviewer notes near the top.** If you have "the gotchas" content, is `## Notes for the reviewer` placed before the long-form sections (e.g. `## What lands in this PR`, `## Verification`)? It's the most useful section to a skimming reviewer.
 - **Don't presuppose the spec.** Phrasings like "the decisions that shape this PR", raw AC-IDs (`AC22, AC23, AC28`) or FR-IDs (`FR21`), or "the spec calls out" presuppose the reader has read the spec. Either rephrase ("we built X because Y") or summarise as a count + link to the spec.
 - **No duplicate content with the commits.** A `## What lands in this PR` commit table is fine, but don't *also* paste a "Change map" listing every file. Pick one summary surface; let the diff carry the rest.
 
@@ -182,8 +193,8 @@ Open the PR directly — **do not ask the user to confirm the title or body firs
 
 1. Don't paste diff stats or long file lists — focus on intention and semantics.
 2. Don't write reviewer-coaching phrases ("anchor", "read this first", etc.). Prefer a normal narrative.
-3. Don't open the description with prose — after `## Linked issue`, the body must move straight into `## At a glance` and its real code sample.
-4. Don't bury substantive secondary changes (e.g. framework reorders alongside a feature) — enumerate them in `## Decision`.
+3. Don't open the description with prose — after `## Linked issue`, the body must move straight into `## At a glance` and its real code sample. `## Kind of change` comes after `## Summary`, not before `## At a glance`.
+4. Don't bury substantive secondary changes (e.g. framework reorders alongside a feature) — enumerate them in `## Summary`.
 5. Don't end the description with "non-goals" — end with `## Alternatives considered`, framed as decisions you weighed.
 6. Don't ask the user to confirm the PR title or body — open the PR. They can ask you to edit it after.
 7. Don't ask the user for the Linear ticket — infer it from the branch name, conversation, or recent commits per Step 2. Only ask if all three sources genuinely fail.
