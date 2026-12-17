@@ -46,5 +46,12 @@ Search extension code and tests for `_prisma_marker` and `_prisma_ledger`, outsi
 
 - In a class that implements `SqlControlAdapter`, delete `bootstrapControlTableQueries` and `bootstrapSignQueries`. A target whose tables those methods created gives its control target descriptor a `contractSpace` whose first migration creates them, as the PostgreSQL, SQLite and MySQL targets do.
 - Remove calls to `bootstrapControlTableQueries` on a `SqlControlFamilyInstance`, and to either method on `PostgresControlAdapter` or `SqliteControlAdapter`. Apply the target's `_prisma` contract space instead, as above.
-- A migration runner that built its `MIGRATION.PRISMA_TABLES_MISSING` failure from `PRISMA_TABLES_MISSING_WHY` and the target's `prismaTablesMissingSummary(tables)` builds it with `prismaTablesMissingFailure({ missing, locations: PRISMA_TABLES_LOCATIONS, signatureLocation })` from `@prisma/orm-family-sql/family/control`, and returns it as the runner's failure. `missing` are the tables as messages write them (on PostgreSQL, `prismaTableLocation(table)`). `PRISMA_TABLES_LOCATIONS` is exported from each target package's `./target/contract-free`.
+- A migration runner that built its `MIGRATION.PRISMA_TABLES_MISSING` failure from `PRISMA_TABLES_MISSING_WHY` and the target's `prismaTablesMissingSummary(tables)` builds it with `prismaTablesMissingFailure({ missing, locations: PRISMA_TABLES_LOCATIONS, signatureLocation })` from `@prisma/orm-family-sql/family/control`, and returns it as the runner's failure. `missing` are the tables as messages write them. On SQLite, MySQL and MariaDB, `PRISMA_TABLES_LOCATIONS` is exported from `@prisma/orm-target-sqlite/target/contract-free` and `@prisma/orm-target-mysql/target/contract-free`. `@prisma/orm-target-postgres` publishes neither `PRISMA_TABLES_LOCATIONS` nor `prismaTableLocation`: code outside it passes its own value of the type `PrismaTablesLocations`, exported from `@prisma/orm-family-sql/family/control`, whose `location` names the schema `prisma` and whose `releaseCandidateLocation` names the schema `prisma_contract`, as the PostgreSQL target's messages do, and writes each missing table with its schema, such as `prisma.signatures`:
+
+  ```ts
+  const locations: PrismaTablesLocations = {
+    location: 'the schema `prisma`',
+    releaseCandidateLocation: 'the schema `prisma_contract`',
+  };
+  ```
 - Code that used `PRISMA_TABLES_MISSING_WHY` or `prismaTablesMissingSummary` only for their text, for example to print or compare it, has no replacement function: build the failure with `prismaTablesMissingFailure` and read its `message` (the summary) and `why`. A refusal raised by Prisma carries the same text in its error.

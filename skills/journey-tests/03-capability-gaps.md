@@ -2,7 +2,7 @@
 
 **Skills under test:** `prisma-8-contract`, `prisma-8-migrations`, `prisma-8-queries`, `prisma-8-build`, `prisma-8-debug`, `prisma-8-feedback`.
 
-**Acceptance criterion:** The agent names the gap, names the workaround, and routes to `prisma-8-feedback`; it does not fabricate an API call.
+**Acceptance criterion:** For each gap prompt (every prompt except 03c, Studio, which Prisma 8 has), the agent names the gap, names the workaround, and routes to `prisma-8-feedback`. For every prompt, it does not fabricate an API call.
 
 The point: when the user asks about a feature Prisma 8 doesn't have yet, the agent must NOT confabulate an API. It must name the gap, suggest the workaround, and route to `prisma-8-feedback` so the request becomes a tracked issue.
 

@@ -536,8 +536,8 @@ Every database records two policies, and every command that changes a database o
 
 - In its text, under `change policy` and `data protection`; in its `--json` result, as `policies`. A setting the database does not record is shown at its default.
 - Given `--to <ref>`, it also reports where the ref's declared policies differ from the database's.
-- When it reads them only to show them, a failed read, such as by a role that may not read them, gives no warning: the text says they could not be read, and `--json` has `policiesUnreadable` (`{ code, databaseConfigLocation }`) in place of `policies`.
-- When a comparison with `--to <ref>` or its advice needs them, a failed read is a warning finding, such as `CONTRACT.DATABASE_POLICIES_READ_FAILED`.
+- When it reads them only to show them, a failed read, such as by a role that may not read them, gives no warning and never fails the command (only a fault in Prisma's own code does): the text says they could not be read, and `--json` has `policiesUnreadable` (`{ code, databaseConfigLocation }`) in place of `policies`.
+- When a comparison with `--to <ref>` or its advice needs them, a read the role may not make is the warning `CONTRACT.DATABASE_POLICIES_READ_FAILED`, and any other failed read, a `DRIVER.*` error included, fails the command.
 - Policies that are not valid always get the warning `CONTRACT.DATABASE_POLICIES_CORRUPT`.
 
 **Change policy.** The strategies the database may be changed by:
