@@ -1,4 +1,4 @@
-export { PrismaSchemaContractEntry, TypeScriptContractEntry } from '../core/contract-entry-nodes';
+export { ContractPathEntry } from '../core/contract-entry-nodes';
 export {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,

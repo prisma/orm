@@ -2119,21 +2119,16 @@
 ./errors: class SqlQueryError, readonly required property table: string | undefined
 ./errors: class SqlQueryError, static readonly required property ERROR_NAME: "SqlQueryError"
 ./errors: class SqlQueryError, static required method is(error: unknown): error is SqlQueryError
-./family/contract-entry: class PrismaSchemaContractEntry extends TsExpression
-./family/contract-entry: class PrismaSchemaContractEntry, constructor(path: string, module: string, lists: readonly string[])
-./family/contract-entry: class PrismaSchemaContractEntry, required method contractValue(exports: CapabilityListModuleExports): unknown
-./family/contract-entry: class PrismaSchemaContractEntry, required method importRequirements(): readonly ImportRequirement[]
-./family/contract-entry: class PrismaSchemaContractEntry, required method renderTypeScript(): string
+./family/contract-entry: class ContractPathEntry extends TsExpression
+./family/contract-entry: class ContractPathEntry, constructor(path: string)
+./family/contract-entry: class ContractPathEntry, required method contractValue(): unknown
+./family/contract-entry: class ContractPathEntry, required method importRequirements(): readonly ImportRequirement[]
+./family/contract-entry: class ContractPathEntry, required method renderTypeScript(): string
 ./family/contract-entry: class RequiredCapabilitiesList extends TsExpression
 ./family/contract-entry: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
 ./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
 ./family/contract-entry: class RequiredCapabilitiesList, required method renderTypeScript(): string
 ./family/contract-entry: class RequiredCapabilitiesList, required method valueIn(exports: CapabilityListModuleExports): unknown[]
-./family/contract-entry: class TypeScriptContractEntry extends TsExpression
-./family/contract-entry: class TypeScriptContractEntry, constructor(path: string)
-./family/contract-entry: class TypeScriptContractEntry, required method contractValue(): unknown
-./family/contract-entry: class TypeScriptContractEntry, required method importRequirements(): readonly ImportRequirement[]
-./family/contract-entry: class TypeScriptContractEntry, required method renderTypeScript(): string
 ./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, lists: readonly string[]): StructuredError
 ./family/contract-entry: function exportOf(exports: CapabilityListModuleExports, name: string, module: string): unknown
 ./family/contract-entry: function isOtherTypescriptExtension(extension: string): boolean

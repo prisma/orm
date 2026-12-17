@@ -1,5 +1,6 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
 import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
+import { capabilitiesBlockFix } from '@internal/sql-contract/required-capabilities';
 import { POSTGRES_MIN_SERVER_VERSION } from '@internal/target-postgres/server-version-range';
 import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';
@@ -8,6 +9,7 @@ import { defaultRequiredCapabilityLists } from '../contract/default-required-cap
 const builder = `${moduleBase}/contract-builder`;
 const required = new RequiredCapabilitiesList(builder, defaultRequiredCapabilityLists);
 const contractOptions = tsObjectSource([['requiredCapabilities', required.renderTypeScript()]]);
+const capabilitiesBlock = capabilitiesBlockFix(defaultRequiredCapabilityLists);
 
 function builderImports(...symbols: readonly string[]): string {
   return renderImports([
@@ -31,6 +33,8 @@ export function starterIdType(mode: ContractSourceFormat): string {
 
 function contractSamplePsl(): string {
   return `\`\`\`prisma
+${capabilitiesBlock}
+
 model User {
   id       Int     @id @default(autoincrement())
   email    String  @unique
@@ -64,6 +68,8 @@ export const contract = defineContract(
 
 function starterContractPsl(): string {
   return `// use prisma-8
+
+${capabilitiesBlock}
 
 model User {
   id        Int                @id @default(autoincrement())
