@@ -241,7 +241,7 @@ Alternatives considered for this amendment:
 
 ## Alternatives considered
 
-**Keep `type.Int64()` as a deprecated helper while the PSL alias is kept, as the SQL builder did.** Users who call it would keep compiling meanwhile. Not taken: the MongoDB builder gives a helper to every type that is not deprecated and none to a deprecated name, and adding one for a single alias would make the builder read the `deprecated` marker two ways. A TypeScript caller gets a compile error and an upgrade instruction that applies the rewrite, and a JavaScript caller gets an error naming `type.Int64BigInt()`, so nobody is left without a fix.
+**Keep `type.Int64()` as a deprecated helper while the PSL alias is kept, as the SQL builder did.** Users who call it would keep compiling meanwhile. Not taken: the MongoDB builder gives a helper to every type that is not deprecated and none to a deprecated name, and adding one for a single alias would make the builder read the `deprecated` marker two ways. A TypeScript caller gets a compile error and an upgrade instruction that applies the rewrite, and a JavaScript caller gets an error naming `type.Int64BigInt()`, so nobody is left without a fix. This reason held only before release 8.0: after it, rule 5 requires a renamed name's helper to stay, marked deprecated.
 
 **Keep `Int`, `Float` and `Boolean` deprecated on MongoDB, and add only the missing names.** Users would write `Int` on PostgreSQL and `Int32` on MongoDB for the same concept, against rule 1.
 
