@@ -16,7 +16,7 @@ Delivers [spec.md](spec.md). Each slice is one pull request. The order is the re
 | 8. Decision records and docs describe the current design | Merged in prisma/orm#31269 ([slice-docs-cleanup.md](slice-docs-cleanup.md)) |
 | 4. The other targets | MySQL, MariaDB and SQLite check the database's version since prisma/orm#31360; MongoDB, and settings such as `sql_mode`, not started; GA does not wait for it |
 | 5. Syntax in the Prisma schema language | The `capabilities` block, `contract print` and the language server's support for the block (completion, hover, folding and highlighting): merged in prisma/orm#31447 ([slice-psl-capabilities-block.md](slice-psl-capabilities-block.md)). `prisma orm init` writing the block, the examples keeping their list in their schema, and the facade READMEs and the Prisma 8 skill teaching it: merged in prisma/orm#31461 |
-| 6. Tell a user whose contract leaves out their connection's capabilities | Built in prisma/orm#<PR> ([slice-connection-capabilities-left-out.md](slice-connection-capabilities-left-out.md)) |
+| 6. Tell a user whose contract leaves out their connection's capabilities | Built in prisma/orm#31471 ([slice-connection-capabilities-left-out.md](slice-connection-capabilities-left-out.md)) |
 | 7. A way to keep those warnings quiet | Not started; follows slice 6 |
 | 9. Records and close-out | Not started |
 | Before 8.0: remove the release candidate stopgap | Item 31 on the 8.0 release checklist (`planning/rollout-8.0.md` on branch `planning/prisma-8-ga`) |
