@@ -326,6 +326,8 @@ export function buildStatusHeadline(args: {
   readonly refName?: string | undefined;
   readonly signatureDiverged: boolean;
   readonly signatureHash: string | undefined;
+  /** The database has no signature, so `db migrate` would apply every migration from the first and fits only an empty database. */
+  readonly unsigned: boolean;
   /** The command line whose `--config` and `--db` the suggested run repeats. */
   readonly invocation: CliInvocation | undefined;
 }): string {
@@ -337,7 +339,10 @@ export function buildStatusHeadline(args: {
   }
   const to =
     args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
-  return `${args.pendingCount} pending — run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
+  const migrate = `run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
+  return args.unsigned
+    ? `${args.pendingCount} pending — the database has no contract signature; if it is empty, ${migrate}`
+    : `${args.pendingCount} pending — ${migrate}`;
 }
 
 interface SpaceSection {
@@ -834,6 +839,11 @@ export const migrationStatusCommand = defineOrmCommand({
         };
       });
 
+      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
+      if (adoptFirstText !== undefined) {
+        findings.push(signatureMissingFinding(adoptFirstText));
+      }
+
       const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
       const pathSummary = everySpaceEmpty
         ? firstPlanText(firstPlan)
@@ -845,6 +855,7 @@ export const migrationStatusCommand = defineOrmCommand({
               refName: activeRefName,
               signatureDiverged: divergedSignature !== undefined,
               signatureHash: divergedSignature?.signatureHash,
+              unsigned: adoptFirstText !== undefined,
               invocation,
             });
 
@@ -852,11 +863,6 @@ export const migrationStatusCommand = defineOrmCommand({
         differences !== undefined && differences.length > 0 && activeRefName !== undefined
           ? `${pathSummary}; policies differ from ${activeRefName}`
           : pathSummary;
-
-      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
-      if (adoptFirstText !== undefined) {
-        findings.push(signatureMissingFinding(adoptFirstText));
-      }
 
       const diagnostics: readonly Diagnostic[] = findings;
       const document: MigrationStatusOutput = {
