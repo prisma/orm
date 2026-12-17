@@ -184,7 +184,9 @@ describe('policies that use another table', { concurrent: false }, () => {
     expect(await applyAndListTables()).toEqual(['kept']);
   });
 
-  it('drops two tables whose policies use each other', { timeout: testTimeout }, async () => {
+  it('refuses to drop two tables whose policies use each other, until one policy is dropped by hand', {
+    timeout: testTimeout,
+  }, async () => {
     await driver.query('create table public.dependent (id int4 primary key)');
     await driver.query(
       'create policy dependent_read on public.dependent using (exists (select 1 from public.dependee))',
@@ -193,6 +195,14 @@ describe('policies that use another table', { concurrent: false }, () => {
       'create policy dependee_read on public.dependee using (exists (select 1 from public.dependent))',
     );
 
+    const { result } = await planFor({ public: ['kept'] });
+
+    expect(result.kind).toBe('failure');
+    if (result.kind !== 'failure') return;
+    const blocking = result.conflicts.map(({ location }) => location?.rlsPolicy);
+    expect(blocking).toEqual(['dependent_read']);
+
+    await driver.query('drop policy dependent_read on public.dependent');
     expect(await applyAndListTables()).toEqual(['kept']);
   });
 });

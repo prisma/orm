@@ -44,16 +44,19 @@ function droppedTableOf(
   return PostgresTableSchemaNode.is(issue.actual) ? issue.actual : undefined;
 }
 
-/** The keys of `keys` that lie on a cycle of `uses`, by Tarjan's strongly connected components. */
-function keysOnCycles(
+/**
+ * The strongly connected component of each key of `uses`, by Tarjan's algorithm: two keys share one
+ * exactly when they lie on a common cycle.
+ */
+function componentsOf(
   keys: readonly string[],
   uses: ReadonlyMap<string, ReadonlySet<string>>,
-): ReadonlySet<string> {
+): ReadonlyMap<string, number> {
   const index = new Map<string, number>();
   const lowLink = new Map<string, number>();
   const stack: string[] = [];
   const onStack = new Set<string>();
-  const onCycles = new Set<string>();
+  const componentOf = new Map<string, number>();
   const visit = (key: string): void => {
     index.set(key, index.size);
     lowLink.set(key, index.get(key) ?? 0);
@@ -68,18 +71,16 @@ function keysOnCycles(
       }
     }
     if (lowLink.get(key) !== index.get(key)) return;
-    const component: string[] = [];
     for (let member = stack.pop(); member !== undefined; member = stack.pop()) {
       onStack.delete(member);
-      component.push(member);
+      componentOf.set(member, index.get(key) ?? 0);
       if (member === key) break;
     }
-    if (component.length > 1) for (const member of component) onCycles.add(member);
   };
   for (const key of keys) {
     if (!index.has(key)) visit(key);
   }
-  return onCycles;
+  return componentOf;
 }
 
 function isAtOrWithin(path: readonly string[], ancestor: readonly string[]): boolean {
@@ -92,9 +93,10 @@ function isAtOrWithin(path: readonly string[], ancestor: readonly string[]): boo
  * Orders the drops of tables whose policies use other dropped tables. Postgres refuses to drop a
  * table while a policy on another table uses it, and a table's own policies go with it, so a table
  * is dropped before each other dropped table its policies use. Tables that need each other dropped
- * first, through their policies or their policies and foreign keys, can't be ordered that way. They
- * get no order here, and `policyBlockedTableDrops` refuses the plan: dropping their policies to
- * break the cycle would change who can read or write rows.
+ * first, through their policies or their policies and foreign keys, can't be ordered that way. Their
+ * policy uses within the cycle get no order here, and `policyBlockedTableDrops` refuses the plan.
+ * Dropping those policies to break the cycle is an open design question: the data protection
+ * policy counts every policy drop as an access change.
  */
 export function orderTableDropsByPolicyUse(
   issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
@@ -128,17 +130,18 @@ export function orderTableDropsByPolicyUse(
       return [key, new Set([...existing, ...(policyUses.get(key) ?? [])])];
     }),
   );
-  const onCycles = keysOnCycles([...dropped.keys()], allUses);
+  const componentOf = componentsOf([...dropped.keys()], allUses);
 
   return issues.map((issue) => {
     const schemaName = issue.path[1];
     const table = droppedTableOf(issue);
     if (table === undefined || schemaName === undefined) return issue;
     const key = addressKey({ schemaName, tableName: table.name });
-    if (onCycles.has(key)) return issue;
     const extra = [...(policyUses.get(key) ?? [])].flatMap((used) => {
       const target = dropped.get(used);
-      return target === undefined ? [] : [target.path];
+      return target === undefined || componentOf.get(used) === componentOf.get(key)
+        ? []
+        : [target.path];
     });
     return extra.length === 0
       ? issue
@@ -152,12 +155,27 @@ function blockedDropConflict(input: {
   readonly schemaName: string;
   readonly tableName: string;
   readonly declared: boolean;
+  readonly ownTableDropped: boolean;
 }): SqlPlannerConflict {
   const { used, policy, schemaName, tableName } = input;
   const usedName = `${used.schemaName}.${used.tableName}`;
+  const ownName = `${schemaName}.${tableName}`;
+  if (input.ownTableDropped) {
+    return {
+      kind: 'rlsPolicyIncompatible',
+      summary: `Tables "${usedName}" and "${ownName}" cannot be dropped in any order: policy "${policy.name}" on table "${ownName}" uses table "${usedName}", and table "${usedName}" has to be dropped first.`,
+      why: `This plan drops tables that each have to be dropped before the other, through their policies or a policy and a foreign key. Prisma does not drop a policy to break such a cycle, because the data protection policy counts every policy drop as an access change. Drop policy "${policy.name}" yourself, or drop the tables yourself, then run the command again.`,
+      location: {
+        namespaceId: schemaName,
+        entityKind: 'table',
+        entityName: tableName,
+        rlsPolicy: policy.name,
+      },
+    };
+  }
   return {
     kind: 'rlsPolicyIncompatible',
-    summary: `Table "${usedName}" cannot be dropped: policy "${policy.name}" on table "${schemaName}.${tableName}" uses it, and this plan does not drop that policy.`,
+    summary: `Table "${usedName}" cannot be dropped: policy "${policy.name}" on table "${ownName}" uses it, and this plan does not drop that policy.`,
     why: input.declared
       ? `The contract declares policy "${policy.name}". Change it in the contract so it no longer uses table "${usedName}", or keep table "${usedName}" in the contract; then run the command again.`
       : `Dropping a policy changes who can read or write rows, so Prisma does not drop a policy it does not manage. Drop or change policy "${policy.name}" yourself, then run the command again.`,
@@ -175,7 +193,8 @@ function blockedDropConflict(input: {
  * table while a policy on another table uses it, so such a plan would fail when applied. The plan
  * never drops a policy the contract does not declare to clear the way: dropping a policy changes who
  * can read or write rows. A policy the plan drops first, or whose own table it drops first, blocks
- * nothing.
+ * nothing. A policy whose own table the plan drops later blocks only in a cycle, which
+ * `orderTableDropsByPolicyUse` leaves unordered.
  */
 export function policyBlockedTableDrops(input: {
   readonly calls: readonly PostgresOpFactoryCall[];
@@ -228,6 +247,7 @@ export function policyBlockedTableDrops(input: {
                 schemaName,
                 tableName: table.name,
                 declared: declaredPolicies.has(policy.name),
+                ownTableDropped: ownDropAt !== Number.POSITIVE_INFINITY,
               }),
             ),
         );

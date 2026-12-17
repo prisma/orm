@@ -258,6 +258,44 @@ describe('dropped tables that need each other dropped first', () => {
     ]);
   });
 
+  it('says the tables form a cycle and that dropping the tables by hand also works', () => {
+    const contract = contractDeclaring({ public: ['kept'] });
+    const schema = liveDatabase({
+      public: [liveTable('kept'), uses('left', 'right'), uses('right', 'left')],
+    });
+
+    const result = plan(contract, schema);
+
+    expect(result.kind).toBe('failure');
+    if (result.kind !== 'failure') return;
+    expect(result.conflicts.map(({ summary, why }) => ({ summary, why }))).toEqual([
+      {
+        summary:
+          'Tables "public.left" and "public.right" cannot be dropped in any order: policy "right_read_a1b2c3d4" on table "public.right" uses table "public.left", and table "public.left" has to be dropped first.',
+        why: 'This plan drops tables that each have to be dropped before the other, through their policies or a policy and a foreign key. Prisma does not drop a policy to break such a cycle, because the data protection policy counts every policy drop as an access change. Drop policy "right_read_a1b2c3d4" yourself, or drop the tables yourself, then run the command again.',
+      },
+    ]);
+  });
+
+  it('still orders a cycle table before a table outside the cycle that its policy uses', () => {
+    const contract = contractDeclaring({ public: ['kept'] });
+    const schema = liveDatabase({
+      public: [
+        liveTable('kept'),
+        liveTable('a'),
+        uses('b', 'c'),
+        liveTable('c', [
+          policyUsing('public', 'c', { schemaName: 'public', tableName: 'b' }),
+          policyUsing('public', 'c', { schemaName: 'public', tableName: 'a' }, 'c_also'),
+        ]),
+      ],
+    });
+
+    expect(blockingPolicies(plan(contract, schema))).toEqual([
+      ['rlsPolicyIncompatible', 'c_read_a1b2c3d4'],
+    ]);
+  });
+
   it('refuses a three-table cycle of policies', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
