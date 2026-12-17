@@ -47,7 +47,9 @@ const IMPORTED_TYPE_ALIAS = /\bimport\s*\{[^}]*?(?<![\w$])type\s+as\s+([A-Za-z_$
 const DESTRUCTURED_TYPE_ALIAS =
   /\{[^{}]*?(?<![\w$])type\s*:\s*([A-Za-z_$][\w$]*)[^{}]*\}\s*(?:\)\s*=>|=(?![=>]))/g;
 const TYPES_BLOCK = /(?:^|\n)[ \t]*types[ \t]*\{([^}]*)\}/g;
-const TYPES_BLOCK_NAME = /^[ \t]*([A-Za-z_]\w*)[ \t]*=/gm;
+const TYPES_BLOCK_NAME = /(?<![\w$.])([A-Za-z_]\w*)[ \t]*=/g;
+const TYPES_BLOCK_MEMBER_BASE =
+  /(?<![\w$.])(([A-Za-z_]\w*)[ \t]*=[ \t]*)([A-Za-z_][\w.]*)(?![\w$.])/g;
 const BLOCK_KEYWORDS = 'model|type|enum|view|types|datasource|generator';
 
 const escaped = (text: string) => text.replace(/[.$]/g, '\\$&');
@@ -186,24 +188,26 @@ function rewriteSchema(
   if (DATASOURCE_BLOCK.test(text)) return { text, count: 0, left: [] };
   let count = 0;
   const left: string[] = [];
-  let rewritten = text;
-  for (const [name, replacement] of Object.entries(RENAMES[target])) {
+  const renames = RENAMES[target];
+  let rewritten = text.replace(TYPES_BLOCK, (block: string) =>
+    block.replace(
+      TYPES_BLOCK_MEMBER_BASE,
+      (whole: string, before: string, alias: string, base: string) => {
+        const replacement = Object.hasOwn(renames, base) ? renames[base] : undefined;
+        const declaration = declared.get(base);
+        if (replacement === undefined || declaration === 'block') return whole;
+        if (declaration === 'alias' && alias !== base) return whole;
+        count += 1;
+        return `${before}${replacement}`;
+      },
+    ),
+  );
+  for (const [name, replacement] of Object.entries(renames)) {
     const written = new RegExp(
       `^([ \\t]*(?!(?:${BLOCK_KEYWORDS})(?![\\w$]))[A-Za-z_]\\w*[ \\t]+(?:=[ \\t]*)?)${escaped(name)}(?![\\w$.])`,
       'gm',
     );
-    const declaration = declared.get(name);
-    if (declaration === 'alias') {
-      const ownBase = new RegExp(
-        `^([ \\t]*${escaped(name)}[ \\t]*=[ \\t]*)${escaped(name)}(?![\\w$.])`,
-        'gm',
-      );
-      rewritten = rewritten.replace(ownBase, (_whole, before: string) => {
-        count += 1;
-        return `${before}${replacement}`;
-      });
-    }
-    if (declaration !== undefined) {
+    if (declared.has(name)) {
       if (written.test(rewritten)) {
         left.push(`${name} names the ${name} this schema declares, so the script leaves it`);
       }

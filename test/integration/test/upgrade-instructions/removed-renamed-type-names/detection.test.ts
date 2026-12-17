@@ -31,11 +31,12 @@ describe.each(Object.entries(GUIDES))('the %s guide', (_, guide) => {
     ).toBe(true);
   });
 
-  it('detects an unindented field, and a schema whose only datasource text is a comment', () => {
+  it('detects an unindented field, a schema whose only datasource text is a comment, and a one-line types block', () => {
     expect([
       matches('removed-renamed-type-names', 'model A {\nid Int @id\nvalue SmallInt\n}\n'),
       matches('removed-renamed-type-names', `// datasource db {\n${schema('value SmallInt')}`),
-    ]).toEqual([true, true]);
+      matches('removed-renamed-type-names', 'types { Real = Real Code = VarChar(3) }\n'),
+    ]).toEqual([true, true, true]);
   });
 
   it('does not detect a current name that starts with a removed one, or a Prisma 7 schema', () => {

@@ -16,6 +16,8 @@ const DECLARES_REAL =
 const ALIASES_REAL =
   'alias-real-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 
+const ONE_LINE =
+  'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 const SELF_ALIAS =
   'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 
@@ -28,6 +30,8 @@ const EXPECTED_STDOUT = [
   'mongo-app/schema.prisma: rewrote 1 type name.',
   'mts-contract-app/contract.mts: rewrote 1 type helper call.',
   'mysql-app/schema.psl: rewrote 2 type names.',
+  'one-line-types-app/schema.prisma: rewrote 3 type names.',
+  ONE_LINE,
   'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
   'postgres-app/prisma/schema.prisma: rewrote 10 type names.',
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
@@ -37,7 +41,7 @@ const EXPECTED_STDOUT = [
   SELF_ALIAS,
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 14 files.',
+  'Changed 15 files.',
   '',
 ].join('\n');
 
@@ -79,7 +83,7 @@ function run(script: string, dir: string, args: readonly string[] = []) {
 describe.each(Object.entries(SCRIPT_PATHS))(
   'the %s rename-removed-type-names script',
   (_, script) => {
-    it("rewrites each removed name on its own target, in schemas read from a path or a contract entry and in contracts of any extension, including unindented fields, and leaves alone Prisma 7 schema files and folders, names a schema declares or aliases in types {}, while an alias of the same name gets the new base, other targets' names, calls in strings and comments, and methods of objects that are not a builder's type", () => {
+    it("rewrites each removed name on its own target, in schemas read from a path or a contract entry and in contracts of any extension, including unindented fields and one-line types blocks, and leaves alone Prisma 7 schema files and folders, names a schema declares or aliases in types {}, while an alias of the same name gets the new base, other targets' names, calls in strings and comments, and methods of objects that are not a builder's type", () => {
       const dir = copyBefore();
       const result = run(script, dir);
       expect({ status: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
@@ -114,7 +118,7 @@ describe.each(Object.entries(SCRIPT_PATHS))(
       const dir = copyBefore();
       run(script, dir);
       expect({ stdout: run(script, dir).stdout, files: filesOf(dir) }).toEqual({
-        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\n${SELF_ALIAS}\nChanged 0 files.\n`,
+        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\n${ONE_LINE}\n${SELF_ALIAS}\nChanged 0 files.\n`,
         files: filesOf(join(fixturesDir, 'after')),
       });
     });
