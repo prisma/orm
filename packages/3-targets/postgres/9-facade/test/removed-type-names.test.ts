@@ -60,3 +60,13 @@ describe('a PostgreSQL type name renamed during the release candidates', () => {
     ]);
   });
 });
+
+describe('a types {} alias of a PostgreSQL type name renamed during the release candidates', () => {
+  it.each([
+    ['Numeric(10, 2)', 'PSL_UNSUPPORTED_NAMED_TYPE_CONSTRUCTOR'],
+    ['Numeric', 'PSL_UNSUPPORTED_NAMED_TYPE_BASE'],
+  ])('%s is refused with %s', (written, code) => {
+    const schema = `types {\n  Price = ${written}\n}\n\n${model('Price')}`;
+    expect(refusals(schema)).toEqual([expect.objectContaining({ code })]);
+  });
+});

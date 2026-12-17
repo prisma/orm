@@ -113,18 +113,27 @@ describe('contract print never writes a deprecated alias', () => {
       type: { ...deprecatedAliases, ...stack.authoringContributions.type },
     },
   };
+  const aliasesFirstNoneInferred: SqlPslBuildContext = {
+    ...aliasesFirst,
+    authoringContributions: {
+      ...aliasesFirst.authoringContributions,
+      type: { ...aliasesFirst.authoringContributions.type, Int2: int2, Varchar: varchar },
+    },
+  };
   const representativeArgs: Record<string, number> = { length: 12, precision: 10, scale: 2 };
 
   it.each(Object.entries(deprecatedAliases))(
-    'prints the codec of %s without naming an alias, wherever the aliases are declared',
+    'prints the codec of %s without naming an alias, wherever the aliases are declared and whether or not its type is marked inferred',
     (_alias, descriptor) => {
       const args = (descriptor.args ?? []).map((arg) => representativeArgs[arg.name ?? '']);
-      const printed = [[], args].map((written) => {
-        const output = instantiateAuthoringTypeConstructor(descriptor, written);
-        const dataType = stack.dataTypes.dataTypeOfCodec(output.codecId);
-        if (dataType === undefined) throw new Error(`no data type for ${output.codecId}`);
-        return printedType({ ...output, dataType, nullable: false }, aliasesFirst);
-      });
+      const printed = [aliasesFirst, aliasesFirstNoneInferred].flatMap((context) =>
+        [[], args].map((written) => {
+          const output = instantiateAuthoringTypeConstructor(descriptor, written);
+          const dataType = stack.dataTypes.dataTypeOfCodec(output.codecId);
+          if (dataType === undefined) throw new Error(`no data type for ${output.codecId}`);
+          return printedType({ ...output, dataType, nullable: false }, context);
+        }),
+      );
       for (const text of printed) {
         expect(text).toEqual(expect.stringMatching(/\S/));
         expect(Object.keys(deprecatedAliases)).not.toContain(text?.split('(')[0]);
