@@ -74,7 +74,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
     4. If the database's change policy refuses it, the same command with `--force`; ask the user before running `--force` against production.
 
     `db migrate` signs for the new list only when it applies a migration; with nothing to apply, it leaves the old list in the signature, so a deploy that runs `db migrate` still needs that one `db sign`. Do not put `db sign` in a start script.
-- **`prisma.config.ts`.** Wires the contract source, the database connection, the migrations directory, and any installed extensions. The file is an *envelope*: the unified CLI's `definePrismaConfig({...})` from `prisma/config` wraps an `orm:` section built by the target's `defineConfig` — conventionally imported as `ormConfig` from `@prisma/orm-postgres/config` (or `@prisma/orm-mongo/config`). There is no flat form; a bare `defineConfig({ contract, ... })` default export fails with `CONFIG.VERSION_MARKER_MISSING`. Pass `formatter: { indent, newline }` to `ormConfig` to set how `prisma contract format` and the language server lay out PSL files: `indent` is a whole number of spaces, 1 or more (default 2), or `'tab'`. `newline` is `'LF'` or `'CRLF'`; without it, `contract format` uses the operating system's line ending and the language server uses LF.
+- **`prisma.config.ts`.** Wires the contract source, the database connection, the migrations directory, and any installed extensions. The file is an *envelope*: the unified CLI's `definePrismaConfig({...})` from `prisma/config` wraps an `orm:` section built by the target's `defineConfig` — conventionally imported as `ormConfig` from `@prisma/orm-postgres/config` (or `@prisma/orm-mongo/config`). There is no flat form; a bare `defineConfig({ contract, ... })` default export fails with `CONFIG.VERSION_MARKER_MISSING`. Pass `formatter: { indent, newline }` to `ormConfig` to set how `prisma contract format` and the language server lay out PSL files: `indent` is a whole number of spaces, 1 or more (default 2), or `'tab'`. `newline` is `'LF'` or `'CRLF'` (default `'LF'`, on every operating system).
 
   ```typescript
   // prisma.config.ts — what `prisma orm init` scaffolds
@@ -547,6 +547,8 @@ The concept: pull a contract source out of an existing database and continue fro
 pnpm prisma contract infer --db $DATABASE_URL --output ./src/prisma/contract.prisma
 pnpm prisma contract emit
 ```
+
+Infer replaces the starter contract `orm init` wrote without asking. Any other file at the output path, such as a contract you edited, it replaces only after you type its path; a run that cannot ask passes it as `--confirm src/prisma/contract.prisma`. `--yes` does not consent.
 
 Infer captures indexes at full fidelity — expression, partial (`where:`), unique non-constraint, `type:`/`options:` — adopting each under `map:` with the live name, except that a name shaped like a wire name whose hash recomputes from the content re-detects as wire-named and emits `name:` with the prefix. RLS surfaces too: `@@rls` on RLS-enabled models, and every policy as a `policy_<operation>` block with `@@map("<live name>")`, verbatim predicate reprints, and `permissive = false` for RESTRICTIVE rows (a policy whose role name can't be spelled as a PSL identifier is skipped with a comment note). Replacing an adopted `map:` with the plain wire spelling later converges via a single rename migration.
 

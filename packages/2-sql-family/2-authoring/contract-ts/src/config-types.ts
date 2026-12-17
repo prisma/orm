@@ -1,4 +1,3 @@
-import { pathToFileURL } from 'node:url';
 import type { ContractConfig, ContractSourceProvider } from '@internal/config/config-types';
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-components/codec';
@@ -12,6 +11,7 @@ import { extname } from 'pathe';
 import { buildSqlContractFromDefinition } from './build-contract';
 import { contractError } from './contract-errors';
 import { applySqlSpecifierControlPolicy, type SqlNamespaceFactory } from './derived-checks';
+import { importTypeScriptModule } from './import-typescript-module';
 
 /**
  * Derives the emit output path from the TS contract input so artefacts land
@@ -225,7 +225,7 @@ export function typescriptContractFromPath(
             'typescriptContractFromPath: context.resolvedInputs is empty. The CLI config loader should populate it from source.inputs.',
           );
         }
-        const mod = await import(pathToFileURL(absolutePath).href);
+        const mod = await importTypeScriptModule(absolutePath);
         if (mod.default === undefined && mod.contract === undefined) {
           throw contractError(
             'CONTRACT.MODULE_EXPORT_MISSING',
