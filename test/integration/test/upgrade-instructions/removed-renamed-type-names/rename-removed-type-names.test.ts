@@ -1,5 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
@@ -16,6 +25,8 @@ const DECLARES_REAL =
 const ALIASES_REAL =
   'alias-real-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 
+const ONE_LINE_STRINGS =
+  'one-line-strings-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 const ONE_LINE =
   'one-line-types-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 const SELF_ALIAS =
@@ -30,6 +41,9 @@ const EXPECTED_STDOUT = [
   'mongo-app/schema.prisma: rewrote 1 type name.',
   'mts-contract-app/contract.mts: rewrote 1 type helper call.',
   'mysql-app/schema.psl: rewrote 2 type names.',
+  'one-line-strings-app/last-types.prisma: rewrote 1 type name.',
+  'one-line-strings-app/schema.prisma: rewrote 3 type names.',
+  ONE_LINE_STRINGS,
   'one-line-types-app/schema.prisma: rewrote 3 type names.',
   ONE_LINE,
   'parser-cases-app/schema.prisma: rewrote 1 type name.',
@@ -43,7 +57,7 @@ const EXPECTED_STDOUT = [
   SELF_ALIAS,
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 17 files.',
+  'Changed 19 files.',
   '',
 ].join('\n');
 
@@ -60,12 +74,18 @@ function copyBefore(): string {
   const dir = mkdtempSync(join(tmpdir(), 'removed-renamed-type-names-'));
   workDirs.push(dir);
   cpSync(join(fixturesDir, 'before'), dir, { recursive: true });
+  mkdirSync(join(dir, 'node_modules/@prisma'), { recursive: true });
+  symlinkSync(
+    join(repoRoot, 'packages/9-public/@prisma/orm-framework'),
+    join(dir, 'node_modules/@prisma/orm-framework'),
+  );
   return dir;
 }
 
 function filesOf(dir: string, under = dir): Record<string, string> {
   return Object.fromEntries(
     readdirSync(under).flatMap((name) => {
+      if (name === 'node_modules') return [];
       const path = join(under, name);
       return statSync(path).isDirectory()
         ? Object.entries(filesOf(dir, path))
@@ -120,7 +140,7 @@ describe.each(Object.entries(SCRIPT_PATHS))(
       const dir = copyBefore();
       run(script, dir);
       expect({ stdout: run(script, dir).stdout, files: filesOf(dir) }).toEqual({
-        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\n${ONE_LINE}\n${SELF_ALIAS}\nChanged 0 files.\n`,
+        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\n${ONE_LINE_STRINGS}\n${ONE_LINE}\n${SELF_ALIAS}\nChanged 0 files.\n`,
         files: filesOf(join(fixturesDir, 'after')),
       });
     });

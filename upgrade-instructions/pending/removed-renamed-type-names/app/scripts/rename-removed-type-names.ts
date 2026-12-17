@@ -4,7 +4,7 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. Comments, strings and backtick literals in a schema are left as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. It follows bindings, not names, so a parameter or variable of the same name that shadows one of these is left alone. Code in strings, comments, regular expressions and template text is not a call, so it stays.
+ * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. The script reads each schema with the PSL parser of the project's `@prisma/orm-framework`, and rewrites a name only where the parser finds it as a field type or a `types {}` alias base, so comments, strings and backtick literals stay as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry or read from a namespace import of it, the `type` the `defineContract` callback destructures, under any name, `.type` of the helpers object the callback takes, and a name later bound to it with `const { type } = helpers` or `const t = helpers.type`. It follows bindings, not names, so a parameter or variable of the same name that shadows one of these is left alone. Code in strings, comments, regular expressions and template text is not a call, so it stays.
  *
  * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. An alias of the same name whose base is the old type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
@@ -15,6 +15,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type * as TypeScript from 'typescript';
 
 type Target = 'postgres' | 'sqlite' | 'mysql' | 'mongo';
@@ -42,18 +43,9 @@ const SOURCE_FILE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/;
 const TARGET_ENTRY = /['"]@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)(?:\/[\w/-]*)?['"]/;
 const CONTRACT_PATH = /\bcontract\s*:\s*(?:\{[^}]*?\bpath\s*:\s*)?['"]([^'"]+)['"]/g;
 const EARLIER_SCHEMA_PATH = /\bprisma[67]Schema\s*\(\s*['"]([^'"]+)['"]/g;
-const DATASOURCE_BLOCK = /(?:^|\n)[ \t]*datasource[ \t]+\w+[ \t]*\{/;
 const BUILDER_MENTION = /contract-builder/;
 const BUILDER_MODULE =
   /^(?:@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)|@internal\/(postgres|sqlite|mysql|mongo))\/contract-builder$/;
-const TYPES_BLOCK = /(?:^|\n)[ \t]*types[ \t]*\{([^}]*)\}/g;
-const TYPES_BLOCK_MEMBER = /(?<![\w$.])([A-Za-z_]\w*)[ \t]*=/g;
-const TYPES_BLOCK_MEMBER_BASE =
-  /(?<![\w$.])(([A-Za-z_]\w*)[ \t]*=[ \t]*)([A-Za-z_][\w.]*)(?![\w$.])/g;
-const BLOCK_KEYWORDS = 'model|type|enum|view|types|datasource|generator';
-
-const escaped = (text: string) => text.replace(/[.$]/g, '\\$&');
-
 function targetOf(entry: string | undefined): Target | undefined {
   if (entry === 'mariadb') return 'mysql';
   return entry === 'postgres' || entry === 'sqlite' || entry === 'mysql' || entry === 'mongo'
@@ -141,62 +133,91 @@ function schemaConfigOf(file: string, configs: Configs): Config | undefined {
 
 type Declaration = 'block' | 'alias';
 
-/** `text` with the contents of its comments, strings and backtick literals replaced by spaces, so a pattern matches only schema code, and offsets and lines stay where they were. */
-function schemaCode(text: string): string {
-  let code = '';
-  let index = 0;
-  const blank = (end: number) => {
-    code += text.slice(index, end).replace(/[^\n]/g, ' ');
-    index = end;
-  };
-  while (index < text.length) {
-    const char = text[index];
-    if (char === '/' && text[index + 1] === '/') {
-      const end = text.indexOf('\n', index);
-      blank(end === -1 ? text.length : end);
-    } else if (char === '"' || char === '`') {
-      code += char;
-      index += 1;
-      let end = index;
-      while (end < text.length && text[end] !== char && text[end] !== '\n') {
-        end += text[end] === '\\' ? 2 : 1;
-      }
-      blank(Math.min(end, text.length));
-    } else {
-      code += char;
-      index += 1;
+type PslSyntax = typeof import('@prisma/orm-framework/psl-parser/syntax');
+type TypeAnnotation = NonNullable<ReturnType<PslSyntax['TypeAnnotationAst']['cast']>>;
+
+let pslSyntax: PslSyntax | undefined;
+
+/** The PSL parser of the project's `@prisma/orm-framework`, which every Prisma 8 project has, or of the folder the script is in. */
+async function loadPslParser(): Promise<PslSyntax> {
+  if (pslSyntax !== undefined) return pslSyntax;
+  for (const from of [join(process.cwd(), 'package.json'), import.meta.url]) {
+    let path: string;
+    try {
+      path = createRequire(from).resolve('@prisma/orm-framework/psl-parser/syntax');
+    } catch {
+      continue;
     }
+    pslSyntax = (await import(pathToFileURL(path).href)) as PslSyntax;
+    return pslSyntax;
   }
-  return code;
+  console.error(
+    'The script reads schemas with the PSL parser of "@prisma/orm-framework", which this project does not have. Run the script from the root of the Prisma 8 project, after installing its dependencies.',
+  );
+  process.exit(1);
+}
+
+/** What the parser finds in one schema file: whether it has a `datasource` block, the names it declares, and its type annotations, each with the alias it is the base of. */
+interface ParsedSchema {
+  readonly hasDatasource: boolean;
+  readonly declarations: ReadonlyMap<string, Declaration>;
+  readonly annotations: ReadonlyArray<{
+    readonly path: string;
+    readonly start: number;
+    readonly end: number;
+    readonly aliasOf: string | undefined;
+  }>;
+}
+
+function parseSchema(psl: PslSyntax, file: string, text: string): ParsedSchema {
+  const { document } = psl.parse(text, file);
+  let hasDatasource = false;
+  const declarations = new Map<string, Declaration>();
+  const annotations: ParsedSchema['annotations'][number][] = [];
+  const declare = (name: string | undefined, kind: Declaration) => {
+    if (name !== undefined && declarations.get(name) !== 'block') declarations.set(name, kind);
+  };
+  for (const element of document.syntax.descendants()) {
+    if (!('descendants' in element)) continue;
+    const block = psl.GenericBlockDeclarationAst.cast(element);
+    const keyword = block?.keyword()?.text;
+    if (keyword === 'datasource') hasDatasource = true;
+    if (keyword === 'enum' || keyword === 'view') declare(block?.name()?.name(), 'block');
+    declare(psl.ModelDeclarationAst.cast(element)?.name()?.name(), 'block');
+    declare(psl.CompositeTypeDeclarationAst.cast(element)?.name()?.name(), 'block');
+    declare(psl.NamedTypeDeclarationAst.cast(element)?.name()?.name(), 'alias');
+    const annotation: TypeAnnotation | undefined = psl.TypeAnnotationAst.cast(element);
+    const name = annotation?.name();
+    if (annotation === undefined || name === undefined) continue;
+    const segments = [...name.segments()].map((segment) => segment.token());
+    const first = segments[0];
+    const last = segments.at(-1);
+    if (first === undefined || last === undefined) continue;
+    const parent = annotation.syntax.parent;
+    const alias = parent === undefined ? undefined : psl.NamedTypeDeclarationAst.cast(parent);
+    annotations.push({
+      path: name.path().join('.'),
+      start: first.offset,
+      end: last.offset + last.textLength,
+      aliasOf: alias?.name()?.name(),
+    });
+  }
+  return { hasDatasource, declarations, annotations };
 }
 
 /** The old names each schema declares as its own model, type or enum (`block`) or `types {}` alias (`alias`), by its config's folder. Every schema file under one config counts, so a declaration in any of them keeps the name in all. */
 function declaredNames(
-  schemaFiles: readonly string[],
+  parsed: ReadonlyMap<string, ParsedSchema>,
   configs: Configs,
 ): ReadonlyMap<string, ReadonlyMap<string, Declaration>> {
   const declared = new Map<string, Map<string, Declaration>>();
-  for (const file of schemaFiles) {
+  for (const [file, schema] of parsed) {
     const config = schemaConfigOf(file, configs);
-    if (config?.target === undefined) continue;
-    const code = schemaCode(readFileSync(file, 'utf8'));
-    if (DATASOURCE_BLOCK.test(code)) continue;
+    if (config?.target === undefined || schema.hasDatasource) continue;
     const names = declared.get(config.dir) ?? new Map<string, Declaration>();
-    for (const name of Object.keys(RENAMES[config.target])) {
-      if (
-        new RegExp(
-          `(?:^|\\n)[ \\t]*(?:model|type|enum|view)[ \\t]+${escaped(name)}[ \\t]*\\{`,
-        ).test(code)
-      ) {
-        names.set(name, 'block');
-      }
-    }
-    for (const [, block = ''] of code.matchAll(TYPES_BLOCK)) {
-      for (const [, alias = ''] of block.matchAll(TYPES_BLOCK_MEMBER)) {
-        if (Object.hasOwn(RENAMES[config.target], alias) && !names.has(alias)) {
-          names.set(alias, 'alias');
-        }
-      }
+    for (const [name, kind] of schema.declarations) {
+      if (!Object.hasOwn(RENAMES[config.target], name) || names.get(name) === 'block') continue;
+      names.set(name, kind);
     }
     declared.set(config.dir, names);
   }
@@ -226,42 +247,30 @@ function applied(text: string, edits: readonly Edit[]): string {
 
 function rewriteSchema(
   text: string,
+  schema: ParsedSchema,
   target: Target,
   declared: ReadonlyMap<string, Declaration>,
 ): Rewrite {
-  const code = schemaCode(text);
-  if (DATASOURCE_BLOCK.test(code)) return { text, count: 0, left: [] };
+  if (schema.hasDatasource) return { text, count: 0, left: [] };
   const renames = RENAMES[target];
   const edits: Edit[] = [];
-  const left: string[] = [];
-  for (const block of code.matchAll(TYPES_BLOCK)) {
-    for (const member of block[0].matchAll(TYPES_BLOCK_MEMBER_BASE)) {
-      const [, before = '', alias = '', base = ''] = member;
-      const replacement = Object.hasOwn(renames, base) ? renames[base] : undefined;
-      const declaration = declared.get(base);
-      if (replacement === undefined || declaration === 'block') continue;
-      if (declaration === 'alias' && alias !== base) continue;
-      const start = block.index + member.index + before.length;
-      edits.push({ start, end: start + base.length, text: replacement });
+  const kept = new Set<string>();
+  for (const annotation of schema.annotations) {
+    const replacement = Object.hasOwn(renames, annotation.path)
+      ? renames[annotation.path]
+      : undefined;
+    if (replacement === undefined) continue;
+    const declaration = declared.get(annotation.path);
+    const ownBase = declaration === 'alias' && annotation.aliasOf === annotation.path;
+    if (declaration !== undefined && !ownBase) {
+      kept.add(annotation.path);
+      continue;
     }
+    edits.push({ start: annotation.start, end: annotation.end, text: replacement });
   }
-  for (const [name, replacement] of Object.entries(renames)) {
-    const written = new RegExp(
-      `^([ \\t]*(?!(?:${BLOCK_KEYWORDS})(?![\\w$]))[A-Za-z_]\\w*[ \\t]+(?:=[ \\t]*)?)${escaped(name)}(?![\\w$.])`,
-      'gm',
-    );
-    let kept = false;
-    for (const match of code.matchAll(written)) {
-      const start = match.index + (match[1] ?? '').length;
-      if (edits.some((edit) => edit.start === start)) continue;
-      if (declared.has(name)) {
-        kept = true;
-        continue;
-      }
-      edits.push({ start, end: start + name.length, text: replacement });
-    }
-    if (kept) left.push(`${name} names the ${name} this schema declares, so the script leaves it`);
-  }
+  const left = [...kept].map(
+    (name) => `${name} names the ${name} this schema declares, so the script leaves it`,
+  );
   return { text: applied(text, edits), count: edits.length, left };
 }
 
@@ -457,7 +466,16 @@ const root = process.cwd();
 const configs = readConfigs(root);
 const isSchemaFile = (file: string) =>
   file.endsWith('.prisma') || configs.named.some((entry) => entry.matches(file));
-const declared = declaredNames(filesUnder(root).filter(isSchemaFile), configs);
+const schemaFiles = filesUnder(root).filter(
+  (file) => isSchemaFile(file) && schemaConfigOf(file, configs)?.target !== undefined,
+);
+const parsed = new Map<string, ParsedSchema>();
+if (schemaFiles.length > 0) {
+  const psl = await loadPslParser();
+  for (const file of schemaFiles)
+    parsed.set(file, parseSchema(psl, file, readFileSync(file, 'utf8')));
+}
+const declared = declaredNames(parsed, configs);
 const paths = process.argv.slice(2);
 const files = (paths.length === 0 ? [root] : paths.map((path) => resolve(root, path))).flatMap(
   filesUnder,
@@ -470,10 +488,16 @@ for (const file of [...new Set(files)].sort()) {
   const config = isSchema ? schemaConfigOf(file, configs) : undefined;
   if (isSchema && config?.target === undefined) continue;
   const text = readFileSync(file, 'utf8');
+  const schema = parsed.get(file);
   const result =
     config?.target === undefined
       ? rewriteContract(file, text)
-      : rewriteSchema(text, config.target, declared.get(config.dir) ?? new Map());
+      : rewriteSchema(
+          text,
+          schema ?? parseSchema(await loadPslParser(), file, text),
+          config.target,
+          declared.get(config.dir) ?? new Map(),
+        );
   const name = relative(root, file);
   if (result.count > 0) {
     writeFileSync(file, result.text);
