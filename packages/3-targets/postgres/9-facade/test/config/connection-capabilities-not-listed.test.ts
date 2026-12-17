@@ -64,7 +64,7 @@ function inTheBlock(sourceId: string) {
 function inTheBlockOrTheSourceOptions(sourceId: string) {
   return {
     code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
-    message: `${unavailable} To enable them, add \`+postgresDriver\` to the \`capabilities\` block in your schema, or, if you gave the contract source its list in requiredCapabilities, add \`...postgresDriver\` there and \`postgresDriver\` to your import from '@internal/postgres/config'. ${otherDriver}`,
+    message: `${unavailable} To enable them, add the driver's list where your contract's list is written: if you gave the contract source requiredCapabilities, add \`...postgresDriver\` there and \`postgresDriver\` to your import from '@internal/postgres/config'; otherwise add \`+postgresDriver\` to the \`capabilities\` block in your schema, giving the contract source this package's capabilityMixins if it has none. ${otherDriver}`,
     sourceId,
     severity: 'warning',
     data: {

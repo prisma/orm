@@ -55,7 +55,7 @@ export function connectionCapabilitiesNotListed(
     const member = `+${driverList}`;
     return {
       ...diagnostic,
-      message: `${UNAVAILABLE} To enable them, add \`${member}\` to the \`capabilities\` block in your schema, or, if you gave the contract source its list in requiredCapabilities, add \`${spread}\` there and \`${driverList}\` to your import from '${place.module}'. ${OTHER_DRIVER}`,
+      message: `${UNAVAILABLE} To enable them, add the driver's list where your contract's list is written: if you gave the contract source requiredCapabilities, add \`${spread}\` there and \`${driverList}\` to your import from '${place.module}'; otherwise add \`${member}\` to the \`capabilities\` block in your schema, giving the contract source this package's capabilityMixins if it has none. ${OTHER_DRIVER}`,
       severity: 'warning',
       data: { member, spread, module: place.module },
     };
