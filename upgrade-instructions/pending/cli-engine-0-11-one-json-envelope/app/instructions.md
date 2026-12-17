@@ -1,13 +1,5 @@
 ---
 changes:
-  - id: engine-pin-moves-to-0-11-0
-    summary: |
-      The toolchain now requires `@prisma/cli-engine@0.11.0` (up from 0.10.4). A project that depends on `@prisma/cli-engine` itself must move to `0.11.0`.
-    detection:
-      glob: "**/{package.json,pnpm-workspace.yaml}"
-      matches:
-        - '"@prisma/cli-engine":\s*"[^"]*(?<![\d.])0\.(?:\d|10)(?!\d)'
-        - '[''"]?@prisma/cli-engine[''"]?:\s*[''"]?(?:[\^~]|[<>]=?\s*)?0\.(?:\d|10)(?!\d)'
   - id: json-output-is-one-envelope
     summary: |
       Under `--json`, a Prisma ORM command now prints exactly one JSON envelope on stdout: no event lines and no `{ "kind": "result", "envelope": … }` wrapper. A script that read `.envelope.result` or `.envelope.error` from the last line reads `.result` or `.error` from the whole output.
@@ -26,10 +18,6 @@ changes:
       matches:
         - 'docs\.prisma\.io/docs/orm/v8/reference/error-reference'
 ---
-
-## `engine-pin-moves-to-0-11-0`
-
-For every file matched by `detection`, change the `@prisma/cli-engine` version (`0.10.4` or any earlier 0.x) to `0.11.0` and reinstall. Projects assembled by the `prisma` CLI resolve the engine automatically.
 
 ## `json-output-is-one-envelope`
 
