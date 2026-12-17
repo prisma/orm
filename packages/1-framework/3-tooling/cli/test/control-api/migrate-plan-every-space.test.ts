@@ -328,7 +328,8 @@ describe('planEverySpace', () => {
       actions.every(
         (action) => action.kind === 'user-choice' && !action.label.includes('db sign'),
       ) &&
-      actions[0]?.label.includes('8.0.0-rc.28-to-8.0.0-rc.29') === true
+      actions[0]?.label.includes('8.0.0-rc.28-to-8.0.0-rc.29') === true &&
+      actions[1]?.label.includes('8.0.0-rc.25-to-8.0.0-rc.26') === true
     );
   }
 

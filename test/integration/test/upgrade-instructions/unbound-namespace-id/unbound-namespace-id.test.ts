@@ -309,6 +309,7 @@ describe('the unbound-namespace-id script', () => {
       const root = withoutSnapshot(UNCHANGED);
       const moved = 'migrations/20261029T1342_create_postgis_extension';
       renameSync(join(root, POSTGIS, '20261029T1342_create_postgis_extension'), join(root, moved));
+      cpSync(join(root, POSTGIS, 'refs'), join(root, 'migrations/refs'), { recursive: true });
 
       const run = runScript(root);
 
