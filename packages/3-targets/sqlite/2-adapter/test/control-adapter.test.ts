@@ -455,6 +455,42 @@ describe('SqliteControlAdapter.introspect', () => {
     await driver.close();
   });
 
+  it.each([
+    'CREATE INDEX idx_t_lower ON t (lower(a))',
+    'CREATE INDEX idx_t_lower ON t (b DESC, lower(a))',
+  ])(
+    'throws on an index on an expression, whose column SQLite reports without a name: %s',
+    async (ddl) => {
+      const driver = createMemoryDriver();
+      driver.db.exec('CREATE TABLE t (a TEXT, b TEXT)');
+      driver.db.exec(ddl);
+      const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+      await expect(adapter.introspect(driver)).rejects.toThrow(
+        'SqlIndexIR "idx_t_lower": an object column must carry a direction or nulls and only name, direction and nulls keys.',
+      );
+      await driver.close();
+    },
+  );
+
+  it('reads a UNIQUE table constraint by the names of its columns, as a unique constraint has no ordering', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec('CREATE TABLE t (a TEXT, b TEXT, UNIQUE (a DESC, b))');
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const schema = await adapter.introspect(driver);
+
+    expect({
+      stored: driver.db.prepare("SELECT sql FROM sqlite_master WHERE name = 't'").get(),
+      uniques: schema.tables['t']!.uniques.map(({ columns }) => columns),
+      indexes: schema.tables['t']!.indexes,
+    }).toEqual({
+      stored: { sql: 'CREATE TABLE t (a TEXT, b TEXT, UNIQUE (a DESC, b))' },
+      uniques: [['a', 'b']],
+      indexes: [],
+    });
+    await driver.close();
+  });
+
   it('excludes sqlite_ internal tables', async () => {
     const driver = createMemoryDriver();
     driver.db.exec('CREATE TABLE user_data (id INTEGER PRIMARY KEY)');
