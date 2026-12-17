@@ -78,7 +78,7 @@ A convenience type and an explicit type cannot share a name, because a type choi
 
 PostgreSQL's `json` type has no second name, and the suffix rule would give `JsonJson`, which says nothing about the column. So the explicit type of a `json` column is `PlainJson`: plain JSON as opposed to `jsonb`. Users meet it in hover text, in the scalar type reference, and in the refusal of `@db.Json`, which names the explicit type as `@db.Integer` names `Int4`. `contract infer` and `contract print` write `Json`.
 
-The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, were kept during the release candidates as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, and were removed before 8.0.0 under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes. `Decimal` is the exception since ADR 322's amendment of 2026-12-03: without `as` it gives `pg/numeric-bignumber@1`.
+The explicit names that disappear, `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, were kept during the release candidates as deprecated aliases of `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`, and were removed before release 8.0 under ADR 257's rule. `VarBit` is renamed only to follow the naming rule above, as `VarChar` is: the database type is `varbit`. The names that become convenience types need no alias: at their defaults they give the codec they gave before, so no existing schema or contract changes. `Decimal` is the exception since ADR 322's amendment of 2026-12-03: without `as` it gives `pg/numeric-bignumber@1`.
 
 A TypeScript column helper is named after the explicit type it gives: `int8Column` becomes `int8BigIntColumn`, `numericColumn` becomes `numericStringColumn` and `jsonColumn` becomes `plainJsonColumn`, with no alias. The other helpers, such as `int2Column`, `textColumn` and `varcharColumn`, already match.
 
@@ -160,7 +160,7 @@ The Prisma 7 reader gives Prisma 7's `Json`, which was a `jsonb` column, as `Jso
 ## Consequences
 
 - A user writes `Int`, `String` or `Decimal` and gets the usual column, as before. A different column or application value is an argument, and the explicit type says exactly what a column is.
-- Existing contracts do not change. A schema that names an old explicit name warned while its alias was kept; since the aliases were removed before 8.0.0 it is refused, and the upgrade instructions rewrite it to the new name, which emits the same contract.
+- Existing contracts do not change. A schema that names an old explicit name warned while its alias was kept; since the aliases were removed before release 8.0 it is refused, and the upgrade instructions rewrite it to the new name, which emits the same contract.
 - `contract infer` and `contract print` write different text for some columns, such as `Int(storage: int2)` where they wrote `SmallInt`. The contract they describe is the same.
 - In a TypeScript contract, `type.Int()`, `type.BigInt({ as: 'number' })`, `type.Json({ storage: 'jsonb' })` and so on are typed as the explicit type they choose, and a combination with no row does not compile.
 - A bare `Json` field cannot be filtered by equality, indexed or made unique, as before. The convenience type makes the fix one argument: `Json(storage: jsonb)`.
@@ -179,4 +179,4 @@ The Prisma 7 reader gives Prisma 7's `Json`, which was a `jsonb` column, as `Jso
 
 **Name the `json` explicit type `JsonJson`, by the suffix rule.** It follows the rule mechanically, but it repeats one word and does not tell `json` from `jsonb`. `PlainJson` is recorded as an exception instead.
 
-**Remove the old explicit names at once.** ADR 279 did this for the date and time types before the release candidate. These names were in schemas written against the release candidates, so they were kept as deprecated aliases that warned, and were removed before 8.0.0, so the release starts with one name for each type.
+**Remove the old explicit names at once.** ADR 279 did this for the date and time types before the release candidate. These names were in schemas written against the release candidates, so they were kept as deprecated aliases that warned, and were removed before release 8.0, so the release starts with one name for each type.
