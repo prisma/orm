@@ -237,6 +237,9 @@ describe('migration status on a signature outside the migration graph', () => {
     const finding = run.presented?.diagnostics?.find(
       (diagnostic) => diagnostic.code === 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     );
+    expect(finding?.why).toBe(
+      "The database's contract signature names no contract in the on-disk migration graph. Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts.",
+    );
     expect(finding?.nextActions.map((action) => action.kind)).toEqual([
       'user-choice',
       'user-choice',

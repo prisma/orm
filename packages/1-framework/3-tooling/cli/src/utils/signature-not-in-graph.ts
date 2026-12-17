@@ -193,9 +193,6 @@ interface EarlierRelease {
   readonly changed: readonly string[];
 }
 
-/**
- * Whether the ledger shows that an earlier release, which gave some of the same contracts other hashes, applied every migration it records: each is still on disk under its directory name, each ends either at the hash of its migration on disk or at a hash outside the graph, the signature is where the ledger ends, and the on-disk migrations follow one another from the empty contract, so none was inserted before one the database applied. A ledger that starts again at the empty contract, as after a reset, still follows. A release can change only some hashes, as one that renames a namespace only some contracts have.
- */
 /** What the ledger shows of the space whose signature is outside its graph. */
 type SignatureHistory = Pick<
   ContractSignatureOutsideGraph,
@@ -204,6 +201,9 @@ type SignatureHistory = Pick<
   readonly owner: Pick<SpaceOwner, 'kind'>;
 };
 
+/**
+ * Whether the ledger shows that an earlier release, which gave some of the same contracts other hashes, applied every migration it records: each is still on disk under its directory name, each ends either at the hash of its migration on disk or at a hash outside the graph, the signature is where the ledger ends, and the on-disk migrations follow one another from the empty contract, so none was inserted before one the database applied. A ledger that starts again at the empty contract, as after a reset, still follows. A release can change only some hashes, as one that renames a namespace only some contracts have.
+ */
 function migratedByEarlierRelease({
   signatureHash,
   graph,
@@ -237,11 +237,18 @@ function ledgerTellsHashesApart(owner: Pick<SpaceOwner, 'kind'>, earlier: Earlie
   return owner.kind === 'extension' || earlier.changed.length >= 2;
 }
 
+function andList(names: readonly string[]): string {
+  const shown = names.slice(0, NAMES_IN_WHY);
+  const hidden = names.length - shown.length;
+  if (hidden > 0) return `${shown.join(', ')} and ${hidden} more`;
+  return shown.length < 2 ? shown.join('') : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
+}
+
 function earlierReleaseCause(owner: Pick<SpaceOwner, 'kind'>, earlier: EarlierRelease): string {
   const { applied, changed } = earlier;
   if (changed.length < applied.length) {
     const one = changed.length === 1;
-    return `Every migration its ledger records is still on disk under the same name, but for ${nameList(changed)} its contract signature and ledger record the ${one ? 'hash' : 'hashes'} an earlier release gave ${one ? 'that contract' : 'those contracts'}.`;
+    return `Every migration its ledger records is still on disk under the same name, but for ${andList(changed)} the ledger records the ${one ? 'hash' : 'hashes'} an earlier release gave ${one ? 'that contract' : 'those contracts'}, and its contract signature names the last of them.`;
   }
   const [only, ...others] = applied;
   if (only === undefined || others.length > 0) {
@@ -295,14 +302,21 @@ function signAsTheUpgradeGuideSaysAdvice(): Advice {
 /**
  * The cause and the advice when the ledger shows that an earlier release gave the space's contracts other hashes and tells that apart from migrations planned again; `migration status` gives them for the same signature `db migrate` refuses.
  */
+/** The cause and the advice `db migrate` and `migration status` both give for a database an earlier release migrated. */
+export interface SignedByEarlierRelease {
+  readonly cause: string;
+  readonly fix: string;
+  readonly nextActions: readonly NextAction[];
+}
+
 export function signedByEarlierRelease(
   history: SignatureHistory,
-): { readonly cause: string; readonly nextActions: readonly NextAction[] } | undefined {
+): SignedByEarlierRelease | undefined {
   const earlier = earlierReleaseOf(history);
   if (earlier === undefined || !ledgerTellsHashesApart(history.owner, earlier)) return undefined;
   return {
     cause: earlierReleaseCause(history.owner, earlier),
-    nextActions: signAsTheUpgradeGuideSaysAdvice().nextActions,
+    ...signAsTheUpgradeGuideSaysAdvice(),
   };
 }
 
@@ -330,19 +344,22 @@ export function errorSignatureOutsideGraph(
   const history =
     found.ledger === undefined ? undefined : ledgerAfterGraph(found.ledger, found.graph);
   const directory = printedPath(invocation, join(found.migrationsDir, spaceId));
+  const signed = signedByEarlierRelease(found);
   const earlier = earlierReleaseOf(found);
   const cause =
-    earlier !== undefined
-      ? earlierReleaseCause(owner, earlier)
-      : owner.kind === 'extension'
-        ? extensionCause(spaceId)
-        : history === undefined
-          ? CAUSE_UNKNOWN
-          : historySentence(history);
+    signed !== undefined
+      ? signed.cause
+      : earlier !== undefined
+        ? earlierReleaseCause(owner, earlier)
+        : owner.kind === 'extension'
+          ? extensionCause(spaceId)
+          : history === undefined
+            ? CAUSE_UNKNOWN
+            : historySentence(history);
   const why = `The database's contract signature names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`;
   const advice =
-    earlier !== undefined && ledgerTellsHashesApart(owner, earlier)
-      ? signAsTheUpgradeGuideSaysAdvice()
+    signed !== undefined
+      ? signed
       : owner.kind === 'extension'
         ? extensionAdvice(found)
         : applicationAdvice(found, owner, history);

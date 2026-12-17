@@ -26,6 +26,7 @@ describe('migration status findings', () => {
   it('gives the cause and the signing advice db migrate gives when the ledger shows an earlier release', () => {
     const earlierRelease = {
       cause: 'Every migration its ledger records is still on disk under the same name.',
+      fix: 'Sign it as the upgrade instructions say.',
       nextActions: [
         { kind: 'user-choice', label: 'Sign it as the upgrade instructions say.' },
       ] as const,
@@ -35,7 +36,9 @@ describe('migration status findings', () => {
       signatureNotInGraphFinding('pgvector', ['migrate'], noConnection, earlierRelease),
     ).toMatchObject({
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-      why: 'The contract signature the database carries names no contract in the on-disk migration graph. Every migration its ledger records is still on disk under the same name.',
+      summary:
+        'The database was migrated by an earlier release that gave its contracts other hashes (contract signature for space "pgvector" does not match any migration)',
+      why: "The database's contract signature names no contract in the on-disk migration graph. Every migration its ledger records is still on disk under the same name.",
       nextActions: [{ kind: 'user-choice', label: 'Sign it as the upgrade instructions say.' }],
     });
   });
