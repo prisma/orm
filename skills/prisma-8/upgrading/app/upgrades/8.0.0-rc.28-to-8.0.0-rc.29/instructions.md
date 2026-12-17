@@ -48,7 +48,7 @@ changes:
     script: ./scripts/unbound-namespace-id/unbound-namespace-id.ts
   - id: other-sql-contract-lists-required-capabilities
     summary: |
-      A MySQL, MariaDB or SQLite contract now lists every capability it requires, in its own source, and the list is required. A Prisma schema writes it in a `capabilities` block in the schema: `capabilities { +mysql8_4 +mysqlDriver }`, one entry per line. A TypeScript contract writes it in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ...)`, with the lists imported beside `defineContract`. MariaDB's lists are `mariadb10_11` and `mariadbDriver`, SQLite's `sqlite3_38` and `sqliteDriver`. A Prisma schema's list may instead be written in the config, as `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`, but not in both places. A TypeScript contract without the list is a type error; a contract with no list anywhere is refused when it is read. Then run `prisma contract emit` and commit what it writes. Each database that existed before is signed again with `prisma db sign --no-advance-ref`, in the deploy that `unbound-namespace-id` describes.
+      A MySQL, MariaDB or SQLite contract now lists every capability it requires, in its own source, and the list is required. A Prisma schema writes it in a `capabilities` block: `capabilities { +mysql8_4 +mysqlDriver }`, one entry per line. A TypeScript contract writes it in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ...)`, with the lists imported beside `defineContract`. MariaDB's lists are `mariadb10_11` and `mariadbDriver`, SQLite's `sqlite3_38` and `sqliteDriver`. A Prisma schema's list may instead be written in the config, as `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`, but not in both places. A TypeScript contract without the list is a type error; a contract with no list anywhere is refused when it is read. Then run `prisma contract emit` and commit what it writes. Each database that existed before is signed again with `prisma db sign --no-advance-ref`, in the deploy that `unbound-namespace-id` describes.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -655,7 +655,7 @@ An extension built for an earlier release lists removed keys and is refused ("re
 
 ## `other-sql-hand-built-config-lists-capabilities`
 
-A config that calls `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` itself adds `requiredCapabilities: [...mysql8_4, ...mysqlDriver]` to the options, imported from the database's `/config` path. If the schema has a `capabilities` block instead, pass `capabilityMixins` from the same `/config` path, so `+mysql8_4` resolves; `prismaContract` supplies none by default. Without either, the contract requires nothing and the ORM falls back or refuses features. A PostgreSQL config of this kind needs no change.
+A config that calls `prismaContract(path, options)` from `@prisma/orm-family-sql/contract-psl/provider` itself adds `requiredCapabilities: [...mysql8_4, ...mysqlDriver]` to the options, imported from the database's `/config` path. If the PSL contract has a `capabilities` block instead, pass `capabilityMixins` from the same `/config` path, so `+mysql8_4` resolves; `prismaContract` supplies none by default. Without either, the contract requires nothing and the ORM falls back or refuses features. A PostgreSQL config of this kind needs no change.
 
 ## `other-sql-adapter-capability-exports-removed`
 
@@ -979,7 +979,7 @@ prisma db migrate
 - Add `--force` to `db sign` where the change policy permits only migrations (usually production). It overrides only that refusal; the schema is still checked. Ask the user before running it against production yourself.
 - Run from a checkout of the deployed commit. `--no-advance-ref` keeps the checkout unchanged.
 - A database created during or after the deploy needs only `db migrate`. `db sign` on an empty database fails.
-- If one script both upgrades old databases and creates new ones:
+- If one script both upgrades old databases and creates new ones (with `--force` on its `db sign` where the first point says):
 
   ```sh
   verify=$(prisma db verify --signature-only --json || true)

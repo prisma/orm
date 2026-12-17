@@ -16,7 +16,7 @@ The ORM commands of this release need the `prisma` version whose `@prisma/orm-to
 
 ## Breaking changes
 
-- **The late-binding namespace is `unbound` everywhere.** `contract.json`, `contract.d.ts` and migrations called it `__unbound__`; they now use `unbound`, as PSL already did, which changes the storage hash of every contract that has it. That is every SQLite, MySQL, MariaDB and MongoDB project, and a PostgreSQL project with `namespace unbound` or an extension such as pgvector, PostGIS or citext. Before upgrading, deploy every pending migration with the release you are on. Then run the guide's `unbound-namespace-id` script, which rewrites every stored file and hash, and `prisma contract emit`, and in the deploy run `prisma db sign --no-advance-ref` before `prisma db migrate`. In PSL, `namespace __unbound__` is now an ordinary namespace. See `unbound-namespace-id` and `psl-namespace-unbound-spelling` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/), and `extension-unbound-namespace-id`, `unbound-namespace-id-constant` and `unbound-psl-namespace-name-removed` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31427](https://github.com/prisma/orm/pull/31427))
+- **The late-binding namespace is `unbound` everywhere.** `contract.json`, `contract.d.ts` and migrations called it `__unbound__`; they now use `unbound`, as PSL already did, which changes the storage hash of every contract that has it. That is every SQLite, MySQL, MariaDB and MongoDB project, and a PostgreSQL project with `namespace unbound` or an extension such as pgvector, PostGIS or citext. Before upgrading, deploy every pending migration with the release you are on. Then run the guide's `unbound-namespace-id` script, which rewrites every stored file and hash, and `prisma contract emit`, and in the deploy run `prisma db sign --no-advance-ref` before `prisma db migrate`, adding `--force` to `db sign` where a database's change policy permits only migrations, as production databases usually do. Without it, `db sign` is refused there after it has already moved Prisma's own tables on MySQL, MariaDB and MongoDB. In PSL, `namespace __unbound__` is now an ordinary namespace. See `unbound-namespace-id` and `psl-namespace-unbound-spelling` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/), and `extension-unbound-namespace-id`, `unbound-namespace-id-constant` and `unbound-psl-namespace-name-removed` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31427](https://github.com/prisma/orm/pull/31427))
 
   Before:
 
@@ -57,7 +57,7 @@ The ORM commands of this release need the `prisma` version whose `@prisma/orm-to
   }
   ```
 
-- **`update()` and `delete()` on an ORM collection are `updateFirst()` and `deleteFirst()`.** They change or remove the first row the filter matches, with the same arguments and results; the old names are removed. Rename them first, then apply the other ORM entries. ([#31350](https://github.com/prisma/orm/pull/31350))
+- **`update()` and `delete()` on an ORM collection are `updateFirst()` and `deleteFirst()`.** They change or remove the first row the filter matches, with the same arguments and results; the old names are removed. Rename them first, then apply the other ORM entries. See `orm-update-first-delete-first` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31350](https://github.com/prisma/orm/pull/31350))
 
   Before:
 
@@ -164,7 +164,7 @@ The ORM commands of this release need the `prisma` version whose `@prisma/orm-to
 
 ## Changes to undocumented detail
 
-- **ORM and SQL query types check faster on large schemas.** A query's types no longer pay a cost that grows with the number of models, and what each query accepts and returns is unchanged. ([#31428](https://github.com/prisma/orm/pull/31428), [#31459](https://github.com/prisma/orm/pull/31459))
+- **ORM and SQL query types check faster on large contracts.** A query's types no longer pay a cost that grows with the number of models, and what each query accepts and returns is unchanged. ([#31428](https://github.com/prisma/orm/pull/31428), [#31459](https://github.com/prisma/orm/pull/31459))
 
 ## v8.0.0-rc.28
 

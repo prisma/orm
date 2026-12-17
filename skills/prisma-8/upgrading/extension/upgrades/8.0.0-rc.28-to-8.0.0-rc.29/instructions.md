@@ -547,7 +547,7 @@ changes:
         - '\bBinder\b[^;]*(?:from\s*|require\(\s*|import\(\s*)[''"`](?:@prisma/orm-framework|@internal)/psl-parser[''"`]|(?:from\s*|require\(\s*|import\(\s*)[''"`](?:@prisma/orm-framework|@internal)/psl-parser[''"`][\s\S]*\bBinder\b'
   - id: extension-mysql-components-capability-mixins
     summary: |
-      `createMysqlDefineConfig` from `@prisma/orm-mysql/config` requires `capabilityMixins` in its components: the lists your target exports, each as a `CapabilityMixin` (`{ name, keys, description }`, from `@prisma/orm-framework/config`), under the names it exports them. A Prisma schema includes them in its `capabilities` block, as `+acme2_0`. Every name in `requiredCapabilityLists` must be one of them, since the refusal of a schema that lists no capabilities tells the author to include those names; `createMysqlDefineConfig` throws when one is missing.
+      `createMysqlDefineConfig` from `@prisma/orm-mysql/config` requires `capabilityMixins` in its components: the lists your target exports, each as a `CapabilityMixin` (`{ name, keys, description }`, from `@prisma/orm-framework/config`), under the names it exports them. A Prisma schema includes them in its `capabilities` block, as `+acme2_0`. Every name in `requiredCapabilityLists` must be one of them, since the refusal of a PSL contract that lists no capabilities tells the author to include those names; `createMysqlDefineConfig` throws when one is missing.
 
       What to do: check each call of `createMysqlDefineConfig` in the file, under whatever name the file imports it. Where its components lack `capabilityMixins`, build the mixins from the same constants your `/config` entry exports, export them as `capabilityMixins` from it, and pass them in the components. After the change, fix every type error the compiler reports that names `capabilityMixins`, including in files that reach `createMysqlDefineConfig` through the project's own re-exports.
 
@@ -926,7 +926,7 @@ In a subclass of `SqlRuntimeBase`, rename calls and overrides: `acquireRawConnec
 The namespace id `__unbound__` is `unbound` in every file Prisma writes, so a contract that has it (every model on SQLite, MySQL, MariaDB and MongoDB; on PostgreSQL, what PSL puts in `namespace unbound`, such as a database extension) gets a new storage hash, and its snapshots, migrations and head ref change with it.
 
 1. Commit, so the changes can be reviewed.
-2. From the extension's package root, run:
+2. From the extension's package root, run the script from the newest release's skill, `<skill>`, which Step 0 of `upgrade-extension.md` downloads:
 
    ```sh
    node <skill>/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/scripts/unbound-namespace-id/unbound-namespace-id.ts

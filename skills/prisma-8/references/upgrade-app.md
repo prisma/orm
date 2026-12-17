@@ -110,6 +110,8 @@ A step's own guide can also tell you to install a later release in place of its 
 
 For each `(from, to)` step in the chain:
 
+Before the bump, read the step's guide, `<skill>/upgrading/app/upgrades/<from>-to-<to>/instructions.md`. If its section that orders the steps, such as `Order of the steps`, has steps to do before you upgrade or before the install, do them first, with the release the project is on now. Then start at 1.
+
 1. **Bump the app's Prisma packages.** Change these entries in the project's `package.json`, under both `dependencies` and `devDependencies`:
    - the database package, such as `@prisma/orm-postgres`;
    - the platform packages that the database package lists as peer dependencies;

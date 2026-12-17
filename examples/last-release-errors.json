@@ -12099,7 +12099,7 @@
     "message": "Module '\"@prisma/orm-framework/components/ir\"' has no exported member 'UNBOUND_NAMESPACE_ID'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see `unbound-namespace-id` in skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md."
+    "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see `unbound-namespace-id-constant` in skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md."
   },
   {
     "app": "prisma-8-demo",
@@ -12109,7 +12109,7 @@
     "message": "Module '\"@prisma/orm-framework/components/ir\"' has no exported member 'UNBOUND_NAMESPACE_ID'.",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see `unbound-namespace-id` in skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md."
+    "reason": "`UNBOUND_NAMESPACE_ID` moved to `@prisma/orm-framework/contract`, which now holds the late-binding namespace's id for both planes; see `unbound-namespace-id-constant` in skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md."
   },
   {
     "app": "prisma-8-demo",
