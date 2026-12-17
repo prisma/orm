@@ -33,7 +33,7 @@ export function parseIndexAttribute(
   binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'orderedIndexTypes'>,
   diagnostics: ContractSourceDiagnostic[],
 ): IndexAttribute | undefined {
-  const { indexTypes, orderedIndexTypes } = binding;
+  const { indexTypes, orderedIndexTypes = [] } = binding;
   const fieldLevel = attribute.node instanceof FieldAttributeAst;
   const primaryKey = attribute.name === 'id';
   const unsupported = (what: string, span: PslSpan): undefined => {

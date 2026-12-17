@@ -73,4 +73,24 @@ describe('sort on an index type', () => {
     });
     expect(result.ok).toBe(true);
   });
+
+  describe('with a binding that does not state orderedIndexTypes', () => {
+    const { orderedIndexTypes: _stated, ...binding } = prisma7PostgresBinding;
+
+    it('refuses a typed index', () => {
+      const result = interpretSchemaTextResult(
+        schema('@@index([title(sort: Desc)], type: BTree)'),
+        binding,
+      );
+      expect(
+        result.ok ? [] : result.failure.diagnostics.map((diagnostic) => diagnostic.code),
+      ).toEqual(['PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED']);
+    });
+
+    it('accepts an index without a type', () => {
+      expect(interpretSchemaTextResult(schema('@@index([title(sort: Desc)])'), binding).ok).toBe(
+        true,
+      );
+    });
+  });
 });
