@@ -1515,33 +1515,50 @@ export type ShorthandWhereFilter<
   ModelName extends string,
 > = Partial<{
   [K in keyof DefaultModelInputRow<TContract, ModelName, NsId> & string]:
-    | ('equality' extends ShorthandValueTraits<TContract, ModelName, K, NsId>
-        ? DefaultModelInputRow<TContract, ModelName, NsId>[K]
-        : never)
-    | ('equality' extends FieldTraits<TContract, ModelName, K, NsId>
-        ? Expression<{
-            codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-            nullable: boolean;
-            many?: never;
-          }>
+    | (ShorthandComparesForEquality<TContract, ModelName, K, NsId> extends true
+        ?
+            | DefaultModelInputRow<TContract, ModelName, NsId>[K]
+            | Expression<{
+                codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+                nullable: boolean;
+                many?: never;
+              }>
         : never)
     | null
     | undefined;
 }>;
 
-/** The field's codec traits, or `equality` for a codec the types cannot resolve, which the runtime check covers. */
-type ShorthandValueTraits<
+/**
+ * Whether shorthand `where` may compare the field for equality, as the runtime check in `filters.ts` decides: a scalar field whose codec has the `equality` trait. A field or codec the types cannot resolve answers `true`, and the runtime check decides.
+ */
+type ShorthandComparesForEquality<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   FieldName extends string,
   NsId extends string,
-> = [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [
-  keyof ExtractCodecTypes<TContract>,
-]
-  ? [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [never]
-    ? 'equality'
-    : FieldTraits<TContract, ModelName, FieldName, NsId>
-  : 'equality';
+> =
+  ModelFieldDef<TContract, ModelName, FieldName, NsId> extends {
+    readonly type: { readonly kind: infer Kind };
+  }
+    ? 'scalar' extends Kind
+      ? CodecComparesForEquality<TContract, ModelName, FieldName, NsId>
+      : false
+    : CodecComparesForEquality<TContract, ModelName, FieldName, NsId>;
+
+type CodecComparesForEquality<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  FieldName extends string,
+  NsId extends string,
+> = [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [never]
+  ? true
+  : [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [
+        keyof ExtractCodecTypes<TContract>,
+      ]
+    ? 'equality' extends FieldTraits<TContract, ModelName, FieldName, NsId>
+      ? true
+      : false
+    : true;
 
 // Read by the facet resolution path so same-named models across namespaces
 // resolve to each namespace's own model.

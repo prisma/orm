@@ -1,11 +1,12 @@
-import type { ContractWithTypeMaps } from '@internal/sql-contract/types';
+import type { ContractWithTypeMaps, TypeMapsPhantomKey } from '@internal/sql-contract/types';
 import type { AndExpr, AnyExpression, OrExpr } from '@internal/sql-relational-core/ast';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
 import { all, and, not, or } from '../src/filters';
 import type { Condition, ModelAccessor } from '../src/types';
-import type { Contract, TypeMaps } from './fixtures/generated/contract';
+import type { CodecTypes, Contract, TypeMaps } from './fixtures/generated/contract';
+import type { Contract as ValueObjectsContract } from './fixtures/value-objects/generated/contract';
 
 declare const users: Collection<Contract, 'User'>;
 
@@ -14,6 +15,14 @@ type JsonbWithoutEquality = ContractWithTypeMaps<
   TypeMaps & { readonly codecTypes: { readonly 'pg/jsonb@1': { readonly traits: never } } }
 >;
 declare const usersWithoutJsonbEquality: Collection<JsonbWithoutEquality, 'User'>;
+
+type WithoutTextCodecTypes = Omit<Contract, TypeMapsPhantomKey> & {
+  readonly [K in TypeMapsPhantomKey]?: Omit<TypeMaps, 'codecTypes'> & {
+    readonly codecTypes: Omit<CodecTypes, 'pg/text@1'>;
+  };
+};
+declare const usersWithoutTextCodecTypes: Collection<WithoutTextCodecTypes, 'User'>;
+declare const valueObjectUsers: Collection<ValueObjectsContract, 'User'>;
 declare const user: ModelAccessor<Contract, 'User', 'public'>;
 declare const condition: Condition<Contract>;
 
@@ -89,5 +98,17 @@ describe('shorthand where', () => {
     usersWithoutJsonbEquality.where({ address: null });
     // @ts-expect-error
     usersWithoutJsonbEquality.where({ address: { city: 'Berlin' } });
+  });
+
+  test('accepts only null for a value-object field, whose column codec has equality', () => {
+    valueObjectUsers.where({ address: null });
+    // @ts-expect-error
+    valueObjectUsers.where({ address: { street: 'a', city: 'b', zip: null } });
+  });
+
+  test('accepts a value for a field whose codec the types cannot resolve, leaving it to the runtime check', () => {
+    usersWithoutTextCodecTypes.where({ name: 'a' });
+    // @ts-expect-error
+    usersWithoutTextCodecTypes.where({ name: 1 });
   });
 });
