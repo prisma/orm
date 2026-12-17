@@ -46,6 +46,7 @@ import {
   tableConstraintsFromNode,
 } from './column-ddl-rendering';
 import { sqliteIdentifiersCollide } from './identifier-case';
+import { unorderedIndexColumns } from './index-column-ordering';
 import {
   AddColumnCall,
   CreateIndexCall,
@@ -215,7 +216,13 @@ function buildCreateTableCalls(table: SqlTableIR): SqliteOpFactoryCall[] {
   ];
   for (const index of table.indexes) {
     const indexName = index.name;
-    calls.push(new CreateIndexCall(table.name, indexName, index.columns ?? []));
+    calls.push(
+      new CreateIndexCall(
+        table.name,
+        indexName,
+        unorderedIndexColumns(indexName, index.columns ?? []),
+      ),
+    );
   }
   return calls;
 }
@@ -319,7 +326,13 @@ function mapIndexIssue(
       'a not-found index issue always carries the expected index node'
     >(issue.expected);
     const indexName = index.name;
-    return ok([new CreateIndexCall(tableName, indexName, index.columns ?? [])]);
+    return ok([
+      new CreateIndexCall(
+        tableName,
+        indexName,
+        unorderedIndexColumns(indexName, index.columns ?? []),
+      ),
+    ]);
   }
   if (issueOutcome(issue) === 'not-expected') {
     const index = blindCast<

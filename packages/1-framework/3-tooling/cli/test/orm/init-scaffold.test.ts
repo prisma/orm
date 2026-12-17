@@ -25,6 +25,24 @@ afterEach(() => {
   rmSync(projectDir, { recursive: true, force: true });
 });
 
+/** A runner that records each `add` in package.json, as a real package manager does. */
+const addingDependencies: PackageManagerRunner = async (request) => {
+  calls.push({ file: request.file, args: [...request.args] });
+  const [command, ...rest] = request.args;
+  if (command === 'add') {
+    const dev = rest.includes('-D');
+    const field = dev ? 'devDependencies' : 'dependencies';
+    const manifestPath = join(projectDir, 'package.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+    const added = Object.fromEntries(
+      rest.filter((arg) => !arg.startsWith('-')).map((spec) => [spec, '*']),
+    );
+    manifest[field] = { ...manifest[field], ...added };
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
+  }
+  return { exitCode: 0, stderr: '' };
+};
+
 function harness() {
   return createTestCli({
     commands: BIN_COMMANDS,
@@ -208,6 +226,30 @@ describe('init scaffold', () => {
         await harness().run(scaffoldArgv(...SKIP_ALL), { cwd: projectDir });
         const manifest = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8'));
 
+        expect(manifest).toMatchObject({ type: 'module' });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'sets the module type of a new app whose only dependencies are the ones init installs',
+      async () => {
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ name: 'app' }, null, 2)}\n`,
+          'utf-8',
+        );
+        installFakeProjectLocalCli(projectDir);
+
+        const run = await createTestCli({
+          commands: BIN_COMMANDS,
+          groups: BIN_GROUPS,
+          packageManagerRunner: addingDependencies,
+        }).run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+        const manifest = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8'));
+
+        expect(run.envelope).toMatchObject({ ok: true });
+        expect(manifest.dependencies).toHaveProperty('dotenv');
         expect(manifest).toMatchObject({ type: 'module' });
       },
       timeouts.coldTransformImport,

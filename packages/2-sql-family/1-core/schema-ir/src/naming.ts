@@ -3,8 +3,39 @@ import { ContractValidationError } from '@internal/contract/contract-validation-
 import { structuredError } from '@internal/utils/structured-error';
 import { clipToUtf8Bytes, utf8ByteLength } from '@internal/utils/text';
 
-export function defaultIndexName(tableName: string, columns: readonly string[]): string {
-  return `${tableName}_${columns.join('_')}_idx`;
+export type IndexColumn =
+  | string
+  | {
+      readonly name: string;
+      readonly direction: 'asc' | 'desc';
+      readonly nulls?: 'first' | 'last';
+    }
+  | {
+      readonly name: string;
+      readonly direction?: 'asc' | 'desc';
+      readonly nulls: 'first' | 'last';
+    };
+
+export function indexColumnName(column: IndexColumn): string {
+  return typeof column === 'string' ? column : column.name;
+}
+
+const INDEX_COLUMN_KEYS: ReadonlySet<string> = new Set(['name', 'direction', 'nulls']);
+
+export function isIndexColumn(value: unknown): value is IndexColumn {
+  if (typeof value === 'string') return true;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const candidate: Record<string, unknown> = { ...value };
+  if (!Object.keys(candidate).every((key) => INDEX_COLUMN_KEYS.has(key))) return false;
+  const { name, direction, nulls } = candidate;
+  if (typeof name !== 'string') return false;
+  if (direction !== undefined && direction !== 'asc' && direction !== 'desc') return false;
+  if (nulls !== undefined && nulls !== 'first' && nulls !== 'last') return false;
+  return direction !== undefined || nulls !== undefined;
+}
+
+export function defaultIndexName(tableName: string, columns: readonly IndexColumn[]): string {
+  return `${tableName}_${columns.map(indexColumnName).join('_')}_idx`;
 }
 
 export interface WireName {
@@ -218,7 +249,7 @@ export function derivedCheckPrefixes(
 export interface IndexContentHashParts {
   readonly expression?: string;
   readonly where?: string;
-  readonly columns?: readonly string[];
+  readonly columns?: readonly IndexColumn[];
   readonly unique: boolean;
   readonly type?: string;
   readonly options?: Record<string, unknown>;
@@ -259,6 +290,15 @@ function withSortedKeys(value: unknown): unknown {
   );
 }
 
+function canonicalIndexColumn(column: IndexColumn): IndexColumn {
+  if (typeof column === 'string') return column;
+  return {
+    name: column.name,
+    ...(column.direction !== undefined && { direction: column.direction }),
+    ...(column.nulls !== undefined && { nulls: column.nulls }),
+  };
+}
+
 export function computeIndexContentHash(parts: IndexContentHashParts): string {
   const sortedOptions = Object.entries(parts.options ?? {})
     .map(([key, value]): readonly [string, string] => [key, normalizeIndexOptionValue(value)])
@@ -267,7 +307,7 @@ export function computeIndexContentHash(parts: IndexContentHashParts): string {
   const tuple = JSON.stringify([
     normalizeSqlBody(parts.expression ?? ''),
     normalizeSqlBody(parts.where ?? ''),
-    parts.columns ?? [],
+    (parts.columns ?? []).map(canonicalIndexColumn),
     parts.unique,
     parts.type ?? '',
     sortedOptions,

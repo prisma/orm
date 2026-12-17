@@ -9,7 +9,7 @@ import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
 import type { ExtensionPackRef, TargetPackRef } from '@internal/framework-components/components';
-import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
+import type { AuthoredIndexMethod, IndexColumn } from '@internal/sql-contract/index-naming';
 import type {
   AuthoredStorageTypeInstance,
   ReferentialAction,
@@ -106,7 +106,7 @@ export interface UniqueConstraintNode {
 export type IndexNodeElements =
   | {
       /** Column tuple. */
-      readonly columns: readonly string[];
+      readonly columns: readonly IndexColumn[];
       readonly expression?: never;
     }
   | {

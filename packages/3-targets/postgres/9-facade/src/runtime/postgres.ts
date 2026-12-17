@@ -1,6 +1,6 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/runtime';
+import postgresDriver, { type PostgresPassword } from '@internal/driver-postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { CollectionClasses, NoCollectionClasses } from '@internal/sql-orm-client';
 import type { Runtime } from '@internal/sql-runtime';
@@ -19,7 +19,6 @@ import {
   connectWithBinding,
   type PostgresBinding,
   type PostgresBindingInput,
-  type PostgresPassword,
   postgresBindingRules,
   resolveOptionalPostgresBinding,
   resolvePostgresBinding,

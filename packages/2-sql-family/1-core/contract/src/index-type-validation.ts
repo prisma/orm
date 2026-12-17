@@ -1,6 +1,7 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import type { Contract } from '@internal/contract/types';
 import { contributedSchemaIssues } from '@internal/framework-components/codec';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { contractError } from './contract-errors';
 import type { IndexTypeEntry, IndexTypeRegistry } from './index-types';
 import type { SqlStorage } from './types';
@@ -46,13 +47,13 @@ export function validateIndexTypes(
 
 function assertColumnTraits(
   entry: IndexTypeEntry,
-  index: { readonly name: string; readonly columns?: readonly string[] | undefined },
+  index: { readonly name: string; readonly columns?: readonly IndexColumn[] | undefined },
   columns: Readonly<Record<string, { readonly codecId: string }>>,
   codecTraits: CodecTraitsLookup,
 ): void {
   const required = entry.columnTraits ?? [];
   if (required.length === 0) return;
-  for (const column of index.columns ?? []) {
+  for (const column of (index.columns ?? []).map(indexColumnName)) {
     const codecId = columns[column]?.codecId;
     if (codecId === undefined) continue;
     const traits = codecTraits(codecId);

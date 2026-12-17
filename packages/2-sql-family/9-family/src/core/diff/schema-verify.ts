@@ -132,7 +132,9 @@ export function classifySqlDiffIssue(
  * Whether a `not-expected` issue is a strict-mode-only finding. The legacy
  * walk detected every relational extra (namespaces, entities, fields, and
  * their auxiliaries) only under `--strict`; the structural diff (roots, RLS
- * policies, roles) was never strict-gated — its extras fail in both modes.
+ * policies, roles) was never strict-gated — its extras that reach the
+ * verdict fail in both modes. The target's diff leaves out a policy on a
+ * table the contract does not declare, so only that table is reported.
  * Keyed on the issue's granularity, resolved via `granularityOf`.
  */
 function isStrictOnlyExtra(

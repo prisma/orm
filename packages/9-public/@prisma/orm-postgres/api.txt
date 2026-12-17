@@ -89,7 +89,7 @@
 ./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./config: function defineConfig<const Path extends string>(options: PostgresConfigOptions<Path>): PrismaConfig<'sql', 'postgres'>
 ./config: function prisma7Schema(schemaPath: string, options?: Prisma7SchemaOptions): ContractConfig
-./config: interface PostgresConfigOptions, readonly optional property db?: { readonly connection?: string; readonly ledgerContracts?: boolean; }
+./config: interface PostgresConfigOptions, readonly optional property db?: { readonly connection?: PostgresControlConnection; readonly ledgerContracts?: boolean; }
 ./config: interface PostgresConfigOptions, readonly optional property extensions?: readonly ControlExtensionDescriptor<'sql', 'postgres'>[]
 ./config: interface PostgresConfigOptions, readonly optional property formatter?: FormatterConfig
 ./config: interface PostgresConfigOptions, readonly optional property migrations?: { readonly dir?: string; }
@@ -287,6 +287,7 @@
 ./runtime: export type InteractiveTransactionsCapability from @prisma/orm-family-sql/runtime
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: export type PostgresFullTextMethods from @prisma/orm-target-postgres/target/full-text
+./runtime: export type PostgresPassword from @prisma/orm-target-postgres/driver/runtime
 ./runtime: function buildNamespacedNativeEnums(storage: SqlStorage, domain: Contract['domain']): Record<string, Record<string, EnumAccessor>>
 ./runtime: function ea_buildPostgresQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>(options: PostgresQueryMembersOptions<TContract, TCollections>, txCtx: TransactionContext): Omit<PostgresQueryMembers<TContract, TCollections>, keyof RuntimeScope>
 ./runtime: function ea_connectWithBinding(driver: { connect(binding: @prisma/orm-target-postgres.PostgresBinding): Promise<void>; }, binding: PostgresBinding, options: { readonly poolOptions?: PostgresPoolOptions | undefined; }): Promise<void>
@@ -323,7 +324,6 @@
 ./runtime: type PostgresBinding = { readonly kind: 'pgClient'; readonly client: Client; } | { readonly kind: 'pgPool'; readonly pool: Pool; } | { readonly kind: 'url'; readonly url: string; readonly password?: PostgresPassword; }
 ./runtime: type PostgresBindingOptions = { readonly binding?: PostgresBinding; readonly url?: string; readonly pg?: Client | Pool; readonly password?: never; } | { readonly url: string; readonly password?: PostgresPassword; readonly binding?: never; readonly pg?: never; }
 ./runtime: type PostgresOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = PostgresBindingOptions & PostgresOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; }
-./runtime: type PostgresPassword = (() => Promise<string> | string) | string
 ./runtime: type PostgresTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, R> = ((tx: PostgresTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
 ./serverless: export BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./serverless: export IsolationLevel = postgresIsolationLevels from @prisma/orm-target-postgres/target/runtime

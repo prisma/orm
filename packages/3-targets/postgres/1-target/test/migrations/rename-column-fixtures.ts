@@ -34,6 +34,8 @@ export interface ProfileObjects {
   /** A unique constraint on the email column: `undefined` name means a derived name. */
   readonly emailUnique?: { readonly name?: string };
   readonly emailIndex?: boolean;
+  /** A descending index on the email column. */
+  readonly emailOrderedIndex?: boolean;
   /** A predicate index on the email column, whose SQL text names the column. */
   readonly emailPartialIndex?: boolean;
   readonly emailCheck?: boolean;
@@ -48,6 +50,22 @@ export function emailIndex(tableName: string, column: string): IndexInput {
       kind: 'wire',
       prefix: `${tableName}_${column}_idx`,
       hash: computeIndexContentHash({ columns: [column], unique: false }),
+    },
+    where: undefined,
+    unique: false,
+    type: undefined,
+    options: undefined,
+  };
+}
+
+function emailOrderedIndex(tableName: string, column: string): IndexInput {
+  const columns = [{ name: column, direction: 'desc' as const }];
+  return {
+    columns,
+    naming: {
+      kind: 'wire',
+      prefix: `${tableName}_${column}_desc_idx`,
+      hash: computeIndexContentHash({ columns, unique: false }),
     },
     where: undefined,
     unique: false,
@@ -103,6 +121,7 @@ function profileTable(
           ],
     indexes: [
       ...(objects.emailIndex ? [emailIndex(tableName, columns.email)] : []),
+      ...(objects.emailOrderedIndex ? [emailOrderedIndex(tableName, columns.email)] : []),
       ...(objects.emailPartialIndex ? [emailPartialIndex(tableName, columns.email)] : []),
     ],
     foreignKeys:

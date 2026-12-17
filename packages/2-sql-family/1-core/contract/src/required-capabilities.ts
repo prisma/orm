@@ -19,14 +19,14 @@ export function requiredCapabilitiesFix(
   };
 }
 
-/** The `capabilities` block an author adds to a Prisma schema to require `lists`, the names of the lists a target supplies as mixins, such as `['mysql8_4', 'mysqlDriver']`. */
-export function capabilitiesBlockFix(lists: readonly string[]): string {
+/** The source text of a Prisma schema's `capabilities` block that includes `lists`, the names of the lists a target supplies as mixins, such as `['mysql8_4', 'mysqlDriver']`. */
+export function capabilitiesBlockSource(lists: readonly string[]): string {
   return ['capabilities {', ...lists.map((list) => `  +${list}`), '}'].join('\n');
 }
 
 /** The refusal of a Prisma schema whose contract lists its required capabilities neither in a `capabilities` block nor in the config: the block to add, including `lists`. */
 export function capabilitiesBlockMissing(lists: readonly string[]): string {
-  return `State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\n${capabilitiesBlockFix(lists)}`;
+  return `State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\n${capabilitiesBlockSource(lists)}`;
 }
 
 function refuseList(message: string): never {
@@ -89,7 +89,7 @@ export function requiredCapabilitiesBesideSchemaFor<const Required extends Requi
 ): Required {
   if (Array.isArray(required) && required.length === 0) {
     refuseList(
-      `State the capabilities your contract requires in requiredCapabilities ${where}. The list is empty. List them in a capabilities block in your schema instead: delete requiredCapabilities ${where}, and add this to your schema:\n\n${capabilitiesBlockFix(lists)}`,
+      `State the capabilities your contract requires in requiredCapabilities ${where}. The list is empty. List them in a capabilities block in your schema instead: delete requiredCapabilities ${where}, and add this to your schema:\n\n${capabilitiesBlockSource(lists)}`,
     );
   }
   return requiredCapabilitiesFor(required, where);

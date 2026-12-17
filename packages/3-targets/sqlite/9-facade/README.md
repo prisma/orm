@@ -12,16 +12,30 @@ SQLite setup for Prisma 8, published as `@prisma/orm-sqlite`. An application ins
 
 ```typescript
 // prisma.config.ts
-import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
+import { defineConfig } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
-  contract: {
-    path: './prisma/contract.prisma',
-    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
-  },
+  contract: './prisma/contract.prisma',
   db: { connection: 'path/to/app.db' },
 });
 ```
+
+```prisma
+// prisma/contract.prisma
+// use prisma-8
+
+capabilities {
+  +sqlite3_38
+  +sqliteDriver
+}
+
+model User {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+}
+```
+
+A TypeScript contract lists the same capabilities in `defineContract`:
 
 ```typescript
 // prisma/contract.ts
@@ -46,16 +60,13 @@ export default defineContract(
 Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` takes one of two forms:
 
 - For a TypeScript contract, the path of its `.ts` file. The contract lists its [capabilities](../../../../docs/reference/capabilities.md) in `defineContract`.
-- For a Prisma schema, its path, or the entry `{ path, requiredCapabilities }` with the capabilities the contract requires. The schema may list them in a `capabilities` block instead (`+sqlite3_38` and `+sqliteDriver`), but not in both places. A schema that lists them in neither is refused when the contract is loaded, with the block to add.
+- For a Prisma schema, its path. The schema lists the capabilities the contract requires in a `capabilities` block, usually `+sqlite3_38` and `+sqliteDriver`, as `prisma orm init` writes it. Until Prisma 9.0 the schema may instead list them in the entry `{ path, requiredCapabilities }`, usually `[...sqlite3_38, ...sqliteDriver]`, but not in both places. A schema that lists them in neither is refused when the contract is loaded, with the block to add.
 
 ```typescript
-import { defineConfig, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/config';
+import { defineConfig } from '@prisma/orm-sqlite/config';
 
 export default defineConfig({
-  contract: {
-    path: './prisma/contract.prisma',
-    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
-  },
+  contract: './prisma/contract.prisma',
   db: { connection: 'path/to/app.db' },
   migrations: { dir: 'migrations/app' },
 });
@@ -108,7 +119,13 @@ await control.dbUpdate({
 
 ### `@internal/sqlite/init`
 
-The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`: its default export is an `InitContribution` (from `@internal/cli/init-contribution`) holding the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`). `DATABASE_URL` holds the path of the database file, `./dev.db` in `.env.example`, relative to the folder commands and the app run from: `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`. It installs no driver, since the driver is Node's `node:sqlite`, and states no server requirement and has no `--probe-db` probe. It imports no framework code that runs. Published as `@prisma/orm-sqlite/init`.
+The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`. Its default export is an `InitContribution` (from `@internal/cli/init-contribution`). Published as `@prisma/orm-sqlite/init`.
+
+- **Files it writes:** the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body, and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`).
+- **Required capabilities:** the PSL starter contract lists them in a `capabilities` block after `// use prisma-8` (`+sqlite3_38` and `+sqliteDriver`), and the TypeScript one in `defineContract`, so the config's contract entry is the path alone.
+- **The database file:** `DATABASE_URL` holds its path, `./dev.db` in `.env.example`, relative to the folder commands and the app run from. `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`.
+- **Driver and server:** it installs no driver, since the driver is Node's `node:sqlite`, states no server requirement and has no `--probe-db` probe.
+- **Imports:** it imports no framework code that runs.
 
 ### `@internal/sqlite/migration`
 

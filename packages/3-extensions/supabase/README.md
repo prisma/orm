@@ -32,13 +32,24 @@ Compose the pack into your application contract via `extensions`. The pack's con
 
 ```ts
 // prisma.config.ts
-import { defineConfig, postgres17, postgresDriver } from '@internal/postgres/config';
+import { defineConfig } from '@internal/postgres/config';
 import supabasePack from '@internal/extension-supabase/pack';
 
 export default defineConfig({
-  contract: { path: './src/contract.prisma', requiredCapabilities: [...postgres17, ...postgresDriver] },
+  contract: './src/contract.prisma',
   extensions: [supabasePack],
 });
+```
+
+The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`. Include the list for the PostgreSQL version your Supabase project runs, here 17:
+
+```prisma
+// use prisma-8
+
+capabilities {
+  +postgres17
+  +postgresDriver
+}
 ```
 
 See [`examples/supabase`](../../../examples/supabase) for the full runnable walking-skeleton app.

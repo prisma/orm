@@ -25,6 +25,7 @@ export {
   identicalIndexes,
   indexNodeOf,
   leadingBackingObjectName,
+  plainIndexOnColumns,
 } from '../index-equivalence';
 export type { AuthoredIndexInput } from '../index-naming';
 export { isAuthoredIndexInput, lowerAuthoredIndex } from '../index-naming';

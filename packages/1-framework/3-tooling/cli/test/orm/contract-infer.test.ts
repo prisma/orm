@@ -1,4 +1,4 @@
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { CliStructuredError } from '@internal/errors/control';
 import type { MountedTree } from '@prisma/cli-engine';
 import { join } from 'pathe';
@@ -6,12 +6,15 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { createContractInferCommand } from '../../src/orm/contract/infer';
+import { createIsInitStarter } from '../../src/orm/contract/init-starter';
+import { importFromProject } from '../../src/orm/project-modules';
 import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const PSL = 'model User {\n  id Int @id\n}\n';
+const EDITED = 'model Edited {\n  id Int @id\n}\n';
 
 /**
  * The command is mounted from the factory with a control-client double and a
@@ -35,6 +38,7 @@ const commands: MountedTree = {
       close: mocks.close,
     }),
     printPsl: mocks.printPsl,
+    isInitStarter: createIsInitStarter(importFromProject),
   }),
 };
 const groups = BIN_GROUPS;
@@ -165,31 +169,101 @@ describe('contract infer', () => {
     expect(await readFile(join(dir, 'src', 'prisma', 'contract.prisma'), 'utf-8')).toBe(PSL);
   });
 
-  it('overwrites an existing contract with a warning and no prompt', async () => {
-    const dir = await projectDir();
-    const run1 = await harness(ormConfig(dir)).run(
-      ['contract', 'infer', '--output', 'contract.prisma', '--json'],
-      { cwd: dir },
-    );
-    await writeFile(join(dir, 'contract.prisma'), 'model Stale {}\n', 'utf-8');
+  describe('over an existing contract', () => {
+    async function projectWithContract(): Promise<string> {
+      const dir = await projectDir();
+      await mkdir(join(dir, 'generated'), { recursive: true });
+      await writeFile(join(dir, 'generated', 'contract.prisma'), EDITED, 'utf-8');
+      return dir;
+    }
 
-    const run2 = await harness(ormConfig(dir)).run(
-      ['contract', 'infer', '--output', 'contract.prisma', '--json'],
-      { cwd: dir },
-    );
+    it('asks for consent before reading the database when the run cannot ask', async () => {
+      const dir = await projectWithContract();
 
-    expect(run1.envelope?.diagnostics).toEqual([]);
-    expect(run2.exitCode).toBe(0);
-    expect(run2.envelope?.diagnostics).toEqual([
-      {
-        code: 'CLI.OUTPUT_FILE_OVERWRITTEN',
-        severity: 'warn',
-        summary: 'Overwrote the existing file contract.prisma',
-        nextActions: [],
-        where: { path: 'contract.prisma' },
-      },
-    ]);
-    expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(PSL);
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
+        cwd: dir,
+      });
+
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CLI.CONSENT_REQUIRED',
+          meta: { consentToken: 'generated/contract.prisma' },
+        },
+      });
+      expect(mocks.introspect).not.toHaveBeenCalled();
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
+    });
+
+    it('asks for consent when --output names an existing file', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(
+        ['contract', 'infer', '--output', 'generated/contract.prisma', '--json'],
+        { cwd: dir },
+      );
+
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED' },
+      });
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
+    });
+
+    it('refuses --yes as consent', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--yes', '--json'], {
+        cwd: dir,
+        isTty: { stdin: true },
+      });
+
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED' },
+      });
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
+    });
+
+    it('overwrites the file, with no warning, when --confirm names it', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(
+        ['contract', 'infer', '--confirm', 'generated/contract.prisma', '--json'],
+        { cwd: dir },
+      );
+
+      expect(run.exitCode).toBe(0);
+      expect(run.envelope?.diagnostics).toEqual([]);
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(PSL);
+    });
+
+    it('overwrites the file when the user types its name back', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
+        cwd: dir,
+        isTty: { stdin: true },
+        answers: ['generated/contract.prisma'],
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(PSL);
+    });
+
+    it('leaves the file alone when the typed answer is not its name', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
+        cwd: dir,
+        isTty: { stdin: true },
+        answers: ['no'],
+      });
+
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.PROMPT_INVALID' } });
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
+    });
   });
 
   it('takes the connection from --db over the config', async () => {

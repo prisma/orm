@@ -116,13 +116,16 @@ interface SignedContractSource {
   readonly jsonPath: string;
 }
 
-function headerBlock(inputs: { readonly contract: string; readonly database: string }): Block {
+function headerBlock(inputs: {
+  readonly contract: string;
+  readonly database: string | undefined;
+}): Block {
   return {
     kind: 'fields',
     rail: true,
     rows: [
       { label: 'contract', value: inputs.contract },
-      { label: 'database', value: inputs.database },
+      ...(inputs.database === undefined ? [] : [{ label: 'database', value: inputs.database }]),
     ],
   };
 }
@@ -705,7 +708,7 @@ export function createDbSignCommand(
 
       const header = headerBlock({
         contract: contractRef ?? emitted.value.displayPath,
-        database: maskConnectionUrl(dbConnection),
+        database: typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined,
       });
 
       const run = createRunRecord();

@@ -7,8 +7,10 @@ import {
   cfTable,
   exprSelect,
 } from '@internal/sql-relational-core/contract-free';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { PostgresTableSource } from '../core/ast/table-source';
 import { PG_BOOL_CODEC_ID, PG_TEXT_CODEC_ID } from '../core/codec-ids';
+import { defaultIndexNulls } from '../core/index-column-nulls';
 import { postgresCreateNamespace } from '../core/postgres-schema';
 
 /**
@@ -641,6 +643,28 @@ function keyColumnsAre(keys: CfExpr, relation: CfExpr, names: readonly string[])
   });
 }
 
+function keyOptionsAre(options: CfExpr, expected: readonly number[]): CfExpr {
+  return cfExpr.fn({
+    method: 'key_options_are',
+    template:
+      "(SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest({{self}}::int2[]) WITH ORDINALITY AS key_option(option, position)) = ({{arg0}})::jsonb",
+    self: options,
+    args: [cfExpr.param(JSON.stringify(expected), PG_TEXT_CODEC_ID)],
+    returns: { codecId: PG_BOOL_CODEC_ID, nullable: false },
+  });
+}
+
+function indoptionOf(column: IndexColumn): number {
+  if (typeof column === 'string') return defaultIndoption;
+  const descending = column.direction === 'desc';
+  const nullsFirst = (column.nulls ?? defaultIndexNulls(column.direction)) === 'first';
+  return (descending ? INDOPTION_DESC : 0) + (nullsFirst ? INDOPTION_NULLS_FIRST : 0);
+}
+
+const INDOPTION_DESC = 1;
+const INDOPTION_NULLS_FIRST = 2;
+const defaultIndoption = 0;
+
 /**
  * Typed check that the relation `name` exists and its `pg_class.relkind` is one of `kinds`, so a view, sequence or index of the same name does not pass as a table.
  */
@@ -734,7 +758,7 @@ export function constraintDefinitionAst(options: {
 }
 
 /**
- * Typed check that `index` is an index on `table` with the given uniqueness and access method, on the columns `columns` in order, and with or without a predicate. For an index written as an element list (`expression`) it checks no elements: the list can be a real expression, which Postgres stores in `indexprs`, or plain columns with a sort order, operator class or collation, which it stores as columns, and comparing its text would need the form Postgres prints.
+ * Typed check that `index` is an index on `table` with the given uniqueness and access method, on the columns `columns` in order, and with or without a predicate. For an index written as a column tuple it checks the names and the sort options of each column, with the nulls placement a column leaves unwritten taken from its direction. For an index written as an element list (`expression`) it checks no elements: the list can be a real expression, which Postgres stores in `indexprs`, or plain columns with a sort order, operator class or collation, which it stores as columns, and comparing its text would need the form Postgres prints.
  */
 export function indexDefinitionAst(options: {
   readonly schema: string;
@@ -742,7 +766,7 @@ export function indexDefinitionAst(options: {
   readonly index: string;
   readonly unique: boolean;
   readonly method: string;
-  readonly elements: { readonly columns: readonly string[] } | { readonly expression: true };
+  readonly elements: { readonly columns: readonly IndexColumn[] } | { readonly expression: true };
   readonly hasPredicate: boolean;
 }): SelectAst {
   const namespace = checkNamespace(options.schema);
@@ -776,7 +800,13 @@ export function indexDefinitionAst(options: {
                   keyColumnsAre(
                     indexColumn('indkey'),
                     indexColumn('indrelid'),
-                    options.elements.columns,
+                    options.elements.columns.map(indexColumnName),
+                  ),
+                )
+                .and(
+                  keyOptionsAre(
+                    indexColumn('indoption'),
+                    options.elements.columns.map(indoptionOf),
                   ),
                 ),
             ]

@@ -22,8 +22,6 @@ export interface Cost {
 export const BudgetsFile = type({
   margin: 'number >= 0',
   minimumHeadroom: 'number.integer >= 0',
-  maxGrowthWithSchema: 'number >= 1',
-  'growsWithSchema?': 'string[]',
   anchors: type.Record(
     'string',
     type.Record('string', { '5.9?': 'number.integer >= 0', '7.0?': 'number.integer >= 0' }),
@@ -71,8 +69,7 @@ interface AnchorKey {
 export type BudgetUpdate =
   | (AnchorKey & { readonly kind: 'lower'; readonly anchor: number; readonly cost: number })
   | (AnchorKey & { readonly kind: 'add'; readonly cost: number })
-  | (AnchorKey & { readonly kind: 'remove'; readonly anchor: number })
-  | { readonly kind: 'stopsGrowing'; readonly caseName: string };
+  | (AnchorKey & { readonly kind: 'remove'; readonly anchor: number });
 
 function anchorKey({ caseName, models, compiler }: AnchorKey): string {
   return `${caseName}\0${models}\0${compiler}`;
@@ -98,10 +95,6 @@ export function budgetUpdates(budgets: BudgetsFile, costs: readonly Cost[]): Bud
         }
       }
     }
-  }
-  const growing = growingCases(costs);
-  for (const caseName of budgets.growsWithSchema ?? []) {
-    if (!growing.has(caseName)) updates.push({ kind: 'stopsGrowing', caseName });
   }
   return updates;
 }
@@ -131,8 +124,6 @@ export interface ScalingFailure {
   readonly largeModels: number;
   readonly small: number;
   readonly large: number;
-  readonly limit: number;
-  readonly allowedToGrow: boolean;
 }
 
 interface SchemaSizeSpan {
@@ -156,44 +147,25 @@ function schemaSizeSpans(costs: readonly Cost[]): SchemaSizeSpan[] {
   });
 }
 
-function growingCases(costs: readonly Cost[]): Set<string> {
-  return new Set(
-    schemaSizeSpans(costs)
-      .filter(({ smallest, largest }) => largest.cost !== smallest.cost)
-      .map(({ smallest }) => smallest.caseName),
+export function scalingFailures(costs: readonly Cost[]): ScalingFailure[] {
+  return schemaSizeSpans(costs).flatMap(({ smallest, largest }) =>
+    largest.cost > smallest.cost
+      ? [
+          {
+            caseName: smallest.caseName,
+            compiler: smallest.compiler,
+            smallModels: smallest.models,
+            largeModels: largest.models,
+            small: smallest.cost,
+            large: largest.cost,
+          },
+        ]
+      : [],
   );
-}
-
-export function scalingFailures(costs: readonly Cost[], policy: BudgetPolicy): ScalingFailure[] {
-  const allowed = new Set(policy.growsWithSchema ?? []);
-  return schemaSizeSpans(costs).flatMap(({ smallest, largest }) => {
-    const allowedToGrow = allowed.has(smallest.caseName);
-    const limit = allowedToGrow
-      ? smallest.cost +
-        Math.max(
-          Math.round(smallest.cost * (policy.maxGrowthWithSchema - 1)),
-          policy.minimumHeadroom,
-        )
-      : smallest.cost;
-    if (largest.cost <= limit) return [];
-    return [
-      {
-        caseName: smallest.caseName,
-        compiler: smallest.compiler,
-        smallModels: smallest.models,
-        largeModels: largest.models,
-        small: smallest.cost,
-        large: largest.cost,
-        limit,
-        allowedToGrow,
-      },
-    ];
-  });
 }
 
 export function lowerAnchors(budgets: BudgetsFile, costs: readonly Cost[]): BudgetsFile {
   const anchors: BudgetsFile['anchors'] = {};
-  const growing = [...growingCases(costs)].sort();
   const sorted = sortedCosts(costs);
   for (const { caseName, models, compiler, cost } of sorted) {
     const previous = budgets.anchors[caseName]?.[String(models)]?.[compiler];
@@ -207,11 +179,6 @@ export function lowerAnchors(budgets: BudgetsFile, costs: readonly Cost[]): Budg
   return {
     margin: budgets.margin,
     minimumHeadroom: budgets.minimumHeadroom,
-    maxGrowthWithSchema: budgets.maxGrowthWithSchema,
-    growsWithSchema: [...growing].filter(
-      (caseName) =>
-        budgets.growsWithSchema === undefined || budgets.growsWithSchema.includes(caseName),
-    ),
     anchors,
   };
 }

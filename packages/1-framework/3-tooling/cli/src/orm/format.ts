@@ -42,7 +42,7 @@ export function createFormatCommand(execute: typeof executeFormat = executeForma
         'config (contract.source.inputs) in place. Only runs when\n' +
         "contract.source.format is 'psl'; a TypeScript or unset source is left\n" +
         'untouched. Indent and newline are read from the optional formatter config\n' +
-        'section, defaulting to two spaces and the system newline.',
+        'section, defaulting to two spaces and LF newlines on every system.',
       examples: ['contract format', 'contract format --json'],
     },
     outputSchema: outputSchemaSpecifier('contract format'),

@@ -4,6 +4,7 @@ import {
   type DdlTableConstraint,
   type OpaqueSql,
 } from '@internal/sql-relational-core/ast';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import type { RlsPolicyOperation } from '../rls/canonicalize';
 
 // ---------------------------------------------------------------------------
@@ -336,14 +337,14 @@ export class PostgresAlterPolicyRename extends PostgresDdlNode {
  * The element list between the parens of CREATE INDEX, as a migration file writes it: either a column tuple or one SQL expression string covering the entire list.
  */
 export type CreateIndexElements =
-  | { readonly columns: readonly string[] }
+  | { readonly columns: readonly IndexColumn[] }
   | { readonly expression: string };
 
 /**
  * The element list between the parens of CREATE INDEX: either a column tuple (each identifier quoted by the renderer) or one `OpaqueSql` value covering the entire list.
  */
 export type DdlIndexElements =
-  | { readonly columns: readonly string[] }
+  | { readonly columns: readonly IndexColumn[] }
   | { readonly expression: OpaqueSql };
 
 export class PostgresCreateIndex extends PostgresDdlNode {

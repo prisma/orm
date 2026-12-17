@@ -1,0 +1,48 @@
+# Index sort order for SQL databases — Plan
+
+**Spec:** `projects/index-sort-order/spec.md`
+**Linear:** none; this project is not tracked in Linear.
+
+## At a glance
+
+Four slices. A stack of three takes ordering from the contract and the Postgres target, to the other SQL targets, to the PSL and TS authoring surfaces. The Prisma 7 source runs in parallel once the contract can hold ordering, because it reaches Postgres only.
+
+## Composition
+
+### Stack (deliver in order)
+
+1. **Slice `contract-and-postgres`**
+   - **Outcome:** an index in `contract.json` can carry per-column `direction` and `nulls`, and Postgres plans, applies, introspects and verifies it. A `DESC` index created by hand in Postgres is reported as different from an `ASC` index in the contract.
+   - **Builds on:** None.
+   - **Hands to:** the contract column shape `(string | { name, direction?, nulls? })[]` with its arktype validators and emitted types; `SqlIndexIR` with per-column ordering; identity comparison that compares ordering and removes defaults; the wire-name hash rule; the foreign-key serving check and the any-ordering rule for dropping the derived backing index; the Postgres default-nulls function; Postgres DDL rendering and `indoption` introspection.
+   - **Focus:** family contract and schema IR, Postgres target and adapter, consumers that read `index.columns` (including `table.indexes` in the query lanes and the ORM), upgrade instructions for the type change. A regression test for expression indexes such as `"price" DESC` is written before introspection changes. Amended in PR review: PSL `@@index` accepts `sort(field, Asc|Desc, nulls: First|Last)` and the Postgres PSL printer and `contract infer` write it, because the Supabase pack contract has six `DESC` indexes that Postgres introspection now reads, and without `sort(...)` its `db verify` failed for every Supabase user. The operator accepted exposing PSL `sort(...)` before slice 2; until then MySQL and SQLite refuse an ordered column when they plan `CREATE INDEX`.
+
+2. **Slice `other-sql-targets`**
+   - **Outcome:** MySQL, MariaDB and SQLite plan, apply, introspect and verify an index with `direction`.
+   - **Builds on:** slice 1's contract column shape and `SqlIndexIR` ordering.
+   - **Hands to:** every SQL target honours `direction`, which is what slice 3 needs before authoring can expose it.
+   - **Focus:** DDL rendering and introspection (`information_schema.STATISTICS.COLLATION`, `PRAGMA index_xinfo`) in the three targets. `nulls` is not reachable on these targets, because no contract for them can require `db.indexNullsOrder`.
+
+3. **Slice `authoring`**
+   - **Outcome:** users write `sort(...)` in PSL `@@index` and TS `index()`, and `contract infer` and the PSL printer write it back.
+   - **Builds on:** slice 2's "every SQL target honours `direction`".
+   - **Hands to:** the feature as users see it; the project-DoD end-to-end runs.
+   - **Focus:** the TS `sort` helper (PSL `sort` in `@@index`, the PSL printer and `contract infer` landed in slice 1); the `db.indexNullsOrder` capability in the Postgres version lists and its authoring check; the `ordered` flag on index-type entries (Postgres `btree` set, unset means unordered) and its check, which runs in contract validation next to the index-type option check so a hand-written contract with an ordered column on `gin` is refused too (slice 1 already refuses an ordered column on `fullText` in the Postgres full-text check, added in review); refusals on `@@unique`, `@unique`, `@@id`, `@id` with a pointer to `@@index(..., unique: true)` and their TS equivalents; user docs for TS.
+
+### Parallel group A (after slice 1, independent of slices 2 and 3)
+
+- **Slice `prisma7-sort`**
+  - **Outcome:** a Prisma 7 schema with `sort:` on `@@index`, `@@unique` or `@unique` imports with `direction` and verifies against the database Prisma 7 created.
+  - **Builds on:** slice 1's contract column shape and Postgres introspection.
+  - **Hands to:** nothing downstream.
+  - **Focus:** `packages/2-sql-family/2-authoring/contract-prisma7`. `length:` and `sort:` on `@id`/`@@id` stay refused. The importer reads Postgres only, so the transitional constraint on authoring surfaces is met once slice 1 lands.
+
+## Dependencies (external)
+
+- [ ] A release carrying all four slices, then a CLI release, before the spec's opening example can run from published packages (project-DoD "Reached the user").
+
+## Sequencing rationale
+
+The spec forbids exposing `sort(...)` in an authoring surface before every target that surface reaches renders and introspects it. PSL and TS reach all four SQL targets, so authoring goes last. The Prisma 7 source reaches Postgres only, so it needs slice 1 and nothing else.
+
+Slices 1 and 2 are split because slice 1 changes the shared shape and every consumer of `index.columns`, which is one review. Adding three more targets' DDL and introspection to it would make it two. The foreign-key rules sit in slice 1, not slice 3, because the Prisma 7 source also goes through foreign-key materialization: if slice 4 landed before them, a sorted index on a foreign key's column would get a second, derived index next to it.
