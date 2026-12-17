@@ -1,4 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import {
   type Diagnostic,
   isStructuredError,
@@ -196,7 +197,7 @@ export async function withLedgerReadErrorHandling<T>(
   try {
     return await operation();
   } catch (err) {
-    if (CliStructuredError.is(err) || isDriverError(err)) {
+    if (CliStructuredError.is(err) || isDriverError(err) || isInvariantError(err)) {
       throw err;
     }
     throw errorLedgerReadFailed({

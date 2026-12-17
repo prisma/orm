@@ -1,3 +1,4 @@
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../src/control';
@@ -232,6 +233,19 @@ describe('Runtime Errors', () => {
       fix: 'Could not read the ledger at prisma_ledger. Verify read permissions, connectivity, and locks, then retry.',
       meta: {},
     });
+  });
+
+  it('withLedgerReadErrorHandling lets a fault in Prisma itself through as it is', async () => {
+    const fault = new InvariantError('the ledger reader broke');
+
+    await expect(
+      withLedgerReadErrorHandling(
+        async () => {
+          throw fault;
+        },
+        { space: 'app', ledgerLocation: 'prisma.ledger' },
+      ),
+    ).rejects.toBe(fault);
   });
 
   it('withLedgerReadErrorHandling wraps a failed read as a failed ledger read and passes structured errors through', async () => {
