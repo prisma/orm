@@ -191,7 +191,7 @@ export default function postgresServerless<
     };
   };
 
-  let connectionCapabilitiesWarned = false;
+  let connectionCapabilitiesReported = false;
 
   return {
     sql,
@@ -235,9 +235,9 @@ export default function postgresServerless<
         driver,
         ...toRuntimeOptions(options),
         closeRefusal: 'when-idle',
-        warnOfConnectionCapabilities: !connectionCapabilitiesWarned,
+        reportsConnectionCapabilities: !connectionCapabilitiesReported,
       });
-      connectionCapabilitiesWarned = true;
+      connectionCapabilitiesReported = true;
       const connection = createConnection(runtime);
 
       try {

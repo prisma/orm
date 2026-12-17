@@ -4950,7 +4950,7 @@
 ./runtime: interface RuntimeExecutionOptions, readonly optional property verifyContractSignature?: VerifyContractSignatureOption
 ./runtime: interface RuntimeOptions, readonly optional property closeRefusal?: CloseRefusal | undefined
 ./runtime: interface RuntimeOptions, readonly optional property ownsDriver?: boolean | undefined
-./runtime: interface RuntimeOptions, readonly optional property warnOfConnectionCapabilities?: boolean | undefined
+./runtime: interface RuntimeOptions, readonly optional property reportsConnectionCapabilities?: boolean | undefined
 ./runtime: interface RuntimeOptions, readonly required property adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>
 ./runtime: interface RuntimeOptions, readonly required property context: ExecutionContext<TContract>
 ./runtime: interface RuntimeOptions, readonly required property driver: SqlDriver<unknown>
