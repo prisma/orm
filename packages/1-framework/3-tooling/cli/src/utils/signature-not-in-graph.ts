@@ -187,50 +187,78 @@ function applicationAdvice(
   };
 }
 
+/** The migrations a ledger records, and those among them that end at another hash than their migration on disk. */
+interface EarlierRelease {
+  readonly applied: readonly string[];
+  readonly changed: readonly string[];
+}
+
 /**
- * Whether the ledger shows that an earlier release, which gave the same contracts other hashes, applied every migration it records: each is still on disk under its directory name, none ends at the hash the ledger recorded for it, the signature is where the ledger ends, and the on-disk migrations follow one another from the empty contract, so none was inserted before one the database applied. A ledger that starts again at the empty contract, as after a reset, still follows.
+ * Whether the ledger shows that an earlier release, which gave some of the same contracts other hashes, applied every migration it records: each is still on disk under its directory name, each ends either at the hash of its migration on disk or at a hash outside the graph, the signature is where the ledger ends, and the on-disk migrations follow one another from the empty contract, so none was inserted before one the database applied. A ledger that starts again at the empty contract, as after a reset, still follows. A release can change only some hashes, as one that renames a namespace only some contracts have.
  */
-function migratedWithEarlierHashRules({
+/** What the ledger shows of the space whose signature is outside its graph. */
+type SignatureHistory = Pick<
+  ContractSignatureOutsideGraph,
+  'signatureHash' | 'graph' | 'ledger'
+> & {
+  readonly owner: Pick<SpaceOwner, 'kind'>;
+};
+
+function migratedByEarlierRelease({
   signatureHash,
   graph,
   ledger,
-}: ContractSignatureOutsideGraph): boolean {
-  if (ledger === undefined || ledger.at(-1)?.to !== signatureHash) return false;
+}: SignatureHistory): EarlierRelease | undefined {
+  if (ledger === undefined || ledger.at(-1)?.to !== signatureHash) return undefined;
   const onDisk = new Map([...graph.migrationByHash.values()].map((edge) => [edge.dirName, edge]));
   const edges: MigrationEdge[] = [];
+  const changed = new Set<string>();
   for (const applied of ledger) {
     const edge = onDisk.get(applied.migrationName);
-    if (edge === undefined || isGraphNode(applied.to, graph)) return false;
+    if (edge === undefined) return undefined;
+    if (applied.to !== edge.to) {
+      if (isGraphNode(applied.to, graph)) return undefined;
+      changed.add(applied.migrationName);
+    }
     const previousTo = edges.at(-1)?.to ?? EMPTY_CONTRACT_HASH;
-    if (edge.from !== previousTo && edge.from !== EMPTY_CONTRACT_HASH) return false;
+    if (edge.from !== previousTo && edge.from !== EMPTY_CONTRACT_HASH) return undefined;
     edges.push(edge);
   }
-  return true;
-}
-
-function appliedMigrationNames(ledger: readonly LedgerEntryRecord[]): readonly string[] {
-  return [...new Set(ledger.map((applied) => applied.migrationName))];
+  return {
+    applied: [...new Set(ledger.map((applied) => applied.migrationName))],
+    changed: [...changed],
+  };
 }
 
 /**
- * With one applied migration, an application migration planned again after it was applied gives the same ledger. An extension's migrations come with the extension, so its user cannot plan one again.
+ * With one migration at another hash, an application migration planned again after it was applied gives the same ledger. An extension's migrations come with the extension, so its user cannot plan one again.
  */
-function ledgerTellsHashRulesApart(
-  owner: SpaceOwner,
-  ledger: readonly LedgerEntryRecord[],
-): boolean {
-  return owner.kind === 'extension' || appliedMigrationNames(ledger).length >= 2;
+function ledgerTellsHashesApart(owner: Pick<SpaceOwner, 'kind'>, earlier: EarlierRelease): boolean {
+  return owner.kind === 'extension' || earlier.changed.length >= 2;
 }
 
-function earlierHashRulesCause(owner: SpaceOwner, ledger: readonly LedgerEntryRecord[]): string {
-  const [only, ...others] = appliedMigrationNames(ledger);
+function earlierReleaseCause(owner: Pick<SpaceOwner, 'kind'>, earlier: EarlierRelease): string {
+  const { applied, changed } = earlier;
+  if (changed.length < applied.length) {
+    const one = changed.length === 1;
+    return `Every migration its ledger records is still on disk under the same name, but for ${nameList(changed)} its contract signature and ledger record the ${one ? 'hash' : 'hashes'} an earlier release gave ${one ? 'that contract' : 'those contracts'}.`;
+  }
+  const [only, ...others] = applied;
   if (only === undefined || others.length > 0) {
     return 'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts.';
   }
   const onDisk = `The one migration its ledger records, ${only}, is still on disk under the same name,`;
-  return ledgerTellsHashRulesApart(owner, ledger)
+  return ledgerTellsHashesApart(owner, earlier)
     ? `${onDisk} but its contract signature and ledger record the hash an earlier release gave that contract.`
     : `${onDisk} but with another hash: either an earlier release, which gave its contract another hash, applied it, or it has since been planned again with different content.`;
+}
+
+/** The earlier release the ledger shows, when it does: a ledger where only some migrations are at another hash counts only when it tells that apart from migrations planned again. */
+function earlierReleaseOf(found: SignatureHistory): EarlierRelease | undefined {
+  const earlier = migratedByEarlierRelease(found);
+  if (earlier === undefined) return undefined;
+  const partly = earlier.changed.length < earlier.applied.length;
+  return partly && !ledgerTellsHashesApart(found.owner, earlier) ? undefined : earlier;
 }
 
 /** An upgrade that changes the hashes of contracts a database already records, newest first, with where its instructions say how to sign each database. */
@@ -264,6 +292,20 @@ function signAsTheUpgradeGuideSaysAdvice(): Advice {
   };
 }
 
+/**
+ * The cause and the advice when the ledger shows that an earlier release gave the space's contracts other hashes and tells that apart from migrations planned again; `migration status` gives them for the same signature `db migrate` refuses.
+ */
+export function signedByEarlierRelease(
+  history: SignatureHistory,
+): { readonly cause: string; readonly nextActions: readonly NextAction[] } | undefined {
+  const earlier = earlierReleaseOf(history);
+  if (earlier === undefined || !ledgerTellsHashesApart(history.owner, earlier)) return undefined;
+  return {
+    cause: earlierReleaseCause(history.owner, earlier),
+    nextActions: signAsTheUpgradeGuideSaysAdvice().nextActions,
+  };
+}
+
 function extensionAdvice(found: ContractSignatureOutsideGraph): Advice {
   const install = `Install a version of the extension whose migrations include the contract the database is at (${found.signatureHash}), or ask the extension's maintainers for one.`;
   const list = cliCommand(found.invocation, 'migration list', ['--space', found.spaceId]);
@@ -288,10 +330,10 @@ export function errorSignatureOutsideGraph(
   const history =
     found.ledger === undefined ? undefined : ledgerAfterGraph(found.ledger, found.graph);
   const directory = printedPath(invocation, join(found.migrationsDir, spaceId));
-  const earlierHashRules = migratedWithEarlierHashRules(found);
+  const earlier = earlierReleaseOf(found);
   const cause =
-    earlierHashRules && found.ledger !== undefined
-      ? earlierHashRulesCause(owner, found.ledger)
+    earlier !== undefined
+      ? earlierReleaseCause(owner, earlier)
       : owner.kind === 'extension'
         ? extensionCause(spaceId)
         : history === undefined
@@ -299,7 +341,7 @@ export function errorSignatureOutsideGraph(
           : historySentence(history);
   const why = `The database's contract signature names ${signatureHash}, which no migration in ${directory} starts or ends at. ${cause}`;
   const advice =
-    earlierHashRules && found.ledger !== undefined && ledgerTellsHashRulesApart(owner, found.ledger)
+    earlier !== undefined && ledgerTellsHashesApart(owner, earlier)
       ? signAsTheUpgradeGuideSaysAdvice()
       : owner.kind === 'extension'
         ? extensionAdvice(found)

@@ -620,6 +620,22 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       });
     });
 
+    it('points to the signing step when only the later contracts got new hashes, as when a release renames a namespace only some of them have', () => {
+      const partlyChanged = [
+        applied('20261001T0000_initial', null, HASH_A),
+        applied('20261014T0000_request_description_again', HASH_A, HASH_OLD_LATEST),
+      ];
+
+      expect(earlierRelease(partlyChanged, extension)).toEqual({
+        why: whyFor(
+          HASH_OLD_LATEST,
+          'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again its contract signature and ledger record the hash an earlier release gave that contract.',
+          'pgvector',
+        ),
+        ...GUIDE_ADVICE,
+      });
+    });
+
     it('points there when the one migration it ships was applied, since its user cannot plan that migration again', () => {
       expect(
         earlierRelease(oldLedger.slice(0, 1), {

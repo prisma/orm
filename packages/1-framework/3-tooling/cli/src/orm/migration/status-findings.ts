@@ -4,6 +4,7 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import type { signedByEarlierRelease } from '../../utils/signature-not-in-graph';
 
 /**
  * One condition `migration status` found while still delivering its full answer, as an envelope diagnostic.
@@ -56,10 +57,24 @@ export function signatureNotInGraphFinding(
   space: string,
   change: readonly ChangeStrategy[] | undefined,
   invocation: CliInvocation | undefined,
+  earlierRelease: ReturnType<typeof signedByEarlierRelease>,
 ): StatusFinding {
   const message = `Database was updated outside the migration system (contract signature for space "${space}" does not match any migration)`;
   const why =
     'The contract signature the database carries names no contract in the on-disk migration graph.';
+  if (earlierRelease !== undefined) {
+    return {
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+      severity: 'warn',
+      summary: message,
+      why: `${why} ${earlierRelease.cause}`,
+      meta: {
+        spaceId: space,
+        ...ifDefined('change', change === undefined ? undefined : [...change]),
+      },
+      nextActions: [...earlierRelease.nextActions],
+    };
+  }
   if (change === undefined) {
     return {
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',

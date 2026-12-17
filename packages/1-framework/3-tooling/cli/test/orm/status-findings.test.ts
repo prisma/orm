@@ -15,12 +15,29 @@ const noConnection: CliInvocation = {
 
 describe('migration status findings', () => {
   it('names the database in db sign and db update for a signature off the graph when db.connection in the config has no value', () => {
-    const finding = signatureNotInGraphFinding('app', ['reconcile'], noConnection);
+    const finding = signatureNotInGraphFinding('app', ['reconcile'], noConnection, undefined);
     expect(
       finding.nextActions.map((action) =>
         action.kind === 'run-command' ? action.command : action.label,
       ),
     ).toEqual(['{bin} db sign --db <url>', '{bin} db update --db <url>']);
+  });
+
+  it('gives the cause and the signing advice db migrate gives when the ledger shows an earlier release', () => {
+    const earlierRelease = {
+      cause: 'Every migration its ledger records is still on disk under the same name.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Sign it as the upgrade instructions say.' },
+      ] as const,
+    };
+
+    expect(
+      signatureNotInGraphFinding('pgvector', ['migrate'], noConnection, earlierRelease),
+    ).toMatchObject({
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+      why: 'The contract signature the database carries names no contract in the on-disk migration graph. Every migration its ledger records is still on disk under the same name.',
+      nextActions: [{ kind: 'user-choice', label: 'Sign it as the upgrade instructions say.' }],
+    });
   });
 
   it('names the database in the db migrate that provides missing invariants when db.connection in the config has no value', () => {

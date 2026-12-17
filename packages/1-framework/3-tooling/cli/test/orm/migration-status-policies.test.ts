@@ -9,12 +9,15 @@ import { statusHeadline } from '../helpers/status-headline';
 import { removeOfflineProjects } from './fixtures/offline-project';
 import {
   CONNECTION,
+  DIR_BASE,
+  DIR_HEAD,
   driverConfig,
   fakeDatabase,
   HASH_HEAD,
   HASH_UNKNOWN,
   harness,
   projectWithOneMigration,
+  projectWithTwoMigrations,
   signaturesAt,
 } from './fixtures/status-database';
 
@@ -210,6 +213,37 @@ describe('migration status on a signature outside the migration graph', () => {
         nextActions: [{ command: 'prisma-test db sign' }, { command: 'prisma-test db update' }],
       },
     ]);
+  });
+
+  it('gives the signing advice db migrate gives when the ledger shows an earlier release gave the contracts other hashes', async () => {
+    const project = await projectWithTwoMigrations();
+    const oldBase = `0ld${'3'.repeat(61)}`;
+    const row = (migrationName: string, from: string | null, to: string) => ({
+      space: 'app',
+      migrationName,
+      migrationHash: `sha256:${migrationName}`,
+      from,
+      to,
+      appliedAt: new Date(0),
+      operationCount: 1,
+    });
+    const ledger = [row(DIR_BASE, null, oldBase), row(DIR_HEAD, oldBase, HASH_UNKNOWN)];
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_UNKNOWN), ledger });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
+      cwd: project.dir,
+    });
+
+    const finding = run.presented?.diagnostics?.find(
+      (diagnostic) => diagnostic.code === 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+    );
+    expect(finding?.nextActions.map((action) => action.kind)).toEqual([
+      'user-choice',
+      'user-choice',
+    ]);
+    expect(finding?.nextActions[0]).toMatchObject({
+      label: expect.stringContaining('8.0.0-rc.28-to-8.0.0-rc.29'),
+    });
   });
 
   it('reports policies it cannot read as a finding and recommends no command, still giving its report', async () => {

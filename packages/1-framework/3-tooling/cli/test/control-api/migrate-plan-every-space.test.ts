@@ -360,6 +360,14 @@ describe('planEverySpace', () => {
     ['two migrations put it at its head', pgvectorTwoMigrations, extensionSignedByEarlierRelease],
     ['the one migration it ships was applied', pgvector, extensionInstalledByEarlierRelease],
     [
+      'only its later contract got a new hash',
+      pgvectorTwoMigrations,
+      [
+        ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_MIDDLE),
+        ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_HEAD),
+      ],
+    ],
+    [
       'its ledger puts it behind its head',
       pgvectorThreeMigrations,
       [
