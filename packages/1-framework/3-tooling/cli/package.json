@@ -53,7 +53,7 @@
     "@internal/sql-contract-ts": "workspace:8.0.0-rc.28",
     "@internal/sql-operations": "workspace:8.0.0-rc.28",
     "@internal/sql-runtime": "workspace:8.0.0-rc.28",
-    "@prisma/cli-engine": "0.12.1",
+    "@prisma/cli-engine": "0.12.2",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",
     "@repo/tsdown": "workspace:8.0.0-rc.28",
@@ -64,7 +64,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@prisma/cli-engine": "0.12.1",
+    "@prisma/cli-engine": "0.12.2",
     "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
