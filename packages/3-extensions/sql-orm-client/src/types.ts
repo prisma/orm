@@ -1515,7 +1515,9 @@ export type ShorthandWhereFilter<
   ModelName extends string,
 > = Partial<{
   [K in keyof DefaultModelInputRow<TContract, ModelName, NsId> & string]:
-    | DefaultModelInputRow<TContract, ModelName, NsId>[K]
+    | ('equality' extends ShorthandValueTraits<TContract, ModelName, K, NsId>
+        ? DefaultModelInputRow<TContract, ModelName, NsId>[K]
+        : never)
     | ('equality' extends FieldTraits<TContract, ModelName, K, NsId>
         ? Expression<{
             codecId: FieldCodecId<TContract, ModelName, K, NsId>;
@@ -1526,6 +1528,20 @@ export type ShorthandWhereFilter<
     | null
     | undefined;
 }>;
+
+/** The field's codec traits, or `equality` for a codec the types cannot resolve, which the runtime check covers. */
+type ShorthandValueTraits<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  FieldName extends string,
+  NsId extends string,
+> = [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [
+  keyof ExtractCodecTypes<TContract>,
+]
+  ? [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [never]
+    ? 'equality'
+    : FieldTraits<TContract, ModelName, FieldName, NsId>
+  : 'equality';
 
 // Read by the facet resolution path so same-named models across namespaces
 // resolve to each namespace's own model.

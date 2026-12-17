@@ -1612,10 +1612,7 @@ export class CollectionBase<
     CollectionRowOf<this>,
     CollectionTypeStateOf<this>
   > {
-    const prepared: Omit<
-      PreparedCollection<TContract, ModelName, Row, CollectionTypeStateOf<this>>,
-      typeof TypeState
-    > = {
+    const prepared: Omit<PreparedCollection<TContract, ModelName, Row, State>, typeof TypeState> = {
       aggregate: (fn, configure) => this.#preparedAggregate(fn, configure),
       all: (configure) => {
         assertPreparableIncludes(this.contract, this.state, 'all');

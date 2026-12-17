@@ -1,12 +1,19 @@
+import type { ContractWithTypeMaps } from '@internal/sql-contract/types';
 import type { AndExpr, AnyExpression, OrExpr } from '@internal/sql-relational-core/ast';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
 import { all, and, not, or } from '../src/filters';
 import type { Condition, ModelAccessor } from '../src/types';
-import type { Contract } from './fixtures/generated/contract';
+import type { Contract, TypeMaps } from './fixtures/generated/contract';
 
 declare const users: Collection<Contract, 'User'>;
+
+type JsonbWithoutEquality = ContractWithTypeMaps<
+  Contract,
+  TypeMaps & { readonly codecTypes: { readonly 'pg/jsonb@1': { readonly traits: never } } }
+>;
+declare const usersWithoutJsonbEquality: Collection<JsonbWithoutEquality, 'User'>;
 declare const user: ModelAccessor<Contract, 'User', 'public'>;
 declare const condition: Condition<Contract>;
 
@@ -69,5 +76,18 @@ describe('where', () => {
     users.where((u) => u.posts.some((p): Condition<Contract> => p.views.gt(1)));
     users.where((u) => u.posts.every((p): Condition<Contract> => p.views.gt(1)));
     users.where((u) => u.posts.none((p): Condition<Contract> => p.views.gt(1)));
+  });
+});
+
+describe('shorthand where', () => {
+  test('accepts a value for a field whose codec compares for equality', () => {
+    users.where({ id: 1, name: 'a', invitedById: null });
+  });
+
+  test('accepts only null for a field whose codec cannot compare for equality', () => {
+    users.where({ address: { city: 'Berlin' } });
+    usersWithoutJsonbEquality.where({ address: null });
+    // @ts-expect-error
+    usersWithoutJsonbEquality.where({ address: { city: 'Berlin' } });
   });
 });
