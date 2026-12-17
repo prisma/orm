@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -297,6 +298,23 @@ describe('the unbound-namespace-id script', () => {
       expect(readTree(root)).toEqual(
         afterWithout([...removed, `migrations/snapshots/${UNCHANGED}`]),
       );
+      expect(runScript(root)).toEqual({
+        status: 0,
+        stdout: 'No file holds the namespace id "__unbound__"; nothing changed.\n',
+        stderr: '',
+      });
+    });
+
+    it("reports, and keeps, a migration with no migration.ts outside an extension's folder of the project", () => {
+      const root = withoutSnapshot(UNCHANGED);
+      const moved = 'migrations/20261029T1342_create_postgis_extension';
+      renameSync(join(root, POSTGIS, '20261029T1342_create_postgis_extension'), join(root, moved));
+
+      const run = runScript(root);
+
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain(`${moved}/migration.json: its "to", ${UNCHANGED}`);
+      expect(readdirSync(join(root, moved)).sort()).toEqual(['migration.json', 'ops.json']);
     });
 
     it("leaves the extension's head ref to the emit, which writes it again, and succeeds", () => {
@@ -317,6 +335,8 @@ describe('the unbound-namespace-id script', () => {
     const firstMigration = 'migrations/app/20261023T0559_init';
     const metadata = JSON.parse(readFileSync(join(root, firstMigration, 'migration.json'), 'utf8'));
     rmSync(join(root, 'migrations/snapshots', metadata.to), { recursive: true });
+
+    rmSync(join(root, firstMigration, 'migration.ts'));
 
     const run = runScript(root);
 

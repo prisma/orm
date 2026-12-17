@@ -453,7 +453,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts.';
   const GUIDES_URL =
     'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades';
-  const SIGN_AFTER_RC_29 = `If the database was last deployed with 8.0.0-rc.26 to 8.0.0-rc.28, sign it as the upgrade instructions from 8.0.0-rc.28 to 8.0.0-rc.29 say, under "Deploy and sign every database". ${GUIDES_URL}/8.0.0-rc.28-to-8.0.0-rc.29`;
+  const SIGN_AFTER_RC_29 = `If the database was last deployed with a release from 8.0.0-rc.26 to 8.0.0-rc.28, sign it as the upgrade instructions from 8.0.0-rc.28 to 8.0.0-rc.29 say, under "Deploy and sign every database". ${GUIDES_URL}/8.0.0-rc.28-to-8.0.0-rc.29`;
   const SIGN_AFTER_RC_26 = `If the database was last deployed before 8.0.0-rc.26, sign it as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in \`contract-hash-inputs\`, under "Sign every database in that release's deploy". ${GUIDES_URL}/8.0.0-rc.25-to-8.0.0-rc.26`;
   const GUIDE_ADVICE = {
     fix: [

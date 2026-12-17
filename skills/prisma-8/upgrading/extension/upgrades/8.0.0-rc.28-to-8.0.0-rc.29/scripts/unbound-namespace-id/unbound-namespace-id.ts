@@ -10,7 +10,7 @@
  *
  * First it checks every contract that has the namespace `__unbound__`: its stored storage and execution hashes, and a snapshot's directory name, must be the hashes its content gives, and `__unbound__` may appear only as a namespace id (a key of `namespaces`, or the value of `namespace`, `namespaceId`, `schema` or `id`). It checks each migration's `migrationHash` the same way. If a check fails, it changes no file, prints one line per problem and exits 1.
  *
- * Otherwise it rewrites, editing each file's text so every other byte stays, and replacing each file in one rename: in every contract and `contract.d.ts`, the namespace id and the hashes; each snapshot directory's name; in every `ops.json`, the namespace id and the storage hashes a data migration's query plans carry; `from`, `to` and `migrationHash` in every `migration.json`; `hash` in every ref file; and in every `migration.ts`, the namespace id and the storage hashes of its snapshot imports. A storage hash no contract of the project has can be neither rewritten nor known to stay the same. An extension's copy of its migration, in `migrations/<extension>/` with no `migration.ts`, that names such a hash is removed, because `prisma contract emit` writes it again from the upgraded extension; that extension's `refs/head.json` is left for the emit, which always writes it again. Any other migration or ref that names such a hash is reported, left unchanged, and makes the script exit 1. A snapshot whose directory is not named by its storage hash, while its stored storage hash is the hash of its content, such as one a stopped run rewrote, has its directory renamed, and the migrations and refs that name the old hash follow. A second run changes nothing, and a run that stops partway can be run again to finish.
+ * Otherwise it rewrites, editing each file's text so every other byte stays, and replacing each file in one rename: in every contract and `contract.d.ts`, the namespace id and the hashes; each snapshot directory's name; in every `ops.json`, the namespace id and the storage hashes a data migration's query plans carry; `from`, `to` and `migrationHash` in every `migration.json`; `hash` in every ref file; and in every `migration.ts`, the namespace id and the storage hashes of its snapshot imports. A storage hash no contract of the project has can be neither rewritten nor known to stay the same. An extension's copy of its migration, in `migrations/<extension>/` (beside `migrations/snapshots/`, with `refs/head.json`) with no `migration.ts`, that names such a hash is removed, because `prisma contract emit` writes it again from the upgraded extension; that extension's `refs/head.json` is left for the emit, which always writes it again. Any other migration or ref that names such a hash is reported, left unchanged, and makes the script exit 1. A snapshot whose directory is not named by its storage hash, while its stored storage hash is the hash of its content, such as one a stopped run rewrote, has its directory renamed, and the migrations and refs that name the old hash follow. A second run changes nothing, and a run that stops partway can be run again to finish.
  *
  * The hash rules, the families' normal forms of storage and the migration hash rule are copied from Prisma's packages, because a project's strict `node_modules` does not expose them.
  */
@@ -672,18 +672,25 @@ function planRenameLeftBehind(
   );
 }
 
-/** Whether `dir` is a migration Prisma copied from an extension into `migrations/<extension>/`: it has no `migration.ts`, and its space is not the application's. */
-function isExtensionCopy(dir: string): boolean {
-  return !existsSync(join(dir, 'migration.ts')) && basename(dirname(dir)) !== APP_SPACE;
+/** Whether `spaceDir` is an extension's folder in a project's migrations: not the application's, beside the project's `snapshots/`, with the head ref `prisma contract emit` writes. An extension package's own `migrations/` folder has its snapshots inside it, so it is not one. */
+function isExtensionSpace(spaceDir: string): boolean {
+  return (
+    basename(spaceDir) !== APP_SPACE &&
+    existsSync(join(spaceDir, 'refs', 'head.json')) &&
+    existsSync(join(dirname(spaceDir), 'snapshots'))
+  );
 }
 
-/** Whether `path` is the head ref of an extension's space, which `prisma contract emit` writes again on every run. */
+/** Whether `dir` is a migration Prisma copied from an extension into the project: it has no `migration.ts`, in an extension's folder. */
+function isExtensionCopy(dir: string): boolean {
+  return !existsSync(join(dir, 'migration.ts')) && isExtensionSpace(dirname(dir));
+}
+
+/** Whether `path` is the head ref of an extension's folder, which `prisma contract emit` writes again on every run. */
 function isExtensionHeadRef(path: string): boolean {
   const refs = dirname(path);
   return (
-    basename(path) === 'head.json' &&
-    basename(refs) === 'refs' &&
-    basename(dirname(refs)) !== APP_SPACE
+    basename(path) === 'head.json' && basename(refs) === 'refs' && isExtensionSpace(dirname(refs))
   );
 }
 

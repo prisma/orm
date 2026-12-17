@@ -188,7 +188,7 @@ function applicationAdvice(
 }
 
 /**
- * Whether the ledger shows that a release which computed contract hashes by other rules applied every migration it records: each is still on disk under its directory name, none ends at the hash the ledger recorded for it, the signature is where the ledger ends, and the on-disk migrations follow one another from the empty contract, so none was inserted before one the database applied. A ledger that starts again at the empty contract, as after a reset, still follows.
+ * Whether the ledger shows that an earlier release, which gave the same contracts other hashes, applied every migration it records: each is still on disk under its directory name, none ends at the hash the ledger recorded for it, the signature is where the ledger ends, and the on-disk migrations follow one another from the empty contract, so none was inserted before one the database applied. A ledger that starts again at the empty contract, as after a reset, still follows.
  */
 function migratedWithEarlierHashRules({
   signatureHash,
@@ -250,7 +250,9 @@ function signAsTheUpgradeGuideSaysAdvice(): Advice {
   const signs = UPGRADES_THAT_CHANGE_HASHES.map((upgrade, index) => {
     const older = UPGRADES_THAT_CHANGE_HASHES[index + 1];
     const deployed =
-      older === undefined ? `before ${upgrade.to}` : `with ${older.to} to ${upgrade.from}`;
+      older === undefined
+        ? `before ${upgrade.to}`
+        : `with a release from ${older.to} to ${upgrade.from}`;
     return `If the database was last deployed ${deployed}, sign it as the upgrade instructions from ${upgrade.from} to ${upgrade.to} say, ${upgrade.where}. ${APP_UPGRADE_GUIDES_URL}/upgrades/${upgrade.from}-to-${upgrade.to}`;
   });
   return {
