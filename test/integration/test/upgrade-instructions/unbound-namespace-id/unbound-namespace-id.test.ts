@@ -19,9 +19,9 @@ import { dirname, join, relative } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/unbound-namespace-id/app/scripts/unbound-namespace-id.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/scripts/unbound-namespace-id/unbound-namespace-id.ts',
   extension:
-    'upgrade-instructions/pending/unbound-namespace-id/extension/scripts/unbound-namespace-id.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/scripts/unbound-namespace-id/unbound-namespace-id.ts',
 } as const;
 
 type Audience = keyof typeof SCRIPT_PATHS;

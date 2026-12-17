@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { ormConfigSection } from '@internal/config-loader';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -18,10 +19,12 @@ import { publishTextArtifact } from '../../utils/publish-text-artifact';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { type ContractInferOutput, outputFileOverwrittenDiagnostic } from '../output/contract';
+import type { ContractInferOutput } from '../output/contract';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
+import { importFromProject } from '../project-modules';
+import { createIsInitStarter, type IsInitStarter } from './init-starter';
 import { inferredContractPathFor } from './paths';
 
 type InferDocument = ContractInferOutput;
@@ -54,6 +57,10 @@ function inferPresentations(inputs: {
   };
 }
 
+function overwriteQuestion(displayPath: string): string {
+  return `contract infer replaces ${displayPath} with the contract it reads from the database, losing anything you wrote in it.`;
+}
+
 /** What `contract infer` uses of the control client; doubles implement just this. */
 export type InferControlClient = Pick<
   ControlClient,
@@ -63,11 +70,13 @@ export type InferControlClient = Pick<
 export interface ContractInferCommandDeps {
   readonly createControlClient: (options: ControlClientOptions) => InferControlClient;
   readonly printPsl: typeof printPslFromAst;
+  readonly isInitStarter: IsInitStarter;
 }
 
 export function createContractInferCommand({
   createControlClient,
   printPsl,
+  isInitStarter,
 }: ContractInferCommandDeps) {
   return defineOrmCommand({
     help: {
@@ -75,8 +84,10 @@ export function createContractInferCommand({
       description:
         'Reads the live database schema and writes an inferred PSL contract to\n' +
         'disk. This command stops at contract.prisma; follow it with\n' +
-        '`contract emit` and `db sign` as separate steps. An existing file at the\n' +
-        'output path is overwritten, with a warning.',
+        '`contract emit` and `db sign` as separate steps. It replaces the\n' +
+        'starter contract `orm init` wrote without asking. Before replacing any\n' +
+        'other file at the output path, it asks you to type that path, or to\n' +
+        'pass it as `--confirm <path>`.',
       examples: [
         'contract infer --db $DATABASE_URL',
         'contract infer --db $DATABASE_URL --output ./src/prisma/contract.prisma',
@@ -113,6 +124,25 @@ export function createContractInferCommand({
             errorDriverRequired({ why: 'Config.driver is required for contract infer' }),
           ),
         );
+      }
+
+      const outputPath = inferredContractPathFor({
+        config: ctx.config,
+        cwd: ctx.cwd,
+        output: args.flags.output,
+      });
+      const displayPath = relative(ctx.cwd, outputPath);
+      const starterDir = ctx.config.baseDir ?? ctx.cwd;
+      const consentToOverwrite = async () => {
+        if (!(await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath }))) {
+          throw new InvariantError('A consent with a token either returns true or throws.');
+        }
+      };
+      const needsConsent = async () =>
+        existsSync(outputPath) && !(await isInitStarter(outputPath, starterDir));
+      const askedEarly = await needsConsent();
+      if (askedEarly) {
+        await consentToOverwrite();
       }
 
       const client = createControlClient({
@@ -166,15 +196,9 @@ export function createContractInferCommand({
         await closeQuietly(client);
       }
 
-      const outputPath = inferredContractPathFor({
-        config: ctx.config,
-        cwd: ctx.cwd,
-        output: args.flags.output,
-      });
-      const displayPath = relative(ctx.cwd, outputPath);
-      const diagnostics = existsSync(outputPath)
-        ? [outputFileOverwrittenDiagnostic(displayPath)]
-        : [];
+      if (!askedEarly && (await needsConsent())) {
+        await consentToOverwrite();
+      }
       await publishTextArtifact({
         path: outputPath,
         content: pslContent,
@@ -191,9 +215,7 @@ export function createContractInferCommand({
         psl: { path: displayPath },
       };
 
-      return ok(
-        ctx.present({ data: document, diagnostics }, inferPresentations({ document, database })),
-      );
+      return ok(ctx.present({ data: document }, inferPresentations({ document, database })));
     },
   });
 }
@@ -201,4 +223,5 @@ export function createContractInferCommand({
 export const contractInferCommand = createContractInferCommand({
   createControlClient: createDefaultControlClient,
   printPsl: printPslFromAst,
+  isInitStarter: createIsInitStarter(importFromProject),
 });

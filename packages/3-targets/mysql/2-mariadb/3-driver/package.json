@@ -1,7 +1,7 @@
 {
   "name": "@internal/driver-mariadb",
   "private": true,
-  "version": "8.0.0-rc.28",
+  "version": "8.0.0-rc.29",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -15,15 +15,15 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/driver-mysql": "workspace:8.0.0-rc.28",
-    "@internal/framework-components": "workspace:8.0.0-rc.28",
-    "@internal/target-mariadb": "workspace:8.0.0-rc.28"
+    "@internal/driver-mysql": "workspace:8.0.0-rc.29",
+    "@internal/framework-components": "workspace:8.0.0-rc.29",
+    "@internal/target-mariadb": "workspace:8.0.0-rc.29"
   },
   "devDependencies": {
-    "@internal/sql-contract": "workspace:8.0.0-rc.28",
-    "@repo/test-utils": "workspace:8.0.0-rc.28",
-    "@repo/tsconfig": "workspace:8.0.0-rc.28",
-    "@repo/tsdown": "workspace:8.0.0-rc.28",
+    "@internal/sql-contract": "workspace:8.0.0-rc.29",
+    "@repo/test-utils": "workspace:8.0.0-rc.29",
+    "@repo/tsconfig": "workspace:8.0.0-rc.29",
+    "@repo/tsdown": "workspace:8.0.0-rc.29",
     "mariadb": "3.5.5",
     "tsdown": "catalog:",
     "typescript": "catalog:",

@@ -10,6 +10,7 @@ import {
   orderIssuesByDependencies,
 } from '@internal/framework-components/control';
 import type { DdlColumn } from '@internal/sql-relational-core/ast';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlColumnIR,
@@ -30,6 +31,7 @@ import {
   tableConstraintsFromNode,
   uniqueName,
 } from './column-ddl';
+import { unorderedIndexColumns } from './index-column-ordering';
 import {
   AddColumnCall,
   AddForeignKeyCall,
@@ -127,7 +129,14 @@ function createTableCalls(table: SqlTableIR): MysqlOpFactoryCall[] {
     ...table.indexes.flatMap((index) =>
       index.columns === undefined
         ? []
-        : [new CreateIndexCall(table.name, index.name, index.columns, index.unique)],
+        : [
+            new CreateIndexCall(
+              table.name,
+              index.name,
+              unorderedIndexColumns(index.name, index.columns),
+              index.unique,
+            ),
+          ],
     ),
     ...table.foreignKeys.map(
       (fk) => new AddForeignKeyCall(table.name, foreignKeySpecOf(fk, table.name)),
@@ -205,7 +214,14 @@ function mapIndexIssue(issue: SchemaDiffIssue, table: string): Mapped {
       const index = expectedNode<SqlIndexIR>(issue);
       return index.columns === undefined
         ? notOk(notYetSupported('indexIncompatible', 'An expression index', issue, location(table)))
-        : ok([new CreateIndexCall(table, index.name, index.columns, index.unique)]);
+        : ok([
+            new CreateIndexCall(
+              table,
+              index.name,
+              unorderedIndexColumns(index.name, index.columns),
+              index.unique,
+            ),
+          ]);
     }
     case 'not-expected':
       return ok([new DropIndexCall(table, actualNode<SqlIndexIR>(issue).name)]);
@@ -453,7 +469,9 @@ function indexColumnLists(table: SqlTableIR, leaving: string | undefined): reado
       uniqueName(table.name, unique) === leaving ? [] : [unique.columns],
     ),
     ...table.indexes.flatMap((index) =>
-      index.name === leaving || index.columns === undefined ? [] : [index.columns],
+      index.name === leaving || index.columns === undefined
+        ? []
+        : [index.columns.map(indexColumnName)],
     ),
   ];
 }
@@ -507,7 +525,7 @@ function droppedIndexes(
       const index = table.indexes.find(({ name }) => name === call.indexName);
       return index?.columns === undefined
         ? []
-        : [{ call, indexName: call.indexName, columns: index.columns }];
+        : [{ call, indexName: call.indexName, columns: index.columns.map(indexColumnName) }];
     }
     if (call instanceof DropUniqueCall) {
       const unique = table.uniques.find(

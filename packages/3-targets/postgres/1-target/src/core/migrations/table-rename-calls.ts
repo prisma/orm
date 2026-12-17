@@ -8,6 +8,7 @@ import type {
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { assertDefined } from '@internal/utils/assertions';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import type { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
@@ -141,7 +142,9 @@ export function postgresColumnRenameCall(input: {
   const table = tableNode(renamed, ddlSchema, rename.table);
   const destination = expected.namespaces[ddlSchema]?.tables[rename.table];
   const indexesOnColumn = new Set(
-    table.indexes.filter((index) => index.columns?.includes(rename.to)).map((index) => index.name),
+    table.indexes
+      .filter((index) => index.columns?.map(indexColumnName).includes(rename.to))
+      .map((index) => index.name),
   );
   const indexRenames = pairIndexRenames({ contract, policy: RENAME_POLICY }, issues).calls.filter(
     (call) =>

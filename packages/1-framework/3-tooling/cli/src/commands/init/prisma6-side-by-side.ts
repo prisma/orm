@@ -26,6 +26,11 @@ function runPrisma6(packageManager: PackageManager, args: string): string {
   }
 }
 
+/** Generates the Prisma 6 client, skipped by an install that leaves out dev dependencies. */
+function generatePrisma6ClientScript(packageManager: PackageManager): string {
+  return `node -e "if (require('fs').existsSync('node_modules/prisma6')) require('child_process').execSync('${runPrisma6(packageManager, 'generate')}', { stdio: 'inherit' })"`;
+}
+
 export function prisma6SideBySideSetup(inputs: {
   readonly schemaPath: string;
   /** The variable the schema's `url = env(...)` names; `undefined` when it names none. */
@@ -79,6 +84,12 @@ export function prisma6SideBySideSetup(inputs: {
             ? 'install the Prisma 6 CLI under another name: add the dev dependency "prisma6": "npm:prisma@6"'
             : `keep the Prisma 6 CLI under another name: replace the "prisma" dev dependency with "prisma6": "npm:prisma@${inputs.cliVersion}"`
         }, add the script "prisma6": "node node_modules/prisma6/build/index.js --config ${prisma6ConfigFile}", and run every Prisma 6 command through it, as in \`${runPrisma6(packageManager, 'db push')}\` and \`${runPrisma6(packageManager, 'generate')}\`.`,
+      },
+      {
+        kind: 'edit-file',
+        label: `In package.json, add the script "postinstall": ${JSON.stringify(
+          generatePrisma6ClientScript(packageManager),
+        )}, so that every install generates the Prisma 6 client, which @prisma/client no longer does once the Prisma 6 CLI is not named prisma. If package.json already has a "postinstall", add this command to it with && instead.`,
       },
       prisma6Config === null
         ? {

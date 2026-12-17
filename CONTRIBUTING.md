@@ -107,13 +107,14 @@ When you open a PR, the [pull request template](./.github/PULL_REQUEST_TEMPLATE.
 
 1. **Link the issue you opened** (or "n/a — small change" if you skipped step 1 because the change was small).
 2. **Summarise the change** in one or two sentences focused on *why*, not file-by-file *what*.
-3. **List the testing you ran.** "Ran `pnpm test:packages`" is fine for small changes; bigger changes should run more.
-4. **Confirm DCO signoff.** The status check will tell you if anything is missing.
+3. **Tick the kind of change**: every kind your PR contains, at least one. The release notes list each change under its kind, and the `Kind of change stated` check fails until a kind is ticked. It skips bot accounts, and passes a pull request opened before the check started that has no section at all; the release-notes drafter judges the kind of those itself. [Kinds of change](./docs/releases/README.md#kinds-of-change) says how to choose.
+4. **List the testing you ran.** "Ran `pnpm test:packages`" is fine for small changes; bigger changes should run more.
+5. **Confirm DCO signoff.** The status check will tell you if anything is missing.
 
 A few conventions that will save review round-trips:
 
 - **One logical change per PR.** If you find an unrelated bug while working, file a separate issue or open a separate PR. The same bug in another place is not unrelated: see [Fix the cause, everywhere it occurs](#fix-the-cause-everywhere-it-occurs).
-- **Conventional commit titles.** PR titles drive the auto-generated GitHub Release notes, so `feat(sql-orm-client): support computed includes` is more useful than `update sql-orm-client`. Common prefixes: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`.
+- **Conventional commit titles.** Maintainers write the release notes from your PR's title and description, so `feat(sql-orm-client): support computed includes` is more useful than `update sql-orm-client`. The section a note goes in comes from the Kind of change boxes, not from the title's type. Common prefixes: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`.
 - **Update tests in the same PR.** A behavioural change without a test usually triggers a review comment asking for one.
 - **No backward-compat shims.** Prisma 8 is still on the release-candidate line; if you change an API, update the call sites instead of leaving an alias behind.
 

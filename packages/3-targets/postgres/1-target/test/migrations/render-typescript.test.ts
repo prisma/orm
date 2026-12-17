@@ -473,3 +473,14 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
     expect(output).toContain('this.disableRowLevelSecurity({ schema: "public", table: "note" })');
   });
 });
+
+describe('CreateIndexCall rendering of ordered columns', () => {
+  it('writes an object column as an object literal with name, direction and nulls in that order', () => {
+    const call = new CreateIndexCall('public', 'note', 'note_ordered_idx', {
+      columns: ['kind', { nulls: 'last', direction: 'desc', name: 'created' }],
+    });
+    expect(call.renderTypeScript()).toContain(
+      'columns: ["kind", { name: "created", direction: "desc", nulls: "last" }]',
+    );
+  });
+});

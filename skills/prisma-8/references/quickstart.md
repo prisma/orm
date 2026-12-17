@@ -237,7 +237,7 @@ Then, with `DATABASE_URL` set in `.env`:
 pnpm prisma contract infer --db "$DATABASE_URL" --output src/prisma/contract.prisma
 ```
 
-(Note: the flag is `--output`, not `--out`. Run `prisma contract infer --help` for the full surface.)
+(Note: the flag is `--output`, not `--out`. `contract infer` replaces the starter contract `init` wrote there without asking; once you have edited that file, it asks first, and a run that cannot ask needs `--confirm src/prisma/contract.prisma`. Run `prisma contract infer --help` for the full surface.)
 
 The agent should pause here and read the inferred PSL. Symptoms a re-author pass is needed:
 

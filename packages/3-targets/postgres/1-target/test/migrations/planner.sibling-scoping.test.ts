@@ -22,12 +22,14 @@ import type {
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { coordinateKey } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
+import { parseNaming } from '@internal/sql-schema-ir/naming';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';
 import { postgresCreateNamespace } from '../../src/core/postgres-schema';
 import { PostgresDatabaseSchemaNode } from '../../src/core/schema-ir/postgres-database-schema-node';
 import { PostgresNamespaceSchemaNode } from '../../src/core/schema-ir/postgres-namespace-schema-node';
+import { PostgresPolicySchemaNode } from '../../src/core/schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../../src/core/schema-ir/postgres-table-schema-node';
 import { introspectedColumn, postgresTypeComponents } from '../postgres-type-lookups';
 
@@ -76,7 +78,9 @@ function buildContract(): Contract<SqlStorage> {
   };
 }
 
-function buildLiveSchema(): PostgresDatabaseSchemaNode {
+function buildLiveSchema(
+  cipherStatePolicies: readonly PostgresPolicySchemaNode[] = [],
+): PostgresDatabaseSchemaNode {
   return new PostgresDatabaseSchemaNode({
     extensions: undefined,
     namespaces: {
@@ -102,8 +106,8 @@ function buildLiveSchema(): PostgresDatabaseSchemaNode {
             foreignKeys: [],
             uniques: [],
             indexes: [],
-            policies: [],
-            rlsEnabled: false,
+            policies: [...cipherStatePolicies],
+            rlsEnabled: cipherStatePolicies.length > 0,
           }),
           orphan_table: new PostgresTableSchemaNode({
             name: 'orphan_table',
@@ -309,6 +313,38 @@ describe('Postgres planner ownership consultation', () => {
     const ops = await Promise.all(result.plan.operations);
     const dropIds = ops.filter((op) => op.id.startsWith('dropTable.')).map((op) => op.id);
     expect(dropIds).toEqual(['dropTable.orphan_table']);
+  });
+
+  it('leaves the policies on a table another space owns alone', async () => {
+    const siblingPolicy = new PostgresPolicySchemaNode({
+      naming: parseNaming('cipher_read_a1b2c3d4', 'cipher_read'),
+      tableName: 'cipher_state',
+      namespaceId: 'public',
+      operation: 'select',
+      roles: ['authenticated'],
+      using: 'true',
+      permissive: true,
+      withCheck: undefined,
+      dependsOn: undefined,
+    });
+    const result = createPostgresMigrationPlanner(stubLowerer).plan({
+      contract: buildContract(),
+      schema: buildLiveSchema([siblingPolicy]),
+      policy: DB_UPDATE_POLICY,
+      fromContract: null,
+      origin: null,
+      statements: [],
+      frameworkComponents: postgresTypeComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+      ownership: ownsOnly(inPublic('app_user'), inPublic('cipher_state')),
+    });
+
+    if (result.kind !== 'success') {
+      throw new Error(`expected a plan, got ${JSON.stringify(result)}`);
+    }
+    const ops = await Promise.all(result.plan.operations);
+    expect(ops.map((op) => op.id)).toEqual(['dropTable.orphan_table']);
   });
 
   it('never drops anything additive-only, regardless of ownership', async () => {

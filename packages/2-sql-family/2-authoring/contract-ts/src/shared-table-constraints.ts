@@ -1,10 +1,11 @@
 import {
-  derivedBackingIndexNode,
   identicalIndexes,
   indexNodeOf,
   lowerAuthoredIndex,
+  plainIndexOnColumns,
 } from '@internal/sql-contract/family-wiring';
 import type { IndexInput } from '@internal/sql-contract/types';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { isArrayEqual } from '@internal/utils/array-equal';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import type { NonExhaustive } from '@internal/utils/types';
@@ -184,22 +185,22 @@ export function mergeSharedTable<ForeignKey>(input: {
         continue;
       }
       const { columns } = index;
+      const columnNames = columns?.map(indexColumnName);
       const backing =
         columns !== undefined &&
-        defaulted(columns).length === 0 &&
+        columnNames !== undefined &&
+        defaulted(columnNames).length === 0 &&
         variant.foreignKeys.some((foreignKey) => {
           const view = viewOf(foreignKey);
           if (view.namedIndex !== undefined) {
             return (
               (index.name === view.namedIndex || index.map === view.namedIndex) &&
               index.unique !== true &&
-              isArrayEqual(columns.slice(0, view.columns.length), view.columns)
+              isArrayEqual(columnNames.slice(0, view.columns.length), view.columns)
             );
           }
           return (
-            view.derivesIndex &&
-            isArrayEqual(view.columns, columns) &&
-            identicalIndexes(indexNodeOf(loweredOf(index)), derivedBackingIndexNode(columns))
+            view.derivesIndex && plainIndexOnColumns(indexNodeOf(loweredOf(index)), view.columns)
           );
         });
       if (!backing) {

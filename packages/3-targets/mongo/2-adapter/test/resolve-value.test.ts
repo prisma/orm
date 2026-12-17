@@ -521,3 +521,22 @@ describe('placeholders outside prepare', () => {
     ).rejects.toMatchObject(expected);
   });
 });
+
+describe('resolveDraftDoc with BSON scalars', () => {
+  it('passes an ObjectId in an update document to the driver as it is', async () => {
+    const id = new ObjectId('65f0000000000000000000ab');
+
+    const resolved = await resolveDraftDoc(
+      { $set: { ownerId: id }, $push: { refs: id }, $pullAll: { refs: [id] } },
+      emptyRegistry(),
+      noCtx,
+    );
+
+    expect(resolved).toEqual({
+      $set: { ownerId: id },
+      $push: { refs: id },
+      $pullAll: { refs: [id] },
+    });
+    expect(resolved).toMatchObject({ $set: { ownerId: expect.any(ObjectId) } });
+  });
+});

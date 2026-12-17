@@ -1,5 +1,6 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ForeignKey } from '@internal/sql-contract/types';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 
 /**
@@ -23,9 +24,13 @@ export function buildSchemaLookupMap(schema: SqlSchemaIR): ReadonlyMap<string, S
 
 function buildSchemaTableLookup(table: SqlSchemaIR['tables'][string]): SchemaTableLookup {
   const uniqueKeys = new Set(table.uniques.map((u) => u.columns.join(',')));
-  const indexKeys = new Set(table.indexes.map((i) => (i.columns ?? []).join(',')));
+  const indexKeys = new Set(
+    table.indexes.map((i) => (i.columns ?? []).map(indexColumnName).join(',')),
+  );
   const uniqueIndexKeys = new Set(
-    table.indexes.filter((i) => i.unique).map((i) => (i.columns ?? []).join(',')),
+    table.indexes
+      .filter((i) => i.unique)
+      .map((i) => (i.columns ?? []).map(indexColumnName).join(',')),
   );
   const fkKeys = new Set<string>();
   for (const fk of table.foreignKeys) {

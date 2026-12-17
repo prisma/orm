@@ -9,12 +9,19 @@
 
 import type { ControlPolicy } from '@internal/contract/types';
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { verifySqlSchemaByDiff } from '@internal/family-sql/diff';
+import {
+  APP_SPACE_ID,
+  planOriginOf,
+  type VerifyDatabaseSchemaResult,
+} from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { namingOfLiveName, parseNaming } from '@internal/sql-schema-ir/naming';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { diffPostgresSchema } from '../../src/core/migrations/diff-database-schema';
+import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';
 import { PostgresRlsEnablement } from '../../src/core/postgres-rls-enablement';
 import { PostgresRlsPolicy } from '../../src/core/postgres-rls-policy';
 import { PostgresSchema } from '../../src/core/postgres-schema';
@@ -27,10 +34,16 @@ import { introspectedColumn, postgresTypeComponents } from '../postgres-type-loo
 
 const TABLE_NAME = 'profiles';
 
-function policyNamed(name: string): PostgresRlsPolicy {
+const stubLowerer: ExecuteRequestLowerer = {
+  lower: () => ({ sql: 'stub', params: [] }),
+  renderColumnDefault: async () => '',
+  lowerToExecuteRequest: async () => ({ sql: 'stub', params: [] }),
+};
+
+function policyNamed(name: string, tableName = TABLE_NAME): PostgresRlsPolicy {
   return new PostgresRlsPolicy({
     naming: namingOfLiveName(name),
-    tableName: TABLE_NAME,
+    tableName,
     namespaceId: 'public',
     operation: 'select',
     roles: ['authenticated'],
@@ -92,9 +105,45 @@ function buildContract(options: {
   };
 }
 
+function liveTable(
+  name: string,
+  rlsEnabled: boolean,
+  policies: readonly PostgresRlsPolicy[],
+): PostgresTableSchemaNode {
+  return new PostgresTableSchemaNode({
+    name,
+    columns: {
+      id: introspectedColumn({ name: 'id', typeText: 'int4', nullable: false }),
+      user_id: introspectedColumn({ name: 'user_id', typeText: 'int4', nullable: false }),
+    },
+    primaryKey: { columns: ['id'] },
+    foreignKeys: [],
+    uniques: [],
+    indexes: [],
+    rlsEnabled,
+    policies: policies.map(
+      (policy) =>
+        new PostgresPolicySchemaNode({
+          naming: parseNaming(policy.name, policy.prefix),
+          tableName: policy.tableName,
+          namespaceId: 'public',
+          operation: policy.operation,
+          roles: [...policy.roles],
+          using: policy.using,
+          permissive: policy.permissive,
+          withCheck: undefined,
+          dependsOn: undefined,
+        }),
+    ),
+  });
+}
+
+const EXTRA_TABLE_NAME = 'teams';
+
 function actualSchema(options: {
   readonly rlsEnabled: boolean;
   readonly policies?: readonly PostgresRlsPolicy[];
+  readonly extraTablePolicies?: readonly PostgresRlsPolicy[];
 }): PostgresDatabaseSchemaNode {
   return new PostgresDatabaseSchemaNode({
     extensions: undefined,
@@ -102,32 +151,12 @@ function actualSchema(options: {
       public: new PostgresNamespaceSchemaNode({
         schemaName: 'public',
         tables: {
-          [TABLE_NAME]: new PostgresTableSchemaNode({
-            name: TABLE_NAME,
-            columns: {
-              id: introspectedColumn({ name: 'id', typeText: 'int4', nullable: false }),
-              user_id: introspectedColumn({ name: 'user_id', typeText: 'int4', nullable: false }),
-            },
-            primaryKey: { columns: ['id'] },
-            foreignKeys: [],
-            uniques: [],
-            indexes: [],
-            rlsEnabled: options.rlsEnabled,
-            policies: (options.policies ?? []).map(
-              (policy) =>
-                new PostgresPolicySchemaNode({
-                  naming: parseNaming(policy.name, policy.prefix),
-                  tableName: policy.tableName,
-                  namespaceId: 'public',
-                  operation: policy.operation,
-                  roles: [...policy.roles],
-                  using: policy.using,
-                  permissive: policy.permissive,
-                  withCheck: undefined,
-                  dependsOn: undefined,
-                }),
-            ),
-          }),
+          [TABLE_NAME]: liveTable(TABLE_NAME, options.rlsEnabled, options.policies ?? []),
+          ...(options.extraTablePolicies !== undefined
+            ? {
+                [EXTRA_TABLE_NAME]: liveTable(EXTRA_TABLE_NAME, true, options.extraTablePolicies),
+              }
+            : {}),
         },
       }),
     },
@@ -137,17 +166,24 @@ function actualSchema(options: {
   });
 }
 
-function verdictOk(contract: Contract<SqlStorage>, actual: PostgresDatabaseSchemaNode): boolean {
-  const result = verifySqlSchemaByDiff({
+function verify(
+  contract: Contract<SqlStorage>,
+  actual: PostgresDatabaseSchemaNode,
+  strict: boolean,
+): VerifyDatabaseSchemaResult {
+  return verifySqlSchemaByDiff({
     contract,
     schema: actual,
-    strict: true,
+    strict,
     frameworkComponents: postgresTypeComponents,
     diffSchema: diffPostgresSchema,
     granularityOf: postgresDiffSubjectGranularity,
     databaseCapabilitiesNotProvided: undefined,
   });
-  return result.ok;
+}
+
+function verdictOk(contract: Contract<SqlStorage>, actual: PostgresDatabaseSchemaNode): boolean {
+  return verify(contract, actual, true).ok;
 }
 
 describe('enablement drift verdicts', () => {
@@ -247,5 +283,46 @@ describe('policy drift verdicts', () => {
     const policy = policyNamed('p_read_ab12cd34');
     const contract = buildContract({ marked: true, policies: [policy] });
     expect(verdictOk(contract, actualSchema({ rlsEnabled: true, policies: [policy] }))).toBe(true);
+  });
+});
+
+describe('a live table the contract does not declare, with policies on it', () => {
+  const contract = buildContract({ marked: true });
+  const actual = actualSchema({
+    rlsEnabled: true,
+    extraTablePolicies: [policyNamed('p_read_ab12cd34', EXTRA_TABLE_NAME)],
+  });
+
+  it('verifies clean without strict mode', () => {
+    const result = verify(contract, actual, false);
+    expect({ ok: result.ok, issues: result.schema.issues }).toEqual({ ok: true, issues: [] });
+  });
+
+  it('reports the table under strict mode, and none of its policies', () => {
+    const reported = verify(contract, actual, true).schema.issues.map(
+      (issue) => (issue.expected ?? issue.actual)?.nodeKind,
+    );
+    expect(reported).toContain('postgres-table');
+    expect(reported).not.toContain('postgres-policy');
+  });
+
+  it('plans dropping the table, and no policy drop', async () => {
+    const planner = createPostgresMigrationPlanner(stubLowerer);
+    const result = planner.plan({
+      contract,
+      schema: actual,
+      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+      fromContract: null,
+      origin: planOriginOf(null),
+      statements: [],
+      frameworkComponents: postgresTypeComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+    if (result.kind !== 'success') {
+      throw new Error(`expected a plan, got ${JSON.stringify(result)}`);
+    }
+    const ops = await Promise.all(result.plan.operations);
+    expect(ops.map((op) => op.id)).toEqual([`dropTable.${EXTRA_TABLE_NAME}`]);
   });
 });

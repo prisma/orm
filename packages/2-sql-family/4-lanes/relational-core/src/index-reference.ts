@@ -1,3 +1,4 @@
+import { type IndexColumn, indexColumnName } from '@internal/sql-contract/index-naming';
 import type { Index } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
 import type { Expression, ScopeField, StorageColumnScopeField } from './expression';
@@ -27,11 +28,20 @@ type AuthoredIndexName<I> = I extends { readonly prefix: infer Prefix extends st
     ? Name
     : never;
 
+type IndexColumnNames<IndexColumns extends readonly IndexColumn[]> =
+  IndexColumns[number] extends infer Column
+    ? Column extends string
+      ? Column
+      : Column extends { readonly name: infer Name extends string }
+        ? Name
+        : never
+    : never;
+
 type IndexColumnExpressions<Columns, I> = I extends {
-  readonly columns: infer IndexColumns extends readonly string[];
+  readonly columns: infer IndexColumns extends readonly IndexColumn[];
 }
   ? {
-      readonly [Column in IndexColumns[number]]: Column extends keyof Columns
+      readonly [Column in IndexColumnNames<IndexColumns>]: Column extends keyof Columns
         ? Columns[Column] extends { readonly codecId: string; readonly nullable: boolean }
           ? Expression<StorageColumnScopeField<Columns[Column]>>
           : never
@@ -127,7 +137,7 @@ export function createIndexReferences(
   for (const index of input.table.indexes) {
     const authoredName = authoredIndexName(index);
     const columns = Object.fromEntries(
-      (index.columns ?? []).map((column) => [column, input.column(column)]),
+      (index.columns ?? []).map(indexColumnName).map((column) => [column, input.column(column)]),
     );
     const reference = Object.freeze({
       columns: Object.freeze(columns),
