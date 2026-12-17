@@ -107,7 +107,7 @@ When you open a PR, the [pull request template](./.github/PULL_REQUEST_TEMPLATE.
 
 1. **Link the issue you opened** (or "n/a — small change" if you skipped step 1 because the change was small).
 2. **Summarise the change** in one or two sentences focused on *why*, not file-by-file *what*.
-3. **Tick the kind of change**: every kind your PR contains, at least one. The release notes list each change under its kind, and the `Kind of change stated` check fails until a kind is ticked. [Kinds of change](./docs/releases/README.md#kinds-of-change) says how to choose.
+3. **Tick the kind of change**: every kind your PR contains, at least one. The release notes list each change under its kind, and the `Kind of change stated` check fails until a kind is ticked. It skips bot accounts, and passes a pull request opened before the check started that has no section at all; the release-notes drafter judges the kind of those itself. [Kinds of change](./docs/releases/README.md#kinds-of-change) says how to choose.
 4. **List the testing you ran.** "Ran `pnpm test:packages`" is fine for small changes; bigger changes should run more.
 5. **Confirm DCO signoff.** The status check will tell you if anything is missing.
 

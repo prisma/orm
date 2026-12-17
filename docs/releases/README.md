@@ -17,7 +17,7 @@ These files are drafted automatically by the [`draft-release-notes`](../../skill
 - **Categorize** entries by the kind of change their pull request states, under the fixed section order below, and **omit any section that has no entries**.
 - **Lead with breaking changes** — they are what a reader scanning the notes most needs to see.
 - **Show the impact of breaking changes with a short before/after example.** For the code-visible breaking changes (contract-shape changes, authoring-surface changes, runtime-option changes), nest a compact `before` / `after` snippet under the prose bullet so a reader can see the change at a glance. Source the snippet from the matching `<transition-label>` upgrade recipe so it stays accurate. Lead with PSL (```` ```prisma ````) when the change is on the authoring surface; use TS/JSON only when the change is genuinely a TS/emitted-shape change. Operational-only breaks (version floors, peer-dep changes, package removals) need no example.
-- **Link PRs and contributors as absolute markdown links** — `[#1234](https://github.com/prisma/orm/pull/1234)` and `[@handle](https://github.com/handle)`, never bare `#1234` / `@handle`. Bare references only autolink inside the GitHub Release body, **not** when this file is read as a repo file or in PR review; explicit links work in every context. Attribute contributors, especially first-time ones.
+- **Link PRs and contributors as absolute markdown links** — `[#1234](https://github.com/prisma/orm/pull/1234)` and `[@handle](https://github.com/handle)`, never bare `#1234` / `@handle`. A change with no PR, such as a fix merged from a private security advisory, links the advisory, or its commit until the advisory is published, as an absolute link. Bare references only autolink inside the GitHub Release body, **not** when this file is read as a repo file or in PR review; explicit links work in every context. Attribute contributors, especially first-time ones.
 - **Link migration recipes as absolute, tag-pinned URLs** — not repo-relative paths. This file is published verbatim as the GitHub Release body, where repo-relative links do not resolve; pinning to the release tag keeps the link working and rot-proof. A breaking change can affect either audience or both, so link whichever recipe directories exist:
   - User-facing migrations: `https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/app/upgrades/<transition-label>/`
   - Extension-author migrations: `https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/extension/upgrades/<transition-label>/`
@@ -25,7 +25,7 @@ These files are drafted automatically by the [`draft-release-notes`](../../skill
 The section order is: **Breaking changes → Security fixes → Features → Bug fixes → Changes to undocumented detail → Dropped support → Known problems → New contributors**.
 
 1. **Breaking changes**: changes or removals of behaviour the reference documentation describes, such as API removals or renames and contract-format changes. Say what the reader must *do*, not just what changed. From release 8.0 these are allowed only in a new major version, to something below GA, or as a security fix. So in an 8.x release every entry names the package or API and its maturity level, for example "`@prisma/orm-mongo` (Early Access)", and the second entry of a security fix says it is a security fix and links its Security fixes entry.
-2. **Security fixes**: every security fix the release ships, always listed. Say who is affected. Link the advisory; if it is not yet published when the notes are written, say that the advisory will be linked here once it is published.
+2. **Security fixes**: every security fix the release ships, always listed. A security fix may change behaviour the reference documentation describes, but it does not remove or rename a GA export or error code: those follow the [API compatibility checks](../Public%20API%20Compatibility.md) like any other change. Say who is affected. Link the advisory; if it is not yet published when the notes are written, say that the advisory will be linked here once it is published.
 3. **Features**: new features, such as a new API, command, option or capability.
 4. **Bug fixes**: behaviour that was a mistake and now works as the reference documentation describes or as was intended.
 5. **Changes to undocumented detail**: changes to detail the reference documentation does not describe, such as the SQL Prisma sends or the wording of an error message. Say what a reader who relied on the old detail sees now.
@@ -42,7 +42,7 @@ An entry for a change that rejects input an earlier release accepted starts with
 
 ## Kinds of change
 
-Every pull request ticks, in its `## Kind of change` section, every kind of change it contains, at least one. The [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) has the boxes. The `Kind of change stated` check fails a pull request that ticks none, or that ticks **No change to behaviour** with any other box. Pull requests opened by bot accounts, such as Dependabot, are not checked. The release notes put each change in the section for its kind, so the notes show which of the exceptions in [What stays compatible](../oss/versioning.md#what-stays-compatible) allowed it.
+Every pull request ticks, in its `## Kind of change` section, every kind of change it contains, at least one. The [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) has the boxes. The `Kind of change stated` check fails a pull request that ticks none, or that ticks **No change to behaviour** with any other box. It skips pull requests opened by bot accounts, such as Dependabot, and passes a pull request opened before the check started that has no section at all; the release-notes drafter judges the kind of those itself. The release notes put each change in the section for its kind, so the notes show which of the exceptions in [What stays compatible](../oss/versioning.md#what-stays-compatible) allowed it.
 
 Every definition below turns on the **reference documentation**: the precise description of each API, command, file format and error code. Until it is complete, the author and the reviewer judge what it describes from the docs on prisma.io, the package READMEs and the published skills.
 
@@ -61,13 +61,29 @@ Also tick **Rejects input that an earlier release accepted** when config, schema
 How to choose:
 
 - Tick every kind that applies. A pull request that adds an option and fixes a bug ticks both.
-- Security fix and Dropped support are exceptions of their own. Tick them instead of Breaking change, never with it, even when the change alters behaviour the reference documentation describes. Breaking change is for a change to described behaviour that no exception covers.
+- Security fix and Dropped support are exceptions of their own. For the same change, tick them instead of Breaking change, never with it, even when the change alters behaviour the reference documentation describes. Breaking change is for a change to described behaviour that no exception covers. A pull request that holds a security fix and a separate breaking change ticks both; so does one that drops support and separately breaks something else.
 - Otherwise, the difference between a bug fix, a change to undocumented detail and a breaking change is what the reference documentation describes. If the old behaviour was a mistake, against the reference documentation or what was plainly intended, the change is a bug fix. If not, and the reference documentation described the old behaviour, changing it is a breaking change. If it did not describe it, the change is to undocumented detail.
 - From release 8.0, a reviewer who sees "Breaking change" ticked checks that the pull request changes only something below GA, or stops it until the next major version.
 
 ### Rejected input
 
 The compatibility policy promises that a contract, config or command one release accepts, every later release accepts, whether or not the reference documentation describes it. So a change that rejects input an earlier release accepted is one of three kinds: a **Bug fix**, when the input was accepted by mistake; a **Security fix**, when accepting it was a vulnerability; or **Dropped support**, when the input names a version whose maker has ended support. Otherwise it is a **Breaking change** instead. A change to undocumented detail never rejects input. In every case, also tick **Rejects input that an earlier release accepted**.
+
+For example, a config key that was misspelled in the code and silently ignored is now refused with an error. Nobody could have relied on it doing anything, so this is a **Bug fix** that rejects input. A config key the docs described, or that plainly worked as intended, is now refused because a new option replaces it: that is a **Breaking change** instead.
+
+### Example: a security fix that changes described behaviour
+
+A fix stops a GA package following symbolic links when it reads migration files, which the reference documentation described. It ticks **Security fix** and **Rejects input that an earlier release accepted**. The notes get two entries:
+
+```md
+## Breaking changes
+
+- **`@prisma/orm-postgres` (GA): migration files may no longer be symbolic links**, as part of a [security fix](#security-fixes). Replace each link with the file it points to. ([#1300](https://github.com/prisma/orm/pull/1300))
+
+## Security fixes
+
+- **Now rejected:** a migration file that is a symbolic link. A link could make the migration commands read a file outside the migrations folder. Replace each link with the file it points to. See the [advisory](https://github.com/prisma/orm/security/advisories/GHSA-xxxx-xxxx-xxxx). ([#1300](https://github.com/prisma/orm/pull/1300))
+```
 
 ## Template
 

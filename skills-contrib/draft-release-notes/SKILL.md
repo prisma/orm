@@ -46,7 +46,7 @@ If you cannot describe a change for a public audience without leaning on interna
 
 ### Rule 2 — Every line is verifiable
 
-Every entry links its PR (`#NNN`) so the human reviewer can check your one-line summary against the actual diff during the release-PR review. The human review **is** the backstop for your judgments of kind and your summaries — write for that reviewer.
+Every entry links its PR (`#NNN`), or, for a change with no PR such as a fix merged from a private security advisory, the advisory or its commit, so the human reviewer can check your one-line summary against the actual diff during the release-PR review. The human review **is** the backstop for your judgments of kind and your summaries — write for that reviewer.
 
 ## Procedure
 
@@ -84,7 +84,7 @@ gh pr list --state merged --base main --limit 200 \
 
 # Or resolve a single PR by its merge commit:
 gh api "repos/prisma/orm/commits/<sha>/pulls" \
-  --jq '.[] | {number, title, author: .user.login, labels: [.labels[].name]}'
+  --jq '.[] | {number, title, author: .user.login, labels: [.labels[].name], body}'
 ```
 
 Use `--first-parent` so squash-merged PRs each show up as one commit; cross-check against `gh pr list` so you do not miss a PR or double-count.
@@ -105,7 +105,7 @@ Check the kinds against the diff. Judge the kind yourself from the diff, title a
 - the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the reference documentation describes;
 - the diff rejects input an earlier release accepted (new validation, a removed option, a stricter parser) and **Rejects input that an earlier release accepted** is not ticked.
 
-Keep a list of every pull request whose kind you judged, with the kind you chose and why. It goes in the release pull request's description (see [`publish-npm-version`](../publish-npm-version/SKILL.md), step 10), so the reviewer checks those choices first.
+Keep a list of every judgment you make in this step: each pull request or commit whose kind you chose yourself, whose ticked kinds you changed, or whose **Rejects input that an earlier release accepted** box you added, with what you decided and why. It goes in the release pull request's description (see [`publish-npm-version`](../publish-npm-version/SKILL.md), step 10), so the reviewer checks those choices first.
 
 ### 5. Decide what gets an entry
 
@@ -131,7 +131,7 @@ Write the entries under the fixed section order from [`docs/releases/README.md`]
 7. **Known problems** — defects the release is known to ship with and does not fix; most releases have none.
 8. **New contributors** — first-time contributors, with the PR that welcomed them.
 
-Breaking changes lead because they are what a reader scanning the notes most needs to see. Every line links its PR as an **absolute markdown link** — `[#NNN](https://github.com/prisma/orm/pull/NNN)`, never bare `#NNN`. Bare references only autolink inside the GitHub Release body; they render as plain text when the committed `docs/releases/v<version>.md` is read as a repo file or in PR review, so the explicit link form is what makes every reference work in every context.
+Breaking changes lead because they are what a reader scanning the notes most needs to see. Every line links its PR as an **absolute markdown link** — `[#NNN](https://github.com/prisma/orm/pull/NNN)`, never bare `#NNN`. A change with no PR links its advisory, or its commit until the advisory is published, the same way. Bare references only autolink inside the GitHub Release body; they render as plain text when the committed `docs/releases/v<version>.md` is read as a repo file or in PR review, so the explicit link form is what makes every reference work in every context.
 
 ### 7. Anchor breaking-change entries to their migration recipe
 

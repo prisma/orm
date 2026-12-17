@@ -86,6 +86,35 @@ describe('checkDescription', () => {
     assert.deepEqual(checkDescription(body).kinds, []);
   });
 
+  it('does not close a code block on a fence line with text after its marker', () => {
+    const body = [
+      '## Kind of change',
+      '',
+      '```',
+      '```not-a-close',
+      '- [x] **Security fix**',
+      '```',
+      '- [x] **Bug fix**',
+    ].join('\n');
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
+  it('does not start a comment inside a code block', () => {
+    const body = [
+      '## Kind of change',
+      '',
+      '```html',
+      '<!-- an example',
+      '```',
+      '- [x] **Bug fix**',
+      '',
+      '## Notes',
+      '',
+      '--> after',
+    ].join('\n');
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
   it('keeps reading the section past a third-level heading', () => {
     const body = '## Kind of change\n\n### Why\n\n- [x] **New feature**: a flag.';
     assert.deepEqual(checkDescription(body).kinds, ['New feature']);
