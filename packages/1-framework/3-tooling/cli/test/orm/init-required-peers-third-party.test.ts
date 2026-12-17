@@ -4,6 +4,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { IF_SOMETHING_PINS_IT } from '../../src/commands/init/errors';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
@@ -124,7 +125,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
         [
           'add',
           `@prisma/orm-postgres@${VERSION}`,

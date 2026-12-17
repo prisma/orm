@@ -4,6 +4,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
@@ -803,7 +804,7 @@ describe('init installs', () => {
       expect({ exitCode: run.exitCode, calls: calls.map((call) => call.args) }).toEqual({
         exitCode: 0,
         calls: [
-          ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+          ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
           ['add', '-D', 'prisma@latest', '@types/node'],
         ],
       });
@@ -850,7 +851,7 @@ describe('init installs', () => {
       expect(calls).toEqual([
         {
           file: expect.any(String),
-          args: ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+          args: ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
           cwd: projectDir,
         },
         {
@@ -881,7 +882,7 @@ describe('init installs', () => {
       expect(run.events).toContainEqual(
         expect.objectContaining({
           kind: 'step-started',
-          step: expect.stringContaining('add @prisma/orm-postgres dotenv'),
+          step: expect.stringContaining(`add @prisma/orm-postgres@${TOOLCHAIN_VERSION} dotenv`),
         }),
       );
     },
@@ -919,7 +920,7 @@ describe('init installs', () => {
 
       expect(run.exitCode).toBe(2);
       expect(calls.map((call) => call.args)).toEqual([
-        ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
         ['add', '-D', 'prisma@latest', '@types/node'],
       ]);
       expect(run.envelope).toMatchObject({
@@ -998,7 +999,7 @@ describe('init installs', () => {
         error: { code: 'CLI.INIT_INSTALL_FAILED' },
       });
       expect(calls.map((call) => `${call.file} ${call.args.join(' ')}`)).toEqual([
-        'pnpm add @prisma/orm-postgres dotenv pg',
+        `pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} dotenv pg`,
       ]);
     },
     timeouts.coldTransformImport,
@@ -1015,7 +1016,7 @@ describe('init installs', () => {
       expect(run.exitCode).toBe(0);
       expect(calls[0]).toEqual({
         file: expect.any(String),
-        args: ['add', '@prisma/orm-mongo', 'dotenv', 'mongodb'],
+        args: ['add', `@prisma/orm-mongo@${TOOLCHAIN_VERSION}`, 'dotenv', 'mongodb'],
         cwd: projectDir,
       });
       expect(calls.filter((call) => call.args.includes('mongodb'))).toHaveLength(1);
@@ -1039,7 +1040,7 @@ describe('init installs', () => {
       expect(run.exitCode).toBe(0);
       expect(calls[0]).toEqual({
         file: expect.any(String),
-        args: ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        args: ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
         cwd: projectDir,
       });
     },
@@ -1063,7 +1064,7 @@ describe('init installs', () => {
 
       expect(run.exitCode).toBe(0);
       expect(calls.map((call) => call.args)).toEqual([
-        ['add', '@prisma/orm-postgres'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`],
         ['add', 'dotenv', 'pg'],
         ['add', '-D', 'prisma@latest', '@types/node'],
       ]);
@@ -1147,7 +1148,7 @@ describe('init installs', () => {
 
         expect(run.exitCode).toBe(0);
         expect(calls.map((call) => call.args)).toEqual([
-          ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+          ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
           ['add', '@prisma/client@7'],
           ['add', '-D', 'prisma@latest', '@types/node', '@prisma/prisma7@7'],
         ]);
@@ -1167,7 +1168,7 @@ describe('init installs', () => {
         const run = await harness().run(prisma7Argv(), { cwd: projectDir });
 
         expect(run.exitCode).toBe(0);
-        expect(calls[0]?.args).toEqual(['add', '@prisma/orm-postgres', 'pg']);
+        expect(calls[0]?.args).toEqual(['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'pg']);
         expect(calls[1]?.args).toEqual(['add', 'dotenv']);
         expect(calls[2]?.args).toContain('@prisma/prisma7@7');
       },
@@ -1186,7 +1187,12 @@ describe('init installs', () => {
         const run = await harness().run(prisma7Argv(), { cwd: projectDir });
 
         expect(run.exitCode).toBe(0);
-        expect(calls[0]?.args).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+        expect(calls[0]?.args).toEqual([
+          'add',
+          `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+          'dotenv',
+          'pg',
+        ]);
         expect(calls[1]?.args).toContain('@prisma/prisma7@7');
       },
       timeouts.coldTransformImport,
@@ -1207,7 +1213,12 @@ describe('init installs', () => {
         const run = await harness().run(prisma7Argv(), { cwd: projectDir });
 
         expect(run.exitCode).toBe(0);
-        expect(calls[0]?.args).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+        expect(calls[0]?.args).toEqual([
+          'add',
+          `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+          'dotenv',
+          'pg',
+        ]);
         expect(calls[1]?.args).toContain('@prisma/prisma7@7');
       },
       timeouts.coldTransformImport,
@@ -1225,7 +1236,7 @@ describe('init installs', () => {
 
         expect(run.exitCode).toBe(0);
         expect(calls.map((call) => call.args)).toEqual([
-          ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+          ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
           ['add', '-D', 'prisma@latest', '@types/node'],
         ]);
       },

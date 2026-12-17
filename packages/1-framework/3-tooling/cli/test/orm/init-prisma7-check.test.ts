@@ -12,6 +12,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import type {
   ContractEntryInput,
   InitContribution,
@@ -178,7 +179,7 @@ function expectProjectUnchangedApartFromTheCheckInstall(): void {
   );
   expect(existsSync(join(projectDir, 'src/prisma'))).toBe(false);
   expect(existsSync(join(projectDir, 'prisma-8.md'))).toBe(false);
-  expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+  expect(installs).toEqual([['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg']]);
 }
 
 describe('the Prisma 7 check before init changes the project', () => {
@@ -244,7 +245,7 @@ describe('the Prisma 7 check before init changes the project', () => {
           meta: { packagesAdded: ['@prisma/orm-postgres', 'pg'] },
         },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'pg']]);
+      expect(installs).toEqual([['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'pg']]);
     },
     timeouts.coldTransformImport,
   );
@@ -298,7 +299,12 @@ describe('the Prisma 7 check before init changes the project', () => {
         '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone. It asks before replacing the Prisma 7 prisma.config.ts, and it installs prisma@latest, which replaces the Prisma 7 CLI.',
       ]);
       expect(projectFile('prisma.config.ts')).toContain('definePrismaConfig');
-      expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+      expect(installs[0]).toEqual([
+        'add',
+        `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+        'dotenv',
+        'pg',
+      ]);
       expect(installs.filter((args) => args.includes('dotenv'))).toHaveLength(1);
     },
     timeouts.coldTransformImport,
@@ -422,7 +428,9 @@ describe('the Prisma 7 check before init changes the project', () => {
       expect(run.envelope).toMatchObject({
         error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
     },
     timeouts.coldTransformImport,
   );
@@ -618,7 +626,12 @@ describe('the Prisma 7 check before init changes the project', () => {
           deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
         },
       });
-      expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+      expect(installs[0]).toEqual([
+        'add',
+        `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+        'dotenv',
+        'pg',
+      ]);
       expect(installs.filter((args) => args.includes('dotenv'))).toHaveLength(1);
     },
     timeouts.coldTransformImport,

@@ -4,6 +4,7 @@ import type { PackageOperations } from '@prisma/cli-engine';
 import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import {
   formatAddArgs,
@@ -149,6 +150,13 @@ export class TargetPackageInstallFailed extends Error {
   }
 }
 
+/** A listed facade ships with this toolchain at its version, and `prisma` runs ORM commands only beside the ORM it carries, so init installs that version, not the registry's `latest`. */
+function targetSpecifier(target: TargetPackage): string {
+  return target.listed === undefined
+    ? target.packageName
+    : `${target.packageName}@${TOOLCHAIN_VERSION}`;
+}
+
 /**
  * Installs the facade with `dotenv`, the package every init installs, and the driver
  * packages its list entry names, leaving out those the project already declares, then loads the
@@ -188,7 +196,7 @@ export function createTargetPackagePreparation(ctx: {
 
     if (ctx.install) {
       const deps = [
-        ...(installsTarget ? [packageName] : []),
+        ...(installsTarget ? [targetSpecifier(target)] : []),
         ...['dotenv', ...drivers].filter((dep) => !declaredBefore.has(dep)),
       ];
       const installFailure = await installProjectDependencies({

@@ -13,6 +13,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import type { InitContribution } from '../../src/commands/init/init-contribution';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
@@ -117,6 +118,20 @@ function writePackage(
 
 describe('init takes the project from the facade', () => {
   it(
+    "installs a listed facade at this toolchain's own version, whatever the registry calls latest",
+    async () => {
+      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
+
+      await harness().run(STARTER, { cwd: projectDir });
+
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'installs the facade before it asks anything about the project',
     async () => {
       script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
@@ -133,7 +148,9 @@ describe('init takes the project from the facade', () => {
       expect(run.envelope).toMatchObject({
         error: { code: 'CLI.INIT_INSTALL_FAILED' },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
     },
     timeouts.coldTransformImport,
   );
@@ -151,7 +168,9 @@ describe('init takes the project from the facade', () => {
         exitCode: 2,
         error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
       expect(projectEntries()).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -200,12 +219,14 @@ describe('init takes the project from the facade', () => {
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
           summary: '@prisma/orm-postgres cannot be found from the project',
-          why: '`pnpm add @prisma/orm-postgres dotenv pg` succeeded, but @prisma/orm-postgres cannot be found from the project, so init cannot read its init contribution. No scaffold file was written.',
+          why: `\`pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} dotenv pg\` succeeded, but @prisma/orm-postgres cannot be found from the project, so init cannot read its init contribution. No scaffold file was written.`,
           meta: { packageName: '@prisma/orm-postgres' },
         },
       });
       expect(JSON.stringify(run.envelope)).not.toContain('--skip-install');
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
     },
     timeouts.coldTransformImport,
   );
@@ -319,7 +340,9 @@ describe('init takes the project from the facade', () => {
 
         const run = await harness().run(STARTER, { cwd: outside });
 
-        expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+        expect(installs).toEqual([
+          ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+        ]);
         expect(run.envelope).toMatchObject({
           ok: false,
           error: {
@@ -387,7 +410,9 @@ describe('init takes the project from the facade', () => {
           ]),
         },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
       expect(projectEntries()).toEqual([]);
     },
     timeouts.coldTransformImport,
