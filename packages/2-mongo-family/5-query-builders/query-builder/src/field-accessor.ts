@@ -12,7 +12,8 @@ import {
   MongoProjectStage,
   MongoReplaceRootStage,
 } from '@internal/mongo-query-ast/execution';
-import type { MongoValue } from '@internal/mongo-value';
+import type { BsonScalar, MongoValue } from '@internal/mongo-value';
+import { blindCast } from '@internal/utils/casts';
 import type { NestedDocShape, ObjectField, ResolvePath, ValidPaths } from './resolve-path';
 import type { DocField, DocShape, TypedAggExpr } from './types';
 import type { TypedUpdateOp } from './update-ops';
@@ -33,6 +34,15 @@ import {
   unsetOp,
 } from './update-ops';
 
+/** A filter operand: a Mongo value, or a BSON scalar such as an `ObjectId`, which the adapter sends as it is. */
+export type FilterValue = MongoValue | BsonScalar;
+
+function filterValue(value: FilterValue): MongoValue {
+  return blindCast<MongoValue, 'the adapter passes a BSON scalar through to the driver unchanged'>(
+    value,
+  );
+}
+
 /**
  * Operator surface for leaf (scalar) paths — today's full set: filter,
  * update, and aggregation operators. Returned by `Expression<F>` for any
@@ -49,14 +59,14 @@ export interface LeafExpression<F extends DocField> extends TypedAggExpr<F> {
   readonly _path: string;
 
   // Filter operators
-  eq(value: MongoValue): MongoFilterExpr;
-  ne(value: MongoValue): MongoFilterExpr;
-  gt(value: MongoValue): MongoFilterExpr;
-  gte(value: MongoValue): MongoFilterExpr;
-  lt(value: MongoValue): MongoFilterExpr;
-  lte(value: MongoValue): MongoFilterExpr;
-  in(values: ReadonlyArray<MongoValue>): MongoFilterExpr;
-  nin(values: ReadonlyArray<MongoValue>): MongoFilterExpr;
+  eq(value: FilterValue): MongoFilterExpr;
+  ne(value: FilterValue): MongoFilterExpr;
+  gt(value: FilterValue): MongoFilterExpr;
+  gte(value: FilterValue): MongoFilterExpr;
+  lt(value: FilterValue): MongoFilterExpr;
+  lte(value: FilterValue): MongoFilterExpr;
+  in(values: ReadonlyArray<FilterValue>): MongoFilterExpr;
+  nin(values: ReadonlyArray<FilterValue>): MongoFilterExpr;
   exists(flag?: boolean): MongoFilterExpr;
 
   /**
@@ -233,14 +243,15 @@ function buildExpression<F extends DocField>(path: string): Expression<F> {
     _path: path,
     node: MongoAggFieldRef.of(path),
 
-    eq: (value: MongoValue) => MongoFieldFilter.eq(path, value),
-    ne: (value: MongoValue) => MongoFieldFilter.neq(path, value),
-    gt: (value: MongoValue) => MongoFieldFilter.gt(path, value),
-    gte: (value: MongoValue) => MongoFieldFilter.gte(path, value),
-    lt: (value: MongoValue) => MongoFieldFilter.lt(path, value),
-    lte: (value: MongoValue) => MongoFieldFilter.lte(path, value),
-    in: (values: ReadonlyArray<MongoValue>) => MongoFieldFilter.in(path, values),
-    nin: (values: ReadonlyArray<MongoValue>) => MongoFieldFilter.nin(path, values),
+    eq: (value: FilterValue) => MongoFieldFilter.eq(path, filterValue(value)),
+    ne: (value: FilterValue) => MongoFieldFilter.neq(path, filterValue(value)),
+    gt: (value: FilterValue) => MongoFieldFilter.gt(path, filterValue(value)),
+    gte: (value: FilterValue) => MongoFieldFilter.gte(path, filterValue(value)),
+    lt: (value: FilterValue) => MongoFieldFilter.lt(path, filterValue(value)),
+    lte: (value: FilterValue) => MongoFieldFilter.lte(path, filterValue(value)),
+    in: (values: ReadonlyArray<FilterValue>) => MongoFieldFilter.in(path, values.map(filterValue)),
+    nin: (values: ReadonlyArray<FilterValue>) =>
+      MongoFieldFilter.nin(path, values.map(filterValue)),
     exists: (flag?: boolean) =>
       flag === false ? MongoExistsExpr.notExists(path) : MongoExistsExpr.exists(path),
     type: (bsonType: MongoValue) => MongoFieldFilter.of(path, '$type', bsonType),

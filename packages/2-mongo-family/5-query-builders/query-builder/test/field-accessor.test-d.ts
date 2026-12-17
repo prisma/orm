@@ -1,3 +1,4 @@
+import type { BsonScalar } from '@internal/mongo-value';
 import { expectTypeOf } from 'vitest';
 import type {
   Expression,
@@ -261,5 +262,26 @@ describe('Pipeline integration — N threading', () => {
       f('address.city').eq('London');
       return f.name.exists();
     });
+  });
+});
+
+describe('LeafExpression filter operators', () => {
+  it('accept a BSON scalar, such as an ObjectId, without a MongoParamRef', () => {
+    const p = mongoQuery({ context: contextOf(contract) });
+    const id = {} as BsonScalar;
+    p.from('customers').match((f) => f._id.eq(id));
+    p.from('customers').match((f) => f._id.ne(id));
+    p.from('customers').match((f) => f._id.gt(id));
+    p.from('customers').match((f) => f._id.gte(id));
+    p.from('customers').match((f) => f._id.lt(id));
+    p.from('customers').match((f) => f._id.lte(id));
+    p.from('customers').match((f) => f._id.in([id, id]));
+    p.from('customers').match((f) => f._id.nin([id]));
+  });
+
+  it('still refuse a value that is neither a Mongo value nor a BSON scalar', () => {
+    const p = mongoQuery({ context: contextOf(contract) });
+    // @ts-expect-error a function is not a filter value
+    p.from('customers').match((f) => f._id.eq(() => 1));
   });
 });
