@@ -1,3 +1,4 @@
+export type { PostgresPassword } from '@internal/driver-postgres/runtime';
 export { param } from '@internal/sql-relational-core/expression';
 export type { InteractiveTransactionsCapability } from '@internal/sql-runtime';
 export type { PostgresFullTextMethods } from '@internal/target-postgres/full-text';
@@ -10,7 +11,6 @@ export {
   isPgPool,
   type PostgresBinding,
   type PostgresBindingRules as Ea_PostgresBindingRules,
-  type PostgresPassword,
   resolveOptionalPostgresBinding as ea_resolveOptionalPostgresBinding,
 } from '../runtime/binding';
 export { buildNamespacedNativeEnums, type NamespacedNativeEnums } from '../runtime/native-enums';

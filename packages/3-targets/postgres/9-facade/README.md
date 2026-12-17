@@ -36,6 +36,8 @@ export default definePrismaConfig({
 });
 ```
 
+`db.connection` is a url, or `{ url, password }` with a url that has no password, where `password` is a string or a function that returns one or a promise of one, such as a short-lived IAM token. `pg` calls the function when a command connects and the server asks for a password. `--db <url>` takes the place of `db.connection`. With the object form, the CLI shows no database url in its output.
+
 ```prisma
 // prisma/contract.prisma
 // use prisma-8

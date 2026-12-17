@@ -1,6 +1,8 @@
+import { checkedPassword, whatwgUrlOf } from '@internal/driver-postgres/connection-password';
 import {
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
+  type PostgresPassword,
 } from '@internal/driver-postgres/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
@@ -17,8 +19,6 @@ export const isPgPool = (pg: Pool | Client): pg is Pool =>
 
 export const isPgClient = (pg: Pool | Client): pg is Client =>
   'escapeIdentifier' in pg && 'escapeLiteral' in pg;
-
-export type PostgresPassword = string | (() => string | Promise<string>);
 
 export type PostgresBinding =
   | { readonly kind: 'url'; readonly url: string; readonly password?: PostgresPassword }
@@ -57,19 +57,6 @@ function isUrlSyntaxError(error: unknown): boolean {
     error instanceof URIError ||
     (error instanceof TypeError && 'code' in error && error.code === 'ERR_INVALID_URL')
   );
-}
-
-function whatwgUrlOf(url: string): URL | undefined {
-  try {
-    return new URL(url);
-  } catch {
-    const withHost = url.replace(/^([^:/?#]+:\/\/[^/?#]*@)(\/|$|\?|#)/, '$1localhost$2');
-    try {
-      return new URL(withHost);
-    } catch {
-      return undefined;
-    }
-  }
 }
 
 export function validatePostgresUrl(url: string, extension = 'postgres'): string {
@@ -247,72 +234,23 @@ function unknownKindError(wording: BindingWording, kind: unknown): Error {
   );
 }
 
-const passwordExpectation = 'a string, or a function that returns one or a promise of one';
-const passwordFix =
-  'Pass the password as a string, or as a function that returns it or a promise of it.';
-
-function isPassword(value: unknown): value is PostgresPassword {
-  return typeof value === 'string' || typeof value === 'function';
-}
-
-function urlHasPassword(url: string): boolean {
-  const parsed = whatwgUrlOf(url);
-  return (
-    parsed !== undefined &&
-    (parsed.password !== '' || (parsed.searchParams.get('password') ?? '') !== '')
-  );
-}
-
-function checkPasswordOption(
-  password: unknown,
-  wording: BindingWording,
-): asserts password is PostgresPassword | undefined {
-  if (password !== undefined && !isPassword(password)) {
-    throw invalidInput(
-      wording,
-      {
-        name: 'password option',
-        value: password,
-        expected: passwordExpectation,
-        reason: 'invalid password input',
-      },
-      'The password option must be a string or a function',
-      passwordFix,
-    );
-  }
-}
-
 type UrlBinding = Extract<PostgresBinding, { readonly kind: 'url' }>;
 
 export function resolvePostgresUrlInput(
   input: { readonly url: string; readonly password?: PostgresPassword },
   extension = 'postgres',
 ): UrlBinding {
-  const wording = wordingOf({ extension, kinds: { url: true } });
-  const url = validatePostgresUrl(input.url, extension);
-  const password: unknown = input.password;
-  checkPasswordOption(password, wording);
-  return urlBinding(url, password, wording);
+  return urlBinding({
+    url: validatePostgresUrl(input.url, extension),
+    password: input.password,
+    extension,
+    name: 'password option',
+    reason: 'invalid password input',
+  });
 }
 
-function urlBinding(
-  url: string,
-  password: PostgresPassword | undefined,
-  wording: BindingWording,
-): UrlBinding {
-  if (password === undefined) return { kind: 'url', url };
-  if (urlHasPassword(url)) {
-    throw postgresError(
-      'RUNTIME.BINDING_INVALID',
-      'The url has a password, so the password option cannot give another',
-      {
-        why: 'The connection string and the password option both give a password to log in with.',
-        fix: 'Remove the password from the connection string, or leave out the password option.',
-        meta: { extension: wording.extension, reason: 'password in url and password option' },
-      },
-    );
-  }
-  return { kind: 'url', url, password };
+function urlBinding(input: Parameters<typeof checkedPassword>[0]): UrlBinding {
+  return { kind: 'url', url: input.url, ...ifDefined('password', checkedPassword(input)) };
 }
 
 function passwordWithoutUrlError(
@@ -382,7 +320,6 @@ function checkInputTypes(
       `Pass a ${wording.pgObjects} as pg, or pass a connection string as url.`,
     );
   }
-  checkPasswordOption(options.password, wording);
   if (binding !== undefined) {
     const kind: unknown = 'kind' in binding ? binding.kind : undefined;
     if (!isBindingKind(kind) || rules.kinds[kind] !== true) throw unknownKindError(wording, kind);
@@ -405,21 +342,13 @@ function checkBindingContents(binding: PostgresBinding, wording: BindingWording)
         "Pass binding: { kind: 'url', url } with a postgres:// or postgresql:// connection string, and check that the variable it comes from is set.",
       );
     }
-    const password: unknown = binding.password;
-    if (password !== undefined && !isPassword(password)) {
-      throw invalidInput(
-        wording,
-        {
-          name: 'password in the binding option',
-          value: password,
-          expected: passwordExpectation,
-          reason: 'invalid binding password',
-        },
-        'The password in the binding option must be a string or a function',
-        passwordFix,
-      );
-    }
-    return urlBinding(validatePostgresUrl(url, wording.extension), password, wording);
+    return urlBinding({
+      url: validatePostgresUrl(url, wording.extension),
+      password: binding.password,
+      extension: wording.extension,
+      name: 'password in the binding option',
+      reason: 'invalid binding password',
+    });
   }
   const [name, value]: readonly [string, unknown] =
     binding.kind === 'pgPool' ? ['pool', binding.pool] : ['client', binding.client];
@@ -519,7 +448,13 @@ function resolveInput(
   }
 
   if (options.url !== undefined) {
-    return urlBinding(validatePostgresUrl(options.url, rules.extension), options.password, wording);
+    return urlBinding({
+      url: validatePostgresUrl(options.url, rules.extension),
+      password: options.password,
+      extension: rules.extension,
+      name: 'password option',
+      reason: 'invalid password input',
+    });
   }
 
   const pgBinding = options.pg;

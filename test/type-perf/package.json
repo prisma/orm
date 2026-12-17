@@ -15,7 +15,7 @@
     "clean": "rm -rf .generated"
   },
   "dependencies": {
-    "@prisma/cli-engine": "0.12.1",
+    "@prisma/cli-engine": "0.12.2",
     "@prisma/orm-postgres": "workspace:8.0.0-rc.28",
     "@repo/prisma-bin": "workspace:8.0.0-rc.28",
     "arktype": "catalog:",

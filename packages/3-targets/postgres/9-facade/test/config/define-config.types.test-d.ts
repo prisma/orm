@@ -34,3 +34,18 @@ it('takes a Prisma schema path without a list, as a release candidate wrote it, 
   defineConfig({ contract: { path: './prisma/contract.ts' } });
   defineConfig({ contract: './prisma/contract.ts' });
 });
+
+it('takes db.connection as a url, or as a url with a password', () => {
+  const contract = { path: 'x.prisma', requiredCapabilities: required };
+  defineConfig({ contract, db: { connection: 'postgres://app@db/app' } });
+  defineConfig({ contract, db: { connection: { url: 'postgres://app@db/app' } } });
+  defineConfig({
+    contract,
+    db: { connection: { url: 'postgres://app@db/app', password: async () => 'token' } },
+  });
+  defineConfig({ contract, db: { connection: { url: 'postgres://app@db/app', password: 'x' } } });
+  // @ts-expect-error a password goes with a url
+  defineConfig({ contract, db: { connection: { password: 'x' } } });
+  // @ts-expect-error a password is a string or a function that returns one
+  defineConfig({ contract, db: { connection: { url: 'postgres://app@db/app', password: 42 } } });
+});
