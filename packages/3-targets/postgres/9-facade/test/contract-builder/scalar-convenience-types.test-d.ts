@@ -46,11 +46,16 @@ test('a scalar convenience call with no row does not compile', () => {
   });
 });
 
-test('a deprecated explicit type name has the type of its replacement', () => {
+test('a type name renamed during the release candidates does not compile', () => {
   defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }, ({ type }) => {
-    expectTypeOf(type.SmallInt().codecId).toEqualTypeOf(type.Int2().codecId);
-    expectTypeOf(type.VarChar(12).codecId).toEqualTypeOf(type.Varchar(12).codecId);
-    expectTypeOf(type.Numeric(10, 2).codecId).toEqualTypeOf(type.NumericString(10, 2).codecId);
+    // @ts-expect-error SmallInt is Int2
+    type.SmallInt();
+    // @ts-expect-error VarChar is Varchar
+    type.VarChar(12);
+    // @ts-expect-error Numeric is NumericString
+    type.Numeric(10, 2);
+    // @ts-expect-error sql.String is sql.Varchar
+    type.sql.String(12);
     return { models: {} };
   });
 });
