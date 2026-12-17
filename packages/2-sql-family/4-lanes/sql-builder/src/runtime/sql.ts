@@ -38,14 +38,14 @@ export function sql<C extends Contract<SqlStorage> & TableProxyContract>(
     applyMutationDefaults: (options) => context.applyMutationDefaults(options),
     rawCodecInferer,
     aggregates: context.aggregateDescriptors,
-    materializesWithoutTypeParams: (codecId) =>
-      descriptorMaterializesWithoutTypeParams(
-        resolveCodecDescriptorOrThrow(
-          (id) => context.codecDescriptors.descriptorFor(id),
-          { codecId },
-          'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-        ),
-      ),
+    projectionCodecOf: (codecId) => {
+      const descriptor = resolveCodecDescriptorOrThrow(
+        (id) => context.codecDescriptors.descriptorFor(id),
+        { codecId },
+        'RUNTIME.CODEC_DESCRIPTOR_MISSING',
+      );
+      return descriptorMaterializesWithoutTypeParams(descriptor) ? { codecId } : undefined;
+    },
     booleanCodecId: booleanCodecIdOf(context),
   };
 

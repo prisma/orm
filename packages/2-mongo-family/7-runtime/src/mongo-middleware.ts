@@ -39,7 +39,11 @@ export interface MongoMiddleware
     result: ActivityFinalizedResult,
     ctx: MongoMiddlewareContext,
   ): Promise<void>;
-  /** Runs after structural lowering, before `resolveParams`. Use `params` for parameter access, not `plan.command`. */
+  /**
+   * Runs after structural lowering, before `resolveParams`. Use `params` for parameter access, not `plan.command`.
+   *
+   * The Mongo runtime always passes `params`, so it is required here though `RuntimeMiddleware` declares it optional. That narrowing compiles only because this is method syntax, which TypeScript checks bivariantly; keep it a method.
+   */
   beforeEncode?(
     plan: MongoExecutionPlan,
     ctx: MongoMiddlewareContext,

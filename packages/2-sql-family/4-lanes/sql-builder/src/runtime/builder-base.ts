@@ -124,9 +124,9 @@ export interface BuilderContext {
    */
   readonly aggregates: SqlAggregateDescriptorRegistry;
   /**
-   * Whether the composed stack can build the codec from its id alone: a descriptor is registered and needs no type parameters. A computed result names its codec id but no codec ref; the lane stamps a ref from that id only when the runtime can resolve it.
+   * The codec ref a computed projection carries for its codec id: the id alone when its descriptor needs no type parameters, `undefined` when it needs some. Throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the composed stack registers no descriptor for the id.
    */
-  readonly materializesWithoutTypeParams: (codecId: string) => boolean;
+  readonly projectionCodecOf: (codecId: string) => CodecRef | undefined;
   readonly booleanCodecId: string;
 }
 
@@ -375,8 +375,7 @@ export function assertCapability(ctx: BuilderContext, required: string, methodNa
 }
 
 export function codecRefOf(field: ScopeField, ctx: BuilderContext): CodecRef | undefined {
-  if (field.codec !== undefined) return field.codec;
-  return ctx.materializesWithoutTypeParams(field.codecId) ? { codecId: field.codecId } : undefined;
+  return field.codec ?? ctx.projectionCodecOf(field.codecId);
 }
 
 export function resolveSelectArgs(
