@@ -16,6 +16,9 @@ const DECLARES_REAL =
 const ALIASES_REAL =
   'alias-real-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
 
+const SELF_ALIAS =
+  'self-alias-app/schema.prisma: Real names the Real this schema declares, so the script leaves it.';
+
 const EXPECTED_STDOUT = [
   'alias-real-app/schema.prisma: rewrote 1 type name.',
   ALIASES_REAL,
@@ -30,9 +33,11 @@ const EXPECTED_STDOUT = [
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
   'postgres-app/src/not-a-builder.ts: rewrote 1 type helper call.',
   'psl-object-app/schema.psl: rewrote 1 type name.',
+  'self-alias-app/schema.prisma: rewrote 2 type names.',
+  SELF_ALIAS,
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 13 files.',
+  'Changed 14 files.',
   '',
 ].join('\n');
 
@@ -74,7 +79,7 @@ function run(script: string, dir: string, args: readonly string[] = []) {
 describe.each(Object.entries(SCRIPT_PATHS))(
   'the %s rename-removed-type-names script',
   (_, script) => {
-    it("rewrites each removed name on its own target, in schemas read from a path or a contract entry and in contracts of any extension, including unindented fields, and leaves alone Prisma 7 schema files and folders, names a schema declares or aliases in types {}, other targets' names, calls in strings and comments, and methods of objects that are not a builder's type", () => {
+    it("rewrites each removed name on its own target, in schemas read from a path or a contract entry and in contracts of any extension, including unindented fields, and leaves alone Prisma 7 schema files and folders, names a schema declares or aliases in types {}, while an alias of the same name gets the new base, other targets' names, calls in strings and comments, and methods of objects that are not a builder's type", () => {
       const dir = copyBefore();
       const result = run(script, dir);
       expect({ status: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
@@ -109,7 +114,7 @@ describe.each(Object.entries(SCRIPT_PATHS))(
       const dir = copyBefore();
       run(script, dir);
       expect({ stdout: run(script, dir).stdout, files: filesOf(dir) }).toEqual({
-        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\nChanged 0 files.\n`,
+        stdout: `${ALIASES_REAL}\n${DECLARES_REAL}\n${SELF_ALIAS}\nChanged 0 files.\n`,
         files: filesOf(join(fixturesDir, 'after')),
       });
     });

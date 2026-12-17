@@ -55,7 +55,7 @@ What it leaves alone:
 
 - A name on a target where it is current: SQLite's `Real` and MySQL's types stay.
 - Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, and every file a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder.
-- A name that a schema file under the same config declares as a model, type or enum, or as a `types {}` alias. The check covers every schema file under that config's folder, so a declaration in an unrelated file keeps the name everywhere. The script prints a line for each name it keeps: check it, and where the name is the removed type, rewrite it by the table.
+- A name that a schema file under the same config declares as a model, type or enum, or as a `types {}` alias. The check covers every schema file under that config's folder, so a declaration in an unrelated file keeps the name everywhere. An alias of the same name whose base is the removed type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints a line for each name it keeps: check it, and where the name is the removed type, rewrite it by the table.
 - A call inside a string or a comment.
 
 The detection cannot tell which target a file is for, so it also matches SQLite's `Real`; the script leaves that name as it is. Update comments and documentation that name an old type the same way. Then re-emit the contract with `prisma contract emit`: it is the same as before.

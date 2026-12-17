@@ -6,7 +6,7 @@
  *
  * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry; in it, a call of an old name on `type`, or on a name `type` is imported or destructured as, is rewritten, and a call inside a string or a comment is left as it is.
  *
- * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. The script prints one line per file it changes, and one line per name it leaves for that reason.
+ * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. An alias of the same name whose base is the old type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
  * Usage: node rename-removed-type-names.ts [file or directory ...]
  *
@@ -137,30 +137,34 @@ function schemaConfigOf(file: string, configs: Configs): Config | undefined {
   return nearest?.target === undefined ? undefined : nearest;
 }
 
-/** The old names each schema declares as its own model, type, enum or `types {}` alias, by its config's folder. Every schema file under one config counts, so a declaration in any of them keeps the name in all. */
+type Declaration = 'block' | 'alias';
+
+/** The old names each schema declares as its own model, type or enum (`block`) or `types {}` alias (`alias`), by its config's folder. Every schema file under one config counts, so a declaration in any of them keeps the name in all. */
 function declaredNames(
   schemaFiles: readonly string[],
   configs: Configs,
-): ReadonlyMap<string, ReadonlySet<string>> {
-  const declared = new Map<string, Set<string>>();
+): ReadonlyMap<string, ReadonlyMap<string, Declaration>> {
+  const declared = new Map<string, Map<string, Declaration>>();
   for (const file of schemaFiles) {
     const config = schemaConfigOf(file, configs);
     if (config?.target === undefined) continue;
     const text = readFileSync(file, 'utf8');
     if (DATASOURCE_BLOCK.test(text)) continue;
-    const names = declared.get(config.dir) ?? new Set<string>();
+    const names = declared.get(config.dir) ?? new Map<string, Declaration>();
     for (const name of Object.keys(RENAMES[config.target])) {
       if (
         new RegExp(
           `(?:^|\\n)[ \\t]*(?:model|type|enum|view)[ \\t]+${escaped(name)}[ \\t]*\\{`,
         ).test(text)
       ) {
-        names.add(name);
+        names.set(name, 'block');
       }
     }
     for (const [, block = ''] of text.matchAll(TYPES_BLOCK)) {
       for (const [, alias = ''] of block.matchAll(TYPES_BLOCK_NAME)) {
-        if (Object.hasOwn(RENAMES[config.target], alias)) names.add(alias);
+        if (Object.hasOwn(RENAMES[config.target], alias) && !names.has(alias)) {
+          names.set(alias, 'alias');
+        }
       }
     }
     declared.set(config.dir, names);
@@ -174,7 +178,11 @@ interface Rewrite {
   readonly left: readonly string[];
 }
 
-function rewriteSchema(text: string, target: Target, declared: ReadonlySet<string>): Rewrite {
+function rewriteSchema(
+  text: string,
+  target: Target,
+  declared: ReadonlyMap<string, Declaration>,
+): Rewrite {
   if (DATASOURCE_BLOCK.test(text)) return { text, count: 0, left: [] };
   let count = 0;
   const left: string[] = [];
@@ -184,7 +192,18 @@ function rewriteSchema(text: string, target: Target, declared: ReadonlySet<strin
       `^([ \\t]*(?!(?:${BLOCK_KEYWORDS})(?![\\w$]))[A-Za-z_]\\w*[ \\t]+(?:=[ \\t]*)?)${escaped(name)}(?![\\w$.])`,
       'gm',
     );
-    if (declared.has(name)) {
+    const declaration = declared.get(name);
+    if (declaration === 'alias') {
+      const ownBase = new RegExp(
+        `^([ \\t]*${escaped(name)}[ \\t]*=[ \\t]*)${escaped(name)}(?![\\w$.])`,
+        'gm',
+      );
+      rewritten = rewritten.replace(ownBase, (_whole, before: string) => {
+        count += 1;
+        return `${before}${replacement}`;
+      });
+    }
+    if (declaration !== undefined) {
       if (written.test(rewritten)) {
         left.push(`${name} names the ${name} this schema declares, so the script leaves it`);
       }
@@ -273,7 +292,7 @@ for (const file of [...new Set(files)].sort()) {
   const result =
     config?.target === undefined
       ? rewriteContract(text)
-      : rewriteSchema(text, config.target, declared.get(config.dir) ?? new Set());
+      : rewriteSchema(text, config.target, declared.get(config.dir) ?? new Map());
   const name = relative(root, file);
   if (result.count > 0) {
     writeFileSync(file, result.text);
