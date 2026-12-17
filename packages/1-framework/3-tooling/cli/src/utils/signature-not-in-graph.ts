@@ -248,7 +248,7 @@ function earlierReleaseCause(owner: Pick<SpaceOwner, 'kind'>, earlier: EarlierRe
   const { applied, changed } = earlier;
   if (changed.length < applied.length) {
     const one = changed.length === 1;
-    return `Every migration its ledger records is still on disk under the same name, but for ${andList(changed)} the ledger records the ${one ? 'hash' : 'hashes'} an earlier release gave ${one ? 'that contract' : 'those contracts'}, and its contract signature names the last of them.`;
+    return `Every migration its ledger records is still on disk under the same name, but for ${andList(changed)} the ledger records the ${one ? 'hash' : 'hashes'} an earlier release gave ${one ? 'that contract, and its contract signature names it' : 'those contracts, and its contract signature names the last of them'}.`;
   }
   const [only, ...others] = applied;
   if (only === undefined || others.length > 0) {
@@ -299,9 +299,6 @@ function signAsTheUpgradeGuideSaysAdvice(): Advice {
   };
 }
 
-/**
- * The cause and the advice when the ledger shows that an earlier release gave the space's contracts other hashes and tells that apart from migrations planned again; `migration status` gives them for the same signature `db migrate` refuses.
- */
 /** The cause and the advice `db migrate` and `migration status` both give for a database an earlier release migrated. */
 export interface SignedByEarlierRelease {
   readonly cause: string;
@@ -309,6 +306,7 @@ export interface SignedByEarlierRelease {
   readonly nextActions: readonly NextAction[];
 }
 
+/** The cause and the advice when the ledger shows that an earlier release gave the space's contracts other hashes, and tells that apart from migrations planned again. */
 export function signedByEarlierRelease(
   history: SignatureHistory,
 ): SignedByEarlierRelease | undefined {

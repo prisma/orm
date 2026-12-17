@@ -660,7 +660,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       expect(earlierRelease(partlyChanged, extension)).toEqual({
         why: whyFor(
           HASH_OLD_LATEST,
-          'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again the ledger records the hash an earlier release gave that contract, and its contract signature names the last of them.',
+          'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again the ledger records the hash an earlier release gave that contract, and its contract signature names it.',
           'pgvector',
         ),
         ...GUIDE_ADVICE,
