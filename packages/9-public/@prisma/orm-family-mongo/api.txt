@@ -91,10 +91,6 @@
 (not exported) interface PipelineChainState, readonly required property collection: string
 (not exported) interface PipelineChainState, readonly required property stages: ReadonlyArray<MongoPipelineStage>
 (not exported) interface PipelineChainState, readonly required property storageHash: string
-(not exported) interface PrismaCollectionsMissing
-(not exported) interface PrismaCollectionsMissing, readonly required property locations: PrismaCollectionsLocations
-(not exported) interface PrismaCollectionsMissing, readonly required property missing: readonly string[]
-(not exported) interface PrismaCollectionsMissing, readonly required property signatureLocation: string
 (not exported) interface RawAggregateOptions
 (not exported) interface RawAggregateOptions, readonly optional property bypassDocumentValidation?: boolean
 (not exported) interface RawAggregateOptions, readonly optional property collation?: CollationOptions
@@ -1111,6 +1107,10 @@
 ./family/control: interface PrismaCollectionsLocations
 ./family/control: interface PrismaCollectionsLocations, readonly required property location: string
 ./family/control: interface PrismaCollectionsLocations, readonly required property releaseCandidateLocation: string
+./family/control: interface PrismaCollectionsMissing
+./family/control: interface PrismaCollectionsMissing, readonly required property locations: PrismaCollectionsLocations
+./family/control: interface PrismaCollectionsMissing, readonly required property missing: readonly string[]
+./family/control: interface PrismaCollectionsMissing, readonly required property signatureLocation: string
 ./family/control: type ContractSignatureSwapFailure = NonExhaustive<{ readonly kind: 'signatureChanged'; readonly found: ContractSignatureRecord; } | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null; }, 'kind'>
 ./family/ir: abstract class MongoContractSerializerBase<TContract> implements ContractSerializer<TContract>
 ./family/ir: abstract class MongoSchemaVerifierBase<TContract extends { readonly storage: MongoStorage; readonly defaultControlPolicy?: ControlPolicy; }, TSchema> implements SchemaVerifier<TContract, TSchema>
@@ -1263,6 +1263,10 @@
 ./family: interface PrismaCollectionsLocations
 ./family: interface PrismaCollectionsLocations, readonly required property location: string
 ./family: interface PrismaCollectionsLocations, readonly required property releaseCandidateLocation: string
+./family: interface PrismaCollectionsMissing
+./family: interface PrismaCollectionsMissing, readonly required property locations: PrismaCollectionsLocations
+./family: interface PrismaCollectionsMissing, readonly required property missing: readonly string[]
+./family: interface PrismaCollectionsMissing, readonly required property signatureLocation: string
 ./family: interface VerifyMongoSchemaOptions
 ./family: interface VerifyMongoSchemaOptions, readonly optional property context?: OperationContext
 ./family: interface VerifyMongoSchemaOptions, readonly required property contract: MongoContract

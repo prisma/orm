@@ -281,10 +281,6 @@
 (not exported) interface Prisma7FinerThanColumn
 (not exported) interface Prisma7FinerThanColumn, readonly required property heldDigits: number
 (not exported) interface Prisma7FinerThanColumn, readonly required property stored: string
-(not exported) interface PrismaTablesMissing
-(not exported) interface PrismaTablesMissing, readonly required property locations: PrismaTablesLocations
-(not exported) interface PrismaTablesMissing, readonly required property missing: readonly string[]
-(not exported) interface PrismaTablesMissing, readonly required property signatureLocation: string
 (not exported) interface RelationMutationConnect, readonly optional property state?: CollectionState
 (not exported) interface RelationMutationConnect, readonly required property criteria: readonly RelationConnectCriterion<TContract, ModelName, NsId>[]
 (not exported) interface RelationMutationConnect, readonly required property kind: 'connect'
@@ -2398,6 +2394,10 @@
 ./family/control: interface PrismaTablesLocations
 ./family/control: interface PrismaTablesLocations, readonly required property location: string
 ./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateLocation: string
+./family/control: interface PrismaTablesMissing
+./family/control: interface PrismaTablesMissing, readonly required property locations: PrismaTablesLocations
+./family/control: interface PrismaTablesMissing, readonly required property missing: readonly string[]
+./family/control: interface PrismaTablesMissing, readonly required property signatureLocation: string
 ./family/control: interface RequiredColumn
 ./family/control: interface RequiredColumn, readonly required property column: string
 ./family/control: interface RequiredColumn, readonly required property reason: RowsWithoutValue['reason']
