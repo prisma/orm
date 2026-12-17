@@ -3722,7 +3722,6 @@
 ./relational-core/ast: class SelectAst, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core/ast: class SelectAst, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core/ast: class SelectAst, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core/ast: class SelectAst, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core/ast: class SelectAst, readonly required property where: AnyExpression | undefined
 ./relational-core/ast: class SelectAst, required method addProjection(alias: string, expr: ProjectionExpr): SelectAst
 ./relational-core/ast: class SelectAst, required method collectColumnRefs(): ColumnRef[]
@@ -3740,7 +3739,6 @@
 ./relational-core/ast: class SelectAst, required method withOffset(offset: LimitOffsetValue | undefined): SelectAst
 ./relational-core/ast: class SelectAst, required method withOrderBy(orderBy: ReadonlyArray<OrderByItem>): SelectAst
 ./relational-core/ast: class SelectAst, required method withProjection(projection: ReadonlyArray<ProjectionItem>): SelectAst
-./relational-core/ast: class SelectAst, required method withSelectAllIntent(selectAllIntent: undefined | { readonly table?: string; }): SelectAst
 ./relational-core/ast: class SelectAst, required method withWhere(where: AnyExpression | undefined): SelectAst
 ./relational-core/ast: class SelectAst, static required method from(from: AnyFromSource): SelectAst
 ./relational-core/ast: class SelectAst, static required method noFrom(): SelectAst
@@ -4027,7 +4025,6 @@
 ./relational-core/ast: interface SelectAstOptions, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core/ast: interface SelectAstOptions, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core/ast: interface SelectAstOptions, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core/ast: interface SelectAstOptions, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core/ast: interface SelectAstOptions, readonly required property where: AnyExpression | undefined
 ./relational-core/ast: interface SqlCodecCallContext extends CodecCallContext
 ./relational-core/ast: interface SqlCodecCallContext, readonly optional property column?: SqlColumnRef
@@ -4776,7 +4773,6 @@
 ./relational-core: class SelectAst, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core: class SelectAst, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core: class SelectAst, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core: class SelectAst, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core: class SelectAst, readonly required property where: AnyExpression | undefined
 ./relational-core: class SelectAst, required method addProjection(alias: string, expr: ProjectionExpr): SelectAst
 ./relational-core: class SelectAst, required method collectColumnRefs(): ColumnRef[]
@@ -4794,7 +4790,6 @@
 ./relational-core: class SelectAst, required method withOffset(offset: LimitOffsetValue | undefined): SelectAst
 ./relational-core: class SelectAst, required method withOrderBy(orderBy: ReadonlyArray<OrderByItem>): SelectAst
 ./relational-core: class SelectAst, required method withProjection(projection: ReadonlyArray<ProjectionItem>): SelectAst
-./relational-core: class SelectAst, required method withSelectAllIntent(selectAllIntent: undefined | { readonly table?: string; }): SelectAst
 ./relational-core: class SelectAst, required method withWhere(where: AnyExpression | undefined): SelectAst
 ./relational-core: class SelectAst, static required method from(from: AnyFromSource): SelectAst
 ./relational-core: class SelectAst, static required method noFrom(): SelectAst
@@ -5153,7 +5148,6 @@
 ./relational-core: interface SelectAstOptions, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core: interface SelectAstOptions, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core: interface SelectAstOptions, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core: interface SelectAstOptions, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core: interface SelectAstOptions, readonly required property where: AnyExpression | undefined
 ./relational-core: interface SqlAggregateDescriptorRegistry
 ./relational-core: interface SqlAggregateDescriptorRegistry, required method resolve(operation: string, input?: CodecRef): ResolvedSqlAggregate | undefined

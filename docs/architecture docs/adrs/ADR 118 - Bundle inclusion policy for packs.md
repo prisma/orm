@@ -98,7 +98,6 @@ On bundle ingestion PPg performs:
 
 - Pack declarations and capability requirements
 - References to extension-specific operators or types in Plan annotations
-- Optional declarative guardrail policies shipped by packs (JSON), evaluated by PPg guardrail engine
 
 ### Excluded
 
@@ -158,6 +157,5 @@ On bundle ingestion PPg performs:
 
 ## Open questions
 
-- Should PPg allow opt-in degraded EXPLAIN without extensions for limited lint-only scenarios
 - Do we expose an API to preview regional pack availability and capability maps for IDE tooling
 - How do we version and deprecate capability keys across pack releases without breaking existing bundles

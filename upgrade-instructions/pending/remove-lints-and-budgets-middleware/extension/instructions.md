@@ -14,6 +14,13 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
         - '\b(?:LINT|BUDGET)\.[A-Z_]+\b'
+  - id: select-all-intent-removed
+    summary: |
+      `SelectAst` from `@prisma/orm-family-sql/relational-core` and `@prisma/orm-family-sql/relational-core/ast` no longer has the `selectAllIntent` property or the `withSelectAllIntent()` method, and `SelectAstOptions` no longer has a `selectAllIntent` key; only `lints()` read it.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '\b(?:withS|s)electAllIntent\b'
 ---
 
 # The `lints()` and `budgets()` middleware are removed
@@ -49,3 +56,21 @@ A check that the removed middleware performed, such as refusing a `DELETE` with 
 ## lint-and-budget-error-codes-removed
 
 Code that handles an error whose `code` is one of `LINT.SELECT_STAR`, `LINT.NO_LIMIT`, `LINT.DELETE_WITHOUT_WHERE`, `LINT.UPDATE_WITHOUT_WHERE`, `LINT.READ_ONLY_MUTATION`, `BUDGET.ROWS_EXCEEDED` or `BUDGET.TIME_EXCEEDED`, or a log event with one of these codes, never runs. Remove that branch, and remove code whose only purpose was to provoke one of these errors.
+
+## select-all-intent-removed
+
+Remove the `selectAllIntent` key from each object passed to `new SelectAst(…)` or typed as `SelectAstOptions`, remove each `.withSelectAllIntent(…)` call from a chain of `SelectAst` methods, and remove each read of `selectAllIntent` from a `SelectAst`, including `selectAllIntent` keys in an expected object or snapshot of a `SelectAst`. Nothing replaces it: a select whose projection lists every column of a table is not marked as such.
+
+Before:
+
+```ts
+const ast = SelectAst.from(TableSource.named('user'))
+  .withProjection(projection)
+  .withSelectAllIntent({ table: 'user' });
+```
+
+After:
+
+```ts
+const ast = SelectAst.from(TableSource.named('user')).withProjection(projection);
+```

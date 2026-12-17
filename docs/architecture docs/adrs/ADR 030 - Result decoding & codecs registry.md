@@ -151,7 +151,7 @@ For each row:
 ### Decimals
 
 - Default to Decimal object with no implicit rounding
-- Option to return string with warning level lint LINT.DECIMAL_STRING if chosen
+- Option to return string if chosen
 
 ### Timestamps
 

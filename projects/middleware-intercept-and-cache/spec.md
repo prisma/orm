@@ -203,7 +203,7 @@ const c = await db.orm.User.all()  // always hits DB
 
 1. **Performance budget.** Zero-middleware path regression ≤ 0 (no change). Cache-miss path overhead ≤ 1 ms median on local driver baseline. Cache-hit path returns without IO latency.
 
-2. **Additive framework changes.** All SPI changes are additive. Existing middleware (`budgets`, `lints`, telemetry) continue to work without modification.
+2. **Additive framework changes.** All SPI changes are additive. Existing middleware continues to work without modification.
 
 3. **Type safety.** No `any`, no `@ts-expect-error` outside negative type tests, no unchecked casts in the public surface. The `intercept` row shape (`Record<string, unknown>`) matches the existing `onRow` / driver-loop shape, so no new casts appear in `runWithMiddleware`.
 

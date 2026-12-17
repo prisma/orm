@@ -125,7 +125,6 @@ Each op lives in its pack and comes with JSON schemas for args, pre/post recipes
 
 ## Preflight and EXPLAIN
 
-- Hosted and local preflight must run extension guardrails per ADR 115
 - Shadow mode preferred for post-checks requiring catalog validation or planner stability
 - EXPLAIN-only permitted for index existence and operator class checks when shadow is disabled, with downgraded confidence
 
@@ -144,7 +143,7 @@ Each op lives in its pack and comes with JSON schemas for args, pre/post recipes
 ## Testing
 
 - Golden migration fixtures per pack exercising create, idempotent replay, and capability failure
-- Shadow DB preflight tests verifying post checks and EXPLAIN policies
+- Shadow DB preflight tests verifying post checks
 - Deterministic naming snapshot tests
 - Negative tests for misconfigured dimensions, SRIDs, and metrics
 
@@ -172,4 +171,4 @@ Each op lives in its pack and comes with JSON schemas for args, pre/post recipes
 
 - Should we support extension version bumps as a first-class op with safe rollout guidance
 - How do we stage index algorithm migrations with minimal downtime beyond concurrent flags
-- Do we expose advisor suggestions that propose extension indexes automatically when guardrails fail
+- Do we expose advisor suggestions that propose extension indexes automatically

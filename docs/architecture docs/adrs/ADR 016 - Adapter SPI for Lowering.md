@@ -58,7 +58,7 @@ export interface LoweringContext {
 export interface LoweringResult {
   sql: string
   params: unknown[]
-  // Optional structural hints for guardrails and DX
+  // Optional structural hints for DX
   refs?: { tables: string[]; columns: Array<{ table: string; column: string }> }
   projection?: Record<string, string>
   notes?: Array<{ message: string; data?: unknown }>
@@ -102,7 +102,7 @@ When capabilities are missing and no safe, single-statement equivalent exists, a
 
 ## Error handling and diagnostics
 - When a node cannot be lowered due to missing capability or unsupported combination, the adapter must return a structured error with code, message, hint, and optionally capability
-- Adapters should attach notes to the LoweringResult to help downstream guardrails and DX
+- Adapters should attach notes to the LoweringResult to help downstream tooling and DX
 - Errors must be deterministic and reproducible from inputs
 
 ## Fallback behavior
@@ -117,7 +117,7 @@ When capabilities are missing and no safe, single-statement equivalent exists, a
 
 ## Interaction with runtime and plans
 - Lowering returns (sql, params) and optional refs and projection to fill Plan.meta
-- Adapters do not set policy decisions or lint outcomes
+- Adapters do not set policy decisions
 - Plan hashing per ADR 013 operates on normalized SQL and parameter shape independent of lane
 
 ## Versioning policy

@@ -98,7 +98,7 @@ describe('MongoRuntime middleware compatibility validation', () => {
   it('rejects a SQL middleware with a clear error', () => {
     // Intentionally misconfigured to verify the runtime rejects mismatched familyId. The static type narrows familyId to 'mongo' | undefined, so we cast to bypass the type check and exercise the runtime path.
     const middleware = {
-      name: 'sql-lints',
+      name: 'sql-only',
       familyId: 'sql' as const,
     } as unknown as MongoMiddleware;
     expect(() =>
@@ -108,7 +108,7 @@ describe('MongoRuntime middleware compatibility validation', () => {
         middleware: [middleware],
       }),
     ).toThrow(
-      "Middleware 'sql-lints' requires family 'sql' but the runtime is configured for family 'mongo'",
+      "Middleware 'sql-only' requires family 'sql' but the runtime is configured for family 'mongo'",
     );
   });
 });

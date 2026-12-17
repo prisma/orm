@@ -18,7 +18,7 @@ Prisma Postgres (PPg) will offer a hosted preflight that validates schema change
 PPg accepts only a deterministic migration bundle artifact, optionally signed, and executes preflight in two modes
 
 - **EXPLAIN-only**
-  Validate Plans and budgets via normalized EXPLAIN without applying DDL
+  Validate Plans via normalized EXPLAIN without applying DDL
 - **Shadow apply**
   Apply the migration path in an isolated branch database with pre and post checks, then tear down
 
@@ -76,7 +76,7 @@ PPg verifies signature, integrity, bundle schema version, capability compatibili
 ### Execution
 
 - **EXPLAIN-only**
-  Compile Plans using the adapter profile, run lints and budgets, collect diagnostics
+  Compile Plans using the adapter profile, run EXPLAIN, collect diagnostics
 - **Shadow apply**
   Provision an isolated branch DB, apply fixtures, acquire advisory lock, resolve a path from current DB coreHash to target coreHash, execute edges with pre and post checks, collect diagnostics, tear down
 
@@ -114,9 +114,7 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
     }
   },
   "preflight": {
-    "mode": "shadow",
-    "budgets": { "maxRows": 10000, "maxLatencyMs": 200, "maxSqlBytes": 200000 },
-    "lint": { "mode": "strict" }
+    "mode": "shadow"
   }
 }
 ```
@@ -128,10 +126,8 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
   "status": "pass",
   "jobId": "pf_2025_10_18_12_03_11_Z_abc123",
   "mode": "shadow",
-  "summary": { "plans": 42, "errors": 0, "warnings": 3, "durationMs": 45000 },
-  "violations": [
-    { "type": "lint", "rule": "no-select-star", "severity": "warning", "planId": "0a3c6e4b-..." }
-  ],
+  "summary": { "plans": 42, "errors": 0, "warnings": 0, "durationMs": 45000 },
+  "violations": [],
   "artifacts": {
     "events": "https://ppg.example.com/preflight/pf_123/events.ndjson",
     "summary": "https://ppg.example.com/preflight/pf_123/summary.json",
@@ -142,10 +138,8 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
 
 ## Parity guarantees
 
-- **Rules**
-  Same taxonomy and levels as client runtime per ADR 022
-- **Budgets**
-  Same evaluation semantics, EXPLAIN policy, and SQL fingerprinting per ADR 023 and ADR 092
+- **Fingerprinting**
+  Same SQL fingerprinting per ADR 092
 - **Errors**
   Same error envelope and codes per ADR 027
 - **Capabilities**
@@ -168,7 +162,6 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
 
 - Configurable gate conditions per project
 - Contract signatures aligned between app and DB
-- Budgets passed and lint levels satisfied
 - Path from DB hash to target hash exists and edges apply cleanly
 - Index advisor findings acknowledged when required
 - PPg attaches gate results to PRs or change sets and stores evidence artifacts for audits
@@ -240,8 +233,6 @@ ACCEPTED → QUEUED → PROVISIONING (shadow only) → EXECUTING → COMPLETED |
 
 - ADR 029 — Shadow DB preflight semantics
 - ADR 041 — Custom operation loading via local packages + preflight bundles
-- ADR 022 — Lint rule taxonomy & configuration model
-- ADR 023 — Budget evaluation & EXPLAIN policy
 - ADR 027 — Error envelope & stable codes
 - ADR 031 — Adapter capability discovery
 - ADR 013 — Lane-agnostic Plan identity and hashing

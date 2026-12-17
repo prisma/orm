@@ -2,7 +2,7 @@
 
 ## Context
 
-We want a healthy adapter ecosystem while preserving Prisma Next guarantees of determinism, safety, and portability across targets. Community adapters need a clear, objective way to prove compatibility without patching core. PPg features and runtime guardrails depend on predictable Plan formation, error semantics, and migration behavior. A standardized conformance kit and tiered certification levels let us gate features, publish badges, and build trust with users.
+We want a healthy adapter ecosystem while preserving Prisma Next guarantees of determinism, safety, and portability across targets. Community adapters need a clear, objective way to prove compatibility without patching core. PPg features and runtime verification depend on predictable Plan formation, error semantics, and migration behavior. A standardized conformance kit and tiered certification levels let us gate features, publish badges, and build trust with users.
 
 ## Decision
 
@@ -16,7 +16,6 @@ Ship an official Conformance Kit and define Certification Levels L0, L1, L2 for 
 - **Lowering determinism and golden rendering policy** (References ADR 016 and ADR 067)
 - **Driver execution semantics and error mapping to RuntimeError** (References ADR 027 and ADR 068)
 - **Migration runner op executors and idempotency classes** (References ADR 037, ADR 038, ADR 041, ADR 028, ADR 188)
-- **EXPLAIN normalization for budgets** (References ADR 023 and ADR 076)
 - **Capability discovery and negotiation** (References ADR 031 and ADR 065)
 - **Privacy and redaction for diagnostics and telemetry** (References ADR 024 and ADR 085)
 - **Performance budgets on compile, lower, execute** (References ADR 089 and ADR 094)
@@ -53,10 +52,9 @@ Required for migrations and PPg preflight:
 - Drift detection primitives implemented for the target
 
 ### L2 — Advanced
-Enables full guardrails and platform features:
+Enables advanced platform features:
 - Prepared statement management and invalidation (References ADR 084 and ADR 095)
 - Partial indexes, deferrable constraints, savepoints if target supports them
-- Advanced EXPLAIN normalization for budget policies with stable fields
 - Multi-tenant contract enforcement primitives and contract signature scoping (References ADR 033)
 - Backfill orchestration hints and safe long-running op boundaries
 - Performance scaling under concurrent load within published budgets
@@ -67,7 +65,7 @@ Enables full guardrails and platform features:
 - **Query fixtures**: ASTs and expected lowered payloads with goldens
 - **Migration fixtures**: edges with op lists, pre/post expectations, and ledger snapshots
 - **Error fixtures**: engine errors mapped to RuntimeError shapes
-- **Explain fixtures**: raw adapter outputs and normalized forms for budgets
+- **Explain fixtures**: raw adapter outputs and normalized forms
 
 ## Golden policy
 - Normalization rules for whitespace, identifier quoting, aliasing, placeholder style
@@ -105,7 +103,6 @@ Enables full guardrails and platform features:
 ## Policy and gating
 - Runtime features check both capability flags and certifiedLevel
 - Migrations require L1
-- Budget and advanced lint policies may require L2
 - PPg services require L1 for preflight-as-a-service and L2 for advanced advisors
 - Strict mode in runtime can reject adapters below declared project policy
 

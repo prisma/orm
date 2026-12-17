@@ -42,13 +42,13 @@ If multiple sources disagree, the more specific one wins and the less specific i
 - `db.user.select('alias', (_f, fns) => fns.count())` yields the count's declared result type — `{ alias: number }` on both built-in targets, with `fns.countBigInt()` yielding `{ alias: bigint }`
 - `db.order.select('alias', (f, fns) => fns.sum(f.amount))` yields the aggregate result type per the aggregate rules below
 - Duplicate aliases are a compile-time error in strict mode and produce a warning in permissive mode
-- `SELECT *` is allowed by the core but strongly discouraged and typically linted as error
+- `SELECT *` is allowed by the core but strongly discouraged
   - When used, the result is the intersection of all visible table fields with join-based nullability applied, breaking ties by last-projected table in deterministic order
 
 ### Nested projection metadata
 
 - `meta.projection` may include nested descriptors to reflect structured outputs from `nestArray` and dotted paths for `joinFlat` aliases
-- `meta.refs` remains a flat list of referenced tables/columns and includes nested/junction references for guardrails
+- `meta.refs` remains a flat list of referenced tables/columns and includes nested/junction references
 
 ## Join nullability rules
 

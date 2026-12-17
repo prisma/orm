@@ -50,7 +50,7 @@ Note: each `plan` executed by the ORM Client carries the same `meta.groupingKey`
 
 ## Context
 
-Prisma Next’s query plane is built around immutable Plans and the **one query → one statement** rule (see [ADR 003 — One Query One Statement](ADR 003 - One Query One Statement.md)). This makes verification, guardrails, and debugging predictable: runtime plugins can lint, budget, and observe each statement deterministically.
+Prisma Next’s query plane is built around immutable Plans and the **one query → one statement** rule (see [ADR 003 — One Query One Statement](ADR 003 - One Query One Statement.md)). This makes verification and debugging predictable: runtime plugins can observe each statement deterministically.
 
 We also want to build a higher-abstraction, model-centric client (working title: **ORM Client**) in the vein of PrismaClient / ActiveRecord. One of its key specializations is ergonomic relationship traversal and nested writes. In practice, many ORM operations will require orchestrating **multiple database statements** (for example: nested creates across multiple tables, read-then-write sequences with strategies gated on adapter-reported capabilities negotiated at connect time, retries, or explicit transaction workflows).
 
@@ -58,7 +58,7 @@ At that layer, it is not always possible—or desirable—to preserve “one cal
 
 We want a grouping mechanism that:
 
-- Preserves statement-level analysis (lints/budgets/telemetry run per Plan)
+- Preserves statement-level analysis (telemetry runs per Plan)
 - Enables correlation across multiple Plans that serve one user-visible operation
 - Generalizes beyond the initial ORM use case (other orchestrators may also group work)
 - Avoids overloading future distributed tracing identifiers (Prisma Next may adopt OpenTelemetry for tracing later)

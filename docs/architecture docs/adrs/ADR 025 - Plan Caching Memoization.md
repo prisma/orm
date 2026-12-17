@@ -2,7 +2,7 @@
 
 ## Context
 
-Plans are immutable units of execution produced by lanes and consumed by the runtime. Lowering and compilation are deterministic but non-zero cost, especially under bursty load. Some runtime guardrails (lints, EXPLAIN budgets) and adapter work benefit from reuse across identical or structurally equivalent Plans. We must avoid caching anything that leaks secrets or ties cache entries to a specific environment, contract, or adapter version.
+Plans are immutable units of execution produced by lanes and consumed by the runtime. Lowering and compilation are deterministic but non-zero cost, especially under bursty load. Adapter work benefits from reuse across identical or structurally equivalent Plans. We must avoid caching anything that leaks secrets or ties cache entries to a specific environment, contract, or adapter version.
 
 ## Decision
 
@@ -20,7 +20,6 @@ Both caches are strictly in-process, non-persistent, and evicted by LRU with siz
   - Non-SQL targets: normalized pipeline or command array with placeholder markers
 - **Derived metadata**:
   - Normalized annotations that are parameter-independent (e.g., intent, isMutation, projection keys)
-  - Lint precomputation that does not depend on parameter values
   - Optional adapter hints such as safe prepare strategy or cursor usage
 - **Optional handles**:
   - Prepared statement handle ids per connection when the adapter supports safe reuse
@@ -28,7 +27,6 @@ Both caches are strictly in-process, non-persistent, and evicted by LRU with siz
 
 ### Exact Plan cache entries
 - Fully lowered payload identical to the incoming Plan
-- Parameter-independent lint results and policy classification
 - Never stores the concrete parameter values for telemetry or replay
 
 ## Keys
@@ -73,7 +71,7 @@ Both caches are strictly in-process, non-persistent, and evicted by LRU with siz
 ## What we do not cache
 - Concrete parameter values or rows
 - Raw SQL text in artifacts unless explicitly enabled for debug
-- EXPLAIN results in the Plan caches (EXPLAIN uses a separate cache keyed by sqlFingerprint + coreHash + profileHash + adapterVersion with its own TTL policy per ADR 088 and ADR 023)
+- EXPLAIN results in the Plan caches (EXPLAIN uses a separate cache keyed by sqlFingerprint + coreHash + profileHash + adapterVersion with its own TTL policy per ADR 088)
 
 ## Observability
 - **Expose counters and gauges**:

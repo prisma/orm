@@ -169,7 +169,7 @@ Capabilities are a JSON-serializable object with stable key ordering:
 ## Open questions
 
 - Should we allow a small set of runtime probes behind a feature flag to verify high-risk claims like `ddl.transactional`?
-- Do we need a standardized way to express performance characteristics in capabilities, e.g. `limits.maxExplainCost`, or should that remain policy in budgets?
+- Do we need a standardized way to express performance characteristics in capabilities, e.g. `limits.maxExplainCost`?
 
 ## Consequences
 

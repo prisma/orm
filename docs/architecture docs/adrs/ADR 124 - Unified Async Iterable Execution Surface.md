@@ -21,9 +21,9 @@ Provide a single execution API that always returns `AsyncIterable<Row>`:
 - **One entrypoint**: `runtime.execute(plan)` → `AsyncIterable<Row>` for all lanes and workloads
 - **Runtime-managed strategy**: Before first emission, the runtime uses EXPLAIN or a probe fetch to estimate size and decide internally whether to buffer or stream
 - **Transparent to users**: No API bifurcation, no `stream()` vs `execute()` choice. Developers never pick between features and execution modes
-- **Safe defaults**: Configuration lets operators tune thresholds; guardrails protect resource usage
+- **Safe defaults**: Configuration lets operators tune thresholds and cursor behavior
 
-**See ADR 125 for execution mode selection algorithm, config, adapter capabilities, and budgets.**
+**See ADR 125 for execution mode selection algorithm, config, and adapter capabilities.**
 
 ## Result Types
 
@@ -60,7 +60,7 @@ const allUsers = await runtime.execute(plan).toArray()
 
 Before the first row is emitted:
 
-1. Runtime runs contract verification and pre-execution lints/budgets
+1. Runtime runs contract verification
 2. Runtime obtains size estimates via EXPLAIN (if available) or a small probe fetch
 3. Decision is made: buffer or stream (based on config thresholds)
 4. Decision is locked and never changes for the life of this iterator
@@ -70,7 +70,6 @@ Before the first row is emitted:
 
 This guarantees:
 - ✅ No mid-stream mode flips
-- ✅ No partial results on budget violations for buffered queries
 - ✅ Efficient resource use (large sets don't buffer unnecessarily)
 - ✅ Connection pool protection via cursor limits and idle timeouts
 
@@ -110,7 +109,7 @@ const rt = createRuntime({
 - **Composability preserved**: All lanes (DSL, ORM, raw SQL) work identically
 - **Resource-efficient**: Small queries fast, large queries memory-safe
 - **Adapter-neutral**: Runtime treats streaming as a capability, not a promise
-- **Safe defaults**: Configuration + guardrails protect pool and memory
+- **Safe defaults**: Configuration protects pool and memory
 - **Observability**: `.info.executionMode` tells frameworks what happened
 
 ### Trade-offs
@@ -158,27 +157,10 @@ console.log(summary.actualRows)          // total rows
 console.log(summary.executionMode)       // final mode
 ```
 
-## Budgets & Guardrails
-
-Budgets apply in both modes:
-
-- **Pre-execution** (fail fast):
-  - EXPLAIN row/byte estimates vs maxRows/maxBytes
-  - SQL length budget
-  - Policy/capability checks
-- **In-stream** (terminate on violation):
-  - Rows emitted vs maxRows
-  - Estimated bytes vs maxBytes
-  - Elapsed time vs maxLatencyMs
-  - Idle time vs maxIdleMs
-
-On budget violation during streaming, the stream is terminated and the consumer sees an error on `for await`.
-
 ## Testing Strategy
 
 - Golden tests asserting execution mode decision (buffer vs stream) for various EXPLAIN outputs
 - Probe fetch tests for adapters without EXPLAIN
-- Budget enforcement tests (pre-execution and in-stream)
 - Resource leak tests (connections returned, cursors closed, timeouts honored)
 - Adapter conformance tests for cursor semantics
 - End-to-end tests with various result sizes and framework integrations
@@ -191,4 +173,4 @@ On budget violation during streaming, the stream is terminated and the consumer 
 
 ## Decision Record
 
-Adopt a unified `AsyncIterable<Row>` execution surface with intelligent runtime-managed buffering. The runtime decides whether to buffer (for small queries) or stream (for large queries) based on EXPLAIN estimates or a probe fetch, before the first row is emitted. This preserves API simplicity and composability while maintaining resource efficiency and safety. See ADR 125 for implementation details on mode selection, adapter capabilities, budgets, and observability.
+Adopt a unified `AsyncIterable<Row>` execution surface with intelligent runtime-managed buffering. The runtime decides whether to buffer (for small queries) or stream (for large queries) based on EXPLAIN estimates or a probe fetch, before the first row is emitted. This preserves API simplicity and composability while maintaining resource efficiency and safety. See ADR 125 for implementation details on mode selection, adapter capabilities, and observability.

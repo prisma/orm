@@ -25,8 +25,6 @@ Namespaces:
 | `DRIVER` | Database driver connection and protocol failures |
 | `MIGRATION` | Migration authoring, planning, checking, and execution |
 | `PLAN` | Query plan constraints |
-| `BUDGET` | Query budget violations |
-| `LINT` | Query lint findings |
 | `POSTGIS` | PostGIS extension: geometry construction and validation |
 | `SUPABASE` | Supabase extension: config wiring and JWT handling |
 
@@ -2552,14 +2550,6 @@ When a plan runs or is rendered with `toSql`, its `meta.storageHash` does not ma
 ### PLAN.TARGET_MISMATCH
 
 When a plan runs or is rendered with `toSql`, its `meta.target` does not match the target of the contract it runs against, e.g. a plan built for postgres passed to a sqlite client. Payload: `planTarget`, `contractTarget`.
-
-## BUDGET.ROWS_EXCEEDED
-
-The `budgets` middleware blocks (or warns about) a query expected or observed to return more rows than the configured `maxRows` budget. Thrown before execution for an unbounded SELECT (no LIMIT, no aggregate-without-GROUP-BY) or when the AST-based row estimate exceeds the budget, and during row streaming when the observed row count crosses `maxRows`; raw-SQL guardrails also emit it for raw SELECT text without a LIMIT clause. Payload: `source` (`'ast'` or `'observed'`), `estimatedRows`, `observedRows`, `maxRows`.
-
-### BUDGET.TIME_EXCEEDED
-
-The `budgets` middleware reports after execution that a query's latency exceeded the configured `maxLatencyMs` budget. Default severity is warn (logged); it throws when the latency severity is configured as `error` or the runtime runs in strict mode. Payload: `latencyMs`, `maxLatencyMs`.
 
 ## POSTGIS
 

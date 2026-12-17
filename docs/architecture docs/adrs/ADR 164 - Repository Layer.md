@@ -2,7 +2,7 @@
 
 ## Context
 
-ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. ADR 015 extends this guarantee to the ORM lane, which compiles each call to a single Plan. This constraint is fundamental to verification, guardrails, budgets, and agent ergonomics.
+ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. ADR 015 extends this guarantee to the ORM lane, which compiles each call to a single Plan. This constraint is fundamental to verification and agent ergonomics.
 
 However, a high-level user-facing API needs to support operations that inherently require multiple database round-trips:
 
@@ -89,7 +89,7 @@ The repository layer reads **contract capabilities** (ADR 031) to choose between
 ### Benefits
 
 - **Target portability**: high-level APIs work across targets with varying SQL capabilities by adapting strategy at the repository level
-- **Lane purity**: lanes remain strictly one-statement-per-Plan, preserving verification, budgets, and guardrails
+- **Lane purity**: lanes remain strictly one-statement-per-Plan, preserving verification
 - **Clear boundary**: the line between "one statement" and "multiple statements" is an explicit architectural boundary, not a hidden behavior
 - **Incremental adoption**: repository operations can be introduced alongside existing lane usage without breaking changes
 
@@ -136,4 +136,4 @@ For includes on a database that cannot run the one-query include:
 ## Open questions
 
 - **Parallel vs sequential dispatch**: can independent queries within a repository operation be dispatched in parallel within a pinned connection, or must they be sequential? What are the connection-protocol constraints per target?
-- **Operation-level budgets**: should there be a budget or limit on the number of Plans a single repository operation can dispatch? How does this interact with existing Plan-level budgets (ADR 023)?
+- **Operation-level limits**: should there be a limit on the number of Plans a single repository operation can dispatch?

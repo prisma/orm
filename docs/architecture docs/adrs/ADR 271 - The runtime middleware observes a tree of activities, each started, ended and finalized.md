@@ -61,7 +61,7 @@ Middleware has two kinds of hook: **lifecycle events**, which observe, and **int
 Every activity has the same three, and each is one hook whatever the activity's kind:
 
 - **`activityStarted(activity, ctx)`**: the act begins. If a middleware's `activityStarted` throws, the activity fails; the middleware after it never saw the activity start, so they receive no later lifecycle event for it.
-- **`activityEnded(activity, result, ctx)`**: the act ends, with the outcome as the actor saw it: `succeeded`, `failed`, or `stopped` when the caller stopped reading a row stream early. A statement's result also carries its latency, where its result came from (`source: 'driver' | 'middleware'`), and its row count or statistics, discriminated by `result.returns`. An error thrown from this hook fails the activity: the actor receives it. A latency budget fails a statement this way. Every middleware that saw the activity start still receives its `activityEnded`; when several throw, the actor receives the first error. Finalization follows what the database did, not the hook: a statement that succeeded outside a transaction is finalized `committed` even when a hook failed it. For a transaction whose `COMMIT` or `ROLLBACK` the database has already settled, the hook's error cannot undo that outcome: the database outcome stands, and the transaction is finalized with it. A `commit()` then rejects with the hook's error, and a `rollback()` after a failed callback leaves the caller with the callback's original error; `rollback()` after a commit rejects with `RUNTIME.TRANSACTION_CLOSED` and sends nothing.
+- **`activityEnded(activity, result, ctx)`**: the act ends, with the outcome as the actor saw it: `succeeded`, `failed`, or `stopped` when the caller stopped reading a row stream early. A statement's result also carries its latency, where its result came from (`source: 'driver' | 'middleware'`), and its row count or statistics, discriminated by `result.returns`. An error thrown from this hook fails the activity: the actor receives it. Every middleware that saw the activity start still receives its `activityEnded`; when several throw, the actor receives the first error. Finalization follows what the database did, not the hook: a statement that succeeded outside a transaction is finalized `committed` even when a hook failed it. For a transaction whose `COMMIT` or `ROLLBACK` the database has already settled, the hook's error cannot undo that outcome: the database outcome stands, and the transaction is finalized with it. A `commit()` then rejects with the hook's error, and a `rollback()` after a failed callback leaves the caller with the callback's original error; `rollback()` after a commit rejects with `RUNTIME.TRANSACTION_CLOSED` and sends nothing.
 - **`activityFinalized(activity, result, ctx)`**: the act's effects are final, with `committed`, `rolled-back` or `unknown`. An error thrown from this hook is passed to `ctx.log.error` and swallowed; later middleware still run.
 
 A middleware that only cares about some kinds checks `activity.kind` at the top of the hook, and ignores kinds it does not know.
@@ -207,7 +207,7 @@ The middleware lifecycle is defined per statement. Each need to reason about som
 
 Most ORM calls send several statements. A single-row `updateFirst()` sends a `SELECT` then an `UPDATE` in a transaction the ORM opens. The user annotates the call, and the ORM puts the annotation on the `UPDATE` only. For a write with a relation callback, or a create on a model with multi-table inheritance, the annotation reaches no statement. No statement represents the call, so nothing can observe it, cache it, or act once it has committed.
 
-The per-statement hooks also mix two jobs. Some only observe (`afterQuery` for a slow-query warning); some change or stop the statement (`beforeQuery` for lints, `interceptQuery` for the cache). Each was split again by operation, so `query()` and `execute()` had a full set each.
+The per-statement hooks also mix two jobs. Some only observe (`afterQuery` for a slow-query warning); some change or stop the statement (`interceptQuery` for the cache). Each was split again by operation, so `query()` and `execute()` had a full set each.
 
 ## Prior art
 
@@ -246,7 +246,7 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
 
 ### Blocking a statement, or changing its parameters, before it runs: `beforeEncode`
 
-- **Blocking.** EF Core's command interceptors can throw before the command runs. Ecto's multi-tenancy guide raises from `prepare_query`. Django's documentation shows an `execute_wrapper` that blocks every query. In this runtime, lints and the SQL-size budget block a statement today.
+- **Blocking.** EF Core's command interceptors can throw before the command runs. Ecto's multi-tenancy guide raises from `prepare_query`. Django's documentation shows an `execute_wrapper` that blocks every query.
 - **Changing parameter values.** datasource-proxy's `ParameterTransformer` does this for JDBC. Most frameworks instead transform values in the type layer: Rails' attribute encryption, Hibernate's `AttributeConverter`, EF Core's value converters. In this runtime that layer is codecs, and a codec is still the place for a transform of one value. The mutator exists for transforms that need all of a statement's values at once: the Cipherstash extension encrypts them in a single SDK call, which a per-value codec cannot do. ADR 215 made that decision, and this ADR keeps it unchanged.
 
 ### Supplying a result instead of running: `intercept`
@@ -277,7 +277,7 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
   | `afterTransaction` (ADR 260) | `activityFinalized` on a statement |
   | `beforeCompile` | unchanged |
 
-  Every middleware is rewritten: the cache, budgets, lints, the demo's slow-query warning, and external middleware. ADR 260 is marked superseded.
+  Every middleware is rewritten: the cache, the demo's slow-query warning, and external middleware. ADR 260 is marked superseded.
 - ADR 160's `groupingKey` is superseded by the parent activity. ADR 160 is marked superseded.
 - `planExecutionId` (ADR 220) is a statement activity's identity. ADR 220 is marked superseded.
 - ADR 014's hook API is replaced; `beforeCompile` and `onRow` remain. ADR 014 is marked superseded.
@@ -289,7 +289,7 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
 - A nested transaction is a savepoint, a transaction activity under a transaction activity. A released savepoint is finalized when the outermost transaction ends; a rolled-back one is finalized `rolled-back` at once, and its failed statements do not count against the enclosing transaction. Without this split, writes undone by a savepoint would be finalized `committed`, and one recovered failure would make every statement in the outer transaction `unknown`.
 - Mongo has no transactions; every Mongo activity is finalized right after it ends.
 - The direct single-client Postgres driver runs a runtime-scope statement sent while a transaction is open inside that transaction, and the runtime cannot see it. That limit is unchanged.
-- Touches: `RuntimeMiddleware` and `ActivityContext` in `framework-components`; the runners in `run-with-middleware.ts`; the SQL runtime's transaction bookkeeping and queryables; the Mongo runtime; the Supabase role session; the Postgres, SQLite and Supabase facades; `withMutationScope` and every terminal method in `sql-orm-client`; the ORM's structural `RuntimeQueryable` type, which carries the `activitySource` member; the cache, budgets and lints middleware.
+- Touches: `RuntimeMiddleware` and `ActivityContext` in `framework-components`; the runners in `run-with-middleware.ts`; the SQL runtime's transaction bookkeeping and queryables; the Mongo runtime; the Supabase role session; the Postgres, SQLite and Supabase facades; `withMutationScope` and every terminal method in `sql-orm-client`; the ORM's structural `RuntimeQueryable` type, which carries the `activitySource` member; the cache middleware.
 
 ## Alternatives considered
 
@@ -303,7 +303,7 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
 - **The cache walks a transaction's children when the transaction ends, to find annotated writes.** It fails when the transaction is the ORM call's child, as for a single-row `updateFirst()`, and makes the cache know about transactions. Rejected for `activityFinalized` on the annotated activity.
 - **Keep the per-statement hooks beside the activity hooks.** Two interfaces for the same moments, kept for compatibility. The release-candidate period is the time to change the interface, and there are few middleware to rewrite, first-party or external. Rejected.
 - **Put the activity on the plan, as a field of `PlanMeta`.** ADR 220 rejected per-execution facts on the plan: the runtime would have to wrap the plan, the plan reference would no longer flow through unchanged, and content hashing would have to exclude the field. Rejected for the activity's own `ctx`.
-- **One wrapping hook around execution, with a `next()` to call.** ADR 014 rejected it because it is harder to keep compile-time work, run-time work and budgets apart, and it mixes observing with changing. Rejected again.
+- **One wrapping hook around execution, with a `next()` to call.** ADR 014 rejected it because it is harder to keep compile-time work and run-time work apart, and it mixes observing with changing. Rejected again.
 - **Two statement kinds, one per runtime method.** Both have the same lifecycle; only the result differs, which `returns` records. Rejected.
 - **One `intercept` hook for all results, checked at run time.** The compiler could not check that a middleware returned rows to a statement that asked for rows. Rejected for one handler per result type.
 - **Lifecycle events split by kind.** They return nothing, so splitting buys no type safety, and kind-agnostic consumers such as the cache and a tracer would implement the same body several times. Kinds are also open, so a catch-all would be needed anyway. Rejected.

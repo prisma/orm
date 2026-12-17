@@ -202,7 +202,7 @@ When a query streams via cursor, the connection is held for the entire stream du
 
 | Execution model | Streaming risk | Mitigation |
 |---|---|---|
-| **Long-lived server** | Slow client holds connection longer → pool pressure | Budget guardrails (`idleTimeoutMs`, `maxLatencyMs`) abort stalled streams |
+| **Long-lived server** | Slow client holds connection longer → pool pressure | Abort stalled streams when the client disconnects (see `AbortSignal` integration above) |
 | **Serverless** | Connection held for HTTP response duration; frozen function orphans cursor | External poolers time out; but mid-stream freeze is genuinely dangerous |
 | **Edge (HTTP driver)** | HTTP drivers don't support cursors — each query is a stateless HTTP request | Force `defaultMode: 'buffer'` when `canServerCursor: false` |
 | **Edge (Hyperdrive)** | TCP-like connections, cursors may work within request scope | Should work if cursor completes within the request |

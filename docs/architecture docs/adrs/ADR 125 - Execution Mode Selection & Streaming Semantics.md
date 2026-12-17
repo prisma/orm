@@ -1,6 +1,6 @@
 # ADR 125 — Execution Mode Selection & Streaming Semantics
 
-> **Update — the hook is removed.** The middleware hook `beforeExecute` this ADR describes no longer exists. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced it with lifecycle events and interceptors on a tree of activities.
+> **Update — the hooks are replaced.** The middleware hooks this ADR describes do not exist. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities.
 
 ## Context
 
@@ -12,7 +12,7 @@ Per ADR 124, all queries return `AsyncIterable<Row>`. But when should the runtim
 - Most adapters don't have perfect cost estimators
 - Connection pools are a shared resource; long-lived cursors tie up capacity
 
-This ADR defines how the runtime selects buffering vs. streaming, the required adapter support, budget enforcement across both modes, and observability for frameworks and tooling.
+This ADR defines how the runtime selects buffering vs. streaming, the required adapter support, and observability for frameworks and tooling.
 
 ## Decision
 
@@ -20,7 +20,7 @@ This ADR defines how the runtime selects buffering vs. streaming, the required a
 
 Before the first row is emitted:
 
-1. Runtime runs contract verification and pre-execution lints/budgets
+1. Runtime runs contract verification
 2. Runtime attempts to estimate result size via:
    - **EXPLAIN**: If adapter supports cost estimates with rows/bytes
    - **Probe fetch**: If no EXPLAIN, fetch first `firstFetchRows` rows into a buffer (adapter-provided threshold)
@@ -157,36 +157,6 @@ interface Adapter {
 
 Adapters that can't truly stream declare `canServerCursor: false` and the runtime always buffers (with optional pseudo-streaming via chunked buffering).
 
-## Budgets & Guardrails
-
-### Pre-execution budgets (fail fast)
-
-Before streaming or buffering begins:
-- EXPLAIN row estimate vs. `maxRows` → fail if exceeded
-- EXPLAIN byte estimate vs. `maxBytes` → fail if exceeded
-- SQL length check → fail if query is suspiciously long
-- Policy checks (capability validation, PII sensitivity) → fail if violated
-
-On pre-execution violation: `RuntimeError(BUDGET_EXCEEDED, phase: 'beforeExecute')`
-
-### In-stream budgets (terminate early)
-
-While rows are being emitted (buffering or streaming):
-- **Row count**: if rows emitted > `maxRows`, terminate stream
-- **Bytes**: if estimated/actual bytes > `maxBytes`, terminate stream
-- **Latency**: if wall-clock since first row > `maxLatencyMs`, terminate stream
-- **Idle timeout**: if no consumer pulls for > `idleTimeoutMs`, terminate stream
-
-On in-stream violation: Stream is closed, consumer sees `RuntimeError(BUDGET_EXCEEDED, streaming: true)` on next `for await` iteration
-
-### Error taxonomy
-
-```
-phase: 'beforeExecute'  → budget violated before iteration (fail-fast)
-streaming: true         → budget violated during iteration (terminate-early)
-partial: true           → some rows were emitted before termination
-```
-
 ## Observability
 
 ### Iterator info
@@ -229,7 +199,6 @@ interface ExecutionEvent {
   actualBytes?: number
   durationMs: number
   completed: boolean
-  budgetViolations?: { rule: string; limit: number; observed: number }
 }
 ```
 
@@ -326,27 +295,10 @@ const it = rt.execute(plan)
 console.log(it.info.executionMode) // 'buffer'
 ```
 
-### In-stream budget violation
-
-```typescript
-const it = rt.execute(plan, { maxRows: 1_000 })
-
-try {
-  for await (const row of it) {
-    // ...
-  }
-} catch (err) {
-  if (err.code === 'BUDGET_EXCEEDED') {
-    console.log(err.details) // { rule: 'maxRows', limit: 1_000, observed: 1_001, streaming: true }
-  }
-}
-```
-
 ## Testing Strategy
 
 - Unit tests for selection algorithm (EXPLAIN output → buffer vs stream)
 - Probe fetch tests (partial rows → decision logic)
-- Budget enforcement (pre-execution and in-stream, both modes)
 - Resource tests (connections returned, cursors closed, timeouts enforced)
 - Adapter conformance tests (cursor semantics, capabilities declared correctly)
 - Integration tests with various result sizes and framework patterns
@@ -360,4 +312,4 @@ try {
 
 ## Decision Record
 
-The runtime selects buffer vs. stream mode before the first row is emitted, based on EXPLAIN estimates or a small probe fetch. This decision is locked for the lifetime of the iterator, ensuring predictable semantics. Adapters declare capabilities (EXPLAIN, cursors, holdable) and implement cursor semantics for streaming. Budgets apply in both modes: pre-execution (fail-fast) and in-stream (terminate-early). Observability via iterator `.info`, `.summary`, hooks, and telemetry gives frameworks full visibility into the selection and execution.
+The runtime selects buffer vs. stream mode before the first row is emitted, based on EXPLAIN estimates or a small probe fetch. This decision is locked for the lifetime of the iterator, ensuring predictable semantics. Adapters declare capabilities (EXPLAIN, cursors, holdable) and implement cursor semantics for streaming. Observability via iterator `.info`, `.summary`, hooks, and telemetry gives frameworks full visibility into the selection and execution.

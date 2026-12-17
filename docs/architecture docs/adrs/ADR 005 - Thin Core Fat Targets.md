@@ -37,7 +37,7 @@ Adopt a thin core, fat targets architecture:
 - Lowerers from lane ASTs to executable statements or opsets
 - Migration operation executors and phased strategies per engine
 - Preflight analyzers and advisors tailored to the target
-- Optional policy packs and lints that depend on target semantics
+- Optional policy packs that depend on target semantics
 
 ### Packaging model
 

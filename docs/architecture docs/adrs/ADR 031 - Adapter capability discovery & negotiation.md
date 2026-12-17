@@ -88,7 +88,6 @@ Lanes declare capability intent on a per-lowering basis:
   - Example: a lowering that aggregates related rows into JSON requires `jsonAgg`. The ORM client's includes choose between the one-query include and one query per relation from capabilities instead ([ADR 164](ADR%20164%20-%20Repository%20Layer.md))
 - **optional**: adapter attempts a deterministic fallback strategy, else fails with a clear message
   - Example: if `jsonAgg` absent, flatten projection and document shape change
-- **discouraged**: allowed but gated by lint or budget policy
 
 Lanes do not implement dialect fallbacks themselves. They call adapter lowerers with a declarative intent, adapter decides the SQL or fails.
 
@@ -134,7 +133,7 @@ Adapters must produce the same SQL for the same Plan + effective capabilities se
 
 - **Centralize all capability handling in lanes**: Rejected to keep lanes portable and avoid dialect leakage
 - **Omit discovery entirely**: Rejected because extensions and server versions materially affect available features; verification still reads the server's version to check the contract is satisfied, but we do not compute a new profile hash at runtime in pinned mode
-- **Auto multi-statement fallback when caps are missing**: Rejected for the lanes due to ADR 015 one-call → one-statement rule and policy guardrails. The ORM client, above the lanes, does choose a multi-statement strategy from capabilities ([ADR 164](ADR%20164%20-%20Repository%20Layer.md))
+- **Auto multi-statement fallback when caps are missing**: Rejected for the lanes due to ADR 015 one-call → one-statement rule. The ORM client, above the lanes, does choose a multi-statement strategy from capabilities ([ADR 164](ADR%20164%20-%20Repository%20Layer.md))
 
 ## Implementation notes
 
@@ -145,7 +144,6 @@ Adapters must produce the same SQL for the same Plan + effective capabilities se
 ## Future extension
 
 - A "floating mode" could compute a runtime profile from discovered capabilities, use it for cache scoping, and require only that the runtime profile satisfies the contract. This would be additive and opt-in; the default remains pinned and contract-derived.
-- Include capability context in lint rule messages for actionable guidance
 
 ## Testing and conformance
 

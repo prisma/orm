@@ -14,7 +14,7 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Keep the SQL DSL free of ORM-only surface; both DSL and ORM can author the same core nodes (`nestArray`, `joinFlat`)
 
 ## Rationale
-- One call → one statement keeps performance characteristics predictable, makes budgets and guardrails straightforward, and avoids N+1 class pitfalls
+- One call → one statement keeps performance characteristics predictable and avoids N+1 class pitfalls
 - Housing lowering in adapter profiles preserves the thin-core design and keeps dialect decisions close to capability checks, not scattered in userland or the DSL core
 - Keeping ORM optional prevents feature creep into the base builder and allows teams to adopt only what they need
 - Plans remain uniform across lanes, preserving verification, hashing, and telemetry
@@ -47,7 +47,6 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 
 ## Error semantics and safety
 - ORM-generated Plans participate in the same verification pipeline as DSL and raw Plans
-- Guardrails such as no-select-star, mutation-requires-where, limit-required, and budgets apply identically
 - Plan hashing per ADR 013 is lane-agnostic and thus unaffected by whether the Plan originated in ORM or DSL
 
 ## Developer experience
@@ -61,7 +60,7 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Would bloat the core and entangle dialect decisions with the base AST
 
 ### Allowing ORM calls to orchestrate multiple statements
-- Complicates budgets and safety guarantees and undermines Plan identity
+- Undermines Plan identity and makes performance unpredictable
 
 ### Implementing per-dialect logic inside the ORM package
 - Duplicates adapter concerns and breaks thin core, fat target
@@ -81,7 +80,7 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Golden SQL snapshots for representative ORM patterns per adapter profile
 - Equivalence tests showing ORM-produced Plans match hand-written DSL Plans for the same shape
 - Capability matrix tests that assert proper errors when required features are unavailable
-- Performance smoke tests to confirm one statement per call and budget adherence
+- Performance smoke tests to confirm one statement per call
 
 ## Migration and compatibility
 - Existing DSL code remains valid and unchanged
@@ -94,4 +93,4 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Standardized aliasing and projection rules to ensure stable typings across adapters
 
 ## Decision record
-ORM is an optional layer over the DSL that compiles to exactly one SQL statement per call. Dialect-specific lowering resides in adapter profiles, not in DSL core. Plans produced by ORM follow the same contract, hashing, guardrails, and runtime hooks as all other lanes.
+ORM is an optional layer over the DSL that compiles to exactly one SQL statement per call. Dialect-specific lowering resides in adapter profiles, not in DSL core. Plans produced by ORM follow the same contract, hashing, and runtime hooks as all other lanes.

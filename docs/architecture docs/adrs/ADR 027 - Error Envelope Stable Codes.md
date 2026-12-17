@@ -4,7 +4,7 @@
 
 ## Context
 
-Prisma Next spans lanes (DSL, ORM, raw), runtimes, adapters, migrations, and PPg preflight. Users and agents need machine-parsable, stable errors with actionable detail. Today, SQLSTATEs, driver exceptions, lint violations, and budget overages surface inconsistently. We need a single envelope and a stable code registry so policies, dashboards, and retries work uniformly.
+Prisma Next spans lanes (DSL, ORM, raw), runtimes, adapters, migrations, and PPg preflight. Users and agents need machine-parsable, stable errors with actionable detail. Today, SQLSTATEs and driver exceptions surface inconsistently. We need a single envelope and a stable code registry so policies, dashboards, and retries work uniformly.
 
 ## Decision
 
@@ -23,8 +23,6 @@ export type ErrorCategory =
   | 'PLAN'       // Plan construction, validation, hashing
   | 'RUNTIME'    // Execution pipeline and hooks
   | 'ADAPTER'    // Driver, connectivity, protocol, capability
-  | 'BUDGET'     // Time/rows/size budgets and EXPLAIN policies
-  | 'LINT'       // Guardrail rule violations
   | 'MIGRATION'  // Planner, runner, pre/post checks
   | 'PREFLIGHT'  // CI and PPg preflight
   | 'CONTRACT'   // Contract hash, contract signature, capability negotiation
@@ -45,8 +43,6 @@ export interface RuntimeError {
   coreHash?: string
   profileHash?: string
   lane?: string                // 'dsl' | 'orm' | 'raw' | external
-  ruleId?: string              // For LINT.* codes
-  budgetId?: string            // For BUDGET.* codes
   migration?: { edgeId?: string; opId?: string }
   environment?: { project?: string; env?: string; tenantId?: string }
 
@@ -73,7 +69,7 @@ export interface RuntimeErrorCause {
 ## Stable code registry
 
 ### Format
-NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, BUDGET, LINT, MIGRATION, PREFLIGHT, CONTRACT, CONFIG } and SUBCODE is UPPER_SNAKE_CASE
+NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, MIGRATION, PREFLIGHT, CONTRACT, CONFIG } and SUBCODE is UPPER_SNAKE_CASE
 
 ### Core set v1
 
@@ -96,18 +92,6 @@ NAMESPACE.SUBCODE where NAMESPACE ∈ { PLAN, RUNTIME, ADAPTER, BUDGET, LINT, MI
 - **ADAPTER.TIMEOUT**: driver or server timeout distinct from runtime timeout
 - **ADAPTER.SYNTAX_ERROR**: target rejected payload as invalid
 - **ADAPTER.CAPABILITY_MISSING**: capability required not available
-
-#### BUDGET
-- **BUDGET.TIME_EXCEEDED**: elapsed time over budget
-- **BUDGET.ROWS_EXCEEDED**: returned or estimated rows over budget
-- **BUDGET.SIZE_EXCEEDED**: payload size over budget
-- **BUDGET.EXPLAIN_RISK**: normalized EXPLAIN indicates risk per policy
-
-#### LINT
-- **LINT.NO_LIMIT**: select lacks LIMIT where required
-- **LINT.NO_WHERE_MUTATION**: mutation lacks WHERE
-- **LINT.SELECT_STAR**: projection uses *
-- **LINT.UNINDEXED_PREDICATE**: predicate lacks supporting index
 
 #### MIGRATION
 - **MIGRATION.PRECHECK_FAILED**: preconditions not met
@@ -159,11 +143,6 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 - SQLSTATE classification informs subcode and severity where applicable
 - Adapter attaches cause.origin = 'db' | 'driver' and cause.sqlState for SQL
 
-### From budgets and lints
-- Policy decides whether a rule is warn or error and sets severity accordingly
-- Violations become LINT.* or BUDGET.* with ruleId or budgetId populated
-- When severity is warn, runtime continues and attaches the envelope to diagnostics
-
 ### From migrations and preflight
 - Runner emits MIGRATION.* with op context and idempotency classification
 - Preflight emits PREFLIGHT.* with job identifiers and links to artifacts
@@ -213,12 +192,10 @@ throw err('ADAPTER.TIMEOUT', {
 ## Observability
 - All envelopes are emitted to telemetry with code, category, severity, and selected context fields
 - Dashboards group by code and category for SLOs and incident runbooks
-- Budgets and lints expose top offenders by sqlFingerprint and ruleId
 
 ## Acceptance criteria
 - All errors thrown by lanes, runtime, adapters, migrations, and preflight are wrapped in RuntimeError
 - Stable mapping tables exist for each adapter and are covered by conformance tests
-- Lint and budget plugins consistently use LINT.* and BUDGET.* codes with severity from policy
 - PPg services accept and persist envelopes without modification and surface them in UI
 
 ## Alternatives considered

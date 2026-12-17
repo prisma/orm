@@ -26,7 +26,7 @@ A versioned, installable npm package that extends Prisma 8 with domain-specific 
 A self-contained artifact for hosted preflight containing `contract.json`, migration edges, pack code as ESM files, and pack manifests. Bundles ensure deterministic execution with all dependencies inlined and no network access, enabling safe execution in sandboxed environments.
 
 ### Plan Annotations
-Structured metadata attached to query Plans that enable policy checks and verification without parsing SQL. Include intent (`read`/`write`/`admin`), sensitivity levels, budget constraints, and extension-specific claims. Required for raw SQL Plans to maintain safety guarantees.
+Structured metadata attached to query Plans that enable policy checks and verification without parsing SQL. Include intent (`read`/`write`/`admin`), sensitivity levels, and extension-specific claims.
 
 ### Codec
 A deterministic encoder/decoder pair for converting between JavaScript values and database wire formats. Extension codecs handle domain-specific types like vectors or geometries, providing lossless round-trip conversion and branded TypeScript types for type safety.
@@ -63,7 +63,7 @@ On every SQL database, the target's table says which capabilities each database 
 The deterministic process of assembling active codecs with strict precedence: app-provided → pack codecs → adapter built-ins → driver fallbacks. Resolution is cached per contract type and adapter profile.
 
 ### Extension Guardrails
-Policy enforcement for extension usage including capability gating, budget constraints, and security sandboxing. Guardrails prevent unsafe operations and ensure deterministic behavior across environments.
+Policy enforcement for extension usage including capability gating and security sandboxing. Guardrails prevent unsafe operations and ensure deterministic behavior across environments.
 
 ### Bundle Validation
 Security checks for preflight bundles including integrity verification, policy compliance (no network, no WASM), and capability requirements. Bundles must pass validation before execution in hosted environments.

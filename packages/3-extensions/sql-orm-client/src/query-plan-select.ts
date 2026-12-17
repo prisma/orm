@@ -1666,9 +1666,6 @@ function buildSelectAst(
   if (state.orderBy) {
     ast = ast.withOrderBy(state.orderBy);
   }
-  if (state.selectedFields === undefined) {
-    ast = ast.withSelectAllIntent({ table: tableName });
-  }
   if (state.distinctOn && state.distinctOn.length > 0) {
     ast = ast.withDistinctOn(state.distinctOn.map((column) => root.column(column)));
   }

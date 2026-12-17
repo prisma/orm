@@ -105,15 +105,13 @@ describe('rich SQL AST', () => {
       .withGroupBy([ColumnRef.of('user', 'id')])
       .withHaving(BinaryExpr.gt(AggregateExpr.count(ColumnRef.of('user', 'id')), LiteralExpr.of(0)))
       .withLimit(10)
-      .withOffset(20)
-      .withSelectAllIntent({ table: 'user' });
+      .withOffset(20);
 
     expect(base).toMatchObject({ projection: [], where: undefined });
     expect(next).toMatchObject({
       where,
       limit: 10,
       offset: 20,
-      selectAllIntent: { table: 'user' },
     });
     expect(next.projection.map((item) => item.alias)).toEqual(['id', 'email']);
     expect(Object.isFrozen(next.projection)).toBe(true);
