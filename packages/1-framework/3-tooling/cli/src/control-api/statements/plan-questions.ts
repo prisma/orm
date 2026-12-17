@@ -25,15 +25,11 @@ import {
   errorPlanAnswerInvalid,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
+  noSignatureSteps,
   storeOriginSnapshotSteps,
   type UnusedConsent,
 } from '../../utils/cli-errors';
-import {
-  type CliInvocation,
-  cliCommand,
-  printedWayToTarget,
-  quotedPlan,
-} from '../../utils/printed-command';
+import { type CliInvocation, printedWayToTarget, quotedPlan } from '../../utils/printed-command';
 import type { MigrationPlanArguments } from '../operations/plan-arguments';
 import type { ConsentVerb } from './parse-consent';
 import { resolveStatements } from './resolve-statements';
@@ -463,16 +459,10 @@ export function originSnapshotRecovery(invocation: CliInvocation | undefined): s
  * How to keep the data of a storage subject that was renamed, when the database has no contract signature: no earlier contract names it, so the steps record the contract the database is at with `db sign`, which checks the database against it and stores its snapshot, then answer with a rename. The commands repeat the `--config` and `--db` of `invocation`.
  */
 export function noSignatureRecovery(invocation: CliInvocation | undefined): string {
-  const emit = cliCommand(invocation, 'contract emit');
-  const sign = cliCommand(invocation, 'db sign', ['--advance-ref', 'db']);
   return [
     'If it was renamed, keep its data instead: the database has no contract signature, so no earlier contract names it. Record the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
-    `1. Write the contract source so that it describes the database as it is now, before your change; then run \`${emit}\`.`,
-    `2. Replace any \`<url>\` with the URL of the database, and run \`${sign}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3). It checks that the database matches that contract, records it as the contract the database is at, and stores its contract snapshot. If it reports that the database does not match, change the contract source until it describes the database.`,
-    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
-  ]
-    .join('\n')
-    .replaceAll('{bin}', 'prisma');
+    ...noSignatureSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
+  ].join('\n');
 }
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {

@@ -1260,6 +1260,23 @@ export function errorStatementAnswersNoQuestion(
 const WITHOUT_STATEMENTS_DROPS =
   'A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.';
 
+/** Which ref a recovery step may advance: `db`, the development database's own, or one no ref in the migrations uses yet, so a deploy's ref never moves to a hand-written contract. */
+const REF_NAME_ADVICE =
+  '(`db` is the ref for your development database; for any other database, give here and in step 3 a ref name that no ref in your migrations uses yet, never a ref a deploy runs to, such as `production`)';
+
+/**
+ * How to record the contract a database with no signature is at, so a rename can keep its data: `db sign` checks that the database has everything the contract declares, not that the contract declares everything the database has, so step 1 asks for the tables and columns to keep. The commands repeat the `--config` and `--db` of `invocation`.
+ */
+export function noSignatureSteps(invocation: CliInvocation | undefined): readonly string[] {
+  const emit = cliCommand(invocation, 'contract emit');
+  const sign = cliCommand(invocation, 'db sign', ['--advance-ref', 'db']);
+  return [
+    `1. Write the contract source so that it describes the database as it is now, before your change, and declares each table or column whose data you want to keep under the name it has in the database; then run \`${emit}\`.`,
+    `2. Replace any \`<url>\` with the URL of the database, and run \`${sign}\` ${REF_NAME_ADVICE}. It checks that the database has everything that contract declares, records it as the contract the database is at, and stores its contract snapshot. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by step 3.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+  ];
+}
+
 /**
  * How to store the snapshot of the contract the database is at, so statements can resolve; the
  * commands repeat the `--config` and `--db` of `invocation`.
@@ -1269,7 +1286,7 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
   return [
     `1. Put the contract source back to the version the database is at; then run \`${emit}\`.`,
-    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
+    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` ${REF_NAME_ADVICE}, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
     `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
   ];
 }
@@ -1292,10 +1309,17 @@ export function errorStatementOriginUnknown(
       'Cannot resolve statements: the database has no contract signature',
       {
         why: 'The database has no contract signature: Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename.',
-        fix: `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
+        fix: [
+          `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
+          'Or keep the data of what was renamed: record the contract the database is at, then run the command again with the statements.',
+          ...noSignatureSteps(invocation),
+        ].join('\n'),
         nextActions: [
           chooseAction(
             `Leave out the statements, and preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
+          ),
+          chooseAction(
+            'Or keep the data of what was renamed: record the contract the database is at with db sign, then run the command again with the statements',
           ),
         ],
         meta: { snapshotDirectory: origin.snapshotDirectory },
@@ -1338,7 +1362,7 @@ export function errorStatementOriginUnknown(
       nextActions: [
         chooseAction('Put the contract source back to the version the database is at, and emit it'),
         runCommandAction(
-          'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
+          'Check that it plans no operations. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to',
           cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
         ),
         runCommandAction(
