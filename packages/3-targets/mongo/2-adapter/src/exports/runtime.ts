@@ -1,5 +1,7 @@
 import { timestampNowRuntimeGenerator } from '@internal/family-mongo/runtime';
 import type { RuntimeMutationDefaultGenerator } from '@internal/framework-components/runtime';
+import { builtinGeneratorIds } from '@internal/ids';
+import { generateId } from '@internal/ids/runtime';
 import { assembleMongoCodecRegistry } from '@internal/mongo-codec';
 import type {
   MongoExecutionStack,
@@ -19,6 +21,14 @@ const mongoRuntimeAdapterDescriptor: MongoRuntimeAdapterDescriptor<
   targetId: 'mongo',
   version: '0.0.1',
   mutationDefaultGenerators: () => [
+    ...builtinGeneratorIds.map(
+      (id): RuntimeMutationDefaultGenerator => ({
+        id,
+        generate: (params?: Record<string, unknown>) =>
+          generateId(params ? { id, params } : { id }),
+        stability: 'field',
+      }),
+    ),
     timestampNowRuntimeGenerator(),
     ...mongoNowGenerators.map(
       ({ id, generate }): RuntimeMutationDefaultGenerator => ({ id, generate, stability: 'query' }),

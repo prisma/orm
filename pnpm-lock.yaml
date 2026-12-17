@@ -4038,6 +4038,9 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/framework-components
+      '@internal/ids':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/2-authoring/ids
       '@internal/migration-tools':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/3-tooling/migration
@@ -4062,6 +4065,9 @@ importers:
       '@internal/mongo-value':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-mongo-family/1-foundation/mongo-value
+      '@internal/psl-parser':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/2-authoring/psl-parser
       '@internal/ts-render':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/ts-render
@@ -4087,9 +4093,6 @@ importers:
       '@internal/mongo-wire':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../2-mongo-family/6-transport/mongo-wire
-      '@internal/psl-parser':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../../../1-framework/2-authoring/psl-parser
       '@internal/publish-surface':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-shared/publish-surface
@@ -4138,6 +4141,9 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/1-core/framework-components
+      '@internal/ids':
+        specifier: workspace:8.0.0-rc.28
+        version: link:../../../1-framework/2-authoring/ids
       '@internal/migration-tools':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../1-framework/3-tooling/migration

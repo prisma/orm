@@ -21,6 +21,7 @@
     "@internal/errors": "workspace:8.0.0-rc.28",
     "@internal/family-mongo": "workspace:8.0.0-rc.28",
     "@internal/framework-components": "workspace:8.0.0-rc.28",
+    "@internal/ids": "workspace:8.0.0-rc.28",
     "@internal/migration-tools": "workspace:8.0.0-rc.28",
     "@internal/mongo-codec": "workspace:8.0.0-rc.28",
     "@internal/mongo-contract": "workspace:8.0.0-rc.28",
@@ -29,6 +30,7 @@
     "@internal/mongo-query-builder": "workspace:8.0.0-rc.28",
     "@internal/mongo-schema-ir": "workspace:8.0.0-rc.28",
     "@internal/mongo-value": "workspace:8.0.0-rc.28",
+    "@internal/psl-parser": "workspace:8.0.0-rc.28",
     "@internal/ts-render": "workspace:8.0.0-rc.28",
     "@internal/type-implementations": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
@@ -39,7 +41,6 @@
   "devDependencies": {
     "@internal/mongo-contract-psl": "workspace:8.0.0-rc.28",
     "@internal/mongo-wire": "workspace:8.0.0-rc.28",
-    "@internal/psl-parser": "workspace:8.0.0-rc.28",
     "@internal/publish-surface": "workspace:8.0.0-rc.28",
     "@repo/test-utils": "workspace:8.0.0-rc.28",
     "@repo/tsconfig": "workspace:8.0.0-rc.28",

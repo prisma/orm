@@ -51,7 +51,9 @@ declare const shoutWithGenerator: typeof shoutPack & {
 
 test("an extension's authoring helpers reach the contract factory", () => {
   defineContract({ extensions: { shout: shoutWithGenerator } }, ({ gen }) => {
-    expectTypeOf<keyof typeof gen>().toEqualTypeOf<'now' | 'shout'>();
+    expectTypeOf<keyof typeof gen>().toEqualTypeOf<
+      'now' | 'uuid' | 'cuid' | 'ulid' | 'ksuid' | 'nanoid' | 'shout'
+    >();
     return {};
   });
 });
