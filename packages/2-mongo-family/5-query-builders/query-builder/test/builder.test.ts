@@ -310,7 +310,7 @@ describe('PipelineChain', () => {
       expect(builderStage).toEqual(referenceStage);
     });
 
-    it('throws for a name that is no collection at runtime', () => {
+    it('throws for a name that is no root at runtime', () => {
       expect(() =>
         createOrdersBuilder().lookup((from) =>
           // The cast is needed because Contract.roots: Record<string, string>
@@ -326,7 +326,7 @@ describe('PipelineChain', () => {
       ).toThrow(
         expect.objectContaining({
           message:
-            'lookup(): unknown collection "nonexistent". Valid collections: orders, users, customers, accounts',
+            'lookup() from(): the contract has no root "nonexistent". A root is a model\'s name on the ORM client, such as "users" in db.orm.users. Roots: orders, users, customers, accounts',
           meta: { root: 'nonexistent' },
         }),
       );
@@ -400,13 +400,13 @@ describe('mongoQuery()', () => {
     expect(plan.collection).toBe('orders');
   });
 
-  it('from() throws for a name that is no collection, naming the collections', () => {
+  it('from() throws for a name that is no root, naming the roots', () => {
     const p = mongoQuery({ context: contextOf(testContract) });
     expect(() => p.from('nonexistent' as 'orders')).toThrow(
       expect.objectContaining({
         code: 'ORM.MODEL_UNKNOWN',
         message:
-          'Unknown collection "nonexistent". Valid collections: orders, users, customers, accounts',
+          'from(): the contract has no root "nonexistent". A root is a model\'s name on the ORM client, such as "users" in db.orm.users. Roots: orders, users, customers, accounts',
         meta: { root: 'nonexistent' },
       }),
     );

@@ -6,7 +6,7 @@ import type {
   RootModelName,
 } from '@internal/mongo-contract';
 import { createFieldAccessor, type FieldAccessor, type LeafExpression } from './field-accessor';
-import { ormError } from './orm-errors';
+import { ormError, unknownRootMessage } from './orm-errors';
 import type { ModelNestedShape } from './resolve-path';
 import type { DocField, DocShape, ModelToDocShape } from './types';
 
@@ -148,7 +148,7 @@ export function createLookupFrom<
     if (!modelName) {
       throw ormError(
         'ORM.MODEL_UNKNOWN',
-        `lookup(): unknown collection "${rootName}". Valid collections: ${Object.keys(contract.roots).join(', ')}`,
+        unknownRootMessage('lookup() from()', rootName, contract.roots),
         { meta: { root: rootName } },
       );
     }
