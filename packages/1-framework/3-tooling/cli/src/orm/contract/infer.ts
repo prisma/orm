@@ -138,9 +138,10 @@ export function createContractInferCommand({
           throw new InvariantError('A consent with a token either returns true or throws.');
         }
       };
-      const replacesStarter =
-        existsSync(outputPath) && (await isInitStarter(outputPath, starterDir));
-      if (existsSync(outputPath) && !replacesStarter) {
+      const needsConsent = async () =>
+        existsSync(outputPath) && !(await isInitStarter(outputPath, starterDir));
+      const askedEarly = await needsConsent();
+      if (askedEarly) {
         await consentToOverwrite();
       }
 
@@ -195,11 +196,7 @@ export function createContractInferCommand({
         await closeQuietly(client);
       }
 
-      if (
-        replacesStarter &&
-        existsSync(outputPath) &&
-        !(await isInitStarter(outputPath, starterDir))
-      ) {
+      if (!askedEarly && (await needsConsent())) {
         await consentToOverwrite();
       }
       await publishTextArtifact({

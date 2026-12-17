@@ -22,7 +22,7 @@ const commands: MountedTree = {
     createControlClient: () => ({
       introspect: vi.fn(async () => {
         if (editDuringIntrospection !== undefined) {
-          const current = await readFile(editDuringIntrospection, 'utf-8');
+          const current = await readFile(editDuringIntrospection, 'utf-8').catch(() => '');
           await writeFile(editDuringIntrospection, `${current}\nmodel Mine {\n  id Int @id\n}\n`);
         }
         return { tables: [] };
@@ -118,6 +118,22 @@ describe('contract infer after orm init', () => {
         },
       });
       expect(await readFile(contractPath, 'utf-8')).toBe(edited);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'asks before replacing a contract written while the database is read',
+    async () => {
+      const dir = await initialisedProject();
+      const contractPath = join(dir, 'src', 'prisma', 'contract.prisma');
+      await rm(contractPath);
+      editDuringIntrospection = contractPath;
+
+      const run = await infer(dir);
+
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.CONSENT_REQUIRED' } });
+      expect(await readFile(contractPath, 'utf-8')).toContain('model Mine');
     },
     timeouts.coldTransformImport,
   );
