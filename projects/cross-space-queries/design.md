@@ -4,46 +4,52 @@ Status: design, not built. Building it is planned for after 8.0. Three small cha
 
 ## At a glance
 
-The Supabase extension owns the table `auth.users`. Today an application can point a foreign key at it but cannot query it with its own client. With this design, Supabase exposes the model over that table, the application uses it, and the application queries it like its own:
+An application is built from modules, and a `billing` module owns the customers table. Today the application can point a foreign key at that table but cannot query it with its own client. With this design, the billing module exposes the model over that table, the application uses it, and the application queries it like its own:
 
 ```prisma
-// The Supabase extension's contract source
-namespace auth {
-  model AuthUser {
-    id    Uuid    @id
-    email String?
-    @@map("users")
+// The billing module's contract source
+namespace public {
+  model Customer {
+    id    Uuid   @id @onCreate(uuid())
+    email String
+    @@map("customers")
     @@expose(access: Read)
+  }
+
+  model PaymentMethod {   // not marked, so private to the billing module
+    id         Uuid @id @onCreate(uuid())
+    customerId Uuid
+    @@map("payment_methods")
   }
 }
 ```
 
 ```prisma
 // The application's contract source
-use supabase { auth.AuthUser }
+use billing { public.Customer }
 
 namespace public {
-  model Profile {
-    id     Uuid   @id @onCreate(uuid())
-    userId Uuid   @unique
-    user   supabase:auth.AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model Order {
+    id         Uuid @id @onCreate(uuid())
+    customerId Uuid
+    customer   billing:public.Customer @relation(fields: [customerId], references: [id])
   }
 }
 ```
 
 ```ts
-const profiles = await db.orm.public.Profile.include('user').all();
-// each profile's user.email is typed string | null
+const orders = await db.orm.public.Order.include('customer').all();
+// each order's customer.email is typed string
 
-const user = await db.orm.supabase.auth.AuthUser.where({ email: 'a@example.com' }).first();
+const customer = await db.orm.billing.public.Customer.where({ email: 'a@example.com' }).first();
 
 await db.transaction(async (tx) => {
-  const profile = await tx.orm.public.Profile.create({ userId });
-  const owner = await tx.orm.supabase.auth.AuthUser.where({ id: profile.userId }).first();
+  const order = await tx.orm.public.Order.create({ customerId });
+  const buyer = await tx.orm.billing.public.Customer.where({ id: order.customerId }).first();
 });
 
-db.orm.supabase.auth.Session;                      // compile error: not exposed, or not used
-await db.orm.supabase.auth.AuthUser.create({ id }); // compile error: exposed for reading only
+db.orm.billing.public.PaymentMethod;                    // compile error: not exposed
+await db.orm.billing.public.Customer.create({ email }); // compile error: exposed for reading only
 ```
 
 A NestJS application built from modules works the same way. The application registers each module's contract when it creates its client, and each module's own code queries through a client typed by the module's contract, over the one connection and transaction the application shares:
@@ -61,11 +67,13 @@ await db.transaction(async (tx) => {
 
 ## The scenarios
 
-**An application that uses an extension's tables.** A Supabase application keeps `public.profiles`, with a foreign key to `auth.users`, which the Supabase extension owns. A typical page lists profiles with each user's email and last sign-in time. Today that takes two queries on two clients, the second on the admin-only client the Supabase extension provides (`db.asServiceRole().supabase`, [ADR 237](../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md)), joined by hand, with no transaction across them. On Supabase only the `service_role` database role can read `auth`; section 9 says what that means for the other roles.
+**An application that queries another space's tables.** The application keeps `public.orders`, with a foreign key to `public.customers`, which the billing module owns. A typical page lists orders with each customer's email. Today that takes two queries on two clients, joined by hand, with no transaction across them.
 
 **An application built from modules that each own their tables.** In a NestJS application each feature module can own a contract space, and the root module composes them. `examples/multi-extension-monorepo` has this shape today, with an `audit` module and a `feature-flags` module. A module's code queries its own tables and some tables of other modules, the root queries some of every module's tables, relations run between modules, and a request may write to several modules in one transaction. Today each module's tables need a client of their own, no transaction spans two clients, and a relation between modules cannot be followed.
 
 Libraries such as Better Auth are not a scenario: their tables are models in the application's own contract ([ADR 328](../../docs/architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)).
+
+Supabase is not a scenario either: its `auth` tables are not meant for application queries, and Supabase recommends keeping the user data an application needs in the application's own table.
 
 ## What exists today
 
@@ -75,7 +83,7 @@ Libraries such as Better Auth are not a scenario: their tables are models in the
 - **Contract hashes** ([ADR 332](../../docs/architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). A contract has three hashes, the storage, profile and execution hashes, each over one section, by rules that do not change within a major.
 - **The signature row.** The runner writes a space's signature row only when it applied something to that space or signed it (`postgres/1-target/src/core/migrations/runner.ts`). An 8.0 runtime reads the row by naming its columns, so a later column does not disturb it.
 - **Foreign keys and relations into another space** ([ADR 226](../../docs/architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)). `contract.json` records the target space on the relation (`to.space`) and on the foreign key (`spaceId`); both are left out when absent. ADR 226 made such relations impossible to follow, and deferred querying across spaces as "a separate, unstarted design". This is that design.
-- **How such a relation is typed and run.** The emitter types it as `never` in `contract.d.ts` (`emitter/src/domain-type-generation.ts`), and the ORM's `RelationNames` drops relations typed `never` (`sql-orm-client/src/types.ts`), so `include('user')` does not compile. A contract written in TypeScript and passed to the client without emitting types it loosely instead, so there `include('user')` compiles. At run time the ORM resolves the relation's target from `to.namespace` and `to.model` and ignores `to.space` (`sql-orm-client/src/collection-contract.ts`). If the application has no model of that name, following the relation throws an error with no code; if it has one, it silently reads the application's table. The ORM builds a model's whole relation map for every query on the model (`resolveModelRelations`), so a query that does not follow the relation, such as `Profile.all()`, works today. See [What must change before 8.0](#what-must-change-before-80).
+- **How such a relation is typed and run.** The emitter types it as `never` in `contract.d.ts` (`emitter/src/domain-type-generation.ts`), and the ORM's `RelationNames` drops relations typed `never` (`sql-orm-client/src/types.ts`), so `include('customer')` does not compile. A contract written in TypeScript and passed to the client without emitting types it loosely instead, so there `include('customer')` compiles. At run time the ORM resolves the relation's target from `to.namespace` and `to.model` and ignores `to.space` (`sql-orm-client/src/collection-contract.ts`). If the application has no model of that name, following the relation throws an error with no code; if it has one, it silently reads the application's table. The ORM builds a model's whole relation map for every query on the model (`resolveModelRelations`), so a query that does not follow the relation, such as `Order.all()`, works today. See [What must change before 8.0](#what-must-change-before-80).
 - **The runtime holds one contract.** The execution context is built from one contract, and the runtime uses that contract to validate plans, lower them, prepare statements, encode and decode values, give middleware its context and check the signature (`sql-runtime.ts`). A query plan carries that contract's storage hash, and the runtime refuses a plan with another (`PLAN.HASH_MISMATCH`, `sql-family-adapter.ts`). The storage hash does not identify a contract: contracts that differ only in their domain models share one ([ADR 240](../../docs/architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)). The runtime reads one signature row through `ContractSignatureReader.readSignature(queryable)`, an interface every SQL target implements, which takes no space; each SQL adapter passes the application's space id.
 - **The Supabase secondary root** builds a second execution context and runtime over the Supabase contract on the same driver, with signature checks off (`packages/3-extensions/supabase/src/runtime/supabase.ts`).
 - **Names on the client** ([ADR 342](../../docs/architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)). `db` holds only names we choose; `db.orm`, `db.sql` and `db.enums` hold only names from the contract. On PostgreSQL the surface is qualified by namespace; on SQLite and MongoDB it is flat ([ADR 238](../../docs/architecture%20docs/adrs/ADR%20238%20-%20Always-qualified%20builder%20surface%20with%20per-facade%20default-namespace%20projection.md)).
@@ -104,7 +112,7 @@ The words: an owner **exposes** a model; a contract **uses** a space. We do not 
 // the ORM part of prisma.config.ts
 export default defineConfig({
   contract: './src/contract.prisma',
-  extensions: [supabase],
+  extensions: [pgvector],
   spaces: ['./modules/audit', './modules/feature-flags'],
 });
 ```
@@ -158,32 +166,32 @@ The exposure hash is a fourth contract hash. ADR 332 allows three, each over one
 
 **Exposure is the owner's public interface.** Exposing a model, adding a column to an exposed table, or widening `Read` to `ReadWrite` is a minor change for the owner's package. Removing an exposure, narrowing access, or removing, renaming or retyping a column of an exposed table is a breaking change for it. Two checks report such a change. The reliable one is on the user's side: a contract's next emit refuses a use of a model the owner no longer exposes, and warns of narrowed access (section 3). The owner's side is advisory: when the owner emits, it compares the new `exposes` with the one in the `contract.json` it is replacing, and reports each breaking change to an exposed model, naming it (`CONTRACT.EXPOSURE_NARROWED`). Because the comparison is with the previous file, the warning appears on the emit that makes the change and not after; an exposure-only change moves no migration, so there is no later committed baseline to compare with. The owner decides what version its package gets.
 
-Private does not mean unreferenced. A foreign key from another space may still point at a private table, as ADR 226 allows: a foreign key is a constraint the database keeps, not a query. The canonical Supabase case, a profile's foreign key to `auth.users`, works with or without exposure. So an owner can change a private table's columns freely only where no other space's foreign key points at them; where one does, the database refuses the change when the owner's migration runs, as it would for any referenced column. We considered requiring a foreign key's target to be exposed, and rejected it: it would make every existing cross-space foreign key depend on this feature, and it would add nothing the database does not already enforce.
+Private does not mean unreferenced. A foreign key from another space may still point at a private table, as ADR 226 allows: a foreign key is a constraint the database keeps, not a query. An existing foreign key into an extension's table, such as a profile's to Supabase's `auth.users`, keeps working without exposure. So an owner can change a private table's columns freely only where no other space's foreign key points at them; where one does, the database refuses the change when the owner's migration runs, as it would for any referenced column. We considered requiring a foreign key's target to be exposed, and rejected it: it would make every existing cross-space foreign key depend on this feature, and it would add nothing the database does not already enforce.
 
 ### 3. A contract uses spaces
 
 A contract names, in its own source, the spaces whose exposed models its queries reach:
 
 ```prisma
-use supabase { auth.AuthUser }
+use billing { public.Customer }
 use audit
 use feature-flags as flags
 ```
 
 ```ts
-import { contract as supabase, AuthUser } from '@prisma/orm-extension-supabase/contract';
-import { contract as audit } from '../modules/audit/src/contract';
+import { exposure as billing, Customer } from '../modules/billing/src/contract';
+import { exposure as audit } from '../modules/audit/src/contract';
 
 defineContract({
-  uses: { supabase: use(supabase, [AuthUser]), audit: use(audit) },
-  models: { Profile },
+  uses: { billing: use(billing, [Customer]), audit: use(audit) },
+  models: { Order },
 });
 ```
 
 - `use <space>` uses every model the space exposes, now and after the owner exposes more. `use <space> { … }` uses the models listed. A contract can narrow what a space exposes, never widen it.
 - `as <name>` gives the use a local name, under which its models appear on the client (section 4) and which a relation's type names in PSL (`user flags:Flag`). Without `as`, the local name is the space id. After `as`, only the local name refers to the space in that source. A space id that is not a PSL identifier, such as `feature-flags`, must be given one; the `use` line is the one place PSL accepts such an id. A foreign key into such a space with no model used is written after `use feature-flags as flags {}`, which names the space and uses nothing.
 - The space must be composed. A use of a space that is not composed, or of a model it does not expose, is refused when the contract is emitted (`CONTRACT.USE_SPACE_UNKNOWN`, `CONTRACT.USE_NOT_EXPOSED`).
-- In TypeScript, `use(exposure, models?)` takes the owner's exposure, the value of its `exposes` section, so a contract built without emitting has the owner's data in hand. An extension that owns a space exports its exposure and model handles from its `/contract` entry, as Supabase already exports `AuthUser`. It does not export its whole contract there: what a user can name is what the owner exposes.
+- In TypeScript, `use(exposure, models?)` takes the owner's exposure, the value of its `exposes` section, so a contract built without emitting has the owner's data in hand. A package or module that owns a space exports its exposure and model handles. An extension does so from its `/contract` entry, and does not export its whole contract there: what a user can name is what the owner exposes.
 - A contract uses a space once. Writing two `use` lines for one space is refused (`CONTRACT.USE_DUPLICATE`).
 - Any contract may use spaces: the application's, and a module's. A module's use is what its own client queries (section 6). Uses are not passed on: if module A uses module B, a contract that uses A does not reach B.
 - Using a model and pointing a foreign key at it are separate. A foreign key into another space needs no use, as today; a use needs no foreign key.
@@ -192,13 +200,13 @@ defineContract({
 
 ```json
 "uses": {
-  "supabase": {
-    "localName": "supabase",
-    "form": { "models": [{ "namespace": "auth", "model": "AuthUser" }] },
+  "billing": {
+    "localName": "billing",
+    "form": { "models": [{ "namespace": "public", "model": "Customer" }] },
     "exposureHash": "sha256:…",
-    "access": { "auth.AuthUser": "read" },
-    "domain": { "namespaces": { "auth": { "models": { "AuthUser": { … } }, "enum": { … } } } },
-    "storage": { "namespaces": { "auth": { "entries": { "table": { "users": { … } }, "valueSet": { … } } } }, "types": { … } },
+    "access": { "public.Customer": "read" },
+    "domain": { "namespaces": { "public": { "models": { "Customer": { … } }, "enum": { … } } } },
+    "storage": { "namespaces": { "public": { "entries": { "table": { "customers": { … } }, "valueSet": { … } } } }, "types": { … } },
     "execution": { "mutations": { "defaults": [ … ] } },
     "requiredCapabilities": [ … ],
     "extensions": { … }
@@ -236,28 +244,28 @@ The storage hash and profile hash do not cover `uses`. The storage hash identifi
 
 The warning at connect is only a warning, as the compatibility policy requires for every signature check. For the runtime to see an owner's current exposure hash, the owner's signature row records it, in a new column of Prisma's own signature table, added by a migration of the Prisma contract space, which only adds within a major ([ADR 339](../../docs/architecture%20docs/adrs/ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). Three rules keep it true:
 
-- **It is written on every run, not only when something is applied.** An exposure-only change moves no migration, and Supabase's first release that exposes models is exactly such a change. So `db init`, `db update`, `db migrate` and `db sign` write every composed space's current exposure hash, even when they apply nothing to that space. The value is the `exposes` hash of the snapshot that the space's head names (its pinned head ref for another space, the emitted contract's hash for the application's own). Emit replaces `exposes` in that snapshot, as it replaces the profile and `uses`, so an exposure-only change of the application's own space reaches it too, and deploys still read only committed files ([ADR 240](../../docs/architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)).
+- **It is written on every run, not only when something is applied.** An exposure-only change moves no migration, and an extension's first release that exposes models is exactly such a change. So `db init`, `db update`, `db migrate` and `db sign` write every composed space's current exposure hash, even when they apply nothing to that space. The value is the `exposes` hash of the snapshot that the space's head names (its pinned head ref for another space, the emitted contract's hash for the application's own). Emit replaces `exposes` in that snapshot, as it replaces the profile and `uses`, so an exposure-only change of the application's own space reaches it too, and deploys still read only committed files ([ADR 240](../../docs/architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)).
 
   ADR 332 refused to let `db migrate` rewrite a signature when it applied nothing, because the signature decides routing and what `db verify` accepts, and a rewrite with no change behind it would hide one. The exposure hash decides neither: it only feeds a warning at connect. And a migrate-only production database, where `db sign` is refused, has no other way to learn that what an owner exposes changed. The ADR 332 amendment records this distinction.
 - **It is stored with the storage hash it belongs to.** The row records the pair. A CLI from an 8.x release before this feature advances a space's storage hash and leaves the old exposure hash; the runtime sees that the pair's storage hash is not the row's current one and treats the exposure hash as unknown, which it reports at debug level, not as a warning.
 - **The runtime checks for the column before reading it,** so a database whose Prisma contract space has not been brought up to date yet gives no error, only "unknown".
 
-We copy, and do not refer to the owner's files, for four reasons. The contract stays self-contained: `contract.json` and `contract.d.ts` are all the client needs ([ADR 007](../../docs/architecture%20docs/adrs/ADR%20007%20-%20Types%20Only%20Emission.md)). Using a space does not change client construction. Enforcement is by absence: a private model is not in the contract, so there is no name to write, no type to check against and no table for the runtime to find. And the one emitted `contract.d.ts` types a relation from `Profile` to `AuthUser`.
+We copy, and do not refer to the owner's files, for four reasons. The contract stays self-contained: `contract.json` and `contract.d.ts` are all the client needs ([ADR 007](../../docs/architecture%20docs/adrs/ADR%20007%20-%20Types%20Only%20Emission.md)). Using a space does not change client construction. Enforcement is by absence: a private model is not in the contract, so there is no name to write, no type to check against and no table for the runtime to find. And the one emitted `contract.d.ts` types a relation from `Order` to `Customer`.
 
 ### 4. Where used models appear on the client
 
 Used models sit under the use's local name, in `db.orm`, `db.sql` and `db.enums`:
 
 ```ts
-db.orm.supabase.auth.AuthUser   // PostgreSQL: use, namespace, model
-db.sql.supabase.auth.users      // PostgreSQL: use, namespace, table
-db.enums.supabase.auth.AalLevel
+db.orm.billing.public.Customer   // PostgreSQL: use, namespace, model
+db.sql.billing.public.customers  // PostgreSQL: use, namespace, table
+db.enums.billing.public.Plan
 db.orm.flags.Flag               // SQLite and MongoDB: use, model
 ```
 
 The local name is a name from the contract, because the contract wrote the use, so it may stand in `db.orm`, `db.sql` and `db.enums` under ADR 342. Emitting refuses a local name equal to one of the contract's own namespace names, or, on a target with one namespace, to one of its own model, table or enum names (`CONTRACT.USE_NAME_CONFLICT`). The author renames the use with `as`, or renames their own element. Both names are the author's, so the author resolves it, and an owner exposing more can never cause it.
 
-We do not merge used models into the contract's own namespaces (`db.orm.auth.AuthUser` beside `db.orm.public.Profile`). Model names are not unique across spaces, so a merged surface could hold two models with one name, and an owner exposing a model with a name the application uses would stop the application emitting. Qualifying by the use keeps every name unambiguous, and shows the reader which space owns the table.
+We do not merge used models into the contract's own namespaces (`db.orm.public.Customer` beside `db.orm.public.Order`). Model names are not unique across spaces, so a merged surface could hold two models with one name, and an owner exposing a model with a name the application uses would stop the application emitting. Qualifying by the use keeps every name unambiguous, and shows the reader which space owns the table.
 
 ADR 238 gives a flat surface only on a target with one namespace, and uses do not change which surface a facade gives. On such a target the contract's own models stay flat and used ones sit under the local name.
 
@@ -268,9 +276,9 @@ A custom collection class ([ADR 265](../../docs/architecture%20docs/adrs/ADR%202
 A relation from a contract's own model to a used model is emitted as an ordinary relation in `contract.d.ts`, typed with the used model. `include`, relation filters (`where: { user: { email: … } }`) and selecting through the relation work as for the contract's own relations.
 
 - A relation to a model the contract does not use, or that is not exposed, stays `never` and cannot be followed, as in 8.0. Its foreign key still works.
-- Relations go one way. A relation in the owner's contract back to the application is impossible, because the owner does not know the application. A back-relation the application declares on its copy of a used model is possible in principle, but it would be a relation whose foreign key lives in the application while its field lives on another owner's model, and the ORM has nothing like it; it is left for later, and is an addition when it comes. Until then, start from the application's model: list profiles with their users, not users with their profiles.
-- Writes through a relation follow the target's access. Connecting a profile to an existing user writes only the profile's foreign key column, and is allowed on a `Read` use. Creating, updating, upserting or deleting the user through the relation writes the used table, and is refused on a `Read` use, by the types and at run time (`ORM.USE_READ_ONLY`).
-- Relations between two used models of the same space come with the copy, so `AuthUser.include('identities')` works when both are exposed and used.
+- Relations go one way. A relation in the owner's contract back to the application is impossible, because the owner does not know the application. A back-relation the application declares on its copy of a used model is possible in principle, but it would be a relation whose foreign key lives in the application while its field lives on another owner's model, and the ORM has nothing like it; it is left for later, and is an addition when it comes. Until then, start from the application's model: list orders with their customers, not customers with their orders.
+- Writes through a relation follow the target's access. Connecting an order to an existing customer writes only the order's foreign key column, and is allowed on a `Read` use. Creating, updating, upserting or deleting the customer through the relation writes the used table, and is refused on a `Read` use, by the types and at run time (`ORM.USE_READ_ONLY`).
+- Relations between two used models of the same space come with the copy, so `Customer.include('paymentMethods')` works when both are exposed and used.
 
 ### 6. One runtime, a client per contract
 
@@ -287,9 +295,9 @@ A client is created from one contract, as today: `postgres({ contract, url })`. 
 The rest of the runtime:
 
 - **Transactions** cover the main contract's tables, used tables and every registered space, because they share the connection.
-- **Plans.** A statement that joins `public.profile` and `auth.users` is one plan of the application's contract. This holds today: nothing in the runtime refuses a table because another space owns it.
+- **Plans.** A statement that joins `public.orders` and `public.customers` is one plan of the application's contract. This holds today: nothing in the runtime refuses a table because another space owns it.
 - **Lookups.** Every lookup in the ORM and the query lanes is keyed by namespace and model or table today: about 51 places at the type level and about 25 at run time, most of them through a few helpers such as `modelOf`. Each gains an optional use, mirroring `CrossReference.space`; absent means the contract's own, so the existing lookups keep their meaning, and only the paths that can reach a used model learn the new part. This is most of the work of building the feature.
-- **Signature checks.** At connect, the client reads, in one statement, the signature rows of the main contract's space, every registered space and every used space. It compares each registered space's storage hash and each use's exposure hash (section 3), and warns on a mismatch, a missing row or an unreadable row. A Supabase role that cannot read Prisma's own tables gets the existing warning that the signature is unreadable, once, and the connection is not otherwise affected. The runtime reads signatures through `ContractSignatureReader`, an interface each SQL target implements, whose `readSignature(queryable)` reads only the application's row. A new optional member, `readSignatures(queryable, spaces)`, is added with the feature; a target that does not have it is not asked about other spaces, and the client says so once at debug level. That keeps every target written for 8.0 working unchanged, as the compatibility policy requires of a new member on an interface users implement.
+- **Signature checks.** At connect, the client reads, in one statement, the signature rows of the main contract's space, every registered space and every used space. It compares each registered space's storage hash and each use's exposure hash (section 3), and warns on a mismatch, a missing row or an unreadable row. A database role that cannot read Prisma's own tables gets the existing warning that the signature is unreadable, once, and the connection is not otherwise affected. The runtime reads signatures through `ContractSignatureReader`, an interface each SQL target implements, whose `readSignature(queryable)` reads only the application's row. A new optional member, `readSignatures(queryable, spaces)`, is added with the feature; a target that does not have it is not asked about other spaces, and the client says so once at debug level. That keeps every target written for 8.0 working unchanged, as the compatibility policy requires of a new member on an interface users implement.
 - **Cascades.** The ORM works out which rows a delete or update changes through referential actions (`statement-graph/changed-by.ts`), and middleware and the activity tree read that. Today it walks only the contract's own tables. It must also walk the foreign keys of the copied tables. Storage elements are unique across the spaces of one database, so matching a foreign key's target by namespace and table stays correct. A cascade the database runs into a table the contract does not use stays invisible to it, as a cascade into any table outside the contract is today; its documentation says so.
 - **The cache middleware's default key** is a hash of the plan's storage hash, its SQL and its parameters (`content-hash.ts`), and relies on a migration changing the storage hash to invalidate entries. A migration of a used table changes neither the application's storage hash nor, for a column whose type changes, the SQL. So the key also covers the plan's space id and the exposure hashes of the uses the plan touches, and the reference for `contentHash` says so. A plan that touches no use, from the main contract, keeps today's key.
 - **Writes** to a model used for reading only are refused by the types, and at run time before a statement is built, by the ORM and by the SQL builder alike (`ORM.USE_READ_ONLY`).
@@ -307,16 +315,6 @@ The rest of the runtime:
 
 The design is the same for both families: a MongoDB owner exposes models over collections, and a use copies them. The MongoDB family already composes contract spaces for migrations and reads a signature per space (`2-mongo-family/9-family/src/core/control-instance.ts`), but its client, like the SQL client, holds one contract. Its ORM is keyed by model name and is flat, so used models sit at `db.orm.<use>.<Model>`. MongoDB relations are references between collections and embedded documents; a reference into a used model is followed as in section 5, and embedding across spaces is not possible, because an embedded document belongs to its owner's collection. The SQL family is built first.
 
-### 9. Supabase
-
-Supabase exposes `auth.AuthUser`, `auth.AuthIdentity`, `auth.AuthSession` and `storage.StorageObject` for reading, and nothing for writing: creating users and resetting passwords go through its admin interface, not the tables.
-
-Its client binds a database role per client (`asAnon()`, `asUser(jwt)`, `asServiceRole()`), and only `service_role` holds grants on `auth`. Exposure and use decide what can be written, not who may run it, so the Supabase extension narrows its own role-bound clients: on the `anon` and `authenticated` clients, its types leave out `db.orm.supabase` and type every relation into a used Supabase model as `never`, and its run-time client refuses such a query before it is sent (`SUPABASE.ROLE_CANNOT_READ`). The SQL family's contract types provide the type operation the extension needs, `WithoutUse<Contract, 'supabase'>`, which removes the use of one space, named by its space id whatever the application called it, and every relation into it, from a contract type. So the page that lists profiles with each user's email runs on the `service_role` client, and on the others the same query does not compile.
-
-Supabase's role-bound clients have no `space()`, so registering spaces does not get around the narrowing on a role; and `spaces` refuses the key `supabase` (section 6).
-
-The secondary root `db.asServiceRole().supabase` keeps working. Once Supabase exposes its models it is redundant; it can be deprecated in that release and removed in Prisma 9.
-
 ## What the framework must gain
 
 The repository's rule is that work does not add to the framework domain, `packages/1-framework`, and that a design which does must be raised with the maintainers before it is built. This one does, in these places:
@@ -333,7 +331,7 @@ The repository's rule is that work does not add to the framework domain, `packag
 | `3-tooling/migration` | Composed spaces in the integrity checks; dependency order and the cycle refusal |
 | `3-tooling/language-server` | `use`, `as` and `@@expose` |
 
-Why we think the rule's concern does not apply: contract spaces are already a framework concept. `ContractSpace` is defined in `framework-components`, `CrossReference.space` in the contract package, and the aggregate of spaces in the framework's migration tools. Exposure and use are relations between spaces, and every family, including one we do not support yet, means the same by them: a space offers some of its models to others, and another space names which it uses. Neither says anything about rows, documents or columns. The root of the contract is validated by family code, but its type and its canonical key order belong to the framework, and neither unhashed root section that exists fits: `extensions` is the opaque per-pack payload, and `meta` is free-form. The family-specific parts stay in the families: what kinds of model can be exposed, how used storage entities are typed and queried, the lookups and runtime work in section 6, and Supabase's role narrowing.
+Why we think the rule's concern does not apply: contract spaces are already a framework concept. `ContractSpace` is defined in `framework-components`, `CrossReference.space` in the contract package, and the aggregate of spaces in the framework's migration tools. Exposure and use are relations between spaces, and every family, including one we do not support yet, means the same by them: a space offers some of its models to others, and another space names which it uses. Neither says anything about rows, documents or columns. The root of the contract is validated by family code, but its type and its canonical key order belong to the framework, and neither unhashed root section that exists fits: `extensions` is the opaque per-pack payload, and `meta` is free-form. The family-specific parts stay in the families: what kinds of model can be exposed, how used storage entities are typed and queried, and the lookups and runtime work in section 6.
 
 ## Decision records this changes
 
@@ -369,7 +367,6 @@ The glossary gains entries for contract space, space id, composition, exposure, 
 | `ORM.USE_READ_ONLY` | A write to a model used for reading only, from the ORM or the SQL builder |
 | `PSL.RESERVED_NAME` | An extension contributes a block or attribute under a reserved name (before 8.0, below) |
 | `ORM.RELATION_OTHER_SPACE` | Following a relation into a space the contract does not use (before 8.0, below) |
-| `SUPABASE.ROLE_CANNOT_READ` | A Supabase role-bound client queries a model its role cannot read |
 
 ## What must change before 8.0
 
@@ -393,14 +390,14 @@ From 8.0.0, an application must upgrade to any later 8.x with no change to its c
 Three things cannot wait:
 
 1. **Reserve the PSL names `use` and `expose`.** Today an extension may register a top-level block named `use` or a model attribute named `@@expose`. If one does during 8.x, then adding either as a built-in name later would stop that extension loading, and with it every application that uses it, which the compatibility policy forbids. Before 8.0, the parser reserves `use` as a top-level keyword and `expose` as a model attribute name, and refuses either as a contributed name when the stack is assembled (`PSL.RESERVED_NAME`, a new check). A PSL source that writes `use` or `@@expose` gets the parser's existing error for an unknown declaration or attribute until the feature gives them meaning. The TypeScript builder needs no reservation: `defineContract`'s options and the model builder's methods are ours, and packages cannot add to them.
-2. **Type a relation into another space as `never` in the TypeScript builder too.** A contract written in TypeScript and passed to the client without emitting (`postgres<typeof contract>({ contract })`) types such a relation as the general `ContractRelation` (`BuiltRelation` in `packages/2-sql-family/2-authoring/contract-ts/src/contract-types.ts`). Checked on 2026-12-17 with a type check and one run against a mocked driver: `db.orm.public.Profile.include('user')` compiles, `user` gets a type that means nothing, and the call throws `Model "AuthUser" has no field "id" the contract names`, with no error code, before any SQL is sent. In this design the relation is `never` until its model is used. The builder must type it `never` before 8.0, with a type test for both ways of using a contract, so that code which compiles in 8.0 keeps its meaning.
-3. **Refuse to follow a relation into another space at run time.** The ORM resolves a relation's target by namespace and model and ignores `to.space`. If the application has its own model with that namespace and name, following the relation, from JavaScript, through a cast, or in the TypeScript flow above, silently reads the application's table and returns wrong rows. Before 8.0, the ORM refuses to follow a relation whose target carries a space, with `ORM.RELATION_OTHER_SPACE`, at the point the relation is followed: `include`, a relation filter, or a nested write. It must not refuse where it resolves relations (`resolveModelRelations`), because that runs for every query on the model, and `Profile.all()` works today. The feature later narrows the refusal to spaces the contract does not use.
+2. **Type a relation into another space as `never` in the TypeScript builder too.** A contract written in TypeScript and passed to the client without emitting (`postgres<typeof contract>({ contract })`) types such a relation as the general `ContractRelation` (`BuiltRelation` in `packages/2-sql-family/2-authoring/contract-ts/src/contract-types.ts`). Checked on 2026-12-17 with a type check and one run against a mocked driver, using a relation into the Supabase extension's space: `db.orm.public.Profile.include('user')` compiles, `user` gets a type that means nothing, and the call throws `Model "AuthUser" has no field "id" the contract names`, with no error code, before any SQL is sent. In this design the relation is `never` until its model is used. The builder must type it `never` before 8.0, with a type test for both ways of using a contract, so that code which compiles in 8.0 keeps its meaning.
+3. **Refuse to follow a relation into another space at run time.** The ORM resolves a relation's target by namespace and model and ignores `to.space`. If the application has its own model with that namespace and name, following the relation, from JavaScript, through a cast, or in the TypeScript flow above, silently reads the application's table and returns wrong rows. Before 8.0, the ORM refuses to follow a relation whose target carries a space, with `ORM.RELATION_OTHER_SPACE`, at the point the relation is followed: `include`, a relation filter, or a nested write. It must not refuse where it resolves relations (`resolveModelRelations`), because that runs for every query on the model, and `Order.all()` works today. The feature later narrows the refusal to spaces the contract does not use.
 
 All three are small. None changes what an 8.0 application emits.
 
 ## Alternatives considered
 
-- **Merge used models into the contract's own namespaces** (`db.orm.auth.AuthUser`). Rejected: model names are not unique across spaces, so a merged surface can hold two models with one name, and an owner's new exposure could stop an application emitting.
+- **Merge used models into the contract's own namespaces** (`db.orm.public.Customer`). Rejected: model names are not unique across spaces, so a merged surface can hold two models with one name, and an owner's new exposure could stop an application emitting.
 - **Refer to the owner's contract files instead of copying.** The client would load several contracts, its construction would change, the runtime would check the files against one another, and `contract.d.ts` would import types from the pinned copies. Rejected: more parts to keep in step, and no gain the copy does not give.
 - **Use the owner's storage hash as the staleness signal.** Rejected: every change to an owner's private tables would warn every application that uses it, and fail its CI check, while a change to exposure would give no signal at all.
 - **Everything composed is queryable.** Rejected: an extension's internal tables, such as pgvector's space or CipherStash's configuration tables, would become part of the application's typed surface, and the extension could no longer change them in a minor release.
@@ -408,7 +405,7 @@ All three are small. None changes what an 8.0 application emits.
 - **Unmarked models are exposed.** Rejected: see section 2.
 - **Exposure marks in `storage`, as control policy is.** Rejected: exposure changes nothing in the database, and in `storage` it would change the storage hash and force a migration that does nothing.
 - **A foreign key into another space requires the target to be exposed.** Rejected: see section 2.
-- **Authorization in Prisma**, a rule set saying which roles may reach which tables. Rejected: the database decides access where it can, a second rule set could disagree with it, and many databases have no roles. An extension can narrow its own clients, as Supabase does.
+- **Authorization in Prisma**, a rule set saying which roles may reach which tables. Rejected: the database decides access where it can, a second rule set could disagree with it, and many databases have no roles.
 - **A separate runtime per space**, the Supabase secondary root generalised. Rejected: no transactions across spaces and no relations between them, which the module scenario needs.
 - **Modules query through the root's contract only**, with the root using every module. Rejected: a module's code would depend on names the root chooses and can rename, and the module's own uses would have no client.
 - **A client for any contract value, registered on first use** (`db.withContract(contract)`). Rejected: a contract met for the first time mid-request is checked mid-request, possibly inside a transaction on a single-connection serverless client, and any full contract value, such as an extension's, would reach that space's private models from anywhere in the code. Registering at creation keeps the checks and the one deliberate step in one place.
