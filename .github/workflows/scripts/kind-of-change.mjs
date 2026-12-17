@@ -54,7 +54,7 @@ export const KINDS = [
 export const REJECTS_INPUT = {
   label: 'Rejects input that an earlier release accepted',
   detail:
-    'config, schema, CLI arguments or query input that worked before now fails. Tick a kind above as well.',
+    'config, schema, CLI arguments or query input that worked before now fails. Tick a kind above as well. For schema, config or command input, that kind is Bug fix (it was accepted by mistake), Security fix or Dropped support, and otherwise Breaking change, never Change to undocumented detail.',
 };
 
 const box = ({ label, detail }) => `- [ ] **${label}**: ${detail}`;

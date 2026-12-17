@@ -30,7 +30,7 @@ Before you submit:
 
 Also tick this when it applies:
 
-- [ ] **Rejects input that an earlier release accepted**: config, schema, CLI arguments or query input that worked before now fails. Tick a kind above as well.
+- [ ] **Rejects input that an earlier release accepted**: config, schema, CLI arguments or query input that worked before now fails. Tick a kind above as well. For schema, config or command input, that kind is Bug fix (it was accepted by mistake), Security fix or Dropped support, and otherwise Breaking change, never Change to undocumented detail.
 
 ## Testing performed
 
