@@ -4039,5 +4039,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "type",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1b4530a70b9b2349",
+    "reason": "The `type` helpers lose the type names renamed during the release candidates: `type.SmallInt()`, `type.BigIntNumber()`, `type.Numeric()`, `type.UnboundedInt()`, `type.Real()`, `type.VarChar()`, `type.VarBit()` and `type.sql.String()`. Call `type.Int2()`, `type.Int8Number()`, `type.NumericString()`, `type.NumericBigInt()`, `type.Float4()`, `type.Varchar()`, `type.Varbit()` and `type.sql.Varchar()`; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]
