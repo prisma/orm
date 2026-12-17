@@ -1,10 +1,13 @@
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { verifySqlSchemaByDiff } from '@internal/family-sql/diff';
+import { APP_SPACE_ID, planOriginOf } from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { diffPostgresSchema } from '../../src/core/migrations/diff-database-schema';
+import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';
 import { PostgresSchema } from '../../src/core/postgres-schema';
 import { PostgresDatabaseSchemaNode } from '../../src/core/schema-ir/postgres-database-schema-node';
 import { PostgresNamespaceSchemaNode } from '../../src/core/schema-ir/postgres-namespace-schema-node';
@@ -15,15 +18,11 @@ import { introspectedColumn, postgresTypeComponents } from '../postgres-type-loo
 
 /**
  * Table-less contract namespaces (e.g. an enums-only schema) are invisible
- * to the relational verdict: a table-less
- * namespace contributes nothing to the expected tree and does not claim its
- * DDL schema for RELATIONAL ownership, so neither the schema's absence nor
- * its live relational contents can flip the verdict. RLS governance is the
- * exception: the legacy policy diff owned every contract schema regardless
- * of tables, so a live policy inside a table-less owned schema fails in
- * both modes — structural extras check the full owned set. Pinned here as
- * legacy-vs-differ verdict parity over Postgres TREES (the flat parity
- * suite cannot see namespaces).
+ * to the verdict and the plan: a table-less namespace contributes nothing to
+ * the expected tree and does not claim its DDL schema, so neither the
+ * schema's absence nor its live contents count. A policy belongs to the
+ * table it attaches to, so a live policy on a stray table there is ignored
+ * with its table.
  */
 
 function makeContract(): Contract<SqlStorage> {
@@ -111,6 +110,20 @@ function enumsNamespaceWithStrayTable(
   });
 }
 
+function strayPolicy(): PostgresPolicySchemaNode {
+  return new PostgresPolicySchemaNode({
+    naming: parseNaming('sneaky_read_a1b2c3d4', 'sneaky_read'),
+    tableName: 'audit_log',
+    namespaceId: 'enums',
+    operation: 'select',
+    roles: ['authenticated'],
+    using: 'true',
+    permissive: true,
+    withCheck: undefined,
+    dependsOn: undefined,
+  });
+}
+
 function rootOf(
   namespaces: Readonly<Record<string, PostgresNamespaceSchemaNode>>,
 ): PostgresDatabaseSchemaNode {
@@ -155,26 +168,41 @@ describe('verdict: table-less contract namespaces (Postgres tree)', () => {
     assertVerdict(makeContract(), actual, true);
   });
 
-  it('a live RLS policy on a stray table in the enums-only owned schema fails both pipelines', () => {
-    const strayPolicy = new PostgresPolicySchemaNode({
-      naming: parseNaming('sneaky_read_a1b2c3d4', 'sneaky_read'),
-      tableName: 'audit_log',
-      namespaceId: 'enums',
-      operation: 'select',
-      roles: ['authenticated'],
-      using: 'true',
-      permissive: true,
-      withCheck: undefined,
-      dependsOn: undefined,
-    });
+  it('a live RLS policy on a stray table in the enums-only schema verifies clean', () => {
     const actual = rootOf({
       public: publicNamespace(),
-      enums: enumsNamespaceWithStrayTable(strayPolicy),
+      enums: enumsNamespaceWithStrayTable(strayPolicy()),
     });
-    assertVerdict(makeContract(), actual, false);
+    assertVerdict(makeContract(), actual, true);
   });
 
-  it('drift inside the table-bearing namespace still fails both pipelines', () => {
+  it('a live RLS policy on a stray table in the enums-only schema is left out of the plan', async () => {
+    const stubLowerer: ExecuteRequestLowerer = {
+      lower: () => ({ sql: 'stub', params: [] }),
+      renderColumnDefault: async () => '',
+      lowerToExecuteRequest: async () => ({ sql: 'stub', params: [] }),
+    };
+    const result = createPostgresMigrationPlanner(stubLowerer).plan({
+      contract: makeContract(),
+      schema: rootOf({
+        public: publicNamespace(),
+        enums: enumsNamespaceWithStrayTable(strayPolicy()),
+      }),
+      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+      fromContract: null,
+      origin: planOriginOf(null),
+      statements: [],
+      frameworkComponents: postgresTypeComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+    if (result.kind !== 'success') {
+      throw new Error(`expected a plan, got ${JSON.stringify(result)}`);
+    }
+    expect(await Promise.all(result.plan.operations)).toEqual([]);
+  });
+
+  it('drift inside the table-bearing namespace fails verify in both modes', () => {
     assertVerdict(makeContract(), rootOf({ public: publicNamespace({ idNullable: true }) }), false);
   });
 });
