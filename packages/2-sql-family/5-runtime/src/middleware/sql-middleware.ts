@@ -69,7 +69,7 @@ export interface SqlMiddleware<TCodecMap extends Record<string, unknown> = Recor
   beforeEncode?(
     plan: SqlExecutionPlan,
     ctx: SqlMiddlewareContext,
-    params?: SqlParamRefMutator<TCodecMap>,
+    params: SqlParamRefMutator<TCodecMap>,
   ): void | Promise<void>;
   intercept?: {
     onQuery?(

@@ -43,7 +43,7 @@ export interface MongoMiddleware
   beforeEncode?(
     plan: MongoExecutionPlan,
     ctx: MongoMiddlewareContext,
-    params?: MongoParamRefMutator,
+    params: MongoParamRefMutator,
   ): void | Promise<void>;
   intercept?: {
     onQuery?(
