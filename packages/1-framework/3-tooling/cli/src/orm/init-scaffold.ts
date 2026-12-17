@@ -118,11 +118,6 @@ export interface ScaffoldOutcome {
   readonly hasTypesNode: boolean;
 }
 
-/**
- * True when the parsed manifest declares `name` directly in `dependencies` or
- * `devDependencies`. Transitive presence is deliberately ignored: detecting it
- * needs the lockfile, and the realistic risk is a direct pin being clobbered.
- */
 function declaredPackageType(parsed: Record<string, unknown> | null): string | undefined {
   const value = parsed?.['type'];
   return typeof value === 'string' ? value : undefined;
@@ -137,6 +132,11 @@ function listedCliPackageWarnings(parsed: Record<string, unknown> | null): strin
     );
 }
 
+/**
+ * True when the parsed manifest declares `name` directly in `dependencies` or
+ * `devDependencies`. Transitive presence is deliberately ignored: detecting it
+ * needs the lockfile, and the realistic risk is a direct pin being clobbered.
+ */
 function hasDirectDep(parsed: Record<string, unknown>, name: string): boolean {
   for (const field of ['dependencies', 'devDependencies'] as const) {
     const value = parsed[field];

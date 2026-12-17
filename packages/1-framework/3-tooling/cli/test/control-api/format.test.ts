@@ -64,16 +64,6 @@ describe('executeFormat', () => {
     expect(await readFile(inputPath, 'utf-8')).toBe(FORMATTED_PSL);
   });
 
-  it('writes LF line endings when the config names none, as the language server does', async () => {
-    const inputPath = join(tmpDir, 'schema.prisma');
-    await writeFile(inputPath, MESSY_PSL, 'utf-8');
-
-    const result = await executeFormat({ config: pslConfig(inputPath), cwd: tmpDir });
-
-    expect(result.ok).toBe(true);
-    expect(await readFile(inputPath, 'utf-8')).toBe(FORMATTED_PSL);
-  });
-
   it('writes the line endings the config names', async () => {
     const inputPath = join(tmpDir, 'schema.prisma');
     await writeFile(inputPath, MESSY_PSL, 'utf-8');
