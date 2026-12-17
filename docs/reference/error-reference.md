@@ -629,7 +629,7 @@ A CLI or control operation could not read the ledger of applied migrations, beca
 
 - **Where it is.** `prisma.ledger` on PostgreSQL, `prisma_ledger` on SQLite, MySQL and MariaDB, and the `prisma_ledger` collection on MongoDB. `migration status`, `migration log` and `db migrate` read it.
 - **Advice.** On PostgreSQL a refused read names the table and the grant the role needs, `USAGE` on the schema `prisma`, `SELECT` on the table, or both; on MySQL and MariaDB `why` is the server's refusal, which names the table; otherwise the advice names where the ledger is kept.
-- **Other codes.** Three kinds of error keep their own code: a Prisma error with a code of its own, such as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`; an error in the `DRIVER` namespace; and a fault in Prisma itself. Any other failure, including a plain driver error with a code such as `ECONNRESET`, is this code.
+- **Other codes.** Three kinds of error keep their own code: a Prisma error with a code of its own, such as `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`; an error in the `DRIVER` namespace; and an internal error Prisma raises when its own code is wrong (`InvariantError`). Any other failure, including an ordinary `TypeError` or a plain driver error with a code such as `ECONNRESET`, is this code.
 - **Before 8.0.0** it was `CONTRACT.SIGNATURE_READ_FAILED`, with `spaceId: "*"` for a read of every space's ledger.
 
 ### CONTRACT.LITERAL_VALUES_ABSENT
