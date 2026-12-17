@@ -695,6 +695,10 @@ function compileOnce({ testFile, entries, stage, side, mustFail, options, host, 
 // already decided, until a pass has no new TS2589 or the time runs out. A test that overflows the
 // stack takes the whole program with it, so a batch that overflows is halved until the test that
 // does it is alone, and that test is not decided.
+//
+// Each structural test is compiled alone. Most of them are too deep, and one that is takes up to
+// TypeScript's instantiation limit for a statement, which can be gigabytes. A program keeps what
+// every test in it instantiated, so a batch of them ran out of memory.
 function compileTests({
   testFile,
   imports,
@@ -715,7 +719,8 @@ function compileTests({
   let importFailures = [];
   let passes = 0;
   let oldProgram;
-  let size = queue.length;
+  const alone = stage === 'structural';
+  let size = alone ? 1 : queue.length;
   let importsChecked = false;
   const undecided = (entry, message) => {
     for (const segment of entry.segments) {
@@ -802,7 +807,7 @@ function compileTests({
     // The tests after a TS2589 go again in small batches, so that the next one too deep poisons
     // few others; a batch with none doubles the size of the next.
     if (cut !== Number.POSITIVE_INFINITY) size = Math.min(size, SUSPECT_BATCH);
-    else size *= 2;
+    else if (!alone) size *= 2;
   }
   for (const entry of queue) {
     undecided(
