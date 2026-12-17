@@ -9,7 +9,6 @@ import { mongoDataTypeEntries } from './data-type-entries';
 import { mongoTextDataTypes } from './data-types';
 import { mongoNowGeneratorIds, mongoNowGenerators } from './date-time-now-generators';
 import { mongoTargetDescriptorMetaRuntime } from './descriptor-meta-runtime';
-import { mongoIdGeneratorDescriptors, mongoIdGeneratorFunctions } from './id-generator-functions';
 
 const mongoTargetDescriptorMetaBase = {
   ...mongoTargetDescriptorMetaRuntime,
@@ -23,7 +22,6 @@ const mongoTargetDescriptorMetaBase = {
     generatorDescriptors: [
       { id: TIMESTAMP_NOW_GENERATOR_ID },
       ...mongoNowGenerators.map(({ id }) => ({ id })),
-      ...mongoIdGeneratorDescriptors,
     ],
   },
   generatorFunctions: [
@@ -34,7 +32,6 @@ const mongoTargetDescriptorMetaBase = {
         singleGeneratorBinding({ codecIds: [codecId], generatorId }),
       ),
     },
-    ...mongoIdGeneratorFunctions,
   ],
 } as const satisfies TargetPackRef<'mongo', 'mongo'>;
 

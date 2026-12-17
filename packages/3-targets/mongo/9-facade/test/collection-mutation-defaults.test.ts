@@ -16,8 +16,6 @@ const contract = defineContract({}, ({ field, model, gen, type }) => ({
         _id: field.scalar(type.ObjectId()),
         title: field.scalar(type.String()),
         createdAt: field.scalar(type.DateTime()).onCreate(gen.now()),
-        slug: field.scalar(type.String()).onCreate(gen.nanoid(10)),
-        token: field.scalar(type.String()).onCreate(gen.uuid(7)),
       },
     }),
   },
@@ -43,7 +41,7 @@ function recordingRuntime(): { runtime: MongoQueryExecutor; plans: MongoQueryPla
 }
 
 describe('a collection created from a context', () => {
-  it('fills the generated date and identifier fields of the context contract on create', async () => {
+  it('fills the generated fields of the context contract on create', async () => {
     const { context } = mongoStatic({ contract });
     const { runtime, plans } = recordingRuntime();
     const posts = createMongoCollection({ context, runtime }, 'Post');
@@ -54,13 +52,6 @@ describe('a collection created from a context', () => {
       document: {
         title: { value: 'Hello' },
         createdAt: { codecId: 'mongo/date@1', value: expect.any(Date) },
-        slug: { codecId: 'mongo/string@1', value: expect.stringMatching(/^[\w-]{10}$/) },
-        token: {
-          codecId: 'mongo/string@1',
-          value: expect.stringMatching(
-            /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-          ),
-        },
       },
     });
   });
