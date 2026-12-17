@@ -167,7 +167,7 @@ function databasePoliciesRead(
 type PoliciesShown =
   | { readonly kind: 'read'; readonly policies: DatabasePolicies }
   | { readonly kind: 'corrupt'; readonly error: CliStructuredError }
-  | { readonly kind: 'unreadable'; readonly code: string; readonly location: string };
+  | { readonly kind: 'unreadable'; readonly code: string; readonly databaseConfigLocation: string };
 
 /** Reads the policies to show them. A failed read, refused or not, is shown and never fails the command; policies that are not valid are a fault in the database, which status warns of; a fault in Prisma's own code still fails it. */
 async function policiesToShow(
@@ -179,10 +179,10 @@ async function policiesToShow(
     config = await database.readConfig();
   } catch (error) {
     if (!CliStructuredError.is(error)) throw error;
-    return { kind: 'unreadable', code: error.code, location: databaseConfigLocation };
+    return { kind: 'unreadable', code: error.code, databaseConfigLocation };
   }
   if (!config.ok) {
-    return { kind: 'unreadable', code: config.failure.code, location: databaseConfigLocation };
+    return { kind: 'unreadable', code: config.failure.code, databaseConfigLocation };
   }
   const read = databasePoliciesRead(config, databaseConfigLocation);
   return read.ok
@@ -424,7 +424,9 @@ function policiesRows(
 ): readonly { readonly label: string; readonly value: string }[] {
   if (policies === undefined || policies.kind === 'corrupt') return [];
   if (policies.kind === 'unreadable') {
-    return [{ label: 'policies', value: `could not be read from ${policies.location}` }];
+    return [
+      { label: 'policies', value: `could not be read from ${policies.databaseConfigLocation}` },
+    ];
   }
   const { change, dataProtection } = policies.policies;
   return [
@@ -941,7 +943,10 @@ export const migrationStatusCommand = defineOrmCommand({
         ...ifDefined(
           'policiesUnreadable',
           policiesShown?.kind === 'unreadable'
-            ? { code: policiesShown.code, location: policiesShown.location }
+            ? {
+                code: policiesShown.code,
+                databaseConfigLocation: policiesShown.databaseConfigLocation,
+              }
             : undefined,
         ),
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),

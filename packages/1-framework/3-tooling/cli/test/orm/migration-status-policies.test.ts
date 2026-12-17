@@ -167,7 +167,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     expect(result).toMatchObject({
       policiesUnreadable: {
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-        location: 'the table prisma.config',
+        databaseConfigLocation: 'the table prisma.config',
       },
     });
   });
@@ -204,7 +204,10 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       });
       if (json) {
         expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
-          policiesUnreadable: { code: 'CLI.UNEXPECTED', location: 'the table prisma.config' },
+          policiesUnreadable: {
+            code: 'CLI.UNEXPECTED',
+            databaseConfigLocation: 'the table prisma.config',
+          },
         });
       } else {
         expect(stripAnsi(run.stdout + run.stderr)).toMatch(

@@ -114,14 +114,14 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "The code of the error the read failed with, such as `CONTRACT.DATABASE_POLICIES_READ_FAILED` for a role that may not read them"
+          "description": "The code of the error the read of the policies failed with. An open set: a later release may add values. Known values: CONTRACT.DATABASE_POLICIES_READ_FAILED, for a role that may not read them, CLI.UNEXPECTED, and any DRIVER.* code"
         },
-        "location": {
+        "databaseConfigLocation": {
           "type": "string",
-          "description": "Where the database keeps its policies"
+          "description": "Where the database keeps its policies, as a phrase for a person to read, the one error messages use, such as \"the table prisma.config\"; not an identifier"
         }
       },
-      "required": ["code", "location"]
+      "required": ["code", "databaseConfigLocation"]
     },
     "policyDifferences": {
       "type": "array",

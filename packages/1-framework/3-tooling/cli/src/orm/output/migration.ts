@@ -115,9 +115,11 @@ export const migrationStatusOutput = type({
   ),
   'policiesUnreadable?': type({
     code: type('string').describe(
-      'The code of the error the read failed with, such as `CONTRACT.DATABASE_POLICIES_READ_FAILED` for a role that may not read them',
+      'The code of the error the read of the policies failed with. An open set: a later release may add values. Known values: CONTRACT.DATABASE_POLICIES_READ_FAILED, for a role that may not read them, CLI.UNEXPECTED, and any DRIVER.* code',
     ),
-    location: type('string').describe('Where the database keeps its policies'),
+    databaseConfigLocation: type('string').describe(
+      'Where the database keeps its policies, as a phrase for a person to read, the one error messages use, such as "the table prisma.config"; not an identifier',
+    ),
   }).describe(
     'Present when the database was read but the read of its policies failed. It is not a warning; a finding reports the failure only when the status needs the policies',
   ),
