@@ -90,6 +90,7 @@ Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgen
 
 ## Changes of 2026-12-17
 
+- Stream 6, row 9 (whether dates, times and durations read as values an application can compute with before GA) moves from Will to Serhii, with TML-3828 (Will).
 - The deprecated type names are removed before GA (stream 6, row 12; Will). These are ten names renamed during the release candidates, each still accepted with a warning: PostgreSQL's `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, MongoDB's `Int64`, SQLite's `BigIntNumber`, and `sql.String` on every SQL database. Reason: under the compatibility policy, a replaced GA API keeps working until the next major, so a PostgreSQL name still present at `8.0.0` would stay for all of Prisma 8. Removing them now means 8.0.0 starts with one name per type. Users upgrading from a release candidate rewrite each name, as the upgrade instructions for the release that renamed it already say. ADR 257's "one release line" is reworded to match: a name renamed during the release candidates is removed before `8.0.0`; after `8.0.0` the compatibility policy decides.
 
 ## Changes of 2026-12-15
