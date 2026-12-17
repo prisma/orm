@@ -240,6 +240,8 @@ Do the steps in this order.
    | [`docs/oss/governance.md`](./governance.md) | Remove or rewrite "Release-candidate status". |
    | [`.github/ISSUE_TEMPLATE/bug_report.yml`](../../.github/ISSUE_TEMPLATE/bug_report.yml) | It asks for "the latest release candidate", mentions "`8.0.0` final", and its example version is `8.0.0-rc.1`. |
    | The README of every package under `packages/9-public/@prisma/` | The note at the top says how the package is published "until release 8.0". The five database packages also give the install rule for release candidates. |
+   | The [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md), with `KINDS` in [`.github/workflows/scripts/kind-of-change.mjs`](../../.github/workflows/scripts/kind-of-change.mjs) | The **Breaking change** box says it is allowed "before release 8.0". Rewrite it as allowed only in a new major version or to something below GA. Change the script and the template together; a test checks they match. |
+   | [`docs/releases/README.md`](../releases/README.md) | Its section list and "Kinds of change" say what is allowed "before release 8.0" and "from release 8.0". Rewrite them as what is true now. |
    | The [`publish-npm-version`](../../skills-contrib/publish-npm-version/SKILL.md) and [`draft-release-notes`](../../skills-contrib/draft-release-notes/SKILL.md) skills | Their introductions describe release candidates only. Say that a release is now a minor of Prisma 8. |
 
 7. **Do a dry run, then merge.**

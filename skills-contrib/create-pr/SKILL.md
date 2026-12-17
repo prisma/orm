@@ -75,15 +75,6 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
 
 1. **`## Linked issue`** — the template header, used instead of a bare close-line. The template asks for a GitHub issue here; a maintainer PR puts the Linear ticket in the same place: a single `Fixes $TICKET_ID ([Linear](https://linear.app/...))` line when the PR completes the ticket, so Linear closes it on merge (`Part of $TICKET_ID ([Linear](...))` when more PRs will follow, which links without closing). Keep the ticket ID as plain text straight after the keyword, because that is what Linear matches; the link after it is for reviewers. When a GitHub issue exists, add `Fixes #N` as well if the PR completes it, or `Refs #N` if more PRs will follow, plus links to any prerequisite or follow-up PRs and the Linear tickets they close. Keep it short — three lines max.
 
-   **`## Kind of change`** — copy the template's boxes and tick every kind of change the PR contains, at least one; also tick **Rejects input that an earlier release accepted** when it applies. The release notes list each change under its kind, so a wrong tick puts the change in the wrong section, or leaves it out. The `Kind of change stated` check fails the PR until a kind is ticked. Choose from the diff, not the title:
-
-   - **No change to behaviour** only when nothing a user can observe changes: refactoring, tests, docs, CI, internal code.
-   - **Addition** for something new, with existing behaviour unchanged.
-   - **Bug fix** when the old behaviour was a mistake against the docs or the plain intent; **Breaking change** when it changes behaviour the docs describe; **Change to undocumented detail** when the docs describe neither, such as the SQL Prisma sends or an error message's wording.
-   - **Security fix** and **Dropped support** (a Node.js, TypeScript, database or driver version whose maker has ended support) as they say.
-
-   [Kinds of change](../../docs/releases/README.md#kinds-of-change) has the full definitions. If you cannot tell which applies, tick the one you think most likely and say why under `## Reviewer notes`.
-
    **`## Skill update`** — name the agent skill the change teaches. Reserve `n/a — internal only` for changes that are purely internal or a refactor with no user-visible delta; a user-facing change that teaches no existing skill still needs a sentence saying why no update is required. The template checklist asks you to confirm this section, so a body without it cannot tick that box truthfully.
 
 2. **`## At a glance`** — a copy-pasteable code sample from real code in the branch (not invented, not pseudocode) that demonstrates the change in user-observable terms. Below the code, one short sentence that grounds the "before" state if relevant.
@@ -93,6 +84,16 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
    - For PRs that ship a system rather than a behavior change (e.g. a new agent skill, a new CI gate, a new mechanism), the at-a-glance can show the artefact's *eventual* on-disk shape with a one-line note that the PR ships a placeholder. The point is grounding, not literal accuracy.
 
 3. **`## Decision` (or `## The decision`)** — lead with what we decided. State the deliverable in one paragraph or a short numbered list. If the PR carries more than one substantive piece (e.g. a feature + an enabling framework change), enumerate them so the reader can't miss any. Link to ADRs inline at the points they matter.
+
+   **`## Kind of change`** — directly after `## Decision`, which plays the part of the template's `## Summary`; the template puts this section after its summary. Copy the template's boxes and tick every kind of change the PR contains, at least one; also tick **Rejects input that an earlier release accepted** when it applies. The release notes list each change under its kind, so a wrong tick puts the change in the wrong section, or leaves it out. The `Kind of change stated` check fails the PR until a kind is ticked, and fails it when **No change to behaviour** is ticked with any other box. Choose from the diff, not the title's type:
+
+   - **No change to behaviour** only when nothing a user can observe changes: refactoring, tests, docs, CI, internal code. Tick nothing else with it.
+   - **New feature** for something new, with existing behaviour unchanged.
+   - **Bug fix** when the old behaviour was a mistake, against the reference documentation or the plain intent; **Breaking change** when it changes behaviour the reference documentation describes; **Change to undocumented detail** when the reference documentation does not describe it, such as the SQL Prisma sends or an error message's wording.
+   - **Security fix** and **Dropped support** (a Node.js, TypeScript, database or driver version whose maker has ended support) are exceptions of their own: tick them instead of **Breaking change**, never with it.
+   - Rejecting input is a breaking change if the reference documentation described the input as accepted; otherwise it is a bug fix or a change to undocumented detail. See [Rejected input](../../docs/releases/README.md#rejected-input).
+
+   [Kinds of change](../../docs/releases/README.md#kinds-of-change) has the full definitions. If you cannot tell which applies, tick the one you think most likely and say why under `## Notes for the reviewer`.
 
 4. **`## How it fits together`** — the narrative, built bit by bit. 3–6 numbered steps that walk the reader from substrate to delivery. Each step should have a clear job (e.g. "lift the substrate", "add the codecs", "widen the operator surface", "prove against live infra"). Inline ADR links where relevant.
 
@@ -191,7 +192,7 @@ Open the PR directly — **do not ask the user to confirm the title or body firs
 
 1. Don't paste diff stats or long file lists — focus on intention and semantics.
 2. Don't write reviewer-coaching phrases ("anchor", "read this first", etc.). Prefer a normal narrative.
-3. Don't open the description with prose — after `## Linked issue`, the body must move straight into `## At a glance` and its real code sample.
+3. Don't open the description with prose — after `## Linked issue`, the body must move straight into `## At a glance` and its real code sample. `## Kind of change` comes after `## Decision`, not before `## At a glance`.
 4. Don't bury substantive secondary changes (e.g. framework reorders alongside a feature) — enumerate them in `## Decision`.
 5. Don't end the description with "non-goals" — end with `## Alternatives considered`, framed as decisions you weighed.
 6. Don't ask the user to confirm the PR title or body — open the PR. They can ask you to edit it after.

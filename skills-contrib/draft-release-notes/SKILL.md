@@ -89,6 +89,8 @@ gh api "repos/prisma/orm/commits/<sha>/pulls" \
 
 Use `--first-parent` so squash-merged PRs each show up as one commit; cross-check against `gh pr list` so you do not miss a PR or double-count.
 
+A first-parent commit with no PR still belongs in the notes. The usual case is a security fix merged from a private security advisory, which has no public PR and so no `## Kind of change` section. Judge its kind from its diff and the advisory, and never drop it for lacking a PR or a kind.
+
 ### 3. Resolve opaque titles via Linear context
 
 When a PR title is an internal shorthand (`TML-NNNN: <terse handle>`), read the referenced Linear issue (via the Linear MCP) to understand **what changed for the user**. This is enrichment only — re-read Rule 1 before writing anything. Summarize the outcome in your own public words; cite the PR, never the ticket.
@@ -99,8 +101,8 @@ Each pull request ticks, in its `## Kind of change` section, every kind of chang
 
 Check the kinds against the diff. Judge the kind yourself from the diff, title and Linear context when:
 
-- the description has no `## Kind of change` section, as for pull requests merged before the section existed and for bot pull requests, which the check skips;
-- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the docs describe;
+- the description has no `## Kind of change` section, as for pull requests merged before the section existed, bot pull requests, which the check skips, and fixes merged from a private security advisory, which have no public pull request;
+- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the reference documentation describes;
 - the diff rejects input an earlier release accepted (new validation, a removed option, a stricter parser) and **Rejects input that an earlier release accepted** is not ticked.
 
 Keep a list of every pull request whose kind you judged, with the kind you chose and why. It goes in the release pull request's description (see [`publish-npm-version`](../publish-npm-version/SKILL.md), step 10), so the reviewer checks those choices first.
@@ -111,18 +113,18 @@ The [compatibility policy](../../docs/oss/versioning.md#what-stays-compatible) p
 
 - A pull request whose only kind is **No change to behaviour** gets no entry. It is dropped silently: there is no "internal changes" catch-all section.
 - Every other pull request gets an entry. Related small changes may share one entry that links each pull request.
-- A **Security fix** is always listed, under Security fixes.
-- A change that rejects input an earlier release accepted is never left out. Its entry starts with **Now rejected:** and says what to write instead.
+- A **Security fix** always has an entry under Security fixes. When it changes behaviour the reference documentation describes, it has a second entry under Breaking changes that says what to do. Link the advisory; if it is not yet published, say that it will be linked once published.
+- A change that rejects input an earlier release accepted is never left out. Its entry starts with **Now rejected:** and says what to write instead. [Rejected input](../../docs/releases/README.md#rejected-input) says which kind it is.
 
-A pull request with several kinds goes in the section of its kind that comes first in the order below. Give it a second entry only when its parts are separate changes a reader would look for in different sections.
+Apart from security fixes, a pull request with several kinds goes in the section of its kind that comes first in the order below. Give it a second entry only when its parts are separate changes a reader would look for in different sections.
 
 ### 6. Categorize into the fixed section order
 
 Write the entries under the fixed section order from [`docs/releases/README.md`](../../docs/releases/README.md), **omitting any section with no entries**:
 
-1. **Breaking changes** — kind "Breaking change". Say what the reader must *do*, not just what changed.
+1. **Breaking changes** — kind "Breaking change", and the second entry of a security fix that changes described behaviour. Say what the reader must *do*, not just what changed. From release 8.0, name the package or API and its maturity level, because only something below GA may break within a major.
 2. **Security fixes** — kind "Security fix".
-3. **Features** — kind "Addition".
+3. **Features** — kind "New feature".
 4. **Bug fixes** — kind "Bug fix".
 5. **Changes to undocumented detail** — kind "Change to undocumented detail". Say what a reader who relied on the old detail sees now.
 6. **Dropped support** — kind "Dropped support". Say what to upgrade to.
@@ -223,7 +225,7 @@ Cutting `v0.12.0` from `origin/main` (previous stable tag `v0.11.0`).
 1. `PREV_TAG=$(git describe --abbrev=0 --tags --match 'v[0-9]*' --exclude '*-dev.*' --exclude '*-beta.*')` → `v0.11.0`.
 2. `git log --first-parent --oneline v0.11.0..HEAD` lists 14 merged PRs. `gh pr list --state merged --base main --json number,title,author,labels,mergedAt,body` resolves their metadata and descriptions.
 3. PR #1240's title is `TML-2536: contract deserializer seam`. Read TML-2536 in Linear → the user-facing outcome is "contract deserialization now goes through an explicit adapter seam". Write that outcome in public words; cite #1240, not TML-2536.
-4. Kinds: #1240 ticks **Breaking change** and its diff changes the contract format, which agrees. A CI-cache tweak (#1237) and a test-only refactor (#1239) tick **No change to behaviour**. A new `includeMany` capability (#1234) ticks **Addition**. #1242, merged before the section existed, has no `## Kind of change` section; its diff stops `returning()` throwing on null values, so you judge it a **Bug fix** and list it for the release pull request's description. First-time contributor @somebody on #1238.
+4. Kinds: #1240 ticks **Breaking change** and its diff changes the contract format, which agrees. A CI-cache tweak (#1237) and a test-only refactor (#1239) tick **No change to behaviour**. A new `includeMany` capability (#1234) ticks **New feature**. #1242, merged before the section existed, has no `## Kind of change` section; its diff stops `returning()` throwing on null values, so you judge it a **Bug fix** and list it for the release pull request's description. First-time contributor @somebody on #1238.
 5. Entries: #1237 and #1239 change no behaviour, so they get none. Every other PR gets one.
 6. Categorize: Breaking changes (#1240) → Features (#1234) → Bug fixes (#1242) → New contributors (@somebody, #1238).
 7. The breaking change's transition is `0.11-to-0.12`. The recipe dir `skills/prisma-8/upgrading/app/upgrades/0.11-to-0.12/` exists in the checkout → the breaking note links it as a tag-pinned URL, `https://github.com/prisma/orm/blob/v0.12.0/skills/prisma-8/upgrading/app/upgrades/0.11-to-0.12/`. (If it were absent, return to release preparation before finalizing notes.)

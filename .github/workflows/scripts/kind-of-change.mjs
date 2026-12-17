@@ -4,46 +4,57 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { outsideFences } from './api-changes.mjs';
+import { sectionOf } from './description-sections.mjs';
 
-export const SECTION = '## Kind of change';
+export const TITLE = 'Kind of change';
+export const SECTION = `## ${TITLE}`;
+
+// Pull requests opened before the check existed pass while their description has no section.
+export const CUTOFF = '2026-12-18T00:00:00Z';
+
+export const NO_CHANGE = 'No change to behaviour';
 
 export const KINDS = [
   {
-    label: 'No change to behaviour',
-    detail: 'refactoring, tests, docs, CI or internal code.',
+    label: NO_CHANGE,
+    detail:
+      'refactoring, tests, docs, CI or internal code; nothing a user can observe changes. Tick no other box with it.',
   },
   {
-    label: 'Addition',
-    detail: 'a new API, command, option or feature. Existing behaviour is unchanged.',
+    label: 'New feature',
+    detail: 'a new API, command, option or capability. Existing behaviour is unchanged.',
   },
   {
     label: 'Bug fix',
-    detail: 'behaviour now matches what the documentation describes or what was intended.',
+    detail:
+      'the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended.',
   },
   {
     label: 'Change to undocumented detail',
     detail:
-      'detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, the wording of an error message, human-readable output, or timing.',
+      'changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, the wording of an error message, human-readable output, or timing.',
   },
   {
     label: 'Security fix',
-    detail: 'fixes a vulnerability, even when that changes described behaviour.',
+    detail:
+      'fixes a vulnerability. Tick it instead of Breaking change, even when the fix changes behaviour the reference documentation describes.',
   },
   {
     label: 'Dropped support',
     detail:
-      'for a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it.',
+      'drops a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it. Tick it instead of Breaking change.',
   },
   {
     label: 'Breaking change',
-    detail: 'allowed only before release 8.0, in a new major version, or to something below GA.',
+    detail:
+      'changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only before release 8.0, in a new major version, or to something below GA.',
   },
 ];
 
 export const REJECTS_INPUT = {
   label: 'Rejects input that an earlier release accepted',
-  detail: 'config, schema, CLI arguments or query input that worked before now fails.',
+  detail:
+    'config, schema, CLI arguments or query input that worked before now fails. Tick a kind above as well.',
 };
 
 const box = ({ label, detail }) => `- [ ] **${label}**: ${detail}`;
@@ -60,22 +71,6 @@ export const SECTION_TEMPLATE = [
 
 const BOX = /^\s{0,3}[-*+]\s+\[([ xX])\]\s+(.*)$/;
 
-function sectionOf(body) {
-  const lines = (body ?? '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .split('\n');
-  const prose = outsideFences(lines);
-  const start = lines.findIndex(
-    (line, i) => prose[i] && /^##\s+Kind of change\s*#*\s*$/i.test(line.trim()),
-  );
-  if (start === -1) return undefined;
-  const end = lines.findIndex((line, i) => i > start && prose[i] && /^#{1,2}\s/.test(line.trim()));
-  return lines
-    .slice(start + 1, end === -1 ? undefined : end)
-    .filter((_, i) => prose[start + 1 + i]);
-}
-
 function startsWithLabel(text, label) {
   const plain = text
     .replace(/\*\*|__/g, '')
@@ -86,10 +81,10 @@ function startsWithLabel(text, label) {
 }
 
 export function checkDescription(body) {
-  const section = sectionOf(body);
+  const section = sectionOf(body, TITLE);
   if (section === undefined) return { section: false, kinds: [], rejectsInput: false };
-  const ticked = section.flatMap((line) => {
-    const match = BOX.exec(line);
+  const ticked = section.flatMap(({ text, prose }) => {
+    const match = prose ? BOX.exec(text) : null;
     return match !== null && match[1] !== ' ' ? [match[2]] : [];
   });
   const isTicked = (label) => ticked.some((text) => startsWithLabel(text, label));
@@ -100,13 +95,26 @@ export function checkDescription(body) {
   };
 }
 
-export function failureMessage({ section }) {
-  const problem = section
-    ? `The "${SECTION}" section of the description ticks no kind of change.`
-    : `The description has no "${SECTION}" section.`;
+function problemOf({ section, kinds, rejectsInput }) {
+  if (!section) return `The description has no "${SECTION}" section.`;
+  if (kinds.length === 0 && rejectsInput) {
+    return `The "${SECTION}" section ticks only "${REJECTS_INPUT.label}". That box is ticked in addition to a kind of change, not instead of one.`;
+  }
+  if (kinds.length === 0)
+    return `The "${SECTION}" section of the description ticks no kind of change.`;
+  if (kinds.includes(NO_CHANGE) && (kinds.length > 1 || rejectsInput)) {
+    const others = kinds.filter((kind) => kind !== NO_CHANGE);
+    if (rejectsInput) others.push(REJECTS_INPUT.label);
+    return `The "${SECTION}" section ticks "${NO_CHANGE}" together with ${others.map((kind) => `"${kind}"`).join(', ')}. A pull request either changes no behaviour or changes it, so untick one of them.`;
+  }
+  return undefined;
+}
+
+export function failureMessage(result) {
   return [
-    problem,
+    problemOf(result),
     'Tick every kind of change this pull request contains, at least one, by changing `[ ]` to `[x]`. The release notes list each change under its kind. docs/releases/README.md, under "Kinds of change", says how to choose.',
+    'Editing the description runs this check again. Re-running this run does not help: it reads the description as it was when the run started.',
     `\`\`\`markdown\n${SECTION_TEMPLATE}\n\`\`\``,
   ].join('\n\n');
 }
@@ -118,7 +126,14 @@ export function run({ event }) {
     return { ok: true, message: `Skipped: ${author} is a bot account.` };
   }
   const result = checkDescription(pullRequest.body);
-  if (result.kinds.length > 0) {
+  if (!result.section && Date.parse(pullRequest.created_at) < Date.parse(CUTOFF)) {
+    return {
+      ok: true,
+      message: `Passed without a "${SECTION}" section, because this pull request was opened before the check started on ${CUTOFF}. Add the section so the release notes list the change under its kind:\n\n\`\`\`markdown\n${SECTION_TEMPLATE}\n\`\`\``,
+      notice: true,
+    };
+  }
+  if (problemOf(result) === undefined) {
     return { ok: true, message: `Kind of change: ${result.kinds.join(', ')}.` };
   }
   return { ok: false, message: failureMessage(result) };
@@ -127,14 +142,18 @@ export function run({ event }) {
 function main() {
   const { GITHUB_EVENT_PATH, GITHUB_STEP_SUMMARY } = process.env;
   const result = run({ event: JSON.parse(readFileSync(GITHUB_EVENT_PATH, 'utf8')) });
+  const firstLine = result.message.split('\n')[0];
   if (result.ok) {
+    if (result.notice) console.log(`::notice title=Kind of change not stated::${firstLine}`);
     console.log(result.message);
-    return;
+  } else {
+    console.log(`::error title=Kind of change not stated::${firstLine}`);
+    console.error(result.message);
+    process.exitCode = 1;
   }
-  console.log(`::error title=Kind of change not stated::${result.message.split('\n')[0]}`);
-  console.error(result.message);
-  if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${result.message}\n`);
-  process.exitCode = 1;
+  if (GITHUB_STEP_SUMMARY && (!result.ok || result.notice)) {
+    appendFileSync(GITHUB_STEP_SUMMARY, `${result.message}\n`);
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

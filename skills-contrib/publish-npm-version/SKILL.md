@@ -42,7 +42,7 @@ The skill does **not** require the maintainer to be on `main` or to have a clean
 Before invoking this skill, confirm:
 
 1. The maintainer can fetch from `origin` (`git fetch origin main` succeeds).
-2. You are ready to draft the release notes for this bump. The [`draft-release-notes`](../draft-release-notes/SKILL.md) skill (invoked in step 8 below) enumerates the merged PRs since the previous actual published stable/RC tag and surfaces the release-notes-worthy changes — including any breaking changes — so this no longer rests on the maintainer's unaided recollection. If you already know of an in-flight breaking change that must be called out, note it so the authoring step gives it prominence.
+2. You are ready to draft the release notes for this bump. The [`draft-release-notes`](../draft-release-notes/SKILL.md) skill (invoked in step 8 below) enumerates the merged PRs since the previous actual published stable/RC tag and lists every change to behaviour by kind — including any breaking changes — so this no longer rests on the maintainer's unaided recollection. If you already know of an in-flight breaking change that must be called out, note it so the authoring step gives it prominence.
 
 If either precondition is unmet, stop and surface the issue. Do **not** try to auto-resolve.
 

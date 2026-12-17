@@ -24,40 +24,50 @@ These files are drafted automatically by the [`draft-release-notes`](../../skill
 
 The section order is: **Breaking changes → Security fixes → Features → Bug fixes → Changes to undocumented detail → Dropped support → Known problems → New contributors**.
 
-1. **Breaking changes**: API removals or renames, semantic changes to existing APIs, contract-format changes. Say what the reader must *do*, not just what changed. From release 8.0 these are allowed only in a new major version or to something below GA.
-2. **Security fixes**: every security fix the release ships, always listed. Say who is affected and link the advisory once it is published.
-3. **Features**: additions, such as a new API, command, option or capability.
-4. **Bug fixes**: behaviour that was a mistake and now works as the documentation describes or as was intended.
+1. **Breaking changes**: changes or removals of behaviour the reference documentation describes, such as API removals or renames and contract-format changes. Say what the reader must *do*, not just what changed. From release 8.0 these are allowed only in a new major version or to something below GA, so in an 8.x release every entry names the package or API and its maturity level, for example "`@prisma/orm-mongo` (Early Access)".
+2. **Security fixes**: every security fix the release ships, always listed. Say who is affected. Link the advisory; if it is not yet published when the notes are written, say that the advisory will be linked here once it is published.
+3. **Features**: new features, such as a new API, command, option or capability.
+4. **Bug fixes**: behaviour that was a mistake and now works as the reference documentation describes or as was intended.
 5. **Changes to undocumented detail**: changes to detail the reference documentation does not describe, such as the SQL Prisma sends or the wording of an error message. Say what a reader who relied on the old detail sees now.
 6. **Dropped support**: versions of Node.js, TypeScript, a database or a driver that Prisma no longer supports because their maker has ended support. Say what to upgrade to.
 7. **Known problems**: defects the release is known to ship with and does not fix. Say what the reader sees and what to do, and whether the problem is new in the release. Most releases have none.
 8. **New contributors**: first-time contributors, with the PR that welcomed them.
 
-Pull requests that change no behaviour are left out. Every other pull request has an entry, though related small ones may share one.
+Pull requests that change no behaviour are left out. Every other pull request has an entry, though related small ones may share one. A pull request with several kinds goes in the section of its kind that comes first in this order, with two exceptions:
 
-An entry for a change that rejects input an earlier release accepted starts with **Now rejected:**, in whichever section its kind puts it, and says what to write instead. These entries are never left out, because they are the ones that stop an application working after an upgrade.
+- A security fix always has an entry under Security fixes. When it changes behaviour the reference documentation describes, it has a second entry under Breaking changes that says what to do.
+- A pull request whose parts are separate changes a reader would look for in different sections gets an entry in each.
+
+An entry for a change that rejects input an earlier release accepted starts with **Now rejected:**, in whichever section its kind puts it, and says what to write instead. These entries are never left out, because they are the ones that stop an application working after an upgrade. [Rejected input](#rejected-input) says which kind such a change is.
 
 ## Kinds of change
 
-Every pull request ticks, in its `## Kind of change` section, every kind of change it contains, at least one. The [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) has the boxes, and the `Kind of change stated` check fails a pull request that ticks none. Pull requests opened by bot accounts, such as Dependabot, are not checked. The release notes put each change in the section for its kind, so the notes show which of the exceptions in [What stays compatible](../oss/versioning.md#what-stays-compatible) allowed it.
+Every pull request ticks, in its `## Kind of change` section, every kind of change it contains, at least one. The [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) has the boxes. The `Kind of change stated` check fails a pull request that ticks none, or that ticks **No change to behaviour** with any other box. Pull requests opened by bot accounts, such as Dependabot, are not checked. The release notes put each change in the section for its kind, so the notes show which of the exceptions in [What stays compatible](../oss/versioning.md#what-stays-compatible) allowed it.
+
+Every definition below turns on the **reference documentation**: the precise description of each API, command, file format and error code. Until it is complete, the author and the reviewer judge what it describes from the docs on prisma.io, the package READMEs and the published skills.
 
 | Kind | Release-notes section | Tick it when |
 | --- | --- | --- |
-| No change to behaviour | left out | Nothing a user can observe changes: refactoring, tests, docs, CI, internal code, a dependency update that changes nothing users see |
-| Addition | Features | A new API, command, option or feature, with existing behaviour unchanged |
-| Bug fix | Bug fixes | The old behaviour was a mistake: it went against what the documentation describes, or what was plainly intended |
+| No change to behaviour | left out | Nothing a user can observe changes: refactoring, tests, docs, CI, internal code, a dependency update that changes nothing users see. Tick no other box with it |
+| New feature | Features | A new API, command, option or capability, with existing behaviour unchanged |
+| Bug fix | Bug fixes | The old behaviour was a mistake, against what the reference documentation describes or what was plainly intended |
 | Change to undocumented detail | Changes to undocumented detail | Detail the reference documentation does not describe changes: the SQL Prisma sends, the order of rows without `orderBy`, error message wording, human-readable output, timing |
-| Security fix | Security fixes | It fixes a vulnerability, even when that changes described behaviour |
+| Security fix | Security fixes | It fixes a vulnerability, even when the fix changes behaviour the reference documentation describes |
 | Dropped support | Dropped support | It stops supporting a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it |
-| Breaking change | Breaking changes | It changes or removes described behaviour. Allowed only before release 8.0, in a new major version, or to something below GA |
+| Breaking change | Breaking changes | It changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only before release 8.0, in a new major version, or to something below GA |
 
-Also tick **Rejects input that an earlier release accepted** when config, schema, CLI arguments or query input that worked before now fails, whatever the kind.
+Also tick **Rejects input that an earlier release accepted** when config, schema, CLI arguments or query input that worked before now fails. It is ticked in addition to a kind, never instead of one.
 
 How to choose:
 
 - Tick every kind that applies. A pull request that adds an option and fixes a bug ticks both.
-- The difference between a bug fix, a change to undocumented detail and a breaking change is what the documentation describes. If the old behaviour was a mistake, against what the documentation describes or what was plainly intended, the change is a bug fix. Otherwise, if the documentation described the old behaviour, changing it is a breaking change, and if it did not, the change is to undocumented detail. Until the reference documentation is complete, the author and the reviewer judge what counts as described, from the docs on prisma.io, the package READMEs and the published skills.
+- Security fix and Dropped support are exceptions of their own. Tick them instead of Breaking change, never with it, even when the change alters behaviour the reference documentation describes. Breaking change is for a change to described behaviour that no exception covers.
+- Otherwise, the difference between a bug fix, a change to undocumented detail and a breaking change is what the reference documentation describes. If the old behaviour was a mistake, against the reference documentation or what was plainly intended, the change is a bug fix. If not, and the reference documentation described the old behaviour, changing it is a breaking change. If it did not describe it, the change is to undocumented detail.
 - From release 8.0, a reviewer who sees "Breaking change" ticked checks that the pull request changes only something below GA, or stops it until the next major version.
+
+### Rejected input
+
+A release may reject input an earlier release accepted only when the reference documentation never described that input as accepted. Then the change is a bug fix or a change to undocumented detail, and it also ticks **Rejects input that an earlier release accepted**. If the reference documentation described the input as accepted, rejecting it is a breaking change.
 
 ## Template
 
@@ -70,7 +80,7 @@ Copy this into `docs/releases/v<version>.md` and fill it in, dropping any sectio
 
 ## Breaking changes
 
-- **<short title>** — <what changed and what the reader must do>. See the [migration recipe](https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/app/upgrades/<transition-label>/) and, for extension authors, the [extension migration recipe](https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/extension/upgrades/<transition-label>/) — keep whichever recipes exist for this change. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
+- **<short title>** — <what changed and what the reader must do; from release 8.0, the package or API and its maturity level>. See the [migration recipe](https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/app/upgrades/<transition-label>/) and, for extension authors, the [extension migration recipe](https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/extension/upgrades/<transition-label>/) — keep whichever recipes exist for this change. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
 
   Before:
 
@@ -86,7 +96,7 @@ Copy this into `docs/releases/v<version>.md` and fill it in, dropping any sectio
 
 ## Security fixes
 
-- <who is affected and what the fix changes>. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
+- <who is affected and what the fix changes>. See the [advisory](<advisory URL>), or say it will be linked here once published. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
 
 ## Features
 
