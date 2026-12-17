@@ -213,7 +213,7 @@ describe('db update questions', () => {
   it('says in --json that Prisma brought its own records up to date before nobody could answer', async () => {
     const apply = askThenApply(planQuestions);
     mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-      options.onPrismaContractSpaceApplied?.();
+      options.onPrismaContractSpaceApplied?.({ outcome: 'applied', operationsExecuted: 1 });
       return apply(options);
     });
 

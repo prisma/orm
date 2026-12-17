@@ -252,8 +252,13 @@ describe('db sign', () => {
     it('says in --json that Prisma brought its own records up to date before signing nothing', async () => {
       const dir = await projectDir();
       mocks.dbSign.mockImplementation(
-        async (options: { onPrismaContractSpaceApplied?: () => void }) => {
-          options.onPrismaContractSpaceApplied?.();
+        async (options: {
+          onPrismaContractSpaceApplied?: (applied: {
+            outcome: 'applied';
+            operationsExecuted: number;
+          }) => void;
+        }) => {
+          options.onPrismaContractSpaceApplied?.({ outcome: 'applied', operationsExecuted: 1 });
           return ok({
             changePolicy: ['migrate', 'reconcile'],
             spaces: [failedSpace('app', HASH_A)],

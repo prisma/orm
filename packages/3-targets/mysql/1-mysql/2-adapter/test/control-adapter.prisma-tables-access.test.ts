@@ -211,7 +211,10 @@ describe("MysqlControlAdapter's reads of the Prisma contract space's tables, bes
     };
     await expect(adapter.readSignature(driver, 'app')).rejects.toMatchObject(failed);
     await expect(adapter.readAllSignatures(driver)).rejects.toMatchObject(failed);
-    await expect(adapter.readLedger(driver, 'app')).rejects.toMatchObject(failed);
+    await expect(adapter.readLedger(driver, 'app')).rejects.toMatchObject({
+      ...failed,
+      code: 'CONTRACT.LEDGER_READ_FAILED',
+    });
     await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
       why: expect.stringContaining("for table 'prisma_signatures'"),
