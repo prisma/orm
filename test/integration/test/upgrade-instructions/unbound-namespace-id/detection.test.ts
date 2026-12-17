@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
 
-const APP_GUIDE = 'upgrade-instructions/pending/unbound-namespace-id/app/instructions.md';
+const APP_GUIDE =
+  'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md';
 const EXTENSION_GUIDE =
-  'upgrade-instructions/pending/unbound-namespace-id/extension/instructions.md';
+  'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md';
 
 const matcher = (path: string, id: string) => (content: string) =>
   detectionPatterns(path, id).some((pattern) => pattern.test(content));
