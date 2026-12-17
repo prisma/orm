@@ -20,7 +20,7 @@ changes:
 
 # The renamed type names are removed
 
-Release 8.0.0 starts with one name for each type. The names that were renamed during the release candidates, and kept since then as deprecated aliases that warned with `PSL_DEPRECATED_SCALAR_NAME`, are removed. Each replacement gives the same codec, so rewriting a name does not change the contract.
+Release 8.0 starts with one name for each type. The names that were renamed during the release candidates, and kept since then as deprecated aliases that warned with `PSL_DEPRECATED_SCALAR_NAME`, are removed. Each replacement gives the same codec, so rewriting a name does not change the contract.
 
 | Target | Old name | Write instead |
 | --- | --- | --- |
@@ -45,6 +45,6 @@ Run the script from the project's root:
 node <path to this guide>/scripts/rename-removed-type-names.ts
 ```
 
-It finds each `prisma.config.*`, reads which target it imports, and rewrites the schemas that config reads, including the `contract.prisma` copies in migration folders, and the TypeScript contracts that import a target's `contract-builder` entry. A name is rewritten only on the target where it was renamed: SQLite's `Real` and MySQL's types are current names and stay. Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, are left alone. A schema that declares its own model, type or enum with an old name keeps that name, and the script prints a line for it.
+It finds each `prisma.config.*`, reads which target it imports, and rewrites the schemas that config reads and the TypeScript and JavaScript contracts that import a target's `contract-builder` entry. It also rewrites the `contract.prisma` copies in migration folders, so they match the schema. No command reads those copies, and they are not part of a migration's hash, so rewriting them changes no migration and fails no check. A name is rewritten only on the target where it was renamed: SQLite's `Real` and MySQL's types are current names and stay. Schemas with a `datasource` block, which are Prisma 6 or Prisma 7 schemas, are left alone. A schema that declares its own model, type or enum with an old name keeps that name, and the script prints a line for it.
 
 The detection cannot tell which target a file is for, so it also matches SQLite's `Real`; the script leaves that name as it is. Update comments and documentation that name an old type the same way. Then re-emit the contract with `prisma contract emit`: it is the same as before.

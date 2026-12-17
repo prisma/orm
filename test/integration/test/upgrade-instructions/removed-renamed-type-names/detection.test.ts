@@ -52,3 +52,21 @@ describe.each(Object.entries(GUIDES))('the %s guide', (_, guide) => {
     ]).toEqual([true, true, false, false]);
   });
 });
+
+describe('the extension guide', () => {
+  const matches = (content: string) =>
+    detectionPatterns(GUIDES.extension, 'removed-scalar-type-set-keys').some((pattern) =>
+      pattern.test(content),
+    );
+
+  it('detects a file that reads an exported scalar type set, and not one that only names a type', () => {
+    expect([
+      matches("import { sqliteScalarTypeConstructors } from '@prisma/orm-target-sqlite/target';"),
+      matches('const sql = sqlTargetTypeConstructors({ sizeType }).sql;'),
+      matches(
+        "import { prisma7PostgresBinding } from '@prisma/orm-target-postgres/target/prisma7-binding';",
+      ),
+      matches('field.column(type.IntegerNumber());'),
+    ]).toEqual([true, true, true, false]);
+  });
+});
