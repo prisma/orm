@@ -61,13 +61,12 @@ function inTheBlock(sourceId: string) {
 }
 
 function inAList(sourceId: string, where: string, module: string) {
-  const imports = `import { postgresDriver } from '${module}';`;
   return {
     code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
-    message: `${unavailable} To enable them, add \`...postgresDriver\` to requiredCapabilities ${where}, with its import. ${otherDriver}\n\n${imports}`,
+    message: `${unavailable} To enable them, add \`...postgresDriver\` to requiredCapabilities ${where}, and \`postgresDriver\` to your import from '${module}'. ${otherDriver}`,
     sourceId,
     severity: 'warning',
-    data: { spread: '...postgresDriver', imports },
+    data: { spread: '...postgresDriver', module },
   };
 }
 
@@ -140,7 +139,7 @@ describe('contract emit for a contract that requires no connection capability', 
     ]);
   });
 
-  it('warns a ready source given its list, such as prisma7Schema, to spread the driver list in its options', async () => {
+  it('warns prisma7Schema given its list to spread the driver list in its options', async () => {
     const dir = await newDir();
     const schemaPath = join(dir, 'schema.prisma');
     await writeFile(schemaPath, `datasource db {\n  provider = "postgresql"\n}\n${model}`, 'utf-8');
@@ -150,6 +149,21 @@ describe('contract emit for a contract that requires no connection capability', 
         defineConfig({ contract: prisma7Schema(schemaPath, { requiredCapabilities: postgres17 }) }),
         dir,
       ),
+    ).toEqual([
+      inAList(
+        schemaPath,
+        `in the options of prisma7Schema('${schemaPath}')`,
+        '@internal/postgres/config',
+      ),
+    ]);
+  });
+
+  it('warns any other source given its list to spread the driver list in the options of the contract source', async () => {
+    const dir = await newDir();
+    const schemaPath = await schemaIn(dir, `// use prisma-8\n${model}`);
+
+    expect(
+      await warningsOf(defineConfig({ contract: prismaSchemaSource(schemaPath, postgres17) }), dir),
     ).toEqual([
       inAList(
         schemaPath,

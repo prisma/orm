@@ -1,8 +1,5 @@
 export {
-  besideTheContractPath,
-  type ConnectionCapabilitiesPlace,
-  connectionCapabilitiesNotListed,
-  inDefineContract,
+  type CapabilityListPlace,
   warnWhenNoConnectionCapability,
 } from '../core/connection-capabilities-not-listed';
 export {

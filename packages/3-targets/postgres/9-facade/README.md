@@ -229,7 +229,7 @@ These changes are not specific to a Prisma 7 schema. They apply to any Postgres 
 - `db.context`
 - `db.stack`
 
-Creating a client opens no connection; its only side effects are the warnings `CONTRACT.CAPABILITIES_NOT_PROVIDED`, logged once when the client's connection does not provide a capability the contract requires, and `CONTRACT.CAPABILITIES_NOT_REQUIRED`, logged once when the connection provides a capability the contract does not require, unless `verifyContractSignature: false` is passed, which also turns off the contract signature check (see `log` below). The pool is created on the first query, `db.runtime()` or `db.connect(...)`.
+Creating a client opens no connection and logs nothing. When its runtime is created, on the client's first use, it logs the warnings `CONTRACT.CAPABILITIES_NOT_PROVIDED`, when the client's connection does not provide a capability the contract requires, and `CONTRACT.CAPABILITIES_NOT_REQUIRED`, when the connection provides a capability the contract does not require, each once per process for a contract, unless `verifyContractSignature: false` is passed, which also turns off the contract signature check (see `log` below). The pool is created on the first query, `db.runtime()` or `db.connect(...)`.
 
 The database input is one of `url` (a connection string), `pg` (a `pg.Pool` or `pg.Client`) or `binding` (`{ kind: 'url', url }`, `{ kind: 'pgPool', pool }` or `{ kind: 'pgClient', client }`). Give it to `postgres()`, or leave it out and give it later to `db.connect(...)`, which takes the same input and resolves to the runtime. A `url` can come with a `password` (see [Logging in with a password or a token](#logging-in-with-a-password-or-a-token)).
 
@@ -307,8 +307,8 @@ Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ 
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`. It receives:
 
 - the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
-- the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when the client is created and its connection does not provide a capability the contract requires;
-- the warning `CONTRACT.CAPABILITIES_NOT_REQUIRED`, once, when the client is created and its connection provides a capability the contract does not require, so the features that need it are unavailable;
+- the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when its runtime is created, on the client's first use, and its connection does not provide a capability the contract requires;
+- the warning `CONTRACT.CAPABILITIES_NOT_REQUIRED`, once, when its runtime is created, on the client's first use, and its connection provides a capability the contract does not require, so the features that need it are unavailable;
 - the warnings `lints()` emits for rules whose severity is `warn`;
 - `budgets()` violations, only in `mode: 'permissive'` (see *Running plans and rendering SQL*);
 - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);

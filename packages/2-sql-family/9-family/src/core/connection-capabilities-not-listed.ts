@@ -2,19 +2,26 @@ import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/
 import { CONNECTION } from '@internal/sql-contract/capability-providers';
 import { capabilityKeysProvidedBy } from '@internal/sql-contract/family-wiring';
 
-/** Where the author writes a contract's required capabilities: a Prisma schema's `capabilities` block, or a list in TypeScript `where` names, such as `in defineContract`, whose lists are imported from `module`. */
-export type ConnectionCapabilitiesPlace =
+/**
+ * Where the author writes a contract's required capabilities: a Prisma schema's `capabilities` block, or a TypeScript list whose lists are imported from `module`. The list is in `defineContract`, beside a Prisma schema's `path` in the config, or in the options of `source`, the call that builds the contract source, such as `prisma7Schema('prisma/schema.prisma')`.
+ */
+export type CapabilityListPlace =
   | { readonly kind: 'block' }
-  | { readonly kind: 'list'; readonly where: string; readonly module: string };
+  | { readonly kind: 'defineContract'; readonly module: string }
+  | { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string }
+  | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string };
 
-/** The list in `defineContract`, whose lists are imported from `module`, the target's contract builder. */
-export function inDefineContract(module: string): ConnectionCapabilitiesPlace {
-  return { kind: 'list', where: 'in defineContract', module };
-}
+type ListPlace = Exclude<CapabilityListPlace, { readonly kind: 'block' }>;
 
-/** The list beside a Prisma schema's `path` in the config, whose lists are imported from `module`, the target's config module. */
-export function besideTheContractPath(path: string, module: string): ConnectionCapabilitiesPlace {
-  return { kind: 'list', where: `beside the contract path '${path}' in the config`, module };
+function whereTheListIs(place: ListPlace): string {
+  switch (place.kind) {
+    case 'defineContract':
+      return 'in defineContract';
+    case 'besideTheContractPath':
+      return `beside the contract path '${place.path}' in the config`;
+    case 'sourceOptions':
+      return `in the options of ${place.source}`;
+  }
 }
 
 const UNAVAILABLE =
@@ -25,7 +32,7 @@ const OTHER_DRIVER =
 /** The warning for a contract that requires no connection capability: how to include `driverList`, the name the target supplies the driver's list under, where the author writes the list. */
 export function connectionCapabilitiesNotListed(
   driverList: string,
-  place: ConnectionCapabilitiesPlace,
+  place: CapabilityListPlace,
   sourceId: string,
 ): ContractSourceDiagnostic {
   const diagnostic = { code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED', sourceId } as const;
@@ -39,12 +46,11 @@ export function connectionCapabilitiesNotListed(
     };
   }
   const spread = `...${driverList}`;
-  const imports = `import { ${driverList} } from '${place.module}';`;
   return {
     ...diagnostic,
-    message: `${UNAVAILABLE} To enable them, add \`${spread}\` to requiredCapabilities ${place.where}, with its import. ${OTHER_DRIVER}\n\n${imports}`,
+    message: `${UNAVAILABLE} To enable them, add \`${spread}\` to requiredCapabilities ${whereTheListIs(place)}, and \`${driverList}\` to your import from '${place.module}'. ${OTHER_DRIVER}`,
     severity: 'warning',
-    data: { spread, imports },
+    data: { spread, module: place.module },
   };
 }
 
@@ -52,7 +58,7 @@ export function connectionCapabilitiesNotListed(
 export function warnWhenNoConnectionCapability(
   config: ContractConfig,
   driverList: string,
-  place: ConnectionCapabilitiesPlace,
+  place: CapabilityListPlace,
   path: string,
 ): ContractConfig {
   const { source } = config;

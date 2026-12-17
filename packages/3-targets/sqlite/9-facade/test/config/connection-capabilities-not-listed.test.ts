@@ -37,13 +37,12 @@ const otherDriver =
   "If your application connects with another driver, include that driver's list instead.";
 
 function inAList(sourceId: string, where: string, module: string) {
-  const imports = `import { sqliteDriver } from '${module}';`;
   return {
     code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
-    message: `${unavailable} \`...sqliteDriver\` to requiredCapabilities ${where}, with its import. ${otherDriver}\n\n${imports}`,
+    message: `${unavailable} \`...sqliteDriver\` to requiredCapabilities ${where}, and \`sqliteDriver\` to your import from '${module}'. ${otherDriver}`,
     sourceId,
     severity: 'warning',
-    data: { spread: '...sqliteDriver', imports },
+    data: { spread: '...sqliteDriver', module },
   };
 }
 

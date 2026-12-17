@@ -4,9 +4,7 @@ import {
   defaultContractOutputPath,
 } from '@internal/config/config-types';
 import {
-  besideTheContractPath,
-  type ConnectionCapabilitiesPlace,
-  inDefineContract as listInDefineContract,
+  type CapabilityListPlace,
   typescriptContractEntryWithCapabilities,
   warnWhenNoConnectionCapability,
 } from '@internal/family-sql/contract-entry';
@@ -33,6 +31,7 @@ import {
   defaultRequiredCapabilityLists,
   driverCapabilityList,
 } from '../contract/default-required-capability-lists';
+import { capabilityListPlaceOf } from './capability-list-places';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { configModule, moduleBase } from './module-base';
 import {
@@ -78,22 +77,27 @@ interface UntypedEntry {
   readonly requiredCapabilities?: RequiredCapabilities;
 }
 
-const inTheBlock: ConnectionCapabilitiesPlace = { kind: 'block' };
+const inTheBlock: CapabilityListPlace = { kind: 'block' };
 
-const inDefineContractList = listInDefineContract(contractBuilderModule);
+const listInDefineContract: CapabilityListPlace = {
+  kind: 'defineContract',
+  module: contractBuilderModule,
+};
 
-/** A Prisma schema given no list takes it from its `capabilities` block; any other source takes it from `defineContract`, or from the options it was given. */
+/** A Prisma schema given no list takes it from its `capabilities` block; any other source takes it from `defineContract`, or from the options of the call that built it, which `prisma7Schema` records. */
 function placeOfReadySource(
   contract: ContractConfig,
   rebuild: SourceRebuild | undefined,
-): ConnectionCapabilitiesPlace {
+): CapabilityListPlace {
   if (rebuild?.kind === 'schema') return inTheBlock;
-  if (contract.source.format === 'typescript') return inDefineContractList;
-  return {
-    kind: 'list',
-    where: 'in the options of the contract source given to defineConfig',
-    module: configModule,
-  };
+  if (contract.source.format === 'typescript') return listInDefineContract;
+  return (
+    capabilityListPlaceOf(contract.source) ?? {
+      kind: 'sourceOptions',
+      source: 'the contract source given to defineConfig',
+      module: configModule,
+    }
+  );
 }
 
 function isContractEntry(contract: object): contract is UntypedEntry {
@@ -117,7 +121,7 @@ function contractConfigFromEntry(
         hasDefaultRequiredCapabilities,
       ),
       driverCapabilityList,
-      inDefineContractList,
+      listInDefineContract,
       entry.path,
     );
   }
@@ -144,7 +148,9 @@ function contractConfigFromEntry(
   return warnWhenNoConnectionCapability(
     warnWhenPrismaSchemaDefaulted(config, entry.path),
     driverCapabilityList,
-    listed === undefined ? inTheBlock : besideTheContractPath(entry.path, configModule),
+    listed === undefined
+      ? inTheBlock
+      : { kind: 'besideTheContractPath', path: entry.path, module: configModule },
     entry.path,
   );
 }

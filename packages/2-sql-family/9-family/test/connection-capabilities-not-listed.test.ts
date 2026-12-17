@@ -8,7 +8,7 @@ import { blindCast } from '@internal/utils/casts';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import {
-  type ConnectionCapabilitiesPlace,
+  type CapabilityListPlace,
   connectionCapabilitiesNotListed,
   warnWhenNoConnectionCapability,
 } from '../src/core/connection-capabilities-not-listed';
@@ -31,24 +31,43 @@ describe('connectionCapabilitiesNotListed', () => {
     });
   });
 
-  it('tells a list written in TypeScript to spread the driver list, with its import', () => {
-    const place: ConnectionCapabilitiesPlace = {
-      kind: 'list',
-      where: 'in defineContract',
-      module: '@prisma/orm-mysql/contract-builder',
-    };
-
-    expect(connectionCapabilitiesNotListed('mysqlDriver', place, 'contract.ts')).toEqual({
-      code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
-      message: `${unavailable} To enable them, add \`...mysqlDriver\` to requiredCapabilities in defineContract, with its import. ${otherDriver}\n\nimport { mysqlDriver } from '@prisma/orm-mysql/contract-builder';`,
-      sourceId: 'contract.ts',
-      severity: 'warning',
-      data: {
-        spread: '...mysqlDriver',
-        imports: "import { mysqlDriver } from '@prisma/orm-mysql/contract-builder';",
+  it.each<[string, CapabilityListPlace, string]>([
+    [
+      'in defineContract',
+      { kind: 'defineContract', module: '@prisma/orm-mysql/contract-builder' },
+      'in defineContract',
+    ],
+    [
+      'beside the schema path in the config',
+      {
+        kind: 'besideTheContractPath',
+        path: './prisma/contract.prisma',
+        module: '@prisma/orm-mysql/config',
       },
-    });
-  });
+      "beside the contract path './prisma/contract.prisma' in the config",
+    ],
+    [
+      'in the options of the call that builds the source',
+      {
+        kind: 'sourceOptions',
+        source: "prisma7Schema('prisma/schema.prisma')",
+        module: '@prisma/orm-mysql/config',
+      },
+      "in the options of prisma7Schema('prisma/schema.prisma')",
+    ],
+  ])(
+    'tells a list written %s to spread the driver list and import it from the module the file already imports',
+    (_, place, where) => {
+      const module = place.kind === 'block' ? '' : place.module;
+      expect(connectionCapabilitiesNotListed('mysqlDriver', place, 'contract.ts')).toEqual({
+        code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
+        message: `${unavailable} To enable them, add \`...mysqlDriver\` to requiredCapabilities ${where}, and \`mysqlDriver\` to your import from '${module}'. ${otherDriver}`,
+        sourceId: 'contract.ts',
+        severity: 'warning',
+        data: { spread: '...mysqlDriver', module },
+      });
+    },
+  );
 });
 
 function contractRequiring(requiredCapabilities: readonly string[]): Contract {

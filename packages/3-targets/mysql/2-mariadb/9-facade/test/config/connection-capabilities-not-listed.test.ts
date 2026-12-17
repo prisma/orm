@@ -37,13 +37,12 @@ const otherDriver =
   "If your application connects with another driver, include that driver's list instead.";
 
 function inAList(sourceId: string, where: string, module: string) {
-  const imports = `import { mariadbDriver } from '${module}';`;
   return {
     code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED',
-    message: `${unavailable} \`...mariadbDriver\` to requiredCapabilities ${where}, with its import. ${otherDriver}\n\n${imports}`,
+    message: `${unavailable} \`...mariadbDriver\` to requiredCapabilities ${where}, and \`mariadbDriver\` to your import from '${module}'. ${otherDriver}`,
     sourceId,
     severity: 'warning',
-    data: { spread: '...mariadbDriver', imports },
+    data: { spread: '...mariadbDriver', module },
   };
 }
 

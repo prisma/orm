@@ -36,16 +36,18 @@
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./config: function createMysqlDefineConfig<TargetId extends string>(components: MysqlConfigComponents<TargetId>): MysqlDefineConfig<TargetId>
+./config: interface CapabilityListNames
+./config: interface CapabilityListNames, readonly required property driver: string
+./config: interface CapabilityListNames, readonly required property newestVersion: string
 ./config: interface MysqlConfigComponents, readonly required property adapter: PrismaConfig<'sql', TargetId>['adapter']
+./config: interface MysqlConfigComponents, readonly required property capabilityLists: CapabilityListNames
 ./config: interface MysqlConfigComponents, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./config: interface MysqlConfigComponents, readonly required property configModule: string
 ./config: interface MysqlConfigComponents, readonly required property contractBuilderModule: string
 ./config: interface MysqlConfigComponents, readonly required property driver: NonNullable<PrismaConfig<'sql', TargetId>['driver']>
-./config: interface MysqlConfigComponents, readonly required property driverCapabilityList: string
 ./config: interface MysqlConfigComponents, readonly required property family: PrismaConfig<'sql', TargetId>['family']
 ./config: interface MysqlConfigComponents, readonly required property migrationModule: string
 ./config: interface MysqlConfigComponents, readonly required property pack: TargetPackRef<'sql', TargetId>
-./config: interface MysqlConfigComponents, readonly required property requiredCapabilityLists: readonly string[]
 ./config: interface MysqlConfigComponents, readonly required property target: PrismaConfig<'sql', TargetId>['target']
 ./config: interface MysqlConfigComponents, readonly required property typesModule: string
 ./config: interface MysqlConfigComponents<TargetId extends string>
