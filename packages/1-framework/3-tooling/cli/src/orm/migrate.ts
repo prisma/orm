@@ -648,7 +648,7 @@ export function createMigrateCommand(
         const refAfterChange = await advanceRefAfterChange({
           decision,
           advancement,
-          hash: value.signatureHash,
+          hash: value.signature.storageHash,
           refsDir,
           migrationsDir,
           writePointer: writeRefPointer,

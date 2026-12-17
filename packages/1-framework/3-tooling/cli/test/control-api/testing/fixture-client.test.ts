@@ -80,7 +80,7 @@ describe('createFixtureControlClient', () => {
       contract: {},
       migrationsDir: 'migrations',
     });
-    expect(migrate.assertOk().signatureHash).toBe(FIXTURE_STORAGE_HASH);
+    expect(migrate.assertOk().signature).toEqual({ storageHash: FIXTURE_STORAGE_HASH });
 
     expect(await client.introspect()).toBeDefined();
     expect(client.toSchemaView({})).toBeUndefined();

@@ -582,7 +582,7 @@ export function dbMigrateApplyOutputOf(
     perSpace: success.perSpace,
     pathDecision: success.pathDecision,
     advancedRef,
-    signatureHash: success.signatureHash,
+    signatureHash: success.signature.storageHash,
     databasePoliciesUpdated: success.databasePoliciesUpdated,
   });
 }
