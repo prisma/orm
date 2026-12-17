@@ -1,0 +1,6 @@
+// use prisma-8
+
+model Flags {
+  id    Int @id
+  flags Varbit(4)
+}

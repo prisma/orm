@@ -86,7 +86,6 @@ describe('mongo scalar types derived from the unified namespace', () => {
       Bytes: { codecId: 'mongo/binary@1' },
       String: { codecId: 'mongo/string@1' },
       Json: { codecId: 'mongo/json@1' },
-      Int64: { codecId: 'mongo/int64@1' },
       DateJsDate: { codecId: 'mongo/date@1' },
       DateInstant: { codecId: 'mongo/date-instant@1' },
       DateInstantString: { codecId: 'mongo/date-instant-string@1' },
@@ -127,7 +126,6 @@ describe('mongo scalar types derived from the unified namespace', () => {
       'Float',
       'Int',
       'Int32',
-      'Int64',
       'Int64BigInt',
       'Int64Number',
       'Json',
@@ -300,16 +298,5 @@ describe('Mongo scalar names through the PSL contract source', () => {
       explicit: [],
       convenience: [],
     });
-  });
-
-  it('emits the same contract.json for the deprecated Int64 and Int64BigInt, warning once', () => {
-    const current = interpretWith(BSON_SCALARS_SCHEMA);
-    const deprecated = interpretWith(BSON_SCALARS_SCHEMA.replace('Int64BigInt', 'Int64'));
-
-    expect(deprecated.json).toBe(current.json);
-    expect(current.warnings).toEqual([]);
-    expect(deprecated.warnings.map((warning) => [warning.code, warning.severity])).toEqual([
-      ['PSL_DEPRECATED_SCALAR_NAME', 'warning'],
-    ]);
   });
 });

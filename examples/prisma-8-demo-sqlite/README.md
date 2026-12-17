@@ -85,7 +85,7 @@ representation.
 | `viewCount` | `BigInt(as: number)` | `sqlite/integer@1` | `number`, throwing outside ±(2^53 − 1) |
 | `impressionCount` | `BigInt` | `sqlite/bigint@1` | `bigint` |
 
-SQLite declares no `UnboundedInt`: that type needs lossless unbounded integer
+SQLite declares no `BigInt(storage: numeric)`: that type needs lossless unbounded integer
 storage, which SQLite has not got, so the type is not on offer at all. The
 PostgreSQL sibling (`examples/prisma-8-demo`) has all three.
 
