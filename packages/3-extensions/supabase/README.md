@@ -41,13 +41,13 @@ export default defineConfig({
 });
 ```
 
-The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`, as `prisma orm init` writes it:
+The schema lists the capabilities the contract requires in its `capabilities` block, after `// use prisma-8`. Include the list for the PostgreSQL version your Supabase project runs, here 17:
 
 ```prisma
 // use prisma-8
 
 capabilities {
-  +postgres18
+  +postgres17
   +postgresDriver
 }
 ```
