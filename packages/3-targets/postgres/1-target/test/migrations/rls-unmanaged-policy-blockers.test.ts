@@ -271,7 +271,7 @@ describe('dropped tables that need each other dropped first', () => {
     expect(result.conflicts.map(({ summary, why }) => ({ summary, why }))).toEqual([
       {
         summary:
-          'Tables "public.left" and "public.right" cannot be dropped in any order: policy "right_read_a1b2c3d4" on table "public.right" uses table "public.left", and table "public.left" has to be dropped first.',
+          'Tables "public.left" and "public.right" cannot be dropped in any order: policy "right_read_a1b2c3d4" on table "public.right" uses table "public.left", so table "public.right" has to be dropped first, but table "public.left" also has to be dropped before table "public.right".',
         why: 'This plan drops tables that each have to be dropped before the other, through their policies or a policy and a foreign key. Prisma does not drop a policy to break such a cycle, because the data protection policy counts every policy drop as an access change. Drop policy "right_read_a1b2c3d4" yourself, or drop the tables yourself, then run the command again.',
       },
     ]);

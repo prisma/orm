@@ -163,7 +163,7 @@ function blockedDropConflict(input: {
   if (input.ownTableDropped) {
     return {
       kind: 'rlsPolicyIncompatible',
-      summary: `Tables "${usedName}" and "${ownName}" cannot be dropped in any order: policy "${policy.name}" on table "${ownName}" uses table "${usedName}", and table "${usedName}" has to be dropped first.`,
+      summary: `Tables "${usedName}" and "${ownName}" cannot be dropped in any order: policy "${policy.name}" on table "${ownName}" uses table "${usedName}", so table "${ownName}" has to be dropped first, but table "${usedName}" also has to be dropped before table "${ownName}".`,
       why: `This plan drops tables that each have to be dropped before the other, through their policies or a policy and a foreign key. Prisma does not drop a policy to break such a cycle, because the data protection policy counts every policy drop as an access change. Drop policy "${policy.name}" yourself, or drop the tables yourself, then run the command again.`,
       location: {
         namespaceId: schemaName,
