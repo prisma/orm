@@ -4,7 +4,7 @@ import {
   DEFAULT_DATABASE_POLICIES,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
-import { PrimaryKey } from '@internal/sql-schema-ir/types';
+import { PrimaryKey, type SqlIndexIR } from '@internal/sql-schema-ir/types';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { describe, expect, it } from 'vitest';
 import { PRISMA_TABLES_SQL, RELEASE_CANDIDATE_TABLES_SQL } from './helpers/prisma-tables';
@@ -26,6 +26,24 @@ function createMemoryDriver() {
     },
     db,
   };
+}
+
+function storedIndexSql(driver: ReturnType<typeof createMemoryDriver>, name: string) {
+  return driver.db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?")
+    .get(name)?.['sql'];
+}
+
+function indexShape(index: SqlIndexIR) {
+  return { ...index, partial: index.partial, dependsOn: index.dependsOn };
+}
+
+function columnChains(table: string, columns: readonly string[]) {
+  return columns.map((column) => [
+    { nodeKind: 'sql-schema', id: 'database' },
+    { nodeKind: 'sql-table', id: table },
+    { nodeKind: 'sql-column', id: `column:${column}` },
+  ]);
 }
 
 describe('SqliteControlAdapter.introspect', () => {
@@ -216,6 +234,41 @@ describe('SqliteControlAdapter.introspect', () => {
     const idxB = indexes.find((i) => i.name === 'idx_t_b');
     expect(idxB!.columns).toEqual(['b']);
     expect(idxB!.unique).toBe(true);
+    await driver.close();
+  });
+
+  it('reads an index with an expression part as an expression index over its whole element list', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec('CREATE TABLE t (a TEXT, b TEXT)');
+    driver.db.exec('CREATE INDEX idx_t_lower_a ON t (lower(a))');
+    driver.db.exec('CREATE INDEX idx_t_b_lower_a ON t (b, lower(a))');
+    const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+    const schema = await adapter.introspect(driver);
+
+    expect(storedIndexSql(driver, 'idx_t_lower_a')).toBe(
+      'CREATE INDEX idx_t_lower_a ON t (lower(a))',
+    );
+    expect(storedIndexSql(driver, 'idx_t_b_lower_a')).toBe(
+      'CREATE INDEX idx_t_b_lower_a ON t (b, lower(a))',
+    );
+    expect(schema.tables['t']!.indexes.map(indexShape)).toEqual([
+      {
+        nodeKind: 'sql-index',
+        name: 'idx_t_b_lower_a',
+        unique: false,
+        expression: 'b, lower(a)',
+        partial: false,
+        dependsOn: columnChains('t', ['a', 'b']),
+      },
+      {
+        nodeKind: 'sql-index',
+        name: 'idx_t_lower_a',
+        unique: false,
+        expression: 'lower(a)',
+        partial: false,
+        dependsOn: columnChains('t', ['a', 'b']),
+      },
+    ]);
     await driver.close();
   });
 
