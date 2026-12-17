@@ -160,6 +160,53 @@ export function errorSignatureReadFailed(options: {
   );
 }
 
+/**
+ * The ledger of applied migrations could not be read: the role may not read where it is recorded, or the read failed. It shares the signature read's code, since both are reads of Prisma's own records, and names the ledger in its summary and advice. `space` is undefined for a read of every space's ledger.
+ */
+export function errorLedgerReadFailed(options: {
+  readonly why: string;
+  readonly space: string | undefined;
+  readonly ledgerLocation: string;
+  /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
+  readonly fix?: string;
+  readonly cause?: unknown;
+}): CliStructuredError {
+  const where =
+    options.space === undefined
+      ? options.ledgerLocation
+      : `${options.ledgerLocation} for space "${options.space}"`;
+  return new CliStructuredError(
+    'CONTRACT.SIGNATURE_READ_FAILED',
+    'Could not read the ledger of applied migrations',
+    {
+      why: options.why,
+      fix:
+        options.fix ??
+        `Could not read the ledger at ${where}. Verify read permissions, connectivity, and locks, then retry.`,
+      meta: { ...ifDefined('spaceId', options.space) },
+      ...ifDefined('cause', options.cause),
+    },
+  );
+}
+
+export async function withLedgerReadErrorHandling<T>(
+  operation: () => Promise<T>,
+  context: { readonly space: string | undefined; readonly ledgerLocation: string },
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (err) {
+    if (CliStructuredError.is(err) || isDriverError(err)) {
+      throw err;
+    }
+    throw errorLedgerReadFailed({
+      why: err instanceof Error ? err.message : String(err),
+      ...context,
+      cause: err,
+    });
+  }
+}
+
 function isDriverError(err: unknown): boolean {
   return isStructuredError(err) && err.code.startsWith('DRIVER.');
 }

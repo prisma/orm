@@ -1,6 +1,7 @@
 export {
   errorDatabasePoliciesCorrupt,
   errorDatabasePoliciesReadFailed,
+  errorLedgerReadFailed,
   errorRuntime,
   errorSignatureMismatch,
   errorSignatureMissing,
@@ -9,5 +10,6 @@ export {
   errorTargetMismatch,
   parseSignatureRowSafely,
   rethrowSignatureReadError,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '../execution';

@@ -4,6 +4,7 @@ import { CliStructuredError } from '../src/control';
 import {
   errorDatabasePoliciesCorrupt,
   errorDatabasePoliciesReadFailed,
+  errorLedgerReadFailed,
   errorRuntime,
   errorSignatureMismatch,
   errorSignatureMissing,
@@ -12,6 +13,7 @@ import {
   errorTargetMismatch,
   parseSignatureRowSafely,
   rethrowSignatureReadError,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '../src/execution';
 
@@ -199,6 +201,57 @@ describe('Runtime Errors', () => {
     expect(error.fix).toContain('space "app"');
     expect(error.fix).toContain('prisma.signatures');
     expect(error.meta).toEqual({ spaceId: 'app' });
+  });
+
+  it('errorLedgerReadFailed names the ledger, not the contract signature, in its summary and advice', () => {
+    const error = errorLedgerReadFailed({
+      why: 'permission denied for table ledger',
+      space: 'app',
+      ledgerLocation: 'prisma.ledger',
+    });
+    expect({
+      code: error.code,
+      summary: error.message,
+      fix: error.fix,
+      meta: error.meta,
+    }).toEqual({
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      summary: 'Could not read the ledger of applied migrations',
+      fix: 'Could not read the ledger at prisma.ledger for space "app". Verify read permissions, connectivity, and locks, then retry.',
+      meta: { spaceId: 'app' },
+    });
+  });
+
+  it('errorLedgerReadFailed for every space names no space', () => {
+    const error = errorLedgerReadFailed({
+      why: 'connection reset',
+      space: undefined,
+      ledgerLocation: 'prisma_ledger',
+    });
+    expect({ fix: error.fix, meta: error.meta }).toEqual({
+      fix: 'Could not read the ledger at prisma_ledger. Verify read permissions, connectivity, and locks, then retry.',
+      meta: {},
+    });
+  });
+
+  it('withLedgerReadErrorHandling wraps a failed read as a failed ledger read and passes structured errors through', async () => {
+    const behind = new CliStructuredError('CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND', 'behind');
+    const context = { space: 'app', ledgerLocation: 'prisma.ledger' };
+
+    await expect(
+      withLedgerReadErrorHandling(async () => {
+        throw new Error('connection reset');
+      }, context),
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.SIGNATURE_READ_FAILED',
+      message: 'Could not read the ledger of applied migrations',
+      why: 'connection reset',
+    });
+    await expect(
+      withLedgerReadErrorHandling(async () => {
+        throw behind;
+      }, context),
+    ).rejects.toBe(behind);
   });
 
   it('rethrowSignatureReadError maps a CONTRACT.SIGNATURE_ROW_CORRUPT error to the corrupt-row error, whatever its message', () => {
