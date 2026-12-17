@@ -265,7 +265,7 @@ describe('Pipeline integration — N threading', () => {
   });
 });
 
-describe('LeafExpression filter operators', () => {
+describe('LeafExpression operators', () => {
   it('accept a BSON scalar, such as an ObjectId, without a MongoParamRef', () => {
     const p = mongoQuery({ context: contextOf(contract) });
     const id = {} as BsonScalar;
@@ -277,6 +277,14 @@ describe('LeafExpression filter operators', () => {
     p.from('customers').match((f) => f._id.lte(id));
     p.from('customers').match((f) => f._id.in([id, id]));
     p.from('customers').match((f) => f._id.nin([id]));
+  });
+
+  it('let set, push, pull and setOnInsert take a BSON scalar too', () => {
+    const p = mongoQuery({ context: contextOf(contract) });
+    const id = {} as BsonScalar;
+    p.from('customers')
+      .match((f) => f._id.eq(id))
+      .updateMany((f) => [f._id.set(id), f._id.push(id), f._id.pull(id), f._id.setOnInsert(id)]);
   });
 
   it('still refuse a value that is neither a Mongo value nor a BSON scalar', () => {
