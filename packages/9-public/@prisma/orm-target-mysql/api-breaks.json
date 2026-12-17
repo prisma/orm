@@ -4948,5 +4948,41 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "9106b83543455ac3",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/migration",
+    "export": "CreateIndexCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/migration",
+    "export": "CreateIndexCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   }
 ]

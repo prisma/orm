@@ -7801,5 +7801,149 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "713991dbb85a6cba",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8099ce72eed370",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "RecreateTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "35f6305172fb8124",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "RenameColumnCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ecdc043a86a30413",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "RenameTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8440976afd59db",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "CreateIndexCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8099ce72eed370",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "RecreateTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "35f6305172fb8124",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "RenameColumnCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ecdc043a86a30413",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target",
+    "export": "RenameTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8440976afd59db",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "CreateIndexCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8099ce72eed370",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RecreateTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "35f6305172fb8124",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RenameColumnCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ecdc043a86a30413",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RenameTableCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8440976afd59db",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "CreateIndexCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8099ce72eed370",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RecreateTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "35f6305172fb8124",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RenameColumnCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ecdc043a86a30413",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RenameTableCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f8440976afd59db",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   }
 ]
