@@ -90,8 +90,9 @@ function stronglyConnected(
  * table while a policy on another table uses it, and a table's own policies go with it, so a table
  * is dropped before each other dropped table its policies use. Tables that use each other through
  * their policies, in a cycle of any length, can't be ordered that way: their policies that use
- * another table of the cycle are dropped first. Every table they are on is being dropped, so no
- * remaining row changes who can read or write it.
+ * another table of the cycle are dropped first. Those drops still count as access changes under
+ * the data protection policy: `access-widening-with-consent` asks for consent, and
+ * `access-widening-forbidden` refuses the plan, so the tables have to be dropped by hand.
  */
 export function planTableDropsByPolicyUse(issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[]): {
   readonly issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[];
