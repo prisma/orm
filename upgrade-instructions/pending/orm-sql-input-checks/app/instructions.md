@@ -19,11 +19,11 @@ changes:
         - '\.cursor\('
   - id: upsert-refuses-where
     summary: |
-      `upsert()` on an ORM collection with a `where()` filter throws `ORM.ARGUMENT_INVALID`; the filter used to be ignored.
+      In the SQL ORM client, `upsert()` on a collection filtered with `where()` or `whereUnique()` throws `ORM.ARGUMENT_INVALID`; the filter used to be ignored. The MongoDB ORM is unchanged.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
-        - '\.where\((?:[^()]|\([^()]*\))*\)\s*\.upsert\('
+        - '(?<![\s\S])(?![\s\S]*@prisma/orm-(?:family-)?mongo)[\s\S]*\.where(?:Unique)?\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)(?:\s*\.\w+\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\))*\s*\.upsert\('
   - id: shorthand-where-needs-equality
     summary: |
       Shorthand `where({ field: value })` accepts only `null` for a value-object field, or for a field whose codec cannot compare for equality, such as a Postgres `json` column; a value there no longer compiles, as it already threw `ORM.FILTER_UNSUPPORTED` when run.
@@ -64,7 +64,9 @@ db.orm.Post.orderBy((p) => p.createdAt.desc()).cursor({ createdAt: last.createdA
 
 ## `upsert-refuses-where`
 
-`upsert({ create, update, conflictOn })` throws `ORM.ARGUMENT_INVALID` on a collection with a `where()` filter, because it finds its row by the conflict columns and used to ignore the filter. Remove the `where()` and name the row in `conflictOn`:
+This applies to the SQL ORM client only: Postgres, MySQL, MariaDB and SQLite. In the MongoDB ORM (`@prisma/orm-mongo`), `where(…).upsert(…)` is how `upsert()` picks its document, and it is unchanged; leave those calls as they are. The detection skips a file that imports `@prisma/orm-mongo` or `@prisma/orm-family-mongo`, but not a file that receives a MongoDB client from elsewhere, so check which database the collection belongs to before changing a call.
+
+In the SQL ORM client, `upsert({ create, update, conflictOn })` throws `ORM.ARGUMENT_INVALID` on a collection filtered with `where()` or `whereUnique()`, because it finds its row by the conflict columns and used to ignore the filter. Remove the `where()` or `whereUnique()` and name the row in `conflictOn`:
 
 ```ts
 // before
