@@ -68,3 +68,90 @@ describe('startTransaction / commit / rollback', () => {
     await tx.rollback()
   })
 })
+
+describe('commit / rollback wait for the in-flight query', () => {
+  // Regression test for https://github.com/prisma/orm/issues/31354: the
+  // driver sends COMMIT/ROLLBACK with the session from the latest response,
+  // and only the in-flight statement's response carries the session that
+  // holds the transaction. A fake fetch stands in for PlanetScale's Execute
+  // endpoint and holds the UPDATE's response, as a row lock would.
+  function createAdapterWithLockedUpdate() {
+    const sent: { query: string; session: string | null }[] = []
+    let n = 0
+    let release!: () => void
+    const lock = new Promise<void>((resolve) => (release = resolve))
+    const fetch = async (_url: string, init?: { body?: string }) => {
+      const { query, session } = JSON.parse(init!.body!)
+      sent.push({ query, session })
+      if (query.startsWith('UPDATE')) {
+        await lock
+      }
+      return new Response(JSON.stringify({ session: `session-${++n}`, result: { rowsAffected: '1' }, timing: 0 }))
+    }
+
+    const adapterPromise = new PrismaPlanetScaleAdapterFactory({
+      url: 'mysql://u:p@db.test/app',
+      fetch,
+    }).connect()
+    return { adapterPromise, sent, release }
+  }
+
+  test('rollback waits for the in-flight UPDATE and uses its session', async () => {
+    const { adapterPromise, sent, release } = createAdapterWithLockedUpdate()
+    const adapter = await adapterPromise
+    const tx = await adapter.startTransaction()
+    const update = tx.executeRaw({ sql: 'UPDATE t SET x = 1 WHERE id = 1', args: [], argTypes: [] })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const rollback = tx.rollback()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    release()
+    await update
+    await rollback
+    expect(sent).toEqual([
+      { query: 'BEGIN', session: null },
+      { query: 'UPDATE t SET x = 1 WHERE id = 1', session: 'session-1' },
+      { query: 'ROLLBACK', session: 'session-2' },
+    ])
+  })
+
+  test('commit waits for the in-flight UPDATE and uses its session', async () => {
+    const { adapterPromise, sent, release } = createAdapterWithLockedUpdate()
+    const adapter = await adapterPromise
+    const tx = await adapter.startTransaction()
+    const update = tx.executeRaw({ sql: 'UPDATE t SET x = 1 WHERE id = 1', args: [], argTypes: [] })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const commit = tx.commit()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    release()
+    await update
+    await commit
+    expect(sent).toEqual([
+      { query: 'BEGIN', session: null },
+      { query: 'UPDATE t SET x = 1 WHERE id = 1', session: 'session-1' },
+      { query: 'COMMIT', session: 'session-2' },
+    ])
+  })
+
+  test('rollback does not hang when the in-flight UPDATE never settles', async () => {
+    // The UPDATE's response never arrives (release() is never called), as
+    // on a dead connection. rollback() must still return within a bound
+    // instead of waiting on the transaction mutex forever — otherwise the
+    // TransactionManager's cancelAllTransactions() can never finish.
+    const { adapterPromise, sent } = createAdapterWithLockedUpdate()
+    const adapter = await adapterPromise
+    const tx = await adapter.startTransaction()
+    const update = tx.executeRaw({ sql: 'UPDATE t SET x = 1 WHERE id = 1', args: [], argTypes: [] })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await tx.rollback()
+    // Best effort: the ROLLBACK goes out with the last-known session, since
+    // the UPDATE's response (which would have carried the transaction's
+    // session) never arrived. The in-flight UPDATE never settles, so it is
+    // deliberately not awaited.
+    void update
+    expect(sent).toEqual([
+      { query: 'BEGIN', session: null },
+      { query: 'UPDATE t SET x = 1 WHERE id = 1', session: 'session-1' },
+      { query: 'ROLLBACK', session: 'session-1' },
+    ])
+  })
+})
