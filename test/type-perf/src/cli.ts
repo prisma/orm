@@ -28,7 +28,7 @@ import {
   writeProgram,
 } from './workspace';
 
-const defaultPolicy = { margin: 0.15, minimumHeadroom: 1000, maxGrowthWithSchema: 1.5 };
+const defaultPolicy = { margin: 0.15, minimumHeadroom: 1000 };
 
 function readJson<T>(path: string, schema: { assert: (data: unknown) => T }): T {
   return schema.assert(JSON.parse(readFileSync(path, 'utf8')));
@@ -76,7 +76,7 @@ async function check(): Promise<number> {
     costs,
     budgets,
     overBudget: overBudget(costs, budgets),
-    scaling: scalingFailures(costs, budgets),
+    scaling: scalingFailures(costs),
     updates: budgetUpdates(budgets, costs),
   };
   publish(report(input));
@@ -95,13 +95,11 @@ async function update(): Promise<number> {
     costs,
     budgets,
     overBudget: overBudget(costs, budgets),
-    scaling: scalingFailures(costs, budgets),
+    scaling: scalingFailures(costs),
     updates: [],
   };
   console.log(report(input));
-  console.error(
-    `Wrote ${relative(process.cwd(), budgetsPath)}. Anchors only move down, and growsWithSchema only loses cases.`,
-  );
+  console.error(`Wrote ${relative(process.cwd(), budgetsPath)}. Anchors only move down.`);
   return input.overBudget.length + input.scaling.length === 0 ? 0 : 1;
 }
 
