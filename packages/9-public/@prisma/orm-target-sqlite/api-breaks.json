@@ -5135,8 +5135,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "7a96565e094afbb3",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id. It also reaches `Binder`, which now requires `capabilityMixins` and `suppliedMixinOf(node)`; code that implements `Binder` itself adds them, see upgrade-instructions/pending/capabilities-block."
+    "fingerprint": "c4c8cb6713de66e4",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id. It also reaches `Binder`, which now requires `capabilityMixins` and `suppliedMixinOf(node)`; code that implements `Binder` itself adds them, see upgrade-instructions/pending/capabilities-block. `BigIntNumber`, renamed `IntegerNumber` during the release candidates, and `sql.String`, renamed `sql.Varchar`, are removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
   },
   {
     "path": "./target",
@@ -5371,5 +5371,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-target-sqlite/target/codec-ids` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-sql/relational-core/ast`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target",
+    "export": "sqliteScalarTypeConstructors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5716c1c7f1b67ac5",
+    "reason": "`BigIntNumber`, renamed `IntegerNumber` during the release candidates, and `sql.String`, renamed `sql.Varchar`, are removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target/control",
+    "export": "sqliteScalarTypeConstructors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "5716c1c7f1b67ac5",
+    "reason": "`BigIntNumber`, renamed `IntegerNumber` during the release candidates, and `sql.String`, renamed `sql.Varchar`, are removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]

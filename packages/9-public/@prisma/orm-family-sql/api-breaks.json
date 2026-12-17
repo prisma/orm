@@ -14047,5 +14047,14 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d2f9db552ef1e10e",
     "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+  },
+  {
+    "path": "./family/pack",
+    "export": "sqlTargetTypeConstructors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.28",
+    "fingerprint": "dfd799968744c133",
+    "reason": "`sqlTargetTypeConstructors` no longer returns `sql.String`, renamed `sql.Varchar` during the release candidates; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]
