@@ -323,10 +323,13 @@ describe('planEverySpace', () => {
   function pointsToTheUpgradeGuide(result: Awaited<ReturnType<typeof planned>>) {
     const actions = result.ok ? undefined : result.failure.toEnvelope().nextActions;
     return (
-      actions?.length === 1 &&
-      actions[0]?.kind === 'user-choice' &&
-      actions[0].label.includes('Sign every database in that release') &&
-      !actions[0].label.includes('db sign')
+      actions !== undefined &&
+      actions.length > 0 &&
+      actions.every(
+        (action) => action.kind === 'user-choice' && !action.label.includes('db sign'),
+      ) &&
+      actions[0]?.label.includes('8.0.0-rc.28-to-8.0.0-rc.29') === true &&
+      actions[1]?.label.includes('8.0.0-rc.25-to-8.0.0-rc.26') === true
     );
   }
 

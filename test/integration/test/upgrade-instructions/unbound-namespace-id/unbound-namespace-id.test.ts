@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -261,11 +262,82 @@ describe('the unbound-namespace-id script', () => {
     expect(readTree(root)).toEqual(before);
   });
 
+  describe("on an extension's migrations whose contract the project has no snapshot of", () => {
+    const POSTGIS = 'migrations/postgis';
+    const UNCHANGED = 'c8b738c6ac989804dc38bbf1cafb83394dc63a63fd30fd6c5938c1cd436d61cd';
+    const REMOVED_HEADING =
+      'Removed, for `prisma contract emit` to write again from the upgraded extension:';
+
+    function withoutSnapshot(hash: string): string {
+      const root = copyFixture('before', 'postgres-app');
+      rmSync(join(root, 'migrations/snapshots', hash), { recursive: true });
+      return root;
+    }
+
+    function afterWithout(dirs: readonly string[]) {
+      const after = readTree(join(fixturesDir, 'after', 'postgres-app'));
+      return Object.fromEntries(
+        Object.entries(after).filter(([path]) => !dirs.some((dir) => path.startsWith(`${dir}/`))),
+      );
+    }
+
+    it('removes the migrations that name it, whether or not their hashes change, and succeeds', () => {
+      const root = withoutSnapshot(UNCHANGED);
+      const removed = [
+        `${POSTGIS}/20261029T1342_create_postgis_extension`,
+        `${POSTGIS}/20261029T1342_declare_postgis_extension`,
+        `${POSTGIS}/20261106T1036_find_postgis_on_search_path`,
+      ];
+
+      const run = runScript(root);
+
+      expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+      expect(run.stdout).toContain(
+        [REMOVED_HEADING, ...removed.map((dir) => `  ${dir}/`)].join('\n'),
+      );
+      expect(readTree(root)).toEqual(
+        afterWithout([...removed, `migrations/snapshots/${UNCHANGED}`]),
+      );
+      expect(runScript(root)).toEqual({
+        status: 0,
+        stdout: 'No file holds the namespace id "__unbound__"; nothing changed.\n',
+        stderr: '',
+      });
+    });
+
+    it("reports, and keeps, a migration with no migration.ts outside an extension's folder of the project", () => {
+      const root = withoutSnapshot(UNCHANGED);
+      const moved = 'migrations/20261029T1342_create_postgis_extension';
+      renameSync(join(root, POSTGIS, '20261029T1342_create_postgis_extension'), join(root, moved));
+      cpSync(join(root, POSTGIS, 'refs'), join(root, 'migrations/refs'), { recursive: true });
+
+      const run = runScript(root);
+
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain(`${moved}/migration.json: its "to", ${UNCHANGED}`);
+      expect(readdirSync(join(root, moved)).sort()).toEqual(['migration.json', 'ops.json']);
+    });
+
+    it("leaves the extension's head ref to the emit, which writes it again, and succeeds", () => {
+      const root = copyFixture('before', 'postgres-app');
+      const headRefPath = join(root, POSTGIS, 'refs/head.json');
+      const headRef = `${JSON.stringify({ formatVersion: 1, hash: 'e'.repeat(64), invariants: [] }, null, 2)}\n`;
+      writeFileSync(headRefPath, headRef);
+
+      const run = runScript(root);
+
+      expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+      expect(readFileSync(headRefPath, 'utf8')).toBe(headRef);
+    });
+  });
+
   it('upgrades the rest, and names a migration whose hash no contract of the project has', () => {
     const root = copyFixture('before', 'mysql-app');
     const firstMigration = 'migrations/app/20261023T0559_init';
     const metadata = JSON.parse(readFileSync(join(root, firstMigration, 'migration.json'), 'utf8'));
     rmSync(join(root, 'migrations/snapshots', metadata.to), { recursive: true });
+
+    rmSync(join(root, firstMigration, 'migration.ts'));
 
     const run = runScript(root);
 

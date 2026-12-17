@@ -49,12 +49,18 @@ const UPGRADE_INSTRUCTIONS =
   'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app';
 const BROUGHT_UP_TO_DATE =
   'The records Prisma keeps for itself in this database were brought up to date.';
-const EARLIER_HASH_RULES = 'record the hashes an earlier release computed by other rules';
+const EARLIER_HASH_RULES = 'record the hashes an earlier release gave those contracts';
 const SIGN_AS_THE_UPGRADE_GUIDE_SAYS = [
   {
     kind: 'user-choice',
     label: expect.stringContaining(
-      'under "Sign every database in that release\'s deploy": they say whether the database needs signing, at which contract, and with which command. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26',
+      'under "Deploy and sign every database". https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29',
+    ),
+  },
+  {
+    kind: 'user-choice',
+    label: expect.stringContaining(
+      'under "Sign every database in that release\'s deploy". https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26',
     ),
   },
 ];
