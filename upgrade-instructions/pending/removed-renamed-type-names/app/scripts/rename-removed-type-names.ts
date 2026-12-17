@@ -148,7 +148,8 @@ async function loadPslParser(): Promise<PslSyntax> {
     } catch {
       continue;
     }
-    pslSyntax = (await import(pathToFileURL(path).href)) as PslSyntax;
+    const loaded: PslSyntax = await import(pathToFileURL(path).href);
+    pslSyntax = loaded;
     return pslSyntax;
   }
   console.error(
@@ -280,7 +281,8 @@ function loadTypeScript(): typeof TypeScript {
   if (typescript !== undefined) return typescript;
   for (const from of [join(process.cwd(), 'package.json'), import.meta.url]) {
     try {
-      typescript = createRequire(from)('typescript') as typeof TypeScript;
+      const loaded: typeof TypeScript = createRequire(from)('typescript');
+      typescript = loaded;
       return typescript;
     } catch {}
   }
