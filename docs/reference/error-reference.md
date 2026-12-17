@@ -46,7 +46,7 @@ A DB-connected command (`db migrate`, `db init`, `db sign`, `db verify`, `db upd
 
 This error does not mean there is no database. Find out what is missing first:
 
-- **`missingFlags` is empty:** the connection is set, but `prisma.config.ts` has no `driver`. Add it as described under [CONFIG.DRIVER_REQUIRED](#configdriver_required).
+- **`missingFlags` is empty:** the connection is set, but `prisma.config.ts` has no `driver`. Add it as described under `CONFIG.DRIVER_REQUIRED` below.
 - **A database already exists:** keep it. Check that `db.connection` reads the intended connection string and that the variable it reads is set in the process running the command. A `.env` file is read only if the config loads it, as the scaffolded `import 'dotenv/config'` does.
 - **A provider or local database was already chosen:** finish that setup and use its connection string.
 - **A PostgreSQL project has no database yet:** see [Get a PostgreSQL database](#get-a-postgresql-database).
