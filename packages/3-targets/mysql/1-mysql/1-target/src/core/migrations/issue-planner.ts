@@ -31,7 +31,6 @@ import {
   tableConstraintsFromNode,
   uniqueName,
 } from './column-ddl';
-import { unorderedIndexColumns } from './index-column-ordering';
 import {
   AddColumnCall,
   AddForeignKeyCall,
@@ -129,14 +128,7 @@ function createTableCalls(table: SqlTableIR): MysqlOpFactoryCall[] {
     ...table.indexes.flatMap((index) =>
       index.columns === undefined
         ? []
-        : [
-            new CreateIndexCall(
-              table.name,
-              index.name,
-              unorderedIndexColumns(index.name, index.columns),
-              index.unique,
-            ),
-          ],
+        : [new CreateIndexCall(table.name, index.name, index.columns, index.unique)],
     ),
     ...table.foreignKeys.map(
       (fk) => new AddForeignKeyCall(table.name, foreignKeySpecOf(fk, table.name)),
@@ -214,14 +206,7 @@ function mapIndexIssue(issue: SchemaDiffIssue, table: string): Mapped {
       const index = expectedNode<SqlIndexIR>(issue);
       return index.columns === undefined
         ? notOk(notYetSupported('indexIncompatible', 'An expression index', issue, location(table)))
-        : ok([
-            new CreateIndexCall(
-              table,
-              index.name,
-              unorderedIndexColumns(index.name, index.columns),
-              index.unique,
-            ),
-          ]);
+        : ok([new CreateIndexCall(table, index.name, index.columns, index.unique)]);
     }
     case 'not-expected':
       return ok([new DropIndexCall(table, actualNode<SqlIndexIR>(issue).name)]);

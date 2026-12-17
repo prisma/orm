@@ -217,6 +217,63 @@ describe('renderOps', () => {
   });
 });
 
+const ORDERED_COLUMNS = [
+  'a',
+  { name: 'b', direction: 'desc' },
+  { name: 'c', direction: 'asc' },
+] as const;
+
+describe('CreateIndexCall with ordered columns', () => {
+  it('creates the index with each column ordered as the contract states it', () => {
+    expect(
+      new CreateIndexCall('T', 'T_abc_idx', ORDERED_COLUMNS, false).toOp(undefined, 'mysql')
+        .execute,
+    ).toEqual([
+      {
+        description: 'create index "T_abc_idx"',
+        sql: 'CREATE INDEX `T_abc_idx` ON `T` (`a`, `b` DESC, `c` ASC)',
+      },
+    ]);
+  });
+
+  it('writes ordered columns into migration TypeScript as objects with name and direction', () => {
+    expect(
+      new CreateIndexCall(
+        'T',
+        'T_abc_idx',
+        ['a', { direction: 'desc', name: 'b' }, { name: 'c', direction: 'asc' }],
+        true,
+      ).renderTypeScript(),
+    ).toBe(
+      'this.createIndex({ table: "T", index: "T_abc_idx", columns: ["a", { name: "b", direction: "desc" }, { name: "c", direction: "asc" }], unique: true })',
+    );
+  });
+
+  it('refuses a column that orders nulls', () => {
+    expect(
+      () => new CreateIndexCall('T', 'T_a_idx', [{ name: 'a', nulls: 'first' }], false),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.INDEX_INVALID' }));
+  });
+});
+
+class OrderedIndexExample extends MysqlMigration {
+  override get operations() {
+    return [this.createIndex({ table: 'T', index: 'T_abc_idx', columns: ORDERED_COLUMNS })];
+  }
+}
+
+class NullsOrderedIndexExample extends MysqlMigration {
+  override get operations() {
+    return [
+      this.createIndex({
+        table: 'T',
+        index: 'T_a_idx',
+        columns: [{ name: 'a', direction: 'asc', nulls: 'last' }],
+      }),
+    ];
+  }
+}
+
 class Example extends MysqlMigration {
   override get operations() {
     return [
@@ -262,6 +319,23 @@ describe('MysqlMigration', () => {
       ],
       ['dropForeignKey.T.T_a_fkey', 'ALTER TABLE `T` DROP FOREIGN KEY `T_a_fkey`'],
     ]);
+  });
+
+  it('creates an index with ordered columns', () => {
+    expect(new OrderedIndexExample().operations.map((op) => op.execute)).toEqual([
+      [
+        {
+          description: 'create index "T_abc_idx"',
+          sql: 'CREATE INDEX `T_abc_idx` ON `T` (`a`, `b` DESC, `c` ASC)',
+        },
+      ],
+    ]);
+  });
+
+  it('refuses an index column that orders nulls', () => {
+    expect(() => new NullsOrderedIndexExample().operations).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.INDEX_INVALID' }),
+    );
   });
 
   it('refuses to write a table without a control stack', () => {

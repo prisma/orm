@@ -4,6 +4,7 @@ import { Migration as SqlMigration } from '@internal/family-sql/migration';
 import type { ControlStack } from '@internal/framework-components/control';
 import type { ReferentialAction, SqlStorage } from '@internal/sql-contract/types';
 import type { DdlColumn, DdlTableConstraint } from '@internal/sql-relational-core/ast';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import {
@@ -82,7 +83,7 @@ export abstract class MysqlMigrationBase<
   protected createIndex(options: {
     readonly table: string;
     readonly index: string;
-    readonly columns: readonly string[];
+    readonly columns: readonly IndexColumn[];
     readonly unique?: boolean;
   }): Op {
     return new CreateIndexCall(
