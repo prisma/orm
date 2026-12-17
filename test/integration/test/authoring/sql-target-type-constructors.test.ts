@@ -54,7 +54,7 @@ async function sqlTargetComponents(entryPoint: 'pack' | 'control') {
 }
 
 describe.each(['pack', 'control'] as const)('every SQL target %s', (entryPoint) => {
-  it.each(['String', 'Char'] as const)(
+  it.each(['Varchar', 'Char'] as const)(
     'contributes sql.%s, built by sqlTargetTypeConstructors',
     async (name) => {
       const targets = await sqlTargetComponents(entryPoint);
