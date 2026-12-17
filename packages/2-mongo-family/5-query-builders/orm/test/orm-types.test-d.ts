@@ -303,11 +303,26 @@ test('select() narrows the prepared reads and the reads behind updateAll and del
   expectTypeOf(selected.deleteAll()).toEqualTypeOf<AsyncIterableResult<{ name: string }>>();
 });
 
-test('select() leaves the rows of writes that return the whole document', () => {
+test('select() narrows the rows every write returns', () => {
   const col = {} as MongoCollection<Contract, 'User'>;
   const selected = col.where({ name: 'x' }).select('name');
-  expectTypeOf(selected.deleteFirst()).toEqualTypeOf<
-    Promise<IncludedRow<Contract, 'User', NoIncludes> | null>
+  const user = { name: 'Ann', email: 'a@x.io', loginCount: 1, tags: [], homeAddress: null };
+  expectTypeOf(selected.create(user)).toEqualTypeOf<Promise<{ name: string }>>();
+  expectTypeOf(selected.createAll([user])).toEqualTypeOf<AsyncIterableResult<{ name: string }>>();
+  expectTypeOf(selected.updateFirst({ email: 'b@x.io' })).toEqualTypeOf<
+    Promise<{ name: string } | null>
+  >();
+  expectTypeOf(selected.deleteFirst()).toEqualTypeOf<Promise<{ name: string } | null>>();
+  expectTypeOf(selected.upsert({ create: user, update: { email: 'b@x.io' } })).toEqualTypeOf<
+    Promise<{ name: string }>
+  >();
+});
+
+test('select() with no fields leaves the row type as it was', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  expectTypeOf(col.select().first()).toEqualTypeOf<ReturnType<typeof col.first>>();
+  expectTypeOf(col.select('name').select().first()).toEqualTypeOf<
+    Promise<{ name: string } | null>
   >();
 });
 
