@@ -1,0 +1,218 @@
+import type { Contract } from '@internal/contract/types';
+import type { MysqlControlDriver } from '@internal/driver-mysql/control';
+import mysqlDriver from '@internal/driver-mysql/control';
+import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import type { MigrationPlan } from '@internal/framework-components/control';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import type { SqlStorage } from '@internal/sql-contract/types';
+import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
+import mysql from '@internal/target-mysql/control';
+import { timeouts } from '@repo/test-utils';
+import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
+import { describe, expect, it } from 'vitest';
+import { emitFixture } from '../emit';
+import { frameworkComponents } from '../example-contract';
+import {
+  applyPrismaContractSpace,
+  controlStack,
+  createAdapter,
+  EVERY_CLASS,
+} from './planner-harness';
+
+async function withDriver<T>(
+  fn: (driver: MysqlControlDriver, family: SqlControlFamilyInstance) => Promise<T>,
+): Promise<T> {
+  return withMysqlDatabase(async ({ url }) => {
+    const driver = await mysqlDriver.create(url);
+    try {
+      const family = sql.create(controlStack);
+      await applyPrismaContractSpace(driver, family);
+      return await fn(driver, family);
+    } finally {
+      await driver.close();
+    }
+  });
+}
+
+async function plan(
+  driver: MysqlControlDriver,
+  family: SqlControlFamilyInstance,
+  contract: Contract<SqlStorage>,
+): Promise<MigrationPlan> {
+  const result = mysql.migrations.createPlanner(createAdapter()).plan({
+    contract,
+    schema: await family.introspect({ driver, contract }),
+    policy: EVERY_CLASS,
+    fromContract: null,
+    origin: null,
+    statements: [],
+    frameworkComponents,
+    spaceId: 'app',
+    snapshotsImportPath: '../../snapshots',
+  });
+  if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));
+  return result.plan;
+}
+
+async function planAndApply(
+  driver: MysqlControlDriver,
+  family: SqlControlFamilyInstance,
+  contract: Contract<SqlStorage>,
+): Promise<void> {
+  const migration = await plan(driver, family, contract);
+  const applied = await mysql.migrations.createRunner(family).execute({
+    driver,
+    perSpaceOptions: [
+      {
+        space: 'app',
+        plan: migration,
+        driver,
+        destinationContract: contract,
+        policy: EVERY_CLASS,
+        frameworkComponents,
+        strictVerification: false,
+        migrationEdges: [
+          buildFabricatedMigrationEdge({
+            currentSignatureStorageHash: undefined,
+            destinationStorageHash: migration.destination.storageHash,
+            operationCount: migration.operations.length,
+          }),
+        ],
+      },
+    ],
+  });
+  if (!applied.ok) throw applied.failure;
+}
+
+async function verify(
+  driver: MysqlControlDriver,
+  family: SqlControlFamilyInstance,
+  contract: Contract<SqlStorage>,
+): Promise<true | readonly string[]> {
+  const verified = family.verifySchema({
+    contract,
+    schema: await family.introspect({ driver, contract }),
+    strict: true,
+    frameworkComponents,
+  });
+  if (verified.ok) return true;
+  return [...JSON.stringify(verified).matchAll(/index:[A-Za-z_]+/g)]
+    .map(([path]) => path)
+    .filter((path, at, paths) => paths.indexOf(path) === at)
+    .sort();
+}
+
+async function introspect(driver: MysqlControlDriver, contract?: unknown): Promise<SqlSchemaIR> {
+  return (await createAdapter().introspect(driver, contract)) as SqlSchemaIR;
+}
+
+async function collations(driver: MysqlControlDriver, table: string): Promise<readonly string[]> {
+  const { rows } = await driver.query<{
+    INDEX_NAME: string;
+    COLUMN_NAME: string;
+    COLLATION: string | null;
+  }>(
+    'SELECT INDEX_NAME, COLUMN_NAME, COLLATION FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX',
+    [table],
+  );
+  return rows.map((row) => `${row.INDEX_NAME} ${row.COLUMN_NAME} ${row.COLLATION}`);
+}
+
+describe('ordered index columns on MySQL', { timeout: timeouts.databaseOperation }, () => {
+  it('creates ASC, DESC and mixed indexes as the contract orders them, which verify, plan nothing more, and differ from a contract without the order', async () => {
+    const ordered = await emitFixture('ordered-indexes');
+    const unordered = await emitFixture('unordered-indexes');
+    await withDriver(async (driver, family) => {
+      await planAndApply(driver, family, ordered);
+      expect({
+        stored: await collations(driver, 'Post'),
+        verified: await verify(driver, family, ordered),
+        planAgain: (await plan(driver, family, ordered)).operations.length,
+        withoutOrder: await verify(driver, family, unordered),
+      }).toEqual({
+        stored: [
+          'Post_asc_idx score A',
+          'Post_desc_idx createdAt D',
+          'Post_mixed_idx userId A',
+          'Post_mixed_idx createdAt D',
+          'Post_mixed_idx score A',
+          'PRIMARY id A',
+        ],
+        verified: true,
+        planAgain: 0,
+        withoutOrder: ['index:Post_desc_idx', 'index:Post_mixed_idx'],
+      });
+    });
+  });
+
+  it('reports a DESC index created by hand as different from the ascending index of that name in the contract', async () => {
+    const unordered = await emitFixture('unordered-indexes');
+    await withDriver(async (driver, family) => {
+      await planAndApply(driver, family, unordered);
+      await driver.query('DROP INDEX `Post_desc_idx` ON `Post`');
+      await driver.query('CREATE INDEX `Post_desc_idx` ON `Post` (`createdAt` DESC)');
+      expect({
+        stored: (await collations(driver, 'Post')).filter((row) => row.startsWith('Post_desc')),
+        verified: await verify(driver, family, unordered),
+      }).toEqual({
+        stored: ['Post_desc_idx createdAt D'],
+        verified: ['index:Post_desc_idx'],
+      });
+    });
+  });
+
+  it('introspects a unique index with a DESC column created by hand as a unique index, not a unique constraint', async () => {
+    await withDriver(async (driver) => {
+      await driver.query(
+        'CREATE TABLE `Tag` (`id` int NOT NULL, `label` varchar(191) NOT NULL, PRIMARY KEY (`id`), UNIQUE INDEX `Tag_label_key` (`label` DESC))',
+      );
+      const { rows } = await driver.query<{ CONSTRAINT_TYPE: string }>(
+        "SELECT CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Tag' AND CONSTRAINT_NAME = 'Tag_label_key'",
+      );
+      const tag = (await introspect(driver)).tables['Tag'];
+      expect({
+        reportedAs: rows.map((row) => row.CONSTRAINT_TYPE),
+        stored: (await collations(driver, 'Tag')).filter((row) => row.startsWith('Tag_label')),
+        uniques: tag?.uniques.map((unique) => unique.name),
+        indexes: tag?.indexes.map(({ name, columns, unique }) => ({ name, columns, unique })),
+      }).toEqual({
+        reportedAs: ['UNIQUE'],
+        stored: ['Tag_label_key label D'],
+        uniques: [],
+        indexes: [
+          {
+            name: 'Tag_label_key',
+            columns: [{ name: 'label', direction: 'desc' }],
+            unique: true,
+          },
+        ],
+      });
+    });
+  });
+
+  it('applies a foreign key whose only index is DESC, beside which InnoDB adds its own ascending index, which introspection leaves out', async () => {
+    const contract = await emitFixture('descending-foreign-key-index');
+    await withDriver(async (driver, family) => {
+      await planAndApply(driver, family, contract);
+      expect({
+        stored: await collations(driver, 'Comment'),
+        introspected: (await introspect(driver, contract)).tables['Comment']?.indexes.map(
+          ({ name, columns }) => ({ name, columns }),
+        ),
+        verified: await verify(driver, family, contract),
+        planAgain: (await plan(driver, family, contract)).operations.length,
+      }).toEqual({
+        stored: [
+          'Comment_postId_desc_idx postId D',
+          'Comment_postId_fkey postId A',
+          'PRIMARY id A',
+        ],
+        introspected: [
+          { name: 'Comment_postId_desc_idx', columns: [{ name: 'postId', direction: 'desc' }] },
+        ],
+        verified: true,
+        planAgain: 0,
+      });
+    });
+  });
+});
