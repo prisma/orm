@@ -261,6 +261,57 @@ describe('the unbound-namespace-id script', () => {
     expect(readTree(root)).toEqual(before);
   });
 
+  describe("on an extension's migrations whose contract the project has no snapshot of", () => {
+    const POSTGIS = 'migrations/postgis';
+    const UNCHANGED = 'c8b738c6ac989804dc38bbf1cafb83394dc63a63fd30fd6c5938c1cd436d61cd';
+    const REMOVED_HEADING =
+      'Removed, for `prisma contract emit` to write again from the upgraded extension:';
+
+    function withoutSnapshot(hash: string): string {
+      const root = copyFixture('before', 'postgres-app');
+      rmSync(join(root, 'migrations/snapshots', hash), { recursive: true });
+      return root;
+    }
+
+    function afterWithout(dirs: readonly string[]) {
+      const after = readTree(join(fixturesDir, 'after', 'postgres-app'));
+      return Object.fromEntries(
+        Object.entries(after).filter(([path]) => !dirs.some((dir) => path.startsWith(`${dir}/`))),
+      );
+    }
+
+    it('removes the migrations that name it, whether or not their hashes change, and succeeds', () => {
+      const root = withoutSnapshot(UNCHANGED);
+      const removed = [
+        `${POSTGIS}/20261029T1342_create_postgis_extension`,
+        `${POSTGIS}/20261029T1342_declare_postgis_extension`,
+        `${POSTGIS}/20261106T1036_find_postgis_on_search_path`,
+      ];
+
+      const run = runScript(root);
+
+      expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+      expect(run.stdout).toContain(
+        [REMOVED_HEADING, ...removed.map((dir) => `  ${dir}/`)].join('\n'),
+      );
+      expect(readTree(root)).toEqual(
+        afterWithout([...removed, `migrations/snapshots/${UNCHANGED}`]),
+      );
+    });
+
+    it("leaves the extension's head ref to the emit, which writes it again, and succeeds", () => {
+      const root = copyFixture('before', 'postgres-app');
+      const headRefPath = join(root, POSTGIS, 'refs/head.json');
+      const headRef = `${JSON.stringify({ formatVersion: 1, hash: 'e'.repeat(64), invariants: [] }, null, 2)}\n`;
+      writeFileSync(headRefPath, headRef);
+
+      const run = runScript(root);
+
+      expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: '' });
+      expect(readFileSync(headRefPath, 'utf8')).toBe(headRef);
+    });
+  });
+
   it('upgrades the rest, and names a migration whose hash no contract of the project has', () => {
     const root = copyFixture('before', 'mysql-app');
     const firstMigration = 'migrations/app/20261023T0559_init';
