@@ -182,6 +182,10 @@ describe('@internal/driver-postgres control', () => {
       ],
       [{ password: 'hunter2-secret' }, 'invalid url input'],
       [
+        { url: '?host=db.example.com&password=url-secret', password: 'hunter2-secret' },
+        'password in url and password option',
+      ],
+      [
         {
           url: 'postgres://app@db.example.com/app?password=&password=url-secret',
           password: 'hunter2-secret',

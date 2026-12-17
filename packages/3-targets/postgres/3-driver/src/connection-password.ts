@@ -1,4 +1,5 @@
 import { structuredError } from '@internal/utils/structured-error';
+import { parse } from 'pg-connection-string';
 
 export type PostgresPassword = string | (() => string | Promise<string>);
 
@@ -16,11 +17,12 @@ export function whatwgUrlOf(url: string): URL | undefined {
 }
 
 function urlHasPassword(url: string): boolean {
-  const parsed = whatwgUrlOf(url);
-  return (
-    parsed !== undefined &&
-    (parsed.password !== '' || parsed.searchParams.getAll('password').some((value) => value !== ''))
-  );
+  try {
+    const { password } = parse(url);
+    return typeof password === 'string' && password !== '';
+  } catch {
+    return false;
+  }
 }
 
 function isPassword(value: unknown): value is PostgresPassword {
