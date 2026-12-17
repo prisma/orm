@@ -12,7 +12,7 @@
  *
  * The paths default to the working directory, which is also where the script looks for `prisma.config.*` files. In a directory it reads every file outside `node_modules`, `.git`, `dist` and `build`.
  */
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -95,15 +95,30 @@ interface Config {
   readonly target: Target | undefined;
 }
 
+/** A `contract` path of a config: whether it names a file, and the files it names, which may be outside the config's folder. */
+interface ContractPath extends Config {
+  readonly matches: (file: string) => boolean;
+  readonly files: () => readonly string[];
+}
+
 interface Configs {
   readonly configs: readonly Config[];
-  readonly named: ReadonlyArray<{ readonly matches: (file: string) => boolean } & Config>;
+  readonly named: readonly ContractPath[];
   readonly earlier: ReadonlySet<string>;
+}
+
+/** The files a resolved `contract` path names: the path itself when it has no glob, otherwise every file under the folder its glob starts in that the glob matches. */
+function contractFiles(path: string, matches: (file: string) => boolean): () => readonly string[] {
+  if (!/[*?{]/.test(path)) return () => (existsSync(path) ? [path] : []);
+  const segments = path.split(sep);
+  const globAt = segments.findIndex((segment) => /[*?{]/.test(segment));
+  const base = segments.slice(0, globAt).join(sep) || sep;
+  return () => (existsSync(base) ? everyFileUnder(base).filter(matches) : []);
 }
 
 function readConfigs(root: string): Configs {
   const configs: Config[] = [];
-  const named: ({ matches: (file: string) => boolean } & Config)[] = [];
+  const named: ContractPath[] = [];
   const earlier = new Set<string>();
   for (const file of filesUnder(root)) {
     if (!CONFIG_FILE.test(file.split(sep).at(-1) ?? '')) continue;
@@ -114,7 +129,9 @@ function readConfigs(root: string): Configs {
     if (target === undefined) continue;
     for (const [, path = ''] of text.matchAll(CONTRACT_PATH)) {
       if (SOURCE_FILE.test(path)) continue;
-      named.push({ matches: pathMatcher(resolve(dir, path)), dir, target });
+      const resolved = resolve(dir, path);
+      const matches = pathMatcher(resolved);
+      named.push({ matches, files: contractFiles(resolved, matches), dir, target });
     }
     for (const [, path = ''] of text.matchAll(EARLIER_SCHEMA_PATH)) earlier.add(resolve(dir, path));
   }
@@ -269,6 +286,7 @@ function contributedTypes(target: Target): Record<string, unknown> {
 /** A type written in a schema: its name as written, where it is, and what the binder resolves it to. */
 interface TypeReference {
   readonly path: string;
+  /** Where its last name is, such as `String` of `sql.String`: the only part a rewrite changes, so spaces and comments inside the name stay. */
   readonly start: number;
   readonly end: number;
   /** The built-in type it names, such as `Real` or `sql.String`, when it names one. */
@@ -330,16 +348,14 @@ function bindSchema(
       }
       const name = psl.syntax.TypeAnnotationAst.cast(element)?.name();
       if (name === undefined) continue;
-      const tokens = [...name.segments()].map((segment) => segment.token());
-      const firstToken = tokens[0];
-      const lastToken = tokens.at(-1);
-      if (firstToken === undefined || lastToken === undefined) continue;
+      const lastToken = [...name.segments()].at(-1)?.token();
+      if (lastToken === undefined) continue;
       const resolution = binder.symbolForNode(name.syntax);
       const builtIn =
         resolution?.kind === 'contributedType' ? resolution.symbol.path.join('.') : undefined;
       references.push({
         path: name.path().join('.'),
-        start: firstToken.offset,
+        start: lastToken.offset,
         end: lastToken.offset + lastToken.textLength,
         builtIn,
         declared:
@@ -387,7 +403,7 @@ function rewriteSchema(
 ): ReadonlyMap<string, Rewrite> {
   const renames = RENAMES[target];
   const bound = bindSchema(psl, target, schema);
-  const candidates = new Map<string, (Edit & { readonly from: string })[]>();
+  const candidates = new Map<string, (Edit & { readonly from: string; readonly to: string })[]>();
   const kept = new Map<string, Set<string>>();
   for (const { file } of schema) {
     const references = bound.get(file);
@@ -399,7 +415,13 @@ function rewriteSchema(
       if (replacement === undefined) continue;
       if (reference.builtIn === reference.path) {
         const edits = candidates.get(file) ?? [];
-        edits.push({ ...reference, text: replacement, from: reference.path });
+        edits.push({
+          start: reference.start,
+          end: reference.end,
+          text: replacement.split('.').at(-1) ?? replacement,
+          from: reference.path,
+          to: replacement,
+        });
         candidates.set(file, edits);
       } else if (reference.declared) {
         const names = kept.get(file) ?? new Set<string>();
@@ -427,10 +449,10 @@ function rewriteSchema(
       const start = edit.start + shift;
       shift += edit.text.length - (edit.end - edit.start);
       const after = references.find((reference) => reference.start === start);
-      if (after?.builtIn === edit.text) verified.push(edit);
+      if (after?.builtIn === edit.to) verified.push(edit);
       else {
         left.push(
-          `line ${lineAt(text, edit.start)}: ${edit.from} stays, because ${edit.text} names another declaration of this schema there; rewrite it by hand`,
+          `line ${lineAt(text, edit.start)}: ${edit.from} stays, because ${edit.to} names another declaration of this schema there; rewrite it by hand`,
         );
       }
     }
@@ -482,8 +504,8 @@ interface Receiver {
   readonly kind: 'identifier' | 'helpers';
   readonly symbol: TypeScript.Symbol;
   readonly target: Target;
-  /** The helpers object this binding was read from, when it was. */
-  readonly holder: TypeScript.Symbol | undefined;
+  /** The `defineContract` function it belongs to, or the file for a binding imported from the builder entry. */
+  readonly callback: TypeScript.Node;
 }
 
 function rewriteContract(file: string, text: string): Rewrite {
@@ -567,12 +589,11 @@ function rewriteContract(file: string, text: string): Rewrite {
       markMemberOf(node.expression);
     } else if (
       ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
+      (ts.isPropertyAccessExpression(node.expression) ||
+        ts.isElementAccessExpression(node.expression)) &&
       ts.isIdentifier(node.expression.expression) &&
-      node.expression.expression.text === 'Object' &&
-      ['assign', 'defineProperty', 'defineProperties', 'setPrototypeOf'].includes(
-        node.expression.name.text,
-      ) &&
+      (node.expression.expression.text === 'Object' ||
+        node.expression.expression.text === 'Reflect') &&
       node.arguments[0] !== undefined
     ) {
       markMemberOf(node.arguments[0]);
@@ -586,11 +607,11 @@ function rewriteContract(file: string, text: string): Rewrite {
     kind: Receiver['kind'],
     name: TypeScript.Node,
     target: Target,
-    holder?: TypeScript.Symbol,
+    callback: TypeScript.Node,
   ) => {
     const symbol = symbolOf(name);
     if (symbol !== undefined && !assigned.has(symbol)) {
-      receivers.push({ kind, symbol, target, holder });
+      receivers.push({ kind, symbol, target, callback });
     }
   };
 
@@ -605,14 +626,14 @@ function rewriteContract(file: string, text: string): Rewrite {
     if (ts.isNamespaceImport(bindings)) {
       const symbol = symbolOf(bindings.name);
       if (symbol !== undefined) namespaces.set(symbol, target);
-      add('helpers', bindings.name, target);
+      add('helpers', bindings.name, target, source);
       continue;
     }
     for (const element of bindings.elements) {
       const imported = (element.propertyName ?? element.name).text;
       const symbol = symbolOf(element.name);
       if (imported === 'defineContract' && symbol !== undefined) defines.set(symbol, target);
-      if (imported === 'type') add('identifier', element.name, target);
+      if (imported === 'type') add('identifier', element.name, target, source);
     }
   }
   if (defines.size === 0 && namespaces.size === 0 && receivers.length === 0) return unchanged;
@@ -678,12 +699,12 @@ function rewriteContract(file: string, text: string): Rewrite {
   const addTypeBindings = (
     pattern: TypeScript.ObjectBindingPattern,
     target: Target,
-    holder?: TypeScript.Symbol,
+    callback: TypeScript.Node,
   ) => {
     for (const element of pattern.elements) {
       const key = element.propertyName ?? element.name;
       if (ts.isIdentifier(key) && key.text === 'type' && ts.isIdentifier(element.name)) {
-        add('identifier', element.name, target, holder);
+        add('identifier', element.name, target, callback);
       }
     }
   };
@@ -715,11 +736,12 @@ function rewriteContract(file: string, text: string): Rewrite {
       const target = defineTarget(node.expression);
       if (target !== undefined) {
         for (const argument of node.arguments) {
-          const [helpers] = factoryOf(argument)?.parameters ?? [];
-          if (helpers === undefined) continue;
-          if (ts.isIdentifier(helpers.name)) add('helpers', helpers.name, target);
+          const factory = factoryOf(argument);
+          const [helpers] = factory?.parameters ?? [];
+          if (factory === undefined || helpers === undefined) continue;
+          if (ts.isIdentifier(helpers.name)) add('helpers', helpers.name, target, factory);
           else if (ts.isObjectBindingPattern(helpers.name)) {
-            addTypeBindings(helpers.name, target);
+            addTypeBindings(helpers.name, target, factory);
           }
         }
       }
@@ -733,12 +755,12 @@ function rewriteContract(file: string, text: string): Rewrite {
       const init = node.initializer;
       if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(init)) {
         const holder = find('helpers', init);
-        if (holder !== undefined) addTypeBindings(node.name, holder.target, holder.symbol);
+        if (holder !== undefined) addTypeBindings(node.name, holder.target, holder.callback);
       } else if (ts.isIdentifier(node.name)) {
         const member = memberOf(init);
         if (member?.name === 'type' && ts.isIdentifier(member.object)) {
           const holder = find('helpers', member.object);
-          if (holder !== undefined) add('identifier', node.name, holder.target, holder.symbol);
+          if (holder !== undefined) add('identifier', node.name, holder.target, holder.callback);
         }
       }
     }
@@ -746,9 +768,13 @@ function rewriteContract(file: string, text: string): Rewrite {
   };
   collect(source);
 
-  const isWritten = (receiver: Receiver) =>
-    memberWritten.has(receiver.symbol) ||
-    (receiver.holder !== undefined && memberWritten.has(receiver.holder));
+  /** Every `defineContract` function, or the file, in which something writes a member of the helpers, of their `type`, or of a binding read from either: one write there leaves every call in it. */
+  const blocked = new Set(
+    receivers
+      .filter((receiver) => memberWritten.has(receiver.symbol))
+      .map(({ callback }) => callback),
+  );
+  const isWritten = (receiver: Receiver) => blocked.has(receiver.callback);
   const receiverOf = (expression: TypeScript.Expression): Receiver | undefined => {
     if (ts.isIdentifier(expression)) return find('identifier', expression);
     const member = memberOf(expression);
@@ -775,7 +801,7 @@ function rewriteContract(file: string, text: string): Rewrite {
       if (replacement !== undefined && receiver !== undefined && isWritten(receiver)) {
         const { line } = source.getLineAndCharacterOfPosition(callee.start);
         left.push(
-          `line ${line + 1}: the call of ${name} stays, because the file writes to the type helpers it is called on; rewrite it by hand`,
+          `line ${line + 1}: the call of ${name} stays, because the contract it is in writes to its type helpers; rewrite it by hand`,
         );
       } else if (replacement !== undefined) {
         edits.push({
@@ -828,9 +854,7 @@ function everyFileUnder(dir: string): string[] {
 function schemaFilesOf(file: string, config: Config): readonly string[] {
   const entries = configs.named.filter((entry) => entry.dir === config.dir);
   if (!entries.some((entry) => entry.matches(file))) return [file];
-  return everyFileUnder(config.dir).filter(
-    (other) => entries.some((entry) => entry.matches(other)) && isOptedIn(other),
-  );
+  return [...new Set(entries.flatMap((entry) => entry.files()))].sort().filter(isOptedIn);
 }
 
 const schemaResults = new Map<string, Rewrite>();
