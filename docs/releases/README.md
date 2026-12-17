@@ -35,7 +35,7 @@ The section order is: **Breaking changes → Security fixes → Features → Bug
 
 Pull requests that change no behaviour are left out. Every other pull request has an entry, though related small ones may share one. A pull request with several kinds goes in the section of its kind that comes first in this order, with two exceptions:
 
-- A security fix always has an entry under Security fixes. When it changes behaviour the reference documentation describes, it has a second entry under Breaking changes that says what to do.
+- A security fix always has an entry under Security fixes. When it changes behaviour the reference documentation describes, it has a second entry under Breaking changes that says what to do. If it rejects input, the Security fixes entry is the one that starts with **Now rejected:**. The maturity-level rule for Breaking changes applies to the second entry.
 - A pull request whose parts are separate changes a reader would look for in different sections gets an entry in each.
 
 An entry for a change that rejects input an earlier release accepted starts with **Now rejected:**, in whichever section its kind puts it, and says what to write instead. These entries are never left out, because they are the ones that stop an application working after an upgrade. [Rejected input](#rejected-input) says which kind such a change is.
@@ -67,7 +67,7 @@ How to choose:
 
 ### Rejected input
 
-A release may reject input an earlier release accepted only when the reference documentation never described that input as accepted. Then the change is a bug fix or a change to undocumented detail, and it also ticks **Rejects input that an earlier release accepted**. If the reference documentation described the input as accepted, rejecting it is a breaking change.
+The compatibility policy promises that a contract, config or command one release accepts, every later release accepts, whether or not the reference documentation describes it. So a change that rejects input an earlier release accepted is one of three kinds: a **Bug fix**, when the input was accepted by mistake; a **Security fix**, when accepting it was a vulnerability; or **Dropped support**, when the input names a version whose maker has ended support. Otherwise it is a **Breaking change** instead. A change to undocumented detail never rejects input. In every case, also tick **Rejects input that an earlier release accepted**.
 
 ## Template
 

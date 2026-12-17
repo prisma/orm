@@ -130,7 +130,7 @@ Fill in the [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) sect
   - **Bug fix**: the old behaviour was a mistake, against the reference documentation or the plain intent.
   - **Change to undocumented detail**: detail the reference documentation does not describe, such as the SQL Prisma sends or an error message's wording.
   - **Breaking change**: changes or removes behaviour the reference documentation describes. Allowed only before release 8.0, in a new major version, or to something below GA, so maintainers will usually ask for another approach.
-  - **Rejects input that an earlier release accepted**: tick it as well as a kind when something that worked before now fails. If the reference documentation described the input as accepted, the change is also a breaking change.
+  - **Rejects input that an earlier release accepted**: tick it as well as a kind whenever something that worked before now fails. The kind is **Bug fix** when the input was accepted by mistake; otherwise, for a contribution, it is **Breaking change** instead. A change to undocumented detail never rejects input. [Rejected input](../../docs/releases/README.md#rejected-input) has the full rule.
   - The template's other two kinds rarely apply to a contribution: a **Security fix** goes through private vulnerability reporting, not a public PR (Step 1), and **Dropped support** is a maintainer decision. If yours is one, tick it instead of **Breaking change**.
 
   [Kinds of change](../../docs/releases/README.md#kinds-of-change) has the full definitions. If you are unsure, tick your best guess and say so under Notes for the reviewer.

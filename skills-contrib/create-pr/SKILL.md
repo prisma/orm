@@ -91,7 +91,8 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
    - **New feature** for something new, with existing behaviour unchanged.
    - **Bug fix** when the old behaviour was a mistake, against the reference documentation or the plain intent; **Breaking change** when it changes behaviour the reference documentation describes; **Change to undocumented detail** when the reference documentation does not describe it, such as the SQL Prisma sends or an error message's wording.
    - **Security fix** and **Dropped support** (a Node.js, TypeScript, database or driver version whose maker has ended support) are exceptions of their own: tick them instead of **Breaking change**, never with it.
-   - Rejecting input is a breaking change if the reference documentation described the input as accepted; otherwise it is a bug fix or a change to undocumented detail. See [Rejected input](../../docs/releases/README.md#rejected-input).
+   - Rejecting input an earlier release accepted is a **Bug fix**, **Security fix** or **Dropped support**; otherwise it is a **Breaking change** instead. It is never a change to undocumented detail. Tick **Rejects input that an earlier release accepted** as well in every case. See [Rejected input](../../docs/releases/README.md#rejected-input).
+   - A security fix goes through a private security advisory, not a public pull request opened with this skill; see [`SECURITY.md`](../../SECURITY.md).
 
    [Kinds of change](../../docs/releases/README.md#kinds-of-change) has the full definitions. If you cannot tell which applies, tick the one you think most likely and say why under `## Notes for the reviewer`.
 
@@ -106,7 +107,7 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
    - Avoid dumping every file in the package. The change map should be distributed across these bullets, not pasted as a separate section.
    - **System-design variant:** if the PR ships a mechanism without yet shipping observable behavior (e.g. dormant CI gate, placeholder content), replace this section with `## What lands in this PR` and a short commit-by-commit table (commit subject + one-line "what it adds"). Mention the AC count + link to the spec for the scoreboard; do not paste raw AC-IDs.
 
-6. **`## Reviewer notes`** (the gotchas) — strongly recommended. The 3–6 things you most expect a careful reviewer to push back on, surfaced proactively. Things that belong here:
+6. **`## Notes for the reviewer`** (the gotchas) — the template's heading, so the body has one such section, not a second `## Reviewer notes`. Strongly recommended. The 3–6 things you most expect a careful reviewer to push back on, surfaced proactively. Things that belong here:
    - Largest commit / largest diff and what to spot-check.
    - Decisions that look surprising on the diff but are deliberate (and why).
    - Pre-existing flakes / out-of-scope footnotes the reviewer will otherwise raise.
@@ -115,7 +116,7 @@ Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's req
 
    Place this near the top of the long-form sections — it's the most useful section to a skimming reviewer, so don't bury it after every other section.
 
-7. **`## Compatibility / migration / risk`** — SPI / API / behavioral compatibility notes. For small PRs, fold this into `## Reviewer notes` instead of carrying it as its own section.
+7. **`## Compatibility / migration / risk`** — SPI / API / behavioral compatibility notes. For small PRs, fold this into `## Notes for the reviewer` instead of carrying it as its own section.
 
 8. **`## Verification`** (or `## Testing performed` per the template) — list the suites you ran on the final HEAD, one per line, with the count of cases / tasks where useful. Note any flakes that reproduced and were ruled pre-existing.
 
@@ -155,7 +156,7 @@ For each check, if it fails, **rewrite the draft** before pushing — don't ship
 - **Lead with the decision.** Is the headline sentence — *"this PR ships X"* — present and unmissable in `## Decision`? If the deliverables are diffused across bullets and a reader can't pin down "what's being shipped" on first scan, the lead is buried.
 - **Alternatives at the end, not the start.** Each "we did X, which avoids Y" sentence is rationale relative to a thing the reader has now seen. If the rationale appears *before* the reader sees what we built, it adds cognitive load (now they have rejected alternatives to model alongside the actual deliverable). Move all such content to `## Alternatives considered`.
 - **Jargon grounded by example.** Project-internal terminology (e.g. "co-shipping discipline", "in-flight minor", "transition-label split") is fine *iff* the at-a-glance / how-it-works sections have introduced the underlying mechanic first. Otherwise it's noise to a fresh reader.
-- **Reviewer notes near the top.** If you have "the gotchas" content, is `## Reviewer notes` placed before the long-form sections (e.g. `## What lands in this PR`, `## Verification`)? It's the most useful section to a skimming reviewer.
+- **Reviewer notes near the top.** If you have "the gotchas" content, is `## Notes for the reviewer` placed before the long-form sections (e.g. `## What lands in this PR`, `## Verification`)? It's the most useful section to a skimming reviewer.
 - **Don't presuppose the spec.** Phrasings like "the decisions that shape this PR", raw AC-IDs (`AC22, AC23, AC28`) or FR-IDs (`FR21`), or "the spec calls out" presuppose the reader has read the spec. Either rephrase ("we built X because Y") or summarise as a count + link to the spec.
 - **No duplicate content with the commits.** A `## What lands in this PR` commit table is fine, but don't *also* paste a "Change map" listing every file. Pick one summary surface; let the diff carry the rest.
 
