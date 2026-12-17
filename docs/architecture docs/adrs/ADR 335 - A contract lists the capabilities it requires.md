@@ -185,7 +185,7 @@ The runtime keeps the contract's capabilities as the contract lists them. It doe
 The client checks only the `conn.` keys; signing answers for the `db.` keys. The check reads the sets the client's driver and adapter declare, and no SQL adapter declares any. The SQL runtime runs it against the adapter and driver it was given, when it is created, so every SQL client runs it, however it was created. A driver that declares no capabilities provides none.
 
 - **At compile time,** creating a client from a contract whose type is known and whose connection lacks a required capability is a type error that names the capability. A helper that passes on a contract type it does not know yet compiles, and is checked at run time.
-- **When the client's runtime is created,** the same comparison runs on the values in `contract.json` and logs a warning once per process for a contract, however many runtimes are created for it: `postgresServerless` creates a runtime for each `connect()`, and a connection belongs to one request, so a warning per runtime would be one per request. Its code is `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It is reported as a signature that does not match is reported, and `verifyContractSignature: false` turns both off.
+- **When the client's runtime is created,** the same comparison runs on the values in `contract.json` and logs one warning per runtime, as the signature warning is logged: once for most clients. `postgresServerless` creates a runtime for each `connect()`, and a connection belongs to one request, so it warns from its first `connect()` only, once per client, not once per request. Its code is `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It is reported as a signature that does not match is reported, and `verifyContractSignature: false` turns both off.
 
 ```text
 Your contract requires `conn.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
@@ -211,7 +211,7 @@ An author who includes only the database's list, such as `capabilities { +postgr
   Features that need the connection, such as `transaction()`, are unavailable: your contract declares no dependency on any connection capability. To enable them, add `+postgresDriver` to the `capabilities` block in your schema. If your application connects with another driver, include that driver's list instead.
   ```
 
-- **When the client's runtime is created,** it knows its real adapter and driver. When they provide a `conn.` key the contract does not require, it logs `CONTRACT.CAPABILITIES_NOT_REQUIRED` beside `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once per process for a contract, naming each key. `verifyContractSignature: false` turns it off with the others.
+- **When the client's runtime is created,** it knows its real adapter and driver. When they provide a `conn.` key the contract does not require, it logs `CONTRACT.CAPABILITIES_NOT_REQUIRED` beside `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once per client, naming each key. `verifyContractSignature: false` turns it off with the others.
 
   ```text
   This client's connection provides `conn.interactiveTransactions`, which your contract declares no dependency on, so the features that need it are unavailable. To enable them, add it to your contract's required capabilities.

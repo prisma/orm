@@ -7,6 +7,13 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '\brequiredCapabilityLists\s*:'
+  - id: required-capabilities-beside-schema-takes-the-path
+    summary: |
+      `requiredCapabilitiesBesideSchemaFor` from `@prisma/orm-family-sql/contract` takes the schema's contract path as its second argument, not the phrase naming where the list is: replace `` `beside the contract path '${path}' in the config` `` with `path`. `besideTheContractPath(path)` renders that phrase.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\brequiredCapabilitiesBesideSchemaFor\s*\('
 ---
 
 # A target built on MySQL names its lists by their role
