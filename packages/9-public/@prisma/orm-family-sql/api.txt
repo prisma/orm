@@ -1148,6 +1148,7 @@
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property literalDefaultExpression: (stored: JsonValue, column: Prisma7ColumnType) => string
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property literalDefaultForm: (column: Prisma7ColumnType) => Prisma7LiteralDefaultForm | undefined
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property nativeEnum: { readonly entityKind: string; readonly typeConstructor: readonly string[]; }
+./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property orderedIndexTypes: readonly string[]
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property providers: readonly [string, ...string[]]
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property target: TargetPackRef<'sql', string>
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property typeMap: Prisma7TypeMap
