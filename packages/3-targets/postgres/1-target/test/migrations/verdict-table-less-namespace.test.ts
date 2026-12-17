@@ -18,12 +18,11 @@ import { introspectedColumn, postgresTypeComponents } from '../postgres-type-loo
 
 /**
  * Table-less contract namespaces (e.g. an enums-only schema) are invisible
- * to the relational verdict: a table-less
- * namespace contributes nothing to the expected tree and does not claim its
- * DDL schema for RELATIONAL ownership, so neither the schema's absence nor
- * its live contents can flip the verdict. A policy belongs to the table it
- * attaches to, so a live policy on a stray table there is ignored with its
- * table.
+ * to the verdict and the plan: a table-less namespace contributes nothing to
+ * the expected tree and does not claim its DDL schema, so neither the
+ * schema's absence nor its live contents count. A policy belongs to the
+ * table it attaches to, so a live policy on a stray table there is ignored
+ * with its table.
  */
 
 function makeContract(): Contract<SqlStorage> {
@@ -203,7 +202,7 @@ describe('verdict: table-less contract namespaces (Postgres tree)', () => {
     expect(await Promise.all(result.plan.operations)).toEqual([]);
   });
 
-  it('drift inside the table-bearing namespace still fails both pipelines', () => {
+  it('drift inside the table-bearing namespace fails verify in both modes', () => {
     assertVerdict(makeContract(), rootOf({ public: publicNamespace({ idNullable: true }) }), false);
   });
 });

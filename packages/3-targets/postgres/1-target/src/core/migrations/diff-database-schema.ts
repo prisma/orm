@@ -55,7 +55,7 @@ function undeclaredExtensionName(issue: SchemaDiffIssue): string | undefined {
 }
 
 /**
- * Whether a `not-expected` issue reports a policy on a table the contract does not declare. A policy set belongs to the table it attaches to, so such a policy is reported, kept or dropped with its table, never on its own.
+ * Whether a `not-expected` issue reports a policy on a table the contract does not declare. Such a policy is not listed: a policy set belongs to the table it attaches to, so only the table is. Strict verification lists the table with its columns and indexes, but not its policies, and a plan drops the policies only by dropping the table.
  */
 function isPolicyOnUndeclaredTable(
   issue: SchemaDiffIssue,
@@ -66,8 +66,9 @@ function isPolicyOnUndeclaredTable(
     issue.actual,
   );
   if (!PostgresPolicySchemaNode.is(node)) return false;
-  const namespace = ownEntry(expected.namespaces, node.namespaceId);
-  return ownEntry(namespace?.tables, node.tableName) === undefined;
+  const [, schemaName, tableName] = issue.path;
+  if (schemaName === undefined || tableName === undefined) return false;
+  return ownEntry(ownEntry(expected.namespaces, schemaName)?.tables, tableName) === undefined;
 }
 
 function ownedSchemaNames(expected: PostgresDatabaseSchemaNode): ReadonlySet<string> {
