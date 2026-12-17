@@ -789,6 +789,13 @@ function replaceFile(path: string, text: string): void {
   renameSync(temporary, path);
 }
 
+/** Renames the directory to a leftover name first, so a run that stops partway leaves it whole or marked for the next run to delete. */
+function removeDirectory(dir: string): void {
+  const removed = join(dirname(dir), `.${basename(dir)}${REMOVED_SUFFIX}`);
+  renameSync(dir, removed);
+  rmSync(removed, { recursive: true, force: true });
+}
+
 function main(args: readonly string[]): number {
   if (args.length > 1 || args.some((arg) => arg.startsWith('-'))) {
     process.stderr.write('Usage: node unbound-namespace-id.ts [project-root]\n');
@@ -839,17 +846,14 @@ function main(args: readonly string[]): number {
   const written: string[] = [];
   try {
     for (const path of files.leftovers) rmSync(path, { recursive: true, force: true });
+    for (const dir of plan.extensionCopies) removeDirectory(dir);
     for (const [path, text] of plan.writes) {
       const current = readText(path);
       if (current.text === text) continue;
       replaceFile(path, current.bom + text);
       written.push(path);
     }
-    for (const dir of [...plan.removals, ...plan.extensionCopies]) {
-      const removed = join(dirname(dir), `.${basename(dir)}${REMOVED_SUFFIX}`);
-      renameSync(dir, removed);
-      rmSync(removed, { recursive: true, force: true });
-    }
+    for (const dir of plan.removals) removeDirectory(dir);
     for (const [from, to] of plan.renames) renameSync(from, to);
   } catch (error) {
     process.stderr.write(
