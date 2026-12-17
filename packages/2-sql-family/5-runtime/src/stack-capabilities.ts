@@ -40,18 +40,33 @@ function driverDeclaring(
   return { name, capabilities };
 }
 
+function connectionProvides(providers: ConnectionProviders): ReadonlySet<string> {
+  return new Set([
+    ...capabilityKeysDeclaredBy(providers.adapter),
+    ...capabilityKeysDeclaredBy(driverDeclaring(providers.driver)),
+  ]);
+}
+
 /** The connection capabilities `contract` requires, as `conn.flag`, that neither the adapter nor the driver provides. */
 export function capabilitiesNotProvided(
   contract: Contract<SqlStorage>,
   providers: ConnectionProviders,
 ): readonly string[] {
-  const provided = new Set([
-    ...capabilityKeysDeclaredBy(providers.adapter),
-    ...capabilityKeysDeclaredBy(driverDeclaring(providers.driver)),
-  ]);
+  const provided = connectionProvides(providers);
   return capabilityKeysProvidedBy(contract.requiredCapabilities, CONNECTION).filter(
     (key) => !provided.has(key),
   );
+}
+
+/** The connection capabilities the adapter or the driver provides, sorted, that `contract` does not require. */
+export function capabilitiesNotRequired(
+  contract: Contract<SqlStorage>,
+  providers: ConnectionProviders,
+): readonly string[] {
+  const required = new Set(contract.requiredCapabilities);
+  return capabilityKeysProvidedBy([...connectionProvides(providers)], CONNECTION)
+    .filter((key) => !required.has(key))
+    .sort();
 }
 
 function notProvidedByTheConnectionMessage(missing: readonly string[]): string {
@@ -59,23 +74,39 @@ function notProvidedByTheConnectionMessage(missing: readonly string[]): string {
   return `Your contract requires ${capabilityKeysText(missing)}, which this client's connection does not provide. Remove ${it} from your contract's required capabilities, or connect with a driver that ${provides}.`;
 }
 
+function notRequiredByTheContractMessage(notRequired: readonly string[]): string {
+  const it = notRequired.length === 1 ? 'it' : 'them';
+  return `This client's connection provides ${capabilityKeysText(notRequired)}, which your contract declares no dependency on, so the features that need ${it} are unavailable. To enable them, add ${it} to your contract's required capabilities.`;
+}
+
 /**
- * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires. A log that throws does not stop the caller. `verifyContractSignature: false`, which turns off the signature warning, turns this one off too.
+ * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires, and when they provide one it does not require. A log that throws does not stop the caller. `verifyContractSignature: false`, which turns off the signature warning, turns these off too.
  */
-export function warnOfCapabilitiesNotProvided(
+export function warnOfConnectionCapabilities(
   contract: Contract<SqlStorage>,
   providers: ConnectionProviders,
   options: Pick<RuntimeExecutionOptions, 'log' | 'verifyContractSignature'>,
 ): void {
   if (options.verifyContractSignature === false) return;
+  const log = runtimeLog(options.log);
   const missing = capabilitiesNotProvided(contract, providers);
-  if (missing.length === 0) return;
-  runtimeLog(options.log).warn({
-    code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
-    scope: 'stack-verification',
-    missing,
-    message: notProvidedByTheConnectionMessage(missing),
-  });
+  if (missing.length > 0) {
+    log.warn({
+      code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
+      scope: 'stack-verification',
+      missing,
+      message: notProvidedByTheConnectionMessage(missing),
+    });
+  }
+  const notRequired = capabilitiesNotRequired(contract, providers);
+  if (notRequired.length > 0) {
+    log.warn({
+      code: 'CONTRACT.CAPABILITIES_NOT_REQUIRED',
+      scope: 'stack-verification',
+      notRequired,
+      message: notRequiredByTheContractMessage(notRequired),
+    });
+  }
 }
 
 type IsAny<Type> = 0 extends 1 & Type ? true : false;

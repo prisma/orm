@@ -185,7 +185,7 @@ The runtime keeps the contract's capabilities as the contract lists them. It doe
 The client checks only the `conn.` keys; signing answers for the `db.` keys. The check reads the sets the client's driver and adapter declare, and no SQL adapter declares any. The SQL runtime runs it against the adapter and driver it was given, when it is created, so every SQL client runs it, however it was created. A driver that declares no capabilities provides none.
 
 - **At compile time,** creating a client from a contract whose type is known and whose connection lacks a required capability is a type error that names the capability. A helper that passes on a contract type it does not know yet compiles, and is checked at run time.
-- **When the client's runtime is created,** the same comparison runs on the values in `contract.json` and logs one warning per runtime: once for most clients, and once per connection for `postgresServerless`, which creates a runtime for each `connect()`. Its code is `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It is reported as a signature that does not match is reported, and `verifyContractSignature: false` turns both off.
+- **When the client's runtime is created,** the same comparison runs on the values in `contract.json` and logs one warning per runtime, when the runtime is constructed, before it uses the database (the signature warning comes later, on the first use of the database): once for most clients. `postgresServerless` creates a runtime for each `connect()`, and a connection belongs to one request, so it warns from its first `connect()` only, once per client, not once per request. Its code is `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It goes to the same `log` as a signature that does not match, and `verifyContractSignature: false` turns both off.
 
 ```text
 Your contract requires `conn.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
@@ -200,6 +200,31 @@ A method or a schema feature that needs a capability the contract does not requi
 ```text
 `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.
 ```
+
+### A contract that leaves out the connection's capabilities is warned of
+
+An author who includes only the database's list, such as `capabilities { +postgres17 }`, gets a contract in which `transaction()` and every other feature that needs the connection is unavailable, although the driver may provide them. Two warnings tell them so before they call the feature. Each goes by what it knows: the config's driver is the one that migrates, and the application may run on another, so neither assumes the other's knowledge.
+
+- **When a command loads the contract source,** as `prisma contract emit` does, a contract that requires no `conn.` key gets the warning `CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED`. It names no key, since the config's driver is not necessarily the application's. Each SQL database package supplies its driver list's name; the wrapper that reports the warning is the SQL family's, so every database words it the same way. A source that is refused reports nothing.
+
+  It says what to add where the author writes the list:
+
+  - a Prisma schema's `capabilities` block: `+postgresDriver`;
+  - `defineContract`, or a list beside the schema path in the config: `...postgresDriver` in `requiredCapabilities`, and `postgresDriver` in the file's import from the database package, which the file already has, so pasting it adds no second import statement;
+  - a Prisma 7 schema source the config is given ready-made, such as `prisma7Schema(...)`, which has no block: the same, in the options of the contract source given to `defineConfig`;
+  - a Prisma 8 schema source the config is given ready-made, such as `prismaContract(...)`: the source does not say whether its list is in the schema's block or in the options it was given, so the warning names both: `...postgresDriver` in the `requiredCapabilities` given to the source if it was given one, otherwise `+postgresDriver` in the block, which needs the source to have been given the package's `capabilityMixins`. The config tells the two apart by the source's grammar (`parserOptions.grammar`), so it keeps no record of how each source was built, and a source copied by a wrapper or built by a second copy of the package is worded the same way. A source built with neither a list nor a rule for a missing one, which the release candidate stopgap builds again, has its list in its block, and the warning names the block alone.
+
+  ```text
+  Features that need the connection, such as `transaction()`, are unavailable: your contract declares no dependency on any connection capability. To enable them, add `+postgresDriver` to the `capabilities` block in your schema. If your application connects with another driver, include that driver's list instead.
+  ```
+
+- **When the client's runtime is created,** it knows its real adapter and driver. When they provide a `conn.` key the contract does not require, it logs `CONTRACT.CAPABILITIES_NOT_REQUIRED` beside `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once per client, naming each key. `verifyContractSignature: false` turns it off with the others.
+
+  ```text
+  This client's connection provides `conn.interactiveTransactions`, which your contract declares no dependency on, so the features that need it are unavailable. To enable them, add it to your contract's required capabilities.
+  ```
+
+An author who leaves the connection's capabilities out on purpose, such as behind a pooler that cannot hold a transaction open, gets both warnings at every emit and every start, until there is a way to say the omission is deliberate.
 
 ### Projects on a release candidate keep working
 
@@ -233,5 +258,6 @@ MySQL, MariaDB and SQLite get no default. The default exists only to keep projec
 - **Supplied mixins carried by the stack, from the target and the driver.** The configured driver would decide what `+postgresDriver` means, and the config's driver has no say in what the application requires.
 - **Supplied mixins written as schema text and parsed.** Every position lookup would have to handle a file the author cannot open. The facade holds the lists as values, so it hands them over as values.
 - **Storing the list grouped by provider (`{ "db": { "returning": true } }`).** Built first. It came from the replaced negotiation design, where a capability could have a value other than yes or no. It repeated each key's prefix, gave `false` the meaning of absent, and needed a conversion from the keys the author writes.
+- **Emit compares the list with the config's driver.** Emit could name each `conn.` key the config's driver provides that the contract leaves out. The config's driver is the stack that migrates, not the stack the application runs on, so it has no say in what the application requires; emit warns only when the contract requires no connection capability at all, and the client, which knows its driver, names the keys.
 - **Reading the database's capabilities when the client connects.** The signature is the one check of the database. A second check costs a query at every start, which matters on serverless platforms.
 - **Removing `transaction()` from the type of a client whose contract lacks the capability.** Helpers that wrap a client with a contract type they do not know yet stopped compiling.

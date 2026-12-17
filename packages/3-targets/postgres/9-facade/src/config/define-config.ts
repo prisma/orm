@@ -4,6 +4,10 @@ import {
   defaultContractOutputPath,
 } from '@internal/config/config-types';
 import type { PostgresControlConnection } from '@internal/driver-postgres/control';
+import {
+  type CapabilityListPlace,
+  warnWhenNoConnectionCapability,
+} from '@internal/family-sql/connection-capabilities';
 import { typescriptContractEntryWithCapabilities } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
@@ -11,6 +15,7 @@ import { requiredCapabilitiesBesideSchemaFor } from '@internal/sql-contract/requ
 import {
   prismaContract,
   rebuildOfSourceGivenNoCapabilities,
+  type SourceRebuild,
 } from '@internal/sql-contract-psl/provider';
 import {
   refuseOtherTargetOnLoad,
@@ -23,9 +28,12 @@ import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
 import { hasDefaultRequiredCapabilities } from '../contract/contract-capabilities';
-import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
+import {
+  capabilityLists,
+  defaultRequiredCapabilityLists,
+} from '../contract/default-required-capability-lists';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
-import { moduleBase } from './module-base';
+import { configModule, moduleBase } from './module-base';
 import {
   defaultRequiredCapabilitiesOfReadySource,
   inDefineContract,
@@ -69,6 +77,31 @@ interface UntypedEntry {
   readonly requiredCapabilities?: RequiredCapabilities;
 }
 
+const inTheBlock: CapabilityListPlace = { kind: 'block' };
+
+const listInDefineContract: CapabilityListPlace = {
+  kind: 'defineContract',
+  module: contractBuilderModule,
+};
+
+/** A TypeScript contract writes its list in `defineContract`, and a Prisma 7 schema in the options of the call that built its source. A Prisma 8 schema built with no list or rule writes it in its `capabilities` block; any other writes it in its block or in those options, and the source does not say which. */
+function placeOfReadySource(
+  contract: ContractConfig,
+  rebuild: SourceRebuild | undefined,
+): CapabilityListPlace {
+  const { source } = contract;
+  if (source.format === 'typescript') return listInDefineContract;
+  if (rebuild?.kind === 'schema') return inTheBlock;
+  if (source.format === 'psl' && source.parserOptions?.grammar === 'prisma-7') {
+    return {
+      kind: 'sourceOptions',
+      source: 'the contract source given to defineConfig',
+      module: configModule,
+    };
+  }
+  return { kind: 'blockOrSourceOptions', module: configModule };
+}
+
 function isContractEntry(contract: object): contract is UntypedEntry {
   return Object.hasOwn(contract, 'path');
 }
@@ -83,10 +116,15 @@ function contractConfigFromEntry(
     if (entry.requiredCapabilities !== undefined) {
       throw typescriptContractEntryWithCapabilities(entry.path);
     }
-    return warnWhenRequiredCapabilitiesDefaulted(
-      typescriptContractFromPath(entry.path, output, postgresContractTarget),
-      inDefineContract(entry.path),
-      hasDefaultRequiredCapabilities,
+    return warnWhenNoConnectionCapability(
+      warnWhenRequiredCapabilitiesDefaulted(
+        typescriptContractFromPath(entry.path, output, postgresContractTarget),
+        inDefineContract(entry.path),
+        hasDefaultRequiredCapabilities,
+      ),
+      capabilityLists.driver,
+      listInDefineContract,
+      entry.path,
     );
   }
   const listed = entry.requiredCapabilities;
@@ -99,17 +137,20 @@ function contractConfigFromEntry(
       'requiredCapabilities',
       listed === undefined
         ? undefined
-        : requiredCapabilitiesBesideSchemaFor(
-            listed,
-            `beside the contract path '${entry.path}' in the config`,
-            defaultRequiredCapabilityLists,
-          ),
+        : requiredCapabilitiesBesideSchemaFor(listed, entry.path, defaultRequiredCapabilityLists),
     ),
     composedExtensionPackRefs: extensions,
     capabilityMixins,
     missingRequiredCapabilities: prismaSchemaDefault,
   });
-  return warnWhenPrismaSchemaDefaulted(config, entry.path);
+  return warnWhenNoConnectionCapability(
+    warnWhenPrismaSchemaDefaulted(config, entry.path),
+    capabilityLists.driver,
+    listed === undefined
+      ? inTheBlock
+      : { kind: 'besideTheContractPath', path: entry.path, module: configModule },
+    entry.path,
+  );
 }
 
 function resolveContractConfig(
@@ -135,11 +176,15 @@ function resolveContractConfig(
     explicitOutput ??
     contract.output ??
     (firstInput !== undefined ? defaultContractOutputPath(firstInput) : undefined);
+  const rebuild = rebuildOfSourceGivenNoCapabilities(contract.source);
   return {
-    ...defaultRequiredCapabilitiesOfReadySource(
-      contract,
-      rebuildOfSourceGivenNoCapabilities(contract.source),
-      (ready) => refuseOtherTargetOnLoad(ready, postgresContractTarget),
+    ...warnWhenNoConnectionCapability(
+      defaultRequiredCapabilitiesOfReadySource(contract, rebuild, (ready) =>
+        refuseOtherTargetOnLoad(ready, postgresContractTarget),
+      ),
+      capabilityLists.driver,
+      placeOfReadySource(contract, rebuild),
+      firstInput ?? 'typescriptContract',
     ),
     ...ifDefined('output', output),
   };

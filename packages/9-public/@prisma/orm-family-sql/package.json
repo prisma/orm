@@ -82,6 +82,7 @@
     "./contract-ts/config-types": "./dist/contract-ts__config-types.mjs",
     "./contract-ts/contract-builder": "./dist/contract-ts__contract-builder.mjs",
     "./errors": "./dist/errors.mjs",
+    "./family/connection-capabilities": "./dist/family__connection-capabilities.mjs",
     "./family/contract-entry": "./dist/family__contract-entry.mjs",
     "./family/control": "./dist/family__control.mjs",
     "./family/control-adapter": "./dist/family__control-adapter.mjs",
