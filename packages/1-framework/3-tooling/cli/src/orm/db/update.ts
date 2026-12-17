@@ -84,7 +84,7 @@ import { type DbUpdateOutput, dbRunOutputOf } from '../output/db';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { targetOf } from '../output/shapes';
 import { promptPlanQuestions } from '../plan-question-prompt';
-import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
+import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
@@ -96,7 +96,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
-import { runFindingsCollector } from './run-findings';
+import { createRunRecord } from './run-record';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function updatePresentations(inputs: {
@@ -493,8 +493,8 @@ export function createDbUpdateCommand(
       let document: MigrationCommandResult;
       let migrationPlan: MigrationPlanArguments | undefined;
       let diagnostics: readonly Diagnostic[] = [];
-      const findings = runFindingsCollector();
-      const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
+      const run = createRunRecord();
+      const failedWithFindings = (error: unknown) => run.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
 
@@ -505,7 +505,7 @@ export function createDbUpdateCommand(
         ].map(statementFlag);
         const result = await client.dbUpdate({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db update', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db update', ctx.cwd),
           contract: contractJson,
           mode,
           migrationsDir,
@@ -522,10 +522,10 @@ export function createDbUpdateCommand(
             ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
-          onPlannerWarnings: findings.onPlannerWarnings,
-          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
+          onPlannerWarnings: run.onPlannerWarnings,
+          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onUnreadableOrigin: ({ path, reason }) =>
-            findings.add({
+            run.add({
               code: 'MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE',
               severity: 'warn',
               summary: `Could not read the contract snapshot ${displayPath(path, ctx.cwd)}, which holds the contract the database is at`,
@@ -536,7 +536,7 @@ export function createDbUpdateCommand(
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
-          return notOk(findings.failure(normalizeError(result.failure)));
+          return notOk(run.failure(normalizeError(result.failure)));
         }
 
         const refs = await planOrApplyRefFields(
@@ -557,7 +557,7 @@ export function createDbUpdateCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = [...findings.diagnostics(), ...refs.diagnostics];
+        diagnostics = [...run.diagnostics(), ...refs.diagnostics];
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({
@@ -569,10 +569,10 @@ export function createDbUpdateCommand(
         });
       } catch (error) {
         // A refused, mistyped or cancelled answer is the engine's own error, and
-        // the engine settles it: cancellation exits 3, everything else 2. Catching
-        // it here would restate it as this command's failure and lose that.
+        // the engine settles it by its code: cancellation exits 3, everything else 2.
+        // It is thrown on, keeping its code, with what the run recorded.
         if (error instanceof EngineStructuredError) {
-          throw error;
+          throw run.failure(error);
         }
         if (
           !CliStructuredError.is(error) &&

@@ -31,8 +31,8 @@ export interface ContractSignatureOutsideGraph {
   /** The space's ledger in apply order, or undefined when it could not be read. */
   readonly ledger: readonly LedgerEntryRecord[] | undefined;
   readonly invocation: CliInvocation;
-  /** The database's change policy in force, which decides the recoveries the advice may give. */
-  readonly change: readonly ChangeStrategy[];
+  /** The database's change policy in force, which decides the recoveries the advice may give; undefined when the policies cannot be read, and the advice then recommends no command. */
+  readonly change: readonly ChangeStrategy[] | undefined;
   /** The ref the command was given as the application space's target, which the advice names in place of its hash. */
   readonly targetRefName: string | undefined;
 }
@@ -149,10 +149,16 @@ function reconcileArgs(
   return found.graph.reverseChain.has(found.targetHash) ? ['--to', found.targetHash] : [];
 }
 
+const POLICIES_UNREADABLE: Advice = {
+  fix: "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.",
+  nextActions: [],
+};
+
 function applicationAdvice(
   found: ContractSignatureOutsideGraph,
   owner: SpaceOwner & { readonly kind: 'application' },
   history: LedgerAfterGraph | undefined,
+  change: readonly ChangeStrategy[],
 ): Advice {
   const from =
     history?.lastGraphHash ??
@@ -163,7 +169,7 @@ function applicationAdvice(
     const authorOne = `The database is already at the target, but no migration ends there: author a migration from ${from} to ${found.targetHash}, commit it, and deploy again.`;
     return { fix: authorOne, nextActions: [chooseAction(authorOne)] };
   }
-  if (!found.change.includes('reconcile')) {
+  if (!change.includes('reconcile')) {
     const migrationsOnly = `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${found.targetHash}. Commit them and deploy again.`;
     return { fix: migrationsOnly, nextActions: [chooseAction(migrationsOnly)] };
   }
@@ -363,7 +369,9 @@ export function errorSignatureOutsideGraph(
       ? signed
       : owner.kind === 'extension'
         ? extensionAdvice(found)
-        : applicationAdvice(found, owner, history);
+        : found.change === undefined
+          ? POLICIES_UNREADABLE
+          : applicationAdvice(found, owner, history, found.change);
   return new ActionableCliError(
     'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     'The database is at a contract that is not in the migration graph',
@@ -375,7 +383,7 @@ export function errorSignatureOutsideGraph(
         spaceId,
         signature: { storageHash: signatureHash },
         targetHash,
-        change: found.change,
+        ...ifDefined('change', found.change),
         ...ifDefined('lastGraphHash', history?.lastGraphHash),
         ...(found.ledger === undefined
           ? {}

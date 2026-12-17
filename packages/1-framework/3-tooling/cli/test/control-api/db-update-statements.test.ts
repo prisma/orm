@@ -211,8 +211,9 @@ describe('executeDbUpdate with statements', () => {
     expect(refusal).toMatchObject({
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
       why: expect.stringContaining('no earlier contract'),
-      fix: expect.not.stringContaining('--advance-ref'),
+      fix: expect.stringContaining('db sign --advance-ref db'),
     });
+    expect(Reflect.get(Object(refusal), 'fix')).not.toContain('db update --advance-ref');
     expect(Reflect.get(Object(refusal), 'meta')).toEqual({
       snapshotDirectory: join(migrationsDir, 'snapshots'),
     });

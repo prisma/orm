@@ -120,7 +120,6 @@ describe('the orm command family', () => {
       { from: 'generate', flag: undefined, replacement: ['{bin} contract emit'] },
       { from: 'validate', flag: undefined, replacement: [] },
       { from: 'format', flag: undefined, replacement: ['{bin} contract format'] },
-      { from: 'studio', flag: undefined, replacement: [] },
       { from: 'db pull', flag: undefined, replacement: ['{bin} contract infer'] },
       { from: 'db push', flag: undefined, replacement: ['{bin} db update'] },
       { from: 'db seed', flag: undefined, replacement: [] },
@@ -261,7 +260,6 @@ describe('a retired invocation', () => {
       why: expect.stringMatching(PRISMA_7_PLAIN),
       nextActions: [replacement('prisma-test contract format'), help('contract format')],
     },
-    { path: 'studio', why: expect.stringMatching(PRISMA_7_PLAIN), nextActions: [DOCS] },
     {
       path: 'db pull',
       why: expect.stringMatching(PRISMA_7_PLAIN),
@@ -314,7 +312,6 @@ describe('a retired invocation', () => {
       generate: 'prisma7 generate',
       validate: 'prisma7 validate',
       format: 'prisma7 format',
-      studio: 'prisma7 studio',
       'db pull': 'prisma7 db pull',
       'db push': 'prisma7 db push',
       'db seed': 'prisma7 db seed',
