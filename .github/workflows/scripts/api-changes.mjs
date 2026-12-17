@@ -202,7 +202,7 @@ function sourceOf(path) {
   return { source: match[2] === 'api.txt' ? 'api' : 'breaks', packageName: match[1] };
 }
 
-function outsideFences(lines) {
+export function outsideFences(lines) {
   let fence;
   return lines.map((line) => {
     const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];

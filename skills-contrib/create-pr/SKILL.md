@@ -69,11 +69,20 @@ The PR description must follow a **decision-led, narrative** structure. A teamma
 
 #### Consult the PR template
 
-Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's required headers (today: `## Linked issue`, `## Summary`, `## Testing performed`, `## Skill update`, `## Checklist`, `## Notes for the reviewer`) must appear in the final body even when the skill's recommended structure below doesn't list them. Where the template and the skill overlap, use the template's richer header (e.g. `## Linked issue` — with the Linear ticket link and any prerequisite-PR / follow-up-PR context — replaces the bare close-line at the top).
+Read `.github/PULL_REQUEST_TEMPLATE.md` once before drafting. The template's required headers (today: `## Linked issue`, `## Summary`, `## Kind of change`, `## Testing performed`, `## Skill update`, `## Checklist`, `## Notes for the reviewer`) must appear in the final body even when the skill's recommended structure below doesn't list them. Where the template and the skill overlap, use the template's richer header (e.g. `## Linked issue` — with the Linear ticket link and any prerequisite-PR / follow-up-PR context — replaces the bare close-line at the top).
 
 #### Required structure (in this order)
 
 1. **`## Linked issue`** — the template header, used instead of a bare close-line. The template asks for a GitHub issue here; a maintainer PR puts the Linear ticket in the same place: a single `Fixes $TICKET_ID ([Linear](https://linear.app/...))` line when the PR completes the ticket, so Linear closes it on merge (`Part of $TICKET_ID ([Linear](...))` when more PRs will follow, which links without closing). Keep the ticket ID as plain text straight after the keyword, because that is what Linear matches; the link after it is for reviewers. When a GitHub issue exists, add `Fixes #N` as well if the PR completes it, or `Refs #N` if more PRs will follow, plus links to any prerequisite or follow-up PRs and the Linear tickets they close. Keep it short — three lines max.
+
+   **`## Kind of change`** — copy the template's boxes and tick every kind of change the PR contains, at least one; also tick **Rejects input that an earlier release accepted** when it applies. The release notes list each change under its kind, so a wrong tick puts the change in the wrong section, or leaves it out. The `Kind of change stated` check fails the PR until a kind is ticked. Choose from the diff, not the title:
+
+   - **No change to behaviour** only when nothing a user can observe changes: refactoring, tests, docs, CI, internal code.
+   - **Addition** for something new, with existing behaviour unchanged.
+   - **Bug fix** when the old behaviour was a mistake against the docs or the plain intent; **Breaking change** when it changes behaviour the docs describe; **Change to undocumented detail** when the docs describe neither, such as the SQL Prisma sends or an error message's wording.
+   - **Security fix** and **Dropped support** (a Node.js, TypeScript, database or driver version whose maker has ended support) as they say.
+
+   [Kinds of change](../../docs/releases/README.md#kinds-of-change) has the full definitions. If you cannot tell which applies, tick the one you think most likely and say why under `## Reviewer notes`.
 
    **`## Skill update`** — name the agent skill the change teaches. Reserve `n/a — internal only` for changes that are purely internal or a refactor with no user-visible delta; a user-facing change that teaches no existing skill still needs a sentence saying why no update is required. The template checklist asks you to confirm this section, so a body without it cannot tick that box truthfully.
 

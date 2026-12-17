@@ -66,3 +66,5 @@ For the supply-chain practices that protect published `@internal/*` packages —
 ## Public advisories
 
 When a fix lands, the corresponding advisory will be published via [GitHub Security Advisories](https://github.com/prisma/orm/security/advisories) and may be assigned a CVE.
+
+Every security fix is listed under "Security fixes" in the [release notes](./docs/releases/README.md) of the release that ships it.

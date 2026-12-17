@@ -14,7 +14,7 @@ These files are drafted automatically by the [`draft-release-notes`](../../skill
 ## Authoring conventions
 
 - **Write for users, not maintainers.** The audience is someone upgrading their app, not the team that shipped the change. Do not carry internal `TML-NNNN:` issue prefixes — link the PR instead.
-- **Categorize** entries under the fixed section order below, and **omit any section that has no entries**.
+- **Categorize** entries by the kind of change their pull request states, under the fixed section order below, and **omit any section that has no entries**.
 - **Lead with breaking changes** — they are what a reader scanning the notes most needs to see.
 - **Show the impact of breaking changes with a short before/after example.** For the code-visible breaking changes (contract-shape changes, authoring-surface changes, runtime-option changes), nest a compact `before` / `after` snippet under the prose bullet so a reader can see the change at a glance. Source the snippet from the matching `<transition-label>` upgrade recipe so it stays accurate. Lead with PSL (```` ```prisma ````) when the change is on the authoring surface; use TS/JSON only when the change is genuinely a TS/emitted-shape change. Operational-only breaks (version floors, peer-dep changes, package removals) need no example.
 - **Link PRs and contributors as absolute markdown links** — `[#1234](https://github.com/prisma/orm/pull/1234)` and `[@handle](https://github.com/handle)`, never bare `#1234` / `@handle`. Bare references only autolink inside the GitHub Release body, **not** when this file is read as a repo file or in PR review; explicit links work in every context. Attribute contributors, especially first-time ones.
@@ -22,13 +22,42 @@ These files are drafted automatically by the [`draft-release-notes`](../../skill
   - User-facing migrations: `https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/app/upgrades/<transition-label>/`
   - Extension-author migrations: `https://github.com/prisma/orm/blob/v<version>/skills/prisma-8/upgrading/extension/upgrades/<transition-label>/`
 
-The section order is: **Breaking changes → Features → Fixes → Known problems → New contributors**.
+The section order is: **Breaking changes → Security fixes → Features → Bug fixes → Changes to undocumented detail → Dropped support → Known problems → New contributors**.
 
-1. **Breaking changes** — API removals or renames, semantic changes to existing APIs, contract-format changes. Say what the reader must *do*, not just what changed.
-2. **Features** — new capabilities.
-3. **Fixes** — bug fixes.
-4. **Known problems** — defects the release is known to ship with and does not fix. Say what the reader sees and what to do, and whether the problem is new in the release. Most releases have none.
-5. **New contributors** — first-time contributors, with the PR that welcomed them.
+1. **Breaking changes**: API removals or renames, semantic changes to existing APIs, contract-format changes. Say what the reader must *do*, not just what changed. From release 8.0 these are allowed only in a new major version or to something below GA.
+2. **Security fixes**: every security fix the release ships, always listed. Say who is affected and link the advisory once it is published.
+3. **Features**: additions, such as a new API, command, option or capability.
+4. **Bug fixes**: behaviour that was a mistake and now works as the documentation describes or as was intended.
+5. **Changes to undocumented detail**: changes to detail the reference documentation does not describe, such as the SQL Prisma sends or the wording of an error message. Say what a reader who relied on the old detail sees now.
+6. **Dropped support**: versions of Node.js, TypeScript, a database or a driver that Prisma no longer supports because their maker has ended support. Say what to upgrade to.
+7. **Known problems**: defects the release is known to ship with and does not fix. Say what the reader sees and what to do, and whether the problem is new in the release. Most releases have none.
+8. **New contributors**: first-time contributors, with the PR that welcomed them.
+
+Pull requests that change no behaviour are left out. Every other pull request has an entry, though related small ones may share one.
+
+An entry for a change that rejects input an earlier release accepted starts with **Now rejected:**, in whichever section its kind puts it, and says what to write instead. These entries are never left out, because they are the ones that stop an application working after an upgrade.
+
+## Kinds of change
+
+Every pull request ticks, in its `## Kind of change` section, every kind of change it contains, at least one. The [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) has the boxes, and the `Kind of change stated` check fails a pull request that ticks none. Pull requests opened by bot accounts, such as Dependabot, are not checked. The release notes put each change in the section for its kind, so the notes show which of the exceptions in [What stays compatible](../oss/versioning.md#what-stays-compatible) allowed it.
+
+| Kind | Release-notes section | Tick it when |
+| --- | --- | --- |
+| No change to behaviour | left out | Nothing a user can observe changes: refactoring, tests, docs, CI, internal code, a dependency update that changes nothing users see |
+| Addition | Features | A new API, command, option or feature, with existing behaviour unchanged |
+| Bug fix | Bug fixes | The old behaviour was a mistake: it went against what the documentation describes, or what was plainly intended |
+| Change to undocumented detail | Changes to undocumented detail | Detail the reference documentation does not describe changes: the SQL Prisma sends, the order of rows without `orderBy`, error message wording, human-readable output, timing |
+| Security fix | Security fixes | It fixes a vulnerability, even when that changes described behaviour |
+| Dropped support | Dropped support | It stops supporting a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it |
+| Breaking change | Breaking changes | It changes or removes described behaviour. Allowed only before release 8.0, in a new major version, or to something below GA |
+
+Also tick **Rejects input that an earlier release accepted** when config, schema, CLI arguments or query input that worked before now fails, whatever the kind.
+
+How to choose:
+
+- Tick every kind that applies. A pull request that adds an option and fixes a bug ticks both.
+- The difference between a bug fix, a change to undocumented detail and a breaking change is what the documentation describes. If the old behaviour was a mistake, against what the documentation describes or what was plainly intended, the change is a bug fix. Otherwise, if the documentation described the old behaviour, changing it is a breaking change, and if it did not, the change is to undocumented detail. Until the reference documentation is complete, the author and the reviewer judge what counts as described, from the docs on prisma.io, the package READMEs and the published skills.
+- From release 8.0, a reviewer who sees "Breaking change" ticked checks that the pull request changes only something below GA, or stops it until the next major version.
 
 ## Template
 
@@ -55,13 +84,26 @@ Copy this into `docs/releases/v<version>.md` and fill it in, dropping any sectio
   <new shape>
   ```
 
+## Security fixes
+
+- <who is affected and what the fix changes>. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
+
 ## Features
 
 - <new capability>. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
 
-## Fixes
+## Bug fixes
 
 - <bug fix>. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
+- **Now rejected:** <input an earlier release accepted, and what to write instead>. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
+
+## Changes to undocumented detail
+
+- <what changed, and what a reader who relied on it sees now>. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
+
+## Dropped support
+
+- <the version no longer supported, and what to upgrade to>. ([#<pr>](https://github.com/prisma/orm/pull/<pr>))
 
 ## Known problems
 

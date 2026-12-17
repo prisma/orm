@@ -16,6 +16,22 @@ Before you submit:
 
 <!-- One or two sentences focused on *why* the change exists, not file-by-file *what*. -->
 
+## Kind of change
+
+<!-- Tick every kind of change this pull request contains, at least one. The release notes list each change under its kind, and the "Kind of change stated" check fails until a kind is ticked. docs/releases/README.md, under "Kinds of change", says how to choose. -->
+
+- [ ] **No change to behaviour**: refactoring, tests, docs, CI or internal code.
+- [ ] **Addition**: a new API, command, option or feature. Existing behaviour is unchanged.
+- [ ] **Bug fix**: behaviour now matches what the documentation describes or what was intended.
+- [ ] **Change to undocumented detail**: detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, the wording of an error message, human-readable output, or timing.
+- [ ] **Security fix**: fixes a vulnerability, even when that changes described behaviour.
+- [ ] **Dropped support**: for a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it.
+- [ ] **Breaking change**: allowed only before release 8.0, in a new major version, or to something below GA.
+
+Also tick this when it applies:
+
+- [ ] **Rejects input that an earlier release accepted**: config, schema, CLI arguments or query input that worked before now fails.
+
 ## Testing performed
 
 <!-- List the suites you ran. Examples:
