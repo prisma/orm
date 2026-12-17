@@ -113,6 +113,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
+import { orderTableDropsByPolicyUse, policyBlockedTableDrops } from './policy-blocked-table-drops';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
@@ -345,9 +346,11 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const strict =
       options.policy.allowedOperationClasses.includes('widening') ||
       options.policy.allowedOperationClasses.includes('destructive');
-    const coalesced = coalesceSubtreeIssues(
-      relationalDiffIssues.filter(
-        (issue) => !isOriginNamespaceIssue(issue, originSchemaNames(options.fromContract)),
+    const coalesced = orderTableDropsByPolicyUse(
+      coalesceSubtreeIssues(
+        relationalDiffIssues.filter(
+          (issue) => !isOriginNamespaceIssue(issue, originSchemaNames(options.fromContract)),
+        ),
       ),
     );
     const owned = retainUnownedExtras(coalesced, options.ownership, (ddlSchemaName) =>
@@ -582,6 +585,10 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
     ];
+    const blockedTableDrops = policyBlockedTableDrops({ calls, schema, ddlSchemaOf });
+    if (blockedTableDrops.length > 0) {
+      return plannerFailure(blockedTableDrops);
+    }
     // Byte-identical suppression warnings (the same subject suppressed by
     // more than one partition) collapse to one; distinct subjects — e.g. a
     // table-level suppression beside a policy-level one naming its

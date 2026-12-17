@@ -1623,11 +1623,35 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       qual: string | null;
       with_check: string | null;
       permissive: string;
+      // Raw Postgres array text, or null: the schemas and names of the other tables the policy's expressions use, pairwise.
+      used_schemas: string | null;
+      used_tables: string | null;
     }>(
-      `SELECT schemaname, tablename, policyname, cmd, roles, qual, with_check, permissive
-       FROM pg_catalog.pg_policies
-       WHERE schemaname = $1
-       ORDER BY tablename, policyname`,
+      `SELECT p.schemaname, p.tablename, p.policyname, p.cmd, p.roles, p.qual, p.with_check,
+              p.permissive, u.used_schemas, u.used_tables
+       FROM pg_catalog.pg_policies p
+       LEFT JOIN LATERAL (
+         SELECT array_agg(d.nspname ORDER BY d.nspname, d.relname) AS used_schemas,
+                array_agg(d.relname ORDER BY d.nspname, d.relname) AS used_tables
+         FROM (
+           SELECT DISTINCT rn.nspname, rc.relname
+           FROM pg_catalog.pg_policy pol
+           JOIN pg_catalog.pg_class pc ON pc.oid = pol.polrelid
+           JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace
+           JOIN pg_catalog.pg_depend dep
+             ON dep.classid = 'pg_catalog.pg_policy'::regclass
+            AND dep.objid = pol.oid
+            AND dep.refclassid = 'pg_catalog.pg_class'::regclass
+            AND dep.refobjid <> pol.polrelid
+           JOIN pg_catalog.pg_class rc ON rc.oid = dep.refobjid AND rc.relkind IN ('r', 'p')
+           JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace
+           WHERE pol.polname = p.policyname
+             AND pc.relname = p.tablename
+             AND pn.nspname = p.schemaname
+         ) d
+       ) u ON true
+       WHERE p.schemaname = $1
+       ORDER BY p.tablename, p.policyname`,
       [schema],
     );
     const policiesByTable = new Map<string, PostgresPolicySchemaNode[]>();
@@ -1637,6 +1661,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         ...new Set(parsePgNameArray(row.roles).map((r) => r.toLowerCase())),
       ].sort();
       const permissive = row.permissive.toUpperCase() === 'PERMISSIVE';
+      const usedSchemas = parsePgNameArray(row.used_schemas);
+      const usedTables = parsePgNameArray(row.used_tables);
       const policy = new PostgresPolicySchemaNode({
         naming: namingOfLiveName(row.policyname),
         tableName: row.tablename,
@@ -1648,6 +1674,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         permissive,
         dependsOn: [
           postgresTableDependsOn(row.schemaname, row.tablename),
+          ...usedTables.map((table, index) =>
+            postgresTableDependsOn(usedSchemas[index] ?? row.schemaname, table),
+          ),
           ...policyRoles.map(postgresRoleDependsOn),
         ],
       });
