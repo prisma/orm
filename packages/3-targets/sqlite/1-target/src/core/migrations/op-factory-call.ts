@@ -994,14 +994,13 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
   readonly indexName: string;
   readonly columns: readonly IndexColumn[];
   readonly label: string;
-  readonly #createSql: string;
 
   constructor(tableName: string, indexName: string, columns: readonly IndexColumn[]) {
     super();
     this.tableName = tableName;
     this.indexName = indexName;
     this.columns = columns;
-    this.#createSql = buildCreateIndexSql(tableName, indexName, columns);
+    refuseIndexNulls(indexName, columns);
     this.label = `Create index ${indexName} on ${tableName}`;
     this.freeze();
   }
@@ -1041,7 +1040,12 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
           expectAbsent(`index "${this.indexName}"`),
         ),
       ],
-      execute: [step(`create index "${this.indexName}"`, this.#createSql)],
+      execute: [
+        step(
+          `create index "${this.indexName}"`,
+          buildCreateIndexSql(this.tableName, this.indexName, this.columns),
+        ),
+      ],
       postcheck: [
         step(
           `verify index "${this.indexName}" exists`,

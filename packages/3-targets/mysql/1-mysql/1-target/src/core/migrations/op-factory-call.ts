@@ -17,7 +17,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { createTable } from '../../contract-free/ddl';
 import { mysqlError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
-import { indexColumnList } from './index-column-ordering';
+import { indexColumnList, refuseIndexNulls } from './index-column-ordering';
 import {
   columnChecks,
   columnDefinitionSql,
@@ -347,8 +347,6 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
   readonly operationClass = 'additive' as const;
   readonly label: string;
 
-  readonly #columnList: string;
-
   constructor(
     readonly tableName: string,
     readonly indexName: string,
@@ -356,7 +354,7 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
     readonly unique: boolean,
   ) {
     super();
-    this.#columnList = indexColumnList(indexName, columns);
+    refuseIndexNulls(indexName, columns);
     this.label = `Create ${unique ? 'unique ' : ''}index ${indexName} on ${tableName}`;
     this.freeze();
   }
@@ -376,7 +374,7 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
       execute: [
         step(
           `create index "${this.indexName}"`,
-          `CREATE ${this.unique ? 'UNIQUE ' : ''}INDEX ${quoteIdentifier(this.indexName)} ON ${quoteIdentifier(this.tableName)} (${this.#columnList})`,
+          `CREATE ${this.unique ? 'UNIQUE ' : ''}INDEX ${quoteIdentifier(this.indexName)} ON ${quoteIdentifier(this.tableName)} (${indexColumnList(this.indexName, this.columns)})`,
         ),
       ],
       postcheck: [index.present(`verify index "${this.indexName}" exists`)],
