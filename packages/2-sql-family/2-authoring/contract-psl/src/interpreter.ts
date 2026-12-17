@@ -48,7 +48,7 @@ import type {
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
 import { elementCoordinates } from '@internal/framework-components/ir';
-import type { Binder, ParsedWrittenScalar } from '@internal/psl-parser';
+import type { Binder, ParsedWrittenScalar, TypedFuncCall } from '@internal/psl-parser';
 import {
   type AttributeSpecContext,
   type BlockSymbol,
@@ -98,6 +98,7 @@ import {
   providesPslEntityPlacement,
   requiresNameUniqueAcrossNamespaces,
 } from '@internal/sql-contract/family-wiring';
+import { type IndexColumn, indexColumnName } from '@internal/sql-contract/index-naming';
 import { sqlTextFromStored } from '@internal/sql-contract/sql-expression';
 import type {
   SqlModelStorage,
@@ -171,6 +172,7 @@ import {
 } from './psl-relation-resolution';
 import {
   fieldSpecContext,
+  indexFieldName,
   interpretFieldAttribute,
   interpretModelAttribute,
   modelAttributeSpecsFrom,
@@ -958,12 +960,12 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       if (parsed === undefined) {
         continue;
       }
-      let columnNames: readonly string[] | undefined;
+      let columnNames: readonly IndexColumn[] | undefined;
       if (parsed.fields !== undefined) {
         const mapped = mapFieldNamesToColumns({
           model,
           physicalNames: input.physicalNames,
-          fieldNames: parsed.fields,
+          fieldNames: parsed.fields.map(indexFieldName),
           source,
           diagnostics,
           span: modelAttribute.span,
@@ -972,7 +974,9 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         if (!mapped) {
           continue;
         }
-        columnNames = mapped;
+        columnNames = parsed.fields.map((element, position) =>
+          indexColumnOf(element, mapped[position] ?? indexFieldName(element)),
+        );
       }
       indexNodes.push(
         sited(
@@ -2887,7 +2891,7 @@ export function interpretPslDocumentToSqlContract(
     // does, so a singular back-relation over those columns is just as sound.
     for (const index of modelNode.indexes ?? []) {
       if (index.unique === true && index.columns !== undefined && index.where === undefined) {
-        uniqueColumnSets.push(index.columns);
+        uniqueColumnSets.push(index.columns.map(indexColumnName));
       }
     }
     modelUniqueColumnSets.set(model, uniqueColumnSets);
@@ -3266,4 +3270,14 @@ export function interpretPslDocumentToSqlContract(
   };
 
   return ok(patchedContract);
+}
+
+function indexColumnOf(element: string | TypedFuncCall, columnName: string): IndexColumn {
+  if (typeof element === 'string') return columnName;
+  const { direction, nulls } = element.args;
+  return {
+    name: columnName,
+    ...(direction === undefined ? {} : { direction: direction === 'Desc' ? 'desc' : 'asc' }),
+    ...(nulls === undefined ? {} : { nulls: nulls === 'First' ? 'first' : 'last' }),
+  };
 }

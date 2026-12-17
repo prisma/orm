@@ -74,15 +74,18 @@ export function lowerTable(
     columns: u.columns,
     ...ifDefined('name', u.name),
   }));
-  const declaredIndexes = table.indexes.map((index) => ({
-    namedByUser: index.name !== undefined || index.map !== undefined,
-    index: lowerAuthoredIndex(
-      tableName,
-      authoredIndexInput(index),
-      context.warnings,
-      context.indexTypeRegistry,
-    ),
-  }));
+  const declaredIndexes = table.indexes.map(
+    (index) =>
+      ({
+        origin: index.name !== undefined || index.map !== undefined ? 'named' : 'unnamed',
+        index: lowerAuthoredIndex(
+          tableName,
+          authoredIndexInput(index),
+          context.warnings,
+          context.indexTypeRegistry,
+        ),
+      }) as const,
+  );
   checks.push(...lowerAuthoredChecks(tableName, Object.keys(columns), table.checks, context));
   const primaryKey = table.id
     ? { columns: table.id.columns, ...ifDefined('name', table.id.name) }

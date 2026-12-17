@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import { indexColumnName } from '@internal/sql-contract/index-naming';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   assertInsertConflictSkipCapability,
@@ -28,7 +29,7 @@ export function conflictKeysOf(
     return primaryKey === undefined || primaryKey.length === 0 ? [] : [primaryKey];
   }
   const uniqueIndexes = table.indexes.flatMap((index) =>
-    index.unique && index.columns !== undefined ? [index.columns] : [],
+    index.unique && index.columns !== undefined ? [index.columns.map(indexColumnName)] : [],
   );
   return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...uniqueIndexes];
 }

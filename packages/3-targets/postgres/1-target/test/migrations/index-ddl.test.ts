@@ -47,6 +47,14 @@ describe('createIndex lowers a PostgresCreateIndex node', () => {
     expect(node.where).toBeUndefined();
   });
 
+  it('carries ordered columns as written', async () => {
+    const { lowerer, received } = recordingLowerer();
+    const columns = ['tenant', { name: 'created_at', direction: 'desc', nulls: 'last' }] as const;
+    await createIndex('public', 'user', 'user_created_idx', { columns }, lowerer);
+    const node = received.find((n) => n instanceof PostgresCreateIndex) as PostgresCreateIndex;
+    expect(node.elements).toEqual({ columns });
+  });
+
   it('carries unique, type, options, where, and an expression element list verbatim', async () => {
     const { lowerer, received } = recordingLowerer();
     await createIndex(

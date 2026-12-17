@@ -168,6 +168,27 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 @@index([authorId], where: sql`(archived_at IS NULL)`, name: "posts_author_active")
 ```
 
+On the SQL targets, a field in the list may be `sort(field, Asc|Desc)`, `sort(field, Asc|Desc, nulls: First|Last)` or `sort(field, nulls: First|Last)`:
+
+```prisma
+model Post {
+  id          Int      @id
+  authorId    Int
+  author      User     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime
+  publishedAt DateTime
+
+  @@index([sort(authorId, Desc)])
+  @@index([authorId, sort(createdAt, Desc)])
+  @@index([sort(publishedAt, Desc)], unique: true, name: "posts_published_latest")
+}
+```
+
+- PostgreSQL creates an index with the direction and nulls placement you wrote, and `db verify` compares them with the database. MySQL, MariaDB and SQLite refuse to plan an index with any `sort(...)` column.
+- The contract keeps what you wrote, so writing `sort(x, Asc)` where you had `x` changes a wire-named index's name, and the migration renames it.
+- `sort(...)` works only in `@@index`. `@@unique` and `@@id` take plain fields, so a unique ordered index is written `@@index(..., unique: true)`, as `posts_published_latest` above.
+- A plain, non-unique `@@index` on exactly a foreign key's columns, in the foreign key's order, replaces the index the foreign key would derive, whatever the direction or nulls placement of its columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`.
+
 `name:` declares a wire-named index (physical name `<name>_<8-hex hash>`, renames plan as `ALTER INDEX … RENAME`); `map:` adopts an exact physical name verbatim (for infer-captured objects — combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint). An `expression:` requires `name:` or `map:`. The TS builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 
 **Full-text search indexes (PostgreSQL).** Do not hand-write the `to_tsvector` expression — Postgres only uses the index when the query carries the same search document: the same columns, configuration and weights. Declare `@@fullTextIndex`, and the index and the queries `fullTextMatches` / `fullTextRank` / `fullTextHeadline` build are rendered from the same definition (see `references/queries-postgres.md`):

@@ -2,11 +2,18 @@ import type {
   AuthoringWarning,
   AuthoringWarningSink,
 } from '@internal/framework-components/authoring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import type { SqlIndexIR } from '@internal/sql-schema-ir/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { contractError } from './contract-errors';
-import { identicalIndexes, indexNodeOf, type ServingKey, servingKey } from './index-equivalence';
+import {
+  identicalIndexes,
+  indexNodeOf,
+  plainIndexOnColumns,
+  type ServingKey,
+  servingKey,
+} from './index-equivalence';
 import type { PrimaryKeyInput } from './ir/primary-key';
 import type { IndexInput } from './ir/sql-index';
 import type { UniqueConstraintInput } from './ir/unique-constraint';
@@ -14,8 +21,10 @@ import type { UniqueConstraintInput } from './ir/unique-constraint';
 /** An index of a table as the contract source gives it, before duplicates are removed. */
 export interface IndexCandidate {
   readonly index: IndexInput;
-  /** The source gave the index a `name` or `map`. A derived backing index, and an index without either, are not named by the user. */
-  readonly namedByUser: boolean;
+  /**
+   * Where the index comes from: `named` when the source gave it a `name` or `map`, `unnamed` when it declared it without either, and `derived` for the backing index the build derives for a foreign key. A declared index on exactly the columns of a derived one replaces it whatever the ordering of those columns.
+   */
+  readonly origin: 'named' | 'unnamed' | 'derived';
 }
 
 /** What backs a foreign key, or serves the lookups of an index the pass removed. */
@@ -63,14 +72,14 @@ export function deduplicateIndexes(input: {
     else groups[position] = [...group, candidate];
   }
   for (const group of groups) {
-    const named = group.filter((candidate) => candidate.namedByUser);
+    const named = group.filter((candidate) => candidate.origin === 'named');
     const wireNamed = named.filter((candidate) => candidate.index.naming.kind === 'wire');
     if (wireNamed.length > 1) {
       throw identicalWireNamedIndexesError(tableName, wireNamed);
     }
     const kept = named[0] ?? group[0];
     for (const candidate of group) {
-      if (candidate !== kept && !candidate.namedByUser) {
+      if (candidate !== kept && candidate.origin !== 'named') {
         replacements.set(candidate, { kind: 'index', index: kept });
       }
     }
@@ -81,18 +90,30 @@ export function deduplicateIndexes(input: {
 
   const survivors = input.indexes.filter((candidate) => !replacements.has(candidate));
   for (const candidate of survivors) {
-    const servedBy = servingKey(nodeOf(candidate), {
-      indexes: survivors,
-      nodeOf,
-      uniques: input.uniques,
-      primaryKey: input.primaryKey,
-    });
+    const servedBy = servingKey(
+      nodeOf(candidate),
+      { indexes: survivors, nodeOf, uniques: input.uniques, primaryKey: input.primaryKey },
+      candidate.origin === 'derived' ? 'ignored' : 'compared',
+    );
     if (servedBy === undefined) continue;
-    if (candidate.namedByUser) {
+    if (candidate.origin === 'named') {
       warnings.push(redundantIndexWarning(tableName, candidate, servedBy));
     } else {
       replacements.set(candidate, servedBy);
     }
+  }
+
+  for (const candidate of input.indexes) {
+    if (candidate.origin !== 'derived' || replacements.has(candidate)) continue;
+    const columns = nodeOf(candidate).columns?.map(indexColumnName);
+    const declared = input.indexes.find(
+      (other) =>
+        other.origin !== 'derived' &&
+        !replacements.has(other) &&
+        columns !== undefined &&
+        plainIndexOnColumns(nodeOf(other), columns),
+    );
+    if (declared !== undefined) replacements.set(candidate, { kind: 'index', index: declared });
   }
 
   return {

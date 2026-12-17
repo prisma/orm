@@ -151,7 +151,7 @@ namespace auth {
     oauthClient         OauthClients?      @relation(fields: [oauthClientId], references: [id], onDelete: Cascade, map: "sessions_oauth_client_id_fkey")
     user                AuthUser           @relation(fields: [userId], references: [id], onDelete: Cascade, map: "sessions_user_id_fkey")
 
-    @@index([notAfter], map: "sessions_not_after_idx")
+    @@index([sort(notAfter, Desc)], map: "sessions_not_after_idx")
     @@index([oauthClientId], map: "sessions_oauth_client_id_idx")
     @@index([userId], map: "sessions_user_id_idx")
     @@index([userId, createdAt], map: "user_id_created_at_idx")
@@ -231,7 +231,7 @@ namespace auth {
     emailOptional        Boolean                       @default(false) @map("email_optional")
     samlRelayStates      SamlRelayStates[]
 
-    @@index([createdAt], map: "flow_state_created_at_idx")
+    @@index([sort(createdAt, Desc)], map: "flow_state_created_at_idx")
     @@index([authCode], map: "idx_auth_code")
     @@index([userId, authenticationMethod], map: "idx_user_id_auth_method")
     @@rls
@@ -297,7 +297,7 @@ namespace auth {
     webAuthnSessionData Json(storage: jsonb)? @map("web_authn_session_data")
     factor              MfaFactors   @relation(fields: [factorId], references: [id], onDelete: Cascade, map: "mfa_challenges_auth_factor_id_fkey", index: false)
 
-    @@index([createdAt], map: "mfa_challenge_created_at_idx")
+    @@index([sort(createdAt, Desc)], map: "mfa_challenge_created_at_idx")
     @@rls
     @@map("mfa_challenges")
   }
@@ -358,7 +358,7 @@ namespace auth {
     @@unique([userId, clientId], map: "oauth_consents_user_client_unique")
     @@index([clientId], map: "oauth_consents_active_client_idx", where: sql`(revoked_at IS NULL)`)
     @@index([userId, clientId], map: "oauth_consents_active_user_client_idx", where: sql`(revoked_at IS NULL)`)
-    @@index([userId, grantedAt], map: "oauth_consents_user_order_idx")
+    @@index([userId, sort(grantedAt, Desc)], map: "oauth_consents_user_order_idx")
     @@check(expression: sql`((revoked_at IS NULL) OR (revoked_at >= granted_at))`, map: "oauth_consents_revoked_after_granted")
     @@check(expression: sql`(char_length(scopes) <= 2048)`, map: "oauth_consents_scopes_length")
     @@check(expression: sql`(char_length(TRIM(BOTH FROM scopes)) > 0)`, map: "oauth_consents_scopes_not_empty")
@@ -399,7 +399,7 @@ namespace auth {
     @@index([instanceId, userId], map: "refresh_tokens_instance_id_user_id_idx")
     @@index([parent], map: "refresh_tokens_parent_idx")
     @@index([sessionId, revoked], map: "refresh_tokens_session_id_revoked_idx")
-    @@index([updatedAt], map: "refresh_tokens_updated_at_idx")
+    @@index([sort(updatedAt, Desc)], map: "refresh_tokens_updated_at_idx")
     @@rls
     @@map("refresh_tokens")
   }
@@ -453,7 +453,7 @@ namespace auth {
     flowState     FlowState?   @relation(fields: [flowStateId], references: [id], onDelete: Cascade, map: "saml_relay_states_flow_state_id_fkey", index: false)
     ssoProvider   SsoProviders @relation(fields: [ssoProviderId], references: [id], onDelete: Cascade, map: "saml_relay_states_sso_provider_id_fkey")
 
-    @@index([createdAt], map: "saml_relay_states_created_at_idx")
+    @@index([sort(createdAt, Desc)], map: "saml_relay_states_created_at_idx")
     @@index([forEmail], map: "saml_relay_states_for_email_idx")
     @@index([ssoProviderId], map: "saml_relay_states_sso_provider_id_idx")
     @@check(expression: sql`(char_length(request_id) > 0)`, map: "request_id not empty")
