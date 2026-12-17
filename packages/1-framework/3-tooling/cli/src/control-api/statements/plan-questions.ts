@@ -28,7 +28,12 @@ import {
   storeOriginSnapshotSteps,
   type UnusedConsent,
 } from '../../utils/cli-errors';
-import { type CliInvocation, printedWayToTarget, quotedPlan } from '../../utils/printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  printedWayToTarget,
+  quotedPlan,
+} from '../../utils/printed-command';
 import type { MigrationPlanArguments } from '../operations/plan-arguments';
 import type { ConsentVerb } from './parse-consent';
 import { resolveStatements } from './resolve-statements';
@@ -452,6 +457,22 @@ export function originSnapshotRecovery(invocation: CliInvocation | undefined): s
     'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
     ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
   ].join('\n');
+}
+
+/**
+ * How to keep the data of a storage subject that was renamed, when the database has no contract signature: no earlier contract names it, so the steps record the contract the database is at with `db sign`, which checks the database against it and stores its snapshot, then answer with a rename. The commands repeat the `--config` and `--db` of `invocation`.
+ */
+export function noSignatureRecovery(invocation: CliInvocation | undefined): string {
+  const emit = cliCommand(invocation, 'contract emit');
+  const sign = cliCommand(invocation, 'db sign', ['--advance-ref', 'db']);
+  return [
+    'If it was renamed, keep its data instead: the database has no contract signature, so no earlier contract names it. Record the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+    `1. Write the contract source so that it describes the database as it is now, before your change; then run \`${emit}\`.`,
+    `2. Replace any \`<url>\` with the URL of the database, and run \`${sign}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3). It checks that the database matches that contract, records it as the contract the database is at, and stores its contract snapshot. If it reports that the database does not match, change the contract source until it describes the database.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+  ]
+    .join('\n')
+    .replaceAll('{bin}', 'prisma');
 }
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
@@ -1176,17 +1197,23 @@ function acceptingNamespaceAnswers(
 
 function withRecoveryOnFirstStorageQuestion(
   asked: readonly { readonly loss: PlannedDataLoss; readonly question: PlanQuestion }[],
-  recoveryApplies: boolean,
-  invocation: CliInvocation | undefined,
+  recovery: string | undefined,
 ): readonly PlanQuestion[] {
-  const first = recoveryApplies
-    ? asked.findIndex(({ loss }) => loss.subject.kind === 'storage')
-    : -1;
+  const first =
+    recovery === undefined ? -1 : asked.findIndex(({ loss }) => loss.subject.kind === 'storage');
   return asked.map(({ question }, index) =>
-    index === first
-      ? { ...question, question: `${question.question}\n${originSnapshotRecovery(invocation)}` }
-      : question,
+    index === first ? { ...question, question: `${question.question}\n${recovery}` } : question,
   );
+}
+
+/** The steps that keep a renamed subject's data, when the origin contract is unknown: the database has no signature, or the snapshot of the one it names is missing. */
+function originRecovery(
+  originKnown: boolean,
+  originUnsigned: boolean,
+  invocation: CliInvocation | undefined,
+): string | undefined {
+  if (originKnown) return undefined;
+  return originUnsigned ? noSignatureRecovery(invocation) : originSnapshotRecovery(invocation);
 }
 
 /**
@@ -1209,6 +1236,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly consentAll: { readonly [verb in ConsentVerb]: boolean };
   readonly origin: ContractWithDomain;
   readonly originKnown: boolean;
+  /** The origin is unknown because the database has no contract signature, not because a snapshot is missing. */
+  readonly originUnsigned?: boolean;
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
@@ -1335,8 +1364,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
               contracts,
             ),
           })),
-          !input.originKnown,
-          input.invocation,
+          originRecovery(input.originKnown, input.originUnsigned === true, input.invocation),
         ),
         plan.namespaces?.added ?? [],
       ),
