@@ -4,10 +4,14 @@ import {
   defaultContractOutputPath,
 } from '@internal/config/config-types';
 import {
+  besideTheContractPath,
+  type ConnectionCapabilitiesPlace,
   contractNeitherPathNorEntry,
+  inDefineContract,
   isOtherTypescriptExtension,
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
+  warnWhenNoConnectionCapability,
 } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
@@ -24,8 +28,16 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
-import { requiredCapabilityLists } from '../contract/required-capability-lists';
-import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
+import {
+  driverCapabilityList,
+  requiredCapabilityLists,
+} from '../contract/required-capability-lists';
+import {
+  configModule,
+  contractBuilderModule,
+  contractTypesModule,
+  controlComponents,
+} from './components';
 import { moduleBase } from './module-base';
 
 /**
@@ -114,11 +126,25 @@ export function defineConfig<const Path extends string>(
   return coreDefineConfig({
     ...controlComponents,
     extensions,
-    contract: { ...contractConfig, typesModule: contractTypesModule },
+    contract: {
+      ...warnWhenNoConnectionCapability(
+        contractConfig,
+        driverCapabilityList,
+        placeOfTheList(entry),
+        entry.path,
+      ),
+      typesModule: contractTypesModule,
+    },
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },
     ...ifDefined('db', options.db),
     ...ifDefined('formatter', options.formatter),
   });
+}
+
+function placeOfTheList(entry: UntypedEntry): ConnectionCapabilitiesPlace {
+  if (extname(entry.path) === '.ts') return inDefineContract(contractBuilderModule);
+  if (entry.requiredCapabilities === undefined) return { kind: 'block' };
+  return besideTheContractPath(entry.path, configModule);
 }
 
 function typescriptContractOf(entry: UntypedEntry, output: string) {

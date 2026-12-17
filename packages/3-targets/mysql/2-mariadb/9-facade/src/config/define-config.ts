@@ -6,7 +6,10 @@ import {
 } from '@internal/mysql/config';
 import mariadbPackRef from '@internal/target-mariadb/pack';
 import { capabilityMixins } from '../contract/capability-mixins';
-import { requiredCapabilityLists } from '../contract/required-capability-lists';
+import {
+  driverCapabilityList,
+  requiredCapabilityLists,
+} from '../contract/required-capability-lists';
 import {
   configModule,
   contractBuilderModule,
@@ -32,5 +35,6 @@ export const defineConfig: MysqlDefineConfig<'mariadb'> = createMysqlDefineConfi
   contractBuilderModule,
   configModule,
   requiredCapabilityLists,
+  driverCapabilityList,
   capabilityMixins,
 });

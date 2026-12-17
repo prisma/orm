@@ -37,6 +37,7 @@ const mariadbComponents = {
   contractBuilderModule: '@prisma/orm-mariadb/contract-builder',
   configModule: '@prisma/orm-mariadb/config',
   requiredCapabilityLists: ['mariadb10_11', 'mariadbDriver'],
+  driverCapabilityList: 'mariadbDriver',
   capabilityMixins: [
     { name: 'mariadb10_11', keys: mysql8_4, description: 'MariaDB 10.11' },
     { name: 'mariadbDriver', keys: mysqlDriver, description: 'The MariaDB driver' },

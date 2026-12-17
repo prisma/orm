@@ -3,13 +3,20 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
-import { typescriptContractEntryWithCapabilities } from '@internal/family-sql/contract-entry';
+import {
+  besideTheContractPath,
+  type ConnectionCapabilitiesPlace,
+  inDefineContract as listInDefineContract,
+  typescriptContractEntryWithCapabilities,
+  warnWhenNoConnectionCapability,
+} from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { requiredCapabilitiesBesideSchemaFor } from '@internal/sql-contract/required-capabilities';
 import {
   prismaContract,
   rebuildOfSourceGivenNoCapabilities,
+  type SourceRebuild,
 } from '@internal/sql-contract-psl/provider';
 import {
   refuseOtherTargetOnLoad,
@@ -22,9 +29,12 @@ import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
 import { hasDefaultRequiredCapabilities } from '../contract/contract-capabilities';
-import { defaultRequiredCapabilityLists } from '../contract/default-required-capability-lists';
+import {
+  defaultRequiredCapabilityLists,
+  driverCapabilityList,
+} from '../contract/default-required-capability-lists';
 import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
-import { moduleBase } from './module-base';
+import { configModule, moduleBase } from './module-base';
 import {
   defaultRequiredCapabilitiesOfReadySource,
   inDefineContract,
@@ -68,6 +78,24 @@ interface UntypedEntry {
   readonly requiredCapabilities?: RequiredCapabilities;
 }
 
+const inTheBlock: ConnectionCapabilitiesPlace = { kind: 'block' };
+
+const inDefineContractList = listInDefineContract(contractBuilderModule);
+
+/** A Prisma schema given no list takes it from its `capabilities` block; any other source takes it from `defineContract`, or from the options it was given. */
+function placeOfReadySource(
+  contract: ContractConfig,
+  rebuild: SourceRebuild | undefined,
+): ConnectionCapabilitiesPlace {
+  if (rebuild?.kind === 'schema') return inTheBlock;
+  if (contract.source.format === 'typescript') return inDefineContractList;
+  return {
+    kind: 'list',
+    where: 'in the options of the contract source given to defineConfig',
+    module: configModule,
+  };
+}
+
 function isContractEntry(contract: object): contract is UntypedEntry {
   return Object.hasOwn(contract, 'path');
 }
@@ -82,10 +110,15 @@ function contractConfigFromEntry(
     if (entry.requiredCapabilities !== undefined) {
       throw typescriptContractEntryWithCapabilities(entry.path);
     }
-    return warnWhenRequiredCapabilitiesDefaulted(
-      typescriptContractFromPath(entry.path, output, postgresContractTarget),
-      inDefineContract(entry.path),
-      hasDefaultRequiredCapabilities,
+    return warnWhenNoConnectionCapability(
+      warnWhenRequiredCapabilitiesDefaulted(
+        typescriptContractFromPath(entry.path, output, postgresContractTarget),
+        inDefineContract(entry.path),
+        hasDefaultRequiredCapabilities,
+      ),
+      driverCapabilityList,
+      inDefineContractList,
+      entry.path,
     );
   }
   const listed = entry.requiredCapabilities;
@@ -108,7 +141,12 @@ function contractConfigFromEntry(
     capabilityMixins,
     missingRequiredCapabilities: prismaSchemaDefault,
   });
-  return warnWhenPrismaSchemaDefaulted(config, entry.path);
+  return warnWhenNoConnectionCapability(
+    warnWhenPrismaSchemaDefaulted(config, entry.path),
+    driverCapabilityList,
+    listed === undefined ? inTheBlock : besideTheContractPath(entry.path, configModule),
+    entry.path,
+  );
 }
 
 function resolveContractConfig(
@@ -134,11 +172,15 @@ function resolveContractConfig(
     explicitOutput ??
     contract.output ??
     (firstInput !== undefined ? defaultContractOutputPath(firstInput) : undefined);
+  const rebuild = rebuildOfSourceGivenNoCapabilities(contract.source);
   return {
-    ...defaultRequiredCapabilitiesOfReadySource(
-      contract,
-      rebuildOfSourceGivenNoCapabilities(contract.source),
-      (ready) => refuseOtherTargetOnLoad(ready, postgresContractTarget),
+    ...warnWhenNoConnectionCapability(
+      defaultRequiredCapabilitiesOfReadySource(contract, rebuild, (ready) =>
+        refuseOtherTargetOnLoad(ready, postgresContractTarget),
+      ),
+      driverCapabilityList,
+      placeOfReadySource(contract, rebuild),
+      firstInput ?? 'typescriptContract',
     ),
     ...ifDefined('output', output),
   };

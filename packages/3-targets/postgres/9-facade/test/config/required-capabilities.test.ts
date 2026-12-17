@@ -243,7 +243,9 @@ describe('contract emit for a contract that lists no required capabilities', () 
     const { dir, schemaPath } = await schemaDir();
 
     const result = await emitted(
-      defineConfig({ contract: { path: schemaPath, requiredCapabilities: [...postgres18] } }),
+      defineConfig({
+        contract: { path: schemaPath, requiredCapabilities: [...postgres18, ...postgresDriver] },
+      }),
       dir,
     );
 
@@ -326,19 +328,19 @@ describe('contract emit for a ready contract source given no required capabiliti
     },
   );
 
-  it.each([['an empty list', []]])(
-    'leaves %s given to prismaContract as written, and warns nothing',
-    async (_, capabilities) => {
-      const { dir, schemaPath } = await schemaDir();
+  it('leaves an empty list given to prismaContract as written, and warns only that it requires no connection capability', async () => {
+    const { dir, schemaPath } = await schemaDir();
 
-      const result = await emitted(
-        defineConfig({ contract: prismaSchemaSource(schemaPath, capabilities) }),
-        dir,
-      );
+    const result = await emitted(
+      defineConfig({ contract: prismaSchemaSource(schemaPath, []) }),
+      dir,
+    );
 
-      expect(result).toEqual({ requiredCapabilities: [], warnings: [] });
-    },
-  );
+    expect(result).toEqual({
+      requiredCapabilities: [],
+      warnings: [expect.objectContaining({ code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED' })],
+    });
+  });
 
   it('gives the editor’s interpretation of prismaContract the default capabilities', () => {
     const wrapped = defineConfig({ contract: prismaSchemaSource('contract.prisma') }).contract
@@ -398,13 +400,15 @@ describe('contract emit for a ready contract source given no required capabiliti
 
     const result = await emitted(
       defineConfig({
-        contract: typescriptContract(defineContract({ requiredCapabilities: postgres17 })),
+        contract: typescriptContract(
+          defineContract({ requiredCapabilities: [...postgres17, ...postgresDriver] }),
+        ),
       }),
       dir,
     );
 
     expect(result).toEqual({
-      requiredCapabilities: postgresCapabilitiesByVersion[17],
+      requiredCapabilities: ['conn.interactiveTransactions', ...postgresCapabilitiesByVersion[17]],
       warnings: [],
     });
   });

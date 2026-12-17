@@ -1,0 +1,77 @@
+import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/config-types';
+import { CONNECTION } from '@internal/sql-contract/capability-providers';
+import { capabilityKeysProvidedBy } from '@internal/sql-contract/family-wiring';
+
+/** Where the author writes a contract's required capabilities: a Prisma schema's `capabilities` block, or a list in TypeScript `where` names, such as `in defineContract`, whose lists are imported from `module`. */
+export type ConnectionCapabilitiesPlace =
+  | { readonly kind: 'block' }
+  | { readonly kind: 'list'; readonly where: string; readonly module: string };
+
+/** The list in `defineContract`, whose lists are imported from `module`, the target's contract builder. */
+export function inDefineContract(module: string): ConnectionCapabilitiesPlace {
+  return { kind: 'list', where: 'in defineContract', module };
+}
+
+/** The list beside a Prisma schema's `path` in the config, whose lists are imported from `module`, the target's config module. */
+export function besideTheContractPath(path: string, module: string): ConnectionCapabilitiesPlace {
+  return { kind: 'list', where: `beside the contract path '${path}' in the config`, module };
+}
+
+const UNAVAILABLE =
+  'Features that need the connection, such as `transaction()`, are unavailable: your contract declares no dependency on any connection capability.';
+const OTHER_DRIVER =
+  "If your application connects with another driver, include that driver's list instead.";
+
+/** The warning for a contract that requires no connection capability: how to include `driverList`, the name the target supplies the driver's list under, where the author writes the list. */
+export function connectionCapabilitiesNotListed(
+  driverList: string,
+  place: ConnectionCapabilitiesPlace,
+  sourceId: string,
+): ContractSourceDiagnostic {
+  const diagnostic = { code: 'CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED', sourceId } as const;
+  if (place.kind === 'block') {
+    const member = `+${driverList}`;
+    return {
+      ...diagnostic,
+      message: `${UNAVAILABLE} To enable them, add \`${member}\` to the \`capabilities\` block in your schema. ${OTHER_DRIVER}`,
+      severity: 'warning',
+      data: { member },
+    };
+  }
+  const spread = `...${driverList}`;
+  const imports = `import { ${driverList} } from '${place.module}';`;
+  return {
+    ...diagnostic,
+    message: `${UNAVAILABLE} To enable them, add \`${spread}\` to requiredCapabilities ${place.where}, with its import. ${OTHER_DRIVER}\n\n${imports}`,
+    severity: 'warning',
+    data: { spread, imports },
+  };
+}
+
+/** `config`, whose source reports `connectionCapabilitiesNotListed` each time it loads a contract that requires no connection capability. A refused source reports nothing. */
+export function warnWhenNoConnectionCapability(
+  config: ContractConfig,
+  driverList: string,
+  place: ConnectionCapabilitiesPlace,
+  path: string,
+): ContractConfig {
+  const { source } = config;
+  return {
+    ...config,
+    source: {
+      ...source,
+      load: async (context) => {
+        const result = await source.load(context);
+        if (
+          result.ok &&
+          capabilityKeysProvidedBy(result.value.requiredCapabilities, CONNECTION).length === 0
+        ) {
+          context.reportWarning?.(
+            connectionCapabilitiesNotListed(driverList, place, context.resolvedInputs[0] ?? path),
+          );
+        }
+        return result;
+      },
+    },
+  };
+}
