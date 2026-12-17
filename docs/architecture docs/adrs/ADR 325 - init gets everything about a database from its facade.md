@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-11-18
 
+> **Update — `contract infer` reads the starter too.** `contract infer` calls the init contribution's `starterContract('psl')` and compares the result with the file at its output path, so it can replace `orm init`'s untouched starter contract without asking for consent. A facade author who changes `starterContract` therefore changes what `infer` treats as the untouched starter as well.
+
 ---
 
 A **target** is the component of the Prisma ORM stack that supports one database, such as Postgres or MongoDB; its package is a **target package**, such as `@prisma/orm-target-postgres`. A **facade** is the package an application installs to use that database, such as `@prisma/orm-postgres`: one function in it glues the framework, family, target, adapter and driver together. A **contract** is the description of the application's data model, written in PSL, the Prisma schema language, or in TypeScript; emitting it produces the files the client is typed from.
