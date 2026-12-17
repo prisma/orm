@@ -74,6 +74,13 @@ describe('migration status', () => {
           ],
         },
       ],
+      policies: {
+        change: ['migrate', 'reconcile'],
+        dataProtection: {
+          dataLoss: 'data-loss-with-consent',
+          accessWidening: 'access-widening-with-consent',
+        },
+      },
     });
   });
 
@@ -317,6 +324,11 @@ describe('migration status', () => {
       rows: [
         { label: 'migrations', value: 'migrations' },
         { label: 'database', value: 'postgres://****:****@localhost:5432/appdb' },
+        { label: 'change policy', value: 'migrate, reconcile' },
+        {
+          label: 'data protection',
+          value: 'data-loss-with-consent, access-widening-with-consent',
+        },
       ],
     });
   });

@@ -146,7 +146,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     });
   });
 
-  it('does not read the database config when nothing needs the policies, so a role that may not read it runs plain status', async () => {
+  it('gives no warning when nothing else needs the policies and the role may not read them, so such a role runs plain status', async () => {
     const run = await statusAgainst({
       policies: undefined,
       json: true,
@@ -157,11 +157,57 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       }),
     });
 
-    expect({
-      exitCode: run.exitCode,
-      configReads: run.configReads,
-      diagnostics: run.presented?.diagnostics,
-    }).toEqual({ exitCode: 0, configReads: 0, diagnostics: [] });
+    expect({ exitCode: run.exitCode, diagnostics: run.presented?.diagnostics }).toEqual({
+      exitCode: 0,
+      diagnostics: [],
+    });
+    expect(resultMatchingOutputSchema('migration status', run.envelope)).not.toHaveProperty(
+      'policies',
+    );
+  });
+
+  it('says in its text that the policies could not be read when nothing else needs them', async () => {
+    const run = await statusAgainst({
+      policies: undefined,
+      json: false,
+      to: false,
+      readConfigError: errorDatabasePoliciesReadFailed({
+        why: 'The role that runs this command may not read the table prisma.config.',
+        databaseConfigLocation: 'the table prisma.config',
+      }),
+    });
+
+    expect(stripAnsi(run.stdout + run.stderr)).toMatch(
+      /policies:\s+could not be read from the table prisma\.config/,
+    );
+  });
+
+  it("shows the database's policies, defaults filled in, in --json", async () => {
+    const run = await statusAgainst({
+      policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
+      json: true,
+      to: false,
+    });
+
+    expect(resultMatchingOutputSchema('migration status', run.envelope)).toMatchObject({
+      policies: {
+        change: ['migrate'],
+        dataProtection: {
+          dataLoss: 'data-loss-forbidden',
+          accessWidening: 'access-widening-with-consent',
+        },
+      },
+    });
+  });
+
+  it("shows the database's policies in its text", async () => {
+    const run = await statusAgainst({ policies: undefined, json: false, to: false });
+
+    const output = stripAnsi(run.stdout + run.stderr);
+    expect(output).toMatch(/change policy:\s+migrate, reconcile/);
+    expect(output).toMatch(
+      /data protection:\s+data-loss-with-consent, access-widening-with-consent/,
+    );
   });
 
   it('reports no differences when the database records what the ref declares', async () => {

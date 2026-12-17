@@ -17,6 +17,7 @@ import {
   temporaryValueOutput,
 } from './db';
 import {
+  databasePoliciesOutput,
   everyValueOf,
   migrationEndsOf,
   migrationOutput,
@@ -109,6 +110,9 @@ export const migrationStatusOutput = type({
     targetContract: 'string',
     migrations: statusMigrationOutput.array(),
   }).array(),
+  'policies?': databasePoliciesOutput.describe(
+    "The database's change policy and data protection policy, each setting it does not record at its default. Absent when no database was read or its policies could not be read",
+  ),
   'policyDifferences?': policyDifferenceOutput.array(),
 });
 export type MigrationStatusOutput = typeof migrationStatusOutput.infer;

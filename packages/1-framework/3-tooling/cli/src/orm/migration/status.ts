@@ -95,6 +95,7 @@ import {
   type StatusOriginKind,
 } from '../output/migration';
 import { outputSchemaSpecifier } from '../output/schema-files';
+import { databasePoliciesOutputOf } from '../output/shapes';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
@@ -116,7 +117,7 @@ interface DatabaseState {
   readonly signaturesBySpace: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ledgersBySpace: ReadonlyMap<string, readonly LedgerEntryRecord[]>;
   /**
-   * Reads the database's config, or why a role may not read it, which `migration status` reports and goes on. Status reads it only when a finding or its advice needs the policies, so a role that may not read the config runs plain status without touching it.
+   * Reads the database's config once, or why a role may not read it. Status shows the policies it holds, and warns that they cannot be read only when a finding or its advice needs them, so a role that may not read the config runs plain status with no warning.
    */
   readonly readConfig: () => Promise<Result<DatabaseConfigRecord, CliStructuredError>>;
   /** Closes the connection the config is read on. */
@@ -391,12 +392,31 @@ function differencesBlock(differences: readonly DatabasePolicyDifference[]): Blo
   };
 }
 
+function policiesRows(
+  policies: Result<DatabasePolicies, string> | undefined,
+): readonly { readonly label: string; readonly value: string }[] {
+  if (policies === undefined) return [];
+  if (!policies.ok) {
+    return [{ label: 'policies', value: `could not be read from ${policies.failure}` }];
+  }
+  const { change, dataProtection } = policies.value;
+  return [
+    { label: 'change policy', value: change.join(', ') },
+    {
+      label: 'data protection',
+      value: `${dataProtection.dataLoss}, ${dataProtection.accessWidening}`,
+    },
+  ];
+}
+
 function statusPresentations(inputs: {
   readonly document: MigrationStatusOutput;
   readonly sections: readonly SpaceSection[];
   readonly headline: Block;
   readonly migrationsDir: string;
   readonly database: string | undefined;
+  /** The database's policies, or where they could not be read from; undefined when no database was read. */
+  readonly policies: Result<DatabasePolicies, string> | undefined;
   readonly ref: string | undefined;
   readonly differences: readonly DatabasePolicyDifference[];
   readonly from: string | undefined;
@@ -424,6 +444,7 @@ function statusPresentations(inputs: {
         rows: [
           { label: 'migrations', value: inputs.migrationsDir },
           ...(inputs.database === undefined ? [] : [{ label: 'database', value: inputs.database }]),
+          ...policiesRows(inputs.policies),
           ...(inputs.ref === undefined ? [] : [{ label: 'ref', value: inputs.ref }]),
           ...(inputs.from === undefined ? [] : [{ label: 'from', value: inputs.from }]),
           ...(inputs.space === undefined ? [] : [{ label: 'space', value: inputs.space }]),
@@ -873,9 +894,17 @@ export const migrationStatusCommand = defineOrmCommand({
           ? `${pathSummary}; policies differ from ${activeRefName}`
           : pathSummary;
 
+      const policiesShown = connects
+        ? databasePoliciesRead(await database.readConfig(), databaseConfigLocation)
+        : undefined;
+
       const diagnostics: readonly Diagnostic[] = findings;
       const document: MigrationStatusOutput = {
         spaces: statusSpaces,
+        ...ifDefined(
+          'policies',
+          policiesShown?.ok === true ? databasePoliciesOutputOf(policiesShown.value) : undefined,
+        ),
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };
       const alarming =
@@ -896,6 +925,10 @@ export const migrationStatusCommand = defineOrmCommand({
               connects && typeof dbConnection === 'string'
                 ? maskConnectionUrl(dbConnection)
                 : undefined,
+            policies:
+              policiesShown === undefined || policiesShown.ok
+                ? policiesShown
+                : notOk(databaseConfigLocation),
             ref: activeRefName,
             differences: differences ?? [],
             from: args.flags.from,
