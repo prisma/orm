@@ -1273,7 +1273,7 @@ export function noSignatureSteps(invocation: CliInvocation | undefined): readonl
   return [
     `1. Write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database; then run \`${emit}\`.`,
     `2. Replace any \`<url>\` with the URL of the database, and run \`${sign}\` ${REF_NAME_ADVICE}. It checks that the database has everything that contract declares, records it as the contract the database is at, and stores its contract snapshot. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by step 3.`,
-    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`${inPlaceOfNoAdvanceRef(invocation, '`')}, or with the ref name you gave in step 2.`,
   ];
 }
 
@@ -1281,10 +1281,17 @@ export function noSignatureSteps(invocation: CliInvocation | undefined): readonl
 const REF_NAME_ACTION_ADVICE =
   'db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to';
 
+/** For a refused command given `--no-advance-ref`, which `--advance-ref` cannot be given with: the words that say to replace it, its flag quoted with `quote`. */
+function inPlaceOfNoAdvanceRef(invocation: CliInvocation | undefined, quote: string): string {
+  return invocation?.rerunArgs?.includes('--no-advance-ref') === true
+    ? ` in place of ${quote}--no-advance-ref${quote}`
+    : '';
+}
+
 /** The last step of a recovery that stored the contract the database is at: back to the new contract, and the refused command again. */
-function rerunWithNewContractAction(): NextAction {
+function rerunWithNewContractAction(invocation: CliInvocation | undefined): NextAction {
   return chooseAction(
-    'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+    `Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db${inPlaceOfNoAdvanceRef(invocation, '')}, or with the ref name you used above`,
   );
 }
 
@@ -1298,7 +1305,7 @@ function noSignatureActions(invocation: CliInvocation | undefined): readonly Nex
       `Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REF_NAME_ACTION_ADVICE}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
       cliCommand(invocation, 'db sign', ['--advance-ref', 'db']),
     ),
-    rerunWithNewContractAction(),
+    rerunWithNewContractAction(invocation),
   ];
 }
 
@@ -1312,7 +1319,7 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   return [
     `1. Put the contract source back to the version the database is at; then run \`${emit}\`.`,
     `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` ${REF_NAME_ADVICE}, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
-    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+    `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`${inPlaceOfNoAdvanceRef(invocation, '`')}, or with the ref name you gave in step 2.`,
   ];
 }
 
@@ -1392,7 +1399,7 @@ export function errorStatementOriginUnknown(
           'Then store its snapshot, which changes nothing in the database',
           cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
         ),
-        rerunWithNewContractAction(),
+        rerunWithNewContractAction(invocation),
       ],
       meta,
     },

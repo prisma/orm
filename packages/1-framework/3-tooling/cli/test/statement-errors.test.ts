@@ -118,6 +118,31 @@ describe('errorStatementOriginUnknown', () => {
     ]);
   });
 
+  it.each([
+    ['no signature', null],
+    ['missing snapshot', HASH],
+  ] as const)(
+    'tells a command run with --no-advance-ref to replace it when run again (%s)',
+    (_, hash) => {
+      const envelope = errorStatementOriginUnknown(
+        { hash, snapshotDirectory: DIR, unreadable: undefined },
+        {
+          cwd: '/work',
+          configPath: undefined,
+          dbGiven: false,
+          rerunArgs: ['--no-advance-ref', '--rename', 'Profile:User'],
+        },
+      ).toEnvelope();
+
+      const again =
+        'then run the refused command again with `--advance-ref db` in place of `--no-advance-ref`, or with the ref name you gave in step 2.';
+      expect(envelope.fix).toContain(again);
+      expect((envelope.nextActions ?? []).at(-1)?.label).toBe(
+        'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db in place of --no-advance-ref, or with the ref name you used above',
+      );
+    },
+  );
+
   it('names the same ref in its actions as in its steps', () => {
     const envelope = variants['missing snapshot'].toEnvelope();
     expect(
