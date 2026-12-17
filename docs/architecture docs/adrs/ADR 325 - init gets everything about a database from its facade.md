@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-18
 
-> **Update — `contract infer` reads the starter too.** `contract infer` calls the init contribution's `starterContract('psl')` and compares the result with the file at its output path, so it can replace `orm init`'s untouched starter contract without asking for consent. A facade author who changes `starterContract` therefore changes what `infer` treats as the untouched starter as well.
+> **Update — `contract infer` reads the starter too.** `contract infer` calls `starterContract('psl')` of the [init contribution](#decision), which the database's facade (the package an application installs to use it, such as `@prisma/orm-postgres`) exports, and compares the result with the file at its output path, so it can replace `orm init`'s untouched starter contract without asking for consent. The author of a facade who changes `starterContract` therefore changes what `infer` treats as the untouched starter as well.
 
 ---
 

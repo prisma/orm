@@ -132,12 +132,16 @@ export function createContractInferCommand({
         output: args.flags.output,
       });
       const displayPath = relative(ctx.cwd, outputPath);
-      if (
-        existsSync(outputPath) &&
-        !(await isInitStarter(outputPath, ctx.config.baseDir ?? ctx.cwd)) &&
-        !(await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath }))
-      ) {
-        throw new InvariantError('A consent with a token either returns true or throws.');
+      const starterDir = ctx.config.baseDir ?? ctx.cwd;
+      const consentToOverwrite = async () => {
+        if (!(await ctx.prompt.consent(overwriteQuestion(displayPath), { token: displayPath }))) {
+          throw new InvariantError('A consent with a token either returns true or throws.');
+        }
+      };
+      const replacesStarter =
+        existsSync(outputPath) && (await isInitStarter(outputPath, starterDir));
+      if (existsSync(outputPath) && !replacesStarter) {
+        await consentToOverwrite();
       }
 
       const client = createControlClient({
@@ -191,6 +195,13 @@ export function createContractInferCommand({
         await closeQuietly(client);
       }
 
+      if (
+        replacesStarter &&
+        existsSync(outputPath) &&
+        !(await isInitStarter(outputPath, starterDir))
+      ) {
+        await consentToOverwrite();
+      }
       await publishTextArtifact({
         path: outputPath,
         content: pslContent,

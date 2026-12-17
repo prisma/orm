@@ -14,6 +14,13 @@ export interface ModuleHooksHost {
 }
 
 /**
+ * The modules reachable from a contract module loaded so far. It outlives one load because Node
+ * caches a module: a later load does not resolve a cached module's imports again, and the next
+ * module it imports must still be recognised as part of a contract.
+ */
+const contractModules = new Set<string>();
+
+/**
  * Imports a TypeScript module, and the `.ts` files it imports, as ES modules even when their
  * `package.json` says `"type": "commonjs"`. Prisma 8 is ESM-only (ADR 222), so a contract module
  * is always one. Where the runtime has no `registerHooks`, as on Bun, it imports the module as it
@@ -28,7 +35,7 @@ export async function importTypeScriptModule(
   if (registerHooks === undefined) {
     return await import(entry);
   }
-  const contractModules = new Set([entry]);
+  contractModules.add(entry);
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
       const resolved = nextResolve(specifier, context);

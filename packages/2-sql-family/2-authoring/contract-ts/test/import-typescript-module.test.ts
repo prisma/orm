@@ -57,6 +57,23 @@ describe('importTypeScriptModule', () => {
     ).toEqual({ target: 'postgres', tables: 1 });
   });
 
+  it('loads a module a second contract reaches through a module the first one cached', async () => {
+    await commonjsPackage(dir, {
+      'late.ts': 'export const value: number = 1;\n',
+      'nested.ts':
+        "export async function get() {\n  return (await import('./late.ts')).value;\n}\n",
+      'shared.ts': "export { get } from './nested.ts';\n",
+      'contract-a.ts': "import { get } from './shared.ts';\nexport default { get: typeof get };\n",
+      'contract-b.ts':
+        "import { get } from './shared.ts';\nexport default { late: await get() };\n",
+    });
+
+    expect(
+      inNode(`await importTypeScriptModule(${p(join(dir, 'contract-a.ts'))});
+return (await importTypeScriptModule(${p(join(dir, 'contract-b.ts'))})).default;`),
+    ).toEqual({ late: 1 });
+  });
+
   it('leaves a .cts file the contract imports as CommonJS', async () => {
     await commonjsPackage(dir, {
       'legacy.cts': 'module.exports = { legacy: true };\n',

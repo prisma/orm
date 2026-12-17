@@ -13,11 +13,20 @@ import { createTestProjectDir } from '../utils/test-project-dir';
 
 const INFERRED = '// use prisma-8\n\nmodel Account {\n  id Int @id\n}\n';
 
+/** A contract file to edit while the database is read, as a user saving in an editor would. */
+let editDuringIntrospection: string | undefined;
+
 /** The real command, with a database double: the starter check is what is under test. */
 const commands: MountedTree = {
   'contract infer': createContractInferCommand({
     createControlClient: () => ({
-      introspect: vi.fn().mockResolvedValue({ tables: [] }),
+      introspect: vi.fn(async () => {
+        if (editDuringIntrospection !== undefined) {
+          const current = await readFile(editDuringIntrospection, 'utf-8');
+          await writeFile(editDuringIntrospection, `${current}\nmodel Mine {\n  id Int @id\n}\n`);
+        }
+        return { tables: [] };
+      }),
       inferPslContract: vi.fn().mockResolvedValue({ kind: 'psl-document' }),
       getPslBlockDescriptors: vi.fn().mockReturnValue({}),
       close: vi.fn().mockResolvedValue(undefined),
@@ -53,6 +62,7 @@ function ormConfig(dir: string): Record<string, unknown> {
 const dirs: string[] = [];
 
 afterEach(async () => {
+  editDuringIntrospection = undefined;
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -108,6 +118,24 @@ describe('contract infer after orm init', () => {
         },
       });
       expect(await readFile(contractPath, 'utf-8')).toBe(edited);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'asks before replacing the starter when it is edited while the database is read',
+    async () => {
+      const dir = await initialisedProject();
+      const contractPath = join(dir, 'src', 'prisma', 'contract.prisma');
+      editDuringIntrospection = contractPath;
+
+      const run = await infer(dir);
+
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED' },
+      });
+      expect(await readFile(contractPath, 'utf-8')).toContain('model Mine');
     },
     timeouts.coldTransformImport,
   );

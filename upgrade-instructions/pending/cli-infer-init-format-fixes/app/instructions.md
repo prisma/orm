@@ -19,7 +19,7 @@ changes:
         - '(?<![\s\S])(?![\s\S]*"postinstall"\s*:[^\n]*prisma6)[\s\S]*node_modules/prisma6/build/index\.js'
   - id: init-new-app-is-an-es-module
     summary: |
-      `prisma orm init` now sets `"type": "module"` in the `package.json` of a new app, one that listed no `dependencies` before init ran. An existing app's `type` is left as it is.
+      `prisma orm init` now sets `"type": "module"` in the `package.json` of a new app, one that listed no `dependencies` before init ran and declares no `type`. An existing app's `type`, and a `type` the new app already declares, are left as they are.
   - id: typescript-contract-loads-in-a-commonjs-package
     summary: |
       A `contract.ts` in a package whose `package.json` says `"type": "commonjs"` now loads; `contract emit` used to fail with `CONTRACT.SOURCE_LOAD_FAILED`.
