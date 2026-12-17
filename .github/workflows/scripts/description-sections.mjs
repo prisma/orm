@@ -49,16 +49,34 @@ function readLines(text) {
 // Removes the HTML comments that start on this line outside inline code. Returns whether the last
 // one is still open at the end of the line.
 function removeComments(text) {
-  let line = text;
-  let masked = line.replace(/`[^`]*`/g, (span) => ' '.repeat(span.length));
-  for (;;) {
-    const open = masked.indexOf('<!--');
-    if (open === -1) return { line, comment: false };
-    const close = masked.indexOf('-->', open + 4);
-    if (close === -1) return { line: line.slice(0, open), comment: true };
-    line = line.slice(0, open) + line.slice(close + 3);
-    masked = masked.slice(0, open) + masked.slice(close + 3);
+  let line = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '`') {
+      const run = /^`+/.exec(text.slice(i))[0];
+      const close = closingRun(text, i + run.length, run.length);
+      const end = close === -1 ? i + run.length : close + run.length;
+      line += text.slice(i, end);
+      i = end;
+    } else if (text.startsWith('<!--', i)) {
+      const close = text.indexOf('-->', i + 4);
+      if (close === -1) return { line, comment: true };
+      i = close + 3;
+    } else {
+      line += text[i];
+      i += 1;
+    }
   }
+  return { line, comment: false };
+}
+
+function closingRun(text, from, length) {
+  const runs = /`+/g;
+  runs.lastIndex = from;
+  for (let match = runs.exec(text); match !== null; match = runs.exec(text)) {
+    if (match[0].length === length) return match.index;
+  }
+  return -1;
 }
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

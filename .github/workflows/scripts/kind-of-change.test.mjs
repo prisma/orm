@@ -130,6 +130,16 @@ describe('checkDescription', () => {
     assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
   });
 
+  it('does not start a comment inside a code span of several backticks', () => {
+    const body = 'Summary: `` <!-- x` ``\n\n' + tick('Bug fix');
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
+  it('ends a comment at its first --> even when a backtick precedes it', () => {
+    const body = '<!-- ` --> `example`\n\n' + tick('Bug fix');
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
   it('does not start a comment on the line that opens a fence', () => {
     const body = '```html <!--\n<p>Example</p>\n```\n' + tick('Bug fix') + '\n<!-- note -->';
     assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
