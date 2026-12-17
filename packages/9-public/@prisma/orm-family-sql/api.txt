@@ -1501,8 +1501,8 @@
 ./contract/index-types: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
 ./contract/normal-form: const normalizeSqlStorage: NormalizeStorage
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
-./contract/required-capabilities: function capabilitiesBlockFix(lists: readonly string[]): string
 ./contract/required-capabilities: function capabilitiesBlockMissing(lists: readonly string[]): string
+./contract/required-capabilities: function capabilitiesBlockSource(lists: readonly string[]): string
 ./contract/required-capabilities: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
 ./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
@@ -1844,8 +1844,8 @@
 ./contract: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
 ./contract: function buildSqlSchemaQualifiedView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSchemaQualifiedView<TContract>
 ./contract: function buildSqlSingleNamespaceView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSingleNamespaceView<TContract>
-./contract: function capabilitiesBlockFix(lists: readonly string[]): string
 ./contract: function capabilitiesBlockMissing(lists: readonly string[]): string
+./contract: function capabilitiesBlockSource(lists: readonly string[]): string
 ./contract: function capabilityUnavailableMessage(feature: string, capabilities: readonly string[], reason?: string): string
 ./contract: function checkConstraintInputFromSerialized(flat: SerializedCheckConstraint): CheckConstraintInput
 ./contract: function checkRawTypeText(text: string): string | undefined
@@ -2119,11 +2119,6 @@
 ./errors: class SqlQueryError, readonly required property table: string | undefined
 ./errors: class SqlQueryError, static readonly required property ERROR_NAME: "SqlQueryError"
 ./errors: class SqlQueryError, static required method is(error: unknown): error is SqlQueryError
-./family/contract-entry: class ContractPathEntry extends TsExpression
-./family/contract-entry: class ContractPathEntry, constructor(path: string)
-./family/contract-entry: class ContractPathEntry, required method contractValue(): unknown
-./family/contract-entry: class ContractPathEntry, required method importRequirements(): readonly ImportRequirement[]
-./family/contract-entry: class ContractPathEntry, required method renderTypeScript(): string
 ./family/contract-entry: class RequiredCapabilitiesList extends TsExpression
 ./family/contract-entry: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
 ./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]

@@ -1,4 +1,3 @@
-export { ContractPathEntry } from '../core/contract-entry-nodes';
 export {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,

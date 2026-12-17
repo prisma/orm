@@ -90,7 +90,9 @@ describe('templates', () => {
       expect(entry.importRequirements()).toEqual([]);
       expect(entry.contractValue(configModuleExports)).toBe('./prisma/contract.prisma');
       expect(contribution.starterContract('psl')).toMatch(
-        /^\/\/ use prisma-8\n\ncapabilities \{\n {2}\+postgres18\n {2}\+postgresDriver\n\}\n\nmodel User \{/,
+        new RegExp(
+          `^// use prisma-8\\n\\ncapabilities \\{\\n {2}\\+postgres${POSTGRES_NEWEST_VERSION}\\n {2}\\+postgresDriver\\n\\}\\n\\nmodel User \\{`,
+        ),
       );
     });
 
@@ -374,7 +376,7 @@ describe('templates', () => {
 
         expect(md).toContain('```prisma');
         expect(md).toContain(
-          '```prisma\ncapabilities {\n  +postgres18\n  +postgresDriver\n}\n\nmodel User',
+          `\`\`\`prisma\ncapabilities {\n  +postgres${POSTGRES_NEWEST_VERSION}\n  +postgresDriver\n}\n\nmodel User`,
         );
         expect(md).toContain('@id @default(autoincrement())');
         expect(md).not.toContain('defineContract');

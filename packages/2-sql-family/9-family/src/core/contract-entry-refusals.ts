@@ -1,5 +1,5 @@
 import { describeRefusedValue } from '@internal/sql-contract/refused-value';
-import { capabilitiesBlockFix } from '@internal/sql-contract/required-capabilities';
+import { capabilitiesBlockSource } from '@internal/sql-contract/required-capabilities';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
 /** The refusal of a config whose `contract` is neither a path nor a contract entry with a string path. `lists` names the mixins the `capabilities` block it shows includes, such as `['mysql8_4', 'mysqlDriver']`. */
@@ -13,7 +13,7 @@ export function contractNeitherPathNorEntry(
       : `The config's contract is ${describeRefusedValue(contract)}, which is neither a path nor a contract entry.`;
   return structuredError(
     'CONTRACT.ARGUMENT_INVALID',
-    `${found} Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or of a Prisma schema, such as contract: './prisma/contract.prisma', whose capabilities block lists the capabilities the contract requires:\n\n${capabilitiesBlockFix(lists)}`,
+    `${found} Set contract to the path of a TypeScript contract, such as contract: './prisma/contract.ts', or of a Prisma schema, such as contract: './prisma/contract.prisma', whose capabilities block lists the capabilities the contract requires:\n\n${capabilitiesBlockSource(lists)}`,
   );
 }
 

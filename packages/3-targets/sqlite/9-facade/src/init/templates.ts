@@ -1,6 +1,6 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
 import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
-import { capabilitiesBlockFix } from '@internal/sql-contract/required-capabilities';
+import { capabilitiesBlockSource } from '@internal/sql-contract/required-capabilities';
 import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';
 import { requiredCapabilityLists } from '../contract/required-capability-lists';
@@ -9,7 +9,7 @@ export const configModule = `${moduleBase}/config`;
 const builder = `${moduleBase}/contract-builder`;
 const required = new RequiredCapabilitiesList(builder, requiredCapabilityLists);
 const contractOptions = tsObjectSource([['requiredCapabilities', required.renderTypeScript()]]);
-const capabilitiesBlock = capabilitiesBlockFix(requiredCapabilityLists);
+const capabilitiesBlock = capabilitiesBlockSource(requiredCapabilityLists);
 
 function builderImports(...symbols: readonly string[]): string {
   return renderImports([
