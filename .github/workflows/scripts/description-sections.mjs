@@ -32,14 +32,15 @@ function readLines(text) {
       }
       line = line.slice(end + 3);
       comment = false;
+    } else {
+      const marker = FENCE.exec(line);
+      if (marker !== null) {
+        fence = marker[1];
+        lines.push({ text: line, prose: false });
+        continue;
+      }
     }
     ({ line, comment } = removeComments(line));
-    const marker = comment ? null : FENCE.exec(line);
-    if (marker !== null) {
-      fence = marker[1];
-      lines.push({ text: line, prose: false });
-      continue;
-    }
     lines.push({ text: line, prose: true });
   }
   return lines;

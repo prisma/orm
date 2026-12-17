@@ -130,6 +130,11 @@ describe('checkDescription', () => {
     assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
   });
 
+  it('does not start a comment on the line that opens a fence', () => {
+    const body = '```html <!--\n<p>Example</p>\n```\n' + tick('Bug fix') + '\n<!-- note -->';
+    assert.deepEqual(checkDescription(body).kinds, ['Bug fix']);
+  });
+
   it('keeps reading the section past a third-level heading', () => {
     const body = '## Kind of change\n\n### Why\n\n- [x] **New feature**: a flag.';
     assert.deepEqual(checkDescription(body).kinds, ['New feature']);
