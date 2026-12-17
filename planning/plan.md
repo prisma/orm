@@ -10,7 +10,7 @@ This page lists the projects in priority order, by stream. Work the streams in p
 
 **Progress column:** one symbol, then done/total where the row has countable units. ✅ done · 🟡 code done, waiting on review or docs · 🔄 in progress · ⏳ not started · ❓ needs a decision from Will. The units are the slices, pull requests, tickets or items the Status column names; a row with no units yet has no count.
 
-States were last checked against GitHub on 2026-12-17, 13:50 UTC, by esmeralda-68. The ORM `8.0.0-rc.29` was published 2026-12-17 under npm's `next` tag; `latest` still names `8.0.0-rc.28`. The `prisma` CLI is `8.0.0-rc.43` (2026-12-11). `@prisma/cli-engine` is at 0.12.x. Composer `0.44.0` is published, though npm's `latest` tag still names `0.43.0`.
+States were last checked against GitHub on 2026-12-17, 14:20 UTC, by esmeralda-68. Published under npm's `next` tag, with `latest` not yet moved: the ORM `8.0.0-rc.29`, Composer `0.45.0` and `prisma` `8.0.0-rc.45`, which carries both and Studio 0.39.0. `latest` still names ORM rc.28, Composer 0.43.0 and `prisma` rc.43.
 
 ## How far from GA
 
