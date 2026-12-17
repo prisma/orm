@@ -1,8 +1,8 @@
 /**
  * A live policy the plan leaves alone can use a table the plan drops: Postgres then refuses the
  * `DROP TABLE` (2BP01). The planner never drops such a policy to clear the way, since dropping a
- * policy changes who can read or write rows. It orders the drops so a policy goes with its own
- * table first. Where that order is impossible, as in a cycle, it refuses the plan.
+ * policy changes who can read or write rows, and it does not order drops around policies: it
+ * refuses the plan.
  */
 
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
@@ -172,6 +172,16 @@ async function planOpIds(
 
 const DEPENDEE = { schemaName: 'public', tableName: 'dependee' };
 
+function blockingPolicies(result: ReturnType<typeof plan>) {
+  return result.kind === 'failure'
+    ? result.conflicts.map(({ kind, location }) => [
+        kind,
+        location?.entityName,
+        location?.rlsPolicy,
+      ])
+    : result.kind;
+}
+
 describe('a policy the plan leaves alone that uses a table the plan drops', () => {
   it('refuses the plan when the policy is on a table in a schema with no declared tables', () => {
     const contract = contractDeclaring({ public: ['kept'], enums: [] });
@@ -188,8 +198,8 @@ describe('a policy the plan leaves alone that uses a table the plan drops', () =
     expect(result.conflicts).toEqual([
       {
         kind: 'rlsPolicyIncompatible',
-        summary: `Table "public.dependee" cannot be dropped: policy "${policy.name}" on table "enums.dependent" uses it, and this plan does not drop that policy.`,
-        why: `Dropping a policy changes who can read or write rows, so Prisma does not drop a policy it does not manage. Drop or change policy "${policy.name}" yourself, then run the command again.`,
+        summary: `Table "public.dependee" cannot be dropped: policy "${policy.name}" on table "enums.dependent" uses it.`,
+        why: `Dropping a policy changes who can read or write rows, so Prisma does not drop a policy to make a table drop possible. Drop policy "${policy.name}" yourself, then run the command again.`,
         location: {
           namespaceId: 'enums',
           entityKind: 'table',
@@ -221,7 +231,7 @@ describe('a policy the plan leaves alone that uses a table the plan drops', () =
     expect(result.conflicts.map(({ location }) => location?.entityName)).toEqual(['dependent']);
   });
 
-  it('drops the table that carries the policy before the table the policy uses', async () => {
+  it('refuses the plan when the policy is on a table the plan drops too', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
       public: [
@@ -231,83 +241,42 @@ describe('a policy the plan leaves alone that uses a table the plan drops', () =
       ],
     });
 
-    expect(await planOpIds(contract, schema)).toEqual([
-      'dropTable.dependent',
-      'dropTable.dependee',
+    expect(blockingPolicies(plan(contract, schema))).toEqual([
+      ['rlsPolicyIncompatible', 'dependent', 'dependent_read_a1b2c3d4'],
     ]);
   });
 });
 
-describe('dropped tables that need each other dropped first', () => {
+describe('dropped tables whose policies use each other', () => {
   const uses = (from: string, to: string) =>
     liveTable(from, [policyUsing('public', from, { schemaName: 'public', tableName: to })]);
 
-  const blockingPolicies = (result: ReturnType<typeof plan>) =>
-    result.kind === 'failure'
-      ? result.conflicts.map(({ kind, location }) => [kind, location?.rlsPolicy])
-      : result.kind;
-
-  it('refuses a two-table cycle of policies and drops no policy', () => {
+  it('refuses a two-table cycle, naming each policy', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
       public: [liveTable('kept'), uses('left', 'right'), uses('right', 'left')],
     });
 
     expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'right_read_a1b2c3d4'],
+      ['rlsPolicyIncompatible', 'left', 'left_read_a1b2c3d4'],
+      ['rlsPolicyIncompatible', 'right', 'right_read_a1b2c3d4'],
     ]);
   });
 
-  it('says the tables form a cycle and that dropping the tables by hand also works', () => {
-    const contract = contractDeclaring({ public: ['kept'] });
-    const schema = liveDatabase({
-      public: [liveTable('kept'), uses('left', 'right'), uses('right', 'left')],
-    });
-
-    const result = plan(contract, schema);
-
-    expect(result.kind).toBe('failure');
-    if (result.kind !== 'failure') return;
-    expect(result.conflicts.map(({ summary, why }) => ({ summary, why }))).toEqual([
-      {
-        summary:
-          'Tables "public.left" and "public.right" cannot be dropped in any order: policy "right_read_a1b2c3d4" on table "public.right" uses table "public.left", so table "public.right" has to be dropped first, but table "public.left" also has to be dropped before table "public.right".',
-        why: 'This plan drops tables that each have to be dropped before the other, through their policies or a policy and a foreign key. Prisma does not drop a policy to break such a cycle, because the data protection policy counts every policy drop as an access change. Drop policy "right_read_a1b2c3d4" yourself, or drop the tables yourself, then run the command again.',
-      },
-    ]);
-  });
-
-  it('still orders a cycle table before a table outside the cycle that its policy uses', () => {
-    const contract = contractDeclaring({ public: ['kept'] });
-    const schema = liveDatabase({
-      public: [
-        liveTable('kept'),
-        liveTable('a'),
-        uses('b', 'c'),
-        liveTable('c', [
-          policyUsing('public', 'c', { schemaName: 'public', tableName: 'b' }),
-          policyUsing('public', 'c', { schemaName: 'public', tableName: 'a' }, 'c_also'),
-        ]),
-      ],
-    });
-
-    expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'c_read_a1b2c3d4'],
-    ]);
-  });
-
-  it('refuses a three-table cycle of policies', () => {
+  it('refuses a three-table cycle, naming each policy', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
       public: [liveTable('kept'), uses('a', 'b'), uses('b', 'c'), uses('c', 'a')],
     });
 
     expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'c_read_a1b2c3d4'],
+      ['rlsPolicyIncompatible', 'a', 'a_read_a1b2c3d4'],
+      ['rlsPolicyIncompatible', 'b', 'b_read_a1b2c3d4'],
+      ['rlsPolicyIncompatible', 'c', 'c_read_a1b2c3d4'],
     ]);
   });
 
-  it('refuses a cycle of a foreign key and a policy', () => {
+  it('refuses a table a policy uses when foreign keys tie the tables together too', () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const referencing = new PostgresTableSchemaNode({
       name: 'a',
@@ -333,11 +302,11 @@ describe('dropped tables that need each other dropped first', () => {
     const schema = liveDatabase({ public: [liveTable('kept'), referencing, uses('b', 'a')] });
 
     expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'b_read_a1b2c3d4'],
+      ['rlsPolicyIncompatible', 'b', 'b_read_a1b2c3d4'],
     ]);
   });
 
-  it('keeps a cycle the control policy keeps', async () => {
+  it('keeps tables the control policy keeps, so nothing blocks', async () => {
     const contract: Contract<SqlStorage> = {
       ...contractDeclaring({ public: ['kept'] }),
       defaultControlPolicy: 'tolerated',
@@ -347,17 +316,6 @@ describe('dropped tables that need each other dropped first', () => {
     });
 
     expect(await planOpIds(contract, schema)).toEqual([]);
-  });
-
-  it('orders tables outside a cycle of policies and refuses the cycle', () => {
-    const contract = contractDeclaring({ public: ['kept'] });
-    const schema = liveDatabase({
-      public: [liveTable('kept'), uses('a', 'b'), uses('b', 'a'), uses('tail', 'a')],
-    });
-
-    expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'a_read_a1b2c3d4'],
-    ]);
   });
 });
 

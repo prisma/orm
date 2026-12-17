@@ -173,7 +173,7 @@ describe('policies that use another table', { concurrent: false }, () => {
     ]);
   });
 
-  it('drops a table whose policy uses another dropped table before that table', {
+  it('refuses to drop a table that a policy on another dropped table uses, until that policy is dropped by hand', {
     timeout: testTimeout,
   }, async () => {
     await driver.query('create table public.dependent (id int4 primary key)');
@@ -181,10 +181,17 @@ describe('policies that use another table', { concurrent: false }, () => {
       'create policy dependent_read on public.dependent using (exists (select 1 from public.dependee))',
     );
 
+    const { result } = await planFor({ public: ['kept'] });
+
+    expect(result.kind).toBe('failure');
+    if (result.kind !== 'failure') return;
+    expect(result.conflicts.map(({ location }) => location?.rlsPolicy)).toEqual(['dependent_read']);
+
+    await driver.query('drop policy dependent_read on public.dependent');
     expect(await applyAndListTables()).toEqual(['kept']);
   });
 
-  it('refuses to drop two tables whose policies use each other, until one policy is dropped by hand', {
+  it('refuses to drop two tables whose policies use each other, naming both policies', {
     timeout: testTimeout,
   }, async () => {
     await driver.query('create table public.dependent (id int4 primary key)');
@@ -199,10 +206,13 @@ describe('policies that use another table', { concurrent: false }, () => {
 
     expect(result.kind).toBe('failure');
     if (result.kind !== 'failure') return;
-    const blocking = result.conflicts.map(({ location }) => location?.rlsPolicy);
-    expect(blocking).toEqual(['dependent_read']);
+    expect(result.conflicts.map(({ location }) => location?.rlsPolicy).sort()).toEqual([
+      'dependee_read',
+      'dependent_read',
+    ]);
 
     await driver.query('drop policy dependent_read on public.dependent');
+    await driver.query('drop policy dependee_read on public.dependee');
     expect(await applyAndListTables()).toEqual(['kept']);
   });
 });

@@ -113,7 +113,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
-import { orderTableDropsByPolicyUse, policyBlockedTableDrops } from './policy-blocked-table-drops';
+import { policyBlockedTableDrops } from './policy-blocked-table-drops';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
@@ -354,9 +354,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const owned = retainUnownedExtras(coalesced, options.ownership, (ddlSchemaName) =>
       namespaceIdOfSchema(options, ddlSchemaName),
     );
-    const gated = orderTableDropsByPolicyUse(
-      strict ? owned : owned.filter((issue) => issueOutcome(issue) !== 'not-expected'),
-    );
+    const gated = strict ? owned : owned.filter((issue) => issueOutcome(issue) !== 'not-expected');
 
     // Namespace presence (`CREATE SCHEMA`) is a planner-only op-generation
     // concern stitched in here rather than inside the shared diff — verify
