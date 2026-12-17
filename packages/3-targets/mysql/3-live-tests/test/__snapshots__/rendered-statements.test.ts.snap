@@ -250,7 +250,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
           "b@example.com",
           "Beta",
         ],
-        "sql": "SELECT \`User\`.\`role\` AS \`role\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('title', \`posts__rows\`.\`title\`)), JSON_ARRAY()) AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\` AND \`Post\`.\`title\` = ?2)) AS \`posts__rows\`) AS \`posts\` FROM (SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, ROW_NUMBER() OVER (PARTITION BY \`User\`.\`role\` ORDER BY \`User\`.\`role\` ASC) AS \`__prisma_distinct_rn\` FROM \`User\` WHERE \`User\`.\`email\` = ?1) AS \`User\` WHERE \`User\`.\`__prisma_distinct_rn\` = 1",
+        "sql": "SELECT \`User\`.\`role\` AS \`role\`, (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('title', \`posts__rows\`.\`title\`)), JSON_ARRAY()) AS \`posts\` FROM (SELECT \`Post\`.\`title\` AS \`title\` FROM \`Post\` WHERE (\`Post\`.\`authorId\` = \`User\`.\`id\` AND \`Post\`.\`title\` = ?2)) AS \`posts__rows\`) AS \`posts\` FROM (SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\`, ROW_NUMBER() OVER (PARTITION BY \`User\`.\`role\` ORDER BY \`User\`.\`role\` ASC) AS \`prisma_distinct_rn\` FROM \`User\` WHERE \`User\`.\`email\` = ?1) AS \`User\` WHERE \`User\`.\`prisma_distinct_rn\` = 1",
       },
     ],
   },

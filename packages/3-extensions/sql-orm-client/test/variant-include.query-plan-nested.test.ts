@@ -92,7 +92,7 @@ describe('nested variant-owned include correlation', () => {
       .withProjection([
         ...baseProjection,
         ProjectionItem.of(
-          '__prisma_distinct_rn',
+          'prisma_distinct_rn',
           WindowFuncExpr.rowNumber({
             partitionBy: [ColumnRef.of('tasks', 'title')],
             orderBy: [OrderByItem.asc(ColumnRef.of('tasks', 'title'))],
@@ -110,7 +110,7 @@ describe('nested variant-owned include correlation', () => {
         ),
       )
       .withWhere(
-        BinaryExpr.eq(ColumnRef.of('tasks__ranked', '__prisma_distinct_rn'), LiteralExpr.of(1)),
+        BinaryExpr.eq(ColumnRef.of('tasks__ranked', 'prisma_distinct_rn'), LiteralExpr.of(1)),
       );
     const assigneeAggregate = rowAggregate(
       'assignee',

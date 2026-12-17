@@ -147,7 +147,7 @@ export function relatedReadsOf(include: IncludeExpr): readonly RelatedRead[] {
     return [{ name: include.relationName, include }];
   }
   return combineBranchEntries(include.combine).map(([branchName, branch]) => ({
-    name: `__prisma_combine__${JSON.stringify([include.relationName, branchName])}`,
+    name: `prisma_combine__${JSON.stringify([include.relationName, branchName])}`,
     include: {
       ...include,
       nested: branch.kind === 'rows' ? branch.state : branch.selector.state,

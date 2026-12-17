@@ -36,10 +36,10 @@ describe('a read with includes, one query per relation', () => {
         { id: 2, name: 'Bea' },
       ],
       [
-        { __prisma_parent_key_0: 1, id: 10, title: 'A' },
-        { __prisma_parent_key_0: 1, id: 11, title: 'B' },
+        { prisma_parent_key_0: 1, id: 10, title: 'A' },
+        { prisma_parent_key_0: 1, id: 11, title: 'B' },
       ],
-      [{ __prisma_parent_key_0: 2, id: 100, bio: 'Hi' }],
+      [{ prisma_parent_key_0: 2, id: 100, bio: 'Hi' }],
     ]);
 
     const rows = await collection
@@ -69,8 +69,8 @@ describe('a read with includes, one query per relation', () => {
     const { collection, runtime } = createCollectionFor('User', perRelationContract);
     runtime.setNextResults([
       [{ id: 1, name: 'Ada' }],
-      [{ __prisma_parent_key_0: 1, id: 10, title: 'A' }],
-      [{ __prisma_parent_key_0: 10, body: 'Nice' }],
+      [{ prisma_parent_key_0: 1, id: 10, title: 'A' }],
+      [{ prisma_parent_key_0: 10, body: 'Nice' }],
     ]);
 
     const rows = await collection
@@ -84,8 +84,8 @@ describe('a read with includes, one query per relation', () => {
       rows: [{ name: 'Ada', posts: [{ title: 'A', comments: [{ body: 'Nice' }] }] }],
       projections: [
         ['name', 'id'],
-        ['__prisma_parent_key_0', 'title', 'id'],
-        ['__prisma_parent_key_0', 'body'],
+        ['prisma_parent_key_0', 'title', 'id'],
+        ['prisma_parent_key_0', 'body'],
       ],
     });
   });
@@ -94,8 +94,8 @@ describe('a read with includes, one query per relation', () => {
     const { collection, runtime } = createCollectionFor('User', perRelationContract);
     runtime.setNextResults([
       [{ id: 1, name: 'Ada' }],
-      [{ __prisma_parent_key_0: 1, id: 10, title: 'A', __prisma_page_rn: 1 }],
-      [{ __prisma_parent_key_0: 10, body: 'Nice' }],
+      [{ prisma_parent_key_0: 1, id: 10, title: 'A', prisma_page_rn: 1 }],
+      [{ prisma_parent_key_0: 10, body: 'Nice' }],
     ]);
 
     const rows = await collection
@@ -112,8 +112,8 @@ describe('a read with includes, one query per relation', () => {
       rows: [{ name: 'Ada', posts: [{ title: 'A', comments: [{ body: 'Nice' }] }] }],
       projections: [
         ['name', 'id'],
-        ['__prisma_parent_key_0', 'title', '__prisma_page_rn', 'id'],
-        ['__prisma_parent_key_0', 'body'],
+        ['prisma_parent_key_0', 'title', 'prisma_page_rn', 'id'],
+        ['prisma_parent_key_0', 'body'],
       ],
     });
   });
@@ -126,8 +126,8 @@ describe('a read with includes, one query per relation', () => {
         { id: 11, title: 'B' },
       ],
       [
-        { __prisma_parent_key_0: 10, id: 1, name: 'Ada' },
-        { __prisma_parent_key_0: 11, id: 1, name: 'Ada' },
+        { prisma_parent_key_0: 10, id: 1, name: 'Ada' },
+        { prisma_parent_key_0: 11, id: 1, name: 'Ada' },
       ],
     ]);
 
@@ -200,7 +200,7 @@ describe('a read with includes, one query per relation', () => {
     const runtime = createMockRuntime();
     runtime.setNextResults([
       [{ id: 1 }],
-      [{ __prisma_parent_key_0: 1, id: 5, author_id: 1, parent_key: 'mine' }],
+      [{ prisma_parent_key_0: 1, id: 5, author_id: 1, parent_key: 'mine' }],
     ]);
 
     const authors = new Collection({ runtime, context: perRelation }, 'Author', {

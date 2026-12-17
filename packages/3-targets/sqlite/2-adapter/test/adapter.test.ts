@@ -207,7 +207,7 @@ describe('SQLite adapter', () => {
     // an inner SELECT augments the projection with a
     // `ROW_NUMBER() OVER (PARTITION BY <distinct cols> ORDER BY <ranking cols>)`
     // column, wrapped in a derived table whose outer WHERE keeps only
-    // `__prisma_distinct_rn = 1` — one representative row per partition.
+    // `prisma_distinct_rn = 1` — one representative row per partition.
     // The Postgres integration suite covers execution; this test pins the
     // SQLite renderer side: the same AST must lower to valid SQLite SQL
     // with no Postgres-only constructs.
@@ -217,7 +217,7 @@ describe('SQLite adapter', () => {
           ProjectionItem.of('title', ColumnRef.of('post', 'title')),
           ProjectionItem.of('id', ColumnRef.of('post', 'id')),
           ProjectionItem.of(
-            '__prisma_distinct_rn',
+            'prisma_distinct_rn',
             WindowFuncExpr.rowNumber({
               partitionBy: [ColumnRef.of('post', 'title')],
               orderBy: [new OrderByItem(ColumnRef.of('post', 'title'), 'asc', undefined)],
@@ -232,7 +232,7 @@ describe('SQLite adapter', () => {
           ProjectionItem.of('id', ColumnRef.of('posts__distinct', 'id')),
         ])
         .withWhere(
-          BinaryExpr.eq(ColumnRef.of('posts__distinct', '__prisma_distinct_rn'), LiteralExpr.of(1)),
+          BinaryExpr.eq(ColumnRef.of('posts__distinct', 'prisma_distinct_rn'), LiteralExpr.of(1)),
         );
 
       const { sql } = adapter.lower(ast, { contract });
@@ -240,7 +240,7 @@ describe('SQLite adapter', () => {
       // leakage (`DISTINCT ON`, `LATERAL`, `::` casts) and brittle-substring
       // false positives in one pass.
       expect(sql).toEqual(
-        'SELECT "posts__distinct"."title" AS "title", "posts__distinct"."id" AS "id" FROM (SELECT "post"."title" AS "title", "post"."id" AS "id", ROW_NUMBER() OVER (PARTITION BY "post"."title" ORDER BY "post"."title" ASC) AS "__prisma_distinct_rn" FROM "post" WHERE "post"."userId" = ?1) AS "posts__distinct" WHERE "posts__distinct"."__prisma_distinct_rn" = 1',
+        'SELECT "posts__distinct"."title" AS "title", "posts__distinct"."id" AS "id" FROM (SELECT "post"."title" AS "title", "post"."id" AS "id", ROW_NUMBER() OVER (PARTITION BY "post"."title" ORDER BY "post"."title" ASC) AS "prisma_distinct_rn" FROM "post" WHERE "post"."userId" = ?1) AS "posts__distinct" WHERE "posts__distinct"."prisma_distinct_rn" = 1',
       );
     });
 
