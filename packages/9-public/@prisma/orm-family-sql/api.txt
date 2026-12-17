@@ -5367,7 +5367,6 @@
 ./runtime: export type TransactionActivity from @prisma/orm-framework/components/runtime
 ./runtime: export type TransactionEnded from @prisma/orm-framework/components/runtime
 ./runtime: function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void
-./runtime: function budgets(options?: BudgetsOptions): SqlMiddleware
 ./runtime: function createAstCodecRegistry(descriptors: CodecDescriptorRegistry): ContractCodecRegistry
 ./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId>; readonly driver?: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }): ExecutionContext<TContract>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId> & { readonly driver: SqlExecutionStackWithDriver<TTargetId>['driver']; }): SqlExecutionStackWithDriver<TTargetId>
@@ -5382,7 +5381,6 @@
 ./runtime: function findActivitySource(target: RuntimeScope): ActivitySource | undefined
 ./runtime: function interactiveTransactionsAvailable(contract: Contract<SqlStorage>): boolean
 ./runtime: function lazyActivitySource(source: () => ActivitySource): ActivitySource
-./runtime: function lints(options?: LintsOptions): SqlMiddleware
 ./runtime: function listParameterElementsMayBeNull(expression: Expression<ScopeField>): boolean
 ./runtime: function lowerSqlPlan<Row>(adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>, contract: Contract<SqlStorage>, queryPlan: SqlQueryPlan<Row>): SqlExecutionPlan<Row>
 ./runtime: function planContentHashOn(target: RuntimeScope, plan: HashablePlan): Promise<string>
@@ -5417,12 +5415,6 @@
 ./runtime: interface BoundPreparedStatement
 ./runtime: interface BoundPreparedStatement, readonly required property params: unknown
 ./runtime: interface BoundPreparedStatement, readonly required property statement: PreparedExecution<unknown> | PreparedStatement<unknown, unknown>
-./runtime: interface BudgetsOptions
-./runtime: interface BudgetsOptions, readonly optional property defaultTableRows?: number
-./runtime: interface BudgetsOptions, readonly optional property maxLatencyMs?: number
-./runtime: interface BudgetsOptions, readonly optional property maxRows?: number
-./runtime: interface BudgetsOptions, readonly optional property severities?: { readonly rowCount?: 'error' | 'warn'; readonly latency?: 'error' | 'warn'; }
-./runtime: interface BudgetsOptions, readonly optional property tableRows?: Record<string, number>
 ./runtime: interface ConnectionProvider
 ./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'>>
 ./runtime: interface ContractSignatureReader
@@ -5441,9 +5433,6 @@
 ./runtime: interface ExecutionContext, readonly required property contractCodecs: ContractCodecRegistry
 ./runtime: interface ExecutionContext, readonly required property queryOperations: SqlQueryOperations
 ./runtime: interface ExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends MutationDefaults
-./runtime: interface LintsOptions
-./runtime: interface LintsOptions, readonly optional property fallbackWhenAstMissing?: 'raw' | 'skip'
-./runtime: interface LintsOptions, readonly optional property severities?: { readonly selectStar?: 'error' | 'warn'; readonly noLimit?: 'error' | 'warn'; readonly deleteWithoutWhere?: 'error' | 'warn'; readonly updateWithoutWhere?: 'error' | 'warn'; readonly readOnlyMutation?: 'error' | 'warn'; }
 ./runtime: interface LoweredPreparedStatement
 ./runtime: interface LoweredPreparedStatement, readonly required property ast: AnyQueryAst
 ./runtime: interface LoweredPreparedStatement, readonly required property decodeContext: DecodeContext

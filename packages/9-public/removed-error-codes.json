@@ -64,5 +64,47 @@
     "lastRelease": "8.0.0-rc.25",
     "replacedBy": "MIGRATION.SIGNATURE_ORIGIN_MISMATCH",
     "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
+  },
+  {
+    "code": "BUDGET.ROWS_EXCEEDED",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "The `budgets()` middleware that raised it is removed with no replacement; a row or latency limit is a middleware the application writes."
+  },
+  {
+    "code": "BUDGET.TIME_EXCEEDED",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "The `budgets()` middleware that raised it is removed with no replacement; a row or latency limit is a middleware the application writes."
+  },
+  {
+    "code": "LINT.DELETE_WITHOUT_WHERE",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.NO_LIMIT",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.READ_ONLY_MUTATION",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.SELECT_STAR",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
+  },
+  {
+    "code": "LINT.UPDATE_WITHOUT_WHERE",
+    "lastRelease": "8.0.0-rc.28",
+    "replacedBy": null,
+    "reason": "The `lints()` middleware that raised it is removed with no replacement; a check on a statement is a middleware the application writes."
   }
 ]

@@ -44,10 +44,6 @@ export {
 export { type DelegatingRuntime, delegatingRuntime } from '../delegating-runtime';
 export { type SqlExecutionOptions, toRuntimeOptions } from '../execution-options';
 export { lowerSqlPlan } from '../lower-sql-plan';
-export type { BudgetsOptions } from '../middleware/budgets';
-export { budgets } from '../middleware/budgets';
-export type { LintsOptions } from '../middleware/lints';
-export { lints } from '../middleware/lints';
 export type { SqlMiddleware, SqlMiddlewareContext } from '../middleware/sql-middleware';
 export { listParameterElementsMayBeNull } from '../prepared/bind-site-params';
 export {

@@ -146,12 +146,10 @@ See:
 
 Runtime execution is modeled as an `AsyncIterable` that throws on error. This is a deliberate shape: it allows early abort and preserves context/stack in async workflows.
 
-Guardrails (budgets/lints) may block execution by throwing a structured runtime error (a failure) in strict mode.
+A middleware may block execution by throwing a structured runtime error (a failure).
 
 See:
 - `packages/1-framework/1-core/framework-components/src/runtime-core.ts`
-- `packages/2-sql-family/5-runtime/src/middleware/budgets.ts`
-- `packages/2-sql-family/5-runtime/src/middleware/lints.ts`
 
 ## Guidelines
 

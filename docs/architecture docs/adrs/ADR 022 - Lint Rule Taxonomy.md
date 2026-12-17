@@ -1,5 +1,7 @@
 # ADR 022 — Lint rule taxonomy & configuration model
 
+> **Withdrawn — the lints middleware is removed.** The SQL runtime no longer ships a `lints()` middleware, and nothing replaces it. A check on the statements a client sends is a middleware an application writes itself. This ADR is kept as the record.
+>
 > **Update — the hook is removed.** The middleware hook `beforeExecute` this ADR describes no longer exists. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced it with lifecycle events and interceptors on a tree of activities.
 
 ## Context
