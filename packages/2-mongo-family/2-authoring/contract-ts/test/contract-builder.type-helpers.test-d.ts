@@ -56,7 +56,7 @@ test('a type choice combination with no row does not compile', () => {
 });
 
 test('a constructor PSL keeps only as a deprecated name is not a type helper', () => {
-  expectTypeOf(type).not.toHaveProperty('Int64');
+  expectTypeOf(type).not.toHaveProperty('Long');
   expectTypeOf(type).toHaveProperty('Int64BigInt');
 });
 

@@ -16,8 +16,7 @@ import {
   convertedColumnOf,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
-  prismaTablesMissingSummary,
-  prismaTablesMissingWhy,
+  prismaTablesMissingFailure,
   type RequiredColumn,
   removalsOfMigration,
   requiredColumnOf,
@@ -476,13 +475,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     );
     const missing = found.rows.map((row) => row.table);
     if (missing.length === 0) return okVoid();
-    return runnerFailure(
-      'MIGRATION.PRISMA_TABLES_MISSING',
-      prismaTablesMissingSummary(missing.map(prismaTableLocation)),
-      {
-        why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
-        meta: { signatureLocation: this.family.signatureLocation },
-      },
+    return notOk(
+      prismaTablesMissingFailure({
+        missing: missing.map(prismaTableLocation),
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.family.signatureLocation,
+      }),
     );
   }
 

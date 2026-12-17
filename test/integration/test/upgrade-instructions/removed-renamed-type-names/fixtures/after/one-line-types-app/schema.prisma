@@ -1,0 +1,10 @@
+// use prisma-8
+
+types { Real = Float4 Code = Varchar(3) }
+
+model Reading {
+  id     Int @id
+  ratio  Real
+  code   Code
+  visits Int2
+}

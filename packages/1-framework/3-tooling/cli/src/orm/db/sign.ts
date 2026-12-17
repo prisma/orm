@@ -55,9 +55,10 @@ import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { type DbSignOutput, type DbSignSpaceResult, schemaIssueOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
-import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
+import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
+import { createRunRecord } from './run-record';
 import {
   databaseRefusedWhy,
   includesDatabaseCapabilitiesNotProvided,
@@ -710,6 +711,7 @@ export function createDbSignCommand(
         database: typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined,
       });
 
+      const run = createRunRecord();
       try {
         const signed = await client.dbSign({
           contract,
@@ -717,11 +719,11 @@ export function createDbSignCommand(
           invocation,
           connection: dbConnection,
           force: args.flags.force,
-          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!signed.ok) {
-          return notOk(normalizeError(signed.failure));
+          return notOk(run.failure(normalizeError(signed.failure)));
         }
         const spaces = signed.value.spaces.map(knownDbSignSpaceOutcome);
 
@@ -803,35 +805,37 @@ export function createDbSignCommand(
         });
         if (unwritten.length > 0) {
           return notOk(
-            normalizeError(
-              errorSignRefsNotWritten({
-                signedSpaces: spaces.filter(isSigned).map((outcome) => outcome.space),
-                failedSpaces: spaces
-                  .filter((outcome) => outcome.status === 'failed' && failsSchema(outcome))
-                  .map((outcome) => outcome.space),
-                lackingSpaces: spaces
-                  .filter(refusedForDatabaseCapabilities)
-                  .map((outcome) => outcome.space),
-                conflictSpaces: spaces
-                  .filter((outcome) => outcome.status === 'conflict')
-                  .map((outcome) => outcome.space),
-                refusedSpaces: spaces.flatMap((outcome) =>
-                  outcome.status === 'missing-invariants'
-                    ? [{ space: outcome.space, missingInvariants: outcome.missingInvariants }]
-                    : [],
-                ),
-                unwrittenRefs: unwritten.map(({ space, name, hash, reason }) => ({
-                  space,
-                  name,
-                  hash,
-                  reason,
-                })),
-                advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
-                rerunCommand: rerun,
-                migrateCommand: databaseRefused ? undefined : migrate,
-                diagnostics,
-                cause: unwritten[0]?.cause,
-              }),
+            run.failure(
+              normalizeError(
+                errorSignRefsNotWritten({
+                  signedSpaces: spaces.filter(isSigned).map((outcome) => outcome.space),
+                  failedSpaces: spaces
+                    .filter((outcome) => outcome.status === 'failed' && failsSchema(outcome))
+                    .map((outcome) => outcome.space),
+                  lackingSpaces: spaces
+                    .filter(refusedForDatabaseCapabilities)
+                    .map((outcome) => outcome.space),
+                  conflictSpaces: spaces
+                    .filter((outcome) => outcome.status === 'conflict')
+                    .map((outcome) => outcome.space),
+                  refusedSpaces: spaces.flatMap((outcome) =>
+                    outcome.status === 'missing-invariants'
+                      ? [{ space: outcome.space, missingInvariants: outcome.missingInvariants }]
+                      : [],
+                  ),
+                  unwrittenRefs: unwritten.map(({ space, name, hash, reason }) => ({
+                    space,
+                    name,
+                    hash,
+                    reason,
+                  })),
+                  advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
+                  rerunCommand: rerun,
+                  migrateCommand: databaseRefused ? undefined : migrate,
+                  diagnostics,
+                  cause: unwritten[0]?.cause,
+                }),
+              ),
             ),
           );
         }
@@ -844,13 +848,15 @@ export function createDbSignCommand(
         const results = spaces.map(spaceResultOf);
         if (spaces.some((outcome) => !isSigned(outcome))) {
           return notOk(
-            normalizeError(
-              errorSignSpacesNotSigned({
-                summary: signSummary(spaces),
-                spaces: results,
-                advancedRefs,
-                diagnostics,
-              }),
+            run.failure(
+              normalizeError(
+                errorSignSpacesNotSigned({
+                  summary: signSummary(spaces),
+                  spaces: results,
+                  advancedRefs,
+                  diagnostics,
+                }),
+              ),
             ),
           );
         }
@@ -876,7 +882,9 @@ export function createDbSignCommand(
         );
       } catch (error) {
         return notOk(
-          verificationThrow({ error, commandLine: 'db sign', connection: dbConnection }),
+          run.failure(
+            verificationThrow({ error, commandLine: 'db sign', connection: dbConnection }),
+          ),
         );
       } finally {
         await closeQuietly(client);

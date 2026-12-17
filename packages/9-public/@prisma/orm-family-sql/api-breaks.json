@@ -14047,5 +14047,32 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d2f9db552ef1e10e",
     "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaTablesMissingSummary",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaTablesMissingWhy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/pack",
+    "export": "sqlTargetTypeConstructors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dfd799968744c133",
+    "reason": "`sqlTargetTypeConstructors` no longer returns `sql.String`, renamed `sql.Varchar` during the release candidates; see \"removed-renamed-type-names\" in the upgrade guides."
   }
 ]

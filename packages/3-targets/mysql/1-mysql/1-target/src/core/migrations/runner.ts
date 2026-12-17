@@ -2,8 +2,7 @@ import type { ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
   ensureNoSpaceDeclaresReservedName,
-  prismaTablesMissingSummary,
-  prismaTablesMissingWhy,
+  prismaTablesMissingFailure,
   runnerFailure,
   runnerSuccess,
   type SqlControlFamilyInstance,
@@ -311,10 +310,13 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       if (await prismaTableMissing(driver, table)) missing.push(table);
     }
     if (missing.length === 0) return okVoid();
-    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
-      why: prismaTablesMissingWhy(PRISMA_TABLES_LOCATIONS),
-      meta: { signatureLocation: this.family.signatureLocation },
-    });
+    return notOk(
+      prismaTablesMissingFailure({
+        missing,
+        locations: PRISMA_TABLES_LOCATIONS,
+        signatureLocation: this.family.signatureLocation,
+      }),
+    );
   }
 
   async #applyOperations(

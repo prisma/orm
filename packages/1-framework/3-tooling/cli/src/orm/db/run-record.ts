@@ -34,12 +34,15 @@ export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Dia
 }
 
 /**
- * Collects what a run finds while it runs: the planner's warnings it hands to `onPlannerWarnings`, and any other
- * finding `add` records. A successful run reports them on its envelope, and a failed one attaches them to its error,
- * so `--json` carries them either way.
+ * What a run records while it runs, to report on its result or on its error: the planner's warnings it hands to
+ * `onPlannerWarnings`, any other finding `add` records, and whether it brought the Prisma contract space up to date
+ * (`onPrismaContractSpaceApplied`). A successful run reports the findings on its envelope. `failure` gives a failed
+ * run's error the findings and, when Prisma changed its own records, `prismaContractSpaceApplied: true` in its meta,
+ * keeping its code, so `--json` says both either way.
  */
-export function runFindingsCollector() {
+export function createRunRecord() {
   let plannerWarnings: readonly MigrationPlannerConflict[] = [];
+  let prismaContractSpaceApplied = false;
   const found: Diagnostic[] = [];
   const diagnostics = (): readonly Diagnostic[] => [
     ...found,
@@ -52,22 +55,27 @@ export function runFindingsCollector() {
     add: (diagnostic: Diagnostic): void => {
       found.push(diagnostic);
     },
+    onPrismaContractSpaceApplied: (): void => {
+      prismaContractSpaceApplied = true;
+    },
     diagnostics,
     /** The run's error, carrying what the run found before it failed. */
     failure: (error: CliStructuredError): CliStructuredError => {
       const findings = diagnostics();
-      return findings.length === 0
-        ? error
-        : new CliStructuredError(error.code, error.message, {
-            severity: error.severity,
-            nextActions: error.nextActions,
-            diagnostics: [...error.diagnostics, ...findings],
-            ...ifDefined('why', error.why),
-            ...ifDefined('where', error.where),
-            ...ifDefined('meta', error.meta),
-            ...ifDefined('docsUrl', error.docsUrl),
-            cause: error,
-          });
+      if (findings.length === 0 && !prismaContractSpaceApplied) return error;
+      const meta = prismaContractSpaceApplied
+        ? { ...error.meta, prismaContractSpaceApplied: true }
+        : error.meta;
+      return new CliStructuredError(error.code, error.message, {
+        severity: error.severity,
+        nextActions: error.nextActions,
+        diagnostics: [...error.diagnostics, ...findings],
+        ...ifDefined('why', error.why),
+        ...ifDefined('where', error.where),
+        ...ifDefined('meta', meta),
+        ...ifDefined('docsUrl', error.docsUrl),
+        cause: error,
+      });
     },
   };
 }

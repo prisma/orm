@@ -16,93 +16,17 @@ const length = {
   optional: true,
 } as const;
 
-const int2 = {
-  kind: 'typeConstructor',
-  documentation:
-    'A signed 16-bit integer stored as PostgreSQL int2 and represented as a JavaScript number.',
-  output: { codecId: 'pg/int2@1' },
-} as const;
-
-const int8Number = {
-  kind: 'typeConstructor',
-  documentation:
-    'A signed 64-bit integer stored as PostgreSQL int8 and represented as a JavaScript number within its safe integer range.',
-  output: { codecId: 'pg/int8number@1' },
-} as const;
-
-const numericString = {
-  kind: 'typeConstructor',
-  documentation:
-    'An exact decimal value stored as PostgreSQL numeric, with optional precision and scale, and represented as decimal text.',
-  args: [
-    { kind: 'value', dataType: PG_SIZE_TYPE, name: 'precision', optional: true },
-    { kind: 'value', dataType: PG_SIZE_TYPE, name: 'scale', optional: true },
-  ],
-  output: {
-    codecId: 'pg/numeric@1',
-    typeParams: {
-      precision: { kind: 'arg', index: 0 },
-      scale: { kind: 'arg', index: 1 },
-    },
-  },
-} as const;
-
-const numericBigNumber = {
-  kind: 'typeConstructor',
-  documentation:
-    'An exact decimal value stored as PostgreSQL numeric, with optional precision and scale, and represented as a BigNumber from bignumber.js, which keeps every digit.',
-  args: [
-    { kind: 'value', dataType: PG_SIZE_TYPE, name: 'precision', optional: true },
-    { kind: 'value', dataType: PG_SIZE_TYPE, name: 'scale', optional: true },
-  ],
-  output: {
-    codecId: 'pg/numeric-bignumber@1',
-    typeParams: {
-      precision: { kind: 'arg', index: 0 },
-      scale: { kind: 'arg', index: 1 },
-    },
-  },
-} as const;
-
-const numericBigInt = {
-  kind: 'typeConstructor',
-  documentation:
-    'An arbitrary-precision integer stored as PostgreSQL numeric and represented as a JavaScript bigint.',
-  output: { codecId: 'pg/unboundedint@1' },
-} as const;
-
-const float4 = {
-  kind: 'typeConstructor',
-  documentation: 'A single-precision floating-point number stored as PostgreSQL float4.',
-  output: { codecId: 'pg/float4@1' },
-} as const;
-
-const varchar = {
-  kind: 'typeConstructor',
-  documentation:
-    'Variable-length text stored as PostgreSQL character varying, with an optional maximum character length.',
-  args: [length],
-  output: {
-    codecId: 'sql/varchar@1',
-    typeParams: { length: { kind: 'arg', index: 0 } },
-  },
-} as const;
-
-const varbit = {
-  kind: 'typeConstructor',
-  documentation: 'A variable-length bit string with an optional maximum length in bits.',
-  args: [length],
-  output: {
-    codecId: 'pg/varbit@1',
-    typeParams: { length: { kind: 'arg', index: 0 } },
-  },
-} as const;
-
 /**
  * PostgreSQL's explicit types: each names one codec, and is what the contract stores. Each is named after the database type, plus the application value where the database type is read by more than one codec of its data type (ADR 322, rule 4). The `json` type is `PlainJson`, because `Json` is its convenience type.
  */
 export const postgresExplicitTypes = {
-  Int2: { ...int2, inferred: true },
+  Int2: {
+    kind: 'typeConstructor',
+    inferred: true,
+    documentation:
+      'A signed 16-bit integer stored as PostgreSQL int2 and represented as a JavaScript number.',
+    output: { codecId: 'pg/int2@1' },
+  },
   Int4: {
     kind: 'typeConstructor',
     inferred: true,
@@ -117,11 +41,57 @@ export const postgresExplicitTypes = {
       'A signed 64-bit integer stored as PostgreSQL int8 and represented as a JavaScript bigint.',
     output: { codecId: 'pg/int8@1' },
   },
-  Int8Number: int8Number,
-  NumericBigNumber: { ...numericBigNumber, inferred: true },
-  NumericString: numericString,
-  NumericBigInt: numericBigInt,
-  Float4: { ...float4, inferred: true },
+  Int8Number: {
+    kind: 'typeConstructor',
+    documentation:
+      'A signed 64-bit integer stored as PostgreSQL int8 and represented as a JavaScript number within its safe integer range.',
+    output: { codecId: 'pg/int8number@1' },
+  },
+  NumericBigNumber: {
+    kind: 'typeConstructor',
+    inferred: true,
+    documentation:
+      'An exact decimal value stored as PostgreSQL numeric, with optional precision and scale, and represented as a BigNumber from bignumber.js, which keeps every digit.',
+    args: [
+      { kind: 'value', dataType: PG_SIZE_TYPE, name: 'precision', optional: true },
+      { kind: 'value', dataType: PG_SIZE_TYPE, name: 'scale', optional: true },
+    ],
+    output: {
+      codecId: 'pg/numeric-bignumber@1',
+      typeParams: {
+        precision: { kind: 'arg', index: 0 },
+        scale: { kind: 'arg', index: 1 },
+      },
+    },
+  },
+  NumericString: {
+    kind: 'typeConstructor',
+    documentation:
+      'An exact decimal value stored as PostgreSQL numeric, with optional precision and scale, and represented as decimal text.',
+    args: [
+      { kind: 'value', dataType: PG_SIZE_TYPE, name: 'precision', optional: true },
+      { kind: 'value', dataType: PG_SIZE_TYPE, name: 'scale', optional: true },
+    ],
+    output: {
+      codecId: 'pg/numeric@1',
+      typeParams: {
+        precision: { kind: 'arg', index: 0 },
+        scale: { kind: 'arg', index: 1 },
+      },
+    },
+  },
+  NumericBigInt: {
+    kind: 'typeConstructor',
+    documentation:
+      'An arbitrary-precision integer stored as PostgreSQL numeric and represented as a JavaScript bigint.',
+    output: { codecId: 'pg/unboundedint@1' },
+  },
+  Float4: {
+    kind: 'typeConstructor',
+    inferred: true,
+    documentation: 'A single-precision floating-point number stored as PostgreSQL float4.',
+    output: { codecId: 'pg/float4@1' },
+  },
   Float8: {
     kind: 'typeConstructor',
     inferred: true,
@@ -134,7 +104,17 @@ export const postgresExplicitTypes = {
     documentation: 'Variable-length text stored as PostgreSQL text.',
     output: { codecId: 'pg/text@1' },
   },
-  Varchar: { ...varchar, inferred: true },
+  Varchar: {
+    kind: 'typeConstructor',
+    inferred: true,
+    documentation:
+      'Variable-length text stored as PostgreSQL character varying, with an optional maximum character length.',
+    args: [length],
+    output: {
+      codecId: 'sql/varchar@1',
+      typeParams: { length: { kind: 'arg', index: 0 } },
+    },
+  },
   Char: {
     kind: 'typeConstructor',
     inferred: true,
@@ -302,7 +282,16 @@ export const postgresExplicitTypes = {
       typeParams: { length: { kind: 'arg', index: 0 } },
     },
   },
-  Varbit: { ...varbit, inferred: true },
+  Varbit: {
+    kind: 'typeConstructor',
+    inferred: true,
+    documentation: 'A variable-length bit string with an optional maximum length in bits.',
+    args: [length],
+    output: {
+      codecId: 'pg/varbit@1',
+      typeParams: { length: { kind: 'arg', index: 0 } },
+    },
+  },
   Xml: {
     kind: 'typeConstructor',
     inferred: true,
@@ -344,19 +333,6 @@ export const postgresExplicitTypes = {
       typeParams: { precision: { kind: 'arg', index: 0 } },
     },
   },
-} as const satisfies AuthoringTypeNamespace;
-
-/**
- * The explicit types' former names, kept for one release line as deprecated aliases. Each gives the same codec as its replacement, and the PSL interpreter warns where one is written (ADR 257).
- */
-export const postgresDeprecatedScalarTypes = {
-  SmallInt: { ...int2, deprecated: { replacement: 'Int2' } },
-  BigIntNumber: { ...int8Number, deprecated: { replacement: 'Int8Number' } },
-  Numeric: { ...numericString, deprecated: { replacement: 'NumericString' } },
-  UnboundedInt: { ...numericBigInt, deprecated: { replacement: 'NumericBigInt' } },
-  Real: { ...float4, deprecated: { replacement: 'Float4' } },
-  VarChar: { ...varchar, deprecated: { replacement: 'Varchar' } },
-  VarBit: { ...varbit, deprecated: { replacement: 'Varbit' } },
 } as const satisfies AuthoringTypeNamespace;
 
 const precision = {
@@ -644,11 +620,10 @@ export const postgresConvenienceScalarTypes = {
 } as const satisfies AuthoringTypeNamespace;
 
 /**
- * PostgreSQL's scalar types: the explicit types, the convenience types and the deprecated aliases. It is not the whole `type` namespace: the target contributes it together with `postgresAuthoringTypes`, which adds the namespaced `sql.*`, `temporal.*` and `pg.enum` and the generated-ID aliases such as `UuidString`.
+ * PostgreSQL's scalar types: the explicit types and the convenience types. It is not the whole `type` namespace: the target contributes it together with `postgresAuthoringTypes`, which adds the namespaced `sql.*`, `temporal.*` and `pg.enum` and the generated-ID aliases such as `UuidString`.
  */
 export const postgresScalarTypes = {
   ...postgresExplicitTypes,
   ...postgresConvenienceDateTimeTypes,
   ...postgresConvenienceScalarTypes,
-  ...postgresDeprecatedScalarTypes,
 } as const satisfies AuthoringTypeNamespace;

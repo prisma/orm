@@ -1040,9 +1040,6 @@ export function migratePathDecisionOf(plan: PerSpacePlan): MigratePathDecision |
 }
 
 function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
-  // The signature hash surfaced at the top level is the **app space's**
-  // post-migrate signature (the top-level `signatureHash` field).
-  // Per-space signatures live on `perSpace[].signature.storageHash`.
   const appResolution = args.orderedResolutions.find(
     (r) => r.spaceId === args.aggregate.app.spaceId,
   );
@@ -1069,7 +1066,7 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
 
   return {
     migrationsApplied: applied.length,
-    signatureHash: appSignatureHash,
+    signature: { storageHash: appSignatureHash },
     applied,
     summary: args.summary,
     perSpace: args.perSpace,

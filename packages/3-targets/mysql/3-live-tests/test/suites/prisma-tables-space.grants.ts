@@ -89,7 +89,7 @@ export function describePrismaTablesGrants(server: LiveServer): void {
         config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         signature: 'CONTRACT.SIGNATURE_READ_FAILED',
         signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
-        ledger: 'CONTRACT.SIGNATURE_READ_FAILED',
+        ledger: 'CONTRACT.LEDGER_READ_FAILED',
       });
     });
 
@@ -113,7 +113,7 @@ export function describePrismaTablesGrants(server: LiveServer): void {
         config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         signature: 'CONTRACT.SIGNATURE_READ_FAILED',
         signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
-        ledger: 'CONTRACT.SIGNATURE_READ_FAILED',
+        ledger: 'CONTRACT.LEDGER_READ_FAILED',
       });
     });
 
@@ -140,7 +140,7 @@ export function describePrismaTablesGrants(server: LiveServer): void {
               config: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
               signature: 'CONTRACT.SIGNATURE_READ_FAILED',
               signatures: 'CONTRACT.SIGNATURE_READ_FAILED',
-              ledger: 'CONTRACT.SIGNATURE_READ_FAILED',
+              ledger: 'CONTRACT.LEDGER_READ_FAILED',
             },
             afterGrant: { config: 'read', signature: 'read', signatures: 'read', ledger: 'read' },
           });

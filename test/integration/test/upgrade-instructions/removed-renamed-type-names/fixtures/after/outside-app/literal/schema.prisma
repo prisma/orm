@@ -1,0 +1,6 @@
+// use prisma-8
+
+model Reading {
+  id    Int @id
+  ratio Float4
+}

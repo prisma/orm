@@ -2,10 +2,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ContractSignatureRecordLike } from '../src/aggregate/signature-types';
 import {
   type ContractSpaceHeadRecord,
   listContractSpaceDirectories,
-  type SpaceSignatureRecord,
   verifyContractSpaces,
 } from '../src/verify-contract-spaces';
 
@@ -117,8 +117,8 @@ describe('verifyContractSpaces', () => {
     invariants: ['pgvector:install-v1'],
   };
 
-  const signatureOf = (head: ContractSpaceHeadRecord): SpaceSignatureRecord => ({
-    hash: head.hash,
+  const signatureOf = (head: ContractSpaceHeadRecord): ContractSignatureRecordLike => ({
+    storageHash: head.hash,
     invariants: [...head.invariants],
   });
 
@@ -217,8 +217,8 @@ describe('verifyContractSpaces', () => {
   });
 
   it('rejects when signature hash does not match on-disk head hash for a loaded space (hashMismatch)', () => {
-    const driftedSignature: SpaceSignatureRecord = {
-      hash: '00000000000000000000000000000000000000000000000000000000000000ff',
+    const driftedSignature: ContractSignatureRecordLike = {
+      storageHash: '00000000000000000000000000000000000000000000000000000000000000ff',
       invariants: cipherstashHead.invariants,
     };
     const result = verifyContractSpaces({
@@ -235,14 +235,14 @@ describe('verifyContractSpaces', () => {
         kind: 'hashMismatch',
         spaceId: 'cipherstash',
         priorHeadHash: cipherstashHead.hash,
-        signatureHash: driftedSignature.hash,
+        signatureHash: driftedSignature.storageHash,
       }),
     );
   });
 
   it("rejects when signature invariants don't cover on-disk invariants (invariantsMismatch)", () => {
-    const partialSignature: SpaceSignatureRecord = {
-      hash: cipherstashHead.hash,
+    const partialSignature: ContractSignatureRecordLike = {
+      storageHash: cipherstashHead.hash,
       invariants: [],
     };
     const result = verifyContractSpaces({
@@ -290,8 +290,8 @@ describe('verifyContractSpaces', () => {
   });
 
   it('every violation includes a remediation hint', () => {
-    const driftedSignature: SpaceSignatureRecord = {
-      hash: '00000000000000000000000000000000000000000000000000000000000000ff',
+    const driftedSignature: ContractSignatureRecordLike = {
+      storageHash: '00000000000000000000000000000000000000000000000000000000000000ff',
       invariants: [],
     };
     const result = verifyContractSpaces({
@@ -314,8 +314,8 @@ describe('verifyContractSpaces', () => {
   });
 
   it("treats 'app' signature rows as expected (app is always loaded)", () => {
-    const appSignature: SpaceSignatureRecord = {
-      hash: 'dead',
+    const appSignature: ContractSignatureRecordLike = {
+      storageHash: 'dead',
       invariants: [],
     };
     const result = verifyContractSpaces({

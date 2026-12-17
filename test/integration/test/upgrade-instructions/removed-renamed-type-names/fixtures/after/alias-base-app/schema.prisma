@@ -1,0 +1,12 @@
+// use prisma-8
+
+types {
+  Real        = Int4
+  Measurement = Float4
+}
+
+model Sample {
+  id    Int @id
+  value Measurement
+  score Real
+}

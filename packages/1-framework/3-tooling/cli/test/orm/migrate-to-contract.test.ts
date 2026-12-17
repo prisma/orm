@@ -81,7 +81,7 @@ beforeEach(() => {
   mocks.migrate.mockReset().mockResolvedValue(
     ok({
       migrationsApplied: 1,
-      signatureHash: C1,
+      signature: { storageHash: C1 },
       applied: [],
       summary: 'applied',
       perSpace: [],
@@ -319,7 +319,7 @@ describe('migrate --to reserved references and refs', () => {
     mocks.migrate.mockResolvedValue(
       ok({
         migrationsApplied: 0,
-        signatureHash: C1,
+        signature: { storageHash: C1 },
         applied: [],
         summary: 'Already up to date',
         perSpace: [],

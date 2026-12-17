@@ -14,6 +14,7 @@ import {
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlClient, DbUpdateOptions } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
+import { errorStatementOriginUnknown } from '../../src/utils/cli-errors';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
@@ -208,6 +209,70 @@ describe('db update questions', () => {
     }
     expect(actions).not.toContain('--rename audit_old');
     expect(actions).not.toContain('--delete User');
+  });
+
+  it('says in --json that Prisma brought its own records up to date before nobody could answer', async () => {
+    const apply = askThenApply(planQuestions);
+    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
+      options.onPrismaContractSpaceApplied?.({ outcome: 'applied', operationsExecuted: 1 });
+      return apply(options);
+    });
+
+    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+    expect({ exitCode: run.exitCode, envelope: run.envelope }).toMatchObject({
+      exitCode: 2,
+      envelope: {
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED', meta: { prismaContractSpaceApplied: true } },
+      },
+    });
+  });
+
+  it('gives each step that records the contract a database with no signature is at as a next action when it refuses a rename', async () => {
+    mocks.dbUpdate.mockResolvedValue(
+      notOk(
+        errorStatementOriginUnknown(
+          {
+            hash: null,
+            snapshotDirectory: join(projectDir, 'migrations', 'snapshots'),
+            unreadable: undefined,
+          },
+          undefined,
+        ),
+      ),
+    );
+
+    const run = await harness().run(['db', 'update', '--rename', 'Profile:User', '--json'], {
+      cwd: projectDir,
+    });
+
+    const envelope = run.envelope as {
+      readonly error: {
+        readonly code: string;
+        readonly nextActions: readonly { readonly label: string; readonly command?: string }[];
+      };
+    };
+    expect(envelope.error.code).toBe('MIGRATION.STATEMENT_ORIGIN_UNKNOWN');
+    expect(
+      envelope.error.nextActions.map((action) =>
+        action.command === undefined ? [action.label] : [action.label, action.command],
+      ),
+    ).toEqual([
+      [
+        'Leave out the statements, and preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+      ],
+      [
+        'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+      ],
+      [
+        "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+        'prisma-test db sign --advance-ref db',
+      ],
+      [
+        'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+      ],
+    ]);
   });
 
   it('gives a value the subject it equals when another subject is its prefix', async () => {
