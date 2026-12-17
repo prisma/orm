@@ -41,6 +41,7 @@
 ./config: interface MysqlConfigComponents, readonly required property configModule: string
 ./config: interface MysqlConfigComponents, readonly required property contractBuilderModule: string
 ./config: interface MysqlConfigComponents, readonly required property driver: NonNullable<PrismaConfig<'sql', TargetId>['driver']>
+./config: interface MysqlConfigComponents, readonly required property driverCapabilityList: string
 ./config: interface MysqlConfigComponents, readonly required property family: PrismaConfig<'sql', TargetId>['family']
 ./config: interface MysqlConfigComponents, readonly required property migrationModule: string
 ./config: interface MysqlConfigComponents, readonly required property pack: TargetPackRef<'sql', TargetId>

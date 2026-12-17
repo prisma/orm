@@ -2124,12 +2124,17 @@
 ./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
 ./family/contract-entry: class RequiredCapabilitiesList, required method renderTypeScript(): string
 ./family/contract-entry: class RequiredCapabilitiesList, required method valueIn(exports: CapabilityListModuleExports): unknown[]
+./family/contract-entry: function besideTheContractPath(path: string, module: string): ConnectionCapabilitiesPlace
+./family/contract-entry: function connectionCapabilitiesNotListed(driverList: string, place: ConnectionCapabilitiesPlace, sourceId: string): ContractSourceDiagnostic
 ./family/contract-entry: function contractNeitherPathNorEntry(contract: unknown, lists: readonly string[]): StructuredError
 ./family/contract-entry: function exportOf(exports: CapabilityListModuleExports, name: string, module: string): unknown
+./family/contract-entry: function inDefineContract(module: string): ConnectionCapabilitiesPlace
 ./family/contract-entry: function isOtherTypescriptExtension(extension: string): boolean
 ./family/contract-entry: function typescriptContractEntryWithCapabilities(path: string): StructuredError
 ./family/contract-entry: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
+./family/contract-entry: function warnWhenNoConnectionCapability(config: ContractConfig, driverList: string, place: ConnectionCapabilitiesPlace, path: string): ContractConfig
 ./family/contract-entry: type CapabilityListModuleExports = Readonly<Record<string, unknown>>
+./family/contract-entry: type ConnectionCapabilitiesPlace = { readonly kind: 'block'; } | { readonly kind: 'list'; readonly where: string; readonly module: string; }
 ./family/control-adapter: function resolveIntrospectedColumnType(reported: ReportedSqlType, dataTypes: readonly DataType[]): Pick<SqlColumnIRInput, 'storedType' | 'storedTypeParams'>
 ./family/control-adapter: interface ExecuteRequestLowerer extends Lowerer
 ./family/control-adapter: interface ExecuteRequestLowerer, required method lowerToExecuteRequest(ast: AnyQueryAst | DdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
