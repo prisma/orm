@@ -3348,7 +3348,7 @@ importers:
   packages/2-sql-family/9-family:
     dependencies:
       '@internal/config':
-        specifier: workspace:8.0.0-rc.28
+        specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/config
       '@internal/contract':
         specifier: workspace:8.0.0-rc.29

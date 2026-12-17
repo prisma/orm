@@ -8,12 +8,12 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
+import { warnWhenNoConnectionCapability } from '@internal/family-sql/connection-capabilities';
 import {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
-  warnWhenNoConnectionCapability,
 } from '@internal/family-sql/contract-entry';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';

@@ -1,8 +1,4 @@
 export {
-  type CapabilityListPlace,
-  warnWhenNoConnectionCapability,
-} from '../core/connection-capabilities-not-listed';
-export {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
   typescriptContractEntryWithCapabilities,

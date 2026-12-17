@@ -6,9 +6,9 @@ import {
 import type { PostgresControlConnection } from '@internal/driver-postgres/control';
 import {
   type CapabilityListPlace,
-  typescriptContractEntryWithCapabilities,
   warnWhenNoConnectionCapability,
-} from '@internal/family-sql/contract-entry';
+} from '@internal/family-sql/connection-capabilities';
+import { typescriptContractEntryWithCapabilities } from '@internal/family-sql/contract-entry';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import { requiredCapabilitiesBesideSchemaFor } from '@internal/sql-contract/required-capabilities';

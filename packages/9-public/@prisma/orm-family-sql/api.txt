@@ -2126,6 +2126,8 @@
 ./errors: class SqlQueryError, readonly required property table: string | undefined
 ./errors: class SqlQueryError, static readonly required property ERROR_NAME: "SqlQueryError"
 ./errors: class SqlQueryError, static required method is(error: unknown): error is SqlQueryError
+./family/connection-capabilities: function warnWhenNoConnectionCapability(config: ContractConfig, driverList: string, place: CapabilityListPlace, path: string): ContractConfig
+./family/connection-capabilities: type CapabilityListPlace = { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string; } | { readonly kind: 'block'; } | { readonly kind: 'blockOrSourceOptions'; readonly module: string; } | { readonly kind: 'defineContract'; readonly module: string; } | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string; }
 ./family/contract-entry: class RequiredCapabilitiesList extends TsExpression
 ./family/contract-entry: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
 ./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
@@ -2136,9 +2138,7 @@
 ./family/contract-entry: function isOtherTypescriptExtension(extension: string): boolean
 ./family/contract-entry: function typescriptContractEntryWithCapabilities(path: string): StructuredError
 ./family/contract-entry: function typescriptContractNotTs(targetId: string, contract: string): StructuredError
-./family/contract-entry: function warnWhenNoConnectionCapability(config: ContractConfig, driverList: string, place: CapabilityListPlace, path: string): ContractConfig
 ./family/contract-entry: type CapabilityListModuleExports = Readonly<Record<string, unknown>>
-./family/contract-entry: type CapabilityListPlace = { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string; } | { readonly kind: 'block'; } | { readonly kind: 'blockOrSourceOptions'; readonly module: string; } | { readonly kind: 'defineContract'; readonly module: string; } | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string; }
 ./family/control-adapter: function resolveIntrospectedColumnType(reported: ReportedSqlType, dataTypes: readonly DataType[]): Pick<SqlColumnIRInput, 'storedType' | 'storedTypeParams'>
 ./family/control-adapter: interface ExecuteRequestLowerer extends Lowerer
 ./family/control-adapter: interface ExecuteRequestLowerer, required method lowerToExecuteRequest(ast: AnyQueryAst | DdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
