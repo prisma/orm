@@ -4956,7 +4956,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "041be8c886fac239",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
   },
   {
     "path": "./target",
@@ -4965,7 +4965,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "041be8c886fac239",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
   },
   {
     "path": "./target/migration",
@@ -4974,7 +4974,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "041be8c886fac239",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
   },
   {
     "path": "./target/migration",
@@ -4983,6 +4983,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "041be8c886fac239",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
   }
 ]
