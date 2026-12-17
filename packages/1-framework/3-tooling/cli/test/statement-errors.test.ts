@@ -112,7 +112,9 @@ describe('errorStatementOriginUnknown', () => {
     );
     expect((envelope.nextActions ?? []).map(({ label }) => label)).toEqual([
       'Leave out the statements, and preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
-      'Or keep the data of what was renamed: record the contract the database is at with db sign, then run the command again with the statements',
+      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+      "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+      'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
     ]);
   });
 
