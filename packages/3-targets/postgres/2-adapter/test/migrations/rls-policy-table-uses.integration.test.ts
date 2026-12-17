@@ -102,6 +102,34 @@ describe('policies that use another table', { concurrent: false }, () => {
     return { contract, schema, result };
   }
 
+  async function applyAndListTables(): Promise<readonly string[]> {
+    const { contract, result } = await planFor({ public: ['kept'] });
+    if (result.kind !== 'success') {
+      throw new Error(`expected a plan, got ${JSON.stringify(result)}`);
+    }
+    const runner = postgresTargetDescriptor.createRunner(familyInstance);
+    const executed = await runner.execute({
+      driver,
+      perSpaceOptions: [
+        {
+          space: result.plan.spaceId ?? APP_SPACE_ID,
+          plan: result.plan,
+          migrationEdges: synthEdges(result.plan),
+          driver,
+          destinationContract: contract,
+          policy: DESTRUCTIVE,
+          frameworkComponents,
+        },
+      ],
+    });
+    if (!executed.ok) throw new Error(formatRunnerFailure(executed.failure));
+
+    const remaining = await driver.query<{ tablename: string }>(
+      "select tablename from pg_tables where schemaname = 'public' order by tablename",
+    );
+    return remaining.rows.map((row) => row.tablename);
+  }
+
   it('introspects the tables a policy uses', { timeout: testTimeout }, async () => {
     await driver.query('create table public.dependent (id int4 primary key)');
     await driver.query(
@@ -153,30 +181,18 @@ describe('policies that use another table', { concurrent: false }, () => {
       'create policy dependent_read on public.dependent using (exists (select 1 from public.dependee))',
     );
 
-    const { contract, result } = await planFor({ public: ['kept'] });
-    if (result.kind !== 'success') {
-      throw new Error(`expected a plan, got ${JSON.stringify(result)}`);
-    }
-    const runner = postgresTargetDescriptor.createRunner(familyInstance);
-    const executed = await runner.execute({
-      driver,
-      perSpaceOptions: [
-        {
-          space: result.plan.spaceId ?? APP_SPACE_ID,
-          plan: result.plan,
-          migrationEdges: synthEdges(result.plan),
-          driver,
-          destinationContract: contract,
-          policy: DESTRUCTIVE,
-          frameworkComponents,
-        },
-      ],
-    });
-    if (!executed.ok) throw new Error(formatRunnerFailure(executed.failure));
+    expect(await applyAndListTables()).toEqual(['kept']);
+  });
 
-    const remaining = await driver.query<{ tablename: string }>(
-      "select tablename from pg_tables where schemaname = 'public' order by tablename",
+  it('drops two tables whose policies use each other', { timeout: testTimeout }, async () => {
+    await driver.query('create table public.dependent (id int4 primary key)');
+    await driver.query(
+      'create policy dependent_read on public.dependent using (exists (select 1 from public.dependee))',
     );
-    expect(remaining.rows.map((row) => row.tablename)).toEqual(['kept']);
+    await driver.query(
+      'create policy dependee_read on public.dependee using (exists (select 1 from public.dependent))',
+    );
+
+    expect(await applyAndListTables()).toEqual(['kept']);
   });
 });

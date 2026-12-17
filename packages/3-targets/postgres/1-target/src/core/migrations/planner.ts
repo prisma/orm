@@ -113,7 +113,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
-import { orderTableDropsByPolicyUse, policyBlockedTableDrops } from './policy-blocked-table-drops';
+import { planTableDropsByPolicyUse, policyBlockedTableDrops } from './policy-blocked-table-drops';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
@@ -346,17 +346,18 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const strict =
       options.policy.allowedOperationClasses.includes('widening') ||
       options.policy.allowedOperationClasses.includes('destructive');
-    const coalesced = orderTableDropsByPolicyUse(
-      coalesceSubtreeIssues(
-        relationalDiffIssues.filter(
-          (issue) => !isOriginNamespaceIssue(issue, originSchemaNames(options.fromContract)),
-        ),
+    const coalesced = coalesceSubtreeIssues(
+      relationalDiffIssues.filter(
+        (issue) => !isOriginNamespaceIssue(issue, originSchemaNames(options.fromContract)),
       ),
     );
     const owned = retainUnownedExtras(coalesced, options.ownership, (ddlSchemaName) =>
       namespaceIdOfSchema(options, ddlSchemaName),
     );
-    const gated = strict ? owned : owned.filter((issue) => issueOutcome(issue) !== 'not-expected');
+    const tableDrops = planTableDropsByPolicyUse(
+      strict ? owned : owned.filter((issue) => issueOutcome(issue) !== 'not-expected'),
+    );
+    const gated = tableDrops.issues;
 
     // Namespace presence (`CREATE SCHEMA`) is a planner-only op-generation
     // concern stitched in here rather than inside the shared diff — verify
@@ -522,7 +523,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     );
 
     const schemaDiffPartition = partitionPostgresCallsByControlPolicy(
-      schemaDiff.calls,
+      [...tableDrops.policyDrops, ...schemaDiff.calls],
       options.contract,
     );
 
@@ -585,7 +586,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
     ];
-    const blockedTableDrops = policyBlockedTableDrops({ calls, schema, ddlSchemaOf });
+    const blockedTableDrops = policyBlockedTableDrops({
+      calls,
+      schema,
+      expected: expectedSchema,
+      ddlSchemaOf,
+    });
     if (blockedTableDrops.length > 0) {
       return plannerFailure(blockedTableDrops);
     }

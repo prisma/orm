@@ -14,6 +14,8 @@ import { parseNaming } from '@internal/sql-schema-ir/naming';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';
+import { PostgresRlsEnablement } from '../../src/core/postgres-rls-enablement';
+import { PostgresRlsPolicy } from '../../src/core/postgres-rls-policy';
 import { PostgresSchema } from '../../src/core/postgres-schema';
 import { PostgresDatabaseSchemaNode } from '../../src/core/schema-ir/postgres-database-schema-node';
 import { PostgresNamespaceSchemaNode } from '../../src/core/schema-ir/postgres-namespace-schema-node';
@@ -223,24 +225,40 @@ describe('a policy the plan leaves alone that uses a table the plan drops', () =
       'dropTable.dependee',
     ]);
   });
+});
 
-  it('refuses the plan when two dropped tables each carry a policy that uses the other', () => {
+describe('dropped tables whose policies use each other', () => {
+  const uses = (from: string, to: string) =>
+    liveTable(from, [policyUsing('public', from, { schemaName: 'public', tableName: to })]);
+
+  it('drops the policies of a two-table cycle, then the tables', async () => {
     const contract = contractDeclaring({ public: ['kept'] });
     const schema = liveDatabase({
-      public: [
-        liveTable('kept'),
-        liveTable('left', [
-          policyUsing('public', 'left', { schemaName: 'public', tableName: 'right' }),
-        ]),
-        liveTable('right', [
-          policyUsing('public', 'right', { schemaName: 'public', tableName: 'left' }),
-        ]),
-      ],
+      public: [liveTable('kept'), uses('left', 'right'), uses('right', 'left')],
     });
 
-    const result = plan(contract, schema);
+    expect(await planOpIds(contract, schema)).toEqual([
+      'rlsPolicy.public.left.left_read_a1b2c3d4.drop',
+      'rlsPolicy.public.right.right_read_a1b2c3d4.drop',
+      'dropTable.left',
+      'dropTable.right',
+    ]);
+  });
 
-    expect(result.kind).toBe('failure');
+  it('drops the policies of a three-table cycle, then the tables', async () => {
+    const contract = contractDeclaring({ public: ['kept'] });
+    const schema = liveDatabase({
+      public: [liveTable('kept'), uses('a', 'b'), uses('b', 'c'), uses('c', 'a')],
+    });
+
+    expect(await planOpIds(contract, schema)).toEqual([
+      'rlsPolicy.public.a.a_read_a1b2c3d4.drop',
+      'rlsPolicy.public.b.b_read_a1b2c3d4.drop',
+      'rlsPolicy.public.c.c_read_a1b2c3d4.drop',
+      'dropTable.a',
+      'dropTable.b',
+      'dropTable.c',
+    ]);
   });
 });
 
@@ -255,6 +273,51 @@ describe('a policy the plan drops that uses a table the plan drops', () => {
       'rlsPolicy.public.kept.kept_read_a1b2c3d4.drop',
       'dropTable.dependee',
       'rowLevelSecurity.public.kept.disable',
+    ]);
+  });
+});
+
+describe('a policy the contract declares that uses a table the plan drops', () => {
+  it('refuses the plan, and says to change the policy in the contract', () => {
+    const policy = policyUsing('public', 'kept', DEPENDEE);
+    const base = contractDeclaring({ public: ['kept'] });
+    const contract: Contract<SqlStorage> = {
+      ...base,
+      storage: new SqlStorage({
+        storageHash: coreHash('rls-unmanaged-policy-blockers-declared'),
+        namespaces: {
+          public: new PostgresSchema({
+            id: 'public',
+            entries: {
+              table: { kept: storageTable() },
+              policy: {
+                [policy.name]: new PostgresRlsPolicy({
+                  naming: parseNaming(policy.name, policy.prefix),
+                  tableName: 'kept',
+                  namespaceId: 'public',
+                  operation: policy.operation,
+                  roles: [...policy.roles],
+                  using: policy.using,
+                  withCheck: undefined,
+                  permissive: true,
+                }),
+              },
+              rls: {
+                kept: new PostgresRlsEnablement({ tableName: 'kept', namespaceId: 'public' }),
+              },
+            },
+          }),
+        },
+      }),
+    };
+    const schema = liveDatabase({ public: [liveTable('kept', [policy]), liveTable('dependee')] });
+
+    const result = plan(contract, schema);
+
+    expect(result.kind).toBe('failure');
+    if (result.kind !== 'failure') return;
+    expect(result.conflicts.map(({ why }) => why)).toEqual([
+      `The contract declares policy "${policy.name}". Change it in the contract so it no longer uses table "public.dependee", or keep table "public.dependee" in the contract; then run the command again.`,
     ]);
   });
 });
