@@ -231,8 +231,9 @@ jobs:
         run: pnpm build
       - name: Find breaks since the last release
         if: needs.changes.outputs.inert != 'true'
-        # The largest packages take up to about 6 GB each; two at once fit the runner's 16 GB.
-        run: pnpm api:compat --jobs 2
+        # The largest package, @prisma/orm-extension-supabase, takes more than 6 GB. Each package
+        # may use up to 10 GB, so one at a time fits the runner's 16 GB.
+        run: pnpm api:compat --jobs 1
       - name: Type check the last release's example apps against this build
         # Runs when the step above found breaks too, so both reports are in the summary.
         if: ${{ !cancelled() && steps.api-compat-build.outcome == 'success' }}

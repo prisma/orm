@@ -112,7 +112,7 @@ Run `pnpm build`, then check the one package you changed:
 pnpm api:compat --only @prisma/orm-extension-middleware-cache
 ```
 
-Do not run it over all packages on your machine: by default it compares three packages at a time, and the largest need about 6 GB of memory each. CI does that run.
+Do not run it over all packages on your machine: by default it compares three packages at a time, and the largest need more than 6 GB of memory each. CI does that run, one package at a time.
 
 ### The other entries in the report
 
