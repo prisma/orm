@@ -10,6 +10,7 @@ import { join, resolve } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineConfig } from '../../src/config/define-config';
 import { prisma7Schema } from '../../src/config/prisma7-schema';
+import { capabilityMixins } from '../../src/contract/capability-mixins';
 import { postgres17, postgresDriver } from '../../src/contract/contract-capabilities';
 import { defineContract } from '../../src/contract/define-contract';
 import { scratchDir } from '../support/scratch';
@@ -95,6 +96,22 @@ describe('contract emit for a contract that requires no connection capability', 
     expect(
       await warningsOf(defineConfig({ contract: prismaSchemaSource(schemaPath) }), dir),
     ).toEqual([inTheBlock(schemaPath)]);
+  });
+
+  it('warns the same for a block in a prismaContract source given its own rule for a missing list and the mixins', async () => {
+    const dir = await newDir();
+    const schemaPath = await schemaIn(dir, databaseOnlyBlock);
+    const source = prismaContract(schemaPath, {
+      target: postgresPackRef,
+      createNamespace: postgresCreateNamespace,
+      enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
+      missingRequiredCapabilities: { kind: 'refuse', message: 'List the capabilities.' },
+      capabilityMixins,
+    });
+
+    expect(await warningsOf(defineConfig({ contract: source }), dir)).toEqual([
+      inTheBlock(schemaPath),
+    ]);
   });
 
   it('warns a list beside the schema path in the config to spread the driver list there', async () => {

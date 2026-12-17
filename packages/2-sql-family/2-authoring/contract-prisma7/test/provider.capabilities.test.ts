@@ -1,5 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { rebuildOfSourceGivenNoCapabilities } from '@internal/sql-contract-psl/provider';
+import {
+  rebuildOfSourceGivenNoCapabilities,
+  sourceGivenCapabilities,
+} from '@internal/sql-contract-psl/provider';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -43,6 +46,20 @@ describe('prisma7Contract capabilities', () => {
       without: await capabilitiesWith(),
       given: await capabilitiesWith(['db.mergeReturning', 'conn.interactiveTransactions']),
     }).toEqual({ without: [], given: ['conn.interactiveTransactions', 'db.mergeReturning'] });
+  });
+});
+
+describe('the record of sources given capabilities', () => {
+  it.each([
+    ['no requiredCapabilities option', undefined, false],
+    ['a list', ['db.returning'], true],
+  ])('records whether a source was given %s', (_, capabilities, recorded) => {
+    const { source } = prisma7Contract('schema.prisma', {
+      binding: prisma7PostgresBinding,
+      ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
+    });
+
+    expect(sourceGivenCapabilities(source)).toBe(recorded);
   });
 });
 

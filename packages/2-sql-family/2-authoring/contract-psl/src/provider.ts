@@ -32,6 +32,7 @@ import {
   requiredCapabilitiesOfSchema,
   takesDefaultRequiredCapabilities,
 } from './required-capabilities-of-schema';
+import { recordSourceGivenCapabilities } from './sources-given-capabilities';
 import { recordSourceGivenNoCapabilities } from './sources-given-no-capabilities';
 
 export interface PrismaContractOptions {
@@ -276,6 +277,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
     },
   };
 
+  if (options.requiredCapabilities !== undefined) recordSourceGivenCapabilities(source);
   if (
     options.requiredCapabilities === undefined &&
     options.missingRequiredCapabilities === undefined

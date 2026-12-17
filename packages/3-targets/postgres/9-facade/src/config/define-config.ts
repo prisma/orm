@@ -15,7 +15,7 @@ import { requiredCapabilitiesBesideSchemaFor } from '@internal/sql-contract/requ
 import {
   prismaContract,
   rebuildOfSourceGivenNoCapabilities,
-  type SourceRebuild,
+  sourceGivenCapabilities,
 } from '@internal/sql-contract-psl/provider';
 import {
   refuseOtherTargetOnLoad,
@@ -85,20 +85,18 @@ const listInDefineContract: CapabilityListPlace = {
   module: contractBuilderModule,
 };
 
-/** A Prisma schema given no list takes it from its `capabilities` block; any other source takes it from `defineContract`, or from the options of the call that built it, which `prisma7Schema` records. */
-function placeOfReadySource(
-  contract: ContractConfig,
-  rebuild: SourceRebuild | undefined,
-): CapabilityListPlace {
-  if (rebuild?.kind === 'schema') return inTheBlock;
-  if (contract.source.format === 'typescript') return listInDefineContract;
-  return (
-    capabilityListPlaceOf(contract.source) ?? {
-      kind: 'sourceOptions',
-      source: 'the contract source given to defineConfig',
-      module: configModule,
-    }
-  );
+/** A TypeScript contract writes its list in `defineContract`. A source given a list writes it in the options of the call that built it, which `prisma7Schema` records; any other Prisma schema source writes it in its `capabilities` block. */
+function placeOfReadySource(contract: ContractConfig): CapabilityListPlace {
+  const { source } = contract;
+  if (source.format === 'typescript') return listInDefineContract;
+  const recorded = capabilityListPlaceOf(source);
+  if (recorded !== undefined) return recorded;
+  if (!sourceGivenCapabilities(source)) return inTheBlock;
+  return {
+    kind: 'sourceOptions',
+    source: 'the contract source given to defineConfig',
+    module: configModule,
+  };
 }
 
 function isContractEntry(contract: object): contract is UntypedEntry {
@@ -182,7 +180,7 @@ function resolveContractConfig(
         refuseOtherTargetOnLoad(ready, postgresContractTarget),
       ),
       capabilityLists.driver,
-      placeOfReadySource(contract, rebuild),
+      placeOfReadySource(contract),
       firstInput ?? 'typescriptContract',
     ),
     ...ifDefined('output', output),
