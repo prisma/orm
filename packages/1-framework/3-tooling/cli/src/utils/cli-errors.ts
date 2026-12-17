@@ -1271,7 +1271,7 @@ export function noSignatureSteps(invocation: CliInvocation | undefined): readonl
   const emit = cliCommand(invocation, 'contract emit');
   const sign = cliCommand(invocation, 'db sign', ['--advance-ref', 'db']);
   return [
-    `1. Write the contract source so that it describes the database as it is now, before your change, and declares each table or column whose data you want to keep under the name it has in the database; then run \`${emit}\`.`,
+    `1. Write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database; then run \`${emit}\`.`,
     `2. Replace any \`<url>\` with the URL of the database, and run \`${sign}\` ${REF_NAME_ADVICE}. It checks that the database has everything that contract declares, records it as the contract the database is at, and stores its contract snapshot. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by step 3.`,
     `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
   ];
