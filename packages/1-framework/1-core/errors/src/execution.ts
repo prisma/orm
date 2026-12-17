@@ -92,7 +92,7 @@ export function errorSignatureRowCorrupt(options: {
 }
 
 /**
- * The database records policies that cannot be read. Deleting them would leave the database with the default policies, so the advice keeps them.
+ * The database records policies that are not valid. Deleting them would leave the database with the default policies, so the advice keeps them.
  */
 export function errorDatabasePoliciesCorrupt(options: {
   readonly why: string;
@@ -101,7 +101,7 @@ export function errorDatabasePoliciesCorrupt(options: {
   const advice = `Ask whoever owns this database to correct the policies recorded in ${options.databaseConfigLocation}.`;
   return new CliStructuredError(
     'CONTRACT.DATABASE_POLICIES_CORRUPT',
-    "The database's policies cannot be read",
+    "The database's policies are not valid",
     {
       why: options.why,
       fix: `${advice} Do not delete them: the database would then read as having the default policies.`,

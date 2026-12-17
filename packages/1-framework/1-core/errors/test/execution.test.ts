@@ -118,7 +118,7 @@ describe('Runtime Errors', () => {
       meta: error.meta,
     }).toEqual({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-      message: "The database's policies cannot be read",
+      message: "The database's policies are not valid",
       why: 'The policies the database records are not a valid policy declaration',
       fix: 'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
       nextActions: [
