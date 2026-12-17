@@ -206,6 +206,7 @@ import {
   type WhereCallbackResult,
   type WithNsId,
 } from './types';
+import { callerFilters, markVariantFilter } from './variant-filter';
 import { paramRefForStorageColumn } from './where-binding';
 import { normalizeWhereArg } from './where-interop';
 import { assertBulkWriteIgnoresNothing, assertRelationUpdateIgnoresNothing } from './write-guards';
@@ -739,13 +740,15 @@ export class CollectionBase<
     }
 
     const columnName = polyInfo.discriminatorColumn;
-    const filter = BinaryExpr.eq(
-      this.state.tables.root.column(columnName),
-      paramRefForStorageColumn(
-        this.contract,
-        this.state.tables.root.storage,
-        columnName,
-        variantInfo.value,
+    const filter = markVariantFilter(
+      BinaryExpr.eq(
+        this.state.tables.root.column(columnName),
+        paramRefForStorageColumn(
+          this.contract,
+          this.state.tables.root.storage,
+          columnName,
+          variantInfo.value,
+        ),
       ),
     );
 
@@ -2321,8 +2324,7 @@ export class CollectionBase<
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
     this.#assertNotMtiVariant('upsert()');
-    const variantFilterCount = this.state.variantValue === undefined ? 0 : 1;
-    if (this.state.filters.length > variantFilterCount) {
+    if (callerFilters(this.state.filters).length > 0) {
       throw ormError(
         'ORM.ARGUMENT_INVALID',
         `upsert() on model "${this.modelName}" cannot follow where(): it finds its row by the conflict columns, so the filter would be ignored. Remove the where() and name the row in conflictOn.`,
