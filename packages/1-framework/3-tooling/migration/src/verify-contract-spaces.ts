@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
+import type { ContractSignatureRecordLike } from './aggregate/signature-types';
 import { MANIFEST_FILE } from './io';
 import { APP_SPACE_ID, RESERVED_SPACE_SUBDIR_NAMES } from './space-layout';
 
@@ -76,16 +77,6 @@ export interface ContractSpaceHeadRecord {
   readonly invariants: readonly string[];
 }
 
-/**
- * Signature row read from the target's signature store (one per `space`).
- * Caller resolves these via the family runtime's signature reader before
- * invoking {@link verifyContractSpaces}.
- */
-export interface SpaceSignatureRecord {
-  readonly hash: string;
-  readonly invariants: readonly string[];
-}
-
 export interface VerifyContractSpacesInputs {
   /**
    * Set of contract spaces the project declares: `'app'` plus each
@@ -115,7 +106,7 @@ export interface VerifyContractSpacesInputs {
   /**
    * Signature rows keyed by `space`, read from the target's signature store.
    */
-  readonly signatureRowsBySpace: ReadonlyMap<string, SpaceSignatureRecord>;
+  readonly signatureRowsBySpace: ReadonlyMap<string, ContractSignatureRecordLike>;
 
   /** Where the target keeps the signatures, as the remediation names it: the target's `signatureLocation`. */
   readonly signatureLocation: string;
@@ -212,13 +203,13 @@ export function verifyContractSpaces(
       continue;
     }
 
-    if (head.hash !== signature.hash) {
+    if (head.hash !== signature.storageHash) {
       violations.push({
         kind: 'hashMismatch',
         spaceId,
         priorHeadHash: head.hash,
-        signatureHash: signature.hash,
-        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.hash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
+        signatureHash: signature.storageHash,
+        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.storageHash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
       });
       continue;
     }
