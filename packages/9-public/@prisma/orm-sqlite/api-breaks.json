@@ -3597,7 +3597,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-types",
@@ -3606,7 +3606,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-types",

@@ -5019,7 +5019,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9d3c9392a216d7e4",
-    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5028,7 +5028,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e1eb57000baf3418",
-    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`Condition` and `WhereCallbackResult` take the contract, as `Condition<Contract>`, and accept a syntax-tree node or an expression of the contract's boolean codec; a use without a type argument no longer compiles. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5145,7 +5145,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "84765d32a0f4052f",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5154,7 +5154,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "afcd2572aa8f6c55",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5163,7 +5163,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "189fd32b47cd483d",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5181,7 +5181,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "afcd2572aa8f6c55",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5190,7 +5190,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "afcd2572aa8f6c55",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5226,7 +5226,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d1e4dc5827b07ab6",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5253,7 +5253,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "5dd8a95df3e77c6f",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5271,7 +5271,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3db5ace573b9a20e",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5280,7 +5280,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0930183962dc63ec",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -5289,7 +5289,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7c5db2c80f87cd0a",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -6756,7 +6756,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4765a637f1236be9",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./relational-core",
@@ -8493,7 +8493,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4765a637f1236be9",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./relational-core/query-lane-context",
@@ -8745,7 +8745,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "5578d7210a902435",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -8772,7 +8772,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "cc77562772c7790c",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -8799,7 +8799,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "222e2be02e1f2720",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -8844,7 +8844,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "523a45ed0c1c7ebc",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -8934,7 +8934,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract/types takes its place, holding the late-binding namespace's id on both planes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "@prisma/orm-family-sql/family/runtime no longer publishes it: nothing outside the SQL family imported it from here. `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract/types takes its place, holding the late-binding namespace's id on both planes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./family/runtime",
@@ -10131,7 +10131,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "95619091331a0176",
-    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`CapabilityContributor` is removed and `ContractInput.adapter` holds only `types`: an adapter no longer adds capabilities to a contract, which requires the list its author writes (ADR 335). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -10734,7 +10734,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f575dc301e14f3fa",
-    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -10743,7 +10743,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d9f128e2096f5df1",
-    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison method on the field returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -10752,7 +10752,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "15e98c61d66367d8",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -10761,7 +10761,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4bad1c655770bff1",
-    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "A contract's query operations are a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs; a contract without query operations no longer gives fields and `fns` an index signature typed `never`, so a name no package gives is a type error (ADR 342). A comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -11823,7 +11823,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ed2bd74730baea44",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./relational-core/collection-methods",
@@ -12165,7 +12165,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8b025713c750d622",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12174,7 +12174,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0a944abbc851a4f5",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12183,7 +12183,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "158b8aaa76bb5e27",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12192,7 +12192,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ad2fb4d881dc17e3",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12201,7 +12201,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ef5535459fa0b9de",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12210,7 +12210,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1d0cf80b856d7399",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12219,7 +12219,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d1f67f1fb6f46359",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12228,7 +12228,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4785ee64d88979b1",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12237,7 +12237,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "21e5b12214953df0",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12246,7 +12246,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "06e2399551a44412",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12291,7 +12291,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "78d202f409b417c1",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -12372,7 +12372,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "19a55bb33d5189a5",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -12381,7 +12381,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8620429a72f5a843",
-    "reason": "Its `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its `first` and `firstOrThrow` callbacks receive the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and return `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -12390,7 +12390,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "48d3c2caa2435fd1",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Inside a relation callback, a relation's `updateFirst` and `updateAll` also take a callback that returns the values to set, their object form takes an expression for a scalar field, and on a relation with no field that links the related rows to the record the object form no longer accepts a function. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Inside a relation callback, a relation's `updateFirst` and `updateAll` also take a callback that returns the values to set, their object form takes an expression for a scalar field, and on a relation with no field that links the related rows to the record the object form no longer accepts a function. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -12399,7 +12399,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "48d3c2caa2435fd1",
-    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Inside a relation callback, a relation's `updateFirst` and `updateAll` also take a callback that returns the values to set, their object form takes an expression for a scalar field, and on a relation with no field that links the related rows to the record the object form no longer accepts a function. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "The relation mutator's single-row writes update() and delete() are renamed updateFirst() and deleteFirst(), beside updateAll() and deleteAll(); the upgrade instructions rename the calls. A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). Its `where` filter receives the model accessor, on which a comparison on a field of the model accessor returns an expression of the contract's boolean codec, nullable when the field or the argument is, in place of a syntax-tree node, and returns `WhereCallbackResult<Contract>`. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Inside a relation callback, a relation's `updateFirst` and `updateAll` also take a callback that returns the values to set, their object form takes an expression for a scalar field, and on a relation with no field that links the related rows to the record the object form no longer accepts a function. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -12489,7 +12489,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "fc95fb9b22569972",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. The instance has an optional `readContract`, present exactly when the adapter descriptor declares a contract store. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. Its `writeLedgerEntry` takes `destinationContractJson` as a required key, which a runner sets to `undefined` when the run stores no contract, so a runner cannot leave it out by accident. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. The instance has an optional `readContract`, present exactly when the adapter descriptor declares a contract store. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. Its `writeLedgerEntry` takes `destinationContractJson` as a required key, which a runner sets to `undefined` when the run stores no contract, so a runner cannot leave it out by accident. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -12498,7 +12498,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "01f6d3ce614e9a05",
-    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape). Its `@@index` attribute spec also takes `sort(...)` in the field list."
+    "reason": "It uses `SqlControlAdapter`, which loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape). Its `@@index` attribute spec also takes `sort(...)` in the field list."
   },
   {
     "path": "./family/control-adapter",
@@ -12516,7 +12516,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9b1ca068422fafba",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -12525,7 +12525,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "29486ae3546d497e",
-    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`SqlControlAdapter` loses `bootstrapControlTableQueries` and `bootstrapSignQueries`, and `SqlControlFamilyInstance` loses `bootstrapControlTableQueries`: every SQL target's own tables are now created by the first migration of its `_prisma` contract space, which every command that changes the database applies first, so `db sign` no longer creates a table and no adapter builds those statements. `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. `SqlControlAdapter.writeLedgerEntry` no longer takes `destinationContractJson`: a target stores contracts by declaring `contractStore` on its SQL control adapter descriptor, and the family stores each migration's contract through it before the ledger row. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./relational-core",
@@ -12624,7 +12624,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "855242c1cc9e55ce",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12633,7 +12633,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "5fd8b2877a6df147",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12642,7 +12642,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "51436b57f12ce191",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12651,7 +12651,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "51436b57f12ce191",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12660,7 +12660,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "97d26abd34ef9a2b",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12669,7 +12669,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4941894bff12ba1f",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12678,7 +12678,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4941894bff12ba1f",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12687,7 +12687,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "90bf8913e3216131",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12723,7 +12723,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e11501c782f3bae1",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12732,7 +12732,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e11501c782f3bae1",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12741,7 +12741,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d16c50e9f76643bc",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12750,7 +12750,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "18db4c6257eaeaf3",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12759,7 +12759,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "560ce720633012e2",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract",
@@ -12768,7 +12768,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ba0e01bbc91ccaf1",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/entity-kinds",
@@ -12777,7 +12777,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ba0e01bbc91ccaf1",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/resolve-storage-table",
@@ -12786,7 +12786,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "855242c1cc9e55ce",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/resolve-storage-table",
@@ -12795,7 +12795,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "560ce720633012e2",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12804,7 +12804,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "5fd8b2877a6df147",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12813,7 +12813,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "51436b57f12ce191",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12822,7 +12822,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "51436b57f12ce191",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12831,7 +12831,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "97d26abd34ef9a2b",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12840,7 +12840,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4941894bff12ba1f",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12849,7 +12849,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4941894bff12ba1f",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12858,7 +12858,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "90bf8913e3216131",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12894,7 +12894,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e11501c782f3bae1",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12903,7 +12903,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e11501c782f3bae1",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12912,7 +12912,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d16c50e9f76643bc",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract/types",
@@ -12921,7 +12921,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "18db4c6257eaeaf3",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-prisma7/provider",
@@ -12930,7 +12930,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0cd858e84e0d2904",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-prisma7/provider",
@@ -12939,7 +12939,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4c8f0f378db0c20a",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-prisma7/provider",
@@ -12948,7 +12948,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d3d9d0dfb7aac02a",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-psl/provider",
@@ -12957,7 +12957,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "921b31dfdd220b6c",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-psl/provider",
@@ -12966,7 +12966,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "5429bfcb3eb2577d",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/config-types",
@@ -12975,7 +12975,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "39efe5e0ab0116c7",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/config-types",
@@ -12984,7 +12984,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8a45043806788afa",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/config-types",
@@ -12993,7 +12993,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "eb2a6163f0cbf802",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/config-types",
@@ -13002,7 +13002,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f251e8d4fb9e9df3",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13011,7 +13011,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3d975cb1f351e15b",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13020,7 +13020,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "dc8e3152d814eb01",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13029,7 +13029,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "b177875c729ef1ef",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13038,7 +13038,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8c2e9f9d77f09ebc",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13047,7 +13047,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9a07a961b188be33",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13056,7 +13056,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "49b19cbe33dd08af",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13074,7 +13074,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "cbe4a0dbd9619446",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13083,7 +13083,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "29c2096f63d29a8e",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13092,7 +13092,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "35d3d537a979a84c",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13101,7 +13101,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "a998df565b1e417e",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13110,7 +13110,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "750dc3556e6f2816",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13119,7 +13119,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "a31c0b30086d3487",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13128,7 +13128,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "51ad08bc36b9e3cb",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13137,7 +13137,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "a98c767394db75a1",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13146,7 +13146,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1ac2b62075a4b558",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13164,7 +13164,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3b703520f119176f",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13182,7 +13182,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "95d2e1c20e16dbed",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13191,7 +13191,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "56c1624db322f143",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/control",
@@ -13200,7 +13200,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d5ffc4eb4280a031",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/diff",
@@ -13209,7 +13209,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c66865b759868754",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/diff",
@@ -13218,7 +13218,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "54412d724cb81907",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/ir",
@@ -13227,7 +13227,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c7fcab21df408b25",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/ir",
@@ -13236,7 +13236,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c7fcab21df408b25",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./relational-core/collection-methods",
@@ -13245,7 +13245,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ee793838d94ae0a3",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13254,7 +13254,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "15b161c06d1d3753",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13263,7 +13263,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "81634872dfc698b2",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13272,7 +13272,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "93c54499796e9545",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./builder/runtime",
@@ -13281,7 +13281,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "cf98eaa349bf9571",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./builder/runtime",
@@ -13290,7 +13290,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c3d242b1c427ee7f",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -13299,7 +13299,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "facf2189a2e0ea99",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -13308,7 +13308,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "36e05b71f96a8151",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -13317,7 +13317,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "36e05b71f96a8151",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). A contract's query operations also became a union of one record for each package, and the types of fields and `fns` read each package's record on its own, so one name may be given on two codecs (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./orm-client",
@@ -13326,7 +13326,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c6ddc4bc7147118f",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13335,7 +13335,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "62437097903db31d",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13344,7 +13344,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "53fa5ca6b2e94525",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13353,7 +13353,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "55ce0fec3f07113c",
-    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "`BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13362,7 +13362,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "55ce0fec3f07113c",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13371,7 +13371,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "55ce0fec3f07113c",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. Six protected members only the Supabase extension uses take the Early Access prefix (`acquireRawConnection`, `queryAgainstQueryable`, `executeStatisticsAgainstQueryable`, `runPreparedQueryAgainstQueryable`, `runPreparedExecuteAgainstQueryable` and `planContentHashFor` become `ea_acquireRawConnection` and so on), and `queryableRoute`, which no subclass used, is private. See \"sql-runtime-seam-early-access\" in the extension upgrade guide. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./runtime",
@@ -13380,7 +13380,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "b8d2a3c588570c20",
-    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/pending/index-column-shape)."
+    "reason": "Its execution context's `queryOperations` is now the operations settled by name and codec (`SqlQueryOperations`) instead of a registry read with `entries()`, because query operations are keyed by name and codec (ADR 342). `BinaryOp` gains the arithmetic operators `add`, `subtract`, `multiply`, `divide` and `integerDivide` and becomes an open set, and every syntax-tree class reaches it through `BinaryExpr`'s place in the visitor and rewriter types. It uses `ContractSignatureReadResult`, whose kind `'earlier-release'` is renamed `'earlier-contract'`, after the state it reports: the Prisma contract space is at its earlier contract, the release candidates'. It also reaches index columns, which can now be `{ name, direction?, nulls? }` where they were strings; read each name with `indexColumnName` (upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape)."
   },
   {
     "path": "./family/verify",
@@ -13794,7 +13794,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e94d760f19623303",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block. It also reaches the `@@index` attribute spec, whose parsed `fields` are now `(TypedFuncCall | string)[]` where they were `string[]`: an element is a field name or a parsed `sort(field, ...)` call, whose `args.field` holds the field name."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block. It also reaches the `@@index` attribute spec, whose parsed `fields` are now `(TypedFuncCall | string)[]` where they were `string[]`: an element is a field name or a parsed `sort(field, ...)` call, whose `args.field` holds the field name."
   },
   {
     "path": "./family/pack",
@@ -13803,7 +13803,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0ec6b10d8ec4e7f9",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./contract",
@@ -13812,7 +13812,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4db18c8738d93a97",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract",
@@ -13821,7 +13821,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4db18c8738d93a97",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract",
@@ -13830,7 +13830,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1918fe9b0ed0f5eb",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract",
@@ -13839,7 +13839,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c785c6c112909ced",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract",
@@ -13848,7 +13848,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ce41011182bf8eb2",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract/types",
@@ -13857,7 +13857,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4db18c8738d93a97",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract/types",
@@ -13866,7 +13866,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "4db18c8738d93a97",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract/types",
@@ -13875,7 +13875,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1918fe9b0ed0f5eb",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract/types",
@@ -13884,7 +13884,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "c785c6c112909ced",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract/types",
@@ -13893,7 +13893,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ce41011182bf8eb2",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -13902,7 +13902,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "051d3f73fc3725a5",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./family/control",
@@ -13911,7 +13911,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "8271f6922345901e",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./family/control",
@@ -13920,7 +13920,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "69e8fc184be08788",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./family/psl-infer",
@@ -13929,7 +13929,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "f52fb3138f4ddc77",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./family/psl-infer",
@@ -13938,7 +13938,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "08f363c22698aa79",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/naming",
@@ -13947,7 +13947,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0c13fe5f96fe62a3",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -13956,7 +13956,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "39594f6183348d57",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -13965,7 +13965,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "39594f6183348d57",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -13974,7 +13974,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "2424e029c169c10f",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -13983,7 +13983,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0b04b98b45a1686d",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -13992,7 +13992,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0b04b98b45a1686d",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -14001,7 +14001,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0b04b98b45a1686d",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -14010,7 +14010,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "683fa1f95bd8010c",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -14019,7 +14019,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0285a4756c1b10c4",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -14028,7 +14028,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0285a4756c1b10c4",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -14037,7 +14037,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0285a4756c1b10c4",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   },
   {
     "path": "./schema-ir/types",
@@ -14046,6 +14046,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "d2f9db552ef1e10e",
-    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+    "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
   }
 ]

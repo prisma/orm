@@ -7,7 +7,7 @@ import { guideChange, patternsOf } from '../guide-detections';
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../../../..');
 
-const FRAGMENT = 'upgrade-instructions/pending/postgres-create-index-postcheck-checks-ordering';
+const GUIDES = 'skills/prisma-8/upgrading';
 const CHANGE_ID = 'postgres-postcheck-create-index-ordering';
 
 const fixture = (name: string) => readFileSync(join(here, 'fixtures', name), 'utf-8');
@@ -27,7 +27,12 @@ const writtenNow = [
 ];
 
 describe.each(['app', 'extension'])('%s detection of the createIndex postcheck', (audience) => {
-  const patterns = patternsOf(guideChange(`${FRAGMENT}/${audience}/instructions.md`, CHANGE_ID));
+  const patterns = patternsOf(
+    guideChange(
+      `${GUIDES}/${audience}/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md`,
+      CHANGE_ID,
+    ),
+  );
 
   it('finds the check an earlier release wrote', () => {
     expect(patterns.map((pattern) => pattern.test(fixture('written-before.ops.json')))).toEqual(
