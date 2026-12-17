@@ -1,6 +1,6 @@
 # ADR 338 — Names Prisma puts in a database or a query begin with `prisma`
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-26
 **Domain:** Adapters & Targets, Migration System
 

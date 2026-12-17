@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { refreshContractSnapshot } from '../../../scripts/refresh-contract-snapshot.mjs';
+import { refreshContractSnapshot } from './refresh-contract-snapshot.mjs';
 
 const [migrationsDir, srcDir] = process.argv.slice(2);
 const contractJson = JSON.parse(readFileSync(`${srcDir}/contract.json`, 'utf8'));

@@ -425,7 +425,7 @@ describe('db update questions', () => {
       code: 'MIGRATION.SNAPSHOT_UNRECORDED',
       severity: 'warn',
       summary: `Could not read the contract snapshot ${shownPath}, where the migration pgvector/20260101T0000_init ends`,
-      why: `Failed to parse "${shownPath}": Unexpected token. When db update applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.`,
+      why: `Failed to parse "${shownPath}": Unexpected token. When db update applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to, nor what the next migration changes. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.`,
       nextActions: [{ kind: 'user-choice', label: 'Restore the file from version control' }],
       where: { path: shownPath },
       meta: { spaceId: 'pgvector', dirName: '20260101T0000_init' },

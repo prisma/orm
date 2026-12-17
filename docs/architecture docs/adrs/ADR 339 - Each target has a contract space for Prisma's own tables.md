@@ -1,6 +1,6 @@
 # ADR 339 — Each target has a contract space for Prisma's own tables
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-27
 **Domain:** Migration System, Adapters & Targets
 **Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `prisma.config`). Each is updated in place. On PostgreSQL the contract signature is split into `prisma.signatures` and `prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)). Supersedes [ADR 042](ADR%20042%20-%20Contract%20Signature%20Evolution.md).
@@ -76,6 +76,12 @@ One thing must stay fixed for longer than a major: where a release finds the spa
 
 The migrating role must own Prisma's tables, since a later migration that adds a column needs ownership of the table; it needs only `USAGE` and `CREATE` on the schema itself. Renaming a release candidate's schema is the exception: it needs ownership of `prisma_contract`. The first migration checks that before it renames, and a later migration that alters a table checks it in its own precheck, so the role gets a message with the statement that fixes it rather than a database error.
 
+### Its released hashes never change
+
+A database records the hash of each migration of this space it ran and of the contract each one reached. A later release finds the database's form only through those hashes. So once a release has shipped a migration of this space, its hash and the hash of the contract it reaches stay as they are for every later release. A change to the emitter or to the hashing rules that would change them must keep the released ones.
+
+The same holds for the release candidates' migrations of this space. A later release may ship fewer migrations in their place, but it must still recognise every hash a release candidate's database may have recorded, treating such a database as one that must run the first migration again. That is safe because each step of the first migration skips what already holds.
+
 ### A database that is ahead of the installed release
 
 An earlier release that meets a database a later release has brought further finds a row at a hash it does not know. It decides from two things the database records:
@@ -118,6 +124,10 @@ The runner takes its lock before it applies anything, and the phase read the spa
 
 - On the first migration, the second then finds `prisma.signatures` in place, so the schema counts as Prisma's; every step's result already holds and is skipped, and it writes a second ledger row for the Prisma contract space. The tables and the user's data are correct.
 - On a later migration, the runner refuses the second because the row moved under it. The phase reads the row again, finds it up to date, and carries on.
+
+The second row on the first migration is left as it is. The cause is that a plan from the empty contract has no starting signature, and every runner skips its check of the starting signature in that case. Preventing it would mean passing the runner the signature the caller read, `null` included, and checking it under the lock, a change to the runner interface of every target. For the Prisma contract space a second ledger row for the same migration, whose operations were all skipped, changes no table and no data; the only visible effect is that the space's history lists its first migration twice.
+
+The same gap exists for the application's first migration when two `db migrate` commands both plan it before either has written the application's signature. There it can matter: the second run executes every operation again, each operation whose postcheck already holds is skipped, but a data transform without a check runs a second time, which can insert duplicate rows or fail on a constraint.
 
 ## Where this stands
 

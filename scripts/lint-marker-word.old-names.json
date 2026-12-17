@@ -1,5 +1,5 @@
 {
-  "$comment": "Names of the old meaning that a user or a tool meets, from the rename table: published standalone names, members of published interfaces and options, --json and meta keys, string values, error codes, and type names that existed only between two commits of the rename. Regenerate from projects/prismas-own-tables/tools/rename-marker-to-signature.json when it changes.",
+  "$comment": "Names of the old meaning that a user or a tool meets, kept by hand since the rename of the contract marker to the contract signature: published standalone names, members of published interfaces and options, --json and meta keys, string values, error codes, and type names that existed only between two commits of the rename.",
   "exports": [
     "ContractMarkerRecord",
     "ContractMarkerRecordLike",

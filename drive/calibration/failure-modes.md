@@ -1096,3 +1096,27 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** Before pointing users at a different API, compare the two interfaces option by option and list what the replacement does not accept. If anything is missing, keep the old API, or add what is missing first.
 
 **Reference incident.** Reduce exports, 2026-12: the toolchain's `cli/config-types` path was removed and its generic `defineConfig` sent applications to the facade's `defineConfig`. A bot review pointed out that the facade's helper supplies its own driver, takes only a string connection, requires a contract and rejects `migrations.module`, so a config that names its own family, target, adapter and driver could not move. The path was restored and kept as a listed exception (TML-4078).
+
+### F67. An error's payload names its cases after one target's mechanism, when every case needs the same action
+
+**Symptom.** An error code's `--json` payload carries a field whose values name situations (`situation: 'releaseCandidateSchema'`), and each value is named after how one target happens to be built. A caller has nothing to do differently for each value.
+
+**Root cause.** The writer described what the code saw, not what the caller must do. A payload field with several values is right when callers act differently on each, as `reason` does on `MIGRATION.INSTALLED_SPACE_UNREACHABLE` ([ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When every case has one remedy, the field only adds a value set that every caller must handle for all of Prisma 8, and a name tied to one target misleads on the others.
+
+**Detection signal.** A new key in an error's `meta` whose values are named after a target's internals, or whose values all lead to the same advice.
+
+**Mitigation.** For each value, write down what the caller does. If the actions differ, keep the field (or split the code) and name the values after what the caller must know. If they are the same, drop the field.
+
+**Reference incident.** Prisma's own tables, 2026-12: `CONTRACT.PRISMA_SPACE_BEHIND` carried `meta.situation`, named after PostgreSQL's schema rename, though every case was handled by running the project's usual command. prisma/orm#31429 renamed the code to `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` with `spaceId` as its only payload.
+
+### F68. A reader is designed to explain a state that its data cannot tell apart
+
+**Symptom.** A spec has a viewer or an API explain why something is missing ("storing is turned off", "the snapshot could not be read"), or a doc comment says the caller can tell those reasons apart. The data the reader has records only that the thing is missing.
+
+**Root cause.** The design listed the causes of the state and gave each its message, without checking what the reader can see. A missing row looks the same whatever caused it.
+
+**Detection signal.** A message or doc that names a cause, where the code that chooses it reads only presence or absence.
+
+**Mitigation.** Before designing messages per cause, list what the reader receives. Where causes cannot be told apart, show one plain, consistent state and say only what is known.
+
+**Reference incident.** Prisma's own tables, 2026-12: the first scope for Prisma Studio and the Console had them explain why a migration's contract was not stored. Neither can know: the ledger row simply has no contract. The slice was cut to one simple, consistent display (prisma/studio#1687, prisma/pdp-control-plane#6574). The doc comment of `ControlClient.readContract` had made the same claim, and prisma/orm#31453 corrected it.

@@ -124,11 +124,11 @@ const OLD_MEMBER_USE = new RegExp(
 const OLD_VALUE = new RegExp(`(['"\`])(?:${NAMES.values.join('|')})\\1`);
 
 /** Type names that existed only between two commits of the rename: banned in docs and upgrade fragments, even in backticks, and in an import from a Prisma package. */
-export const NEVER_RELEASED = NAMES.neverReleased;
+const NEVER_RELEASED = NAMES.neverReleased;
 const NEVER_RELEASED_NAME = wholeWord(NEVER_RELEASED);
 
 /** Error codes that existed only between two commits of the rename: banned everywhere outside history, even in backticks. */
-export const NEVER_RELEASED_CODES = NAMES.neverReleasedCodes;
+const NEVER_RELEASED_CODES = NAMES.neverReleasedCodes;
 const NEVER_RELEASED_CODE = wholeWord(NEVER_RELEASED_CODES);
 
 const IMPORTS_PRISMA = /(?:\bfrom\s*|\bimport\s*\(\s*)['"]@(?:prisma\/orm-|internal\/)/;
