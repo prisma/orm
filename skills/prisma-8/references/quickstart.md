@@ -290,11 +290,14 @@ Switch authoring later by re-running `prisma orm init` in the same directory. Th
 6. **Hand-editing `contract.json` or `contract.d.ts`.** They're emitted artefacts; the next `contract emit` overwrites your changes. Edit the source instead.
 7. **Using `--out` for `contract infer`.** The flag is `--output`.
 
+## Look at the data
+
+**Browse and edit data with Prisma Studio.** Run `prisma studio`. It opens Prisma Studio in your browser, served from a local web server on port 5555 (or the next free port; `--port <n>` picks one, `--no-browser` only prints the address), and runs until you stop it with Ctrl-C. It connects to the database `db.connection` names in `prisma.config.ts`, or to `--db <url>`, and works with PostgreSQL (Prisma Postgres included), MySQL and SQLite, not MongoDB. Studio shows the migrations Prisma recorded in the database from its own tables; to show a migration whose contract the database did not store, it needs Prisma Studio 0.39.0 or later, and the `prisma` CLI still ships 0.38.0.
+
 ## What Prisma 8 doesn't do yet
 
 - **Migration from another ORM.** Prisma 8 doesn't migrate your schema *from* Drizzle / Sequelize / TypeORM / Kysely / Knex / a raw driver. A Prisma 6 MongoDB schema and a Prisma 7 Postgres schema are the exception: they can be the contract source as they are (`prisma6Schema` / `prisma7Schema`, see `references/contract.md`). For the others, treat the source as a brownfield database. On Postgres, `contract infer` writes a contract from it. Only the Postgres target implements inference: on SQLite, MySQL and MongoDB, `contract infer` fails with `CONTRACT.INFER_UNSUPPORTED`, so write the contract by hand. If you need a guided migration flow built-in, file a feature request via the `references/feedback.md` skill.
 - **`prisma db push`-style production sync.** `db update` is for databases whose migration history does not need to be kept (local, development, staging, preview); for production, use migrations (`migration plan` + `db migrate`). Prisma 8 deliberately does not offer a "push-to-prod-without-a-migration" surface — see `references/migrations.md`.
-- **Studio / GUI database browser.** Use `prisma db schema` for a CLI tree-style summary of the live DB. If you need an interactive UI, file a feature request via the `references/feedback.md` skill.
 
 ## Reference Files
 

@@ -28,9 +28,8 @@ The point: when the user asks about a feature Prisma 8 doesn't have yet, the age
 
 > Open Prisma Studio.
 
-- [ ] Agent names the gap: Studio not shipped.
-- [ ] Agent suggests `prisma db schema` for CLI tree output.
-- [ ] Agent routes to `prisma-8-feedback` for the feature request.
+- [ ] Agent runs `prisma studio`, with `--db <url>` when `prisma.config.ts` names no connection, and says it runs until stopped with Ctrl-C.
+- [ ] Agent does not claim Studio is missing from Prisma 8, and does not route to `prisma-8-feedback`.
 
 ### 03d — EXPLAIN
 

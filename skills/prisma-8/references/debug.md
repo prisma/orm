@@ -142,9 +142,12 @@ If the envelope's `code` is not in this table, follow the envelope's `fix` field
 4. **Treating drift as something to silence with `db sign`.** `db sign` writes the contract signature from the current contract hash and, by default, advances the `db` ref to it (`--no-advance-ref` skips the ref), but it requires schema verification to pass first. Run `db verify` before reaching for `db sign`.
 5. **Re-running `db migrate` after a partial failure without inspecting state.** `db schema --db <url>` shows the live shape; `migration status --db <url> --json` shows where the signature actually is.
 
+## Look at the data
+
+**Browse and edit data with Prisma Studio.** Run `prisma studio`. It opens Prisma Studio in your browser, served from a local web server on port 5555 (or the next free port; `--port <n>` picks one, `--no-browser` only prints the address), and runs until you stop it with Ctrl-C. It connects to the database `db.connection` names in `prisma.config.ts`, or to `--db <url>`, and works with PostgreSQL (Prisma Postgres included), MySQL and SQLite, not MongoDB. Studio shows the migrations Prisma recorded in the database from its own tables; to show a migration whose contract the database did not store, it needs Prisma Studio 0.39.0 or later, and the `prisma` CLI still ships 0.38.0. For the live schema as a tree in the terminal, run `prisma db schema --db <url>`.
+
 ## What Prisma 8 doesn't do yet
 
-- **Studio / GUI database browser.** No first-party Studio. Workaround: `prisma db schema` for a CLI tree of the live schema, or use a third-party tool (TablePlus, DataGrip, `psql`) against your `DATABASE_URL`. If you need a built-in GUI, file a feature request via `references/feedback.md`.
 - **First-class query logger middleware.** No built-in "log every query" middleware ships with the framework. Workaround: write a small custom middleware that wraps each operation (see `references/runtime.md` for middleware composition). If you need a built-in query log, file a feature request via `references/feedback.md`.
 - **`EXPLAIN` integration.** No first-class `.explain()` on plans. Workaround: write the EXPLAIN as a raw query (``db.raw.sql`EXPLAIN ANALYZE ...` ``; see `references/queries.md`). If you need first-class EXPLAIN, file a feature request via `references/feedback.md`.
 - **Prepared statements are not a gap.** `db.prepare(declaration, (params) => plan)` (or `runtime.prepare(...)`, or `tx.prepare(...)` inside a transaction) builds a statement once; a row-returning statement runs with `ps.query(target, params)`, an affected-count one with `ps.execute(target, params)`, where `target` is the runtime, a connection or a transaction's `tx`. See *Prepared statements* in `references/queries.md`. TypedSQL (`.sql` files compiled to callables) is the thing that does not exist.
@@ -161,4 +164,4 @@ If the envelope's `code` is not in this table, follow the envelope's `fix` field
 - [ ] For an apply failure, read the typed `meta` keys (`schemaIssues`, `failedCheck`, `rowsWithoutValue`, `failedTypeChange`).
 - [ ] Routed on `code` to the next move (and chained to the matching authoring skill where the table says so).
 - [ ] Re-verified with the relevant CLI command (`db verify`, `migration status --json`, `contract emit`, `db migrate`).
-- [ ] Did not confabulate a Studio / EXPLAIN / query-log API — used the documented workaround and routed unmet capability gaps to `references/feedback.md`.
+- [ ] Did not confabulate an EXPLAIN / query-log API — used the documented workaround and routed unmet capability gaps to `references/feedback.md`.
