@@ -4,7 +4,7 @@
  *
  * On PostgreSQL: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit` become `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar` and `Varbit`. On SQLite: `BigIntNumber` becomes `IntegerNumber`. On MongoDB: `Int64` becomes `Int64BigInt`. On every SQL target: `sql.String` becomes `sql.Varchar`.
  *
- * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry; in it, a call of an old name on `type`, or on a name `type` is imported or destructured as, is rewritten, and a call inside a string or a comment is left as it is.
+ * A `.prisma` file is a schema of the target its nearest `prisma.config.*` at or above its folder imports, such as `@prisma/orm-postgres`. So is any file such a config names as its `contract`, or as the `path` of its contract entry, whatever its extension, except a TypeScript or JavaScript contract, such as `.ts`, `.mts` or `.js`. A schema with a `datasource` block, which is a Prisma 6 or Prisma 7 schema, and every file in what a config reads with `prisma6Schema(...)` or `prisma7Schema(...)`, a file or a folder, are left alone. In a schema, a field, value object member or `types {}` alias written with an old name is rewritten, keeping its arguments and attributes, whether or not the line is indented. Comments, strings and backtick literals in a schema are left as they are. A TypeScript or JavaScript file is a contract of a target when it imports that target's contract builder entry. The script reads it with the `typescript` package, of the project or of the folder the script is in, and rewrites a call of an old name only on the builder's `type` helpers: a `type` imported from the entry, the `type` the `defineContract` callback destructures, under any name, or `.type` of the helpers object the callback takes. Code in strings, comments, regular expressions and template text is not a call, so it stays.
  *
  * A schema that declares a model, type or enum with an old name, or a `types {}` alias of that name, in any schema file under its config's folder, keeps that name, because it names the declaration there. An alias of the same name whose base is the old type, such as `Real = Real`, keeps its name and gets the new base, `Real = Float4`. The script prints one line per file it changes, and one line per name it leaves for that reason.
  *
@@ -13,7 +13,9 @@
  * The paths default to the working directory, which is also where the script looks for `prisma.config.*` files. In a directory it reads every file outside `node_modules`, `.git`, `dist` and `build`.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import type * as TypeScript from 'typescript';
 
 type Target = 'postgres' | 'sqlite' | 'mysql' | 'mongo';
 
@@ -41,13 +43,11 @@ const TARGET_ENTRY = /['"]@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)(?:\
 const CONTRACT_PATH = /\bcontract\s*:\s*(?:\{[^}]*?\bpath\s*:\s*)?['"]([^'"]+)['"]/g;
 const EARLIER_SCHEMA_PATH = /\bprisma[67]Schema\s*\(\s*['"]([^'"]+)['"]/g;
 const DATASOURCE_BLOCK = /(?:^|\n)[ \t]*datasource[ \t]+\w+[ \t]*\{/;
-const BUILDER_IMPORT =
-  /['"](?:@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)|@internal\/(postgres|sqlite|mysql|mongo))\/contract-builder['"]/;
-const IMPORTED_TYPE_ALIAS = /\bimport\s*\{[^}]*?(?<![\w$])type\s+as\s+([A-Za-z_$][\w$]*)/g;
-const DESTRUCTURED_TYPE_ALIAS =
-  /\{[^{}]*?(?<![\w$])type\s*:\s*([A-Za-z_$][\w$]*)[^{}]*\}\s*(?:\)\s*=>|=(?![=>]))/g;
+const BUILDER_MENTION = /contract-builder/;
+const BUILDER_MODULE =
+  /^(?:@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)|@internal\/(postgres|sqlite|mysql|mongo))\/contract-builder$/;
 const TYPES_BLOCK = /(?:^|\n)[ \t]*types[ \t]*\{([^}]*)\}/g;
-const TYPES_BLOCK_NAME = /(?<![\w$.])([A-Za-z_]\w*)[ \t]*=/g;
+const TYPES_BLOCK_MEMBER = /(?<![\w$.])([A-Za-z_]\w*)[ \t]*=/g;
 const TYPES_BLOCK_MEMBER_BASE =
   /(?<![\w$.])(([A-Za-z_]\w*)[ \t]*=[ \t]*)([A-Za-z_][\w.]*)(?![\w$.])/g;
 const BLOCK_KEYWORDS = 'model|type|enum|view|types|datasource|generator';
@@ -141,6 +141,35 @@ function schemaConfigOf(file: string, configs: Configs): Config | undefined {
 
 type Declaration = 'block' | 'alias';
 
+/** `text` with the contents of its comments, strings and backtick literals replaced by spaces, so a pattern matches only schema code, and offsets and lines stay where they were. */
+function schemaCode(text: string): string {
+  let code = '';
+  let index = 0;
+  const blank = (end: number) => {
+    code += text.slice(index, end).replace(/[^\n]/g, ' ');
+    index = end;
+  };
+  while (index < text.length) {
+    const char = text[index];
+    if (char === '/' && text[index + 1] === '/') {
+      const end = text.indexOf('\n', index);
+      blank(end === -1 ? text.length : end);
+    } else if (char === '"' || char === '`') {
+      code += char;
+      index += 1;
+      let end = index;
+      while (end < text.length && text[end] !== char && text[end] !== '\n') {
+        end += text[end] === '\\' ? 2 : 1;
+      }
+      blank(Math.min(end, text.length));
+    } else {
+      code += char;
+      index += 1;
+    }
+  }
+  return code;
+}
+
 /** The old names each schema declares as its own model, type or enum (`block`) or `types {}` alias (`alias`), by its config's folder. Every schema file under one config counts, so a declaration in any of them keeps the name in all. */
 function declaredNames(
   schemaFiles: readonly string[],
@@ -150,20 +179,20 @@ function declaredNames(
   for (const file of schemaFiles) {
     const config = schemaConfigOf(file, configs);
     if (config?.target === undefined) continue;
-    const text = readFileSync(file, 'utf8');
-    if (DATASOURCE_BLOCK.test(text)) continue;
+    const code = schemaCode(readFileSync(file, 'utf8'));
+    if (DATASOURCE_BLOCK.test(code)) continue;
     const names = declared.get(config.dir) ?? new Map<string, Declaration>();
     for (const name of Object.keys(RENAMES[config.target])) {
       if (
         new RegExp(
           `(?:^|\\n)[ \\t]*(?:model|type|enum|view)[ \\t]+${escaped(name)}[ \\t]*\\{`,
-        ).test(text)
+        ).test(code)
       ) {
         names.set(name, 'block');
       }
     }
-    for (const [, block = ''] of text.matchAll(TYPES_BLOCK)) {
-      for (const [, alias = ''] of block.matchAll(TYPES_BLOCK_NAME)) {
+    for (const [, block = ''] of code.matchAll(TYPES_BLOCK)) {
+      for (const [, alias = ''] of block.matchAll(TYPES_BLOCK_MEMBER)) {
         if (Object.hasOwn(RENAMES[config.target], alias) && !names.has(alias)) {
           names.set(alias, 'alias');
         }
@@ -174,10 +203,25 @@ function declaredNames(
   return declared;
 }
 
+interface Edit {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}
+
 interface Rewrite {
   readonly text: string;
   readonly count: number;
   readonly left: readonly string[];
+}
+
+function applied(text: string, edits: readonly Edit[]): string {
+  return [...edits]
+    .sort((a, b) => b.start - a.start)
+    .reduce(
+      (result, edit) => result.slice(0, edit.start) + edit.text + result.slice(edit.end),
+      text,
+    );
 }
 
 function rewriteSchema(
@@ -185,95 +229,205 @@ function rewriteSchema(
   target: Target,
   declared: ReadonlyMap<string, Declaration>,
 ): Rewrite {
-  if (DATASOURCE_BLOCK.test(text)) return { text, count: 0, left: [] };
-  let count = 0;
-  const left: string[] = [];
+  const code = schemaCode(text);
+  if (DATASOURCE_BLOCK.test(code)) return { text, count: 0, left: [] };
   const renames = RENAMES[target];
-  let rewritten = text.replace(TYPES_BLOCK, (block: string) =>
-    block.replace(
-      TYPES_BLOCK_MEMBER_BASE,
-      (whole: string, before: string, alias: string, base: string) => {
-        const replacement = Object.hasOwn(renames, base) ? renames[base] : undefined;
-        const declaration = declared.get(base);
-        if (replacement === undefined || declaration === 'block') return whole;
-        if (declaration === 'alias' && alias !== base) return whole;
-        count += 1;
-        return `${before}${replacement}`;
-      },
-    ),
-  );
+  const edits: Edit[] = [];
+  const left: string[] = [];
+  for (const block of code.matchAll(TYPES_BLOCK)) {
+    for (const member of block[0].matchAll(TYPES_BLOCK_MEMBER_BASE)) {
+      const [, before = '', alias = '', base = ''] = member;
+      const replacement = Object.hasOwn(renames, base) ? renames[base] : undefined;
+      const declaration = declared.get(base);
+      if (replacement === undefined || declaration === 'block') continue;
+      if (declaration === 'alias' && alias !== base) continue;
+      const start = block.index + member.index + before.length;
+      edits.push({ start, end: start + base.length, text: replacement });
+    }
+  }
   for (const [name, replacement] of Object.entries(renames)) {
     const written = new RegExp(
       `^([ \\t]*(?!(?:${BLOCK_KEYWORDS})(?![\\w$]))[A-Za-z_]\\w*[ \\t]+(?:=[ \\t]*)?)${escaped(name)}(?![\\w$.])`,
       'gm',
     );
-    if (declared.has(name)) {
-      if (written.test(rewritten)) {
-        left.push(`${name} names the ${name} this schema declares, so the script leaves it`);
+    let kept = false;
+    for (const match of code.matchAll(written)) {
+      const start = match.index + (match[1] ?? '').length;
+      if (edits.some((edit) => edit.start === start)) continue;
+      if (declared.has(name)) {
+        kept = true;
+        continue;
       }
-      continue;
+      edits.push({ start, end: start + name.length, text: replacement });
     }
-    rewritten = rewritten.replace(written, (_whole, before: string) => {
-      count += 1;
-      return `${before}${replacement}`;
-    });
+    if (kept) left.push(`${name} names the ${name} this schema declares, so the script leaves it`);
   }
-  return { text: rewritten, count, left };
+  return { text: applied(text, edits), count: edits.length, left };
 }
 
-/** The ranges of `text` that are comments or string and template literals, where a call is only text. */
-function inertRanges(text: string): ReadonlyArray<readonly [number, number]> {
-  const ranges: [number, number][] = [];
-  let index = 0;
-  while (index < text.length) {
-    const char = text[index];
-    const start = index;
-    if (char === '/' && text[index + 1] === '/') {
-      const end = text.indexOf('\n', index);
-      index = end === -1 ? text.length : end;
-    } else if (char === '/' && text[index + 1] === '*') {
-      const end = text.indexOf('*/', index + 2);
-      index = end === -1 ? text.length : end + 2;
-    } else if (char === "'" || char === '"' || char === '`') {
-      index += 1;
-      while (index < text.length && text[index] !== char) index += text[index] === '\\' ? 2 : 1;
-      index += 1;
-    } else {
-      index += 1;
-      continue;
-    }
-    ranges.push([start, index]);
+let typescript: typeof TypeScript | undefined;
+
+function loadTypeScript(): typeof TypeScript {
+  if (typescript !== undefined) return typescript;
+  for (const from of [join(process.cwd(), 'package.json'), import.meta.url]) {
+    try {
+      typescript = createRequire(from)('typescript') as typeof TypeScript;
+      return typescript;
+    } catch {}
   }
-  return ranges;
+  console.error(
+    'The script reads TypeScript and JavaScript contracts with the "typescript" package, which this project does not have. Install it, for example with "pnpm add -D typescript", and run the script again.',
+  );
+  process.exit(1);
 }
 
-function rewriteContract(text: string): Rewrite {
-  const imported = BUILDER_IMPORT.exec(text);
-  const target = targetOf(imported?.[1] ?? imported?.[2]);
-  if (target === undefined || target === 'mongo') return { text, count: 0, left: [] };
-  const receivers = [
-    'type',
-    ...[...text.matchAll(IMPORTED_TYPE_ALIAS), ...text.matchAll(DESTRUCTURED_TYPE_ALIAS)].map(
-      ([, name = '']) => name,
-    ),
-  ];
-  const receiver = [...new Set(receivers)].map(escaped).join('|');
-  let count = 0;
-  let rewritten = text;
-  for (const [name, replacement] of Object.entries(RENAMES[target])) {
-    const path = name.split('.').map(escaped).join('\\s*\\.\\s*');
-    const inert = inertRanges(rewritten);
-    const call = new RegExp(`(?<![\\w$])((?:${receiver})\\s*\\.\\s*)${path}(\\s*\\()`, 'g');
-    rewritten = rewritten.replace(
-      call,
-      (whole: string, before: string, after: string, offset: number) => {
-        if (inert.some(([start, end]) => offset >= start && offset < end)) return whole;
-        count += 1;
-        return `${before}${replacement}${after}`;
-      },
-    );
+function scriptKindOf(ts: typeof TypeScript, file: string): TypeScript.ScriptKind {
+  if (file.endsWith('.tsx')) return ts.ScriptKind.TSX;
+  if (file.endsWith('.jsx')) return ts.ScriptKind.JSX;
+  return /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+}
+
+/** A name that holds a contract builder's `type` helpers: `type` itself (`identifier`), or an object whose `type` property holds them (`helpers`), within `scope`. */
+interface Receiver {
+  readonly kind: 'identifier' | 'helpers';
+  readonly name: string;
+  readonly scope: TypeScript.Node;
+  readonly target: Target;
+}
+
+function rewriteContract(file: string, text: string): Rewrite {
+  const unchanged = { text, count: 0, left: [] };
+  if (!BUILDER_MENTION.test(text)) return unchanged;
+  const ts = loadTypeScript();
+  const source = ts.createSourceFile(
+    file,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKindOf(ts, file),
+  );
+  const defines = new Map<string, Target>();
+  const namespaces = new Map<string, Target>();
+  const receivers: Receiver[] = [];
+
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+      continue;
+    }
+    const entry = BUILDER_MODULE.exec(statement.moduleSpecifier.text);
+    const target = targetOf(entry?.[1] ?? entry?.[2]);
+    const bindings = statement.importClause?.namedBindings;
+    if (target === undefined || target === 'mongo' || bindings === undefined) continue;
+    if (ts.isNamespaceImport(bindings)) {
+      namespaces.set(bindings.name.text, target);
+      continue;
+    }
+    for (const element of bindings.elements) {
+      const imported = (element.propertyName ?? element.name).text;
+      if (imported === 'defineContract') defines.set(element.name.text, target);
+      if (imported === 'type') {
+        receivers.push({ kind: 'identifier', name: element.name.text, scope: source, target });
+      }
+    }
   }
-  return { text: rewritten, count, left: [] };
+  if (defines.size === 0 && namespaces.size === 0 && receivers.length === 0) return unchanged;
+
+  const defineTarget = (callee: TypeScript.Expression): Target | undefined => {
+    if (ts.isIdentifier(callee)) return defines.get(callee.text);
+    if (
+      ts.isPropertyAccessExpression(callee) &&
+      callee.name.text === 'defineContract' &&
+      ts.isIdentifier(callee.expression)
+    ) {
+      return namespaces.get(callee.expression.text);
+    }
+    return undefined;
+  };
+
+  const collect = (node: TypeScript.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const target = defineTarget(node.expression);
+      if (target !== undefined) {
+        for (const argument of node.arguments) {
+          if (!ts.isArrowFunction(argument) && !ts.isFunctionExpression(argument)) continue;
+          const [helpers] = argument.parameters;
+          if (helpers === undefined) continue;
+          if (ts.isIdentifier(helpers.name)) {
+            receivers.push({ kind: 'helpers', name: helpers.name.text, scope: argument, target });
+          } else if (ts.isObjectBindingPattern(helpers.name)) {
+            for (const element of helpers.name.elements) {
+              const key = element.propertyName ?? element.name;
+              if (ts.isIdentifier(key) && key.text === 'type' && ts.isIdentifier(element.name)) {
+                receivers.push({
+                  kind: 'identifier',
+                  name: element.name.text,
+                  scope: argument,
+                  target,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(source);
+
+  const within = (node: TypeScript.Node, scope: TypeScript.Node) =>
+    node.pos >= scope.pos && node.end <= scope.end;
+  const receiverTarget = (expression: TypeScript.Expression): Target | undefined => {
+    for (const receiver of receivers) {
+      if (!within(expression, receiver.scope)) continue;
+      if (
+        receiver.kind === 'identifier' &&
+        ts.isIdentifier(expression) &&
+        expression.text === receiver.name
+      ) {
+        return receiver.target;
+      }
+      if (
+        receiver.kind === 'helpers' &&
+        ts.isPropertyAccessExpression(expression) &&
+        expression.name.text === 'type' &&
+        ts.isIdentifier(expression.expression) &&
+        expression.expression.text === receiver.name
+      ) {
+        return receiver.target;
+      }
+    }
+    return undefined;
+  };
+
+  const edits: Edit[] = [];
+  const visit = (node: TypeScript.Node): void => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const callee = node.expression;
+      const direct = receiverTarget(callee.expression);
+      const viaSql =
+        callee.name.text === 'String' &&
+        ts.isPropertyAccessExpression(callee.expression) &&
+        callee.expression.name.text === 'sql'
+          ? receiverTarget(callee.expression.expression)
+          : undefined;
+      const target = direct ?? viaSql;
+      const name = direct !== undefined ? callee.name.text : 'sql.String';
+      const replacement =
+        target !== undefined && Object.hasOwn(RENAMES[target], name)
+          ? RENAMES[target][name]
+          : undefined;
+      if (replacement !== undefined) {
+        edits.push({
+          start: callee.name.getStart(source),
+          end: callee.name.end,
+          text: replacement.split('.').at(-1) ?? replacement,
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { text: applied(text, edits), count: edits.length, left: [] };
 }
 
 const root = process.cwd();
@@ -295,7 +449,7 @@ for (const file of [...new Set(files)].sort()) {
   const text = readFileSync(file, 'utf8');
   const result =
     config?.target === undefined
-      ? rewriteContract(text)
+      ? rewriteContract(file, text)
       : rewriteSchema(text, config.target, declared.get(config.dir) ?? new Map());
   const name = relative(root, file);
   if (result.count > 0) {

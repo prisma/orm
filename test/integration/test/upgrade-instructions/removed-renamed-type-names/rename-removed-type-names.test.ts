@@ -32,6 +32,8 @@ const EXPECTED_STDOUT = [
   'mysql-app/schema.psl: rewrote 2 type names.',
   'one-line-types-app/schema.prisma: rewrote 3 type names.',
   ONE_LINE,
+  'parser-cases-app/schema.prisma: rewrote 1 type name.',
+  'parser-cases-app/src/contract.ts: rewrote 4 type helper calls.',
   'postgres-app/migrations/app/20260101T0000_initial/contract.prisma: rewrote 10 type names.',
   'postgres-app/prisma/schema.prisma: rewrote 10 type names.',
   'postgres-app/src/contract.ts: rewrote 8 type helper calls.',
@@ -41,7 +43,7 @@ const EXPECTED_STDOUT = [
   SELF_ALIAS,
   'sqlite-app/prisma/schema.prisma: rewrote 2 type names.',
   'sqlite-app/src/contract.ts: rewrote 2 type helper calls.',
-  'Changed 15 files.',
+  'Changed 17 files.',
   '',
 ].join('\n');
 
@@ -83,7 +85,7 @@ function run(script: string, dir: string, args: readonly string[] = []) {
 describe.each(Object.entries(SCRIPT_PATHS))(
   'the %s rename-removed-type-names script',
   (_, script) => {
-    it("rewrites each removed name on its own target, in schemas read from a path or a contract entry and in contracts of any extension, including unindented fields and one-line types blocks, and leaves alone Prisma 7 schema files and folders, names a schema declares or aliases in types {}, while an alias of the same name gets the new base, other targets' names, calls in strings and comments, and methods of objects that are not a builder's type", () => {
+    it("rewrites each removed name on its own target, in schemas read from a path or a contract entry and in contracts of any extension, including unindented fields and one-line types blocks, and leaves alone Prisma 7 schema files and folders, names a schema declares or aliases in types {}, while an alias of the same name gets the new base, other targets' names, schema comments and strings, and anything in a contract but a call on the builder's type helpers", () => {
       const dir = copyBefore();
       const result = run(script, dir);
       expect({ status: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
