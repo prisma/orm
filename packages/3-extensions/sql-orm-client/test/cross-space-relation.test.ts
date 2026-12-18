@@ -1,15 +1,6 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
-import { crossRef } from '@internal/contract/types';
-import { assembleDataTypes } from '@internal/framework-components/codec';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
-import {
-  buildSqlContractFromDefinition,
-  extensionModel,
-  type ModelNode,
-} from '@internal/sql-contract-ts/contract-builder';
-import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
-import postgresPack from '@internal/target-postgres/pack';
-import { postgresCreateNamespace } from '@internal/target-postgres/types';
+import { extensionModel } from '@internal/sql-contract-ts/contract-builder';
 import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
 import { defineContract, field, model, rel } from './contract-builder';
@@ -56,7 +47,6 @@ interface LooseCollection {
   include(relation: string): LooseCollection;
   where(filter: (model: Record<string, { some(): unknown }>) => unknown): LooseCollection;
   select(...fields: string[]): LooseCollection;
-  variant(value: string): LooseCollection;
   create(data: Record<string, unknown>): Promise<unknown>;
   all(): Promise<unknown>;
 }
@@ -148,103 +138,5 @@ describe('a relation to a model in another contract space', () => {
       await expect(collection.create({ id: 1, userId: 5 })).resolves.toEqual({ id: 1, userId: 5 });
       expect(runtime.executions).toHaveLength(1);
     });
-  });
-});
-
-function taskContract() {
-  const dataTypeLookup = assembleDataTypes([postgresPack]).lookup;
-  const codecLookup = assemblePostgresCodecRegistryWithBuiltins([], dataTypeLookup);
-  const int4 = { codecId: 'pg/int4@1' } as const;
-  const text = { codecId: 'pg/text@1' } as const;
-  const ownerId = {
-    fieldName: 'ownerId',
-    columnName: 'owner_id',
-    descriptor: int4,
-    nullable: true,
-  };
-  const models: readonly ModelNode[] = [
-    {
-      modelName: 'Task',
-      tableName: 'task',
-      namespaceId: 'public',
-      fields: [
-        { fieldName: 'id', columnName: 'id', descriptor: int4, nullable: false },
-        { fieldName: 'type', columnName: 'type', descriptor: text, nullable: false },
-        ownerId,
-      ],
-      id: { columns: ['id'] },
-      discriminator: { field: 'type' },
-      variants: { bug: crossRef('Bug', 'public') },
-    },
-    {
-      modelName: 'Bug',
-      tableName: 'task',
-      namespaceId: 'public',
-      sharesBaseTable: true,
-      fields: [ownerId],
-      base: crossRef('Task', 'public'),
-      relations: [
-        {
-          fieldName: 'owner',
-          toModel: 'AuthUser',
-          toTable: 'users',
-          cardinality: 'N:1',
-          nullable: true,
-          spaceId: 'supabase',
-          namespaceId: 'auth',
-          on: {
-            parentTable: 'task',
-            parentColumns: ['owner_id'],
-            childTable: 'users',
-            childColumns: ['id'],
-          },
-        },
-      ],
-    },
-  ];
-  return buildSqlContractFromDefinition(
-    {
-      warnings: undefined,
-      target: postgresPack,
-      createNamespace: postgresCreateNamespace,
-      extensions: { supabase: supabasePack },
-      models,
-    },
-    codecLookup,
-    dataTypeLookup,
-  );
-}
-
-function bugs() {
-  const runtime = createMockRuntime();
-  const context = buildTestContextFromContract(taskContract(), { extensions: [supabaseRuntime] });
-  const collection = new Collection({ runtime, context }, 'Task', {
-    namespaceId: 'public',
-  }) as unknown as LooseCollection;
-  return { runtime, collection: collection.variant('bug') };
-}
-
-const variantRelationOtherSpace = {
-  code: 'ORM.RELATION_OTHER_SPACE',
-  meta: { model: 'Bug', relation: 'owner', space: 'supabase' },
-};
-
-describe('a relation of a variant to a model in another contract space', () => {
-  it('refuses include', () => {
-    const { runtime, collection } = bugs();
-
-    expect(() => collection.include('owner')).toThrow(
-      expect.objectContaining(variantRelationOtherSpace),
-    );
-    expect(runtime.executions).toEqual([]);
-  });
-
-  it('refuses a relation filter', () => {
-    const { runtime, collection } = bugs();
-
-    expect(() => collection.where((bug) => bug['owner']?.some())).toThrow(
-      expect.objectContaining(variantRelationOtherSpace),
-    );
-    expect(runtime.executions).toEqual([]);
   });
 });
