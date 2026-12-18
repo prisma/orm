@@ -98,12 +98,12 @@ describe('the session settings of a Supabase client on a pool the application su
         const user = await db.asUser(jwt);
         await user.query(user.raw.sql`SELECT 1 AS one`.returnsRow({ one: 'pg/int4@1' }).build());
         const afterQuery = await adminSession();
-        await user
-          .transaction(async (tx) => {
+        await expect(
+          user.transaction(async (tx) => {
             await tx.query(tx.raw.sql`SELECT 1 AS one`.returnsRow({ one: 'pg/int4@1' }).build());
             throw new Error('roll back');
-          })
-          .catch(() => undefined);
+          }),
+        ).rejects.toThrow('roll back');
         const afterRollback = await adminSession();
 
         expect({ afterQuery, afterRollback }).toEqual({

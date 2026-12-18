@@ -174,9 +174,14 @@ const sessions = await admin.supabase.orm.auth.AuthSession.select('id', 'aal').a
 type AalLevel = (typeof admin.supabase.nativeEnums.auth.AalLevel)['Value'];
 ```
 
-**The admin root runs as your connection's login role.** Supabase gives the `auth` tables to `postgres`, the role in the project's connection string, and not to `service_role`, so `.supabase` does not switch role. It works on a stock project with no setup. If `DATABASE_URL` logs in as a role you created yourself, the admin root has only that role's access, which on Supabase includes nothing in `auth`: reads fail with `permission denied for table users` (sqlState `42501`). Use the project's `postgres` connection string for an app that reads `auth.*`.
+**The admin root runs as your connection's login role.** Supabase gives the `auth` tables to `postgres`, the role in the project's connection string, and not to `service_role`, so `.supabase` does not switch role. It works on a stock project with no setup. If `DATABASE_URL` logs in as a role you created yourself, the admin root has only that role's privileges. Supabase gives a new role nothing in `auth`, so unless the role has privileges on the tables you read, reads fail with `permission denied for table users` (sqlState `42501`). Use the project's `postgres` connection string for an app that reads `auth.*`.
 
-Other boundaries to respect: `asUser` / `asAnon` have **no** `.supabase`; the admin root has **no** `.transaction` (it is a separate contract-bound runtime sharing the pool — a transaction spanning both roots is out of scope); and for user *management* (creating users, password resets) prefer the Supabase Auth admin API — Supabase-internal schemas can drift across platform upgrades; direct SQL through `.supabase` is for ad-hoc admin reads. It runs as your login role, `postgres` with the project's own connection string, so writes to `auth.*` succeed too: do not write there.
+Other boundaries to respect:
+
+- `asUser` / `asAnon` have **no** `.supabase`.
+- The admin root has **no** `.transaction`: it is a separate contract-bound runtime sharing the pool, and a transaction spanning both roots is out of scope.
+- For user *management* (creating users, password resets), prefer the Supabase Auth admin API: Supabase-internal schemas can drift across platform upgrades. Direct SQL through `.supabase` is for ad-hoc admin reads.
+- It runs as your login role, `postgres` with the project's own connection string, so writes to `auth.*` succeed too: do not write there.
 
 ## Workflow — Grants
 
@@ -185,7 +190,7 @@ The concept: RLS policies are row filters on top of ordinary table privileges �
 - **Your own `public` tables need nothing.** Supabase ships `ALTER DEFAULT PRIVILEGES` on `public`, so tables created by `prisma db init` / `prisma db migrate` inherit full grants for `anon` / `authenticated` / `service_role` automatically — the same as dashboard-created tables. RLS policies are what actually protect the rows; do not add per-table grants, and do not narrow the defaults unless you have a reason.
 - **Admin reads of `auth.*` / `storage.*` need nothing either** — the admin root runs as your login role, and with the project's `postgres` connection string that role can read those tables (see *Admin reads* above).
 
-Symptom of a missing privilege: `permission denied for table …` (sqlState `42501`) instead of an empty result. On a `public` table, it means the project's default privileges were narrowed. On `auth.*` through the admin root, it means `DATABASE_URL` logs in as a role other than `postgres`.
+Symptom of a missing privilege: `permission denied for table …` (sqlState `42501`) instead of an empty result. On a `public` table, check that table's grants: the project's default privileges, or the table's own grants, were narrowed. On `auth.*` through the admin root, it means the role `DATABASE_URL` logs in as has no privileges on that table, which is the case for any role other than `postgres` that was not given them.
 
 ## Workflow — Connecting to a real Supabase project
 
@@ -230,7 +235,7 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 - [ ] Every policy target model carries `@@rls`; predicates quote camelCase columns and cast for `auth.uid()`.
 - [ ] `db.ts` uses `await supabase({ contract, url, jwksUrl | jwtSecret })`, with `contract` from `contractFromJson<Contract>(contractJson)` of `@prisma/orm-postgres/static` — exactly one JWT key source; `jwksUrl` for current projects, `jwtSecret` only for legacy HS256.
 - [ ] Queries go through a `RoleBoundDb` from `asUser` / `asAnon` / `asServiceRole`; `asUser` is awaited.
-- [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only, with `DATABASE_URL` logging in as `postgres` (the project's own connection string); no grants added.
+- [ ] `auth.*` / `storage.*` reads go through `asServiceRole().supabase` only, with `DATABASE_URL` logging in as `postgres` (the project's own connection string), or as a role that already has privileges on the tables you read; no grants added.
 - [ ] No per-table grants added for your own `public` tables — Supabase default privileges cover them; RLS does the protecting.
 - [ ] Connection is session-capable: session pooler or direct connection — never the 6543 transaction pooler.
 - [ ] Did NOT confabulate a `/control` subpath, a top-level `db.sql`, `.supabase` on non-service roles, or grant authoring in the contract.
