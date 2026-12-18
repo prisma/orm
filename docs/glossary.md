@@ -35,7 +35,7 @@ Configured via the `contract:` property in `prisma.config.ts`.
 
 A component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
 
-Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. The citext extension's contract declares the `citext` database extension, so the planner creates it and `db sign` checks a database has it.
+Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. An extension does not declare the PostgreSQL extension its types need: the application declares it in its own contract, such as `extension citext {}`, so the planner creates it in the schema the application chooses and `db sign` checks a database has it there.
 
 Configured via the `extensions` array in `prisma.config.ts`; emitted into the contract under the top-level `extensions` key. Concept-level type names (`ExtensionPackRef`, `ControlExtensionDescriptor`) keep the "pack" vocabulary.
 
