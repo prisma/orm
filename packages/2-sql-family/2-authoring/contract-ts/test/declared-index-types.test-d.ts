@@ -2,7 +2,7 @@ import type { FamilyPackRef, TargetPackRef } from '@internal/framework-component
 import { describe, expectTypeOf, test } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
-import { defineContract, field, model } from '../src/contract-builder';
+import { defineContract, field, model, rel } from '../src/contract-builder';
 import { sql } from '../src/exports/contract-builder';
 import { columnDescriptor } from './helpers/column-descriptor';
 
@@ -23,6 +23,25 @@ const target = {
 } as const satisfies TargetPackRef<'sql', 'postgres'>;
 
 const int = () => field.column(columnDescriptor('pg/int4@1'));
+
+declare const scoped: boolean;
+
+const Parent = model('Parent', { fields: { id: int().id() } }).sql({ table: 'parents' });
+const Child = model('Child', {
+  fields: { id: int().id(), pa: int(), pb: int(), pc: int() },
+  relations: {
+    a: rel.belongsTo(Parent, { from: 'pa', to: 'id' }).sql({ fk: { index: true } }),
+    b: rel.belongsTo(Parent, { from: 'pb', to: 'id' }).sql({ fk: { index: true } }),
+    c: rel.belongsTo(Parent, { from: 'pc', to: 'id' }).sql({ fk: { index: true } }),
+  },
+}).sql({
+  table: 'children',
+  indexes: [
+    { kind: 'index', fields: ['pa'], name: 'child_pa' },
+    { kind: 'index', fields: ['pb'], name: 'child_pb', where: sql`pb > 0` },
+    { kind: 'index', fields: ['pc'], name: 'child_pc', type: 'hash' },
+  ],
+});
 
 const contract = defineContract({
   ...testTypeLookups,
@@ -45,6 +64,8 @@ const contract = defineContract({
         constraints.index([cols.code], { name: 'tickets_code' }),
       ],
     })),
+    Parent,
+    Child,
     RawTicket: model('RawTicket', {
       fields: { id: int().id(), seat: int(), venue: int(), label: int(), code: int() },
     }).sql({
@@ -60,6 +81,20 @@ const contract = defineContract({
         },
         { kind: 'index', expression: sql`abs(label)`, name: 'raw_label', unique: true },
         { kind: 'index', fields: ['code'], name: 'raw_code' },
+        {
+          kind: 'index',
+          fields: ['code'],
+          map: 'raw_code_gin',
+          type: 'gin',
+          options: { fastupdate: false },
+        },
+        {
+          kind: 'index',
+          fields: ['seat'],
+          name: 'raw_scoped',
+          unique: true,
+          ...(scoped ? { where: sql`seat > 0` } : {}),
+        },
       ],
     }),
   },
@@ -71,6 +106,8 @@ type Named<Prefix extends string> = Extract<Index, { readonly prefix: Prefix }>;
 type RawIndex =
   (typeof contract)['storage']['namespaces']['public']['entries']['table']['raw_tickets']['indexes'][number];
 type RawNamed<Prefix extends string> = Extract<RawIndex, { readonly prefix: Prefix }>;
+type ChildIndex =
+  (typeof contract)['storage']['namespaces']['public']['entries']['table']['children']['indexes'][number];
 
 describe('a declared index is typed as the emitted contract types it', () => {
   test('a unique index has its columns and unique: true', () => {
@@ -119,5 +156,26 @@ describe('an index declared as a plain object is typed from what the object says
   test('a plain index has unique: false', () => {
     expectTypeOf<RawNamed<'raw_code'>['unique']>().toEqualTypeOf<false>();
     expectTypeOf<RawNamed<'raw_code'>>().not.toHaveProperty('where');
+  });
+
+  test('a unique index whose condition may be spread in is typed as partial', () => {
+    expectTypeOf<RawNamed<'raw_scoped'>['where']>().toEqualTypeOf<string>();
+  });
+
+  test('an index with a map, a type and options keeps them', () => {
+    type Gin = Extract<RawIndex, { readonly name: 'raw_code_gin' }>;
+    expectTypeOf<Gin['type']>().toEqualTypeOf<'gin'>();
+    expectTypeOf<Gin['options']>().toEqualTypeOf<{ readonly fastupdate: false }>();
+    expectTypeOf<Gin>().not.toHaveProperty('prefix');
+  });
+
+  test('only a plain index stands in for a foreign key backing index; a partial or typed one does not', () => {
+    expectTypeOf<Extract<ChildIndex, { readonly prefix: 'children_pa_idx' }>>().toBeNever();
+    expectTypeOf<
+      Extract<ChildIndex, { readonly prefix: 'children_pb_idx' }>['columns']
+    >().toEqualTypeOf<readonly ['pb']>();
+    expectTypeOf<
+      Extract<ChildIndex, { readonly prefix: 'children_pc_idx' }>['columns']
+    >().toEqualTypeOf<readonly ['pc']>();
   });
 });

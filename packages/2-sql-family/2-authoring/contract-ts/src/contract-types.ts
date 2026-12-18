@@ -872,13 +872,11 @@ type PlainIndexSpec<Constraint> = {
   readonly options: [Constraint] extends [{ readonly options: infer Options }]
     ? Options
     : undefined;
-  readonly partial: [Constraint] extends [{ readonly where: infer Where }]
-    ? [Where] extends [undefined]
+  readonly partial: 'where' extends keyof Constraint
+    ? [Constraint[keyof Constraint & 'where']] extends [undefined]
       ? false
       : true
-    : 'where' extends keyof Constraint
-      ? boolean
-      : false;
+    : false;
   readonly unique: [Constraint] extends [{ readonly unique: infer Unique }]
     ? Unique
     : 'unique' extends keyof Constraint
