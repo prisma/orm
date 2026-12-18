@@ -1,3 +1,5 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import {
   type Contract,
   type ContractSignatureRecord,
@@ -7,6 +9,7 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
   DatabaseConfigRecord,
+  LeftoverSignature,
   SpaceSigned,
   SpaceSignOutcome,
   SpaceToSign,
@@ -19,7 +22,8 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import type { FutureCase } from '@internal/utils/types';
 import { createSqlContract } from '@repo/test-utils';
-import { describe, expect, it } from 'vitest';
+import { join } from 'pathe';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signContractSpaces } from '../../src/control-api/operations/db-sign';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
 import { databaseConfig } from '../helpers/database-config';
@@ -83,6 +87,7 @@ function familySigning(
   const calls: string[] = [];
   const signed: SpaceToSign[][] = [];
   const checkedPolicies: unknown[] = [];
+  const leftoversGiven: (readonly LeftoverSignature[] | undefined)[] = [];
   const familyInstance = blindCast<
     ControlFamilyInstance<string, unknown>,
     'the family methods db sign calls'
@@ -111,20 +116,25 @@ function familySigning(
     signSpaces: async ({
       spaces,
       expectedDatabasePolicies,
+      leftoverSignatures,
     }: {
       readonly spaces: readonly SpaceToSign[];
       readonly expectedDatabasePolicies?: unknown;
+      readonly leftoverSignatures?: readonly LeftoverSignature[];
     }) => {
       calls.push('signSpaces');
       signed.push([...spaces]);
       checkedPolicies.push(expectedDatabasePolicies);
-      return outcomes(spaces);
+      leftoversGiven.push(leftoverSignatures);
+      return { outcomes: outcomes(spaces), removedSignatures: leftoverSignatures ?? [] };
     },
   });
-  return { familyInstance, calls, signed, checkedPolicies };
+  return { familyInstance, calls, signed, checkedPolicies, leftoversGiven };
 }
 
 const driver = blindCast<ControlDriverInstance<string, string>, 'never queried'>({});
+
+const MIGRATIONS_DIR = '/work/app/migrations-that-do-not-exist';
 
 const INVOCATION = { cwd: '/work/app', configPath: 'config/prisma.config.ts', dbGiven: true };
 
@@ -145,6 +155,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -183,6 +194,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -226,6 +238,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -269,6 +282,7 @@ describe('signContractSpaces', () => {
         familyInstance: family.familyInstance,
         aggregate,
         frameworkComponents: [],
+        migrationsDir: MIGRATIONS_DIR,
         invocation: INVOCATION,
       });
 
@@ -292,6 +306,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -310,6 +325,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -336,6 +352,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -373,6 +390,7 @@ describe('signContractSpaces', () => {
         familyInstance: family.familyInstance,
         aggregate,
         frameworkComponents: [],
+        migrationsDir: MIGRATIONS_DIR,
         invocation: INVOCATION,
         force: true,
       });
@@ -399,6 +417,7 @@ describe('signContractSpaces', () => {
         familyInstance: family.familyInstance,
         aggregate,
         frameworkComponents: [],
+        migrationsDir: MIGRATIONS_DIR,
         invocation: INVOCATION,
         force: true,
       });
@@ -419,6 +438,7 @@ describe('signContractSpaces', () => {
         familyInstance: family.familyInstance,
         aggregate,
         frameworkComponents: [],
+        migrationsDir: MIGRATIONS_DIR,
         invocation: INVOCATION,
         force: true,
       });
@@ -446,6 +466,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -478,6 +499,7 @@ describe('signContractSpaces', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -515,6 +537,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate: aggregateWith(space('pgvector', extContract, [INSTALL_VECTOR])),
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -538,6 +561,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate: aggregateWith(space('pgvector', extContract, [INSTALL_VECTOR])),
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -561,6 +585,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate: aggregateWith(space('pgvector', extContract, [INSTALL_VECTOR])),
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -588,6 +613,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate,
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -606,6 +632,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate: aggregateWith(space('pgvector', extContract, [INSTALL_VECTOR])),
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -647,6 +674,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate: aggregateWith(space('pgvector', extContract, [INSTALL_VECTOR])),
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -664,6 +692,7 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate: aggregateWith(space('pgvector', extContract, [INSTALL_VECTOR])),
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
@@ -694,9 +723,72 @@ describe('signContractSpaces with invariants the head ref requires', () => {
       familyInstance: family.familyInstance,
       aggregate: aggregateWith(space('pgvector', extContract, [INSTALL_VECTOR])),
       frameworkComponents: [],
+      migrationsDir: MIGRATIONS_DIR,
       invocation: INVOCATION,
     });
 
     expect(result.assertOk().spaces[1]).not.toHaveProperty('schema');
+  });
+});
+
+describe('signContractSpaces with a signature of a space the project no longer has', () => {
+  const LEFTOVER_HASH = 'a'.repeat(64);
+  let migrationsDir: string;
+
+  beforeEach(async () => {
+    migrationsDir = await mkdtemp(join(tmpdir(), 'db-sign-leftover-'));
+    await mkdir(join(migrationsDir, 'snapshots', LEFTOVER_HASH), { recursive: true });
+  });
+
+  afterEach(async () => {
+    await rm(migrationsDir, { recursive: true, force: true });
+  });
+
+  const signatures = new Map([
+    ['app', signatureAt('old-app')],
+    ['citext', signatureAt(LEFTOVER_HASH)],
+  ]);
+
+  it('removes it in the write that signs every space, and reports it', async () => {
+    const family = familySigning(signedEverySpace, () => true, signatures);
+
+    const result = await signContractSpaces({
+      driver,
+      familyInstance: family.familyInstance,
+      aggregate,
+      frameworkComponents: [],
+      migrationsDir,
+      invocation: INVOCATION,
+    });
+
+    expect({
+      given: family.leftoversGiven,
+      removed: result.ok ? result.value.removedSignatures : undefined,
+    }).toEqual({
+      given: [[{ space: 'citext', storageHash: LEFTOVER_HASH }]],
+      removed: [{ space: 'citext', storageHash: LEFTOVER_HASH }],
+    });
+  });
+
+  it('removes nothing when a space fails verification', async () => {
+    const family = familySigning(
+      signedEverySpace,
+      (contract) => contract !== extContract,
+      signatures,
+    );
+
+    const result = await signContractSpaces({
+      driver,
+      familyInstance: family.familyInstance,
+      aggregate,
+      frameworkComponents: [],
+      migrationsDir,
+      invocation: INVOCATION,
+    });
+
+    expect({
+      given: family.leftoversGiven,
+      removed: result.ok ? result.value.removedSignatures : undefined,
+    }).toEqual({ given: [undefined], removed: [] });
   });
 });

@@ -184,3 +184,14 @@ export function policyDifferenceOf(difference: {
     inForce: value(difference.inForce),
   };
 }
+
+/** A signature of a space the project no longer has, with the storage hash it held. */
+export const leftoverSignatureOutput = type({ spaceId: 'string', storageHash: 'string' });
+
+export function leftoverSignaturesOf(
+  signatures: readonly { readonly space: string; readonly storageHash: string }[] | undefined,
+): (typeof leftoverSignatureOutput.infer)[] | undefined {
+  return signatures === undefined || signatures.length === 0
+    ? undefined
+    : signatures.map(({ space, storageHash }) => ({ spaceId: space, storageHash }));
+}

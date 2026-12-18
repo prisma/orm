@@ -7,6 +7,7 @@ import type {
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
+  LeftoverSignature,
   SpaceDatabasePoliciesConflict,
   SpaceSignOutcome,
   SpaceToSign,
@@ -21,7 +22,10 @@ import {
   requireHeadRef,
   spacesInApplyOrder,
 } from '@internal/migration-tools/aggregate-planning';
-import { verifyMigration } from '@internal/migration-tools/aggregate-verification';
+import {
+  signaturesOutsideAggregate,
+  verifyMigration,
+} from '@internal/migration-tools/aggregate-verification';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -136,6 +140,8 @@ export interface ExecuteDbSignSuccess {
   readonly spaces: readonly DbSignSpaceOutcome[];
   /** The database's change policy in force: the one it records, or the default when it records none. */
   readonly changePolicy: readonly ChangeStrategy[];
+  /** The signatures of spaces the project no longer has that the sign removed. It removes them only when every space signed. */
+  readonly removedSignatures: readonly LeftoverSignature[];
 }
 
 export type ExecuteDbSignResult = Result<ExecuteDbSignSuccess, CliStructuredError>;
@@ -160,6 +166,7 @@ export async function executeDbSign<TFamilyId extends string, TTargetId extends 
     driver: options.driver,
     familyInstance,
     aggregate: loaded.value,
+    migrationsDir: options.migrationsDir,
     frameworkComponents: options.frameworkComponents,
     invocation: options.invocation,
     ...ifDefined('force', options.force),
@@ -171,6 +178,8 @@ export interface SignContractSpacesOptions<TFamilyId extends string, TTargetId e
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
   readonly aggregate: ContractSpaceAggregate;
+  /** Where the snapshot store is, which says which signatures of spaces outside the aggregate are leftover. */
+  readonly migrationsDir: string;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
   /** The command line the advice of a refusal repeats. */
   readonly invocation: CliInvocation;
@@ -203,7 +212,7 @@ function contractHashes(space: AggregateContractSpace): ContractSignatureHashes 
 }
 
 /**
- * Reads every space's signature, verifies every contract space of the aggregate against the live schema without strict mode, then writes the signature of every space that verified in one call to the family, each only while it still holds the hashes read here. A space that fails verification is reported with its schema result and keeps its signature; a space whose signature another process wrote in the meantime is reported as a conflict and keeps that signature. The family gets the spaces in the order `migrate` applies them ({@link spacesInApplyOrder}).
+ * Reads every space's signature, verifies every contract space of the aggregate against the live schema without strict mode, then writes the signature of every space that verified in one call to the family, each only while it still holds the hashes read here. When every space verified, the same call removes the leftover signatures of spaces the project no longer has ({@link signaturesOutsideAggregate}); a partial sign removes none. A space that fails verification is reported with its schema result and keeps its signature; a space whose signature another process wrote in the meantime is reported as a conflict and keeps that signature. The family gets the spaces in the order `migrate` applies them ({@link spacesInApplyOrder}).
  *
  * A space whose head ref requires invariants its contract signature does not record is refused and keeps its signature, since only running the migrations that provide them can record them.
  */
@@ -286,11 +295,21 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
       expected: signatureHashes(signatures.get(space.spaceId)),
     }));
 
+  const signsEverySpace = toSign.length === allSpaces.length;
+  const { leftover } = signsEverySpace
+    ? await signaturesOutsideAggregate({
+        aggregate,
+        signatures,
+        migrationsDir: options.migrationsDir,
+      })
+    : { leftover: [] };
+
   onProgress?.({ action: 'dbSign', kind: 'spanStart', spanId: 'sign', label: 'Signing database' });
-  const outcomes = await familyInstance.signSpaces({
+  const { outcomes, removedSignatures } = await familyInstance.signSpaces({
     driver,
     spaces: toSign,
     expectedDatabasePolicies: inForce,
+    ...(leftover.length === 0 ? {} : { leftoverSignatures: leftover }),
   });
   const read = outcomes.map(outcomeOrUnknownText);
   const unknown = read.find((outcome) => typeof outcome === 'string');
@@ -368,5 +387,6 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
           };
     }),
     changePolicy: inForce.change,
+    removedSignatures,
   });
 }

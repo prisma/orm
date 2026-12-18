@@ -12,6 +12,7 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
   FailedTypeChange,
+  LeftoverSignature,
   MigrationOperationPolicy,
   MigrationRunner,
   MigrationRunnerFailure,
@@ -201,7 +202,10 @@ export function runnerFailureFacts(
 
 export interface RunMigrationInputs<TFamilyId extends string, TTargetId extends string>
   extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>,
-    Pick<Parameters<MigrationRunner['execute']>[0], 'expectedDatabasePolicies'> {
+    Pick<
+      Parameters<MigrationRunner['execute']>[0],
+      'expectedDatabasePolicies' | 'leftoverSignatures'
+    > {
   readonly aggregate: ContractSpaceAggregate;
   /**
    * Per-space plans, keyed by `spaceId`. Produced by either the full
@@ -257,6 +261,8 @@ export interface RunMigrationValue {
    * plus invariants) so callers can render it directly without re-reading.
    */
   readonly perSpace: readonly PerSpaceExecutionEntry[];
+  /** The leftover signatures the runner says it removed. */
+  readonly removedSignatures: readonly LeftoverSignature[];
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
@@ -342,6 +348,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     policy,
     databasePolicies,
     expectedDatabasePolicies,
+    leftoverSignatures,
     action,
     contractStoring,
     contractSerializer,
@@ -383,6 +390,9 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     driver,
     perSpaceOptions,
     ...ifDefined('expectedDatabasePolicies', expectedDatabasePolicies),
+    ...(leftoverSignatures === undefined || leftoverSignatures.length === 0
+      ? {}
+      : { leftoverSignatures }),
   });
 
   if (!runnerResult.ok) {
@@ -409,6 +419,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     totalOpsPlanned,
     totalOpsExecuted,
     perSpace,
+    removedSignatures: runnerResult.value.removedSignatures ?? [],
   });
 }
 

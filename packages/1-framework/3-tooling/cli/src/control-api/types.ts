@@ -24,6 +24,7 @@ import type {
   FailedConversion,
   FailedTypeChange,
   KeepDataEdit,
+  LeftoverSignature,
   MigrationAccessChange,
   MigrationDataLoss,
   MigrationOperationSubject,
@@ -518,6 +519,10 @@ export interface DbInitSuccess {
    * See {@link PerSpaceExecutionEntry}.
    */
   readonly perSpace?: ReadonlyArray<PerSpaceExecutionEntry>;
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. Present only when there are some. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly summary: string;
 }
 
@@ -601,6 +606,10 @@ export interface DbUpdateSuccess
   readonly databasePoliciesUpdated?: readonly DatabasePolicyDifference[];
   /** The data protection settings at their `permitted` level, so an apply asks nothing about the operations they cover. Present only when some are. */
   readonly permitted?: readonly DataProtectionKey[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. Present only when there are some. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
 }
 
 /**
@@ -872,6 +881,8 @@ export interface MigrateSuccess {
   readonly pathDecision?: MigratePathDecision;
   /** The settings the run recorded as the database's policies, with the values they replaced. Present only when it recorded some. */
   readonly databasePoliciesUpdated?: readonly DatabasePolicyDifference[];
+  /** The signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
 }
 
 /** The result of `db migrate`: a failure is the structured error the command reports. */

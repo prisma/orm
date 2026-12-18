@@ -74,6 +74,26 @@ function spaceNodes(
   }));
 }
 
+/**
+ * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created.
+ */
+export function leftoverSignatureBlocks(
+  signatures: readonly { readonly space: string; readonly storageHash: string }[] | undefined,
+  tense: 'removed' | 'would remove',
+): readonly Block[] {
+  if (signatures === undefined || signatures.length === 0) return [];
+  const spaces = signatures.map(({ space }) => `"${space}"`).join(', ');
+  const one = signatures.length === 1;
+  const verb = tense === 'removed' ? 'Removed' : 'Would remove';
+  return [
+    {
+      kind: 'summary',
+      status: 'info',
+      text: `${verb} the ${one ? 'signature of space' : 'signatures of spaces'} ${spaces}, which this project no longer has. What ${one ? 'that space' : 'those spaces'} created in the database stays.`,
+    },
+  ];
+}
+
 function destructiveWarningBlocks(hasDestructive: boolean): readonly Block[] {
   return hasDestructive
     ? [
@@ -287,6 +307,7 @@ function planBlocks(
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...questionBlocks(result),
+    ...leftoverSignatureBlocks(result.signaturesToRemove, 'would remove'),
     {
       kind: 'fields',
       rows: [
@@ -386,6 +407,7 @@ function applyBlocks(
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...permittedStatementBlocks(result),
     ...fallbackSignatureBlocks(result),
+    ...leftoverSignatureBlocks(result.removedSignatures, 'removed'),
     ...(advanced === null || advanced === undefined
       ? []
       : [

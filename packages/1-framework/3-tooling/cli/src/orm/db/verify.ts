@@ -1,5 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type {
+  LeftoverSignature,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -36,7 +37,7 @@ import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { type DbVerifyOutput, spaceSchemaOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
-import { type TargetOutput, targetOf } from '../output/shapes';
+import { leftoverSignaturesOf, type TargetOutput, targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
 import {
   readEmittedContract,
@@ -255,6 +256,7 @@ function verifyOutput(inputs: {
         readonly unclaimed: readonly string[];
       }
     | undefined;
+  readonly leftoverSignatures?: readonly LeftoverSignature[];
 }): DbVerifyOutput {
   const { verified, schema } = inputs;
   const signature = verified?.signature;
@@ -288,6 +290,7 @@ function verifyOutput(inputs: {
       verified?.missingCodecs === undefined ? undefined : [...verified.missingCodecs],
     ),
     ...ifDefined('codecCoverageSkipped', verified?.codecCoverageSkipped),
+    ...ifDefined('leftoverSignatures', leftoverSignaturesOf(inputs.leftoverSignatures)),
   };
 }
 
@@ -347,10 +350,25 @@ function headerBlock(inputs: {
   };
 }
 
+/** Says that the database still holds signatures of spaces the project no longer has, and what removes them. */
+function leftoverSignatureNote(signatures: readonly LeftoverSignature[]): readonly Block[] {
+  if (signatures.length === 0) return [];
+  const one = signatures.length === 1;
+  const spaces = signatures.map(({ space }) => `"${space}"`).join(', ');
+  return [
+    {
+      kind: 'summary',
+      status: 'info',
+      text: `The database still has the ${one ? 'signature of space' : 'signatures of spaces'} ${spaces}, which this project no longer has. The next command that writes signatures (a db migrate that applies a migration, or db sign) removes ${one ? 'it' : 'them'}.`,
+    },
+  ];
+}
+
 function verifyPresentations(inputs: {
   readonly document: DbVerifyDocument;
   readonly output: DbVerifyOutput;
   readonly header: Block;
+  readonly leftoverSignatures?: readonly LeftoverSignature[];
 }): Presentations {
   const document = inputs.document;
   const warnings = document.schema?.warnings ?? [];
@@ -412,6 +430,7 @@ function verifyPresentations(inputs: {
       ...(document.warning === undefined
         ? []
         : [{ kind: 'summary' as const, status: 'warn' as const, text: document.warning }]),
+      ...leftoverSignatureNote(inputs.leftoverSignatures ?? []),
     ],
     json: () => inputs.output,
   };
@@ -783,11 +802,17 @@ export function createDbVerifyCommand(
             contract: verified.contract,
             verified,
             schema: undefined,
+            leftoverSignatures: aggregate.value.leftoverSignatures,
           });
           return ok(
             ctx.present(
               { data: output, exitCode: 0 },
-              verifyPresentations({ document, output, header }),
+              verifyPresentations({
+                document,
+                output,
+                header,
+                leftoverSignatures: aggregate.value.leftoverSignatures,
+              }),
             ),
           );
         }
@@ -847,11 +872,17 @@ export function createDbVerifyCommand(
           contract: verified.contract,
           verified,
           schema: { results: aggregate.value.schemaResults, unclaimed: combined.unclaimed },
+          leftoverSignatures: aggregate.value.leftoverSignatures,
         });
         return ok(
           ctx.present(
             { data: output, exitCode: 0 },
-            verifyPresentations({ document, output, header }),
+            verifyPresentations({
+              document,
+              output,
+              header,
+              leftoverSignatures: aggregate.value.leftoverSignatures,
+            }),
           ),
         );
       } catch (error) {

@@ -4,6 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   createControlStack,
+  type LeftoverSignature,
   sameContractSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -55,8 +56,10 @@ import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { type DbSignOutput, type DbSignSpaceResult, schemaIssueOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
+import { leftoverSignaturesOf } from '../output/shapes';
 import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
+import { leftoverSignatureBlocks } from './migration-blocks';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
 import {
   databaseRefusedWhy,
@@ -107,6 +110,7 @@ interface DbSignDocument {
   readonly summary: string;
   readonly spaces: readonly SignedOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
+  readonly removedSignatures: readonly LeftoverSignature[];
 }
 
 /** The contract that was signed, as the bytes the snapshot store keeps. */
@@ -405,6 +409,7 @@ function signPresentations(inputs: {
       inputs.header,
       { kind: 'tree', roots: document.spaces.map(spaceNode) },
       { kind: 'summary', status: 'ok', text: document.summary },
+      ...leftoverSignatureBlocks(document.removedSignatures, 'removed'),
       ...(inputs.advanced === null
         ? [
             {
@@ -858,8 +863,13 @@ export function createDbSignCommand(
           summary: signSummary(spaces),
           spaces: spaces.filter(isSigned),
           advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
+          removedSignatures: signed.value.removedSignatures,
         };
-        const output: DbSignOutput = { spaces: results.map(signedSpaceOf), advancedRefs };
+        const output: DbSignOutput = {
+          spaces: results.map(signedSpaceOf),
+          advancedRefs,
+          ...ifDefined('removedSignatures', leftoverSignaturesOf(signed.value.removedSignatures)),
+        };
         return ok(
           ctx.present(
             {

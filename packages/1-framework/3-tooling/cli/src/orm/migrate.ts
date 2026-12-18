@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { Contract } from '@internal/contract/types';
-import { createControlStack } from '@internal/framework-components/control';
+import { createControlStack, type LeftoverSignature } from '@internal/framework-components/control';
 import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
@@ -68,7 +68,7 @@ import {
   rerunFlags,
 } from '../utils/printed-command';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
-import { perSpaceBlocks } from './db/migration-blocks';
+import { leftoverSignatureBlocks, perSpaceBlocks } from './db/migration-blocks';
 import { prepareMigrationRun } from './db/prepare';
 import {
   advanceRefAfterChange,
@@ -146,6 +146,7 @@ function showPresentations(inputs: {
   readonly database: string | undefined;
   readonly from: string | undefined;
   readonly to: string | undefined;
+  readonly signaturesToRemove: readonly LeftoverSignature[] | undefined;
 }): Presentations {
   const { document, graph, runList, output } = inputs;
   const count = document.migrations.length;
@@ -180,6 +181,7 @@ function showPresentations(inputs: {
             },
             { kind: 'drawing' as const, lines: toneDrawing(runList.join('\n')) },
           ]),
+      ...leftoverSignatureBlocks(inputs.signaturesToRemove, 'would remove'),
     ],
     json: () => output,
   };
@@ -215,6 +217,7 @@ function applyPresentations(inputs: {
       },
       { kind: 'summary', status: 'ok', text: success.summary },
       ...(success.perSpace.length === 0 ? [] : perSpaceBlocks(success.perSpace, 'apply')),
+      ...leftoverSignatureBlocks(success.removedSignatures, 'removed'),
       ...(advanced === null
         ? []
         : [
@@ -377,6 +380,7 @@ export function createMigrateCommand(
           pathDecision: plan.pathDecision,
           advancedRef:
             plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
+          signaturesToRemove: plan.signaturesToRemove,
         });
         return ok(
           ctx.present(
@@ -393,6 +397,7 @@ export function createMigrateCommand(
                   : undefined,
               from: args.flags.from,
               to: args.flags.to,
+              signaturesToRemove: plan.signaturesToRemove,
             }),
           ),
         );

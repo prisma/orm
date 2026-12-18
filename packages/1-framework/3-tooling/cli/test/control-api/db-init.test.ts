@@ -1,3 +1,5 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import type { Contract } from '@internal/contract/types';
 import {
   type ControlAdapterInstance,
@@ -10,7 +12,8 @@ import {
   type TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { notOk, ok } from '@internal/utils/result';
-import { describe, expect, it, vi } from 'vitest';
+import { join } from 'pathe';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
 import { databaseConfig } from '../helpers/database-config';
 import { stubContractSerializer } from './contract-serializer-stub';
@@ -41,59 +44,116 @@ const dummyContract = {
 } as unknown as Contract;
 
 describe('executeDbInit', () => {
-  describe('the check for rows of spaces the project does not declare', () => {
-    const signature = { storageHash: 'other', profileHash: 'other', invariants: [], meta: {} };
-    const migrations = {
-      createPlanner: () => ({
-        plan: vi.fn().mockReturnValue({
-          kind: 'success',
-          appliedStatements: [],
-          plan: { targetId: 'postgres', destination: { storageHash: 'dest' }, operations: [] },
-        }),
-      }),
-      createRunner: () => ({
-        execute: vi.fn().mockResolvedValue(
-          ok({
-            perSpaceResults: [
-              { space: 'app', value: { operationsPlanned: 0, operationsExecuted: 0 } },
-            ],
-          }),
-        ),
-      }),
-    } as unknown as TargetMigrationsCapability<
-      'sql',
-      'postgres',
-      ControlFamilyInstance<'sql', unknown>
-    >;
+  describe('signatures of spaces the project does not have', () => {
+    const LEFTOVER_HASH = 'a'.repeat(64);
+    const UNKNOWN_HASH = 'b'.repeat(64);
+    const signatureAt = (storageHash: string) => ({
+      storageHash,
+      profileHash: storageHash,
+      invariants: [],
+      meta: {},
+    });
+    let migrationsDir: string;
 
-    function applyWithRowOf(space: string) {
-      return executeDbInit({
+    beforeEach(async () => {
+      migrationsDir = await mkdtemp(join(tmpdir(), 'db-init-leftover-'));
+      await mkdir(join(migrationsDir, 'snapshots', LEFTOVER_HASH), { recursive: true });
+    });
+
+    afterEach(async () => {
+      await rm(migrationsDir, { recursive: true, force: true });
+    });
+
+    function runWithSignatures(
+      signatures: ReadonlyMap<string, ReturnType<typeof signatureAt>>,
+      mode: 'plan' | 'apply' = 'apply',
+    ) {
+      const execute = vi.fn(async (options: { readonly leftoverSignatures?: unknown }) =>
+        ok({
+          perSpaceResults: [
+            { space: 'app', value: { operationsPlanned: 0, operationsExecuted: 0 } },
+          ],
+          removedSignatures: options.leftoverSignatures ?? [],
+        }),
+      );
+      const migrations = {
+        createPlanner: () => ({
+          plan: vi.fn().mockReturnValue({
+            kind: 'success',
+            appliedStatements: [],
+            plan: { targetId: 'postgres', destination: { storageHash: 'dest' }, operations: [] },
+          }),
+        }),
+        createRunner: () => ({ execute }),
+      } as unknown as TargetMigrationsCapability<
+        'sql',
+        'postgres',
+        ControlFamilyInstance<'sql', unknown>
+      >;
+      const result = executeDbInit({
         invocation: TEST_INVOCATION,
         driver: createMockDriver(),
         adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
         familyInstance: {
           ...createMockFamilyInstance(),
-          readAllSignatures: async () => new Map([[space, signature]]),
+          readAllSignatures: async () => signatures,
           readDatabaseConfig: async () => databaseConfig(),
           signatureLocation: 'prisma.signatures',
         } as unknown as ControlFamilyInstance<'sql', unknown>,
         contract: dummyContract,
-        mode: 'apply',
+        mode,
         migrations,
         frameworkComponents: [],
         contractSerializer: stubContractSerializer,
-        migrationsDir: '/tmp/__test-db-init-migrations',
+        migrationsDir,
         targetId: 'postgres',
       });
+      return { result, execute };
     }
 
-    it("counts the row of the space for Prisma's own tables as declared", async () => {
-      expect((await applyWithRowOf(PRISMA_CONTRACT_SPACE_ID)).ok).toBe(true);
+    it("counts the signature of the space for Prisma's own tables as the project's", async () => {
+      const { result, execute } = runWithSignatures(
+        new Map([[PRISMA_CONTRACT_SPACE_ID, signatureAt(UNKNOWN_HASH)]]),
+      );
+      expect((await result).ok).toBe(true);
+      expect(execute.mock.calls[0]?.[0]).not.toHaveProperty('leftoverSignatures');
     });
 
-    it('refuses a row of a space nothing declares', async () => {
-      await expect(applyWithRowOf('cipher')).rejects.toMatchObject({
+    it('removes a leftover signature in the apply and reports it', async () => {
+      const { result, execute } = runWithSignatures(
+        new Map([['pgvector', signatureAt(LEFTOVER_HASH)]]),
+      );
+      const value = await result;
+      expect(execute.mock.calls[0]?.[0]).toMatchObject({
+        leftoverSignatures: [{ space: 'pgvector', storageHash: LEFTOVER_HASH }],
+      });
+      expect(value.ok && value.value.removedSignatures).toEqual([
+        { space: 'pgvector', storageHash: LEFTOVER_HASH },
+      ]);
+    });
+
+    it('says in a dry run which leftover signatures an apply would remove', async () => {
+      const { result, execute } = runWithSignatures(
+        new Map([['pgvector', signatureAt(LEFTOVER_HASH)]]),
+        'plan',
+      );
+      const value = await result;
+      expect(execute).not.toHaveBeenCalled();
+      expect(value.ok && value.value.signaturesToRemove).toEqual([
+        { space: 'pgvector', storageHash: LEFTOVER_HASH },
+      ]);
+    });
+
+    it('refuses a signature whose contract the repository does not hold, naming both causes', async () => {
+      const { result } = runWithSignatures(new Map([['cipher', signatureAt(UNKNOWN_HASH)]]));
+      const refused = result.then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(await refused).toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        why: expect.stringContaining('another version of this project'),
+        fix: expect.stringContaining(join('snapshots', UNKNOWN_HASH)),
         meta: { violations: [{ kind: 'orphanSignature', spaceId: 'cipher' }] },
       });
     });

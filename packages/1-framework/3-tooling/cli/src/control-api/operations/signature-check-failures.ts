@@ -1,6 +1,8 @@
+import { CONTRACT_SNAPSHOTS_DIRNAME } from '@internal/framework-components/control';
 import type { ContractSignatureCheckResult } from '@internal/migration-tools/aggregate-verification';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
+import { join } from 'pathe';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
@@ -9,7 +11,11 @@ export function mapSignatureCheckFailures(
   appSpaceId: string,
   section: {
     readonly perSpace: ReadonlyMap<string, ContractSignatureCheckResult>;
-    readonly orphanSignatures: readonly { readonly spaceId: string; readonly row: unknown }[];
+    /** Signatures of spaces outside the aggregate whose contract the repository does not hold. */
+    readonly orphanSignatures: readonly {
+      readonly spaceId: string;
+      readonly row: { readonly storageHash: string };
+    }[];
   },
   migrationsDir: string,
   invocation: CliInvocation | undefined,
@@ -47,7 +53,8 @@ export function mapSignatureCheckFailures(
     violations.push({
       kind: 'orphanSignature',
       spaceId: orphan.spaceId,
-      remediation: `Add the corresponding extension to \`extensions\` in \`prisma.config.ts\`, or delete the orphan contract signature row for "${orphan.spaceId}".`,
+      remediation: unknownSignatureAdvice(orphan.spaceId, orphan.row.storageHash, migrationsDir)
+        .remedy,
     });
   }
   if (violations.length === 0) return null;
@@ -62,4 +69,19 @@ export function mapSignatureCheckFailures(
     docsUrl: 'https://pris.ly/contract-spaces',
     meta: { violations },
   });
+}
+
+/**
+ * Why a signature of a space this project does not have, whose contract the repository does not hold, is there, and what to do about each cause.
+ */
+export function unknownSignatureAdvice(
+  spaceId: string,
+  storageHash: string,
+  migrationsDir: string,
+): { readonly causes: string; readonly remedy: string } {
+  const snapshotDir = join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME, storageHash);
+  return {
+    causes: `Either another version of this project uses this database and has space "${spaceId}", or this repository once had the space and its contract snapshot \`${snapshotDir}/\` is missing, for example never committed or deleted.`,
+    remedy: `If another version of this project uses this database, deploy the version that has space "${spaceId}". If this repository once had the space, restore \`${snapshotDir}/\` from version control; the next command that writes signatures (a \`db migrate\` that applies a migration, or \`db sign\`) then removes the signature.`,
+  };
 }

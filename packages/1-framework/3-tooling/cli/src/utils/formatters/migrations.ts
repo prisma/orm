@@ -1,5 +1,6 @@
 import type {
   DatabasePolicyDifference,
+  LeftoverSignature,
   MigrationSubjectJson,
   OperationPreview,
 } from '@internal/framework-components/control';
@@ -126,6 +127,10 @@ export interface MigrationCommandResult {
   readonly removedNamespaces?: readonly RemovedNamespaceJson[];
   /** `db update --dry-run` only: the namespaces the destination adds, which a rename of a removed one may name. */
   readonly addedNamespaces?: readonly string[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly advancedRef?: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef?: { readonly name: string; readonly hash: string } | null;
   /** The run's one-line outcome, for people. */
