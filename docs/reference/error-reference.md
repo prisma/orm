@@ -1399,6 +1399,10 @@ A mutation that expected the database to return a row got none: `create()`/`upse
 
 A valid ORM operation, including a nested relation mutation, is used where it is not supported; `reason`, when set, says why. `reason: 'required-foreign-key'` means the operation would set a foreign key that is not nullable to null, such as `disconnect()` on a required relation or `deleteFirst()` on a relation the record holds a required key for; `model` and `fields` name that key.
 
+### ORM.RELATION_OTHER_SPACE
+
+A query follows a relation whose target model is in another contract space, such as a relation to Supabase's `auth.AuthUser`. Such a relation exists so the database enforces its foreign key; querying across contract spaces is not supported, so the ORM refuses to follow it with `include()`, a relation filter in `where()`, or a nested write, and sends no statement. Queries on the model that do not follow the relation work as usual. The contract's types already type such a relation as `never`, so a typed call is a compile error; this error is for calls that bypass the types. Payload: `model`, `relation`, `space`.
+
 ### ORM.RELATION_ROW_MISSING
 
 A nested `connect()` or `disconnect()` found no row matching its criterion on the related model. Payload: `kind`, `relation`.

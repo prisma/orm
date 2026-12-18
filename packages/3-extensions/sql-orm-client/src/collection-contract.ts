@@ -577,6 +577,7 @@ export interface ResolvedThrough extends ContractRelationThrough {
 export interface ResolvedRelation {
   readonly to: string;
   readonly toNamespace: string;
+  readonly toSpace?: string;
   readonly cardinality: RelationCardinalityTag | undefined;
   readonly on: {
     readonly localFields: readonly string[];
@@ -638,6 +639,7 @@ export function resolveIncludeRelation(
       { meta: { model: baseModelName, relation: relationName } },
     );
   }
+  assertRelationInThisSpace(declaringModelName, relationName, relation);
   const { localFields, targetFields } = relation.on;
   if (localFields.length === 0 || localFields.length !== targetFields.length) {
     throw new InvariantError(
@@ -726,6 +728,19 @@ function hasExecutionCreateDefault(
   );
 }
 
+export function assertRelationInThisSpace(
+  modelName: string,
+  relationName: string,
+  relation: ResolvedRelation,
+): void {
+  if (relation.toSpace === undefined) return;
+  throw ormError(
+    'ORM.RELATION_OTHER_SPACE',
+    `Relation "${relationName}" on model "${modelName}" points to a model in contract space "${relation.toSpace}". Querying across contract spaces is not supported: the database enforces the foreign key, but a query cannot follow it.`,
+    { meta: { model: modelName, relation: relationName, space: relation.toSpace } },
+  );
+}
+
 const modelRelationsCache = new WeakMap<object, Map<string, Record<string, ResolvedRelation>>>();
 
 export function resolveModelRelations(
@@ -776,6 +791,7 @@ export function resolveModelRelations(
     resolved[name] = {
       to: rel.to.model,
       toNamespace: rel.to.namespace,
+      ...ifDefined('toSpace', rel.to.space),
       cardinality: parseRelationCardinality(rel.cardinality),
       on: {
         localFields: blindCast<readonly string[], 'relation localFields array was validated above'>(
