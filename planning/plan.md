@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 6 (67%) | `███████░░░` | 1 | 1 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 8 of 9 (89%) | `█████████░` | 1 | 0 |
-| Work found along the way | 8 of 20 (40%) | `████░░░░░░` | 7 | 5 |
+| Work found along the way | 8 of 20 (40%) | `████░░░░░░` | 8 | 4 |
 | Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| **All streams** | **54 of 70 (77%)** | `████████░░` | **10** | **6** |
+| **All streams** | **54 of 70 (77%)** | `████████░░` | **11** | **5** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -125,7 +125,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 8 of 20 Must projects done (40%). 7 in progress (rows 8, 9, 10, 13, 18, 20, 22), 5 not started (rows 14, 16, 21, 23, 24).
+**GA readiness:** 8 of 20 Must projects done (40%). 8 in progress (rows 8, 9, 10, 13, 18, 20, 22, 23), 4 not started (rows 14, 16, 21, 24).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -154,7 +154,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 20 | 🔄 | Measure how long TypeScript takes to check a Prisma 8 project with a large schema, before the types are frozen at 8.0. Prisma 8's types lean on conditional types, which can make type checking slow on large schemas, and a fix that changes a public type is breaking after 8.0. Today nothing measures it: prisma/type-benchmarks (attest, with CI on instantiation counts and `tsc` time) still tests Prisma 6.15, and prisma/orm has only one-off counts in decision records such as ADR 270. The release candidate's design asked for this before the type freeze (`projects/prisma-8-rc1/design-notes.md`) and it was never built | Must | Serhii | In progress (2026-12-17): Serhii is building the type-check benchmarks. |  |
 | 21 | ⏳ | Re-run the database benchmark against the current release candidate before GA. prisma/prisma-orm-benchmarks (Prisma 8, Prisma 7, Drizzle and raw `pg` over 13 HTTP endpoints under k6) is pinned to `@prisma/orm-postgres` `8.0.0-rc.8` and was last run on 2026-08-31; it runs by hand and has no CI. A runtime slowdown can be fixed in any 8.x, so GA needs only a check that nothing has slowed since August | Must | Will | Not started. |  |
 | 22 | 🔄 1/4 | Indexes keep their sort order (`DESC`, `NULLS FIRST`/`LAST`). An index in the SQL contract is only a list of columns, so `contract infer` drops `DESC`, `db sign` accepts a database whose index order differs, and recreating the index from the contract makes it ascending with no warning. Needs sort order in the contract, PSL (`@@index([createdAt(sort: Desc)])`), TypeScript authoring, PostgreSQL and MySQL introspection, comparison and DDL, and the storage hash | Must | Serhii | Slice 1 of 4 merged 2026-12-17 (prisma/orm#31444): the contract, PSL and PostgreSQL carry `DESC` and `NULLS` ordering. TypeScript authoring and the rest follow (`projects/index-sort-order/plan.md`). Adding it after 8.0 would make `db verify` start rejecting databases it accepts today | Merge slices 2 to 4 |
-| 23 | ⏳ | Audit and clean up old Drive projects, `gotchas.md`, `deferred.md` and similar files across the repository: close or delete finished projects, and turn open items into tickets or drop them | Must | Will | Not started. On main: 48 folders under `projects/`, 6 `gotchas` or `deferred` files | Inventory every such file and folder, then decide each one |
+| 23 | 🔄 | Audit and clean up old Drive projects, `gotchas.md`, `deferred.md` and similar files across the repository: close or delete finished projects, and turn open items into tickets or drop them | Must | Will | Started 2026-12-18 by session `repo-cleanup-audit`. On main: 48 folders under `projects/`, 6 `gotchas` or `deferred` files | Inventory every such file and folder, then decide each one |
 | 24 | ⏳ | A value for the database's current time, such as `fns.now()`, usable wherever a value is written (client, query builder, migration backfills); each adapter writes its own SQL. Today a PostgreSQL backfill that touches an `@onUpdate(now())` field stamps rows with the time the migration was compiled, and each recompile changes the migration's hash. `@onUpdate(now())` keeps using the application's clock | Must | Serhii | Not started, no ticket. Four docs pages work around it | Serhii designs it and files the ticket |
 | 25 | ⏳ | A renamed type name keeps a `type.*` helper that an editor shows as deprecated, on every database. The compatibility policy keeps a replaced GA API, marked deprecated, until the next major. Today the MongoDB TypeScript builder drops the helper of a deprecated name, and the SQL builder keeps it without marking it. It must change before the first rename after release 8.0 | Not decided | Will | Not started, no ticket. Found while removing the deprecated names (row 12). | Decide whether it is needed for GA |
 | 26 | ⏳ | The Supabase extension's admin client, `db.asServiceRole().supabase`, may not be able to read the `auth` tables on a real Supabase project. ADR 237 says `service_role` has privileges on `auth`; the shipped skill (`skills/prisma-8/references/supabase.md`) says it has none and tells users to run `GRANT` statements that, by Supabase's own troubleshooting page, change nothing when run as `postgres`. It also asks users to change grants by hand | Later | Will | Not started. Found by faust-64 on 2026-12-17; not yet tested on a live Supabase project. Will: fix it later. Supabase is Early Access at 8.0. | Test on a live Supabase project; if confirmed, correct ADR 237, the skill and the extension's docs, and decide what the admin client does instead (Supabase documents a `security definer` function owned by `postgres`) |

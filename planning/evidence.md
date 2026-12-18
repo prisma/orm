@@ -204,3 +204,5 @@ The earlier refresh's header said 2026-12-01, 20:30 UTC; it ran on 2026-11-30 at
 - Totals: stream 6 now 7 done, 7 in progress, 5 not started; all streams 53 done, 10 in progress, 6 not started.
 - Stream 6 row 26 (added later the same day): faust-64 found, during the cross-space query research, that ADR 237 and `skills/prisma-8/references/supabase.md` disagree on whether `service_role` can read `auth`, and that the skill's `GRANT` advice does nothing when run as `postgres` (https://supabase.com/kb/troubleshooting/permission-errors-when-granting-custom-roles-access-to-the-auth-schema). Not tested on a live project. Placed Later: Will said to fix it later.
 - Stream 6 row 11: handed to Serhii to decide (Will, 2026-12-17). The shared JSON check that MySQL, MariaDB and MongoDB use was found by the session `value-decisions`.
+
+- 2026-12-18: stream 6 row 23 (repository clean-up audit) started by session `repo-cleanup-audit` (local_d2b7f195-7048-4778-bf29-8f3f8e0500ca), cut from main.
