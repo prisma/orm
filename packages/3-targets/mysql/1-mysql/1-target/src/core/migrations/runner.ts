@@ -505,22 +505,24 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return okVoid();
   }
 
-  /** Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. */
+  /**
+   * Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. Every space has committed by then, so a removal that fails does not fail the run: it removes none, and the caller, told none was removed, says the rows stay for the next write.
+   */
   async #removeLeftoverSignatures(
     driver: Driver,
     signatures: readonly LeftoverSignature[],
   ): Promise<readonly LeftoverSignature[]> {
     if (signatures.length === 0) return [];
-    await driver.query('START TRANSACTION');
-    let removed: readonly LeftoverSignature[];
     try {
-      removed = await this.family.removeLeftoverSignatures({ driver, signatures });
+      await driver.query('START TRANSACTION');
+      const removed = await this.family.removeLeftoverSignatures({ driver, signatures });
+      await driver.query('COMMIT');
+      return removed;
     } catch (error) {
+      if (isInvariantError(error)) throw error;
       await driver.query('ROLLBACK').catch(() => undefined);
-      throw error;
+      return [];
     }
-    await driver.query('COMMIT');
-    return removed;
   }
 
   /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the signature write has. */

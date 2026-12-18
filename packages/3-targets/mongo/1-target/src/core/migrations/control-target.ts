@@ -27,6 +27,7 @@ import type { MongoContract } from '@internal/mongo-contract';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
 import createCollectionsMetadata from '../../../migrations/20261214T1200_create_prisma_collections/migration.json' with {
@@ -104,7 +105,9 @@ function signatureMovedByAnotherRun(
   return undefined;
 }
 
-/** Removes each leftover signature, while it holds the hash given, after the last space; never the Prisma contract space's. */
+/**
+ * Removes each leftover signature, while it holds the hash given, after the last space; never the Prisma contract space's. Every space has written its signature by then, so a delete that fails does not fail the run: the removal stops there, and the caller, told which rows were removed, says the others stay for the next write.
+ */
 async function removeLeftoverSignatures(
   prismaCollectionOps: PrismaCollectionOperations,
   signatures: readonly LeftoverSignature[],
@@ -112,8 +115,13 @@ async function removeLeftoverSignatures(
   const removed: LeftoverSignature[] = [];
   for (const signature of signatures) {
     if (isPrismaContractSpace(signature.space)) continue;
-    if (await prismaCollectionOps.deleteSignature(signature.space, signature.storageHash)) {
-      removed.push(signature);
+    try {
+      if (await prismaCollectionOps.deleteSignature(signature.space, signature.storageHash)) {
+        removed.push(signature);
+      }
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      break;
     }
   }
   return removed;

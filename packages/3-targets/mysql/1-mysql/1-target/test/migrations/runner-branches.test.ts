@@ -17,6 +17,8 @@ type Op = SqlMigrationPlanOperation<MysqlPlanTargetDetails>;
 
 interface Scenario {
   readonly signature?: Partial<ContractSignatureRecord> | null;
+  /** Whether removing the leftover signatures throws. */
+  readonly removalFails?: boolean;
   readonly holds?: (sql: string) => boolean;
   readonly casWins?: boolean;
   readonly verifies?: boolean;
@@ -110,6 +112,7 @@ function setup(scenario: Scenario) {
       readonly signatures: readonly { readonly space: string }[];
     }) {
       events.push('removeLeftoverSignatures');
+      if (scenario.removalFails === true) throw new Error('connection lost');
       return signatures;
     },
   } as unknown as SqlControlFamilyInstance;
@@ -469,6 +472,18 @@ describe('the MySQL migration runner, applying', () => {
         'COMMIT',
         'SELECT RELEASE_LOCK',
       ],
+    });
+  });
+
+  it('reports the apply as applied, removing nothing, when the removal fails after the spaces committed', async () => {
+    const applied = run({ signature: {}, removalFails: true }, { origin: { storageHash: ORIGIN } });
+    const result = await applied.execute([{ space: 'pgvector', storageHash: 'h' }]);
+    expect({
+      removed: result.ok ? result.value.removedSignatures : result.failure.code,
+      events: applied.events.filter((event) => /removeLeftover|ROLLBACK|RELEASE_LOCK/.test(event)),
+    }).toEqual({
+      removed: [],
+      events: ['removeLeftoverSignatures', 'ROLLBACK', 'SELECT RELEASE_LOCK'],
     });
   });
 

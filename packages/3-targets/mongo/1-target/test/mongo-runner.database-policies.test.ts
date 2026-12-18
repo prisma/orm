@@ -80,6 +80,8 @@ class PrismaCollectionsStore {
   missing: readonly string[] = [];
   /** The storage hash of each signature of a space other than the one the run applies. */
   readonly otherSignatures = new Map<string, string>();
+  /** Whether deleting a signature throws. */
+  deleteFails = false;
 
   constructor(
     public signature: ContractSignatureRecord | null = null,
@@ -112,6 +114,7 @@ class PrismaCollectionsStore {
       return true;
     },
     deleteSignature: async (space, storageHash) => {
+      if (this.deleteFails) throw new Error('connection lost');
       if (this.otherSignatures.get(space) !== storageHash) return false;
       this.otherSignatures.delete(space);
       return true;
@@ -509,6 +512,33 @@ describe('MongoMigrationRunner database policies', () => {
       removed: result.assertOk().removedSignatures,
       left: [...store.otherSignatures.keys()],
     }).toEqual({ removed: [{ space: 'pgvector', storageHash: 'leftover-hash' }], left: [] });
+  });
+
+  it('reports the run as applied, removing nothing, when deleting a leftover signature fails after the space was signed', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+    store.otherSignatures.set('pgvector', 'leftover-hash');
+    store.deleteFails = true;
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      undefined,
+      [{ space: 'pgvector', storageHash: 'leftover-hash' }],
+    );
+
+    expect({
+      removed: result.assertOk().removedSignatures,
+      signature: store.signature?.storageHash,
+      left: [...store.otherSignatures.keys()],
+    }).toEqual({ removed: [], signature: DEST, left: ['pgvector'] });
   });
 
   it('reports policies that become unreadable during a run that records policies as corrupt policies', async () => {
