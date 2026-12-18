@@ -2,13 +2,16 @@ import type { Contract } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
+  AndExpr,
   type AnyExpression,
   ColumnRef,
+  LockingClause,
   type ProjectionItem,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
+import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   hasContractCapability,
@@ -34,13 +37,15 @@ import { ormError } from '../orm-errors';
 import { variantReturning } from '../query-plan-source';
 import type { ParsedMutationInput, ParsedRelationMutation } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
-import type { CollectionState } from '../types';
+import { type CollectionState, emptyState } from '../types';
 import { rowIdentity } from '../written-keys';
 import { requireRowsThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
 import { DeletedRows } from './deleted-rows';
 import type { ColumnMapping, NodeId } from './edge';
-import { FilterData } from './filter-data';
+import { ExistingRowCheck } from './existing-row-check';
+import { FilterCheck } from './filter-check';
+import { FilterData, keyCondition } from './filter-data';
 import { Find } from './find';
 import { Graph } from './graph';
 import { addIncludeNodes, identityMissing } from './include-nodes';
@@ -368,9 +373,13 @@ export function createAllGraph(
       rows,
       () => [],
     );
+    refuseFilteredSkipWithoutReturning(collection, method);
   }
   if (returns === 'rows') {
     requireIdentityColumnsForIncludes(collection);
+  }
+  if (returns === 'count') {
+    requireKeysToCheckCountedRows(collection, rows);
   }
   b.graph.setResult(
     insertRows(b, modelOf(collection), rows, {
@@ -383,7 +392,18 @@ export function createAllGraph(
       },
       returns,
       shape: shapeOf(collection),
-      afterWrite: undefined,
+      afterWrite: (inserted) =>
+        addFilterCheck(
+          b,
+          collection,
+          inserted,
+          identityColumnsOf(collection),
+          returns === 'rows' ? 'createAll()' : 'createAndCount()',
+          {
+            operation: rows.length === 1 ? 'create' : 'createAll',
+            modelName: collection.modelName,
+          },
+        ),
     }),
   );
   return b.graph;
@@ -406,6 +426,11 @@ export function createGraph(
         returns: 'rows',
         shape: shapeOf(collection),
         variantValue: collection.state.variantValue,
+        checkWritten: (inserted) =>
+          addFilterCheck(b, collection, inserted, identityColumnsOf(collection), 'create()', {
+            operation: 'create',
+            modelName: collection.modelName,
+          }),
       },
     ),
   );
@@ -447,6 +472,7 @@ export function createAllVariantGraph(
   const variantColumns = variantReturning(contract, variantTable, variantModelName, keyColumns);
 
   const owner = { operation: 'createAll', modelName };
+  const bases: NodeId[] = [];
   const joins = rows.flatMap((row) => {
     const baseInsert = new Insert(
       [insertAst(contract, root, [row.base], undefined).withReturning(baseColumns)],
@@ -465,6 +491,7 @@ export function createAllVariantGraph(
       payload: [new PayloadData(base, keyMappings)],
       state: graph.stateEdgesFor(variantInsert),
     });
+    bases.push(base);
     if (nested !== undefined) {
       nested.added(base);
       return [];
@@ -476,6 +503,10 @@ export function createAllVariantGraph(
       }),
     ];
   });
+
+  for (const base of bases) {
+    addFilterCheck({ graph, context }, collection, base, keyColumns, 'createAll()', owner);
+  }
 
   const [only, ...others] = joins;
   if (only !== undefined && others.length === 0) {
@@ -523,13 +554,16 @@ export function upsertGraph(
           conflictColumns.slice(0, 1).map((column) => [column, ColumnRef.of('excluded', column)]),
         );
   const owner = { operation: 'upsert', modelName: collection.modelName };
+  addExistingRowCheck(b, collection, create, conflictColumns, owner);
   const upsert = new Insert(
     [upsertAst(contract, root, create, targeted ? conflictColumns : [], updateSet)],
     owner,
   );
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
+  const readKey = upsertReadKey(collection, create, conflictColumns);
+  addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner);
   b.graph.setResult(
-    readBack(b, modelOf(collection), upserted, conflictColumns, {
+    readBack(b, modelOf(collection), upserted, readKey, {
       shape: shapeOf(collection),
       by: 'keys',
       owner,
@@ -539,6 +573,194 @@ export function upsertGraph(
 }
 
 const noInputs = { filter: [], requires: [] };
+
+/** Whether the collection has a filter the caller gave, apart from an STI variant's own discriminator filter, which a create on the variant satisfies by writing the discriminator. */
+function hasCallerFilter(state: CollectionState): boolean {
+  return state.filters.some((filter) => filter !== state.variantFilter);
+}
+
+/**
+ * The columns an upsert reads its row back by, for its result and for a filter's check: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
+ */
+function upsertReadKey(
+  collection: DescribeCollectionRowsOptions,
+  create: Readonly<Record<string, unknown>>,
+  conflictColumns: readonly string[],
+): readonly string[] {
+  const { context, state, modelName } = collection;
+  const identity = identityColumnsOf(collection);
+  if (hasContractCapability(context.contract, 'db.returning') && identity.length > 0) {
+    return identity;
+  }
+  if (!hasCallerFilter(state)) {
+    return conflictColumns;
+  }
+  const nullColumn = conflictColumns.find((column) => (create[column] ?? null) === null);
+  if (nullColumn !== undefined) {
+    throw ormError(
+      'ORM.OPERATION_UNSUPPORTED',
+      `upsert() through a filtered collection on model "${modelName}" cannot check its row against the filter: its conflict column "${nullColumn}" is null, so the row cannot be read back by its conflict values, and without RETURNING the database does not report the row's key. Give the conflict column a value, or call upsert() on the collection without the filter.`,
+      { meta: { method: 'upsert()', model: modelName, reason: 'null-conflict-value' } },
+    );
+  }
+  return conflictColumns;
+}
+
+/** Refuses a write through a filtered collection on a contract that does not require interactive transactions: the write and its check run in one, which rolls the write back when a row is outside the filter. */
+function requireInteractiveTransactions(
+  contract: Contract<SqlStorage>,
+  method: string,
+  modelName: string,
+): void {
+  if (interactiveTransactionsAvailable(contract)) {
+    return;
+  }
+  throw ormError(
+    'ORM.CAPABILITY_MISSING',
+    capabilityUnavailableMessage(
+      `\`${method}\` through a filtered collection on model "${modelName}"`,
+      ['conn.interactiveTransactions'],
+      'It writes the rows, then reads them back with the filter in the same transaction, and rolls the write back when a row is outside the filter.',
+    ),
+    { meta: { capability: 'conn.interactiveTransactions', method, model: modelName } },
+  );
+}
+
+/**
+ * When the collection has a caller's filter, adds the statement that reads the rows `written` wrote back by `keyColumns` with that filter, and fails when one is outside it. The write and the check run in one transaction, so the failure rolls the write back.
+ */
+function addFilterCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  written: NodeId,
+  keyColumns: readonly string[],
+  method: string,
+  owner: { readonly operation: string; readonly modelName: string },
+): void {
+  const { context, state, modelName } = collection;
+  if (!hasCallerFilter(state)) {
+    return;
+  }
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  if (keyColumns.length === 0) {
+    const table = root.storage.tableName;
+    throw ormError(
+      'ORM.ROW_IDENTITY_MISSING',
+      `Cannot check ${method} through a filtered collection of model "${modelName}": table "${table}" has no primary key, and no unique constraint whose columns are all NOT NULL, to read the written rows back by.`,
+      { meta: { model: modelName, table, method } },
+    );
+  }
+  requireInteractiveTransactions(context.contract, method, modelName);
+  const ast = selectAstOf(
+    context,
+    model,
+    {
+      ...emptyState(model.tables),
+      filters: state.filters,
+      variantValue: state.variantValue,
+      variantFilter: state.variantFilter,
+    },
+    'identity',
+  );
+  const mappings = projectTableColumns(context.contract, root, keyColumns).map(
+    (column): ColumnMapping => [column, column],
+  );
+  const check = new FilterCheck(ast, mappings, owner, method);
+  b.graph.add(check, { keys: new Rows(written, mappings), state: b.graph.stateEdgesFor(check) });
+}
+
+/**
+ * When the collection has a caller's filter, adds the statements that read the row an upsert's conflict values match before the upsert runs, and fail when it exists and is outside the filter. The read locks the row where the contract requires `db.forUpdate`, so another transaction cannot change it before the upsert does.
+ */
+function addExistingRowCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  create: Readonly<Record<string, unknown>>,
+  conflictColumns: readonly string[],
+  owner: { readonly operation: string; readonly modelName: string },
+): void {
+  const { context, state } = collection;
+  if (!hasCallerFilter(state)) {
+    return;
+  }
+  const { contract } = context;
+  requireInteractiveTransactions(contract, 'upsert()', collection.modelName);
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  const columns = projectTableColumns(contract, root, conflictColumns);
+  const condition = keyCondition(
+    columns.map((column): ColumnMapping => [column, column]),
+    create,
+  );
+  const locked = (ast: SelectAst) =>
+    hasContractCapability(contract, 'db.forUpdate')
+      ? ast.withLocking([LockingClause.of('forUpdate', { of: [root.alias] })])
+      : ast;
+  const existing = locked(
+    SelectAst.from(root.tableSource(contract)).withProjection(columns).withWhere(condition),
+  );
+  const filtered = selectAstOf(
+    context,
+    model,
+    {
+      ...emptyState(model.tables),
+      filters: state.filters,
+      variantValue: state.variantValue,
+      variantFilter: state.variantFilter,
+    },
+    'identity',
+  );
+  const inside = locked(
+    filtered.withWhere(
+      filtered.where === undefined ? condition : AndExpr.of([filtered.where, condition]),
+    ),
+  );
+  const check = new ExistingRowCheck(existing, inside, owner);
+  b.graph.add(check, { state: b.graph.stateEdgesFor(check), requires: [] });
+}
+
+/** Refuses a filtered `createAndCount()` of several rows whose keys the database generates on a contract without `db.returning`: the check reads the rows back by their keys, and the database reports a generated key only for a one-row insert. `createAll()` of such rows is refused for the same reason, so it is no way around. */
+function requireKeysToCheckCountedRows(
+  collection: DescribeCollectionRowsOptions,
+  rows: readonly Readonly<Record<string, unknown>>[],
+): void {
+  const { context, state, modelName } = collection;
+  if (
+    !hasCallerFilter(state) ||
+    rows.length < 2 ||
+    hasContractCapability(context.contract, 'db.returning')
+  ) {
+    return;
+  }
+  const generated = identityColumnsOf(collection).find((column) =>
+    rows.some((row) => row[column] === undefined),
+  );
+  if (generated === undefined) {
+    return;
+  }
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `createAndCount() of several rows through a filtered collection on model "${modelName}" cannot check them against the filter: it reads the rows back by their keys, their key column "${generated}" is generated, and without RETURNING the database reports a generated key only for a one-row insert. Give each row its key, or call create() for each row.`,
+    { meta: { method: 'createAndCount()', model: modelName, reason: 'generated-keys-unknown' } },
+  );
+}
+
+/** Refuses a filtered write that skips conflicting rows on a contract without `db.returning`: the insert then reports every row it was given, skipped ones included, and the check would read back the existing row a skipped one collided with. No database the ORM supports has `db.insertOnConflictSkip` without `db.returning`. */
+function refuseFilteredSkipWithoutReturning(
+  collection: DescribeCollectionRowsOptions,
+  method: string,
+): void {
+  const { context, state, modelName } = collection;
+  if (!hasCallerFilter(state) || hasContractCapability(context.contract, 'db.returning')) {
+    return;
+  }
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `${method} with onConflict "skip" through a filtered collection on model "${modelName}" cannot check its rows against the filter without RETURNING: it cannot tell the rows it inserted from the ones it skipped. Call it on the collection without the filter.`,
+    { meta: { method, model: modelName, reason: 'skipped-rows-unknown' } },
+  );
+}
 
 function builderOf(collection: DescribeCollectionRowsOptions): Builder {
   return { graph: new Graph(collection.context.contract), context: collection.context };

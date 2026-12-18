@@ -6,8 +6,8 @@ One slice per change, one pull request each, built in this order. Slices 2 and 4
 | --- | --- | --- |
 | 1 | `db.fullJoin` and `db.rightJoin` capabilities gate `outerFullJoin()` and `outerRightJoin()` | Merged (#31496) |
 | 2 | `conflictOn` names a unique key | Merged (#31498) |
-| 3 | `db.runtime()` returns a queryable | Not started |
-| 4 | A write honors the collection's `where()` | Not started |
+| 3 | `db.runtime()` returns a queryable | Merged (#31499) |
+| 4 | A write honors the collection's `where()` | Merged (#31501) |
 
 ## Slice notes
 

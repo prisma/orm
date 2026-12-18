@@ -678,7 +678,7 @@ describe('MTI variant mutation guards', () => {
 });
 
 describe('STI variant upsert (discriminator auto-injection)', () => {
-  it('refuses a filter added before the variant', async () => {
+  it('checks a filter added before the variant, so it needs a transaction', async () => {
     const { collection, runtime } = createReturningMixedPolyCollection();
     const narrowed = collection
       .where({ title: 'Crash' } as never)
@@ -691,14 +691,14 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
       }),
     ).rejects.toThrow(
       expect.objectContaining({
-        code: 'ORM.ARGUMENT_INVALID',
-        meta: { method: 'upsert', model: 'Task' },
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
   });
 
-  it('refuses a filter besides the variant itself', async () => {
+  it('checks a filter besides the variant itself, so it needs a transaction', async () => {
     const { collection, runtime } = createReturningMixedPolyCollection();
     const narrowed = collection.variant('bug' as never) as typeof collection;
 
@@ -709,8 +709,8 @@ describe('STI variant upsert (discriminator auto-injection)', () => {
       }),
     ).rejects.toThrow(
       expect.objectContaining({
-        code: 'ORM.ARGUMENT_INVALID',
-        meta: { method: 'upsert', model: 'Task' },
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'upsert()', model: 'Task', reason: 'no-transaction' },
       }),
     );
     expect(runtime.executions).toEqual([]);
