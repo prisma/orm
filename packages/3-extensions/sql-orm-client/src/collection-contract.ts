@@ -6,6 +6,7 @@ import type {
   CrossReference,
 } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { indexColumnName } from '@internal/sql-contract/index-naming';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
@@ -807,15 +808,8 @@ export function resolveUpsertConflictColumns(
   modelName: string,
   conflictOn: readonly string[] | undefined,
 ): string[] {
-  const columns = resolveInsertConflictColumns(
-    contract,
-    namespaceId,
-    modelName,
-    'upsert()',
-    conflictOn ?? [],
-  );
-  if (columns.length > 0) {
-    return columns;
+  if (conflictOn !== undefined) {
+    return resolveInsertConflictColumns(contract, namespaceId, modelName, 'upsert()', conflictOn);
   }
   const tableName = resolveModelTableName(contract, namespaceId, modelName);
   const primaryKeyColumns =
@@ -979,7 +973,24 @@ function requireCapability(
 }
 
 /**
- * The columns of the unique key or primary key whose fields `conflictOn` names, in the order given, or none for an empty list. Refuses a value that is not a list, and a list that is not exactly the fields of one key.
+ * The column sets a conflict clause can name: the primary key, each unique constraint, and each unique index over plain columns with no `where` condition. A partial or expression unique index needs its condition or expression in the clause, so it is left out.
+ */
+export function resolveConflictTargetColumnSets(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+): readonly (readonly string[])[] {
+  const table = storageTableForContract(contract, namespaceId, tableName);
+  const uniqueIndexes = table.indexes.flatMap((index) =>
+    index.unique && index.columns !== undefined && index.where === undefined
+      ? [index.columns.map(indexColumnName)]
+      : [],
+  );
+  return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...uniqueIndexes];
+}
+
+/**
+ * The columns of the conflict target whose fields `conflictOn` names, in the order given. Refuses a value that is not a list, an empty list, and a list that is not exactly the fields of one conflict target.
  */
 export function resolveInsertConflictColumns(
   contract: Contract<SqlStorage>,
@@ -990,7 +1001,7 @@ export function resolveInsertConflictColumns(
 ): string[] {
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   const tableName = resolveModelTableName(contract, namespaceId, modelName);
-  const keys = resolveUniqueKeyColumnSets(contract, namespaceId, tableName);
+  const keys = resolveConflictTargetColumnSets(contract, namespaceId, tableName);
   const columnFields = getModelColumnFields(contract, namespaceId, modelName);
   const keysText = () => keyListText(keys, columnFields);
   if (!Array.isArray(conflictOn)) {
@@ -1000,12 +1011,16 @@ export function resolveInsertConflictColumns(
       { meta: { action, model: modelName, problem: 'conflict-on-not-a-list' } },
     );
   }
+  if (conflictOn.length === 0) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${action} on model "${modelName}" takes no empty conflictOn. Leave conflictOn out to ${action === 'upsert()' ? 'resolve conflicts on the primary key' : 'skip on any unique key of the table'}, or name the fields of one key: ${keysText()}.`,
+      { meta: { action, model: modelName, problem: 'conflict-on-empty' } },
+    );
+  }
   const columns = conflictOn.map((fieldName: unknown) =>
     columnOfCallerField(contract, namespaceId, fieldColumns, modelName, String(fieldName)),
   );
-  if (columns.length === 0) {
-    return columns;
-  }
   const named = new Set(columns);
   const isKey = keys.some(
     (key) =>
@@ -1016,7 +1031,7 @@ export function resolveInsertConflictColumns(
   if (!isKey) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
-      `conflictOn of ${action} on model "${modelName}" names (${conflictOn.join(', ')}), which is not the primary key or a unique key of the model. Name the fields of exactly one of its keys: ${keysText()}.`,
+      `conflictOn of ${action} on model "${modelName}" names (${conflictOn.join(', ')}), which is not the primary key, a unique constraint or a unique index of the model. Name the fields of exactly one of its keys: ${keysText()}.`,
       {
         meta: {
           action,

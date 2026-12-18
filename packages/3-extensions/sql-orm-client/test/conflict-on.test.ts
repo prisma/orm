@@ -1,7 +1,9 @@
 import { ColumnRef, InsertAst } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
+import { resolveInsertConflictColumns } from '../src/collection-contract';
 import { createCollectionFor, createReturningCollectionFor } from './collection-fixtures';
-import type { MockRuntime } from './helpers';
+import softDeleteJson from './fixtures/soft-delete/generated/contract.json' with { type: 'json' };
+import { deserializeTestContract, type MockRuntime } from './helpers';
 
 function lastInsertAst(runtime: MockRuntime): InsertAst {
   const ast = (runtime.executions.at(-1)?.plan as { ast: unknown } | undefined)?.ast;
@@ -16,7 +18,7 @@ const ada = { id: 1, name: 'Ada', email: 'ada@example.com' };
 function notAKey(action: string, model: string, conflictOn: readonly string[], keys: string) {
   return expect.objectContaining({
     code: 'ORM.ARGUMENT_INVALID',
-    message: `conflictOn of ${action} on model "${model}" names (${conflictOn.join(', ')}), which is not the primary key or a unique key of the model. Name the fields of exactly one of its keys: ${keys}.`,
+    message: `conflictOn of ${action} on model "${model}" names (${conflictOn.join(', ')}), which is not the primary key, a unique constraint or a unique index of the model. Name the fields of exactly one of its keys: ${keys}.`,
   });
 }
 
@@ -97,5 +99,24 @@ describe('conflictOn', () => {
       }),
     ).rejects.toThrow(notAKey('createAndCount()', 'User', ['id', 'email'], "['id'], ['email']"));
     expect(runtime.executions).toEqual([]);
+  });
+
+  it('accepts a declared unique index over plain columns, and refuses a partial one and a plain index', () => {
+    const contract = deserializeTestContract(softDeleteJson);
+    const resolve = (conflictOn: readonly string[]) =>
+      resolveInsertConflictColumns(contract, 'public', 'Seat', 'createAll()', conflictOn);
+    const keys = "['id'], ['row', 'number']";
+
+    expect(resolve(['number', 'row'])).toEqual(['number', 'row']);
+    expect(() => resolve(['venue'])).toThrow(notAKey('createAll()', 'Seat', ['venue'], keys));
+    expect(() => resolve(['code'])).toThrow(notAKey('createAll()', 'Seat', ['code'], keys));
+  });
+
+  it('refuses a key field named twice, which the type lets through', () => {
+    const contract = deserializeTestContract(softDeleteJson);
+
+    expect(() =>
+      resolveInsertConflictColumns(contract, 'public', 'Seat', 'upsert()', ['row', 'row']),
+    ).toThrow(notAKey('upsert()', 'Seat', ['row', 'row'], "['id'], ['row', 'number']"));
   });
 });

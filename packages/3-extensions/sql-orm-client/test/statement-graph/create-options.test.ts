@@ -100,7 +100,10 @@ const KeyedUser = model('User', {
 }).sql({ table: 'users' });
 
 function contextWithPostKeys(without: readonly string[] = []) {
-  const built = defineContract({
+  const contract: Contract<SqlStorage> = defineContract({
+    requiredCapabilities: [...baseContract.requiredCapabilities].filter(
+      (capability) => !without.includes(capability),
+    ),
     models: {
       User: KeyedUser.relations({
         posts: rel.hasMany(() => KeyedPost, { by: 'userId' }),
@@ -109,12 +112,6 @@ function contextWithPostKeys(without: readonly string[] = []) {
       Comment: KeyedComment,
     },
   });
-  const contract: Contract<SqlStorage> = {
-    ...built,
-    requiredCapabilities: [...baseContract.requiredCapabilities].filter(
-      (capability) => !without.includes(capability),
-    ),
-  };
   return buildTestContextFromContract(contract);
 }
 
@@ -389,10 +386,16 @@ describe('create options on a relation', () => {
     await expect(
       collection.where({ id: 1 }).updateFirst({
         posts: (posts: Mutator) =>
-          posts.create([{ ...post, slug: 'hello' }, other], {
-            onConflict: 'skip',
-            conflictOn: ['slug'],
-          }),
+          posts.create(
+            [
+              { ...post, slug: 'hello' },
+              { ...other, slug: null },
+            ],
+            {
+              onConflict: 'skip',
+              conflictOn: ['slug'],
+            },
+          ),
       } as never),
     ).rejects.toThrow(
       expect.objectContaining({
@@ -423,7 +426,7 @@ describe('create options on a relation', () => {
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
         message:
-          'conflictOn of create() nested mutation for relation "posts" on model "Post" names (title), which is not the primary key or a unique key of the model. Name the fields of exactly one of its keys: [\'id\'].',
+          'conflictOn of create() nested mutation for relation "posts" on model "Post" names (title), which is not the primary key, a unique constraint or a unique index of the model. Name the fields of exactly one of its keys: [\'id\'].',
       }),
     );
     expect(runtime.executions).toEqual([]);

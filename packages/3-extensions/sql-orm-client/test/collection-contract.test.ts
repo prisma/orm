@@ -154,7 +154,12 @@ describe('collection-contract capability detection', () => {
       resolveUpsertConflictColumns(contract, 'public', 'UserRole', ['roleId', 'userId']),
     ).toEqual(['role_id', 'user_id']);
     expect(resolveUpsertConflictColumns(contract, 'public', 'Post', undefined)).toEqual(['id']);
-    expect(resolveUpsertConflictColumns(contract, 'public', 'Post', [])).toEqual(['id']);
+    expect(() => resolveUpsertConflictColumns(contract, 'public', 'Post', [])).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ problem: 'conflict-on-empty' }),
+      }),
+    );
   });
 
   it('resolveUpsertConflictColumns() refuses a name that is not a field', () => {

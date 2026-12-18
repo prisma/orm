@@ -109,23 +109,15 @@ export function resolveConflict(
       { meta: { ...call.meta, variant: variantInOwnTable.variant, reason: 'mti-variant' } },
     );
   }
-  const fields = conflictOn ?? [];
+  const targeted = conflictOn !== undefined;
   if (action === 'skip') {
-    assertInsertConflictSkipCapability(
-      contract,
-      call.action,
-      Array.isArray(fields) && fields.length > 0,
-    );
+    assertInsertConflictSkipCapability(contract, call.action, targeted);
   }
   return {
     onConflict: action,
-    columns: resolveInsertConflictColumns(
-      contract,
-      namespaceId,
-      call.modelName,
-      call.action,
-      fields,
-    ),
+    columns: targeted
+      ? resolveInsertConflictColumns(contract, namespaceId, call.modelName, call.action, conflictOn)
+      : [],
   };
 }
 

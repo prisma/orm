@@ -2216,13 +2216,39 @@ export type UniqueConstraintCriterion<
       : never
     : never;
 
-type FieldListPermutations<Fields extends string, All extends string = Fields> = [Fields] extends [
-  never,
-]
-  ? readonly []
-  : Fields extends unknown
-    ? readonly [Fields, ...FieldListPermutations<Exclude<All, Fields>>]
+type UniqueIndexColumnName<Column> = Column extends string
+  ? Column
+  : Column extends { readonly name: infer Name extends string }
+    ? Name
     : never;
+
+type UniqueIndexConstraintColumns<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  ModelStorageTableDef<TContract, ModelName, NsId> extends {
+    readonly indexes: infer Indexes;
+  }
+    ? Indexes extends ReadonlyArray<infer Index>
+      ? Index extends {
+          readonly unique: true;
+          readonly columns: infer Columns extends readonly unknown[];
+        }
+        ? Index extends { readonly where: string }
+          ? never
+          : { readonly [I in keyof Columns]: UniqueIndexColumnName<Columns[I]> }
+        : never
+      : never
+    : never;
+
+type ConflictTargetColumnsUnion<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  | ConstraintColumnsUnion<TContract, ModelName, NsId>
+  | UniqueIndexConstraintColumns<TContract, ModelName, NsId>;
 
 type FieldNamesOfColumns<
   TContract extends Contract<SqlStorage>,
@@ -2231,20 +2257,24 @@ type FieldNamesOfColumns<
   NsId extends string = never,
 > = Columns extends unknown ? FieldNameForColumn<TContract, ModelName, Columns, NsId> : never;
 
+type KeyFieldSlots<Columns extends readonly string[], Fields extends string> = {
+  readonly [I in keyof Columns]: Fields;
+};
+
 /**
- * The field names of one unique key or of the primary key of the model, in any order, as `conflictOn` takes them. A list of any field names when the contract's type does not name the keys.
+ * One list per conflict target of the model, the primary key, a unique constraint or a unique index over plain columns with no condition: as many slots as the key has fields, each one of its fields, so its fields fit in any order. A repeated field fits the type and is refused when the call runs. A list of any field names when the contract's type does not name the keys.
  */
 export type UniqueKeyFieldList<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   NsId extends string = never,
-> = [ConstraintColumnsUnion<TContract, ModelName, NsId>] extends [never]
+> = [ConflictTargetColumnsUnion<TContract, ModelName, NsId>] extends [never]
   ? readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[]
-  : ConstraintColumnsUnion<TContract, ModelName, NsId> extends infer Columns
+  : ConflictTargetColumnsUnion<TContract, ModelName, NsId> extends infer Columns
     ? Columns extends readonly string[]
       ? string extends Columns[number]
         ? readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[]
-        : FieldListPermutations<FieldNamesOfColumns<TContract, ModelName, Columns[number], NsId>>
+        : KeyFieldSlots<Columns, FieldNamesOfColumns<TContract, ModelName, Columns[number], NsId>>
       : never
     : never;
 
