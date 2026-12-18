@@ -3,7 +3,7 @@ import type { Contract } from '@internal/contract/types';
 import postgresDriver, { type PostgresPassword } from '@internal/driver-postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { CollectionClasses, NoCollectionClasses } from '@internal/sql-orm-client';
-import type { Runtime } from '@internal/sql-runtime';
+import type { QueryableRuntime, Runtime } from '@internal/sql-runtime';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -48,7 +48,7 @@ export interface PostgresClient<
     PostgresStaticMembers<TContract>,
     PostgresRuntimeBoundMembers<TContract, TCollections>,
     PostgresLifecycleMembers {
-  connect(bindingInput?: PostgresBindingInput): Promise<Runtime>;
+  connect(bindingInput?: PostgresBindingInput): Promise<QueryableRuntime>;
 }
 
 export interface PostgresOptionsBase extends PostgresExecutionOptions {

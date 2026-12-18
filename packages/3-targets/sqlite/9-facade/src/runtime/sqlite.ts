@@ -24,6 +24,7 @@ import type {
   ExecutionContext,
   InteractiveTransactionsListed,
   ParamsFromDeclaration,
+  QueryableRuntime,
   Runtime,
   SqlExecutionOptions,
   SqlExecutionStackWithDriver,
@@ -126,8 +127,8 @@ export interface SqliteClient<
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends SqliteQueryMembers<TContract, TCollections>,
     SqliteStaticMembers<TContract> {
-  connect(bindingInput?: { readonly path: string }): Promise<Runtime>;
-  runtime(): Runtime;
+  connect(bindingInput?: { readonly path: string }): Promise<QueryableRuntime>;
+  runtime(): QueryableRuntime;
   transaction<R>(
     fn: SqliteTransactionCallback<TContract, TCollections, R>,
     options?: SqliteTransactionOptions,

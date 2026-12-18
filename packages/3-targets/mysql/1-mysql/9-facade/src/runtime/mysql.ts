@@ -30,6 +30,7 @@ import type {
   ExecutionContext,
   InteractiveTransactionsListed,
   ParamsFromDeclaration,
+  QueryableRuntime,
   Runtime,
   SqlExecutionOptions,
   SqlExecutionStackWithDriver,
@@ -141,8 +142,8 @@ export interface MysqlClient<
   TargetId extends string = MysqlTargetId,
 > extends MysqlQueryMembers<TContract, TCollections>,
     MysqlStaticMembers<TContract, TargetId> {
-  connect(bindingInput?: { readonly url: string }): Promise<Runtime>;
-  runtime(): Runtime;
+  connect(bindingInput?: { readonly url: string }): Promise<QueryableRuntime>;
+  runtime(): QueryableRuntime;
   transaction<R>(
     fn: MysqlTransactionCallback<TContract, TCollections, R>,
     options?: MysqlTransactionOptions,

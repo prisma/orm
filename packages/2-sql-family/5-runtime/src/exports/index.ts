@@ -70,6 +70,7 @@ export type {
   ActivityRoute,
   CloseRefusal,
   ConnectionProvider,
+  QueryableRuntime,
   Runtime,
   RuntimeConnection,
   RuntimeExecutionOptions,

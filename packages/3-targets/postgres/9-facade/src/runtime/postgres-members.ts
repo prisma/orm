@@ -21,6 +21,7 @@ import type {
   ExecutionContext,
   InteractiveTransactionsListed,
   ParamsFromDeclaration,
+  QueryableRuntime,
   Runtime,
   SqlExecutionStackWithDriver,
   ToSqlMember,
@@ -127,7 +128,7 @@ export interface PostgresRuntimeBoundMembers<
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends PrepareMember<TContract> {
   readonly orm: OrmClient<TContract, TCollections>;
-  runtime(): Runtime;
+  runtime(): QueryableRuntime;
   transaction<R>(
     fn: PostgresTransactionCallback<TContract, TCollections, R>,
     options?: PostgresTransactionOptions,

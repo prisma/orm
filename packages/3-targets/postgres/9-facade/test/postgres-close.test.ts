@@ -1,4 +1,6 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { QueryableRuntime, Runtime } from '@internal/sql-runtime';
+import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contractFromJson } from '../src/static/contract-from-json';
@@ -49,6 +51,13 @@ vi.mock('pg', () => {
 
 import { Client, Pool } from 'pg';
 import postgres from '../src/runtime/postgres';
+
+/** The runtime the client owns, whose `close()` and `prepare()` these tests watch; `runtime()` gives callers only its queryable view. */
+function ownedRuntimeOf(db: { runtime(): QueryableRuntime }): Runtime {
+  return blindCast<Runtime, 'a client hands out the Runtime it owns, typed as its queryable view'>(
+    db.runtime(),
+  );
+}
 
 const contract = createContract<SqlStorage>();
 const fixtureContract = contractFromJson<Contract>(fixtureContractJson);
@@ -451,7 +460,7 @@ describe('a promise pending when close() is called on a client that owns its poo
 
   it('close() closes the client in the same call, so a lazy read awaited a turn of the event loop later is refused', async () => {
     const db = await connectedClient();
-    const runtimeClose = vi.spyOn(db.runtime(), 'close');
+    const runtimeClose = vi.spyOn(ownedRuntimeOf(db), 'close');
     const pending = db.orm.public.User.all();
 
     const closing = db.close();
