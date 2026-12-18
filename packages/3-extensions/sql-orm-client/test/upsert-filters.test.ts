@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createCollectionFor, withReturningCapability } from './collection-fixtures';
 
-const refusal = {
-  code: 'ORM.ARGUMENT_INVALID',
-  message:
-    'upsert() on model "User" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter, put the values that identify the row in create, and name their fields in conflictOn.',
-  meta: { method: 'upsert', model: 'User' },
+const needsTransaction = {
+  code: 'ORM.OPERATION_UNSUPPORTED',
+  meta: { method: 'upsert()', model: 'User', reason: 'no-transaction' },
 };
 
-describe('upsert() after where() or whereUnique()', () => {
-  it('is refused, and nothing runs', async () => {
+describe('upsert() after where() or whereUnique() checks its row against the filter', () => {
+  it('so on a queryable that cannot open a transaction it is refused, and nothing runs', async () => {
     const { collection, runtime } = createCollectionFor('User', withReturningCapability());
 
     await expect(
@@ -18,11 +16,11 @@ describe('upsert() after where() or whereUnique()', () => {
         update: { name: 'Alice' },
         conflictOn: ['id'],
       }),
-    ).rejects.toThrow(expect.objectContaining(refusal));
+    ).rejects.toThrow(expect.objectContaining(needsTransaction));
     expect(runtime.executions).toEqual([]);
   });
 
-  it('is refused after whereUnique()', async () => {
+  it('after whereUnique() too', async () => {
     const { collection } = createCollectionFor('User', withReturningCapability());
 
     await expect(
@@ -31,10 +29,10 @@ describe('upsert() after where() or whereUnique()', () => {
         update: {},
         conflictOn: ['id'],
       }),
-    ).rejects.toThrow(expect.objectContaining(refusal));
+    ).rejects.toThrow(expect.objectContaining(needsTransaction));
   });
 
-  it('is refused for a filter written as a callback', async () => {
+  it('for a filter written as a callback too', async () => {
     const { collection } = createCollectionFor('User', withReturningCapability());
 
     await expect(
@@ -45,6 +43,6 @@ describe('upsert() after where() or whereUnique()', () => {
           update: {},
           conflictOn: ['id'],
         }),
-    ).rejects.toThrow(expect.objectContaining(refusal));
+    ).rejects.toThrow(expect.objectContaining(needsTransaction));
   });
 });

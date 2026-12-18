@@ -46,6 +46,13 @@ function usersOf(context: typeof withReturning, includePosts = false) {
   return { context, state, modelName: 'User', namespaceId: 'public' };
 }
 
+/** The collection a create runs on: a filter would add a check of the written rows, which filtered-writes-graph.test.ts covers. */
+function allUsersOf(context: typeof withReturning, includePosts = false) {
+  const users = createCollectionFor('User', context.contract).collection;
+  const state = includePosts ? users.include('posts').state : users.state;
+  return { context, state, modelName: 'User', namespaceId: 'public' };
+}
+
 function parsed(context: typeof withReturning, data: Record<string, unknown>) {
   return parseMutationInput(
     context.contract,
@@ -117,13 +124,13 @@ describe('write graphs as they run, on a contract with returning', () => {
   const context = withReturning;
 
   it('create() is one Insert that returns the row', () => {
-    expect(asRun(createGraph(usersOf(context), parsed(context, ada)))).toBe(
+    expect(asRun(createGraph(allUsersOf(context), parsed(context, ada)))).toBe(
       lines('n1 Insert users', 'result: n1'),
     );
   });
 
   it('create() with includes reads its row back by key with its includes, after the Insert', () => {
-    expect(asRun(createGraph(usersOf(context, true), parsed(context, ada)), true)).toBe(
+    expect(asRun(createGraph(allUsersOf(context, true), parsed(context, ada)), true)).toBe(
       lines(
         'n1 State users',
         'n2 Insert users <- state n1',
@@ -136,7 +143,7 @@ describe('write graphs as they run, on a contract with returning', () => {
   });
 
   it('create() with relation operations inserts the related rows around the row', () => {
-    expect(asRun(createGraph(usersOf(context), parsed(context, nestedCreate)))).toBe(
+    expect(asRun(createGraph(allUsersOf(context), parsed(context, nestedCreate)))).toBe(
       lines(
         'n1 Insert users',
         'n2 Insert users <- PayloadData n1 (id->invited_by_id)',
@@ -148,8 +155,8 @@ describe('write graphs as they run, on a contract with returning', () => {
 
   it('createAll() is one Insert that returns the rows, and createAndCount() the Insert alone', () => {
     expect({
-      rows: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'rows')),
-      count: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'count')),
+      rows: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'rows')),
+      count: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'count')),
     }).toEqual({
       rows: lines('n1 Insert users 2 rows', 'result: n1'),
       count: lines('n1 Insert users 2 rows', 'result: n1'),
@@ -157,7 +164,7 @@ describe('write graphs as they run, on a contract with returning', () => {
   });
 
   it('upsert() is one Insert that returns the row', () => {
-    expect(asRun(upsertGraph(usersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
+    expect(asRun(upsertGraph(allUsersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
       lines('n1 Insert users on conflict (email) do update', 'result: n1'),
     );
   });
@@ -227,13 +234,13 @@ describe('write graphs as they run, on a contract without returning', () => {
   const context = withoutReturning;
 
   it('create() inserts the row and reads it back by key', () => {
-    expect(asRun(createGraph(usersOf(context), parsed(context, ada)))).toBe(
+    expect(asRun(createGraph(allUsersOf(context), parsed(context, ada)))).toBe(
       lines('n1 Insert users', 'n2 FindByKeys users by (id) for create <- Rows n1', 'result: n2'),
     );
   });
 
   it('create() with relation operations reads back the rows later nodes and the result read, after the writes they read', () => {
-    expect(asRun(createGraph(usersOf(context, true), parsed(context, nestedCreate)), true)).toBe(
+    expect(asRun(createGraph(allUsersOf(context, true), parsed(context, nestedCreate)), true)).toBe(
       lines(
         'n1 State users',
         'n2 Insert users <- state n1',
@@ -252,8 +259,8 @@ describe('write graphs as they run, on a contract without returning', () => {
 
   it('createAll() inserts the rows and reads them back by key, and createAndCount() only inserts', () => {
     expect({
-      rows: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'rows')),
-      count: asRun(createAllGraph(usersOf(context), [ada, grace], undefined, 'count')),
+      rows: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'rows')),
+      count: asRun(createAllGraph(allUsersOf(context), [ada, grace], undefined, 'count')),
     }).toEqual({
       rows: lines(
         'n1 Insert users 2 rows',
@@ -265,7 +272,7 @@ describe('write graphs as they run, on a contract without returning', () => {
   });
 
   it('createAll() that skips conflicting rows is refused before running anything, and createAndCount() counts', async () => {
-    const target = usersOf(context);
+    const target = allUsersOf(context);
     const runtime = createMockRuntime();
     runtime.setNextStats([{ affectedRows: 1 }]);
     const count = createAllGraph(target, [ada], { columns: [] }, 'count');
@@ -334,7 +341,7 @@ describe('write graphs as they run, on a contract without returning', () => {
   });
 
   it('upsert() reads its row back by the conflict columns', () => {
-    expect(asRun(upsertGraph(usersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
+    expect(asRun(upsertGraph(allUsersOf(context), ada, { name: 'Ada L.' }, ['email']))).toBe(
       lines(
         'n1 Insert users on conflict (email) do update',
         'n2 FindByKeys users by (email) for upsert <- Rows n1',
@@ -361,7 +368,7 @@ describe('write graphs as they run, on a contract without returning', () => {
 
   it('upsert() without insertOnConflictTarget is refused when the create values can collide on another unique key', () => {
     expect(() =>
-      upsertGraph(usersOf(withoutConflictTarget), ada, { name: 'b' }, ['email']),
+      upsertGraph(allUsersOf(withoutConflictTarget), ada, { name: 'b' }, ['email']),
     ).toThrow(
       expect.objectContaining({
         code: 'ORM.CAPABILITY_MISSING',

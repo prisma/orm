@@ -187,7 +187,7 @@ describe.each(ALL_CELLS.map((cell) => ({ cell, label: cellLabel(cell) })))(
             '    process.exit(1);',
             '  }',
             '} finally {',
-            '  await db.runtime().close();',
+            '  await db.close();',
             '}',
             '',
             'const control = createPostgresControlClient({ connection: url });',

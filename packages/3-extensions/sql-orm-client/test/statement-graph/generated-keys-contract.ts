@@ -79,7 +79,7 @@ const Owner = OwnerBase.relations({
 }).sql({ table: 'owners' });
 
 const generatedContract: Contract<SqlStorage> = defineContract({
-  requiredCapabilities: ['db.defaultInInsert'],
+  requiredCapabilities: ['db.defaultInInsert', 'conn.interactiveTransactions'],
   models: {
     Counter,
     CodedCounter,

@@ -117,4 +117,135 @@ describe('integration/polymorphism-variant-create', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'a variant plus a filter: an MTI create outside the filter on a variant field writes neither table, and an STI upsert refuses a row of another variant or outside the filter',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+        const tasks = new Collection({ runtime, context: polyContext }, 'Task', {
+          namespaceId: 'public',
+        });
+        const outside = (problem: string) =>
+          expect.objectContaining({
+            code: 'ORM.ARGUMENT_INVALID',
+            meta: expect.objectContaining({ problem }),
+          });
+
+        await expect(
+          featuresOf(runtime)
+            .where((task) => task.priority.gt(2))
+            .create({ title: 'Low', priority: 1 }),
+        ).rejects.toThrow(outside('row-outside-filter'));
+        const afterRefusal = await storedRows(runtime);
+        await featuresOf(runtime).create({ title: 'Dark mode', priority: 1 });
+        await runtime.query(
+          "insert into tasks (id, title, type, severity) values (10, 'Crash', 'bug', 'low')",
+        );
+        const bugs = tasks.variant('bug').where((task) => task.severity.eq('high'));
+        await expect(
+          bugs.upsert({
+            create: { id: 10, title: 'Crash', severity: 'high' },
+            update: { title: 'Taken' },
+            conflictOn: ['id'],
+          }),
+        ).rejects.toThrow(outside('existing-row-outside-filter'));
+        const featureId = Number((await storedRows(runtime)).features[0]?.['id']);
+        await expect(
+          bugs.upsert({
+            create: { id: featureId, title: 'Dark mode', severity: 'high' },
+            update: { title: 'Taken' },
+            conflictOn: ['id'],
+          }),
+        ).rejects.toThrow(outside('existing-row-outside-filter'));
+
+        expect({ afterRefusal, after: await storedRows(runtime) }).toEqual({
+          afterRefusal: { tasks: [], features: [] },
+          after: {
+            tasks: [
+              { id: featureId, title: 'Dark mode', type: 'feature' },
+              { id: 10, title: 'Crash', type: 'bug' },
+            ],
+            features: [{ id: featureId, priority: 1 }],
+          },
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'a filtered upsert on a nullable unique conflict column checks the row it wrote whether the value is null or not',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+        const bugs = new Collection({ runtime, context: polyContext }, 'Task', {
+          namespaceId: 'public',
+        })
+          .variant('bug')
+          .where((task) => task.title.eq('Crash'));
+        const upsert = (pinnedById: number | null) =>
+          bugs.select('title', 'pinnedById').upsert({
+            create: { title: 'Crash', severity: 'low', pinnedById },
+            update: { title: 'Crash' },
+            conflictOn: ['pinnedById'],
+          });
+
+        expect({
+          unpinned: await upsert(null),
+          pinned: await upsert(5),
+          pinnedAgain: await upsert(5),
+          stored: await runtime.query(
+            'select title, pinned_by_id from tasks order by pinned_by_id nulls first',
+          ),
+        }).toEqual({
+          unpinned: { title: 'Crash', pinnedById: null },
+          pinned: { title: 'Crash', pinnedById: 5 },
+          pinnedAgain: { title: 'Crash', pinnedById: 5 },
+          stored: [
+            { title: 'Crash', pinned_by_id: null },
+            { title: 'Crash', pinned_by_id: 5 },
+          ],
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'an upsert with includes on a null nullable unique conflict value reads back the row it wrote, filtered or not',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+        await runtime.query('drop table if exists task_comments');
+        await runtime.query(
+          'create table task_comments (id serial primary key, body text not null, task_id integer)',
+        );
+        const bugs = new Collection({ runtime, context: polyContext }, 'Task', {
+          namespaceId: 'public',
+        }).variant('bug');
+        const upsert = (collection: typeof bugs, title: string) =>
+          collection
+            .select('title', 'pinnedById')
+            .include('comments', (comments) => comments.select('body'))
+            .upsert({
+              create: { title, severity: 'low', pinnedById: null },
+              update: { title },
+              conflictOn: ['pinnedById'],
+            });
+
+        expect({
+          unfiltered: await upsert(bugs, 'Plain'),
+          filtered: await upsert(
+            bugs.where((task) => task.title.eq('Scoped')),
+            'Scoped',
+          ),
+        }).toEqual({
+          unfiltered: { title: 'Plain', pinnedById: null, comments: [] },
+          filtered: { title: 'Scoped', pinnedById: null, comments: [] },
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

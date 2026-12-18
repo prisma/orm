@@ -55,7 +55,6 @@ exports[`aggregate plan baseline for chains naming no aggregate input > groupBy(
         "kind": "projection-item",
       },
     ],
-    "selectAllIntent": undefined,
     "where": undefined,
   },
   "params": [],
@@ -117,7 +116,6 @@ exports[`aggregate plan baseline for chains naming no aggregate input > groupBy(
         "kind": "projection-item",
       },
     ],
-    "selectAllIntent": undefined,
     "where": BinaryExpr {
       "kind": "binary",
       "left": ColumnRef {
@@ -209,7 +207,6 @@ exports[`aggregate plan baseline for chains naming no aggregate input > groupBy(
         "kind": "projection-item",
       },
     ],
-    "selectAllIntent": undefined,
     "where": undefined,
   },
   "params": [],
@@ -285,7 +282,6 @@ exports[`aggregate plan baseline for chains naming no aggregate input > root agg
         "kind": "projection-item",
       },
     ],
-    "selectAllIntent": undefined,
     "where": undefined,
   },
   "params": [],
@@ -329,7 +325,6 @@ exports[`aggregate plan baseline for chains naming no aggregate input > root agg
         "kind": "projection-item",
       },
     ],
-    "selectAllIntent": undefined,
     "where": undefined,
   },
   "params": [],
@@ -373,7 +368,6 @@ exports[`aggregate plan baseline for chains naming no aggregate input > root agg
         "kind": "projection-item",
       },
     ],
-    "selectAllIntent": undefined,
     "where": undefined,
   },
   "params": [],
@@ -417,7 +411,6 @@ exports[`aggregate plan baseline for chains naming no aggregate input > root agg
         "kind": "projection-item",
       },
     ],
-    "selectAllIntent": undefined,
     "where": BinaryExpr {
       "kind": "binary",
       "left": ColumnRef {

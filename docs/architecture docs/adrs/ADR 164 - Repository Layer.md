@@ -2,7 +2,7 @@
 
 ## Context
 
-ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. This constraint is fundamental to verification, guardrails, budgets, and agent ergonomics.
+ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. This constraint is fundamental to verification and agent ergonomics.
 
 However, a high-level user-facing API needs to support operations that inherently require multiple database round-trips:
 
@@ -82,7 +82,7 @@ The repository layer reads the capabilities the contract requires ([ADR 335](ADR
 ### Benefits
 
 - **Target portability**: high-level APIs work across targets with varying SQL capabilities by adapting strategy at the repository level
-- **Lane purity**: lanes remain strictly one-statement-per-Plan, preserving verification, budgets, and guardrails
+- **Lane purity**: lanes remain strictly one-statement-per-Plan, preserving verification
 - **Clear boundary**: the line between "one statement" and "multiple statements" is an explicit architectural boundary, not a hidden behavior
 - **Incremental adoption**: repository operations can be introduced alongside existing lane usage without breaking changes
 
@@ -95,7 +95,7 @@ The repository layer reads the capabilities the contract requires ([ADR 335](ADR
 - **A read whose includes load with one query per relation can see more than one snapshot.** Its statements run one after another without a transaction, so each sees the data committed when it runs. A child committed between two statements can appear, a child whose parent was deleted in between is missing, and a to-one child can disagree with its parent's foreign key column. Prisma 7, ActiveRecord and Django load relations the same way and have the same cost.
 - **Loading one query per relation has limits the one-query include does not:**
   - A read with includes does not stream. It holds every row in memory until its last statement completes, then yields them.
-  - Middleware that inspects statements sees each per-relation statement as a plain `SELECT` with no `LIMIT`, since paging runs per parent inside it. The `lints` middleware reports `LINT.NO_LIMIT` for it, and the `budgets` middleware counts it as unbounded.
+  - Middleware that inspects statements sees each per-relation statement as a plain `SELECT` with no `LIMIT`, since paging runs per parent inside it.
   - Child rows are attached to their parent by the decoded values of the parent's identity, and the child statement filters on those values written back through the key's codec. A key whose codec cannot reproduce the stored value, such as a `datetime(6)` read as a JavaScript `Date`, which has only milliseconds, matches no stored row, so its parent gets no children.
   - A child row that fails to decode raises the runtime's ordinary decode error. Child rows that tie on the caller's order come back in the order of the child's identity, which each per-relation statement adds to its `ORDER BY`.
 
@@ -129,4 +129,4 @@ For includes on a database that cannot run the one-query include:
 ## Open questions
 
 - **Parallel vs sequential dispatch**: can independent queries within a repository operation be dispatched in parallel within a pinned connection, or must they be sequential? What are the connection-protocol constraints per target?
-- **Operation-level budgets**: should there be a budget or limit on the number of Plans a single repository operation can dispatch? How does this interact with existing Plan-level budgets (ADR 023)?
+- **Operation-level limits**: should there be a limit on the number of Plans a single repository operation can dispatch?

@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash } from '@internal/contract/types';
 import { SqlStorage } from '@internal/sql-contract/types';
-import type { Runtime } from '@internal/sql-runtime';
+import type { ClientRuntime } from '@internal/sql-runtime';
 import { PostgresSchema } from '@internal/target-postgres/types';
 import { createContract } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -308,7 +308,7 @@ describe('postgres', () => {
     const db = postgres({ contract: transactionalContract, pg: pool });
 
     // No runtime yet
-    let runtimeBefore: Runtime | undefined;
+    let runtimeBefore: ClientRuntime | undefined;
     try {
       runtimeBefore = db.runtime();
     } catch {

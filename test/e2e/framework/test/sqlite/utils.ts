@@ -6,14 +6,15 @@ import { sql as sqlBuilder } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
 import type { Contract } from '@prisma/orm-sqlite/contract/types';
 import type { SqlStorage } from '@prisma/orm-sqlite/family-contract/types';
-import type { Runtime } from '@prisma/orm-sqlite/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-sqlite/family-runtime';
 import { orm } from '@prisma/orm-sqlite/orm-client';
-import sqlite from '@prisma/orm-sqlite/runtime';
+import sqlite, { type SqliteClient } from '@prisma/orm-sqlite/runtime';
 import { contractFromJson } from '@prisma/orm-sqlite/static';
 
 export interface SqliteTestContext<TContract extends Contract<SqlStorage>> {
   readonly db: Db<TContract>;
-  readonly runtime: Runtime;
+  readonly runtime: ClientRuntime;
+  readonly prepare: SqliteClient<TContract>['prepare'];
   readonly ormClient: ReturnType<typeof orm<TContract>>;
   readonly rawDb: DatabaseSync;
 }
@@ -45,7 +46,7 @@ export async function withSqliteTestRuntime<TContract extends Contract<SqlStorag
       });
       const ormClient = orm({ context, runtime });
 
-      await callback({ db, runtime, ormClient, rawDb });
+      await callback({ db, runtime, prepare: client.prepare, ormClient, rawDb });
     } finally {
       await client.close();
     }

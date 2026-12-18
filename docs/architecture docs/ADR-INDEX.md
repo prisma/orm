@@ -48,7 +48,7 @@ Open this list before you propose a new feature or surface, or judge a feature r
 | ----- | ------- | ------------- | ------ |
 | 001 | Migrations as Edges | Defines migrations as contract-to-contract transitions rather than sequential SQL files | [ADR 001 - Migrations as Edges.md](adrs/ADR%20001%20-%20Migrations%20as%20Edges.md) |
 | 002 | Plans are Immutable | Establishes Plans as immutable, auditable objects with contract hash and references | [ADR 002 - Plans are Immutable.md](adrs/ADR%20002%20-%20Plans%20are%20Immutable.md) |
-| 003 | One Query One Statement | Ensures Plans map to single SQL statements for predictability and guardrails | [ADR 003 - One Query One Statement.md](adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md) |
+| 003 | One Query One Statement | Ensures Plans map to single SQL statements for predictability and verification | [ADR 003 - One Query One Statement.md](adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md) |
 | 004 | Storage Hash vs Profile Hash | Separates storage identity hashing (`storageHash`) from hashing the capabilities a contract requires (`profileHash`). **Hash inputs superseded by ADR 332** | [ADR 004 - Storage Hash vs Profile Hash.md](adrs/ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md) |
 | 005 | Thin Core Fat Targets | Keeps core minimal while pushing target-specific behavior into adapters | [ADR 005 - Thin Core Fat Targets.md](adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md) |
 | 140 | Package Layering & Target-Family Namespacing | Packages are placed by domain, layer and plane; the framework imports no other domain, no family imports another, a layer imports only layers closer to the core, and migration and runtime planes never import each other. CI checks these rules for imports inside each package, and the folder order between target packages | [ADR 140 - Package Layering & Target-Family Namespacing.md](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md) |
@@ -193,8 +193,6 @@ Open this list before you propose a new feature or surface, or judge a feature r
 
 | ADR | Title | Description | Link |
 | ----- | ------- | ------------- | ------ |
-| 022 | Lint Rule Taxonomy | Defines taxonomy and classification system for lint rules and violations | [ADR 022 - Lint Rule Taxonomy.md](adrs/ADR%20022%20-%20Lint%20Rule%20Taxonomy.md) |
-| 023 | Budget Evaluation | Establishes query budget evaluation and enforcement mechanisms | [ADR 023 - Budget Evaluation.md](adrs/ADR%20023%20-%20Budget%20Evaluation.md) |
 | 024 | Telemetry Schema | Defines telemetry schema and privacy controls for runtime observability | [ADR 024 - Telemetry Schema.md](adrs/ADR%20024%20-%20Telemetry%20Schema.md) |
 | 029 | Shadow DB preflight semantics | Superseded — the CLI never provisions a shadow database; diffing is fully offline against on-disk snapshots, and preflight is a database-extension hook | [ADR 029 - Shadow DB preflight semantics.md](adrs/ADR%20029%20-%20Shadow%20DB%20preflight%20semantics.md) |
 | 051 | PPg preflight-as-a-service contract | Superseded — the core preflight verb is abandoned; preflight is a database-extension hook, and Prisma Postgres will provide one | [ADR 051 - PPg preflight-as-a-service contract.md](adrs/ADR%20051%20-%20PPg%20preflight-as-a-service%20contract.md) |
@@ -213,7 +211,6 @@ Open this list before you propose a new feature or surface, or judge a feature r
 | 112 | Target Extension Packs | Establishes extension pack model as versioned, installable modules | [ADR 112 - Target Extension Packs.md](adrs/ADR%20112%20-%20Target%20Extension%20Packs.md) |
 | 113 | Extension function & operator registry | Defines function and operator registry for extension capabilities | [ADR 113 - Extension function & operator registry.md](adrs/ADR%20113%20-%20Extension%20function%20&%20operator%20registry.md) |
 | 114 | Extension codecs & branded types | Establishes codec model and branded types for extension values | [ADR 114 - Extension codecs & branded types.md](adrs/ADR%20114%20-%20Extension%20codecs%20&%20branded%20types.md) |
-| 115 | Extension guardrails & EXPLAIN policies | Defines guardrails and EXPLAIN policies for extension operations | [ADR 115 - Extension guardrails & EXPLAIN policies.md](adrs/ADR%20115%20-%20Extension%20guardrails%20&%20EXPLAIN%20policies.md) |
 | 116 | Extension-aware migration ops | Specifies extension-aware migration operations and capability gating | [ADR 116 - Extension-aware migration ops.md](adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md) |
 | 118 | Bundle inclusion policy for packs | Establishes bundle inclusion policy and security constraints for packs | [ADR 118 - Bundle inclusion policy for packs.md](adrs/ADR%20118%20-%20Bundle%20inclusion%20policy%20for%20packs.md) |
 | 121 | Contract.d.ts structure and relation typing | Complete specification for Tables, Models, and Relations namespaces with proper relation field typing | [ADR 121 - Contract.d.ts structure and relation typing.md](adrs/ADR%20121%20-%20Contract.d.ts%20structure%20and%20relation%20typing.md) |

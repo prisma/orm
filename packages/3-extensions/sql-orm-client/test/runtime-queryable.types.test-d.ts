@@ -8,6 +8,7 @@ import type {
 import type {
   ActivitySource,
   activitySource,
+  ClientRuntime,
   Runtime,
   RuntimeQueryable as SqlRuntimeQueryable,
 } from '@internal/sql-runtime';
@@ -21,6 +22,12 @@ test('RuntimeScope from sql-relational-core is the canonical SQL runtime surface
 test('sql-runtime RuntimeQueryable extends the canonical RuntimeScope', () => {
   const runtimeQueryable = {} as SqlRuntimeQueryable;
   expectTypeOf(runtimeQueryable).toExtend<CanonicalRuntimeScope>();
+});
+
+test('the runtime a client hands out extends the canonical RuntimeScope and fits RuntimeQueryable', () => {
+  const runtime = {} as ClientRuntime;
+  expectTypeOf(runtime).toExtend<CanonicalRuntimeScope>();
+  expectTypeOf(runtime).toExtend<RuntimeQueryable>();
 });
 
 test('SQL Runtime is structurally assignable to RuntimeQueryable', () => {

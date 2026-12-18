@@ -39,7 +39,6 @@ import {
   SQLITE_TEXT_CODEC_ID,
 } from '../codec-ids';
 import { columnSpecFromNode } from './column-ddl-rendering';
-import { unorderedIndexColumns } from './index-column-ordering';
 import { tableSpecFromNode } from './issue-planner';
 import {
   AddColumnCall,
@@ -352,7 +351,8 @@ export const recreateTableStrategy: CallMigrationStrategy = (issues, ctx) => {
     // column-set at derivation (`contractToSchemaIR`'s `convertTable`).
     const indexes: SqliteIndexSpec[] = expectedTable.indexes.map((idx) => ({
       name: idx.name,
-      columns: unorderedIndexColumns(idx.name, idx.columns ?? []),
+      columns: idx.columns ?? [],
+      ...(idx.unique ? { unique: true } : {}),
     }));
 
     calls.push(

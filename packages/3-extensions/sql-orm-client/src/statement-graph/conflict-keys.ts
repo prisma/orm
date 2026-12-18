@@ -114,6 +114,7 @@ export function resolveConflict(
           call.modelName,
           call.action,
           conflictOn,
+          action,
         );
   if (action === 'skip') {
     assertInsertConflictSkipCapability(contract, call.action, conflictOn !== undefined);

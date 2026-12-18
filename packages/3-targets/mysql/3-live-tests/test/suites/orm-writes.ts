@@ -213,6 +213,55 @@ export function describeOrmWrites(server: LiveServer): void {
       });
     });
 
+    it('a write through a filtered collection writes rows inside the filter and rolls back a row outside it', async () => {
+      await withSeededDatabase(server, exampleTablesDdl, async (url) => {
+        await using db = server.client({ url, verifyContractSignature: false });
+        const admins = db.orm.User.where({ role: 'ADMIN' });
+        const outside = (problem: string) =>
+          expect.objectContaining({
+            code: 'ORM.ARGUMENT_INVALID',
+            meta: expect.objectContaining({ problem }),
+          });
+        await expect(admins.create({ email: 'u@example.com', role: 'USER' })).rejects.toThrow(
+          outside('row-outside-filter'),
+        );
+        const created = await admins.create({ email: 'a@example.com', role: 'ADMIN' });
+        await db.orm.User.create({ email: 'b@example.com', role: 'USER' });
+        await expect(
+          admins.upsert({
+            create: { email: 'b@example.com', role: 'ADMIN' },
+            update: { role: 'ADMIN' },
+            conflictOn: ['email'],
+          }),
+        ).rejects.toThrow(outside('existing-row-outside-filter'));
+        await expect(
+          admins.upsert({
+            create: { email: 'a@example.com', role: 'ADMIN' },
+            update: { role: 'USER' },
+            conflictOn: ['email'],
+          }),
+        ).rejects.toThrow(outside('row-outside-filter'));
+        expect({
+          created,
+          upserted: await admins.upsert({
+            create: { email: 'a@example.com', role: 'ADMIN' },
+            update: {},
+            conflictOn: ['email'],
+          }),
+          stored: await db.orm.User.select('email', 'role')
+            .orderBy((user) => user.email.asc())
+            .all(),
+        }).toEqual({
+          created: { id: 2, email: 'a@example.com', role: 'ADMIN' },
+          upserted: { id: 2, email: 'a@example.com', role: 'ADMIN' },
+          stored: [
+            { email: 'a@example.com', role: 'ADMIN' },
+            { email: 'b@example.com', role: 'USER' },
+          ],
+        });
+      });
+    });
+
     it('updates and deletes every matching row and returns them', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });

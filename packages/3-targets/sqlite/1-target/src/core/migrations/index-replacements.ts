@@ -4,7 +4,6 @@ import { indexColumnName, parseWireName } from '@internal/sql-schema-ir/naming';
 import { SqlIndexIR } from '@internal/sql-schema-ir/types';
 import { isArrayEqual } from '@internal/utils/array-equal';
 import { sqliteIdentifiersCollide } from './identifier-case';
-import { unorderedIndexColumns } from './index-column-ordering';
 import { issueNode } from './issue-planner';
 import {
   CreateIndexCall,
@@ -102,7 +101,8 @@ export function pairIndexReplacements(
     create: new CreateIndexCall(
       replacement.tableName,
       replacement.index.name,
-      unorderedIndexColumns(replacement.index.name, replacement.index.columns ?? []),
+      replacement.index.columns ?? [],
+      replacement.index.unique,
     ),
   }));
   return {

@@ -65,6 +65,7 @@ import {
   type LiteralDefaultColumn,
   renderOpaqueSql,
 } from '@internal/sql-relational-core/ast';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
   SqlColumnIRInput,
@@ -168,10 +169,12 @@ type PragmaIndexListRow = {
   partial: number;
 };
 
-type PragmaIndexInfoRow = {
+type PragmaIndexXinfoRow = {
   seqno: number;
   cid: number;
-  name: string;
+  name: string | null;
+  desc: number;
+  key: number;
 };
 
 type FkAccumulator = {
@@ -793,22 +796,50 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
       for (const idx of indexListResult.rows) {
         // origin: 'c' = CREATE INDEX, 'u' = UNIQUE constraint, 'pk' = PRIMARY KEY
-        const idxInfoResult = await driver.query<PragmaIndexInfoRow>(
-          `PRAGMA index_info(${quoteIdentifier(idx.name)})`,
+        const idxInfoResult = await driver.query<PragmaIndexXinfoRow>(
+          `PRAGMA index_xinfo(${quoteIdentifier(idx.name)})`,
         );
 
-        const idxColumns = idxInfoResult.rows.sort((a, b) => a.seqno - b.seqno).map((r) => r.name);
+        const keyRows = idxInfoResult.rows
+          .filter((r) => r.key === 1)
+          .sort((a, b) => a.seqno - b.seqno);
+
+        if (idx.origin === 'c' && keyRows.some((r) => r.name === null)) {
+          indexes.push({
+            naming: { kind: 'exact', name: idx.name },
+            expression: await readIndexExpression(driver, idx.name),
+            where: undefined,
+            unique: idx.unique === 1,
+            partial: idx.partial === 1,
+            type: undefined,
+            options: undefined,
+            annotations: undefined,
+            dependsOn: flatColumnDependsOn(
+              tableName,
+              columnsResult.rows.map((c) => c.name),
+            ),
+          });
+          continue;
+        }
+
+        const keyColumns = keyRows.flatMap((r) =>
+          r.name === null ? [] : [{ name: r.name, descending: r.desc === 1 }],
+        );
+        const idxColumns = keyColumns.map((column) => column.name);
+        const orderedColumns: readonly IndexColumn[] = keyColumns.map((column) =>
+          column.descending ? { name: column.name, direction: 'desc' } : column.name,
+        );
 
         if (idx.origin === 'u') {
           uniques.push({
-            columns: Object.freeze([...idxColumns]) as readonly string[],
+            columns: Object.freeze([...idxColumns]),
             name: idx.name,
             dependsOn: flatColumnDependsOn(tableName, idxColumns),
           });
         } else if (idx.origin === 'c') {
           indexes.push({
             naming: { kind: 'exact', name: idx.name },
-            columns: Object.freeze([...idxColumns]) as readonly string[],
+            columns: Object.freeze([...orderedColumns]),
             where: undefined,
             unique: idx.unique === 1,
             partial: idx.partial === 1,
@@ -947,12 +978,49 @@ function sqliteInlineLiteral(wire: unknown, where: LiteralDefaultColumn): string
 
 const AUTOINCREMENT_DEFAULT: ColumnDefault = { kind: 'function', expression: 'autoincrement()' };
 
+const SQL_LITERAL_IDENTIFIER_OR_COMMENT =
+  /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/;
+
 /** `CREATE TABLE` text with its string literals, quoted identifiers and comments removed. */
 function createTableKeywords(createSql: string): string {
-  return createSql.replace(
-    /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,
-    ' ',
+  return createSql.replace(new RegExp(SQL_LITERAL_IDENTIFIER_OR_COMMENT.source, 'g'), ' ');
+}
+
+function createIndexElementList(createIndexSql: string): string | undefined {
+  const tokens = new RegExp(`${SQL_LITERAL_IDENTIFIER_OR_COMMENT.source}|[()]`, 'g');
+  let depth = 0;
+  let start = 0;
+  for (const token of createIndexSql.matchAll(tokens)) {
+    if (token[0] === '(') {
+      if (depth === 0) start = token.index + 1;
+      depth += 1;
+    } else if (token[0] === ')' && depth > 0) {
+      depth -= 1;
+      if (depth === 0) return createIndexSql.slice(start, token.index).trim();
+    }
+  }
+  return undefined;
+}
+
+async function readIndexExpression(
+  driver: SqlControlDriverInstance<'sqlite'>,
+  indexName: string,
+): Promise<string> {
+  const result = await driver.query<{ sql: string | null }>(
+    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?1",
+    [indexName],
   );
+  const createIndexSql = result.rows[0]?.sql;
+  const elementList =
+    typeof createIndexSql === 'string' ? createIndexElementList(createIndexSql) : undefined;
+  if (elementList === undefined) {
+    throw structuredError(
+      'CONTRACT.INTROSPECTION_UNSUPPORTED',
+      `SQLite index "${indexName}" has an expression, but sqlite_master holds no CREATE INDEX statement with an element list to read it from.`,
+      { meta: { index: indexName, sql: createIndexSql ?? null } },
+    );
+  }
+  return elementList;
 }
 
 /**

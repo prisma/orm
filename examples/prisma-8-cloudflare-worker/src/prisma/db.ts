@@ -1,4 +1,3 @@
-import { budgets, lints } from '@prisma/orm-postgres/family-runtime';
 import postgresServerless from '@prisma/orm-postgres/serverless';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import { PostCollection, UserCollection } from '../orm-client/collections';
@@ -12,25 +11,12 @@ const collections = {
   Post: PostCollection,
 };
 
-function createMiddleware() {
-  return [
-    lints(),
-    budgets({
-      maxRows: 10_000,
-      defaultTableRows: 10_000,
-      tableRows: { user: 10_000, post: 10_000 },
-      maxLatencyMs: 5_000,
-    }),
-  ];
-}
-
 /**
  * Serverless client, built once per isolate. It holds no database connection. Each request opens
  * its own connection with `postgres.connect({ url })`.
  */
 export const postgres = postgresServerless({
   contract,
-  middleware: createMiddleware(),
   collections,
 });
 
@@ -40,7 +26,6 @@ export const postgres = postgresServerless({
  */
 export const streamingPostgres = postgresServerless({
   contract,
-  middleware: createMiddleware(),
   collections,
   cursor: { batchSize: 100 },
 });

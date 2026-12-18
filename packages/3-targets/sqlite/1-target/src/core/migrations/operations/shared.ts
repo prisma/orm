@@ -15,6 +15,7 @@ import {
   LiteralColumnDefault,
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -163,7 +164,8 @@ export interface SqliteTableSpec {
  */
 export interface SqliteIndexSpec {
   readonly name: string;
-  readonly columns: readonly string[];
+  readonly columns: readonly IndexColumn[];
+  readonly unique?: boolean;
 }
 
 /**
