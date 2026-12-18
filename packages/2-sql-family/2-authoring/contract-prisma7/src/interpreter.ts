@@ -470,14 +470,6 @@ export function interpretPrisma7Documents(
       datasource,
       generators,
       binding: binding.extensions,
-      composedExtensions: new Set(input.composedExtensions),
-      declaredByPack: (extensionName) =>
-        packDeclares(
-          input.composedExtensionContracts,
-          binding.extensions.entityKind,
-          extensionName,
-        ),
-      defaultNamespaceId,
       diagnostics,
     });
     lowerDatasourceExtensions(extensions, namespaceEntities, input, diagnostics);
@@ -980,18 +972,6 @@ function readEnumDeclaration(
     members.push({ name, value, span });
   }
   return { name: block.name, typeName, namespaceId, members, span: block.span, sourceId };
-}
-
-function packDeclares(
-  packContracts: ReadonlyMap<string, Contract>,
-  entityKind: string,
-  name: string,
-): boolean {
-  return [...packContracts.values()].some((contract) =>
-    Object.values(contract.storage.namespaces).some((namespace) =>
-      Object.hasOwn(namespace.entries[entityKind] ?? {}, name),
-    ),
-  );
 }
 
 function entityContext(

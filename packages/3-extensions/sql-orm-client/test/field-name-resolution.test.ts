@@ -96,7 +96,7 @@ describe('a name that is not a field of the model', () => {
         collection.upsert({
           create: { id: 1, name: 'A', email: 'a@b' },
           update: { name: 'B' },
-          conflictOn: { invited_by_id: 2 } as never,
+          conflictOn: ['invited_by_id'] as never,
         }),
       ),
     ).rejects.toThrow(notAField);

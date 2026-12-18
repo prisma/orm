@@ -1,7 +1,7 @@
 /**
- * Adopting a database Prisma 7 built from a schema with `@db.Citext` columns whose datasource lists `extensions = [citext]`, with the citext pack composed in `prisma.config.ts`. The pack's contract declares the extension, so `contract emit` leaves it out of the application's contract and writes the pack's pinned files, `db sign` writes both signatures without running a migration, and `db verify --strict` is clean. No `migration plan` runs before adoption. A fresh database built from `migrations/` alone then has the extension and the tables.
+ * Adopting a database Prisma 7 built from a schema with `@db.Citext` columns whose datasource lists `extensions = [citext]`, with the citext pack composed in `prisma.config.ts` for the column type. The listed extension names no schema, so `contract emit` declares it in the application's unbound namespace and writes no pinned folder; `db sign` writes the application's signature without running a migration, and `db verify --strict` is clean. No `migration plan` runs before adoption. A fresh database built from `migrations/` alone then has the extension and the tables.
  */
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -66,12 +66,6 @@ function output(run: { readonly stdout: string; readonly stderr: string }): stri
   return stripAnsi(`${run.stdout}\n${run.stderr}`);
 }
 
-function pinnedCitextHead(testDir: string): string {
-  return JSON.parse(
-    readFileSync(join(testDir, 'migrations', 'citext', 'refs', 'head.json'), 'utf-8'),
-  ).hash;
-}
-
 function declaredExtensions(testDir: string): Record<string, object | undefined> {
   const contract: {
     readonly storage: {
@@ -122,15 +116,15 @@ withTempDir(({ createTempDir }) => {
 
         const emit = await runContractEmit(ctx);
         expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
-        expect(declaredExtensions(ctx.testDir)).toEqual({ public: undefined });
-        const head = pinnedCitextHead(ctx.testDir);
+        expect(declaredExtensions(ctx.testDir)).toEqual({
+          public: undefined,
+          unbound: { citext: { kind: 'extension', name: 'citext' } },
+        });
+        expect(existsSync(join(ctx.testDir, 'migrations', 'citext'))).toBe(false);
 
         const sign = await runDbSign(ctx);
         expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
-        expect(await signatures(db.connectionString)).toMatchObject({
-          app: { invariants: [] },
-          citext: { hash: head, invariants: [] },
-        });
+        expect(Object.keys(await signatures(db.connectionString))).toEqual(['app']);
 
         const verify = await runDbVerify(ctx, ['--strict']);
         expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
@@ -147,9 +141,7 @@ withTempDir(({ createTempDir }) => {
             'Post',
             'Review',
           ]);
-          expect(await signatures(connectionString)).toMatchObject({
-            citext: { hash: head, invariants: [] },
-          });
+          expect(Object.keys(await signatures(connectionString))).toEqual(['app']);
           const verifyFresh = await runDbVerify(ctx, ['--strict', '--db', connectionString]);
           expect(verifyFresh.exitCode, `db verify --strict\n${output(verifyFresh)}`).toBe(0);
         });

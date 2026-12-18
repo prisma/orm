@@ -314,7 +314,7 @@ describe('@updatedAt mutation defaults via Collection', () => {
       await collection.upsert({
         create: { id: tagId(TAG_ID_1), name: 'eng' },
         update: { name: 'eng-v2' },
-        conflictOn: { id: tagId(TAG_ID_1) },
+        conflictOn: ['id'],
       });
 
       const params = planParams(runtime.executions[0]);
@@ -331,7 +331,7 @@ describe('@updatedAt mutation defaults via Collection', () => {
       await collection.upsert({
         create: { id: tagId(TAG_ID_1), name: 'eng' },
         update: {},
-        conflictOn: { id: tagId(TAG_ID_1) },
+        conflictOn: ['id'],
       });
 
       const params = planParams(runtime.executions[0]);

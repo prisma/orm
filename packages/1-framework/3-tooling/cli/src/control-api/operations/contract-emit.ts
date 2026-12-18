@@ -206,20 +206,19 @@ export async function executeContractEmit(
 
     signal.throwIfAborted();
     const migrationsDir = migrationsDirFor(config, cwd);
-    const pinnedFiles =
+    const seeded =
       outputPath === undefined
-        ? (
-            await unlessAborted(
-              runContractSpaceSeedPhase({
-                migrationsDir,
-                extensions: toExtensionInputs(config.extensions ?? []),
-                signal,
-              }),
-            )
-          ).seeded.flatMap(({ spaceId, writtenPaths }) =>
-            writtenPaths.map((path) => ({ spaceId, path })),
+        ? await unlessAborted(
+            runContractSpaceSeedPhase({
+              migrationsDir,
+              extensions: toExtensionInputs(config.extensions ?? []),
+              signal,
+            }),
           )
-        : [];
+        : { seeded: [], removed: [], notRemoved: [] };
+    const pinnedFiles = seeded.seeded.flatMap(({ spaceId, writtenPaths }) =>
+      writtenPaths.map((path) => ({ spaceId, path })),
+    );
     await unlessAborted(mkdir(dirname(outputJsonPath), { recursive: true }));
     await publishContractArtifactPair({
       outputJsonPath,
@@ -264,6 +263,8 @@ export async function executeContractEmit(
         dts: outputDtsPath,
       },
       pinnedFiles,
+      removedSpaceFolders: seeded.removed,
+      spaceFoldersNotRemoved: seeded.notRemoved,
       ...ifDefined(
         'rewrittenSnapshot',
         snapshotProfile?.kind === 'rewritten' ? snapshotProfile.snapshot : undefined,

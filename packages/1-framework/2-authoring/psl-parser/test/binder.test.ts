@@ -739,7 +739,9 @@ describe('createBinder — qualifier resolution', () => {
       symbol: symbolTable.namespaces['app'],
     });
     expect(binder.symbolForNode(typeNode)).toEqual({ kind: 'unresolved', name: 'app.Missing' });
-    expect(diagnostics.map(({ message }) => message)).toEqual(['Cannot find type "app.Missing"']);
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      'Cannot find type "Missing" in namespace "app". It has: Item.',
+    ]);
   });
 
   it('records nothing on a qualifier that is not a namespace or does not resolve', () => {

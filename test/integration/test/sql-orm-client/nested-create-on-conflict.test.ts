@@ -71,7 +71,6 @@ describe('integration/nested create with onConflict skip on a one-to-many relati
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
-        await runtime.query('create unique index posts_title_unique on posts (title)');
         await seedUsers(runtime, [{ id: 1, name: 'Ada', email: 'ada@example.com' }]);
         await seedOtherAuthor(runtime);
 
@@ -84,11 +83,11 @@ describe('integration/nested create with onConflict skip on a one-to-many relati
             posts: (posts) =>
               posts.create(
                 [
-                  { id: 20, title: 'Taken', views: 0 },
+                  { id: 10, title: 'Taken', views: 0 },
                   { id: 21, title: 'Fresh', views: 2 },
                   { id: 22, title: 'Also fresh', views: 4 },
                 ],
-                { onConflict: 'skip', conflictOn: ['title'] },
+                { onConflict: 'skip', conflictOn: ['id'] },
               ),
           });
 
@@ -122,7 +121,6 @@ describe('integration/nested create with onConflict connect on a child-held rela
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
-        await runtime.query('create unique index posts_title_unique on posts (title)');
         await seedOtherAuthor(runtime);
 
         const created = await users
@@ -136,14 +134,14 @@ describe('integration/nested create with onConflict connect on a child-held rela
               posts.create(
                 [
                   {
-                    id: 20,
+                    id: 10,
                     title: 'Taken',
                     views: 0,
                     comments: (comments) => comments.create({ id: 100, body: 'On the taken post' }),
                   },
                   { id: 21, title: 'New', views: 1 },
                 ],
-                { onConflict: 'connect', conflictOn: ['title'] },
+                { onConflict: 'connect', conflictOn: ['id'] },
               ),
           });
 

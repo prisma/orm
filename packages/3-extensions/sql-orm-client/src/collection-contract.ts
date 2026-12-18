@@ -6,6 +6,7 @@ import type {
   CrossReference,
 } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { indexColumnName } from '@internal/sql-contract/index-naming';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
@@ -577,6 +578,7 @@ export interface ResolvedThrough extends ContractRelationThrough {
 export interface ResolvedRelation {
   readonly to: string;
   readonly toNamespace: string;
+  readonly toSpace?: string;
   readonly cardinality: RelationCardinalityTag | undefined;
   readonly on: {
     readonly localFields: readonly string[];
@@ -638,6 +640,7 @@ export function resolveIncludeRelation(
       { meta: { model: baseModelName, relation: relationName } },
     );
   }
+  assertRelationInThisSpace(declaringModelName, relationName, relation);
   const { localFields, targetFields } = relation.on;
   if (localFields.length === 0 || localFields.length !== targetFields.length) {
     throw new InvariantError(
@@ -726,6 +729,28 @@ function hasExecutionCreateDefault(
   );
 }
 
+function listedFields(fields: readonly string[]): string {
+  const quoted = fields.map((field) => `"${field}"`);
+  return quoted.length === 1 ? `the field ${quoted[0]}` : `the fields ${quoted.join(', ')}`;
+}
+
+export function assertRelationInThisSpace(
+  modelName: string,
+  relationName: string,
+  relation: ResolvedRelation,
+): void {
+  if (relation.toSpace === undefined) return;
+  throw ormError(
+    'ORM.RELATION_OTHER_SPACE',
+    `Relation "${relationName}" on model "${modelName}" points to a model in contract space "${relation.toSpace}", so a query cannot follow it.`,
+    {
+      why: 'Querying across contract spaces is not supported. A relation into another contract space exists so the database enforces its foreign key.',
+      fix: `Remove "${relationName}" from the include, filter or nested write, and use ${listedFields(relation.on.localFields)} of ${modelName} directly, by value.`,
+      meta: { model: modelName, relation: relationName, space: relation.toSpace },
+    },
+  );
+}
+
 const modelRelationsCache = new WeakMap<object, Map<string, Record<string, ResolvedRelation>>>();
 
 export function resolveModelRelations(
@@ -776,6 +801,7 @@ export function resolveModelRelations(
     resolved[name] = {
       to: rel.to.model,
       toNamespace: rel.to.namespace,
+      ...ifDefined('toSpace', rel.to.space),
       cardinality: parseRelationCardinality(rel.cardinality),
       on: {
         localFields: blindCast<readonly string[], 'relation localFields array was validated above'>(
@@ -805,18 +831,11 @@ export function resolveUpsertConflictColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
-  conflictOn: Record<string, unknown> | undefined,
+  conflictOn: readonly string[] | undefined,
 ): string[] {
-  if (conflictOn && typeof conflictOn === 'object') {
-    const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
-    const columns = Object.keys(conflictOn).map((fieldName) =>
-      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName),
-    );
-    if (columns.length > 0) {
-      return columns;
-    }
+  if (conflictOn !== undefined) {
+    return resolveInsertConflictColumns(contract, namespaceId, modelName, 'upsert()', conflictOn);
   }
-
   const tableName = resolveModelTableName(contract, namespaceId, modelName);
   const primaryKeyColumns =
     storageTableForContract(contract, namespaceId, tableName).primaryKey?.columns ?? [];
@@ -886,9 +905,64 @@ export function resolveUniqueKeyColumnSets(
   namespaceId: string,
   tableName: string,
 ): readonly (readonly string[])[] {
-  const table = storageTableForContract(contract, namespaceId, tableName);
-  return [table.primaryKey?.columns ?? [], ...table.uniques.map((unique) => unique.columns)].filter(
-    (columns) => columns.length > 0,
+  return uniqueStructuresOf(contract, namespaceId, tableName).flatMap((structure) =>
+    structure.kind === 'key' ? [structure.columns] : [],
+  );
+}
+
+/**
+ * A structure that makes rows of a table unique: the primary key or a unique constraint (`key`), or a unique index the contract declares (`index`), over columns or, for an expression index, over an expression.
+ */
+export type UniqueStructure =
+  | { readonly kind: 'key'; readonly columns: readonly string[] }
+  | {
+      readonly kind: 'index';
+      readonly columns: readonly string[];
+      readonly partial: boolean;
+    }
+  | { readonly kind: 'expression-index'; readonly expression: string };
+
+/** Every unique structure of the table. The sets the ORM uses are subsets of it: `resolveUniqueKeyColumnSets` for criteria, `resolveConflictTargetColumnSets` for `conflictOn`, `resolveSkipConflictColumnSets` for a skip without a target. */
+export function uniqueStructuresOf(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+): readonly UniqueStructure[] {
+  return cachedFor(contract, ['uniqueStructures', namespaceId, tableName], () => {
+    const table = storageTableForContract(contract, namespaceId, tableName);
+    const keys: UniqueStructure[] = [
+      table.primaryKey?.columns ?? [],
+      ...table.uniques.map((unique) => unique.columns),
+    ]
+      .filter((columns) => columns.length > 0)
+      .map((columns) => ({ kind: 'key', columns }));
+    const indexes = table.indexes.flatMap((index): UniqueStructure[] => {
+      if (!index.unique) return [];
+      if (index.columns === undefined) {
+        return index.expression === undefined
+          ? []
+          : [{ kind: 'expression-index', expression: index.expression }];
+      }
+      return [
+        {
+          kind: 'index',
+          columns: index.columns.map(indexColumnName),
+          partial: index.where !== undefined,
+        },
+      ];
+    });
+    return [...keys, ...indexes];
+  });
+}
+
+/** The column sets a row can collide on when an insert skips on any unique structure: every unique key and every unique index over columns, partial ones included, and an empty set for each unique index over an expression, which any row may collide on, since the ORM cannot tell which columns the expression reads. */
+export function resolveSkipConflictColumnSets(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+): readonly (readonly string[])[] {
+  return uniqueStructuresOf(contract, namespaceId, tableName).map((structure) =>
+    structure.kind === 'expression-index' ? [] : structure.columns,
   );
 }
 
@@ -978,16 +1052,109 @@ function requireCapability(
   );
 }
 
+/**
+ * The column sets a conflict clause can name: the primary key, each unique constraint, and each unique index over plain columns with no `where` condition. A partial or expression unique index needs its condition or expression in the clause, so it is left out.
+ */
+export function resolveConflictTargetColumnSets(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+): readonly (readonly string[])[] {
+  return uniqueStructuresOf(contract, namespaceId, tableName).flatMap((structure) =>
+    structure.kind === 'key' || (structure.kind === 'index' && !structure.partial)
+      ? [structure.columns]
+      : [],
+  );
+}
+
+/**
+ * The columns of the conflict target whose fields `conflictOn` names, in the order given. Refuses a value that is not a list, an empty list, and a list that is not exactly the fields of one conflict target.
+ */
 export function resolveInsertConflictColumns(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
-  conflictOn: readonly string[],
+  action: string,
+  conflictOn: unknown,
 ): string[] {
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
-  return conflictOn.map((fieldName) =>
+  const tableName = resolveModelTableName(contract, namespaceId, modelName);
+  const keys = resolveConflictTargetColumnSets(contract, namespaceId, tableName);
+  const columnFields = getModelColumnFields(contract, namespaceId, modelName);
+  const keysText = () => keyListText(keys, columnFields);
+  const takes = `${action} on model "${modelName}" takes conflictOn as a list of the field names of one unique key, such as ['email']`;
+  if (!Array.isArray(conflictOn)) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${takes}, not ${kindOf(conflictOn)}. The keys of the model: ${keysText()}.`,
+      { meta: { action, model: modelName, problem: 'conflict-on-not-a-list' } },
+    );
+  }
+  const notAName = conflictOn.findIndex((fieldName: unknown) => typeof fieldName !== 'string');
+  if (notAName !== -1) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${takes}, but element ${notAName} is ${kindOf(conflictOn[notAName])}. The keys of the model: ${keysText()}.`,
+      { meta: { action, model: modelName, problem: 'conflict-on-not-a-list', index: notAName } },
+    );
+  }
+  if (conflictOn.length === 0) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${action} on model "${modelName}" takes no empty conflictOn. Leave conflictOn out to ${action === 'upsert()' ? 'resolve conflicts on the primary key' : 'skip on any unique key of the table'}, or name the fields of one key: ${keysText()}.`,
+      { meta: { action, model: modelName, problem: 'conflict-on-empty' } },
+    );
+  }
+  const columns = conflictOn.map((fieldName: string) =>
     columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName),
   );
+  const named = new Set(columns);
+  const isKey = keys.some(
+    (key) =>
+      key.length === columns.length &&
+      named.size === columns.length &&
+      key.every((column) => named.has(column)),
+  );
+  if (!isKey) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `conflictOn of ${action} on model "${modelName}" names (${conflictOn.join(', ')}), which is not the primary key, a unique constraint or a unique index of the model. Name the fields of exactly one of its keys: ${keysText()}.`,
+      {
+        meta: {
+          action,
+          model: modelName,
+          problem: 'conflict-on-not-a-key',
+          conflictOn: [...conflictOn],
+          keys: keys.map((key) => key.map((column) => keyFieldName(columnFields, column))),
+        },
+      },
+    );
+  }
+  return columns;
+}
+
+function kindOf(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'object') return 'an object';
+  if (typeof value === 'number') return 'a number';
+  return typeof value;
+}
+
+function keyFieldName(columnFields: Readonly<Record<string, string>>, column: string): string {
+  return Object.hasOwn(columnFields, column) ? (columnFields[column] ?? column) : column;
+}
+
+function keyListText(
+  keys: readonly (readonly string[])[],
+  columnFields: Readonly<Record<string, string>>,
+): string {
+  return keys.length === 0
+    ? 'none'
+    : keys
+        .map(
+          (key) => `[${key.map((column) => `'${keyFieldName(columnFields, column)}'`).join(', ')}]`,
+        )
+        .join(', ');
 }
 
 export function assertDistinctOnCapability(

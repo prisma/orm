@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { Contract } from '@internal/contract/types';
-import { createControlStack } from '@internal/framework-components/control';
+import { createControlStack, type LeftoverSignature } from '@internal/framework-components/control';
 import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
@@ -59,6 +59,7 @@ import {
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../utils/formatters/migration-graph-palette';
 import { createToneMigrationListStyler } from '../utils/formatters/migration-list-styler';
 import { toneDrawing } from '../utils/formatters/tone-markup';
+import { configuredExtensionIdsOf } from '../utils/leftover-extension';
 import { runCommandAction } from '../utils/next-actions';
 import { errorPermitPolicyChangeNeedsRef } from '../utils/policy-errors';
 import {
@@ -68,7 +69,7 @@ import {
   rerunFlags,
 } from '../utils/printed-command';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
-import { perSpaceBlocks } from './db/migration-blocks';
+import { leftoverSignatureBlocks, perSpaceBlocks } from './db/migration-blocks';
 import { prepareMigrationRun } from './db/prepare';
 import {
   advanceRefAfterChange,
@@ -146,6 +147,9 @@ function showPresentations(inputs: {
   readonly database: string | undefined;
   readonly from: string | undefined;
   readonly to: string | undefined;
+  readonly signaturesToRemove: readonly LeftoverSignature[] | undefined;
+  readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const { document, graph, runList, output } = inputs;
   const count = document.migrations.length;
@@ -180,6 +184,12 @@ function showPresentations(inputs: {
             },
             { kind: 'drawing' as const, lines: toneDrawing(runList.join('\n')) },
           ]),
+      ...leftoverSignatureBlocks(
+        inputs.signaturesToRemove,
+        'would remove',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
     ],
     json: () => output,
   };
@@ -192,6 +202,7 @@ function applyPresentations(inputs: {
   readonly database: string | undefined;
   readonly to: string | undefined;
   readonly invocation: CliInvocation;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { success, advancedRef: advanced } = inputs.document;
   return {
@@ -215,6 +226,18 @@ function applyPresentations(inputs: {
       },
       { kind: 'summary', status: 'ok', text: success.summary },
       ...(success.perSpace.length === 0 ? [] : perSpaceBlocks(success.perSpace, 'apply')),
+      ...leftoverSignatureBlocks(
+        success.removedSignatures,
+        'removed',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
+      ...leftoverSignatureBlocks(
+        success.signaturesNotRemoved,
+        'not removed after apply',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
       ...(advanced === null
         ? []
         : [
@@ -377,11 +400,14 @@ export function createMigrateCommand(
           pathDecision: plan.pathDecision,
           advancedRef:
             plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
+          signaturesToRemove: plan.signaturesToRemove,
         });
         return ok(
           ctx.present(
             { data: output },
             showPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,
               graph: rendering.graphOutput,
@@ -393,6 +419,7 @@ export function createMigrateCommand(
                   : undefined,
               from: args.flags.from,
               to: args.flags.to,
+              signaturesToRemove: plan.signaturesToRemove,
             }),
           ),
         );
@@ -461,6 +488,7 @@ export function createMigrateCommand(
           checkContracts: true,
         },
         migrationsDir,
+        configuredExtensionIdsOf(ctx.config.extensions),
       );
       if (integrityFailure) {
         return notOk(normalizeError(integrityFailure));
@@ -691,6 +719,7 @@ export function createMigrateCommand(
         ctx.present(
           { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           applyPresentations({
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
             document,
             output,
             migrationsDir: migrationsRelative,

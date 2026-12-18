@@ -2,7 +2,12 @@ import type sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import type { StackProvides } from '@internal/sql-runtime';
 import { expectTypeOf, test } from 'vitest';
 import * as config from '../src/exports/config';
-import { defineContract, sqlite3_38, sqliteDriver } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  sqlite3_38,
+  sqlite3_39,
+  sqliteDriver,
+} from '../src/exports/contract-builder';
 import sqlite from '../src/exports/runtime';
 import type { SqliteStackProvides } from '../src/runtime/stack-capabilities';
 
@@ -16,8 +21,12 @@ test('the lists are typed as the union of their literal keys, the same from /con
     | 'db.outerReferencesInDerivedTables'
     | 'db.returning'
   >();
+  expectTypeOf<(typeof sqlite3_39)[number]>().toEqualTypeOf<
+    (typeof sqlite3_38)[number] | 'db.fullJoin' | 'db.rightJoin'
+  >();
   expectTypeOf<(typeof sqliteDriver)[number]>().toEqualTypeOf<'conn.interactiveTransactions'>();
   expectTypeOf(config.sqlite3_38).toEqualTypeOf(sqlite3_38);
+  expectTypeOf(config.sqlite3_39).toEqualTypeOf(sqlite3_39);
   expectTypeOf(config.sqliteDriver).toEqualTypeOf(sqliteDriver);
 });
 

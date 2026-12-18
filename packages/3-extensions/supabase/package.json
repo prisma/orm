@@ -8,7 +8,7 @@
   "scripts": {
     "build:contract-space": "prisma contract emit",
     "contract:generate": "tsx scripts/generate-contract.ts",
-    "emit": "prisma contract emit --config test/fixtures/example-app.config.ts && prisma contract emit --config test/fixtures/no-policy.config.ts && prisma contract emit --config test/fixtures/renamed-policy.config.ts",
+    "emit": "prisma contract emit --config test/fixtures/example-app.config.ts && prisma contract emit --config test/fixtures/no-policy.config.ts && prisma contract emit --config test/fixtures/renamed-policy.config.ts && prisma contract emit --config test/fixtures/variant-relation.config.ts",
     "build": "tsdown",
     "test": "vitest run",
     "typecheck": "tsc --project tsconfig.json --noEmit",

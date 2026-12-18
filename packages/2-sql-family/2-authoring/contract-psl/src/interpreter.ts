@@ -47,7 +47,6 @@ import type {
   ControlMutationDefaultRegistry,
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
-import { elementCoordinates } from '@internal/framework-components/ir';
 import type { Binder, ParsedWrittenScalar, TypedFuncCall } from '@internal/psl-parser';
 import {
   type AttributeSpecContext,
@@ -2720,21 +2719,6 @@ export function interpretPslDocumentToSqlContract(
           .join(' and ')}; declare it in one namespace only.`,
         ...diagnosticSource(input.sources, block.node.syntax).at(),
       });
-    }
-    for (const [spaceId, packContract] of composedExtensionContracts) {
-      for (const coordinate of elementCoordinates(packContract.storage)) {
-        if (coordinate.entityKind !== descriptor.discriminator) continue;
-        for (const namespaceId of namespacesByName.get(coordinate.entityName) ?? []) {
-          diagnostics.pushUnlocated({
-            code: 'PSL_ENTITY_DECLARED_BY_PACK',
-            message: `${descriptor.discriminator} "${coordinate.entityName}" is declared in namespace "${namespaceId}", and extension pack "${spaceId}" declares it in namespace "${coordinate.namespaceId}". Remove this declaration; the pack installs the ${descriptor.discriminator}.`,
-            ...diagnosticSource(
-              input.sources,
-              blockDeclaring(coordinate.entityName, namespaceId).node.syntax,
-            ).at(),
-          });
-        }
-      }
     }
   }
 

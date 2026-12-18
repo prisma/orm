@@ -33,6 +33,9 @@ function refusals(schema: string) {
   return result.ok ? [] : result.failure.diagnostics;
 }
 
+const SQL_STRING_REFUSAL =
+  'Cannot find type "String" in namespace "sql". It has: Char, Cuid2, Ksuid, Nanoid, Ulid, UuidString, Varchar.';
+
 const model = (type: string) => `model Label {\n  id    Int @id\n  value ${type}\n}\n`;
 
 describe('a PostgreSQL type name renamed during the release candidates', () => {
@@ -50,7 +53,7 @@ describe('a PostgreSQL type name renamed during the release candidates', () => {
     expect(refusals(model(written))).toEqual([
       expect.objectContaining({
         code: 'PSL_UNRESOLVED_REFERENCE',
-        message: `Cannot find type "${name}"`,
+        message: name === 'sql.String' ? SQL_STRING_REFUSAL : `Cannot find type "${name}"`,
         sourceId: 'schema.prisma',
         span: expect.objectContaining({
           start: expect.objectContaining({ line: 3, column: 9 }),

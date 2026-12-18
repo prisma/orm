@@ -152,3 +152,24 @@ export type SpaceSignConflict = NonExhaustive<
 
 /** What signing did to one contract space's signature. */
 export type SpaceSignOutcome = NonExhaustive<SpaceSigned | SpaceSignConflict, 'status', 'space'>;
+
+/**
+ * The signature of a contract space the project no longer has, with the storage hash the caller read: a leftover signature. ADR 212 requires a database's signatures to match the project's spaces, so a write of signatures removes the leftover signatures it is given, each only while it still holds `storageHash`.
+ */
+export interface LeftoverSignature {
+  readonly space: string;
+  readonly storageHash: string;
+}
+
+/** A leftover signature a write was given and did not remove, and why, in words for the user. */
+export interface LeftoverSignatureNotRemoved extends LeftoverSignature {
+  readonly reason: string;
+}
+
+/** What `signSpaces` did: each space's outcome, the leftover signatures it removed, and those it could not remove after its signatures were written. */
+export interface SignSpacesResult {
+  readonly outcomes: readonly SpaceSignOutcome[];
+  readonly removedSignatures: readonly LeftoverSignature[];
+  /** Leftover signatures it was given and could not remove after it had written the signatures, as a family that writes them one by one may report, with the cause. Absent when it removed every one it could remove. */
+  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+}

@@ -17,7 +17,7 @@ For every file matched by `detection`:
 1. Where the code builds a `MigrationPlannerConflict` or `SqlPlannerConflict`, passes conflicts to `plannerFailure`, or compares a conflict's `kind`, write the code of the situation instead of its old name. The codes name the situation, not the object the change touches, which stays in `summary` and `location`:
    - an operation the operation policy leaves out, with `refusedOperationClass` set to its class: `MIGRATION.POLICY_VIOLATION`. A policy that leaves out `additive`, which every plan needs, is `MIGRATION.POLICY_VIOLATION` with no `refusedOperationClass`;
    - otherwise, a statement the user passed that is refused, with `refusedStatement` set: `MIGRATION.STATEMENT_REFUSED` (was `statementRefused`);
-   - a name reserved for Prisma's own storage, or storage another contract space declares: `MIGRATION.CONTRACT_SPACE_VIOLATION`;
+   - a name reserved for Prisma's own storage: `MIGRATION.CONTRACT_SPACE_VIOLATION`;
    - a required value-object field that stored objects may lack: `MIGRATION.REQUIRED_FIELD_NOT_FILLED` (was `nullabilityConflict`, or the warning `requiredFieldNotFilled`);
    - any other change the planner cannot make: `MIGRATION.CHANGE_CANNOT_BE_PLANNED` (was `typeMismatch`, `nullabilityConflict`, `indexIncompatible`, `rlsPolicyIncompatible`, `foreignKeyConflict`, `missingButNonAdditive`, `unsupportedOperation`, `fieldFillRefused`, `fieldRemovalRefused` or `typeChangeRefused`);
    - the warnings `controlPolicySuppressedCall`, `documentsNotRewritten` and `tableNameCaseChanged`: `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, `MIGRATION.DOCUMENTS_NOT_REWRITTEN` and `MIGRATION.TABLE_NAME_CASE_CHANGED`.

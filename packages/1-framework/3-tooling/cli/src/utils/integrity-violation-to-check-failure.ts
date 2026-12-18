@@ -1,9 +1,11 @@
 import type { IntegrityViolation } from '@internal/migration-tools/aggregate-loading';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { isPinnedSpaceFolder } from '@internal/migration-tools/space-directories';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { join, relative } from 'pathe';
 import type { CheckFailure } from '../commands/json/schemas';
+import { leftoverExtensionClause, leftoverExtensionKind } from './leftover-extension';
 import {
   chooseAction,
   migrationPackageRepairActions,
@@ -13,14 +15,32 @@ import {
 
 export type { CheckFailure } from '../commands/json/schemas';
 
+/** A violation whose text does not depend on whether an extension is still in `extensions`. */
+export type ViolationNotAboutAFolder = Exclude<
+  IntegrityViolation,
+  { readonly kind: 'orphanSpaceDir' }
+>;
+
 /**
  * Map one {@link IntegrityViolation} onto a `migration check` failure row.
  * Sole catalogue mapping from integrity violations to `MIGRATION.CHECK_*` codes.
  */
 export function integrityViolationToCheckFailure(
+  violation: ViolationNotAboutAFolder,
+  migrationsDir: string,
+  cwd: string,
+): CheckFailure;
+export function integrityViolationToCheckFailure(
   violation: IntegrityViolation,
   migrationsDir: string,
   cwd: string,
+  configuredExtensionIds: ReadonlySet<string>,
+): CheckFailure;
+export function integrityViolationToCheckFailure(
+  violation: IntegrityViolation,
+  migrationsDir: string,
+  cwd: string,
+  configuredExtensionIds: ReadonlySet<string> = new Set(),
 ): CheckFailure {
   const migrationPathRelative = (dirPath: string): string => relative(cwd, dirPath);
   const migrationFileRelative = (dirPath: string, fileName: string): string =>
@@ -80,16 +100,31 @@ export function integrityViolationToCheckFailure(
         ],
       };
     case 'orphanSpaceDir':
-      return {
-        space: violation.spaceId,
-        code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
-        where: spaceRelative(violation.spaceId),
-        why: `Contract-space directory "${violation.spaceId}" exists on disk but no extension declares it.`,
-        nextActions: [
-          chooseAction('Remove the orphan directory'),
-          chooseAction('Or declare the extension in `extensions`'),
-        ],
-      };
+      return isPinnedSpaceFolder(migrationsDir, violation.spaceId)
+        ? {
+            space: violation.spaceId,
+            code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
+            where: spaceRelative(violation.spaceId),
+            why: `${spaceRelative(violation.spaceId)} holds files \`{bin} contract emit\` wrote for extension "${violation.spaceId}", ${leftoverExtensionClause(leftoverExtensionKind(violation.spaceId, configuredExtensionIds), true)}.`,
+            nextActions: [
+              runCommandAction(
+                'Run `{bin} contract emit` to delete it, then commit the deletion',
+                '{bin} contract emit',
+              ),
+              ...(leftoverExtensionKind(violation.spaceId, configuredExtensionIds) === 'removed'
+                ? [chooseAction('Or add the extension back to `extensions`')]
+                : []),
+            ],
+          }
+        : {
+            space: violation.spaceId,
+            code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
+            where: spaceRelative(violation.spaceId),
+            why: `${spaceRelative(violation.spaceId)} is not one of Prisma's folders. Prisma treats every folder under the migrations folder as belonging to an extension, and no extension in \`extensions\` is called "${violation.spaceId}".`,
+            nextActions: [
+              chooseAction('Move the folder out of the migrations folder, or remove it'),
+            ],
+          };
     case 'declaredButUnmigrated':
       return {
         space: violation.spaceId,

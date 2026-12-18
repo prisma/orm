@@ -52,6 +52,7 @@ import { buildMysqlSchemaIR, type MysqlCatalogRows } from './introspection';
 import { errorReleaseCandidateTablesLeft } from './release-candidate-tables-error';
 import {
   compareAndSwapSignatureRow,
+  deleteSignatureRow,
   insertLedgerRow,
   insertSignatureRow,
   readLedgerEntries,
@@ -256,6 +257,14 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     destination: ContractSignatureDestination,
   ): Promise<boolean> {
     return compareAndSwapSignatureRow(driver, space, expectedFrom, destination);
+  }
+
+  async deleteSignature(
+    driver: SqlControlDriverInstance<TargetId>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean> {
+    return deleteSignatureRow(driver, space, storageHash);
   }
 
   async writeLedgerEntry(

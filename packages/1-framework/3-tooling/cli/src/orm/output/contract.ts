@@ -20,6 +20,11 @@ export const contractEmitOutput = type({
   contract: hashFields,
   files: { json: 'string', dts: 'string' },
   pinnedFiles: type({ spaceId: 'string', path: 'string' }).array(),
+  'removedSpaceFolders?': type({ spaceId: 'string', path: 'string' })
+    .array()
+    .describe(
+      'Pinned folders under the migrations directory that emit removed, because no configured extension has their space any more',
+    ),
   'rewrittenSnapshot?': {
     path: type('string').describe('The snapshot directory whose contract.json was updated'),
     previousProfileHash: 'string',

@@ -12300,5 +12300,25 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "reason": "The last release's demo test calls a middleware's `beforeEncode` without `params`, which is now required because both runtimes always pass it; the demo test now passes it."
+  },
+  {
+    "app": "prisma-8-demo-mariadb",
+    "file": "src/orm-client/user-writes.ts",
+    "line": 18,
+    "code": "TS2769",
+    "message": "No overload matches this call. Overload 1 of 2, '(this: Collection<...>, input: { create: RowCreateFields<Contract, \"User\", \"unbound\">; update: Partial<DefaultModelInputRow<Contract, \"User\", \"unbound\">>; conflictOn?: ConflictTargetColumnsUnion<...>; }, configure?: ((meta: MetaBuilder<...>) => void) | undefined): Promise<...>', gave the following error. Object literal may only specify known properties, and 'email' does not exist in type 'ConflictTargetColumnsUnion<Contract, \"User\", \"unbound\">'. Overload 2 of 2, '(input: { create: RowCreateFields<Contract, \"User\", \"unbound\">; update: Partial<DefaultModelInputRow<Contract, \"User\", \"unbound\">>; conflictOn?: ConflictTargetColumnsUnion<...>; }, configure?: ((meta: MetaBuilder<...>) => void) | undefined): Promise<...>', gave the following error. Object literal may only specify known properties, and 'email' does not exist in type 'ConflictTargetColumnsUnion<Contract, \"User\", \"unbound\">'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "`conflictOn` on `upsert()` is now the field names of one unique key (`['email']`); the object form's values were never read. The upgrade note `conflict-on-field-names` rewrites it."
+  },
+  {
+    "app": "prisma-8-demo-mysql",
+    "file": "src/orm-client/user-writes.ts",
+    "line": 18,
+    "code": "TS2769",
+    "message": "No overload matches this call. Overload 1 of 2, '(this: Collection<...>, input: { create: RowCreateFields<Contract, \"User\", \"unbound\">; update: Partial<DefaultModelInputRow<Contract, \"User\", \"unbound\">>; conflictOn?: ConflictTargetColumnsUnion<...>; }, configure?: ((meta: MetaBuilder<...>) => void) | undefined): Promise<...>', gave the following error. Object literal may only specify known properties, and 'email' does not exist in type 'ConflictTargetColumnsUnion<Contract, \"User\", \"unbound\">'. Overload 2 of 2, '(input: { create: RowCreateFields<Contract, \"User\", \"unbound\">; update: Partial<DefaultModelInputRow<Contract, \"User\", \"unbound\">>; conflictOn?: ConflictTargetColumnsUnion<...>; }, configure?: ((meta: MetaBuilder<...>) => void) | undefined): Promise<...>', gave the following error. Object literal may only specify known properties, and 'email' does not exist in type 'ConflictTargetColumnsUnion<Contract, \"User\", \"unbound\">'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "`conflictOn` on `upsert()` is now the field names of one unique key (`['email']`); the object form's values were never read. The upgrade note `conflict-on-field-names` rewrites it."
   }
 ]
