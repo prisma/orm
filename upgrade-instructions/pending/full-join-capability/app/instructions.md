@@ -18,7 +18,7 @@ changes:
 
 ## `capability-lists-gain-outer-joins`
 
-`detection` matches every `contract.json` of a PostgreSQL, MySQL or MariaDB contract, including the snapshots under `migrations/snapshots/`. Those snapshots are the history of past migrations: leave them as they are, apart from the ones `prisma contract emit` rewrites itself.
+`detection` finds each `contract.json` built from a version list: every PostgreSQL, MySQL and MariaDB version list includes `db.lateral` or `db.defaultInInsert`. A contract whose keys are written out one by one, without those keys, is not found, and it does not change either. Detection also matches the snapshots under `migrations/snapshots/`. Those snapshots are the history of past migrations: leave them as they are, apart from the ones `prisma contract emit` rewrites itself.
 
 For each contract the project emits:
 
