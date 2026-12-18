@@ -22,7 +22,7 @@
     "@internal/utils": "workspace:8.0.0-rc.29",
     "arktype": "catalog:",
     "pathe": "^2.0.3",
-    "prettier": "^3.9.10"
+    "prettier": "^3.10.2"
   },
   "devDependencies": {
     "@repo/test-utils": "workspace:8.0.0-rc.29",

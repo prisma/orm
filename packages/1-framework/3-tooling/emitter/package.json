@@ -21,7 +21,7 @@
     "@internal/ts-render": "workspace:8.0.0-rc.29",
     "@internal/utils": "workspace:8.0.0-rc.29",
     "arktype": "^2.2.9",
-    "prettier": "^3.9.10"
+    "prettier": "^3.10.2"
   },
   "devDependencies": {
     "@repo/test-utils": "workspace:8.0.0-rc.29",
