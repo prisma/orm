@@ -131,7 +131,6 @@ function prisma7Inputs(overrides: Partial<ResolvedInitInputs> = {}): ResolvedIni
       quickReference: prisma7QuickReference(),
     },
     sideBySide: null,
-    warnings: [],
     install: false,
     requiredPeers: {
       facade: target.packageName,

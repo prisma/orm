@@ -145,4 +145,66 @@ describe('init warning codes', () => {
     },
     timeouts.coldTransformImport,
   );
+
+  describe('on a refusal', () => {
+    const schema = (provider: string) =>
+      `datasource db {\n  provider = "${provider}"\n  url      = env("DATABASE_URL")\n}\n`;
+
+    it(
+      'carries the warnings init held until its inputs resolved',
+      async () => {
+        writeProjectFile('package.json', JSON.stringify({ name: 'app', type: 'module' }));
+        writeProjectFile('prisma/schema.prisma', schema('sqlite'));
+        writeProjectFile('prisma7.config.ts', "import 'a-package-that-is-not-installed';\n");
+
+        const run = await harness().run(
+          [
+            'orm',
+            'init',
+            '--from-prisma7-schema',
+            'prisma/schema.prisma',
+            '--skip-install',
+            '--json',
+          ],
+          { cwd: projectDir },
+        );
+
+        expect({
+          code: run.envelope?.ok === false ? run.envelope.error.code : undefined,
+          warnings: initWarningDiagnostics(run).map(({ code }) => code),
+        }).toEqual({
+          code: 'CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED',
+          warnings: ['CLI.INIT_PRISMA7_CONFIG_UNREADABLE'],
+        });
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      "leaves out a held warning with the refusal's own code",
+      async () => {
+        writeProjectFile('package.json', JSON.stringify({ name: 'app', type: 'module' }));
+        writeProjectFile('prisma/schema.prisma', schema('postgresql'));
+        writeProjectFile('prisma.config.ts', "import 'a-package-that-is-not-installed';\n");
+
+        const run = await harness().run(
+          [
+            'orm',
+            'init',
+            '--from-prisma7-schema',
+            'prisma/schema.prisma',
+            '--skip-install',
+            '--json',
+          ],
+          { cwd: projectDir },
+        );
+
+        expect({
+          code: run.envelope?.ok === false ? run.envelope.error.code : undefined,
+          warnings: initWarningDiagnostics(run).map(({ code }) => code),
+        }).toEqual({ code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE', warnings: [] });
+      },
+      timeouts.coldTransformImport,
+    );
+  });
 });

@@ -334,8 +334,9 @@ describe(
       writeManifest({ ...PRISMA6_MANIFEST, prisma: { schema: 'db/schema.prisma' } });
       write('db/schema.prisma', PRISMA6_SCHEMA);
       const { prompt } = scriptedPrompt();
+      const warnings: InitWarning[] = [];
 
-      const inputs = await resolveInputs({
+      await resolveInputs({
         cwd: projectDir,
         flags: flags({
           target: 'mongodb',
@@ -344,9 +345,10 @@ describe(
         }),
         prompt,
         packageManager: 'pnpm',
+        warn: (warning) => warnings.push(warning),
       });
 
-      expect(inputs.warnings).toEqual([
+      expect(warnings).toEqual([
         {
           code: 'CLI.INIT_PRISMA6_CLI_BROKEN',
           summary: expect.stringMatching(/^db\/schema\.prisma is a Prisma 6 MongoDB schema/),

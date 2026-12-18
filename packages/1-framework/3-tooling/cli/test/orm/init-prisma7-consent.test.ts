@@ -268,14 +268,9 @@ describe(
           },
         ]);
         expect(inputs.contractSource.kind).toBe('starter');
-        expect(inputs.warnings).toEqual([]);
       });
 
       it('records what it installed so the install phase skips it', async () => {
-        const FROM_THE_INSTALL: InitWarning = {
-          code: 'CLI.INIT_PNPM_CATALOG_OVERRIDE',
-          summary: 'from the install',
-        };
         writePrisma7Schema();
         const { prompt } = scriptedPrompt();
 
@@ -286,14 +281,10 @@ describe(
           prepareTargetPackage: stubPrepare({
             installed: ADDED.packages,
             added: ADDED,
-            warnings: [FROM_THE_INSTALL],
           }),
         });
 
-        expect(inputs).toMatchObject({
-          preinstalled: ADDED.packages,
-          warnings: [FROM_THE_INSTALL],
-        });
+        expect(inputs).toMatchObject({ preinstalled: ADDED.packages });
       });
     });
   },

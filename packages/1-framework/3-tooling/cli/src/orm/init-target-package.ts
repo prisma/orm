@@ -122,7 +122,6 @@ export interface PreparedTargetPackage {
   readonly installed: readonly string[];
   /** The installed packages the project did not declare before; `undefined` when there are none. */
   readonly added: PackagesAdded | undefined;
-  readonly warnings: readonly InitWarning[];
 }
 
 /** Installs the facade with `dotenv` and the drivers the list names, then loads its init contribution. */
@@ -173,6 +172,8 @@ export function createTargetPackagePreparation(ctx: {
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly signal: AbortSignal;
   readonly releaseVersions: ReleaseVersions;
+  /** Reports a warning at once, so a refusal later in the run still carries it. */
+  readonly warn: (warning: InitWarning) => void;
 }): PrepareTargetPackage {
   return async (target) => {
     const { packageName } = target;
@@ -189,7 +190,6 @@ export function createTargetPackagePreparation(ctx: {
     if (target.listed === undefined) {
       await checkTargetPackageKeyword(ctx, packageName, { manifestPath, installsTarget });
     }
-    const warnings: InitWarning[] = [];
     let installed: readonly string[] = [];
     let added: PackagesAdded | undefined;
     let ranCommand: string | undefined;
@@ -209,7 +209,7 @@ export function createTargetPackagePreparation(ctx: {
         throw new TargetPackageInstallFailed(installFailure);
       }
       if (ctx.packageManager === 'pnpm') {
-        warnings.push(...catalogWarnings(ctx.cwd, deps));
+        for (const warning of catalogWarnings(ctx.cwd, deps)) ctx.warn(warning);
       }
       // A facade already in place counts as installed, so the later install leaves it
       // alone too and the project keeps the version it has.
@@ -246,7 +246,7 @@ export function createTargetPackagePreparation(ctx: {
         ? new TargetPackageInstallFailed(requiredPeers)
         : new TargetPackageRefusedAfterInstall(requiredPeers, addedBeforeFailure);
     }
-    warnings.push(...requiredPeers.warnings);
+    for (const warning of requiredPeers.warnings) ctx.warn(warning);
     if (ctx.install) {
       installed = [
         ...new Set([
@@ -293,7 +293,6 @@ export function createTargetPackagePreparation(ctx: {
         existingProject,
         installed,
         added,
-        warnings,
       };
     } catch (error) {
       throw added === undefined ? error : new TargetPackageRefusedAfterInstall(error, added);

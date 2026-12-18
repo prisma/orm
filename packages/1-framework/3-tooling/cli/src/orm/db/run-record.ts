@@ -59,9 +59,12 @@ export function createRunRecord() {
       prismaContractSpaceApplied = true;
     },
     diagnostics,
-    /** The run's error, carrying what the run found before it failed. */
-    failure: (error: CliStructuredError): CliStructuredError => {
-      const findings = diagnostics();
+    /** The run's error, carrying what the run found before it failed, the findings `keep` accepts. */
+    failure: (
+      error: CliStructuredError,
+      keep: (finding: Diagnostic) => boolean = () => true,
+    ): CliStructuredError => {
+      const findings = diagnostics().filter(keep);
       if (findings.length === 0 && !prismaContractSpaceApplied) return error;
       const meta = prismaContractSpaceApplied
         ? { ...error.meta, prismaContractSpaceApplied: true }

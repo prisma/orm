@@ -118,8 +118,6 @@ export interface ResolvedInitInputs {
   readonly schemaPath: string;
   readonly contractSource: InitContractSource;
   readonly sideBySide: Prisma7SideBySidePlan | null;
-  /** What detection and the Prisma 7 check could not do; reported, never fatal. */
-  readonly warnings: readonly InitWarning[];
   readonly install: boolean;
   readonly requiredPeers: RequiredPeers;
   /** Whether init added the facade, so its line is init's to write. */
@@ -560,6 +558,7 @@ async function resolvePrisma7Inputs(ctx: {
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt, detection, flagTarget } = ctx;
   const { config, schema } = detection;
+  for (const warning of detection.warnings) ctx.warn(warning);
   if (config.kind === 'collision') {
     throw errorInitPrisma7ConfigCollision(config);
   }
@@ -607,7 +606,6 @@ async function resolvePrisma7Inputs(ctx: {
         target,
         flagAuthoring: undefined,
         prisma7SchemaPath: undefined,
-        warnings: detection.warnings,
         prepared,
         prepareTargetPackage: ctx.prepareTargetPackage,
       });
@@ -695,7 +693,6 @@ async function confirmPrisma7Inputs(ctx: {
       quickReference: ctx.quickReference,
     },
     sideBySide,
-    warnings: [...detection.warnings, ...prepared.warnings],
     install: !flags.skipInstall,
     requiredPeers: prepared.requiredPeers,
     facadeAdded: prepared.facadeAdded,
@@ -731,7 +728,6 @@ async function resolveStarterInputs(ctx: {
   readonly target: TargetPackage | undefined;
   readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
-  readonly warnings: readonly InitWarning[];
   /** The facade the Prisma 7 path already installed before it found no source. */
   readonly prepared: PreparedTargetPackage | undefined;
   readonly prepareTargetPackage: PrepareTargetPackage;
@@ -791,7 +787,6 @@ async function confirmStarterInputs(ctx: {
   readonly target: TargetPackage;
   readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
-  readonly warnings: readonly InitWarning[];
   readonly prepared: PreparedTargetPackage;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt, flagAuthoring, target, prepared } = ctx;
@@ -846,7 +841,6 @@ async function confirmStarterInputs(ctx: {
     schemaPath,
     contractSource: { kind: 'starter', authoring, schemaPath },
     sideBySide: null,
-    warnings: [...ctx.warnings, ...prepared.warnings],
     install: !flags.skipInstall,
     requiredPeers: prepared.requiredPeers,
     facadeAdded: prepared.facadeAdded,
@@ -997,6 +991,9 @@ export async function resolveInitInputs(ctx: {
     prisma7SchemaPath = looksLikePrisma7(detection) ? detection.schema.path : undefined;
   }
 
+  if (!mayAdoptPrisma7) {
+    for (const warning of starterBesidePrisma6Warnings(cwd)) ctx.warn(warning);
+  }
   return resolveStarterInputs({
     cwd,
     flags,
@@ -1004,7 +1001,6 @@ export async function resolveInitInputs(ctx: {
     target: flagTarget,
     flagAuthoring,
     prisma7SchemaPath,
-    warnings: mayAdoptPrisma7 ? [] : starterBesidePrisma6Warnings(cwd),
     prepared: undefined,
     prepareTargetPackage: ctx.prepareTargetPackage,
   });

@@ -261,6 +261,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             lookUpRegistryKeywords: injected.lookUpRegistryKeywords,
             signal: ctx.signal,
             releaseVersions: injected.releaseVersions,
+            warn,
           }),
           checkPrisma7Source: createPrisma7SourceCheck({
             cwd: ctx.cwd,
@@ -280,15 +281,13 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         });
       } catch (error) {
         if (isCliError(error)) {
-          throw run.failure(normalizeError(error));
+          const refusal = normalizeError(error);
+          throw run.failure(refusal, (finding) => finding.code !== refusal.code);
         }
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }
         return notOk(run.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
-      }
-      for (const warning of inputs.warnings) {
-        warn(warning);
       }
 
       const scaffold = scaffoldProject({ cwd: ctx.cwd, inputs, packageManager });
