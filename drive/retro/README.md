@@ -2,7 +2,7 @@
 
 Loaded by `drive-run-retro`. Holds prisma-next's retro conventions, recurring-pattern catalogue, and landing-surface preferences.
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Landing-surface preferences
 
@@ -13,7 +13,7 @@ When a retro lesson could land in multiple surfaces, the team's preference:
 - **Failure-mode patterns specific to this codebase** → [`drive/calibration/failure-modes.md`](../calibration/failure-modes.md); the matching grep pattern (if any) → [`drive/calibration/grep-library.md`](../calibration/grep-library.md).
 - **Failure-mode patterns that generalise to any contract-first system** → canonical (via `drive-update-skills`).
 - **Durable architectural decisions** → ADR under [docs/architecture docs/adrs/](../../docs/architecture%20docs/adrs/).
-- **Process changes that affect the whole methodology** → propose upstream PR to `prisma/ignite` (after one or two repetitions to confirm the pattern).
+- **Process changes that affect the whole methodology** → file it as a Linear ticket related to TML-2567 ([Open process changes](../README.md#open-process-changes)), and send the pull request to `prisma/ignite` after one or two repetitions confirm the pattern.
 
 ## Recurring-pattern catalogue
 
