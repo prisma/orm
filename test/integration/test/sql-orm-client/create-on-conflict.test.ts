@@ -194,24 +194,21 @@ describe('integration/create on conflict skip', () => {
   );
 
   it(
-    'an empty conflictOn behaves like an untargeted call',
+    'an empty conflictOn is refused and writes nothing',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime);
         await seedAlice(runtime);
+        runtime.resetExecutions();
 
-        const inserted = await users
-          .select('id')
-          .createAll(
-            [
-              { id: 1, name: 'Clone', email: 'clone@example.com', invitedById: null },
-              { id: 2, name: 'Bob', email: 'bob@example.com', invitedById: null },
-            ],
-            { onConflict: 'skip', conflictOn: [] as never },
-          )
-          .toArray();
-
-        expect(inserted).toEqual([{ id: 2 }]);
+        expect(() =>
+          users.createAll([{ id: 2, name: 'Bob', email: 'bob@example.com', invitedById: null }], {
+            onConflict: 'skip',
+            conflictOn: [] as never,
+          }),
+        ).toThrow(expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID' }));
+        expect(runtime.executions).toHaveLength(0);
+        expect(await runtime.query('select id from users')).toEqual([{ id: 1 }]);
       });
     },
     timeouts.spinUpPpgDev,
