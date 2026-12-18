@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{sql,ts,mts,cts,js,mjs,cjs}"
       matches:
-        - 'ON\s+(TABLE\s+)?auth\.\w+\s+TO\s+service_role'
+        - 'auth\.[^;]*\b[Tt][Oo]\s+service_role'
 ---
 
 ## `supabase-admin-root-login-role`

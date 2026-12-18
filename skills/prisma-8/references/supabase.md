@@ -176,14 +176,14 @@ type AalLevel = (typeof admin.supabase.nativeEnums.auth.AalLevel)['Value'];
 
 **The admin root runs as your connection's login role.** Supabase gives the `auth` tables to `postgres`, the role in the project's connection string, and not to `service_role`, so `.supabase` does not switch role. It works on a stock project with no setup. If `DATABASE_URL` logs in as a role you created yourself, the admin root has only that role's access, which on Supabase includes nothing in `auth`: reads fail with `permission denied for table users` (sqlState `42501`). Use the project's `postgres` connection string for an app that reads `auth.*`.
 
-Other boundaries to respect: `asUser` / `asAnon` have **no** `.supabase`; the admin root has **no** `.transaction` (it is a separate contract-bound runtime sharing the pool — a transaction spanning both roots is out of scope); and for user *management* (creating users, password resets) prefer the Supabase Auth admin API — Supabase-internal schemas can drift across platform upgrades; direct SQL through `.supabase` is for ad-hoc admin reads. It runs as `postgres`, so writes to `auth.*` succeed too: do not write there.
+Other boundaries to respect: `asUser` / `asAnon` have **no** `.supabase`; the admin root has **no** `.transaction` (it is a separate contract-bound runtime sharing the pool — a transaction spanning both roots is out of scope); and for user *management* (creating users, password resets) prefer the Supabase Auth admin API — Supabase-internal schemas can drift across platform upgrades; direct SQL through `.supabase` is for ad-hoc admin reads. It runs as your login role, `postgres` with the project's own connection string, so writes to `auth.*` succeed too: do not write there.
 
 ## Workflow — Grants
 
 The concept: RLS policies are row filters on top of ordinary table privileges — a role with policies but no `GRANT` gets `permission denied`, not filtered rows. A Supabase app needs no grants of its own:
 
 - **Your own `public` tables need nothing.** Supabase ships `ALTER DEFAULT PRIVILEGES` on `public`, so tables created by `prisma db init` / `prisma db migrate` inherit full grants for `anon` / `authenticated` / `service_role` automatically — the same as dashboard-created tables. RLS policies are what actually protect the rows; do not add per-table grants, and do not narrow the defaults unless you have a reason.
-- **Admin reads of `auth.*` / `storage.*` need nothing either** — the admin root runs as `postgres`, which Supabase grants those tables to (see *Admin reads* above).
+- **Admin reads of `auth.*` / `storage.*` need nothing either** — the admin root runs as your login role, and with the project's `postgres` connection string that role can read those tables (see *Admin reads* above).
 
 Symptom of a missing privilege: `permission denied for table …` (sqlState `42501`) instead of an empty result. On a `public` table, it means the project's default privileges were narrowed. On `auth.*` through the admin root, it means `DATABASE_URL` logs in as a role other than `postgres`.
 
@@ -201,7 +201,7 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 
 1. **Using the transaction pooler (port 6543).** Session GUC role binding requires a session-capable connection — use the session pooler (5432) or the direct connection.
 2. **Wiring `jwtSecret` because `supabase status` prints a `JWT_SECRET`.** Current projects sign ES256; `asUser` then throws `SUPABASE.JWT_INVALID` explaining the token is ES256 and the client needs `jwksUrl`. Configure `SUPABASE_JWKS_URL`; reserve `jwtSecret` for legacy HS256 projects.
-3. **Adding grants.** Neither your `public` tables nor admin reads of `auth.*` need grants (Supabase's default privileges cover the first; the admin root runs as `postgres` for the second; RLS protects the rows). `permission denied` (42501) means a missing privilege, not a filtered result — see *Workflow — Grants*.
+3. **Adding grants.** Neither your `public` tables nor admin reads of `auth.*` need grants (Supabase's default privileges cover the first; the admin root runs as the `postgres` login role for the second; RLS protects the rows). `permission denied` (42501) means a missing privilege, not a filtered result — see *Workflow — Grants*.
 4. **Expecting `db.sql` / `db.orm` on the top-level `db`.** The Supabase db is role-first; bind a role, query the `RoleBoundDb`.
 5. **Forgetting `await`** — on the `supabase()` factory and on `asUser(jwt)`. Both are async; `asAnon()` / `asServiceRole()` are not.
 6. **Expecting `.supabase` on `asUser` / `asAnon`.** Admin access to `auth.*` is `service_role`-only by construction.

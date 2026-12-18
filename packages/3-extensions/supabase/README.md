@@ -56,7 +56,7 @@ See [`examples/supabase`](../../../examples/supabase) for the full runnable walk
 
 ## Runtime usage
 
-The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes. The one exception is the `.supabase` admin root on `asServiceRole()`, which runs as the login role on purpose: it is reachable only from the binding that already bypasses RLS, and see *Admin reads* below for why.
+The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes. The one exception is the `.supabase` admin root on `asServiceRole()`, which runs as the login role on purpose: it is reachable only from the binding that already bypasses RLS. *Admin reads* below says why.
 
 ```ts
 // db.ts
