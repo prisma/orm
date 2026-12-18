@@ -95,7 +95,7 @@ capabilities {
 - **I2.** The printer prints the block directly after the `// use prisma-8` marker, before `types {}`. `contract print` prints a contract's stored list in the normal form, every key, so a printed schema emits the same profile hash. It prints no block for an empty list, and refuses a key the block cannot write (B3), naming it. A printed schema whose project keeps its list in the config gets C4's error until one of the two is deleted; the printed block is meant to replace the config's list.
 - **I3.** The formatter formats the block, and a formatted schema parses to the same keys.
 - **I4.** The language server completes `capabilities` and `capabilities mixin` as declarations, and after `+` in a `capabilities` block both the schema's `capabilities` mixins and the supplied mixin names, leaving out those already included and a supplied one the schema hides. On a key's line it completes the keys the supplied mixins hold. Hover on the `capabilities` keyword says what it declares; hover on an inclusion of a supplied mixin shows its description and lists its keys; a mixin the schema declares hovers as any mixin. Go-to-definition, find-references and rename on a supplied mixin do nothing and do not fail. The block folds, and semantic tokens mark its keyword, inclusions and keys. The block is read with `capabilitiesBlocksOf`, outside `DocumentAst.declarations()`, to keep the published syntax types unchanged, so the walkers that read `declarations()` do not see it.
-- **I5.** `contract infer` writing a block is deferred: the schema it reads carries no database version ([deferred.md](deferred.md)).
+- **I5.** `contract infer` writing a block is deferred: the schema it reads carries no database version ([deferred.md](../docs/follow-ups.md)).
 
 ### Messages
 
@@ -127,7 +127,7 @@ Two, each mergeable on its own:
 ## Records
 
 - ADR 335: the At a glance and "How the list is written and where" show the block as the Prisma schema's place, and the config option as kept until 9.0. The sentence "a contract source receives no capabilities from the stack it is loaded with" stays true (M7); add that the facade supplies its lists as named mixins, which add nothing to a contract. Rule 1's known gap about `prismaContract` given no list, and "Projects on a release candidate keep working" (a config entry with no list is no longer a type error on MySQL, MariaDB and SQLite; the warning shows the block), are updated to match C5 to C7.
-- ADR 335 also says the block writes only `prefix.name` keys while a list in TypeScript or the config may hold any string, and [deferred.md](deferred.md) records that removing the config option at 9.0 must decide what happens to other keys.
+- ADR 335 also says the block writes only `prefix.name` keys while a list in TypeScript or the config may hold any string, and [deferred.md](../docs/follow-ups.md) records that removing the config option at 9.0 must decide what happens to other keys.
 - ADR 269: a `capabilities` mixin, and that a facade may supply `capabilities` mixins, looked up where contributed types are, whose keys are anchored at the inclusion. It says why reserving `capabilities` as a keyword breaks no valid schema: a top-level block of that name with no name was dropped silently before, and no block claims the keyword.
 - The glossary: "Capability" shows the schema form; new entries for "Mixin" and "Supplied mixin".
 - `docs/reference/capabilities.md`, `docs/reference/error-reference.md` (entries that say where to write the list), the facade READMEs, the Prisma 8 skill (`skills/prisma-8`).
@@ -157,7 +157,7 @@ Two, each mergeable on its own:
 - Removing the config option, which is for 9.0.
 - Syntax for a Prisma 7 schema, and capabilities for MongoDB.
 - `contract infer` writing the block (I5).
-- Blocks with no name in general. Today a contributed block written with no name, such as `enum {}`, is dropped silently; that is a separate defect, recorded in [deferred.md](deferred.md). `capabilities` is a keyword of its own and does not depend on it.
+- Blocks with no name in general. Today a contributed block written with no name, such as `enum {}`, is dropped silently; that is a separate defect, recorded in [deferred.md](../docs/follow-ups.md). `capabilities` is a keyword of its own and does not depend on it.
 
 ## Risks
 

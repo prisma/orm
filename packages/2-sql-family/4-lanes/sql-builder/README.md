@@ -170,4 +170,4 @@ The result is still typed non-null when both arguments are non-null, so a query 
 
 ## Status
 
-See [STATUS.md](./STATUS.md) for covered clauses and known gaps.
+The clauses, expressions and functions the builder cannot write yet are listed under the SQL query builder in [`docs/follow-ups.md`](../../../../docs/follow-ups.md#sql-query-builder); `fns.raw` writes any of them untyped meanwhile.

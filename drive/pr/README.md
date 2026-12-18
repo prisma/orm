@@ -2,7 +2,7 @@
 
 Loaded by `drive-pr-description` and `drive-pr-walkthrough`. Holds prisma-next's PR conventions — title prefix, body shape, commit style, walkthrough placement, and Linear linkage.
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket and add a line for it to the Drive section of [`docs/follow-ups.md`](../../docs/follow-ups.md#drive). The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Calibration
 

@@ -1,5 +1,7 @@
 # Drive trial — framing + recording protocol
 
+> **The trial window has ended.** Its findings were checked on 2026-12-18: those that landed or only record what happened were dropped, and the open ones are lines in the Drive section of [`docs/follow-ups.md`](../docs/follow-ups.md#drive), each with a Linear ticket. A new finding is filed the same way. The quality bar and tags below still apply.
+
 > **Trial window:** 2026-05-19 → 2026-06-02 (two weeks). Linear synthesis ticket: [TML-2567](https://linear.app/prisma-company/issue/TML-2567/drive-trial-synthesise-findings-and-prepare-upstream-pr-to-ignite).
 
 ## Why we're trialling
@@ -16,7 +18,7 @@ The end-of-trial synthesis (per the Linear ticket) produces a report of problems
 
 ## Recording protocol
 
-While the trial is active, every `drive-*` skill execution may produce one or more **findings**. Findings get recorded in `drive/<category>/findings.md` (sibling of each category's `README.md`).
+Every `drive-*` skill execution may produce one or more **findings**. A finding is a Linear ticket plus a line in the Drive section of [`docs/follow-ups.md`](../docs/follow-ups.md#drive).
 
 ### Quality bar — when to record
 
@@ -30,7 +32,7 @@ Record a finding when **any** of these is true:
 
 - Routine successful invocation with no surprises.
 - One-off operator typo or external blocker (CI flake, network) not caused by the skill.
-- The thing is already captured in a prior `findings.md` entry — cross-reference instead of duplicating.
+- The thing is already a ticket — comment on it instead of duplicating.
 
 ### Tags
 
@@ -44,7 +46,7 @@ Each finding is tagged with one of:
 
 ### Format
 
-One short stanza per finding. Brevity is a feature — if it needs more than a paragraph, it probably wants its own follow-up artefact (a wip note, a draft ADR, a Linear ticket) and a one-line pointer in `findings.md`.
+The ticket holds the finding; the line in `docs/follow-ups.md` says it in one sentence and links the ticket. The stanza below is the shape of the ticket's description.
 
 ````markdown
 ## 2026-05-21 · drive-create-spec · friction
@@ -67,33 +69,6 @@ Fields:
 - One-paragraph summary.
 - Optional: **suggested action** (what would resolve this for the next run).
 - Optional: **upstream candidate?** — yes / no / maybe, one-line rationale. Influences how the synthesis ticket routes the finding.
-
-## Where findings live
-
-```text
-drive/
-  health/findings.md
-  plan/findings.md
-  pr/findings.md
-  project/findings.md
-  qa/findings.md
-  retro/findings.md
-  spec/findings.md
-  triage/findings.md
-```
-
-Each file starts empty (with the header skeleton) and accumulates entries through the trial window.
-
-## End-of-trial synthesis
-
-The Linear synthesis ticket ([TML-2567](https://linear.app/prisma-company/issue/TML-2567/drive-trial-synthesise-findings-and-prepare-upstream-pr-to-ignite)) fires on or after 2026-06-02. The ticket body contains the full agent prompt; the high-level shape is:
-
-1. Reads every `drive/*/findings.md`.
-2. Synthesises the entries into a report under `wip/drive-trial-report.md` covering: did-it-work / did-it-provide-value / did-it-solve-the-problems, by skill family, with concrete problems and suggested actions.
-3. Classifies each finding as project-specific (stays in `drive/<category>/README.md`), upstream-worthy (queued for the ignite PR), or already-resolved (referenced and closed out).
-4. Drafts the upstream PR scope: which canonical drive-* skill bodies need to ship to ignite (verbatim from `skills-contrib/`), which long-lived docs from `docs/drive/` ship alongside, and how to sequence the upstream landing.
-
-The trial doesn't "end" cleanly on a date — it ends when the synthesis ticket's PR merges and we're operating against canonical-from-ignite.
 
 ## Updating this doc
 

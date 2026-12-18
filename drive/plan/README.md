@@ -2,7 +2,7 @@
 
 Loaded by `drive-plan-project`, `drive-plan-slice`, and `drive-build-workflow`. This category has almost no operational content of its own — plan authoring is calibration-heavy by nature. The plan-shape conventions for prisma-next live next to the team's calibration, in [`drive/calibration/`](../calibration/).
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket and add a line for it to the Drive section of [`docs/follow-ups.md`](../../docs/follow-ups.md#drive). The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Calibration
 

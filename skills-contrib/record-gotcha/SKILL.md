@@ -12,7 +12,7 @@ A gotcha is **not** a bug in code your team maintains. If you own the surface an
 This skill is the canonical workflow for capturing gotchas. When the trigger fires:
 
 1. Determine whether you're in a product-team repo or somewhere else — the escalation mode depends on it (see § Escalation mode).
-2. Write a short entry to the matching gotchas log (`gotchas.md` or a per-product file).
+2. Write a short entry to the matching gotchas log (the Gotchas section of `docs/follow-ups.md`, a per-product file, or `gotchas.md`).
 3. File a Triage-state ticket in the matching `*-gotchas` Linear project.
 4. Cross-link the two so future readers can navigate either way.
 
@@ -77,8 +77,9 @@ If you find yourself wanting to file a gotcha for a fourth product (Eclipse, Sla
 
 **Where to record locally**, in priority order:
 
-1. If `docs/prisma-8-gotchas.md`, `docs/compute-gotchas.md`, or `docs/ppg-gotchas.md` exist — append to the matching one.
-2. Otherwise, append to `gotchas.md` at the repo root. Create it (using the bootstrap template below) if missing.
+1. If `docs/follow-ups.md` exists (prisma/orm keeps one), add the entry to its Gotchas section in the shape that section uses: one line with the ticket, and the full entry in the ticket's description.
+2. Else, if `docs/prisma-8-gotchas.md`, `docs/compute-gotchas.md`, or `docs/ppg-gotchas.md` exist — append to the matching one.
+3. Otherwise, append to `gotchas.md` at the repo root. Create it (using the bootstrap template below) if missing.
 
 ---
 

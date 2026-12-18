@@ -81,7 +81,7 @@ These describe the runtime merging the stack's capabilities into the contract, w
 
 ### 8. "Capability" also means an optional family feature
 
-ADR 207 uses "capability" for an optional method on a family instance (`SchemaViewCapable`, `PslContractInferCapable`), which is a different concept. One user-facing message carries it: `contract infer`'s refusal says "The configured family does not implement the PslContractInferCapable capability". Not this project's scope; recorded in [deferred.md](deferred.md).
+ADR 207 uses "capability" for an optional method on a family instance (`SchemaViewCapable`, `PslContractInferCapable`), which is a different concept. One user-facing message carries it: `contract infer`'s refusal says "The configured family does not implement the PslContractInferCapable capability". Not this project's scope; recorded in [deferred.md](../docs/follow-ups.md).
 
 ## What already matches the convention
 
