@@ -99,6 +99,42 @@ describe('integration/a write through a filtered collection', () => {
   );
 
   it(
+    'a filter on a relation is checked after the nested writes: some() is satisfied by them, and none() is broken by them',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        const users = createReturningUsersCollection(runtime);
+
+        const created = await users
+          .where((user) => user.posts.some())
+          .select('id')
+          .create({
+            ...ada,
+            posts: (posts) => posts.create([{ id: 10, title: 'First', views: 0 }]),
+          });
+        await expect(
+          users
+            .where((user) => user.posts.none((post) => post.views.gt(10)))
+            .create({
+              ...grace,
+              posts: (posts) => posts.create([{ id: 11, title: 'Popular', views: 50 }]),
+            }),
+        ).rejects.toThrow(outsideFilter('create()'));
+
+        expect({
+          created,
+          users: await userRows(runtime),
+          posts: await runtime.query('select id, user_id from posts order by id'),
+        }).toEqual({
+          created: { id: 1 },
+          users: [{ id: 1, name: 'Ada', email: 'ada@example.com' }],
+          posts: [{ id: 10, user_id: 1 }],
+        });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'upsert() updates an existing row inside the filter, and refuses to update one outside it or to move one out of it, leaving it unchanged',
     async () => {
       await withCollectionRuntime(async (runtime) => {

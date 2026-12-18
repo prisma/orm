@@ -76,6 +76,19 @@ describe('a table whose only unique key has a nullable column', () => {
     expect(runtime.executions).toEqual([]);
   });
 
+  it('refuses a write through a filtered collection, which reads its rows back by key to check them', async () => {
+    const { collection, runtime } = logs();
+
+    await expect(collection.create({ ...ada, message: 'hello' })).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ROW_IDENTITY_MISSING',
+        message:
+          'Cannot check create() through a filtered collection of model "Log": table "Log" has no primary key, and no unique constraint whose columns are all NOT NULL, to read the written rows back by.',
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
+  });
+
   it('refuses a write that returns its rows with includes', async () => {
     const { collection, runtime } = logs();
 

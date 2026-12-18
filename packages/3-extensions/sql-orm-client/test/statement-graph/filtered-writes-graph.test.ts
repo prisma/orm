@@ -69,7 +69,7 @@ describe('a write through a filtered collection checks the rows it wrote against
     });
   });
 
-  it('create() with relation callbacks checks the row of the model it is called on', () => {
+  it('create() with relation callbacks checks the row of the model it is called on, after the nested writes', () => {
     const context = getTestContext();
     const graph = createGraph(
       usersWhere(context),
@@ -78,10 +78,14 @@ describe('a write through a filtered collection checks the rows it wrote against
         posts: (posts: Mutator) => posts.create([{ id: 10, title: 'Hello', views: 0 }]),
       }),
     );
-    expect(asRun(graph)).toContain(
-      "FilterCheck users where name = 'Ada' by (id) for create <- Rows n1",
+    expect(asRun(graph)).toBe(
+      lines(
+        'n1 Insert users',
+        'n2 Insert posts <- PayloadData n1 (id->user_id)',
+        "n3 FilterCheck users where name = 'Ada' by (id) for create <- Rows n1",
+        'result: n1',
+      ),
     );
-    expect(asRun(graph).match(/FilterCheck/g)).toHaveLength(1);
   });
 
   it('upsert() checks, locking it, that the row its conflict values match is inside the filter, then checks the row it wrote', () => {

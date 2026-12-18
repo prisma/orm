@@ -184,8 +184,8 @@ function withCheck(
     return afterWrite;
   }
   return (written) => {
-    checkWritten(written);
     afterWrite?.(written);
+    checkWritten(written);
   };
 }
 

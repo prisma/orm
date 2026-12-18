@@ -108,12 +108,15 @@ describe('a table with no primary key and no unique constraint', () => {
   });
 
   it('refuses a write through a filtered collection, whose rows it could not read back to check', () => {
-    const { collection, runtime } = logs(withReturning);
+    const { collection, runtime } = logs({
+      ...contract,
+      requiredCapabilities: ['db.returning', 'conn.interactiveTransactions'],
+    });
 
     expect(() => collection.createAll([{ message: 'hello' }])).toThrow(
       expect.objectContaining({
-        code: 'ORM.ARGUMENT_INVALID',
-        meta: expect.objectContaining({ problem: 'row-outside-filter-unchecked' }),
+        code: 'ORM.ROW_IDENTITY_MISSING',
+        meta: { model: 'Log', table: 'Log', method: 'createAll()' },
       }),
     );
     expect(runtime.executions).toEqual([]);

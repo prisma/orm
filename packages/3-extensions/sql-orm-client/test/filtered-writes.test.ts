@@ -2,14 +2,20 @@ import { activitySource } from '@internal/sql-runtime';
 import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
 import { withReturningCapability } from './collection-fixtures';
-import { createMockRuntime, getTestContext, type MockRuntime, stubActivitySource } from './helpers';
+import {
+  createMockRuntime,
+  getTestContext,
+  type MockRuntime,
+  stubActivitySource,
+  withCapabilities,
+} from './helpers';
 
 const ada = { id: 1, name: 'Ada', email: 'ada@example.com' };
 const grace = { id: 2, name: 'Grace', email: 'grace@example.com' };
 const adaRow = { ...ada, invited_by_id: null, address: null };
 const graceRow = { ...grace, invited_by_id: null, address: null };
 
-function usersOn(transactions: boolean) {
+function usersOn(transactions: boolean, without: readonly string[] = []) {
   const base = createMockRuntime();
   const settled: string[] = [];
   const withTransaction = {
@@ -28,7 +34,14 @@ function usersOn(transactions: boolean) {
   const runtime = transactions
     ? { ...withTransaction, [activitySource]: stubActivitySource(withTransaction) }
     : base;
-  const context = { ...getTestContext(), contract: withReturningCapability() };
+  const contract = withReturningCapability();
+  const context = {
+    ...getTestContext(),
+    contract: withCapabilities(
+      contract,
+      contract.requiredCapabilities.filter((key) => !without.includes(key)),
+    ) as typeof contract,
+  };
   const users = new Collection({ runtime, context }, 'User', { namespaceId: 'public' });
   return { users, base, settled };
 }
@@ -131,6 +144,33 @@ describe('a write through a filtered collection', () => {
       settled: ['rolled back'],
       statements: 2,
     });
+  });
+
+  it('is refused on a contract that does not require conn.interactiveTransactions, before any statement', async () => {
+    const { users, base } = usersOn(true, ['conn.interactiveTransactions']);
+
+    await expect(users.where({ name: 'Ada' }).create(ada)).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.CAPABILITY_MISSING',
+        message:
+          '`create()` through a filtered collection on model "User" is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. It writes the rows, then reads them back with the filter in the same transaction, and rolls the write back when a row is outside the filter. To enable it, add `conn.interactiveTransactions` to your contract\'s required capabilities.',
+        meta: { capability: 'conn.interactiveTransactions', method: 'create()', model: 'User' },
+      }),
+    );
+    expect(base.executions).toEqual([]);
+  });
+
+  it('skipping conflicting rows is refused without db.returning, which tells inserted rows from skipped ones', async () => {
+    const { users, base } = usersOn(true, ['db.returning']);
+    const filtered = users.where({ name: 'Ada' });
+
+    await expect(filtered.createAndCount([ada], { onConflict: 'skip' })).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'createAndCount()', model: 'User', reason: 'skipped-rows-unknown' },
+      }),
+    );
+    expect(base.executions).toEqual([]);
   });
 
   it('is refused on a queryable that cannot open a transaction, before any statement', async () => {

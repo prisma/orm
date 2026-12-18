@@ -542,8 +542,8 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       await expect(
         db.User.where({ name: 'Ada' }).createAndCount([ada, { ...ada, email: 'ada2@example.com' }]),
       ).rejects.toMatchObject({
-        code: 'ORM.CAPABILITY_MISSING',
-        meta: { capability: 'returning', action: 'createAndCount()' },
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'createAndCount()', model: 'User', reason: 'generated-keys-unknown' },
       });
       expect(statements).toEqual([]);
     });

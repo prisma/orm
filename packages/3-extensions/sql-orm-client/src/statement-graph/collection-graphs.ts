@@ -11,6 +11,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
+import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   hasContractCapability,
@@ -372,6 +373,7 @@ export function createAllGraph(
       rows,
       () => [],
     );
+    refuseFilteredSkipWithoutReturning(collection, method);
   }
   if (returns === 'rows') {
     requireIdentityColumnsForIncludes(collection);
@@ -571,6 +573,26 @@ function hasCallerFilter(state: CollectionState): boolean {
   return state.filters.some((filter) => filter !== state.variantFilter);
 }
 
+/** Refuses a write through a filtered collection on a contract that does not require interactive transactions: the write and its check run in one, which rolls the write back when a row is outside the filter. */
+function requireInteractiveTransactions(
+  contract: Contract<SqlStorage>,
+  method: string,
+  modelName: string,
+): void {
+  if (interactiveTransactionsAvailable(contract)) {
+    return;
+  }
+  throw ormError(
+    'ORM.CAPABILITY_MISSING',
+    capabilityUnavailableMessage(
+      `\`${method}\` through a filtered collection on model "${modelName}"`,
+      ['conn.interactiveTransactions'],
+      'It writes the rows, then reads them back with the filter in the same transaction, and rolls the write back when a row is outside the filter.',
+    ),
+    { meta: { capability: 'conn.interactiveTransactions', method, model: modelName } },
+  );
+}
+
 /**
  * When the collection has a caller's filter, adds the statement that reads the rows `written` wrote back by `keyColumns` with that filter, and fails when one is outside it. The write and the check run in one transaction, so the failure rolls the write back.
  */
@@ -589,12 +611,14 @@ function addFilterCheck(
   const model = modelOf(collection);
   const { root } = model.tables;
   if (keyColumns.length === 0) {
+    const table = root.storage.tableName;
     throw ormError(
-      'ORM.ARGUMENT_INVALID',
-      `${method} on model "${modelName}" cannot write through a filtered collection: table "${root.storage.tableName}" has no primary key or unique key to read the written rows back by, so they cannot be checked against the filter`,
-      { meta: { method, model: modelName, problem: 'row-outside-filter-unchecked' } },
+      'ORM.ROW_IDENTITY_MISSING',
+      `Cannot check ${method} through a filtered collection of model "${modelName}": table "${table}" has no primary key, and no unique constraint whose columns are all NOT NULL, to read the written rows back by.`,
+      { meta: { model: modelName, table, method } },
     );
   }
+  requireInteractiveTransactions(context.contract, method, modelName);
   const ast = selectAstOf(
     context,
     model,
@@ -628,6 +652,7 @@ function addExistingRowCheck(
     return;
   }
   const { contract } = context;
+  requireInteractiveTransactions(contract, 'upsert()', collection.modelName);
   const model = modelOf(collection);
   const { root } = model.tables;
   const columns = projectTableColumns(contract, root, conflictColumns);
@@ -659,7 +684,7 @@ function addExistingRowCheck(
   b.graph.add(check, { state: b.graph.stateEdgesFor(check), requires: [] });
 }
 
-/** Refuses a filtered `createAndCount()` of several rows whose keys the database generates on a contract without `db.returning`: the check reads the rows back by their keys, and the database reports a generated key only for a one-row insert. */
+/** Refuses a filtered `createAndCount()` of several rows whose keys the database generates on a contract without `db.returning`: the check reads the rows back by their keys, and the database reports a generated key only for a one-row insert. `createAll()` of such rows is refused for the same reason, so it is no way around. */
 function requireKeysToCheckCountedRows(
   collection: DescribeCollectionRowsOptions,
   rows: readonly Readonly<Record<string, unknown>>[],
@@ -679,13 +704,25 @@ function requireKeysToCheckCountedRows(
     return;
   }
   throw ormError(
-    'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(
-      `\`createAndCount()\` of several rows through a filtered collection on model "${modelName}"`,
-      ['db.returning'],
-      `It reads the rows back by their keys to check them against the filter, and their key column "${generated}" is generated: without \`db.returning\` the database reports a generated value only for a one-row insert. Give each row its key, or create() each row.`,
-    ),
-    { meta: { capability: 'returning', action: 'createAndCount()' } },
+    'ORM.OPERATION_UNSUPPORTED',
+    `createAndCount() of several rows through a filtered collection on model "${modelName}" cannot check them against the filter: it reads the rows back by their keys, their key column "${generated}" is generated, and without RETURNING the database reports a generated key only for a one-row insert. Give each row its key, or call create() for each row.`,
+    { meta: { method: 'createAndCount()', model: modelName, reason: 'generated-keys-unknown' } },
+  );
+}
+
+/** Refuses a filtered write that skips conflicting rows on a contract without `db.returning`: the insert then reports every row it was given, skipped ones included, and the check would read back the existing row a skipped one collided with. No database the ORM supports has `db.insertOnConflictSkip` without `db.returning`. */
+function refuseFilteredSkipWithoutReturning(
+  collection: DescribeCollectionRowsOptions,
+  method: string,
+): void {
+  const { context, state, modelName } = collection;
+  if (!hasCallerFilter(state) || hasContractCapability(context.contract, 'db.returning')) {
+    return;
+  }
+  throw ormError(
+    'ORM.OPERATION_UNSUPPORTED',
+    `${method} with onConflict "skip" through a filtered collection on model "${modelName}" cannot check its rows against the filter without RETURNING: it cannot tell the rows it inserted from the ones it skipped. Call it on the collection without the filter.`,
+    { meta: { method, model: modelName, reason: 'skipped-rows-unknown' } },
   );
 }
 

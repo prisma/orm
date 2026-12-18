@@ -117,4 +117,60 @@ describe('integration/polymorphism-variant-create', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'a variant plus a filter: an MTI create outside the filter on a variant field writes neither table, and an STI upsert refuses a row of another variant or outside the filter',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+        const tasks = new Collection({ runtime, context: polyContext }, 'Task', {
+          namespaceId: 'public',
+        });
+        const outside = (problem: string) =>
+          expect.objectContaining({
+            code: 'ORM.ARGUMENT_INVALID',
+            meta: expect.objectContaining({ problem }),
+          });
+
+        await expect(
+          featuresOf(runtime)
+            .where((task) => task.priority.gt(2))
+            .create({ title: 'Low', priority: 1 }),
+        ).rejects.toThrow(outside('row-outside-filter'));
+        const afterRefusal = await storedRows(runtime);
+        await featuresOf(runtime).create({ title: 'Dark mode', priority: 1 });
+        await runtime.query(
+          "insert into tasks (id, title, type, severity) values (10, 'Crash', 'bug', 'low')",
+        );
+        const bugs = tasks.variant('bug').where((task) => task.severity.eq('high'));
+        await expect(
+          bugs.upsert({
+            create: { id: 10, title: 'Crash', severity: 'high' },
+            update: { title: 'Taken' },
+            conflictOn: ['id'],
+          }),
+        ).rejects.toThrow(outside('existing-row-outside-filter'));
+        const featureId = Number((await storedRows(runtime)).features[0]?.['id']);
+        await expect(
+          bugs.upsert({
+            create: { id: featureId, title: 'Dark mode', severity: 'high' },
+            update: { title: 'Taken' },
+            conflictOn: ['id'],
+          }),
+        ).rejects.toThrow(outside('existing-row-outside-filter'));
+
+        expect({ afterRefusal, after: await storedRows(runtime) }).toEqual({
+          afterRefusal: { tasks: [], features: [] },
+          after: {
+            tasks: [
+              { id: featureId, title: 'Dark mode', type: 'feature' },
+              { id: 10, title: 'Crash', type: 'bug' },
+            ],
+            features: [{ id: featureId, priority: 1 }],
+          },
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
 });
