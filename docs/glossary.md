@@ -206,7 +206,7 @@ The primary ORM abstraction for querying a model. Each aggregate root gets a `Co
 
 ### Runtime types (SQL)
 
-The SQL family has four types for "something that runs statements". From widest to narrowest:
+The SQL family has four types for "something that runs statements". The first three form a chain, from the most members to the fewest; the ORM's `RuntimeQueryable` sits beside the chain, not below it. In `ClientRuntime`, "client" means the object `postgres()`, `mysql()`, `mariadb()` or `sqlite()` returns, as in `PostgresClient`, not the runtime subsystem's sense of code that calls the runtime on the user's behalf.
 
 | Type | Module | What it is |
 | --- | --- | --- |
