@@ -223,7 +223,6 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 - Require `--verify-edge` in all preflight runs
 - Require PPg hosted preflight before promotion to staging/production
-- Reject parallel edges (same `from`/`to`, different `edgeId`) unless a policy label is present
 - Enforce advisory locks and idempotency class constraints per adapter
 
 ### Notes and guardrails
@@ -243,12 +242,7 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 ## Parallel edges policy
 
-**Mechanical constraint:**
-- Default: parallel edges (same from/to, different opsHash) are rejected
-- Override: require explicit parallel-ok label with justification
-
-**Rationale:**
-This is an integrity rule, not a hygiene policy. It encourages simpler graph structures and rebase workflows.
+Two migrations with the same `from` and `to` are both kept, and no label is needed. The tie-break in [ADR 039](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md) decides which one a path takes, so every machine takes the same one.
 
 See ADR 102 for how parallel edges matter in the context of graph hygiene policy.
 

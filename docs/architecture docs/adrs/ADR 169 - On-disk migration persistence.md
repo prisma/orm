@@ -57,7 +57,7 @@ Migrations are directed edges in a graph where nodes are contract hashes and edg
 
 **Ordering**: `findPath(graph, source, target)` uses BFS shortest-path to determine the migration sequence between any two contract hashes. This tolerates cycles (e.g., `C1 → C2 → C1 → C3`) — the pathfinder selects the shortest route.
 
-**Target resolution**: every command resolves its origin and its destination from a ref, the emitted contract, the database's contract signature or an explicit flag. The one place the graph's shape is read is advice: when `migration status`, `db migrate` or `db update` suggests the `migration plan` to run next, it takes `--from` from where the history continuing from the database's position ends, and offers a choice when there are several ends. The graph has no canonical history: it may have several roots and several tips, and cycles, and none of these stops a command; `migration check` reports a migration whose `from` no other migration produces, and is not the empty contract, as `MIGRATION.CHECK_UNREACHABLE_MIGRATION`, so a deleted ancestor is caught where the migrations are checked. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
+**Target resolution**: every command resolves its origin and its destination from a ref, the emitted contract, the database's contract signature or an explicit flag. Besides pathfinding, the graph is read in two places. `migration plan` with no `--from` and no `db` ref plans from the empty contract only while there are no migrations, and otherwise refuses with `MIGRATION.PLAN_ORIGIN_UNKNOWN`. And when `migration status`, `db migrate` or `db update` suggests a `migration plan` to the emitted contract, it takes `--from` from where the history continuing from the database's contract ends, and offers a choice when there are several ends; a suggested plan to a ref or a recorded contract starts at the database's contract. The graph has no canonical history: it may have several roots and several tips, and cycles, and none of these stops a command. `migration check` reports a migration whose `from` no migration produces as `MIGRATION.CHECK_UNREACHABLE_MIGRATION`, so a deleted ancestor is caught where the migrations are checked. It does not report a migration with no `from` or one from the empty contract, and a migration's own `to` counts, so a data migration from a contract to itself is never reported. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
 
 **Branches**: two migrations from one contract to different contracts are two branches. They are a legal shape; a command acts on the branch its target names.
 
@@ -117,7 +117,7 @@ When `--from` is provided, graph reconstruction and target resolution are skippe
 - **Offline planning**: `migration plan` requires no database connection. Same inputs produce the same plan.
 - **Reviewable artifacts**: Migration packages are committed to version control and go through code review.
 - **Deterministic ordering**: Graph-topology ordering via BFS shortest-path provides unambiguous ordering even with revisited contract hashes and cycles.
-- **Structural branch detection**: Parallel development produces a hard error with clear resolution steps, not silent data loss.
+- **Branches are explicit**: parallel development makes two branches, and a command acts on the branch its target names; it never picks one silently.
 - **Ref-based targeting**: Named refs allow commands to work on divergent graphs by explicitly selecting a target branch.
 - **Resume safety**: Transactional per-migration execution with contract signature-based progress tracking.
 - **Reuse**: No new planner — offline planning reuses the existing `PostgresMigrationPlanner` via schema IR conversion.
@@ -125,7 +125,7 @@ When `--from` is provided, graph reconstruction and target resolution are skippe
 ### Negative
 
 - **Lossy conversion**: `contractToSchemaIR` drops codec metadata. If the planner ever needs codec-level information, the converter must be extended.
-- **Manual branch resolution**: Two developers planning concurrently must resolve the branch manually (delete one migration, re-plan, or use `--from`). Future `migration rebase` tooling can automate this.
+- **Manual branch joining**: when two developers plan concurrently, a database that needs both changes needs a migration that joins the branches, planned by hand with `--from`. Future `migration rebase` tooling can automate this.
 - **No `db update` to migrations transition path**: Databases managed with `db update` have a contract signature but no migration history. Switching to migrations requires a baseline migration. Closed by ADR 218: `migration plan` auto-emits a baseline bundle on an empty graph when the `db` ref is non-null.
 
 ## Alternatives considered

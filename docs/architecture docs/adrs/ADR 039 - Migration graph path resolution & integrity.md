@@ -69,7 +69,7 @@ Not a conflict with reconstruction:
 ### Integrity checks on load
 
 - **Same source and target check**: a self-edge (`from == to`) is rejected with `MIGRATION.SAME_SOURCE_AND_TARGET` unless the migration carries at least one `data`-class operation. Self-edges with data ops are first-class (pure data migrations on the current contract hash). See [ADR 001 §Self-edges](ADR%20001%20-%20Migrations%20as%20Edges.md) and [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
-- **No shape checks on load.** Loading reports no cycle, orphan edge or missing root, so a command can find a path on any graph shape: no root, one or many; no tip, one or many; and cycles, such as a rollback. An environment can start at any contract. BFS pathfinding tracks visited states, so cycles cannot loop it (see §Path computation below). The integrity check is `migration check`: `migration check` reports a migration whose `from` no other migration produces, and is not the empty contract, as `MIGRATION.CHECK_UNREACHABLE_MIGRATION`, so a deleted ancestor is caught where the migrations are checked. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
+- **No shape checks on load.** Loading reports no cycle, orphan edge or missing root, so a command can find a path on any graph shape: no root, one or many; no tip, one or many; and cycles, such as a rollback. An environment can start at any contract. BFS pathfinding tracks visited states, so cycles cannot loop it (see §Path computation below). The integrity check is `migration check`. `migration check` reports a migration whose `from` no migration produces as `MIGRATION.CHECK_UNREACHABLE_MIGRATION`, so a deleted ancestor is caught where the migrations are checked. It does not report a migration with no `from` or one from the empty contract, and a migration's own `to` counts, so a data migration from a contract to itself is never reported. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
 - **Parallel edges**: two migrations with the same `from` and `to` are both kept; the tie-break below orders them.
 
 ### Path computation
@@ -106,7 +106,7 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 
 ### Orphans and parallel edges policy
 
-- Loading does not report an edge no command's origin reaches; it is simply not on any path a command takes. `migration check` reports a migration that starts from a contract no other migration produces.
+- Loading does not report an edge no command's origin reaches; it is simply not on any path a command takes. `migration check` reports a migration that starts from a contract no migration produces, except one with no `from`, one from the empty contract, and a data migration from a contract to itself.
 - Parallel edges are allowed, and the tie-break decides which one a path takes.
 
 ### Diagnostics

@@ -6,16 +6,28 @@
 
 A PSL contract can be split across files. The config names them with a glob, and each file opts in with its first line:
 
+`prisma.config.ts`:
+
 ```ts
-// prisma.config.ts
-export default defineConfig({
-  contract: './prisma/**/*.prisma',
+import { definePrismaConfig } from 'prisma/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './prisma/**/*.prisma',
+  }),
 });
 ```
 
+`prisma/users.prisma`:
+
 ```prisma
-// prisma/users.prisma
 // use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
 
 model User {
   id    Int    @id
@@ -23,8 +35,9 @@ model User {
 }
 ```
 
+`prisma/posts.prisma`:
+
 ```prisma
-// prisma/posts.prisma
 // use prisma-8
 
 model Post {
@@ -36,12 +49,12 @@ model Post {
 
 `contract emit` and the language server agree on which files make up the contract:
 
-- **Membership.** A file is part of the contract when it matches the config's glob and carries `// use prisma-8`. A matching file without the line is not part of it, and nothing reports it; when no matching file has the line, `contract emit` fails with `PSL_NO_OPTED_IN_SCHEMA_FILES`.
+- **Membership.** A file is part of the contract when it matches the config's glob and carries `// use prisma-8`. A matching file without the line is not part of it, and nothing reports it. When the glob matches no file, `contract emit` fails with `PSL_NO_SCHEMA_FILES_MATCHED`; when it matches files but none has the line, it fails with `PSL_NO_OPTED_IN_SCHEMA_FILES`, which names them.
 - **The glob is a standing rule.** Every load expands it again and sorts the result. A new file that matches joins the contract on the next emit, or the language server's next refresh, without a change to the config.
 - **One entry shape.** The `contract` option takes one path, which may be a glob; the contract source holds it as a one-element `inputs` array, and every entry goes through the same expansion. A path with no wildcard is a glob that matches one file. A directory is not expanded for you: write `./prisma/**/*.prisma`.
 - **One interpretation.** The interpreter takes every member document at once (`documents`, not one `document`) and builds one symbol table. A relation can name a model in another file.
 - **The default output** is beside the PSL files: the directory before the first wildcard, so `./prisma/**/*.prisma` writes `./prisma/contract.json`. A path with no wildcard writes beside that file.
-- **`contract format`** formats every member.
+- **`contract format`** formats every file the glob matches. It does not apply the membership test, so it formats a matching file without the line too.
 - **The language server reads every member,** open or not. Open editor text wins; an unopened member is read from disk. The server reports diagnostics for closed members too: by push, or by pull with related documents for clients that support it. The [language server README](../../../packages/1-framework/3-tooling/language-server/README.md) has the protocol details and the caching rules.
 - **The target context is a required input.** The interpreter's input type requires the target context, which the typed config always supplies, so there is no diagnostic to report against some file.
 
@@ -60,7 +73,7 @@ PSL resolves names across the whole contract: a relation, an enum used as a type
 ## Consequences
 
 - Every Prisma 8 contract source in this repository's examples and fixtures carries `// use prisma-8`. A file without it is not read by `contract emit`.
-- A user who keeps a file beside the contract source that is not PSL for Prisma 8 (for example a Prisma 7 schema file during an upgrade) leaves the line out, and both surfaces ignore it.
+- A user who keeps a file beside the contract source that is not PSL for Prisma 8 (for example a Prisma 7 schema file during an upgrade) leaves the line out, and `contract emit` and the language server ignore it. `contract format` still formats it, so such a file is kept outside the glob if it must not be reformatted.
 - The Prisma 7 contract source keeps its own loader: it accepts a directory and expands it to `*.prisma`, as Prisma 7 did.
 - A user error that belongs to no single file, such as a missing `capabilities` block, is reported at the start of the first member in sorted path order ([ADR 335](<./ADR 335 - A contract lists the capabilities it requires.md>)).
 

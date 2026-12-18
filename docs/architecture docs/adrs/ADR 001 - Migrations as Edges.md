@@ -81,7 +81,7 @@ The storage overhead is minimal (contracts are small JSON files) while providing
 
 ### Planner responsibilities
 - compute minimal, deterministic ops for a pair of contracts
-- plan a change that would lose data only when a statement covers it; otherwise ask, or fail where nobody can answer
+- plan a change that would lose data only when a statement covers it, or, for `db update`, when the database's data protection policy permits data loss; otherwise ask, or fail where nobody can answer
 - include required supporting operations such as equality indexes for foreign keys
 
 ### Runner responsibilities
