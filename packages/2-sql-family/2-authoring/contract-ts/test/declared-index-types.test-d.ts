@@ -3,7 +3,7 @@ import { describe, expectTypeOf, test } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
 import { defineContract, field, model, rel } from '../src/contract-builder';
-import { sql } from '../src/exports/contract-builder';
+import { type SqlExpression, sql } from '../src/exports/contract-builder';
 import { columnDescriptor } from './helpers/column-descriptor';
 
 const family = {
@@ -26,13 +26,22 @@ const int = () => field.column(columnDescriptor('pg/int4@1'));
 
 declare const scoped: boolean;
 
+type VenueIndex = {
+  readonly kind: 'index';
+  readonly fields: readonly ['venue'];
+  readonly name: 'raw_union';
+  readonly unique: true;
+};
+declare const maybePartial: VenueIndex | (VenueIndex & { readonly where: SqlExpression });
+
 const Parent = model('Parent', { fields: { id: int().id() } }).sql({ table: 'parents' });
 const Child = model('Child', {
-  fields: { id: int().id(), pa: int(), pb: int(), pc: int() },
+  fields: { id: int().id(), pa: int(), pb: int(), pc: int(), pd: int() },
   relations: {
     a: rel.belongsTo(Parent, { from: 'pa', to: 'id' }).sql({ fk: { index: true } }),
     b: rel.belongsTo(Parent, { from: 'pb', to: 'id' }).sql({ fk: { index: true } }),
     c: rel.belongsTo(Parent, { from: 'pc', to: 'id' }).sql({ fk: { index: true } }),
+    d: rel.belongsTo(Parent, { from: 'pd', to: 'id' }).sql({ fk: { index: true } }),
   },
 }).sql({
   table: 'children',
@@ -40,6 +49,7 @@ const Child = model('Child', {
     { kind: 'index', fields: ['pa'], name: 'child_pa' },
     { kind: 'index', fields: ['pb'], name: 'child_pb', where: sql`pb > 0` },
     { kind: 'index', fields: ['pc'], name: 'child_pc', type: 'hash' },
+    { kind: 'index', fields: ['pd'], name: 'child_pd', ...(scoped ? { type: 'hash' } : {}) },
   ],
 });
 
@@ -81,6 +91,20 @@ const contract = defineContract({
         },
         { kind: 'index', expression: sql`abs(label)`, name: 'raw_label', unique: true },
         { kind: 'index', fields: ['code'], name: 'raw_code' },
+        maybePartial,
+        {
+          kind: 'index',
+          fields: ['label'],
+          name: 'raw_maybe_map',
+          ...(scoped ? { map: 'raw_label_key' } : {}),
+        },
+        {
+          kind: 'index',
+          fields: ['label'],
+          name: 'raw_cb',
+          type: 'gin',
+          options: () => ({ fastupdate: true }) as const,
+        },
         {
           kind: 'index',
           fields: ['code'],
@@ -177,5 +201,28 @@ describe('an index declared as a plain object is typed from what the object says
     expectTypeOf<
       Extract<ChildIndex, { readonly prefix: 'children_pc_idx' }>['columns']
     >().toEqualTypeOf<readonly ['pc']>();
+  });
+
+  test('a condition in some members of a union of objects makes the index partial', () => {
+    expectTypeOf<RawNamed<'raw_union'>['where']>().toEqualTypeOf<string>();
+  });
+
+  test('a map spread in conditionally names the index by the map or by its name', () => {
+    type NamedByMap = Exclude<
+      Extract<RawIndex, { readonly columns: readonly ['label'] }>,
+      { readonly prefix: string }
+    >;
+    expectTypeOf<NamedByMap['name']>().toEqualTypeOf<string>();
+    expectTypeOf<RawNamed<'raw_maybe_map'>['columns']>().toEqualTypeOf<readonly ['label']>();
+  });
+
+  test('a type spread in conditionally keeps the foreign key backing index', () => {
+    expectTypeOf<
+      Extract<ChildIndex, { readonly prefix: 'children_pd_idx' }>['columns']
+    >().toEqualTypeOf<readonly ['pd']>();
+  });
+
+  test('options given as a function are typed as what it returns', () => {
+    expectTypeOf<RawNamed<'raw_cb'>['options']>().toEqualTypeOf<{ readonly fastupdate: true }>();
   });
 });
