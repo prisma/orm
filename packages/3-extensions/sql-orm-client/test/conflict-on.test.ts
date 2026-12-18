@@ -69,7 +69,7 @@ describe('conflictOn', () => {
   it('refuses a list whose elements are not field names, even ones that print as a key', () => {
     const contract = deserializeTestContract(softDeleteJson);
     const resolve = (conflictOn: unknown) =>
-      resolveInsertConflictColumns(contract, 'public', 'Seat', 'upsert()', conflictOn);
+      resolveInsertConflictColumns(contract, 'public', 'Seat', 'upsert()', conflictOn, 'update');
     const refusal = (element: string) =>
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
@@ -120,7 +120,7 @@ describe('conflictOn', () => {
   it('accepts a declared unique index over plain columns, and refuses a partial one, an expression one and a plain index', () => {
     const contract = deserializeTestContract(softDeleteJson);
     const resolve = (conflictOn: readonly string[]) =>
-      resolveInsertConflictColumns(contract, 'public', 'Seat', 'createAll()', conflictOn);
+      resolveInsertConflictColumns(contract, 'public', 'Seat', 'createAll()', conflictOn, 'skip');
     const keys = "['id'], ['row', 'number']";
 
     expect(resolve(['number', 'row'])).toEqual(['number', 'row']);
@@ -133,7 +133,14 @@ describe('conflictOn', () => {
     const contract = deserializeTestContract(softDeleteJson);
 
     expect(() =>
-      resolveInsertConflictColumns(contract, 'public', 'Seat', 'upsert()', ['row', 'row']),
+      resolveInsertConflictColumns(
+        contract,
+        'public',
+        'Seat',
+        'upsert()',
+        ['row', 'row'],
+        'update',
+      ),
     ).toThrow(notAKey('upsert()', 'Seat', ['row', 'row'], "['id'], ['row', 'number']"));
   });
 });
