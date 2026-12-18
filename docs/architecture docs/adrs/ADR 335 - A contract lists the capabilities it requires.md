@@ -48,7 +48,7 @@ MySQL, MariaDB and SQLite contracts list theirs the same way, from their own pac
 | `@prisma/orm-postgres` | `postgres15` to `postgres18` | `postgresDriver` |
 | `@prisma/orm-mysql` | `mysql8_4` | `mysqlDriver` |
 | `@prisma/orm-mariadb` | `mariadb10_11` | `mariadbDriver` |
-| `@prisma/orm-sqlite` | `sqlite3_38` | `sqliteDriver` |
+| `@prisma/orm-sqlite` | `sqlite3_38`, `sqlite3_39` | `sqliteDriver` |
 
 `prisma db sign` refuses a database that does not provide what the contract requires of it. The example supposes a capability, `db.mergeReturning`, that PostgreSQL has from version 17; today all four supported PostgreSQL versions provide the same capabilities:
 
@@ -74,7 +74,7 @@ The three rules below apply to every SQL database: PostgreSQL, MySQL, MariaDB an
 | What the connection provides | Driver | `conn.interactiveTransactions` |
 | Nothing | Adapter | |
 
-Each target holds a table of which version provides which capability (`postgresCapabilitiesByVersion`, `mysqlCapabilitiesByVersion`, `mariadbCapabilitiesByVersion`, `sqliteCapabilitiesByVersion`). A table's key is a whole major version (`15`) or a major and minor version (`'8.4'`), and the facade exports each row as a list of keys, named after the database and the version with `_` for the dot: `postgres17`, `mysql8_4`, `sqlite3_38`. Whether PostgreSQL 17 has a feature is a fact about PostgreSQL, the same for every adapter, so the target declares it. The table is also where the refusal's "first available in PostgreSQL 17" comes from. A database reads with the highest row that is not newer than its version. PostgreSQL's table has one row for each supported version, 15 to 18, and the four rows are equal today. MySQL's, MariaDB's and SQLite's tables have one row each, their oldest supported version, and gain a row only when a feature needs a newer version.
+Each target holds a table of which version provides which capability (`postgresCapabilitiesByVersion`, `mysqlCapabilitiesByVersion`, `mariadbCapabilitiesByVersion`, `sqliteCapabilitiesByVersion`). A table's key is a whole major version (`15`) or a major and minor version (`'8.4'`), and the facade exports each row as a list of keys, named after the database and the version with `_` for the dot: `postgres17`, `mysql8_4`, `sqlite3_38`. Whether PostgreSQL 17 has a feature is a fact about PostgreSQL, the same for every adapter, so the target declares it. The table is also where the refusal's "first available in PostgreSQL 17" comes from. A database reads with the highest row that is not newer than its version. PostgreSQL's table has one row for each supported version, 15 to 18, and the four rows are equal today. MySQL's and MariaDB's tables have one row each, their oldest supported version. SQLite's has two: 3.38, its oldest supported version, and 3.39, which added `FULL JOIN` and `RIGHT JOIN` (`db.fullJoin`, `db.rightJoin`). A table gains a row only when a feature needs a newer version.
 
 How the connection's capabilities are declared:
 

@@ -25,7 +25,7 @@ export default defineConfig({
 // use prisma-8
 
 capabilities {
-  +sqlite3_38
+  +sqlite3_39
   +sqliteDriver
 }
 
@@ -39,10 +39,10 @@ A TypeScript contract lists the same capabilities in `defineContract`:
 
 ```typescript
 // prisma/contract.ts
-import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
+import { defineContract, sqlite3_39, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
 export default defineContract(
-  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  { requiredCapabilities: [...sqlite3_39, ...sqliteDriver] },
   ({ field, model, gen, type }) => ({
     models: {
       User: model('User', {
@@ -60,7 +60,7 @@ export default defineContract(
 Simplified `defineConfig` that pre-wires all SQLite internals (family, target, adapter, driver, contract providers). Accepts `contract`, `db.connection`, `extensions`, `migrations.dir`, and `formatter` (the indent and line endings `contract format` and the language server use for PSL files). `contract` takes one of two forms:
 
 - For a TypeScript contract, the path of its `.ts` file. The contract lists its [capabilities](../../../../docs/reference/capabilities.md) in `defineContract`.
-- For a Prisma schema, its path. The schema lists the capabilities the contract requires in a `capabilities` block, usually `+sqlite3_38` and `+sqliteDriver`, as `prisma orm init` writes it. Until Prisma 9.0 the schema may instead list them in the entry `{ path, requiredCapabilities }`, usually `[...sqlite3_38, ...sqliteDriver]`, but not in both places. A schema that lists them in neither is refused when the contract is loaded, with the block to add.
+- For a Prisma schema, its path. The schema lists the capabilities the contract requires in a `capabilities` block, usually `+sqlite3_39` and `+sqliteDriver`, as `prisma orm init` writes it. Until Prisma 9.0 the schema may instead list them in the entry `{ path, requiredCapabilities }`, usually `[...sqlite3_39, ...sqliteDriver]`, but not in both places. A schema that lists them in neither is refused when the contract is loaded, with the block to add.
 
 ```typescript
 import { defineConfig } from '@prisma/orm-sqlite/config';
@@ -74,13 +74,13 @@ export default defineConfig({
 
 ### `@internal/sqlite/contract-builder`
 
-TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_38, ...sqliteDriver]`: what SQLite 3.38 provides and what the SQLite driver's connection provides. A list without `conn.interactiveTransactions`, which `sqliteDriver` includes, makes `transaction()` unavailable: calling it is a type error when the contract's type is known, and is refused otherwise. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
+TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_39, ...sqliteDriver]`: what SQLite 3.38 provides and what the SQLite driver's connection provides. A list without `conn.interactiveTransactions`, which `sqliteDriver` includes, makes `transaction()` unavailable: calling it is a type error when the contract's type is known, and is refused otherwise. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
 
 ```typescript
-import { defineContract, sqlite3_38, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
+import { defineContract, sqlite3_39, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
 
 export default defineContract(
-  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  { requiredCapabilities: [...sqlite3_39, ...sqliteDriver] },
   ({ field, model, gen, type }) => ({
     models: {
       User: model('User', {
@@ -122,7 +122,7 @@ await control.dbUpdate({
 The init contribution `prisma orm init` loads after installing the package, which it takes by its package name, `--target @prisma/orm-sqlite`. Its default export is an `InitContribution` (from `@internal/cli/init-contribution`). Published as `@prisma/orm-sqlite/init`.
 
 - **Files it writes:** the PSL and TypeScript starter contracts, `db.ts`, the `.env.example` body, and the quick reference (`src/init/init-quick-reference.md`, copied into `dist/`).
-- **Required capabilities:** the PSL starter contract lists them in a `capabilities` block after `// use prisma-8` (`+sqlite3_38` and `+sqliteDriver`), and the TypeScript one in `defineContract`, so the config's contract entry is the path alone.
+- **Required capabilities:** the PSL starter contract lists them in a `capabilities` block after `// use prisma-8` (`+sqlite3_39` and `+sqliteDriver`), and the TypeScript one in `defineContract`, so the config's contract entry is the path alone.
 - **The database file:** `DATABASE_URL` holds its path, `./dev.db` in `.env.example`, relative to the folder commands and the app run from. `prisma.config.ts` passes it as `db.connection` and `db.ts` as `path`.
 - **Driver and server:** it installs no driver, since the driver is Node's `node:sqlite`, states no server requirement and has no `--probe-db` probe.
 - **Imports:** it imports no framework code that runs.

@@ -44,7 +44,8 @@ The PostgreSQL target holds the table of which version provides which capability
 | `db.returning` | yes | yes | yes | yes | Reading back rows an insert, update or delete wrote |
 | `db.defaultInInsert` | yes | yes | yes | yes | `DEFAULT` as a value in a multi-row insert; without it the ORM client groups the rows by the columns each one sets and writes one insert per group |
 | `db.lateral` | yes | yes | yes | yes | Lateral joins |
-| `db.fullJoin` | yes | yes | yes | yes | `outerFullJoin()` |
+| `db.fullJoin` | yes | yes | yes | yes | `FULL JOIN` (`outerFullJoin()` in the SQL builder) |
+| `db.rightJoin` | yes | yes | yes | yes | `RIGHT JOIN` (`outerRightJoin()` in the SQL builder) |
 | `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema; a list parameter of a prepared statement (a parameter declared with `many: { elementNullable }` in `prepare`) |
 | `db.checkConstraint` | yes | yes | yes | yes | `@@check` in a Prisma schema |
 | `db.insertOnConflictSkip` | yes | yes | yes | yes | `createAll(rows, { onConflict: 'skip' })` and the same option of `createAndCount` |
@@ -187,35 +188,37 @@ The refusal does not suggest `db update`, since that cannot upgrade a server. [E
 
 ## MySQL, MariaDB and SQLite
 
-These databases follow the same rules as PostgreSQL. Each target holds a table of which version provides which capability, with one version today, the oldest supported one, named by its major and minor version. A blank means Prisma does not use that feature on that target, for the reason given below where there is one; it is not a claim that the database lacks the feature.
+These databases follow the same rules as PostgreSQL. Each target holds a table of which version provides which capability, each version named by its major and minor version. MySQL's and MariaDB's have one row, the oldest supported version. SQLite's has two: 3.38, the oldest supported version, and 3.39, which added `FULL JOIN` and `RIGHT JOIN`. A blank means Prisma does not use that feature on that target, for the reason given below where there is one; it is not a claim that the database lacks the feature.
 
-| Capability | MySQL `'8.4'` | MariaDB `'10.11'` | SQLite `'3.38'` |
-| --- | --- | --- | --- |
-| `db.defaultInInsert` | yes | yes | |
-| `db.jsonAgg` | yes | yes | yes |
-| `db.outerReferencesInDerivedTables` | yes | | yes |
-| `db.jsonAggWithoutTruncation` | yes | | yes |
-| `db.returning` | | | yes |
-| `db.insertOnConflictSkip` | | | yes |
-| `db.insertOnConflictWithoutTarget` | | | yes |
-| `db.insertOnConflictTarget` | | | yes |
+| Capability | MySQL `'8.4'` | MariaDB `'10.11'` | SQLite `'3.38'` | SQLite `'3.39'` |
+| --- | --- | --- | --- | --- |
+| `db.defaultInInsert` | yes | yes | | |
+| `db.jsonAgg` | yes | yes | yes | yes |
+| `db.outerReferencesInDerivedTables` | yes | | yes | yes |
+| `db.jsonAggWithoutTruncation` | yes | | yes | yes |
+| `db.returning` | | | yes | yes |
+| `db.insertOnConflictSkip` | | | yes | yes |
+| `db.insertOnConflictWithoutTarget` | | | yes | yes |
+| `db.insertOnConflictTarget` | | | yes | yes |
+| `db.rightJoin` | yes | yes | | yes |
+| `db.fullJoin` | | | | yes |
 
-No MySQL, MariaDB or SQLite list has `db.fullJoin`, so `outerFullJoin()` is not offered on these databases: MySQL and MariaDB have no `FULL JOIN`, and SQLite added it in 3.39, after the oldest supported version.
+`db.rightJoin` is `RIGHT JOIN` and `db.fullJoin` is `FULL JOIN`; the SQL builder offers `outerRightJoin()` and `outerFullJoin()` only to a contract that requires them. MySQL and MariaDB have no `FULL JOIN`. SQLite added both joins in 3.39, so a contract that uses them on SQLite spreads `sqlite3_39`, and signing refuses a SQLite library older than 3.39. Every Node.js version Prisma supports bundles a newer SQLite.
 
 MySQL and MariaDB have none of the three `db.insertOnConflict…` keys. `ON DUPLICATE KEY UPDATE` fires on any unique key, so it cannot be limited to named conflict columns (`db.insertOnConflictTarget`). Skipping a conflicting row would need `INSERT IGNORE`, which also turns foreign-key and `NOT NULL` errors into warnings, so the adapter refuses it (`db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`).
 
-Each package exports two kinds of list from `/contract-builder` and `/config`: one for each supported version (one today), and its driver's list. Each driver, MySQL's and SQLite's, declares `conn.interactiveTransactions`; MariaDB's driver is MySQL's, so `mariadbDriver` is the same list as `mysqlDriver`.
+Each package exports two kinds of list from `/contract-builder` and `/config`: one for each row of its table of versions, and its driver's list. Each driver, MySQL's and SQLite's, declares `conn.interactiveTransactions`; MariaDB's driver is MySQL's, so `mariadbDriver` is the same list as `mysqlDriver`.
 
 | Package | Version's list | Driver list | Table of versions |
 | --- | --- | --- | --- |
 | `@prisma/orm-mysql` | `mysql8_4` | `mysqlDriver` | `mysqlCapabilitiesByVersion` in `@prisma/orm-target-mysql/target/server-version` |
 | `@prisma/orm-mariadb` | `mariadb10_11` | `mariadbDriver` | `mariadbCapabilitiesByVersion` in `@prisma/orm-target-mariadb/target/server-version` |
-| `@prisma/orm-sqlite` | `sqlite3_38` | `sqliteDriver` | `sqliteCapabilitiesByVersion` in `@prisma/orm-target-sqlite/target/server-version` |
+| `@prisma/orm-sqlite` | `sqlite3_38`, `sqlite3_39` | `sqliteDriver` | `sqliteCapabilitiesByVersion` in `@prisma/orm-target-sqlite/target/server-version` |
 
 These targets have no default list. Where the list is written, and what happens when it is missing:
 
 - A TypeScript contract lists it in `defineContract`: `defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, …)`. A missing list is a type error, and a missing or empty one is refused at run time with `CONTRACT.ARGUMENT_INVALID` and the line to write with its import.
-- A Prisma schema lists it in its `capabilities` block, as on PostgreSQL, with this package's mixins: `+mysql8_4` and `+mysqlDriver`, `+mariadb10_11` and `+mariadbDriver`, or `+sqlite3_38` and `+sqliteDriver`.
+- A Prisma schema lists it in its `capabilities` block, as on PostgreSQL, with this package's mixins: `+mysql8_4` and `+mysqlDriver`, `+mariadb10_11` and `+mariadbDriver`, or `+sqlite3_39` (`+sqlite3_38` for a SQLite library older than 3.39) and `+sqliteDriver`.
 - A Prisma schema may instead list it in the config's contract entry, until Prisma 9.0: `contract: { path: './prisma/contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] }`. An empty list there is refused when the config loads, and a `.ts` path with `requiredCapabilities` beside it is refused. Listing it in both places is refused, as on PostgreSQL.
 - A Prisma schema's entry may leave the list out, and the path may be given bare. The config then loads, and loading the contract source refuses a schema with no `capabilities` block, with `CONTRACT.ARGUMENT_INVALID` and the block to add (shown below). `prisma contract emit` and the editor report it at the start of the first schema file, in sorted path order.
 - A config that builds its contract source itself with `prismaContract` passes `requiredCapabilities` to it, or writes a `capabilities` block in the schema; it passes `capabilityMixins` from the package's `/config` for the block to include the mixins. A source given neither is not refused: it emits a contract that requires nothing (`[]`), so each feature that needs a capability is refused when it is used.

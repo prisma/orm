@@ -29,6 +29,7 @@ capabilities {
   db.lockOf
   db.lockSkipLocked
   db.outerReferencesInDerivedTables
+  db.rightJoin
   db.scalarList
 }
 ```
