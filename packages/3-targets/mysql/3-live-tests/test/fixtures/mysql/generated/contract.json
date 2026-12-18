@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "36473b56ac1d47fe6097dab19b41f3fa8106ebdf7761f2d82c2a34450b908961",
+  "profileHash": "fa02ff6fd37f48c633e2762275d6869d6e98b48f969c2f2fae582c8f170a7600",
   "roots": {
     "Account": {
       "model": "Account",
@@ -1923,7 +1923,8 @@
     "db.defaultInInsert",
     "db.jsonAgg",
     "db.jsonAggWithoutTruncation",
-    "db.outerReferencesInDerivedTables"
+    "db.outerReferencesInDerivedTables",
+    "db.rightJoin"
   ],
   "extensions": {},
   "meta": {},

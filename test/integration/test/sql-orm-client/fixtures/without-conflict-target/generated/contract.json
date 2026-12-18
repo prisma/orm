@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "ff31e1fd631537563c6bb5eab3ad8d82a0f614142c29ba261050512ee5f36e17",
+  "profileHash": "5ad2d22ece66aa3a45a4b4a90b39233f79e809d70104e65aa7333196506d76da",
   "roots": {
     "users": {
       "model": "User",
@@ -153,6 +153,7 @@
     "db.lockSkipLocked",
     "db.outerReferencesInDerivedTables",
     "db.returning",
+    "db.rightJoin",
     "db.scalarList"
   ],
   "extensions": {},
