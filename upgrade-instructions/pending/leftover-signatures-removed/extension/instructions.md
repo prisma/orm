@@ -2,11 +2,11 @@
 changes:
   - id: control-adapters-delete-signatures
     summary: |
-      A command that writes contract signatures now removes, in the same write, the signature of each space the project no longer has. So `SqlControlAdapter` from `@prisma/orm-family-sql/family/control-adapter`, `MongoControlAdapter` and `PrismaCollectionOperations` from `@prisma/orm-family-mongo/family/control-adapter` each gain a required `deleteSignature`, and `SqlControlFamilyInstance` from `@prisma/orm-family-sql/family/control` gains a required `removeLeftoverSignatures`. `MigrationRunner.execute` and `ControlFamilyInstance.signSpaces` from `@prisma/orm-framework/components/control` take an optional `leftoverSignatures` and report an optional `removedSignatures`; a runner or family that ignores them still compiles and removes nothing.
+      A command that writes contract signatures now removes, in the same write, the signature of each space the project no longer has. So `SqlControlAdapter` from `@prisma/orm-family-sql/family/control-adapter`, `MongoControlAdapter` and `PrismaCollectionOperations` from `@prisma/orm-family-mongo/family/control-adapter` each gain a required `deleteSignature`, and `SqlControlFamilyInstance` from `@prisma/orm-family-sql/family/control` gains a required `removeLeftoverSignatures`. `MigrationRunner.execute` and `ControlFamilyInstance.signSpaces` from `@prisma/orm-framework/components/control` take an optional `leftoverSignatures`; a runner reports an optional `removedSignatures` beside `perSpaceResults`, and `signSpaces` now returns `{ outcomes, removedSignatures }` in place of the array of outcomes.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\b(SqlControlAdapter|MongoControlAdapter|PrismaCollectionOperations|SqlControlFamilyInstance)\b'
+        - '\b(SqlControlAdapter|MongoControlAdapter|PrismaCollectionOperations|SqlControlFamilyInstance|signSpaces)\b'
 ---
 
 # Control adapters delete the signatures of spaces a project no longer has
@@ -25,4 +25,14 @@ A test double that never removes a signature can return `false` from `deleteSign
 deleteSignature: async () => false,
 ```
 
-Nothing else needs to change. A migration runner or a family's `signSpaces` written against the last release compiles as it is; it removes no signature, which leaves the row for the next command that writes signatures with a runner or family that does.
+A family's `signSpaces` returns `{ outcomes, removedSignatures }`: the outcomes it returned before, and the leftover signatures it removed. One that removes none returns `removedSignatures: []`. Code that calls `signSpaces` reads the outcomes from `outcomes`:
+
+```ts
+// before
+const outcomes = await family.signSpaces({ driver, spaces });
+
+// after
+const { outcomes } = await family.signSpaces({ driver, spaces });
+```
+
+A migration runner written against the last release compiles as it is; it removes no signature, which leaves the row for the next command that writes signatures with a runner that does.
