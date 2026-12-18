@@ -19,14 +19,10 @@ import {
   errorMigrationModuleMissing,
   errorRuntime,
 } from './cli-errors';
-import {
-  hasUrlScheme,
-  passwordQueryValues,
-  redactUrlCredentials,
-  urlUserinfo,
-} from './url-credentials';
+import { hasUrlScheme, redactUrlCredentials } from './url-credentials';
 
 const PASSWORD_QUERY_KEY = /password/i;
+const PASSWORD_ASSIGNMENT = /(\b\w*password\w*\s*=\s*)[^\s&'"]+/gi;
 
 export function contractTypesModuleOf(config: {
   readonly contract?: { readonly typesModule?: string };
@@ -274,15 +270,12 @@ export function sanitizeErrorMessage(message: string, connectionUrl?: string): s
   if (!connectionUrl) {
     return message;
   }
-  const secrets = connectionUrlSecrets(connectionUrl);
-  if (secrets === undefined) {
+  if (!hasUrlScheme(connectionUrl)) {
     return maskKeyValueCredentials(message);
   }
-  let sanitized = message.replaceAll(connectionUrl, maskConnectionUrl(connectionUrl));
-  for (const secret of secrets.filter(Boolean).sort(longestFirst)) {
-    sanitized = sanitized.replaceAll(secret, '****');
-  }
-  return sanitized;
+  return maskPasswordAssignments(
+    redactUrlCredentials(message.replaceAll(connectionUrl, maskConnectionUrl(connectionUrl))),
+  );
 }
 
 /** A next action with the connection string removed from each of its strings. */
@@ -317,24 +310,8 @@ export function metaWithoutConnectionString(
   return Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, clean(value)]));
 }
 
-function connectionUrlSecrets(connectionUrl: string): string[] | undefined {
-  try {
-    const { username, password, searchParams } = new URL(connectionUrl);
-    const queryPasswords = [...searchParams]
-      .filter(([key]) => PASSWORD_QUERY_KEY.test(key))
-      .map(([, value]) => value);
-    return [username, password, ...queryPasswords];
-  } catch {
-    if (!hasUrlScheme(connectionUrl)) {
-      return undefined;
-    }
-    const { username, password } = urlUserinfo(connectionUrl);
-    return [username, password, ...passwordQueryValues(connectionUrl)];
-  }
-}
-
-function longestFirst(a: string, b: string): number {
-  return b.length - a.length;
+function maskPasswordAssignments(text: string): string {
+  return text.replace(PASSWORD_ASSIGNMENT, '$1****');
 }
 
 function maskKeyValueCredentials(text: string): string {
