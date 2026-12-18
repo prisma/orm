@@ -250,7 +250,7 @@ describe('create options on a relation', () => {
       parentHeld: [
         'n1 Find users where id = 1',
         'n2 Insert users on conflict (id) do update <- Requires n1',
-        'n3 Update users set nothing where id = 1 <- FilterData n1 (id->id), PayloadData n2 (id->invited_by_id)',
+        'n3 Update users set nothing <- FilterData n1 (id->id), PayloadData n2 (id->invited_by_id)',
         'result: n3',
       ].join('\n'),
       manyToMany: updateOf(
@@ -737,7 +737,7 @@ describe('onConflict on a create through variant()', () => {
         'n1 Find task_comments where id = 1',
         'n2 Insert tasks on conflict (id) do update <- Requires n1',
         'n3 Assert <- Rows n2',
-        'n4 Update task_comments set nothing where id = 1 <- PayloadData n2 (id->task_id)',
+        'n4 Update task_comments set nothing <- FilterData n1 (id->id), PayloadData n2 (id->task_id)',
         'result: n4',
       ].join('\n'),
       manyToMany: [
