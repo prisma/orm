@@ -171,7 +171,7 @@ describe('executeDbUpdate', () => {
           kind: 'failure',
           conflicts: [
             {
-              kind: 'typeMismatch',
+              kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
               summary: 'Type mismatch',
             },
           ],

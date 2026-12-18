@@ -955,7 +955,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (!policy.allowedOperationClasses.includes('additive')) {
       return plannerFailure([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary: 'Migration planner requires additive operations be allowed',
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },

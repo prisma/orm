@@ -1,22 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { unorderedIndexColumns } from '../../src/core/migrations/index-column-ordering';
+import { indexColumnList } from '../../src/core/migrations/index-column-ordering';
 
-describe('unorderedIndexColumns', () => {
-  it('returns bare columns as names', () => {
-    expect(unorderedIndexColumns('item_idx', ['a', 'b'])).toEqual(['a', 'b']);
+describe('indexColumnList', () => {
+  it('writes bare columns as quoted names', () => {
+    expect(indexColumnList('item_idx', ['a', 'b'])).toBe('`a`, `b`');
   });
 
-  it('refuses an ordered column, naming the index and the column', () => {
+  it('writes the direction a column states after its name', () => {
+    expect(
+      indexColumnList('item_idx', [
+        'a',
+        { name: 'b', direction: 'desc' },
+        { name: 'c', direction: 'asc' },
+      ]),
+    ).toBe('`a`, `b` DESC, `c` ASC');
+  });
+
+  it('refuses a column that orders nulls, naming the index, the column and the target', () => {
     expect(() =>
-      unorderedIndexColumns('item_idx', ['a', { name: 'price', direction: 'desc' }]),
+      indexColumnList('item_idx', ['a', { name: 'price', direction: 'desc', nulls: 'first' }]),
     ).toThrow(
-      'Index "item_idx" orders column "price", but the MySQL and MariaDB target does not support index column ordering yet.',
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message:
+          'Index "item_idx" orders nulls in column "price", but MySQL and MariaDB cannot order nulls in an index.',
+        why: 'MySQL and MariaDB have no NULLS FIRST or NULLS LAST for an index column: nulls sort first in an ascending column and last in a descending one.',
+        fix: 'Remove `nulls` from column "price" of index "item_idx".',
+        meta: { indexName: 'item_idx', column: 'price' },
+      }),
     );
   });
 
-  it('refuses a column that only sets nulls', () => {
-    expect(() => unorderedIndexColumns('item_idx', [{ name: 'a', nulls: 'first' }])).toThrow(
-      /orders column "a"/,
+  it('refuses a column that sets nulls without a direction', () => {
+    expect(() => indexColumnList('item_idx', [{ name: 'a', nulls: 'last' }])).toThrow(
+      'Index "item_idx" orders nulls in column "a", but MySQL and MariaDB cannot order nulls in an index.',
     );
   });
 });

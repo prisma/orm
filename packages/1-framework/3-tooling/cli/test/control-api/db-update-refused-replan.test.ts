@@ -80,7 +80,7 @@ const migrations = {
             kind: 'failure',
             conflicts: [
               {
-                kind: 'rewriteByHand',
+                kind: 'MIGRATION.STATEMENT_REFUSED',
                 summary: 'The rename needs rewrites the planner does not write',
                 leaveOut: options.statements,
               },

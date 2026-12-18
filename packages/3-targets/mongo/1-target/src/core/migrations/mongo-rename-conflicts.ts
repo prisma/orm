@@ -1,7 +1,6 @@
 import type { ContractWithDomain } from '@internal/contract/types';
 import type {
   FieldCoordinate,
-  MigrationPlannerConflict,
   ModelCoordinate,
   ResolvedModelRenameStatement,
 } from '@internal/framework-components/control';
@@ -26,6 +25,7 @@ import {
   ONE_AT_A_TIME,
   twoPlansText,
 } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   type CollectionChange,
   collectionChangeText,
@@ -283,7 +283,7 @@ function collectionRenameConflict(
   changes: readonly CollectionChange[],
   schema: MongoSchemaIR,
   contracts: Contracts,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const { from, to } = change;
   const label = `Cannot rename collection "${from}" to "${to}"`;
   const text = capitalized(collectionChangeText(change));
@@ -344,7 +344,7 @@ export function freedNameReusedConflict(
   label: string,
   text: string,
   contract: ContractWithDomain,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const { from, to } = change;
   if (!collectionsOf(contract).includes(from)) return undefined;
   const holding = destinationHolding(contract, from);
@@ -360,7 +360,7 @@ export function freedNameReusedConflict(
  * the origin contract has only the old one: the rename was half done, the application wrote to the
  * new collection first, or the old collection was renamed by hand and its name used again.
  */
-function bothCollectionsRefusal(change: CollectionChange): MigrationPlannerConflict {
+function bothCollectionsRefusal(change: CollectionChange): MongoPlannerConflict {
   const { from, to } = change;
   const moving = modelsText(change.renames.map((rename) => rename.from));
   return renameRefused(
@@ -389,7 +389,7 @@ export function plannedCollectionChanges(
       readonly changes: readonly CollectionChange[];
       readonly found: readonly CollectionChange[];
     }
-  | { readonly kind: 'refused'; readonly conflict: MigrationPlannerConflict } {
+  | { readonly kind: 'refused'; readonly conflict: MongoPlannerConflict } {
   const changes = [...stated, ...candidates];
   const planned: CollectionChange[] = [];
   const found: CollectionChange[] = [];
@@ -550,7 +550,7 @@ function fieldRenameConflict(
   changes: readonly FieldChange[],
   contracts: Contracts,
   removes: (root: ModelCoordinate) => boolean,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const noun = nounOf(change.nameKind);
   const label = `Cannot rename ${noun} "${change.from}" to "${change.to}" ${whereText(change)}`;
   const holding =
@@ -613,7 +613,7 @@ export function fieldRenamesConflict(
   changes: readonly FieldChange[],
   contracts: Contracts,
   removes: (root: ModelCoordinate) => boolean,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   for (const change of changes) {
     if (change.rename.statement !== undefined) continue;
     const conflict = fieldRenameConflict(change, changes, contracts, removes);

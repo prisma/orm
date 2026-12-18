@@ -1,6 +1,5 @@
 import type { ContractWithDomain } from '@internal/contract/types';
 import type {
-  MigrationPlannerConflict,
   ModelCoordinate,
   ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
@@ -17,6 +16,7 @@ import {
   quotedList,
   thenEmit,
 } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { renameRefused } from './mongo-storage-renames';
 
 export const SEPARATE_THE_MODELS =
@@ -89,13 +89,13 @@ export interface PlannedRewrite {
   readonly storedKey: { readonly key: string; readonly together: readonly string[] } | undefined;
   /** For a contract change no statement asks for, how to leave it out of the contract instead; `undefined` for a rewrite a statement asks for (`--rename`, `--convert`, `--backfill`). */
   readonly keepAdvice: string | undefined;
-  /** For a key rename or a value replacement, the rename statement that asks for it, which its refusal carries; `undefined` for a contract change, and for every other kind of rewrite, whose refusal kind does not depend on it. */
-  readonly renameStatement: ResolvedMigrationStatement | undefined;
+  /** The statement that asks for the rewrite (`--rename`, `--convert`, `--backfill`), which its refusal carries; `undefined` for a contract change no statement asks for. */
+  readonly statement: ResolvedMigrationStatement | undefined;
 }
 
 interface RewriteWords {
   /** The kind of a refusal; `undefined` for a rename or a value replacement, refused as a statement or a contract change the plan cannot make. */
-  readonly conflictKind: string | undefined;
+  readonly conflictKind: MongoPlannerConflict['kind'] | undefined;
   readonly verb: string;
   /** The verb for a key a rewrite names, as in "rename value object field "Address.street" inside". */
   readonly keyVerb: string | undefined;
@@ -110,7 +110,7 @@ interface RewriteWords {
 const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   removal: {
     keyVerb: undefined,
-    conflictKind: 'fieldRemovalRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'remove',
     preposition: 'from',
     reaches: 'holding',
@@ -120,7 +120,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   cast: {
     keyVerb: undefined,
-    conflictKind: 'typeChangeRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'cast',
     preposition: 'in',
     reaches: 'holding',
@@ -130,7 +130,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   conversion: {
     keyVerb: undefined,
-    conflictKind: 'typeChangeRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'convert',
     preposition: 'in',
     reaches: 'holding',
@@ -140,7 +140,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   fill: {
     keyVerb: undefined,
-    conflictKind: 'fieldFillRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'fill',
     preposition: 'in',
     reaches: 'selected',
@@ -150,7 +150,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   backfill: {
     keyVerb: undefined,
-    conflictKind: 'fieldFillRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'backfill',
     preposition: 'in',
     reaches: 'selected',
@@ -170,7 +170,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   removeStoredKey: {
     keyVerb: 'remove',
-    conflictKind: 'fieldRemovalRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'remove a key inside',
     preposition: 'in',
     reaches: 'holding',
@@ -190,7 +190,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   removeStoredValue: {
     keyVerb: 'remove',
-    conflictKind: 'fieldRemovalRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'remove a value inside',
     preposition: 'from',
     reaches: 'holding',
@@ -200,7 +200,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
   },
   fillStoredKey: {
     keyVerb: 'fill',
-    conflictKind: 'fieldFillRefused',
+    conflictKind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     verb: 'fill a key inside',
     preposition: 'in',
     reaches: 'holding',
@@ -226,18 +226,19 @@ function action(rewrite: PlannedRewrite): string {
 }
 
 /** The refusal of `rewrite`, of its kind's conflict kind, or built as a rename refusal when its kind has none. */
-function refusalOf(
-  rewrite: PlannedRewrite,
-  summary: string,
-  why: string,
-): MigrationPlannerConflict {
+function refusalOf(rewrite: PlannedRewrite, summary: string, why: string): MongoPlannerConflict {
   const { conflictKind } = WORDS[rewrite.kind];
   return conflictKind === undefined
-    ? renameRefused(rewrite.renameStatement, summary, why)
-    : { kind: conflictKind, summary, why };
+    ? renameRefused(rewrite.statement, summary, why)
+    : {
+        kind: conflictKind,
+        summary,
+        why,
+        ...(rewrite.statement === undefined ? {} : { refusedStatement: rewrite.statement }),
+      };
 }
 
-function timeSeriesRefusal(rewrite: PlannedRewrite): MigrationPlannerConflict {
+function timeSeriesRefusal(rewrite: PlannedRewrite): MongoPlannerConflict {
   const words = WORDS[rewrite.kind];
   return refusalOf(
     rewrite,
@@ -259,7 +260,7 @@ function sharedCollectionRefusal(
   contract: ContractWithDomain,
   validator: unknown,
   arrivalOf: ArrivalOf | undefined,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const words = WORDS[rewrite.kind];
   const { collection, field, model } = rewrite;
   if (model === undefined) {
@@ -317,7 +318,7 @@ export function rewriteRefusals(
   contract: ContractWithDomain,
   collection: RewriteCollection,
   arrivalOf: ArrivalOf | undefined,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   const shared = sharedCollectionRefusal(rewrite, contract, collection.validator, arrivalOf);
   return [
     ...(collection.timeSeries ? [timeSeriesRefusal(rewrite)] : []),

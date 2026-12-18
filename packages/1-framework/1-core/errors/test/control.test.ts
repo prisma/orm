@@ -344,7 +344,7 @@ describe('Config Errors', () => {
     const error = errorMigrationPlanningFailed({
       conflicts: [
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary: 'Cannot rename',
           location: { namespaceId: UNBOUND_NAMESPACE_ID, entityKind: 'table', entityName: 'users' },
           refusedStatement,
@@ -353,7 +353,7 @@ describe('Config Errors', () => {
     });
     expect(error.meta?.['conflicts']).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: 'Cannot rename',
         location: { entityKind: 'table', entityName: 'users' },
         refusedStatement: {
@@ -369,10 +369,10 @@ describe('Config Errors', () => {
   it('errorMigrationPlanningFailed keeps the namespace of a location in a named namespace', () => {
     const location = { namespaceId: 'auth', entityKind: 'table', entityName: 'users' };
     const error = errorMigrationPlanningFailed({
-      conflicts: [{ kind: 'statementRefused', summary: 'Cannot rename', location }],
+      conflicts: [{ kind: 'MIGRATION.STATEMENT_REFUSED', summary: 'Cannot rename', location }],
     });
     expect(error.meta?.['conflicts']).toEqual([
-      { kind: 'statementRefused', summary: 'Cannot rename', location },
+      { kind: 'MIGRATION.STATEMENT_REFUSED', summary: 'Cannot rename', location },
     ]);
   });
 

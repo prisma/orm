@@ -23,7 +23,7 @@ import {
   type ProjectImport,
 } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS, type ReleaseVersions } from '../../src/orm/release-versions';
-import { initWarnings } from '../helpers/init-warnings';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -673,6 +673,40 @@ describe('init takes the project from the facade', () => {
   );
 
   it(
+    'warns, even under --strict-probe, about a server older than the minimum the package states',
+    async () => {
+      const loadInit = await postgresWith({
+        probe: async () => ({ kind: 'server-version', serverVersion: '9.6' }),
+      });
+
+      const run = await harness(loadInit).run(
+        [
+          ...STARTER,
+          '--skip-install',
+          '--probe-db',
+          '--strict-probe',
+          '--confirm',
+          basename(projectDir),
+        ],
+        { cwd: projectDir, env: { DATABASE_URL: 'postgres://localhost:5432/db' } },
+      );
+
+      expect({ exitCode: run.exitCode, warnings: initWarningDiagnostics(run) }).toEqual({
+        exitCode: 0,
+        warnings: expect.arrayContaining([
+          {
+            code: 'CLI.INIT_DATABASE_BELOW_MINIMUM',
+            summary: expect.stringContaining(
+              'server reports version 9.6, below the declared minimum',
+            ),
+          },
+        ]),
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'warns about a malformed probe answer, and fails on it only under --strict-probe',
     async () => {
       const loadInit = await postgresWith({
@@ -685,11 +719,14 @@ describe('init takes the project from the facade', () => {
         env,
       });
       expect(warned.exitCode).toBe(0);
-      expect(initWarnings(warned)).toEqual(
+      expect(initWarningDiagnostics(warned)).toEqual(
         expect.arrayContaining([
-          expect.stringContaining(
-            'Skipped --probe-db: the probe of @prisma/orm-postgres gave a malformed answer',
-          ),
+          {
+            code: 'CLI.INIT_PROBE_FAILED',
+            summary: expect.stringContaining(
+              'Skipped --probe-db: the probe of @prisma/orm-postgres gave a malformed answer',
+            ),
+          },
         ]),
       );
 

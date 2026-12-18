@@ -262,7 +262,7 @@ Both the planner and runner return structured results instead of throwing:
 **Planner** returns `PlannerResult` with either:
 
 - `kind: 'success'` with a `MigrationPlan`
-- `kind: 'failure'` with a list of `PlannerConflict` objects (e.g., `unsupportedOperation`, `policyViolation`)
+- `kind: 'failure'` with a list of `PlannerConflict` objects (e.g., `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, `MIGRATION.POLICY_VIOLATION`)
 
 **Runner** returns `MigrationRunnerResult` (`Result<MigrationRunnerSuccessValue, MigrationRunnerFailure>`) with either:
 

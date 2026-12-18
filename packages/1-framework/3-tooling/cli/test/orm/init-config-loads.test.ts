@@ -54,7 +54,6 @@ function inputs(
     schemaPath,
     contractSource,
     sideBySide: null,
-    warnings: [],
     install: false,
     requiredPeers: { facade: target.packageName, packages: [], unread: [], warnings: [] },
     facadeAdded: false,

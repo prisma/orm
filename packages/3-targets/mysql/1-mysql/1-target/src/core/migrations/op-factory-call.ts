@@ -10,12 +10,14 @@ import type {
   DdlColumn,
   DdlTableConstraint,
 } from '@internal/sql-relational-core/ast';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { type ImportRequirement, jsonToTsSource, TsExpression } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { createTable } from '../../contract-free/ddl';
 import { mysqlError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
+import { indexColumnList, refuseIndexNulls } from './index-column-ordering';
 import {
   columnChecks,
   columnDefinitionSql,
@@ -335,6 +337,11 @@ export class DropColumnCall extends MysqlOpFactoryCallNode {
   }
 }
 
+function writtenIndexColumn(column: IndexColumn): IndexColumn {
+  if (typeof column === 'string' || column.direction === undefined) return indexColumnName(column);
+  return { name: column.name, direction: column.direction };
+}
+
 export class CreateIndexCall extends MysqlOpFactoryCallNode {
   readonly factoryName = 'createIndex' as const;
   readonly operationClass = 'additive' as const;
@@ -343,10 +350,11 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
   constructor(
     readonly tableName: string,
     readonly indexName: string,
-    readonly columns: readonly string[],
+    readonly columns: readonly IndexColumn[],
     readonly unique: boolean,
   ) {
     super();
+    refuseIndexNulls(indexName, columns);
     this.label = `Create ${unique ? 'unique ' : ''}index ${indexName} on ${tableName}`;
     this.freeze();
   }
@@ -366,7 +374,7 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
       execute: [
         step(
           `create index "${this.indexName}"`,
-          `CREATE ${this.unique ? 'UNIQUE ' : ''}INDEX ${quoteIdentifier(this.indexName)} ON ${quoteIdentifier(this.tableName)} (${columnList(this.columns)})`,
+          `CREATE ${this.unique ? 'UNIQUE ' : ''}INDEX ${quoteIdentifier(this.indexName)} ON ${quoteIdentifier(this.tableName)} (${indexColumnList(this.indexName, this.columns)})`,
         ),
       ],
       postcheck: [index.present(`verify index "${this.indexName}" exists`)],
@@ -374,7 +382,7 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
   }
 
   renderTypeScript(): string {
-    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns)}${this.unique ? ', unique: true' : ''} })`;
+    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns.map(writtenIndexColumn))}${this.unique ? ', unique: true' : ''} })`;
   }
 }
 

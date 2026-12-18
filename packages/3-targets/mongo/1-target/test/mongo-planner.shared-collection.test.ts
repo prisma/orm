@@ -101,7 +101,7 @@ describe('MongoMigrationPlanner, field changes in a collection that stores sever
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename field "Admin.level" to "Admin.rank": model "User" stores field "level" in the same collection, "users"',
         why: `Collection "users" stores several models and no discriminator tells their documents apart, so renaming the field would rename it in the documents of "User" too. To change it, ${SEPARATE}.`,
@@ -178,7 +178,7 @@ describe('MongoMigrationPlanner, field changes in a collection that stores sever
       ),
     ).toEqual([
       {
-        kind: 'fieldRemovalRefused',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot remove field "level" of model "Admin" from collection "users": model "User" stores it in the same collection',
         why: `Collection "users" stores several models and no discriminator tells their documents apart, so removing the field would remove it from the documents of "User" too. To keep it in "User" documents only, move the models to separate collections. Or put the field back in the contract source; then run \`prisma contract emit\`; then run the command again.`,

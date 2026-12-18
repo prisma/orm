@@ -155,7 +155,7 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
     if (!options.policy.allowedOperationClasses.includes('additive')) {
       return plannerFailure([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary: 'Migration planner requires additive operations be allowed',
           why: 'The planner requires the "additive" operation class to be allowed in the policy.',
         },
@@ -231,7 +231,7 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
 
 function statementNotYetSupported(statement: ResolvedMigrationStatement): SqlPlannerConflict {
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `A ${statement.kind} statement is not yet supported by the migration planner`,
     why: 'The migration planner plans no rename, conversion or backfill yet. Plan the change without the statement, or write it by hand in a migration of its own with `migration new`.',
     refusedStatement: statement,

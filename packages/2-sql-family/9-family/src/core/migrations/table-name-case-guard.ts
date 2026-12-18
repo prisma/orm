@@ -55,8 +55,8 @@ function renameNeedsNamespace(
  * user's table and recreate it empty. Columns are deliberately not compared,
  * so a user who also changed a field in the same upgrade is still protected.
  *
- * Returns one conflict per pair, carrying `MIGRATION.TABLE_NAME_CASE_CHANGED`
- * in `meta.code`, or an empty array when the plan has no such pair.
+ * Returns one conflict per pair, of kind `MIGRATION.TABLE_NAME_CASE_CHANGED`,
+ * or an empty array when the plan has no such pair.
  */
 export function detectTableNameCaseChanges(input: {
   readonly issues: readonly SchemaDiffIssue[];
@@ -95,7 +95,7 @@ export function detectTableNameCaseChanges(input: {
       to: create.tableName,
     });
     conflicts.push({
-      kind: 'tableNameCaseChanged',
+      kind: 'MIGRATION.TABLE_NAME_CASE_CHANGED',
       summary: `${TABLE_NAME_CASE_CHANGED_CODE}: table "${create.tableName}" would be created and table "${drop.tableName}" dropped. Prisma 8 changed the default table name: a model with no @@map now names its table verbatim, so model ${create.tableName} points at "${create.tableName}" instead of "${drop.tableName}".`,
       why: `To keep table "${drop.tableName}" and its rows, ${thenEmit(`add @@map("${drop.tableName}") to model ${create.tableName} in the contract source, or run the add-model-map codemod over the contract source`)}; then plan again. To rename the table and keep its rows instead, in a project with migration history: ${thenEmit('make the rename its own change of the contract source')}; then create its migration with \`prisma migration new --from <hash of the migration the database is at>\`; then add ${renameCall} to the migration's operations, which renames the table and the objects named after it. In a project that uses db update, rename the table by hand with ${joinedList(input.renameByHandStatements({ namespaceId: create.namespaceId, from: drop.tableName, to: create.tableName }))}; then run \`prisma db update\`.`,
       location: {
@@ -104,7 +104,6 @@ export function detectTableNameCaseChanges(input: {
         entityName: create.tableName,
       },
       meta: {
-        code: TABLE_NAME_CASE_CHANGED_CODE,
         droppedTable: drop.tableName,
         createdTable: create.tableName,
       },

@@ -5,6 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import type { InitWarning } from '../../src/orm/init-warnings';
 import { initWarnings } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
@@ -214,7 +215,7 @@ describe(
     it('warns that the packages it could not read must be added too', async () => {
       writePrisma6Project();
       const { prompt } = scriptedPrompt();
-      const warnings: string[] = [];
+      const warnings: InitWarning[] = [];
 
       const error = await rejectionOf(
         resolveInputs({
@@ -222,7 +223,7 @@ describe(
           flags: flags(),
           prompt,
           packageManager: 'pnpm',
-          warn: (text) => warnings.push(text),
+          warn: (warning) => warnings.push(warning),
           requiredPeersFor: async (packageName) => ({
             facade: packageName,
             packages: [],
@@ -239,7 +240,11 @@ describe(
           ]),
         },
         warnings: [
-          'init could not read the peer dependencies of @prisma/orm-mongo from the registry, so the install command below leaves out the packages it needs as required peers. After installing @prisma/orm-mongo, add each package its package.json lists under peerDependencies, at the range listed there.',
+          {
+            code: 'CLI.INIT_REQUIRED_PEERS_UNREAD',
+            summary:
+              'init could not read the peer dependencies of @prisma/orm-mongo from the registry, so the install command below leaves out the packages it needs as required peers. After installing @prisma/orm-mongo, add each package its package.json lists under peerDependencies, at the range listed there.',
+          },
         ],
       });
     });
@@ -247,7 +252,11 @@ describe(
     it('prints the warnings the list of required peers carries', async () => {
       writePrisma6Project();
       const { prompt } = scriptedPrompt();
-      const warnings: string[] = [];
+      const warnings: InitWarning[] = [];
+      const carried: InitWarning = {
+        code: 'CLI.INIT_REQUIRED_PEER_INSTALLED_AT_ANOTHER_VERSION',
+        summary: '@prisma/orm-framework is installed at 8.0.0',
+      };
 
       await rejectionOf(
         resolveInputs({
@@ -255,17 +264,17 @@ describe(
           flags: flags(),
           prompt,
           packageManager: 'pnpm',
-          warn: (text) => warnings.push(text),
+          warn: (warning) => warnings.push(warning),
           requiredPeersFor: async (packageName) => ({
             facade: packageName,
             packages: [],
             unread: [],
-            warnings: ['@prisma/orm-framework is installed at 8.0.0'],
+            warnings: [carried],
           }),
         }),
       );
 
-      expect(warnings).toEqual(['@prisma/orm-framework is installed at 8.0.0']);
+      expect(warnings).toEqual([carried]);
     });
 
     it('finds a Prisma 6 schema that package.json names', async () => {
@@ -325,8 +334,9 @@ describe(
       writeManifest({ ...PRISMA6_MANIFEST, prisma: { schema: 'db/schema.prisma' } });
       write('db/schema.prisma', PRISMA6_SCHEMA);
       const { prompt } = scriptedPrompt();
+      const warnings: InitWarning[] = [];
 
-      const inputs = await resolveInputs({
+      await resolveInputs({
         cwd: projectDir,
         flags: flags({
           target: 'mongodb',
@@ -335,10 +345,14 @@ describe(
         }),
         prompt,
         packageManager: 'pnpm',
+        warn: (warning) => warnings.push(warning),
       });
 
-      expect(inputs.warnings).toEqual([
-        expect.stringMatching(/^db\/schema\.prisma is a Prisma 6 MongoDB schema/),
+      expect(warnings).toEqual([
+        {
+          code: 'CLI.INIT_PRISMA6_CLI_BROKEN',
+          summary: expect.stringMatching(/^db\/schema\.prisma is a Prisma 6 MongoDB schema/),
+        },
       ]);
     });
 

@@ -226,7 +226,7 @@ function chainRefusal(
   contract: ContractWithDomain,
 ): SqlPlannerConflict {
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot rewrite discriminator value "${rewrite.from}" of variant "${modelStatementText(contract, rewrite.model)}" to "${rewrite.to}": variant "${modelStatementText(contract, other.model)}" moves from that value in the same column`,
     why: `Column "${rewrite.column}" of "${rewrite.table}" would hold one value for rows of two variants while the plan rewrites them. Change one discriminator value in this migration and the other in a later one.`,
   };

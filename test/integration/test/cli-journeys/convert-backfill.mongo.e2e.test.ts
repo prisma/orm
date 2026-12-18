@@ -28,11 +28,13 @@ import {
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
-/** The planner's warnings a run reported among its findings: what each says, why, and its kind. */
+/** The planner's warnings a run reported among its findings: each one's code, what it says, and why. */
 function plannerWarnings(run: EngineCommandResult) {
   return (run.presented?.diagnostics ?? [])
-    .filter((diagnostic) => diagnostic.code === 'MIGRATION.PLANNER_WARNING')
-    .map(({ summary, why, meta }) => ({ kind: meta?.['kind'], summary, why }));
+    .filter(
+      (diagnostic) => diagnostic.severity === 'warn' && diagnostic.code.startsWith('MIGRATION.'),
+    )
+    .map(({ code, summary, why }) => ({ kind: code, summary, why }));
 }
 
 function usersPsl(fields: string): string {
@@ -439,7 +441,7 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
       documents: [{ email: 'a@example.com', status: 'active' }],
       plannerWarnings: [
         {
-          kind: 'documentsNotRewritten',
+          kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
           summary: 'Field "User.status" gains enum "Status"',
           why: 'No statement (--rename, --delete, --convert, --backfill) covers this change, so the plan does not rewrite the documents. Write a dataTransform in migration.ts, before the validator change, that rewrites them to fit; until they fit, the validator change checks the documents and fails the apply. With db update, plan the change with migration plan instead.',
         },
@@ -450,7 +452,7 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
   it('W2: a new required field with no temporary value warns with both commands, and applies to an empty collection', async () => {
     const journey: Journey = { before: '', after: '  avatar Bytes', documents: [] };
     const warning = {
-      kind: 'requiredFieldNotFilled',
+      kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
       summary: 'New required field "User.avatar" gets no value in the existing documents',
       why: 'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Plan with --backfill User.avatar and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.',
     };

@@ -142,7 +142,7 @@ describe('a target that extends MySQL', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary: 'A rename statement is not yet supported by the migration planner',
           why: 'The migration planner plans no rename, conversion or backfill yet. Plan the change without the statement, or write it by hand in a migration of its own with `migration new`.',
           refusedStatement: rename,

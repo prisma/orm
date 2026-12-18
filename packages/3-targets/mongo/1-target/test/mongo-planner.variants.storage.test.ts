@@ -121,7 +121,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot delete the documents of variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
@@ -144,7 +144,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot convert variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
@@ -213,7 +213,7 @@ describe('MongoMigrationPlanner, an enum-typed discriminator', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary:
             'Cannot rename enum value "Kind.BUG" to "Kind.DEFECT": collection "tasks" has control policy "external"',
           why: 'Statements rename only collections, and fields of collections, whose control policy is "managed". Make the change in the database yourself and leave out this statement.',
@@ -266,7 +266,7 @@ describe('MongoMigrationPlanner, an enum-typed discriminator', () => {
       })),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename enum value "Kind.EPIC" to "Kind.ISSUE": the migration writes a value that another of its operations reads (${deleteLabel('bug')}; ${replaceLabel('epic', 'bug')})`,
         why: TWO_MIGRATIONS,
         refusedStatement: renameEpic,

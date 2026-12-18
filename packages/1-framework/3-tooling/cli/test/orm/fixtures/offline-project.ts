@@ -305,14 +305,20 @@ function fakePlanner(script: FakePlannerScript): Record<string, unknown> {
       if (refused !== undefined) {
         return {
           kind: 'failure',
-          conflicts: [{ kind: 'statementRefused', summary: 'Refused', refusedStatement: refused }],
+          conflicts: [
+            { kind: 'MIGRATION.STATEMENT_REFUSED', summary: 'Refused', refusedStatement: refused },
+          ],
         };
       }
       if (script.leaveOutStatements === true && options.statements.length > 0) {
         return {
           kind: 'failure',
           conflicts: [
-            { kind: 'writeByHand', summary: 'Write by hand', leaveOut: options.statements },
+            {
+              kind: 'MIGRATION.STATEMENT_REFUSED',
+              summary: 'Write by hand',
+              leaveOut: options.statements,
+            },
           ],
         };
       }

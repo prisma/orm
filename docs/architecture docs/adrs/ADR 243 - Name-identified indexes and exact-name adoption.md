@@ -115,7 +115,7 @@ Wire-named nodes still compare structured attributes, so out-of-band structured 
 
 ## Planner semantics
 
-- `not-found` produces `CREATE [UNIQUE] INDEX`, with bodies rendered verbatim and `WHERE (…)` for partial indexes. `not-expected` produces `DROP INDEX` under a destructive policy. `not-equal` produces the existing `indexIncompatible` conflict.
+- `not-found` produces `CREATE [UNIQUE] INDEX`, with bodies rendered verbatim and `WHERE (…)` for partial indexes. `not-expected` produces `DROP INDEX` under a destructive policy. `not-equal` produces a `MIGRATION.CHANGE_CANNOT_BE_PLANNED` conflict.
 - **Rename pairing runs in two passes**, both widening-class, per `(schema, table)`, and deterministic by sorted names:
   1. *Hash pairing.* A missing and an extra whose wire names share a hash under different prefixes pair into `ALTER INDEX … RENAME TO`. This is ADR 234's rename detection, now serving indexes.
   2. *Content pairing.* A remaining missing wire-named node and a remaining extra of any name shape that are content-equal — structured attributes strict, bodies byte-equal — pair into a rename. This is the exact-to-wire transition and the pre-1.0 upgrade path. It pairs only when the body text is byte-identical, so switching the name mode and rewriting the body must be separate migrations; done together they degrade to create-and-drop.
