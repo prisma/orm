@@ -1,3 +1,4 @@
+import { int4Column } from '@internal/adapter-postgres/column-types';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
@@ -9,11 +10,19 @@ import {
   createGraph,
   upsertGraph,
 } from '../../src/statement-graph/collection-graphs';
+import { ExistingRowCheck } from '../../src/statement-graph/existing-row-check';
 import type { Graph } from '../../src/statement-graph/graph';
 import { mtiCreateContextOf } from '../../src/statement-graph/storage-rows';
 import type { RelationMutator } from '../../src/types';
 import { createCollectionFor, relatedCollectionOf } from '../collection-fixtures';
-import { buildMixedPolyContract, buildTestContextFromContract, getTestContext } from '../helpers';
+import { defineContract, field, model } from '../contract-builder';
+import {
+  buildMixedPolyContract,
+  buildTestContextFromContract,
+  getTestContext,
+  statedCapabilities,
+  withCapabilities,
+} from '../helpers';
 import { generatedContext } from './generated-keys-contract';
 import { printGraph } from './print-graph';
 
@@ -88,12 +97,25 @@ describe('a write through a filtered collection checks the rows it wrote against
     );
   });
 
+  it('upsert() locks the row it reads with the filter as it locks the row it reads by key', () => {
+    const graph = upsertGraph(usersWhere(), ada, { name: 'Ada' }, ['email']);
+    const check = graph.nodes().find(([, node]) => node instanceof ExistingRowCheck)?.[1];
+    if (!(check instanceof ExistingRowCheck)) throw new Error('upsert has an existing-row check');
+    expect({
+      existing: check.existing.locking?.map(({ strength, of }) => ({ strength, of })),
+      inside: check.inside.locking?.map(({ strength, of }) => ({ strength, of })),
+    }).toEqual({
+      existing: [{ strength: 'forUpdate', of: ['users'] }],
+      inside: [{ strength: 'forUpdate', of: ['users'] }],
+    });
+  });
+
   it('upsert() checks, locking it, that the row its conflict values match is inside the filter, then checks the row it wrote', () => {
     expect(asRun(upsertGraph(usersWhere(), ada, { name: 'Ada' }, ['email']))).toBe(
       lines(
         'n1 ExistingRowCheck users for update for upsert',
         'n2 Insert users on conflict (email) do update',
-        "n3 FilterCheck users where name = 'Ada' by (email) for upsert <- Rows n2",
+        "n3 FilterCheck users where name = 'Ada' by (id) for upsert <- Rows n2",
         'result: n2',
       ),
     );
@@ -164,6 +186,26 @@ describe('a write through a filtered MTI variant', () => {
     expect(printed.indexOf('Insert features')).toBeLessThan(printed.indexOf('FilterCheck'));
   });
 
+  it('checks every row after all the inserts of a createAll(), so a later row cannot move an earlier one out of the filter unchecked', () => {
+    const collection = featuresWhere(true);
+    const mti = mtiCreateContextOf(collection);
+    if (mti === undefined) throw new Error('feature is an MTI variant');
+    const variantTable = createCollectionTables(contract, 'public', 'Task').variants.get('feature');
+    if (variantTable === undefined) throw new Error('feature has a variant table');
+    const printed = asRun(
+      createAllVariantGraph(collection, variantTable, mti, [
+        { title: 'Dark mode', priority: 2 },
+        { title: 'Export', priority: 2 },
+      ]),
+    ).split('\n');
+    const lastInsert = printed.map((line) => line.includes(' Insert ')).lastIndexOf(true);
+    const firstCheck = printed.findIndex((line) => line.includes('FilterCheck'));
+    expect({
+      checks: printed.filter((line) => line.includes('FilterCheck')).length,
+      checksAfterInserts: firstCheck > lastInsert,
+    }).toEqual({ checks: 2, checksAfterInserts: true });
+  });
+
   it("adds no check for the variant's own filter alone", () => {
     const collection = featuresWhere(false);
     const mti = mtiCreateContextOf(collection);
@@ -175,5 +217,61 @@ describe('a write through a filtered MTI variant', () => {
         createAllVariantGraph(collection, variantTable, mti, [{ title: 'Dark mode', priority: 2 }]),
       ),
     ).not.toContain('FilterCheck');
+  });
+});
+
+describe('a filtered upsert on a nullable unique conflict column', () => {
+  const Shipment = model('Shipment', {
+    fields: {
+      id: field.column(int4Column).id(),
+      orderId: field.column(int4Column).optional().unique(),
+      batch: field.column(int4Column),
+    },
+  });
+  const defined = defineContract({ models: { Shipment } });
+  const shipments = withCapabilities(defined, [
+    ...defined.requiredCapabilities,
+    'conn.interactiveTransactions',
+  ]);
+
+  function filtered(contract: Contract<SqlStorage>) {
+    const context = buildTestContextFromContract(contract);
+    const collection = createCollectionFor('Shipment' as never, contract).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ batch: 1 }).state;
+    return { context, state, modelName: 'Shipment', namespaceId: 'public' };
+  }
+
+  it('checks the row by the identity the upsert returns, so a null conflict value is checked too', () => {
+    const printed = asRun(
+      upsertGraph(filtered(shipments), { id: 1, orderId: null, batch: 1 }, { batch: 1 }, [
+        'orderId',
+      ]),
+    );
+    expect(printed.split('\n').filter((line) => line.includes('FilterCheck'))).toEqual([
+      'n3 FilterCheck Shipment where batch = 1 by (id) for upsert <- Rows n2',
+    ]);
+  });
+
+  it('without db.returning, reads back by the conflict values, and refuses a null one before any statement', () => {
+    const withoutReturning = withCapabilities(shipments, [
+      ...statedCapabilities.withoutReturning,
+      'conn.interactiveTransactions',
+    ]);
+    const upsert = (orderId: number | null) =>
+      upsertGraph(filtered(withoutReturning), { id: 1, orderId, batch: 1 }, { batch: 1 }, [
+        'orderId',
+      ]);
+
+    expect(asRun(upsert(5))).toContain(
+      'FilterCheck Shipment where batch = 1 by (orderId) for upsert',
+    );
+    expect(() => upsert(null)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: { method: 'upsert()', model: 'Shipment', reason: 'null-conflict-value' },
+      }),
+    );
   });
 });

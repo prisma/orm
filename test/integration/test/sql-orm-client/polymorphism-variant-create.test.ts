@@ -173,4 +173,42 @@ describe('integration/polymorphism-variant-create', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'a filtered upsert on a nullable unique conflict column checks the row it wrote whether the value is null or not',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+        const bugs = new Collection({ runtime, context: polyContext }, 'Task', {
+          namespaceId: 'public',
+        })
+          .variant('bug')
+          .where((task) => task.title.eq('Crash'));
+        const upsert = (pinnedById: number | null) =>
+          bugs.select('title', 'pinnedById').upsert({
+            create: { title: 'Crash', severity: 'low', pinnedById },
+            update: { title: 'Crash' },
+            conflictOn: ['pinnedById'],
+          });
+
+        expect({
+          unpinned: await upsert(null),
+          pinned: await upsert(5),
+          pinnedAgain: await upsert(5),
+          stored: await runtime.query(
+            'select title, pinned_by_id from tasks order by pinned_by_id nulls first',
+          ),
+        }).toEqual({
+          unpinned: { title: 'Crash', pinnedById: null },
+          pinned: { title: 'Crash', pinnedById: 5 },
+          pinnedAgain: { title: 'Crash', pinnedById: 5 },
+          stored: [
+            { title: 'Crash', pinned_by_id: null },
+            { title: 'Crash', pinned_by_id: 5 },
+          ],
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

@@ -34,6 +34,12 @@ function usersWithPosts(context: typeof withReturning) {
   return { context, state: users.include('posts').state, modelName: 'User', namespaceId: 'public' };
 }
 
+/** The collection a create or upsert runs on: a filter would add a check of the written row, which filtered-writes-graph.test.ts covers. */
+function allUsersWithPosts(context: typeof withReturning) {
+  const users = createCollectionFor('User', context.contract).collection;
+  return { context, state: users.include('posts').state, modelName: 'User', namespaceId: 'public' };
+}
+
 function parsed(context: typeof withReturning, data: Record<string, unknown>) {
   return parseMutationInput(
     context.contract,
@@ -55,7 +61,7 @@ describe('writes that return rows with includes, one query per relation', () => 
 
     it('create() returns the row from the Insert and reads its posts by its key', () => {
       expect(
-        asRun(createGraph(usersWithPosts(context), parsed(context, ada))),
+        asRun(createGraph(allUsersWithPosts(context), parsed(context, ada))),
       ).toMatchInlineSnapshot(`
         "n1 Insert users
         n2 FindRelated posts by (id) <- Rows n1
@@ -78,7 +84,7 @@ describe('writes that return rows with includes, one query per relation', () => 
 
     it('upsert() reads the posts of the row it wrote', () => {
       expect(
-        asRun(upsertGraph(usersWithPosts(context), ada, { email: 'a@b.c' }, ['id'])),
+        asRun(upsertGraph(allUsersWithPosts(context), ada, { email: 'a@b.c' }, ['id'])),
       ).toMatchInlineSnapshot(`
         "n1 Insert users on conflict (id) do update
         n2 FindRelated posts by (id) <- Rows n1
@@ -124,7 +130,7 @@ describe('writes that return rows with includes, one query per relation', () => 
 
     it('create() reads its row back by key, then its posts', () => {
       expect(
-        asRun(createGraph(usersWithPosts(context), parsed(context, ada))),
+        asRun(createGraph(allUsersWithPosts(context), parsed(context, ada))),
       ).toMatchInlineSnapshot(`
         "n1 Insert users
         n2 FindByKeys users by (id) for create <- Rows n1
@@ -162,7 +168,7 @@ describe('writes that return rows with includes, one query per relation', () => 
 
     it('upsert() reads its row back by the conflict columns, then its posts', () => {
       expect(
-        asRun(upsertGraph(usersWithPosts(context), ada, { email: 'a@b.c' }, ['id'])),
+        asRun(upsertGraph(allUsersWithPosts(context), ada, { email: 'a@b.c' }, ['id'])),
       ).toMatchInlineSnapshot(`
         "n1 Insert users on conflict (id) do update
         n2 FindByKeys users by (id) for upsert <- Rows n1

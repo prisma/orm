@@ -472,6 +472,7 @@ export function createAllVariantGraph(
   const variantColumns = variantReturning(contract, variantTable, variantModelName, keyColumns);
 
   const owner = { operation: 'createAll', modelName };
+  const bases: NodeId[] = [];
   const joins = rows.flatMap((row) => {
     const baseInsert = new Insert(
       [insertAst(contract, root, [row.base], undefined).withReturning(baseColumns)],
@@ -490,7 +491,7 @@ export function createAllVariantGraph(
       payload: [new PayloadData(base, keyMappings)],
       state: graph.stateEdgesFor(variantInsert),
     });
-    addFilterCheck({ graph, context }, collection, base, keyColumns, 'createAll()', owner);
+    bases.push(base);
     if (nested !== undefined) {
       nested.added(base);
       return [];
@@ -502,6 +503,10 @@ export function createAllVariantGraph(
       }),
     ];
   });
+
+  for (const base of bases) {
+    addFilterCheck({ graph, context }, collection, base, keyColumns, 'createAll()', owner);
+  }
 
   const [only, ...others] = joins;
   if (only !== undefined && others.length === 0) {
@@ -555,7 +560,14 @@ export function upsertGraph(
     owner,
   );
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
-  addFilterCheck(b, collection, upserted, conflictColumns, 'upsert()', owner);
+  addFilterCheck(
+    b,
+    collection,
+    upserted,
+    upsertCheckColumns(collection, create, conflictColumns),
+    'upsert()',
+    owner,
+  );
   b.graph.setResult(
     readBack(b, modelOf(collection), upserted, conflictColumns, {
       shape: shapeOf(collection),
@@ -571,6 +583,33 @@ const noInputs = { filter: [], requires: [] };
 /** Whether the collection has a filter the caller gave, apart from an STI variant's own discriminator filter, which a create on the variant satisfies by writing the discriminator. */
 function hasCallerFilter(state: CollectionState): boolean {
   return state.filters.some((filter) => filter !== state.variantFilter);
+}
+
+/**
+ * The columns a filtered upsert's check reads its row back by: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
+ */
+function upsertCheckColumns(
+  collection: DescribeCollectionRowsOptions,
+  create: Readonly<Record<string, unknown>>,
+  conflictColumns: readonly string[],
+): readonly string[] {
+  const { context, state, modelName } = collection;
+  if (!hasCallerFilter(state)) {
+    return conflictColumns;
+  }
+  const identity = identityColumnsOf(collection);
+  if (hasContractCapability(context.contract, 'db.returning') && identity.length > 0) {
+    return identity;
+  }
+  const nullColumn = conflictColumns.find((column) => (create[column] ?? null) === null);
+  if (nullColumn !== undefined) {
+    throw ormError(
+      'ORM.OPERATION_UNSUPPORTED',
+      `upsert() through a filtered collection on model "${modelName}" cannot check its row against the filter: its conflict column "${nullColumn}" is null, so the row cannot be read back by its conflict values, and without RETURNING the database does not report the row's key. Give the conflict column a value, or call upsert() on the collection without the filter.`,
+      { meta: { method: 'upsert()', model: modelName, reason: 'null-conflict-value' } },
+    );
+  }
+  return conflictColumns;
 }
 
 /** Refuses a write through a filtered collection on a contract that does not require interactive transactions: the write and its check run in one, which rolls the write back when a row is outside the filter. */
@@ -660,12 +699,13 @@ function addExistingRowCheck(
     columns.map((column): ColumnMapping => [column, column]),
     create,
   );
-  const read = SelectAst.from(root.tableSource(contract))
-    .withProjection(columns)
-    .withWhere(condition);
-  const existing = hasContractCapability(contract, 'db.forUpdate')
-    ? read.withLocking([LockingClause.of('forUpdate', { of: [root.alias] })])
-    : read;
+  const locked = (ast: SelectAst) =>
+    hasContractCapability(contract, 'db.forUpdate')
+      ? ast.withLocking([LockingClause.of('forUpdate', { of: [root.alias] })])
+      : ast;
+  const existing = locked(
+    SelectAst.from(root.tableSource(contract)).withProjection(columns).withWhere(condition),
+  );
   const filtered = selectAstOf(
     context,
     model,
@@ -677,8 +717,10 @@ function addExistingRowCheck(
     },
     'identity',
   );
-  const inside = filtered.withWhere(
-    filtered.where === undefined ? condition : AndExpr.of([filtered.where, condition]),
+  const inside = locked(
+    filtered.withWhere(
+      filtered.where === undefined ? condition : AndExpr.of([filtered.where, condition]),
+    ),
   );
   const check = new ExistingRowCheck(existing, inside, owner);
   b.graph.add(check, { state: b.graph.stateEdgesFor(check), requires: [] });
