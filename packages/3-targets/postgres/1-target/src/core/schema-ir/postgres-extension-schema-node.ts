@@ -136,7 +136,7 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
       };
     }
     return {
-      text: `extension "${this.name}" is installed in schema "${found.schemaName}", and the contract declares it in schema "${expected.schemaName}"`,
+      text: `extension "${this.name}" is installed in schema "${found.schemaName}", and the contract declares it in schema "${expected.schemaName}". ${moveAdvice(this.name, expected.schemaName)}`,
       cause: 'differs',
     };
   }
@@ -158,6 +158,11 @@ function reservedSchemaReason(schemaName: string): string {
     : 'An earlier Prisma release installed it there';
 }
 
+/** How to move an installed extension to the schema the contract declares it in. */
+function moveAdvice(extensionName: string, schemaName: string): string {
+  return `\`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: '${extensionName}', schema: '${schemaName}' })\` to the migration \`prisma migration plan\` writes. An extension PostgreSQL cannot move, such as PostGIS, has to be dropped and created again in the new schema, with its data saved first.`;
+}
+
 /** What is wrong with where an extension declared in the unbound namespace is installed, and what fixes it; `undefined` when it is where the declaration wants it. */
 export function unboundMisplacement(
   extensionName: string,
@@ -166,7 +171,7 @@ export function unboundMisplacement(
   if (PRISMA_TABLE_SCHEMAS.has(location.schemaName)) {
     return {
       problem: `is installed in schema "${location.schemaName}", which is reserved for Prisma's own tables. ${reservedSchemaReason(location.schemaName)}`,
-      fix: `Declare it outside namespace unbound, for example \`extension ${extensionName} {}\` for schema public. Then move it: \`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: '${extensionName}', schema: 'public' })\` to the operations of the migration \`prisma migration plan\` writes, run that file with node, and run \`prisma db migrate\`. PostgreSQL cannot move an extension that is not relocatable, such as postgis: save the data of the columns that use its types with pg_dump, run DROP EXTENSION "${extensionName}" CASCADE, which drops those columns, then CREATE EXTENSION "${extensionName}" WITH SCHEMA public, and restore the data.`,
+      fix: `Declare it in a named schema instead, for example \`extension ${extensionName} {}\` for schema public. If it was already in "${location.schemaName}" before this command, also move it. ${moveAdvice(extensionName, 'public')}`,
     };
   }
   if (!location.searchPath.includes(location.schemaName)) {
