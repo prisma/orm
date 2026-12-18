@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '(?=[\s\S]*\.upsert\s*\()[\s\S]*\bconflictOn\b'
+        - '(?=[\s\S]*\.upsert\s*(?:\?\.)?\()[\s\S]*\bconflictOn\b'
   - id: conflict-on-names-one-conflict-target
     summary: |
       In the SQL ORM client, `conflictOn` in `upsert()`, `createAll()`, `createAndCount()` and a nested `create()` must name exactly the fields of one conflict target the contract declares, in any order: the primary key, a unique constraint, or a unique index over plain columns with no `where` condition. Part of a compound key, a field that is not unique, two keys at once, a field named twice, an empty list, or a column only an undeclared, partial or expression index covers is refused at run time with `ORM.ARGUMENT_INVALID`, which names the model's targets. Where the client's contract type names the model's keys, as the emitted `Contract` from `contract.d.ts` does, all but a field named twice are type errors too; where it does not, such as a client typed `Contract<SqlStorage>`, any field names compile and only the run-time check refuses them.
@@ -33,7 +33,7 @@ Leave the MongoDB ORM's `where(…).upsert(…)` as it is: it has no `conflictOn
 
 ## `conflict-on-names-one-conflict-target`
 
-Type-check the extension, its example projects and its test projects, and fix each `conflictOn` the compiler now refuses. The type-check reports a JavaScript file only when the project includes it and either its `tsconfig.json` sets `checkJs` or the file starts with `// @ts-check`, and never one marked `// @ts-nocheck`; search every JavaScript file not checked that way for `conflictOn` and check it against the cases below by hand:
+Type-check the extension, its example projects and its test projects, and fix each `conflictOn` the compiler now refuses. The type-check reports a JavaScript file only when the project includes it and either its `tsconfig.json` sets `checkJs` or the file starts with `// @ts-check`, and never one marked `// @ts-nocheck`; it also misses a call under `// @ts-ignore` or `// @ts-expect-error` and any file marked `// @ts-nocheck`. Search every JavaScript file not checked that way, and every such suppressed line or file, for `conflictOn`, and check it against the cases below by hand:
 
 - **An object, such as `conflictOn: { email }` given to `upsert()`.** Rewrite it as the list of its keys, `conflictOn: ['email']`, as the first section describes.
 - **A list held in a variable typed `string[]`.** The compiler cannot tell which fields it holds. Write the list inline in the call, or declare it with `as const`, such as `const emailKey = ['email'] as const`.
