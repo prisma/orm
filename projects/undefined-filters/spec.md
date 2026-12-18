@@ -60,7 +60,7 @@ The nested relation mutator already refuses `updateFirst` and `deleteFirst` on a
 
 `#compileWhereObject` in `src/collection.ts` skips `undefined` the same way, and `#wrapValueObject` drops `undefined` keys inside an embedded document used as a filter value, so `where({ address: { city: undefined, zip: '1' } })` compares against `{ zip: '1' }`. Unlike SQL, `#requireFilters` refuses `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll`, `deleteAndCount` and `upsert` when the collection holds no filter, with `ORM.WHERE_MISSING`: "deleteAll() requires a .where() filter. Call .where() before .deleteAll()". After `where({})` that message tells a user who did call `.where()` to call it (GitHub issue prisma/orm#30784). Reads and partly `undefined` filters have the same problem as SQL. `variant()` pushes its discriminator condition into the same list, so `variant('bug').where({ id: undefined }).deleteAll()` deletes every bug, and `variant('bug').upsert(...)` updates whichever bug it finds first.
 
-Comparisons in a MongoDB ORM filter are query-AST field filters (`MongoFieldFilter`), which the ORM re-encodes in `#encodeFieldFilter`. An `undefined` operand is sent to the driver, which by default serialises `undefined` as `null`, and `{ $eq: null }` matches documents where the field is `null` or missing, so here a comparison with `undefined` can widen. There is no way to say "every document" on purpose in the ORM, and `#mergeFilters` with no filters at all throws "$and requires at least one expression" from `MongoAndExpr.of([])`, because MongoDB rejects an empty `$and`.
+Comparisons in a MongoDB ORM filter are query-AST field filters (`MongoFieldFilter`), which the ORM re-encodes in `#encodeFieldFilter`. An `undefined` operand is sent to the driver, which by default serialises `undefined` as `null`, and `{ $eq: null }` matches documents where the field is `null` or missing, so here a comparison with `undefined` can widen. There is no way to say "every document" on purpose in the ORM, and `#mergeFilters` with no filters at all fails while building the filter, before anything is sent: `MongoAndExpr.of([])` throws "$and requires at least one expression", because MongoDB rejects an empty `$and`.
 
 ### Prisma 7
 
@@ -94,7 +94,7 @@ The refusal is `ORM.ARGUMENT_INVALID` with `meta: { model, field, method, proble
 Comparisons with an `undefined` operand are refused the same way, with `problem: 'undefined-comparison-value'` and `meta.operator`:
 
 - the SQL ORM's field comparisons `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like` and the other single-value comparisons (`scalarComparisonMethod` in `src/types.ts`), and an `undefined` item in an `in` or `notIn` list (`paramList`);
-- the SQL functions a `where` callback receives as `tools.fns`, refused in the ORM's own `createOrmFunctions` wrapper (`src/callback-tools.ts`), not in the shared `relational-core` functions, which raise their own errors and also serve the query builder;
+- the SQL functions a `where` callback receives as `tools.fns`, refused in the ORM's own `createOrmFunctions` wrapper (`src/callback-tools.ts`), not in the shared `relational-core` functions, which raise their own errors and also serve the query builder. Today the wrapper hands back every function that is not a query operation unchanged, `eq`, `ne` and the other comparisons among them, so it gains a branch for the comparison names;
 - the MongoDB ORM's field filters, in `#encodeFieldFilter`'s operand encoding (`src/collection.ts`), including `$in` and `$nin` list items.
 
 In SQL these comparisons match no row today, so refusing them is for clarity; in MongoDB they can widen.
@@ -116,11 +116,11 @@ A type that refuses possibly-`undefined` fields for every user is possible: `whe
 - holds at least one condition that is not trivially true, or
 - was marked with `unfiltered()` (section 4).
 
-A condition is trivially true if it is an `AND` whose parts are all trivially true. That covers `and()`, `and(and())`, `all()`, and the nothing that `where({})` leaves behind, so a callback that returns `and(...conditions)` with an empty list is refused like `where({})`. MongoDB applies the same rule to its `$and` filter expressions.
+A condition is trivially true if it is an `AND` whose parts are all trivially true. That covers `and()`, `and(and())`, `all()`, and the nothing that `where({})` leaves behind, so a callback that returns `and(...conditions)` with an empty list is refused like `where({})`. In MongoDB the case cannot arise: `MongoAndExpr` refuses to be built with no conditions, so the check there is that the collection holds a condition at all.
 
 `upsert` has stricter rules, because it finds the one row to update by its filter:
 
-- SQL `upsert` takes `create`, `update` and an optional `conflictOn`, and finds the row by the conflict columns, not by a filter. After `unfiltered()` it throws `ORM.ARGUMENT_INVALID`, as it already does after a preceding `where`.
+- SQL `upsert` takes `create`, `update` and an optional `conflictOn`, and finds the row by the conflict columns, not by a filter. After `unfiltered()` it throws `ORM.ARGUMENT_INVALID`, as it already does after a preceding `where`. Today's check (`collection.ts`) looks for filters other than the variant's, and `unfiltered()` adds none, so the refusal checks the new state field itself.
 - MongoDB `upsert` throws `ORM.WHERE_MISSING` unless the collection holds a condition beyond the `variant(...)` condition, as SQL `upsert` already ignores the variant's; `unfiltered()` does not satisfy it. MongoDB's collection state gains a field recording the variant's condition, as SQL's has (`variantFilter`).
 
 A `variant(...)` condition counts as a filter for the six writes: `db.Task.variant('bug').deleteAll()` deletes every bug, in both ORMs, as the SQL type state already promises. A scope or fragment counts if it added a condition that is not trivially true, and not otherwise.
@@ -146,7 +146,8 @@ await db.orm.public.Post.unfiltered().where({ draft: true }).deleteAll(); // whe
 - It adds no condition. It sets a new collection-state field, `unfiltered: true` (default `false`), which cloning carries through the chain in both ORMs because state is copied by spreading. A later `where` narrows the collection as usual. Reads after it read every row, as they would without it.
 - In SQL it returns `Filtered<Self>`, so the writes compile after it and the user's collection class is kept (ADR 265). This redefines the type-state fact: `hasWhere` now means "the chain has stated which rows a write covers", by a `where` or by `unfiltered()`. Its doc comment, the README's type-state section and ADR 265 say so. A compile error prints only the name `HasWhere`, so users find `unfiltered()` through the doc comment on `HasWhere` (shown on hover), the README and the `prisma-8` skill. A second fact that the writes accept as an alternative was considered; it would put a union in the `this` type of six methods and in every message that prints it, for a distinction no user needs. MongoDB has no type-level record of a filter, so there it is a run-time fact only.
 - It is refused inside `include` refinement callbacks with `ORM.INCLUDE_INVALID`, as `whereUnique` is: a refinement reads related rows and never writes.
-- It is not available inside a fragment body, whose collection offers `where`, `orderBy`, `limit` and `offset` only. `fragments.ts` copies the new field in `firstQueryState`, like the rest of the state it carries.
+- It is not available inside a fragment body, whose collection offers `where`, `orderBy`, `limit` and `offset` only. `firstQueryState` in `fragments.ts` lists the state a fragment's source collection must not carry; `unfiltered` joins that list, so a fragment made from `X.unfiltered()` is refused.
+- It satisfies `updateFirst` and `deleteFirst` too, so `Job.unfiltered().orderBy((j) => j.createdAt.asc()).deleteFirst()` removes the oldest job, a real use. Without an order it changes whichever row comes first, which is what the call says.
 - It is not offered on the nested relation mutator, where the parent already scopes every write.
 - MongoDB's `#mergeFilters` sends `{}` when there is no condition, instead of building an empty `$and`, which MongoDB rejects. This is a change to `#mergeFilters`, and tested.
 
