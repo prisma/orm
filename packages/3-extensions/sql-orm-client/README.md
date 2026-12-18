@@ -385,6 +385,21 @@ These cases are not refused:
 - Inside a method of a custom collection class, two results no longer record the unique filter: the result of another method of the class called after `this.whereUnique(...)`, and `.prepared` after `this.whereUnique(...)`, as `.prepared` after `.include(...)` loses what `include` established (see [Custom collections](#custom-collections)). `this.whereUnique({ id }).withTitle('orm').all()` and `this.whereUnique({ id }).prepared.all()` compile there, while the same calls from outside the class are refused. Every other many-record call after `this.whereUnique(...)` is refused inside the class as it is outside.
 - A conditional that mixes a uniquely filtered collection with another one, such as `flag ? db.Post.whereUnique({ id }) : db.Post.where({ userId })`, has the many-record methods.
 
+## Creating through a filtered collection
+
+A filtered collection is a set of rows, so `create`, `createAll`, `createAndCount` and `upsert` through it write only rows inside its filter. They do not fill in the values the filter fixes: give every value, as without the filter.
+
+```ts
+const tenant = db.orm.public.Project.where({ tenantId: 7 });
+await tenant.create({ name: 'Roadmap', tenantId: 7 }); // written
+await tenant.create({ name: 'Roadmap', tenantId: 9 }); // throws ORM.ARGUMENT_INVALID, writes nothing
+```
+
+- **How it is checked.** After the write, the client reads the rows it wrote back by their keys with the filter, in the same transaction. When one is outside the filter it throws `ORM.ARGUMENT_INVALID` (`problem: 'row-outside-filter'`) and the transaction rolls the write back, so the call writes every row or none. Any filter works, on the row's own fields, on its relations (`some`, `none`, `every`) or on an MTI variant's fields, and the check sees the row as stored, with its database defaults.
+- **`upsert`.** It also reads the row its conflict values match before it writes, locking it where the contract requires `db.forUpdate`, and refuses to update one outside the filter (`problem: 'existing-row-outside-filter'`). The row it inserted or updated is then checked like a created one, so an update cannot move a row out of the filter either. A row another transaction inserts between that read and the upsert is not locked by it, so under read committed an upsert can still update such a row when the update puts it inside the filter; run the transaction as serializable where that matters.
+- **Cost.** A filtered write runs one more read and always runs in a transaction, a savepoint inside `db.transaction(fn)`. A row outside the filter is written before the rollback, so its triggers fire and it uses a sequence or auto-increment value. This is the ORM's statement graph running several statements in one transaction, which ADR 003 allows outside a single query plan. Writes through an unfiltered collection, and through `variant()` alone, are unchanged.
+- **Refused.** A filtered write on a table with no primary key or unique key, whose rows cannot be read back, and on a queryable that cannot open a transaction (`ORM.OPERATION_UNSUPPORTED`). A limit, an offset, a cursor, `distinct` or `distinctOn` before any of these writes, filtered or not, with `ORM.ARGUMENT_INVALID`: they say nothing about which row to write. An order, `select` and `include` are accepted.
+
 ## Skipping rows that collide with a unique constraint
 
 `createAll` and `createAndCount` take an options object in second position that asks the database to skip rows colliding with a unique constraint instead of failing the whole statement.

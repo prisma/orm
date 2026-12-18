@@ -1,6 +1,6 @@
 # A write through a filtered collection honors its `where()`
 
-Design note for change 2 of [spec.md](../spec.md) and question 2 of [findings.md](../findings.md). Status: proposed, waiting on one decision (below) before building.
+Design note for change 2 of [spec.md](../spec.md) and question 2 of [findings.md](../findings.md). Status: decided 2026-12-18 (write, then check in the same transaction), and built.
 
 ## What users are promised
 
@@ -23,8 +23,8 @@ Each filtered write runs in a transaction. After it writes, one more statement r
 - **Statement shape, every database:** the insert or upsert is the one the call sends today. The check is a `SELECT <keys> FROM <table> WHERE <keys of the written rows> AND <the collection's filter>`. It is the existing `FindByKeys` read-back node, which `create` already uses on MySQL and wherever a write cannot return its rows, with the filter added. No new AST form and no renderer change.
 - **Detecting the row outside the filter:** the check finds fewer rows than were written. For a batch, the rows missing from its result are the ones outside the filter, so the error can name them by index.
 - **Atomicity:** the runner already opens a transaction for a write of more than one statement (`run-graph.ts`); a filtered write always has two. Inside `db.transaction(fn)` it is a savepoint. When the queryable cannot open a transaction (`transaction` is absent), a filtered write is refused, because it could not roll back.
-- **What it checks:** the stored row, so database defaults, generated keys, MTI variant fields (to be confirmed when building: the read-back of a variant create reads the variant table too), nested creates and relation filters (`some`, `none`, `every`) all work with the filter as it is. No filter shape is refused.
-- **`upsert`, every database including MySQL and MariaDB:** the insert or update runs as today, then the check reads the row back by its conflict columns with the filter. If the row is outside the filter, whether it was inserted outside it or was an existing row outside it that the update touched, the call throws and the transaction undoes the write. `upsert` with `where()` then works on all four databases.
+- **What it checks:** the stored row, so database defaults, generated keys, MTI variant fields (the check of a variant create reads the variant table, confirmed by `filtered-writes-graph.test.ts`), nested creates and relation filters (`some`, `none`, `every`) all work with the filter as it is. No filter shape is refused.
+- **`upsert`, every database including MySQL and MariaDB:** before it writes, it reads the row its conflict values match, locking it where the contract requires `db.forUpdate`, and throws when that row exists and is outside the filter (`problem: 'existing-row-outside-filter'`). Without that read, an update that sets the filtered fields could move a row from outside the filter into it, and the check after the write would pass. After the write, the row it inserted or updated is read back by its conflict columns with the filter, as for a create, so an update cannot move a row out of the filter either. One gap remains: a row another transaction inserts between the read and the upsert is not locked by the read; under read committed the upsert can update it when its update puts the row inside the filter. Serializable isolation closes it. `upsert` with `where()` then works on all four databases.
 - **Refusals that remain:** a filtered write on a table with no primary key or unique key (the check needs keys to find the rows; the same requirement `include()` on a write already has), and on a queryable without transactions.
 
 What users see differently from the in-statement check: a row outside the filter is written and then rolled back inside the transaction, so insert and update triggers fire for it, and a sequence or auto-increment value is used up. Nothing outside the transaction ever sees the row. The cost is one more statement per filtered write, and a transaction for a single-row create that today is one statement. Unfiltered writes are unchanged.
@@ -42,3 +42,7 @@ What users see differently from the in-statement check: a row outside the filter
 ## Recommendation
 
 Build the write-then-check form. It keeps every promise above on all four databases, needs no new SQL, and refuses nothing the user can reasonably write. The in-statement form saves one statement per filtered write and never writes an outside row even inside the transaction, but it needs a new insert form in four renderers, refuses filters on columns the row leaves out (including the soft-delete scope), cannot cover MTI variant fields or nested payloads, and cannot honor `where()` on `upsert` on MySQL and MariaDB.
+
+## Why this fits ADR 003
+
+ADR 003 makes one query plan one statement, and allows several statements only as explicit orchestration, such as a transaction. The ORM's statement graph is that orchestration: it already runs nested writes and read-backs as several statements in one transaction (`run-graph.ts`). The filter check is one more node in that graph, and every statement it sends is a single statement. The cost is stated in the README: one more read and a transaction for each filtered write, and a rejected row's triggers fire and its sequence value is used before the rollback.
