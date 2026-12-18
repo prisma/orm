@@ -2946,7 +2946,7 @@ export class DataTransformCall extends PostgresOpFactoryCallNode {
 
   renderTypeScript(): string {
     return [
-      `this.dataTransform(this.endContract, ${jsonToTsSource(this.label)}, {`,
+      `this.dataTransform(endContract, ${jsonToTsSource(this.label)}, {`,
       ...(this.backfillsColumn === undefined
         ? []
         : [`  backfillsColumn: ${jsonToTsSource(this.backfillsColumn).replaceAll('\n', '\n  ')},`]),
@@ -2959,7 +2959,7 @@ export class DataTransformCall extends PostgresOpFactoryCallNode {
   override importRequirements(): readonly ImportRequirement[] {
     return [
       { moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' },
-      // this.endContract comes from PostgresMigration; no extra import is needed.
+      // endContract is imported by the migration scaffold's contractImports; an op never renders outside it.
     ];
   }
 }
