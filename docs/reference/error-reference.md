@@ -2302,6 +2302,10 @@ A diagnostic in `migration status`: the active ref requires data invariants that
 
 MySQL twin of `MIGRATION.POSTGRES_CONTROL_STACK_MISSING`: a `MysqlMigration` operation that writes DDL through the control adapter (`createTable`, `addColumn`) was invoked on an instance constructed without a control stack. Payload: `operation`.
 
+### MIGRATION.NOTHING_TO_CREATE
+
+`migration plan` refuses a first migration, one with no earlier contract, when the planner produces no operations for it: the contract describes nothing to create. Exit `2`. The `why` says what to do if the database needs something the contract does not describe: run `prisma migration new` and write the operations in its `migration.ts` by hand, then run that `migration.ts` with `node` to write `ops.json`. `migration new` writes a migration only to the emitted contract, so with `--to` the `why` says to emit the target first. When there is an earlier contract, a plan with no operations is not refused: `migration plan` writes the migration with no operations and names the storage entities that changed, and `db migrate` applies it by moving the contract signature. Payload: none.
+
 ### MIGRATION.NO_CHANGES
 
 `migration new` found the from and to contract hashes identical: there is nothing to migrate. Change the contract and re-run `prisma contract emit` first, or pass `--from <hash>` explicitly to author a data-only migration on the current contract hash. Payload: none.
@@ -2413,8 +2417,6 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
 
 - when `db update` allows all of them (`widening` and `destructive`), the next action is `db update`, which applies them, asking what each operation that would lose data means;
 - when one is `data`, which `db update` does not apply, the next action is `migration plan`, to plan a migration that `db migrate` then applies.
-
-`migration plan` raises it, as a conflict of kind `nothingToCreate`, when the planner produces no operations for a first migration: the contract describes nothing to create. If the database needs something the contract does not describe, run `prisma migration new` and write the operations in `migration.ts` by hand. `migration new` writes a migration only to the emitted contract, so with `--to` the message says to emit the target first. When there is an earlier contract, a plan with no operations is not refused: `migration plan` writes the migration with no operations and names the storage entities that changed, and `db migrate` applies it by moving the contract signature.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 

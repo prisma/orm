@@ -2,12 +2,12 @@
 changes:
   - id: planner-warnings-have-own-codes
     summary: |
-      The migration planner's warnings and conflicts are now named by documented codes. A warning of `db init`, `db update` or `migration plan` used to be a `MIGRATION.PLANNER_WARNING` diagnostic with its situation in `meta.kind`; it now has its own code, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, `MIGRATION.REQUIRED_FIELD_NOT_FILLED` or `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, and `meta.kind` is gone. The `kind` of each conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts` changes from a name such as `statementRefused` to a code such as `MIGRATION.STATEMENT_REFUSED`. The codes name the situation, not the object: an operation the policy leaves out is `MIGRATION.POLICY_VIOLATION`, and a change the planner cannot make is `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, whatever it touches.
+      The migration planner's warnings and conflicts are now named by documented codes. A warning of `db init`, `db update` or `migration plan` used to be a `MIGRATION.PLANNER_WARNING` diagnostic with its situation in `meta.kind`; it now has its own code, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, `MIGRATION.REQUIRED_FIELD_NOT_FILLED` or `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, and `meta.kind` is gone. The `kind` of each conflict in `MIGRATION.PLANNING_FAILED`'s `meta.conflicts` changes from a name such as `statementRefused` to a code such as `MIGRATION.STATEMENT_REFUSED`. The codes name the situation, not the object: an operation the policy leaves out is `MIGRATION.POLICY_VIOLATION`, and a change the planner cannot make is `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, whatever it touches. A first `migration plan` with nothing to create now fails with its own code, `MIGRATION.NOTHING_TO_CREATE`, in place of a `nothingToCreate` conflict.
     detection:
       glob: "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,sh,bash,yml,yaml}"
       matches:
         - 'MIGRATION\.PLANNER_WARNING\b'
-        - '\b(?:typeMismatch|nullabilityConflict|indexIncompatible|rlsPolicyIncompatible|foreignKeyConflict|missingButNonAdditive|unsupportedOperation|controlPolicySuppressedCall|tableNameCaseChanged|statementRefused|documentsNotRewritten|requiredFieldNotFilled|fieldFillRefused|fieldRemovalRefused|typeChangeRefused|policy-violation)\b'
+        - '\b(?:typeMismatch|nullabilityConflict|indexIncompatible|rlsPolicyIncompatible|foreignKeyConflict|missingButNonAdditive|unsupportedOperation|controlPolicySuppressedCall|tableNameCaseChanged|statementRefused|documentsNotRewritten|requiredFieldNotFilled|fieldFillRefused|fieldRemovalRefused|typeChangeRefused|policy-violation|nothingToCreate)\b'
 ---
 
 ## `planner-warnings-have-own-codes`
@@ -29,6 +29,8 @@ For every file matched by `detection`, find code that reads the planner's warnin
 | `statementRefused` | `MIGRATION.STATEMENT_REFUSED`; `MIGRATION.POLICY_VIOLATION` when the conflict carries `refusedOperationClass` |
 | `documentsNotRewritten` | `MIGRATION.DOCUMENTS_NOT_REWRITTEN` |
 | `requiredFieldNotFilled` | `MIGRATION.REQUIRED_FIELD_NOT_FILLED` |
+
+`migration plan` with no earlier contract and nothing to create used to fail with `MIGRATION.PLANNING_FAILED` and one conflict of kind `nothingToCreate`. It now fails with its own code, `MIGRATION.NOTHING_TO_CREATE`, with the same summary, `why` and exit code, and no `meta.conflicts`. Code that looked for that conflict compares the error's `code` instead.
 
 The detection also matches these names where they mean something else; change only the comparisons described above.
 
