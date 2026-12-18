@@ -8,7 +8,6 @@ import {
   versionLines,
 } from './init-version-lines';
 import type { InitWarning } from './init-warnings';
-import { isCliError } from './normalize-error';
 import { installedManifest } from './project-modules';
 import { type PublishedPackage, REGISTRY_LOOKUP_TIMEOUT_MILLIS } from './registry-keywords';
 
@@ -191,13 +190,14 @@ export function requiredPeersForSetup(ctx: {
       try {
         return (await ctx.facadeVersion(packageName, signal)) ?? 'latest';
       } catch (error) {
-        if (ctx.signal.aborted || isCliError(error)) throw error;
+        const ranOutOfTime = limit.signal.aborted && !ctx.signal.aborted;
+        if (!ranOutOfTime) throw error;
         return 'latest';
       }
     };
     let spec: string;
     try {
-      spec = await facadeSpec();
+      spec = readInstalled(ctx.cwd, packageName) === undefined ? await facadeSpec() : 'latest';
     } catch (error) {
       clearTimeout(timer);
       throw error;

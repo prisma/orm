@@ -306,7 +306,8 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                   signal,
                 });
               } catch (error) {
-                if (ctx.signal.aborted) throw error;
+                const ranOutOfTime = signal.aborted && !ctx.signal.aborted;
+                if (!ranOutOfTime) throw error;
                 warn(releaseUnreadWarning(name, atLatest, 'the registry reads ran out of time'));
                 return undefined;
               }

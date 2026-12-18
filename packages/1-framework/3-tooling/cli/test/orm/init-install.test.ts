@@ -9,6 +9,10 @@ import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import type { ReleaseVersion } from '../../src/orm/init-release';
 import { importFromProject } from '../../src/orm/project-modules';
+import {
+  type LookUpReleaseVersion,
+  REGISTRY_LOOKUP_TIMEOUT_MILLIS,
+} from '../../src/orm/registry-keywords';
 import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
@@ -258,8 +262,16 @@ describe('the database package init installs', () => {
 });
 
 describe('the printed Prisma 6 setup', () => {
-  async function prisma6Run(releaseOf: ReleaseVersion) {
+  async function prisma6Run(
+    releaseOf: ReleaseVersion,
+    options: {
+      readonly toolchain?: string | undefined;
+      readonly lookUp?: LookUpReleaseVersion;
+      readonly facadeInstalled?: boolean;
+    } = {},
+  ) {
     const peersAsked: string[] = [];
+    const lookUpsAsked: string[] = [];
     const prisma6Commands: MountedTree = {
       ...BIN_COMMANDS,
       'orm init': createInitCommand({
@@ -270,8 +282,13 @@ describe('the printed Prisma 6 setup', () => {
           peersAsked.push(`${packageName}@${spec}`);
           return undefined;
         },
-        lookUpReleaseVersion: async () => releaseOf,
-        readToolchainVersion: () => '8.0.0-rc.29',
+        lookUpReleaseVersion: async (packageName, toolchainVersion, lookUpOptions) => {
+          lookUpsAsked.push(packageName);
+          return options.lookUp === undefined
+            ? releaseOf
+            : options.lookUp(packageName, toolchainVersion, lookUpOptions);
+        },
+        readToolchainVersion: () => ('toolchain' in options ? options.toolchain : '8.0.0-rc.29'),
       }),
     };
     // Outside the CLI's fixture app, whose own installed facades would be read first.
@@ -282,6 +299,18 @@ describe('the printed Prisma 6 setup', () => {
       `${JSON.stringify({ name: 'p6-shop', devDependencies: { prisma: '^6.19.0' } })}\n`,
       'utf-8',
     );
+    if (options.facadeInstalled === true) {
+      mkdirSync(join(project, 'node_modules/@prisma/orm-mongo'), { recursive: true });
+      writeFileSync(
+        join(project, 'node_modules/@prisma/orm-mongo/package.json'),
+        JSON.stringify({
+          name: '@prisma/orm-mongo',
+          version: '8.0.0-rc.29',
+          peerDependencies: { '@prisma/orm-framework': '8.0.0-rc.29' },
+        }),
+        'utf-8',
+      );
+    }
     mkdirSync(join(project, 'prisma'), { recursive: true });
     writeFileSync(
       join(project, 'prisma/schema.prisma'),
@@ -295,7 +324,7 @@ describe('the printed Prisma 6 setup', () => {
       version: RUNNING_CLI,
     }).run(['orm', 'init', '--json'], { cwd: project });
     const error = run.envelope?.ok === false ? run.envelope.error : undefined;
-    return { run, error, peersAsked };
+    return { run, error, peersAsked, lookUpsAsked };
   }
 
   it(
@@ -336,6 +365,73 @@ describe('the printed Prisma 6 setup', () => {
           },
         ],
       });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  const unreadSummaries = (run: Parameters<typeof initWarningDiagnostics>[0]) =>
+    initWarningDiagnostics(run)
+      .filter(({ code }) => code === 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD')
+      .map(({ summary }) => summary);
+
+  it(
+    'says so when init does not run from a published toolchain, and asks the registry nothing about the release',
+    async () => {
+      const { run, lookUpsAsked } = await prisma6Run(
+        { kind: 'found', version: '8.0.0-rc.29' },
+        { toolchain: undefined },
+      );
+
+      expect({ lookUpsAsked, warnings: unreadSummaries(run) }).toEqual({
+        lookUpsAsked: [],
+        warnings: [expect.stringContaining('not running from a published @prisma/orm-toolchain')],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'says so when the registry reads run out of time',
+    async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const pending = prisma6Run(
+        { kind: 'found', version: '8.0.0-rc.29' },
+        {
+          lookUp: (_packageName, _toolchainVersion, { signal }) =>
+            new Promise((_resolve, reject) => {
+              signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+            }),
+        },
+      );
+      let settled = false;
+      void pending.finally(() => {
+        settled = true;
+      });
+      while (!settled) {
+        await vi.advanceTimersByTimeAsync(REGISTRY_LOOKUP_TIMEOUT_MILLIS);
+      }
+      const { run, error } = await pending;
+
+      expect({ code: error?.code, warnings: unreadSummaries(run) }).toEqual({
+        code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
+        warnings: [expect.stringContaining('the registry reads ran out of time')],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'asks the registry nothing about the release when the database package is installed',
+    async () => {
+      const { lookUpsAsked } = await prisma6Run(
+        { kind: 'found', version: '8.0.0-rc.29' },
+        { facadeInstalled: true },
+      );
+
+      expect(lookUpsAsked).toEqual([]);
     },
     timeouts.coldTransformImport,
   );
