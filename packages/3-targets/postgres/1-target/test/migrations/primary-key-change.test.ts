@@ -503,7 +503,7 @@ describe('a primary key change the plan cannot make', () => {
         {
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
-            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
+            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and no plan drops tables in schema "audit", which the plan does not own.',
           why: `With \`prisma migration plan\`, declare "audit"."entry" in the contract source; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
           location: { entityKind: 'table', entityName: 'entry', constraint: 'entry_userId_fkey' },
         },
@@ -543,7 +543,7 @@ describe('a primary key change the plan cannot make', () => {
       {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
-          'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
+          'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and no plan drops tables in schema "audit", which the plan does not own.',
         refusedOperationClass: undefined,
       },
     ]);
@@ -623,7 +623,7 @@ describe('a primary key change the plan cannot make', () => {
         {
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
-            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
+            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and no plan drops tables in schema "audit", which the plan does not own.',
           refusedOperationClass: undefined,
         },
       ]);

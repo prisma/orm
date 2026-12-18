@@ -202,7 +202,7 @@ function undeclaredSchemaRefusal(change: KeyChange, at: ForeignKeyAt) {
   return blockedKeyChange(
     change,
     at,
-    `the contract does not declare schema "${at.ddlSchemaName}", whose tables a plan never drops`,
+    `no plan drops tables in schema "${at.ddlSchemaName}", which the plan does not own`,
     `With \`prisma migration plan\`, ${changeInContractSource(`declare ${table}`)}; then plan again. Or ${migrationNewAdvice} With \`prisma db update\`, drop that foreign key yourself; then run \`prisma db update\`; then add the foreign key back if you still want it.`,
   );
 }
