@@ -13,6 +13,7 @@ import type {
   ControlFamilyInstance,
   FailedTypeChange,
   LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationOperationPolicy,
   MigrationRunner,
   MigrationRunnerFailure,
@@ -264,16 +265,29 @@ export interface RunMigrationValue {
   /** The leftover signatures the runner says it removed. */
   readonly removedSignatures: readonly LeftoverSignature[];
   /** The leftover signatures it was given and did not remove: another process changed them after they were read, or removing them failed after the apply committed. */
-  readonly signaturesNotRemoved: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
 }
 
-/** The signatures of `given` that are not in `removed`. */
+/** Why a leftover signature a write was given and did not report, as removed or not, stayed: the write skips a row that no longer holds the hash read. */
+const CHANGED_AFTER_READ =
+  'It no longer held the contract this command read: another process changed or removed it.';
+
+/** The signatures of `given` that were not removed: those the write reports with their cause, and any other it did not remove, which changed after they were read. */
 export function signaturesNotRemoved(
   given: readonly LeftoverSignature[],
-  removed: readonly LeftoverSignature[],
-): readonly LeftoverSignature[] {
-  const gone = new Set(removed.map(({ space, storageHash }) => `${space}\0${storageHash}`));
-  return given.filter(({ space, storageHash }) => !gone.has(`${space}\0${storageHash}`));
+  write: {
+    readonly removedSignatures?: readonly LeftoverSignature[];
+    readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  },
+): readonly LeftoverSignatureNotRemoved[] {
+  const key = ({ space, storageHash }: LeftoverSignature) => `${space}\0${storageHash}`;
+  const removed = new Set((write.removedSignatures ?? []).map(key));
+  const reported = new Map((write.signaturesNotRemoved ?? []).map((left) => [key(left), left]));
+  return given
+    .filter((signature) => !removed.has(key(signature)))
+    .map(
+      (signature) => reported.get(key(signature)) ?? { ...signature, reason: CHANGED_AFTER_READ },
+    );
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
@@ -431,10 +445,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     totalOpsExecuted,
     perSpace,
     removedSignatures: runnerResult.value.removedSignatures ?? [],
-    signaturesNotRemoved: signaturesNotRemoved(
-      leftoverSignatures ?? [],
-      runnerResult.value.removedSignatures ?? [],
-    ),
+    signaturesNotRemoved: signaturesNotRemoved(leftoverSignatures ?? [], runnerResult.value),
   });
 }
 

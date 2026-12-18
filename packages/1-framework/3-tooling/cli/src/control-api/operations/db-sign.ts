@@ -8,6 +8,7 @@ import type {
   ControlExtensionDescriptor,
   ControlFamilyInstance,
   LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   SpaceDatabasePoliciesConflict,
   SpaceSignOutcome,
   SpaceToSign,
@@ -144,7 +145,7 @@ export interface ExecuteDbSignSuccess {
   /** The signatures of spaces the project no longer has that the sign removed. It removes them only when every space signed. */
   readonly removedSignatures: readonly LeftoverSignature[];
   /** The leftover signatures it was to remove and did not, because another process changed them after they were read; the next command that writes signatures removes them. */
-  readonly signaturesNotRemoved: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
 }
 
 export type ExecuteDbSignResult = Result<ExecuteDbSignSuccess, CliStructuredError>;
@@ -308,12 +309,13 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     : { leftover: [] };
 
   onProgress?.({ action: 'dbSign', kind: 'spanStart', spanId: 'sign', label: 'Signing database' });
-  const { outcomes, removedSignatures } = await familyInstance.signSpaces({
+  const signed = await familyInstance.signSpaces({
     driver,
     spaces: toSign,
     expectedDatabasePolicies: inForce,
     ...(leftover.length === 0 ? {} : { leftoverSignatures: leftover }),
   });
+  const { outcomes, removedSignatures } = signed;
   const read = outcomes.map(outcomeOrUnknownText);
   const unknown = read.find((outcome) => typeof outcome === 'string');
   const known = read.filter(
@@ -393,7 +395,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     removedSignatures,
     signaturesNotRemoved:
       policiesConflict === undefined && known.every((outcome) => outcome.status !== 'conflict')
-        ? signaturesNotRemoved(leftover, removedSignatures)
+        ? signaturesNotRemoved(leftover, signed)
         : [],
   });
 }

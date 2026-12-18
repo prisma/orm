@@ -21,7 +21,11 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
 } from './control-instances';
-import type { LeftoverSignature, OperationContext } from './control-operation-results';
+import type {
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
+  OperationContext,
+} from './control-operation-results';
 import type { DatabaseCapabilitiesNotProvided } from './database-capabilities-not-provided';
 import type { DatabasePolicies } from './database-policies';
 import type {
@@ -367,6 +371,8 @@ export interface MigrationRunnerSuccessValue {
   }>;
   /** The leftover signatures the run removed; see {@link MigrationRunner.execute}'s `leftoverSignatures`. Absent from a runner that removes none. */
   readonly removedSignatures?: readonly LeftoverSignature[];
+  /** Leftover signatures the run could not remove after its spaces committed, with the cause. Absent when there are none. */
+  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
 }
 
 /**
@@ -828,7 +834,7 @@ export interface MigrationRunner<
      */
     readonly expectedDatabasePolicies?: DatabasePolicies;
     /**
-     * Signatures of spaces the project no longer has. When the run applies at least one space and succeeds, the runner removes each after the last space's signature write, under its signature lock, and in the apply's transaction where it has one, while it still holds the storage hash given. It never removes the Prisma contract space's signature. A failed run removes none.
+     * Signatures of spaces the project no longer has. When the run applies at least one space and succeeds, the runner removes each after the last space's signature write, under its signature lock, and in the apply's transaction where it has one, while it still holds the storage hash given. It never removes the Prisma contract space's signature. A failed run removes none. On a target whose DDL is not transactional the spaces have committed before the removal, so a removal that fails does not fail the run: the runner reports the signatures it left in `signaturesNotRemoved`, with the cause.
      */
     readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult>;

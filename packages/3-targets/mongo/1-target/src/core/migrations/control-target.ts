@@ -12,6 +12,7 @@ import type {
 import {
   isPrismaContractSpace,
   type LeftoverSignature,
+  type LeftoverSignatureNotRemoved,
   type MigrationRunner,
   type MigrationRunnerFailure,
   type MigrationRunnerPerSpaceSuccessValue,
@@ -106,14 +107,17 @@ function signatureMovedByAnotherRun(
 }
 
 /**
- * Removes each leftover signature, while it holds the hash given, after the last space; never the Prisma contract space's. Every space has written its signature by then, so a delete that fails does not fail the run: the removal stops there, and the caller, told which rows were removed, says the others stay for the next write.
+ * Removes each leftover signature, while it holds the hash given, after the last space; never the Prisma contract space's. Every space has written its signature by then, so a delete that fails does not fail the run: the removal stops there, and the failing row and those after it are reported as not removed, with the cause.
  */
 async function removeLeftoverSignatures(
   prismaCollectionOps: PrismaCollectionOperations,
   signatures: readonly LeftoverSignature[],
-): Promise<readonly LeftoverSignature[]> {
+): Promise<{
+  readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+}> {
   const removed: LeftoverSignature[] = [];
-  for (const signature of signatures) {
+  for (const [index, signature] of signatures.entries()) {
     if (isPrismaContractSpace(signature.space)) continue;
     try {
       if (await prismaCollectionOps.deleteSignature(signature.space, signature.storageHash)) {
@@ -121,10 +125,17 @@ async function removeLeftoverSignatures(
       }
     } catch (error) {
       if (isInvariantError(error)) throw error;
-      break;
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        removedSignatures: removed,
+        signaturesNotRemoved: signatures
+          .slice(index)
+          .filter(({ space }) => !isPrismaContractSpace(space))
+          .map((left) => ({ ...left, reason })),
+      };
     }
   }
-  return removed;
+  return { removedSignatures: removed };
 }
 
 /** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a collection reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
@@ -271,14 +282,17 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             changedDatabase ||= spaceChanged;
             perSpaceResults.push({ space, value });
           }
-          let removedSignatures: readonly LeftoverSignature[] = [];
+          let removal: Awaited<ReturnType<typeof removeLeftoverSignatures>> = {
+            removedSignatures: [],
+          };
           if (perSpaceOptions.length > 0 && leftoverSignatures !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
-            removedSignatures = await removeLeftoverSignatures(
+            removal = await removeLeftoverSignatures(
               cachedDeps.prismaCollectionOps,
               leftoverSignatures,
             );
           }
+          const { removedSignatures } = removal;
           if (signaturesBefore !== undefined) {
             const moved = signatureMovedByAnotherRun(
               signaturesBefore,
@@ -292,7 +306,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             );
             if (moved !== undefined) return notOk(withDatabaseUnchanged(moved, false));
           }
-          return ok({ perSpaceResults, removedSignatures });
+          return ok({ perSpaceResults, ...removal });
         },
       };
       return runner;

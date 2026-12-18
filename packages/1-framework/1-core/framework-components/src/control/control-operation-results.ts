@@ -161,8 +161,15 @@ export interface LeftoverSignature {
   readonly storageHash: string;
 }
 
-/** What `signSpaces` did: each space's outcome, and the leftover signatures it removed. */
+/** A leftover signature a write was given and did not remove, and why, in words for the user. */
+export interface LeftoverSignatureNotRemoved extends LeftoverSignature {
+  readonly reason: string;
+}
+
+/** What `signSpaces` did: each space's outcome, the leftover signatures it removed, and those it could not remove after its signatures were written. */
 export interface SignSpacesResult {
   readonly outcomes: readonly SpaceSignOutcome[];
   readonly removedSignatures: readonly LeftoverSignature[];
+  /** Leftover signatures it was given and could not remove after it had written the signatures, as a family that writes them one by one may report, with the cause. Absent when it removed every one it could remove. */
+  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
 }

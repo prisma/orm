@@ -12,6 +12,7 @@ import type {
   ControlFamilyInstance,
   DatabasePolicies,
   LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationAccessChange,
   MigrationOperationPolicy,
   MigrationOperationSubject,
@@ -518,7 +519,7 @@ function removedSignaturesOf({
   signaturesNotRemoved,
 }: {
   readonly removedSignatures: readonly LeftoverSignature[];
-  readonly signaturesNotRemoved: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
 }): Pick<MigrateSuccess, 'removedSignatures' | 'signaturesNotRemoved'> {
   return {
     ...(removedSignatures.length === 0 ? {} : { removedSignatures }),

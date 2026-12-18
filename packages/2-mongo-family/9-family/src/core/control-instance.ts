@@ -40,7 +40,7 @@ import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { assertFieldTypeParams } from './contract-type-params';
 import type {
@@ -302,20 +302,33 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     return kept;
   }
 
+  /** Removes each leftover signature after the signatures were written one by one; a delete that fails does not fail the sign, and the failing row and those after it are reported as not removed, with the cause. */
   async function removeLeftoverSignatures(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     signatures: readonly LeftoverSignature[],
-  ): Promise<readonly LeftoverSignature[]> {
+  ): Promise<Pick<SignSpacesResult, 'removedSignatures' | 'signaturesNotRemoved'>> {
     const removed: LeftoverSignature[] = [];
-    for (const signature of signatures) {
+    for (const [index, signature] of signatures.entries()) {
       if (isPrismaContractSpace(signature.space)) continue;
-      if (
-        await getControlAdapter().deleteSignature(driver, signature.space, signature.storageHash)
-      ) {
-        removed.push(signature);
+      try {
+        if (
+          await getControlAdapter().deleteSignature(driver, signature.space, signature.storageHash)
+        ) {
+          removed.push(signature);
+        }
+      } catch (error) {
+        if (isInvariantError(error)) throw error;
+        const reason = error instanceof Error ? error.message : String(error);
+        return {
+          removedSignatures: removed,
+          signaturesNotRemoved: signatures
+            .slice(index)
+            .filter(({ space }) => !isPrismaContractSpace(space))
+            .map((left) => ({ ...left, reason })),
+        };
       }
     }
-    return removed;
+    return { removedSignatures: removed };
   }
 
   async function databasePoliciesHeld(
@@ -466,9 +479,9 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         outcomes.length > 0 && outcomes.every(({ status }) => status !== 'conflict');
       return {
         outcomes,
-        removedSignatures: signedEverySpace
+        ...(signedEverySpace
           ? await removeLeftoverSignatures(mongoDriver, options.leftoverSignatures ?? [])
-          : [],
+          : { removedSignatures: [] }),
       };
     },
 

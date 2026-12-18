@@ -548,6 +548,10 @@
       "items": {
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why it was not removed, in words for people"
+          },
           "spaceId": {
             "type": "string"
           },
@@ -555,7 +559,7 @@
             "type": "string"
           }
         },
-        "required": ["spaceId", "storageHash"]
+        "required": ["reason", "spaceId", "storageHash"]
       }
     },
     "signaturesToRemove": {

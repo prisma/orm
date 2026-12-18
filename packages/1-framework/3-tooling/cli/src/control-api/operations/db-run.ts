@@ -12,6 +12,7 @@ import type {
   ControlFamilyInstance,
   DatabasePolicyDifference,
   LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationDataLossKind,
   MigrationOperationPolicy,
   MigrationOperationSubject,
@@ -953,7 +954,7 @@ function wrapApplyResult(args: {
   readonly databasePoliciesUpdated: readonly DatabasePolicyDifference[] | undefined;
   readonly permitted: readonly DataProtectionKey[];
   readonly removedSignatures: readonly LeftoverSignature[];
-  readonly signaturesNotRemoved: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
 }): DbInitResult | DbUpdateResult {
   const success: DbInitSuccess | DbUpdateSuccess = {
     mode: 'apply',

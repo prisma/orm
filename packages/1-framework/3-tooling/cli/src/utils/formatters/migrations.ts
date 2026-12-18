@@ -1,6 +1,7 @@
 import type {
   DatabasePolicyDifference,
   LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationSubjectJson,
   OperationPreview,
 } from '@internal/framework-components/control';
@@ -130,7 +131,7 @@ export interface MigrationCommandResult {
   /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. */
   readonly removedSignatures?: readonly LeftoverSignature[];
   /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run was to remove and did not. */
-  readonly signaturesNotRemoved?: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
   /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. */
   readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly advancedRef?: { readonly name: string; readonly hash: string } | null;

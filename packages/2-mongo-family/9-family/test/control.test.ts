@@ -322,6 +322,7 @@ describe('createMongoFamilyInstance', () => {
         },
         deleteSignature: async (...args: unknown[]) => {
           writes.push(['delete', ...args.slice(1)]);
+          if (args[1] === 'broken') throw new Error('connection lost');
           return args[1] !== 'gone';
         },
       } as unknown as MongoControlAdapter<'mongo'>;
@@ -453,6 +454,34 @@ describe('createMongoFamilyInstance', () => {
           ['delete', 'pgvector', 'h1'],
           ['delete', 'gone', 'h2'],
         ],
+      });
+    });
+
+    it('reports, with the cause, the leftover signatures it could not remove after the signatures were written', async () => {
+      const { instance, contract, driver } = policiesStore();
+
+      const result = await instance.signSpaces({
+        driver,
+        spaces: [{ space: 'app', contract, expected }],
+        expectedDatabasePolicies: migrateOnly,
+        leftoverSignatures: [
+          { space: 'pgvector', storageHash: 'h1' },
+          { space: 'broken', storageHash: 'h2' },
+          { space: 'citext', storageHash: 'h3' },
+        ],
+      });
+
+      expect({
+        removed: result.removedSignatures,
+        notRemoved: result.signaturesNotRemoved,
+        signed: result.outcomes.map(({ status }) => status),
+      }).toEqual({
+        removed: [{ space: 'pgvector', storageHash: 'h1' }],
+        notRemoved: [
+          { space: 'broken', storageHash: 'h2', reason: 'connection lost' },
+          { space: 'citext', storageHash: 'h3', reason: 'connection lost' },
+        ],
+        signed: ['updated'],
       });
     });
 

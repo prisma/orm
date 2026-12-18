@@ -93,6 +93,7 @@ export type {
 export type {
   ContractSignatureHashes,
   LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   OperationContext,
   SignSpacesResult,
   SpaceDatabasePoliciesConflict,

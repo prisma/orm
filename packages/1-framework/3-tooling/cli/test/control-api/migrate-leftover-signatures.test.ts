@@ -4,6 +4,7 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
   LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationPlanOperation,
   MigrationRunner,
   TargetMigrationsCapability,
@@ -19,6 +20,9 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import type { MigrateSuccess } from '../../src/control-api/types';
+import { leftoverSignatureBlocks } from '../../src/orm/db/migration-blocks';
+import { dbMigrateApplyOutputOf } from '../../src/orm/output/db';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { stubContractSerializer } from './contract-serializer-stub';
@@ -35,6 +39,7 @@ const CREATE_TABLE: MigrationPlanOperation = {
 };
 
 const projectDirs: string[] = [];
+let lastSuccess: MigrateSuccess | undefined;
 
 afterEach(async () => {
   await Promise.all(projectDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
@@ -68,6 +73,7 @@ async function migrate(args: {
   readonly appAt: string | undefined;
   readonly ref?: NamedRef;
   readonly removes?: (given: readonly LeftoverSignature[]) => readonly LeftoverSignature[];
+  readonly reportsNotRemoved?: readonly LeftoverSignatureNotRemoved[];
 }) {
   const migrationsDir = await migrationsDirWithLeftoverSnapshot();
   const given: (readonly LeftoverSignature[] | undefined)[] = [];
@@ -83,6 +89,9 @@ async function migrate(args: {
           },
         })),
         removedSignatures: (args.removes ?? ((all) => all))(leftoverSignatures ?? []),
+        ...(args.reportsNotRemoved === undefined
+          ? {}
+          : { signaturesNotRemoved: args.reportsNotRemoved }),
       });
     },
   };
@@ -120,6 +129,7 @@ async function migrate(args: {
     ...(args.ref === undefined ? {} : { permitPolicyChange: true }),
   });
   const value = result.ok ? result.value : undefined;
+  if (value !== undefined) lastSuccess = value;
   return {
     given,
     removed: value?.removedSignatures,
@@ -164,11 +174,33 @@ describe('executeMigrate and a signature of a space the project no longer has', 
     });
   });
 
-  it('reports a row the runner did not remove, which the next write removes', async () => {
+  it('reports a row the runner skipped as changed after it was read', async () => {
     expect(await migrate({ appAt: undefined, removes: () => [] })).toMatchObject({
       given: [[LEFTOVER]],
       removed: undefined,
-      notRemoved: [LEFTOVER],
+      notRemoved: [{ ...LEFTOVER, reason: expect.stringContaining('another process changed') }],
+    });
+  });
+
+  it('carries the cause the runner gives for a row it could not remove to --json and to a person', async () => {
+    const result = await migrate({
+      appAt: undefined,
+      removes: () => [],
+      reportsNotRemoved: [{ ...LEFTOVER, reason: 'connection lost' }],
+    });
+    const json = dbMigrateApplyOutputOf(lastSuccess as MigrateSuccess, null);
+    const human = leftoverSignatureBlocks(result.notRemoved, 'not removed');
+
+    expect({
+      notRemoved: result.notRemoved,
+      json: json.signaturesNotRemoved,
+      human: human.map((block) => Reflect.get(block, 'text')),
+    }).toEqual({
+      notRemoved: [{ ...LEFTOVER, reason: 'connection lost' }],
+      json: [{ spaceId: 'pgvector', storageHash: LEFTOVER_HASH, reason: 'connection lost' }],
+      human: [
+        'Did not remove the signature of space "pgvector", which this project no longer has. connection lost. Nothing else is affected; the next command that writes signatures removes it.',
+      ],
     });
   });
 });

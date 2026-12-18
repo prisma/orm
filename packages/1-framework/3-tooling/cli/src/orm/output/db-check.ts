@@ -13,6 +13,7 @@ import {
   type KnownCases,
   leftoverSignatureOutput,
   openSet,
+  signatureNotRemovedOutput,
   targetOutput,
 } from './shapes';
 
@@ -141,10 +142,10 @@ export const dbSignOutput = type({
   'removedSignatures?': leftoverSignatureOutput
     .array()
     .describe('Signatures of spaces the project no longer has that the sign removed'),
-  'signaturesNotRemoved?': leftoverSignatureOutput
+  'signaturesNotRemoved?': signatureNotRemovedOutput
     .array()
     .describe(
-      'Signatures of spaces the project no longer has that the sign was to remove and did not, because another process changed them; the next command that writes signatures removes them',
+      'Signatures of spaces the project no longer has that the sign was to remove and did not, each with why; the next command that writes signatures removes them',
     ),
 });
 export type DbSignOutput = typeof dbSignOutput.infer;

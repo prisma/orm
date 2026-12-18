@@ -79,10 +79,14 @@
     },
     "signaturesNotRemoved": {
       "type": "array",
-      "description": "Signatures of spaces the project no longer has that the sign was to remove and did not, because another process changed them; the next command that writes signatures removes them",
+      "description": "Signatures of spaces the project no longer has that the sign was to remove and did not, each with why; the next command that writes signatures removes them",
       "items": {
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why it was not removed, in words for people"
+          },
           "spaceId": {
             "type": "string"
           },
@@ -90,7 +94,7 @@
             "type": "string"
           }
         },
-        "required": ["spaceId", "storageHash"]
+        "required": ["reason", "spaceId", "storageHash"]
       }
     }
   },

@@ -5,6 +5,7 @@ import {
   APP_SPACE_ID,
   createControlStack,
   type LeftoverSignature,
+  type LeftoverSignatureNotRemoved,
   sameContractSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -56,7 +57,7 @@ import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { type DbSignOutput, type DbSignSpaceResult, schemaIssueOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
-import { leftoverSignaturesOf } from '../output/shapes';
+import { leftoverSignaturesOf, signaturesNotRemovedOf } from '../output/shapes';
 import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { leftoverSignatureBlocks } from './migration-blocks';
@@ -111,7 +112,7 @@ interface DbSignDocument {
   readonly spaces: readonly SignedOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
   readonly removedSignatures: readonly LeftoverSignature[];
-  readonly signaturesNotRemoved: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
 }
 
 /** The contract that was signed, as the bytes the snapshot store keeps. */
@@ -874,7 +875,7 @@ export function createDbSignCommand(
           ...ifDefined('removedSignatures', leftoverSignaturesOf(signed.value.removedSignatures)),
           ...ifDefined(
             'signaturesNotRemoved',
-            leftoverSignaturesOf(signed.value.signaturesNotRemoved),
+            signaturesNotRemovedOf(signed.value.signaturesNotRemoved),
           ),
         };
         return ok(

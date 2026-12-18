@@ -195,3 +195,20 @@ export function leftoverSignaturesOf(
     ? undefined
     : signatures.map(({ space, storageHash }) => ({ spaceId: space, storageHash }));
 }
+
+/** A signature of a space the project no longer has that a write was to remove and did not, and why. */
+export const signatureNotRemovedOutput = type({
+  spaceId: 'string',
+  storageHash: 'string',
+  reason: type('string').describe('Why it was not removed, in words for people'),
+});
+
+export function signaturesNotRemovedOf(
+  signatures:
+    | readonly { readonly space: string; readonly storageHash: string; readonly reason: string }[]
+    | undefined,
+): (typeof signatureNotRemovedOutput.infer)[] | undefined {
+  return signatures === undefined || signatures.length === 0
+    ? undefined
+    : signatures.map(({ space, storageHash, reason }) => ({ spaceId: space, storageHash, reason }));
+}

@@ -480,9 +480,11 @@ describe('the MySQL migration runner, applying', () => {
     const result = await applied.execute([{ space: 'pgvector', storageHash: 'h' }]);
     expect({
       removed: result.ok ? result.value.removedSignatures : result.failure.code,
+      notRemoved: result.ok ? result.value.signaturesNotRemoved : undefined,
       events: applied.events.filter((event) => /removeLeftover|ROLLBACK|RELEASE_LOCK/.test(event)),
     }).toEqual({
       removed: [],
+      notRemoved: [{ space: 'pgvector', storageHash: 'h', reason: 'connection lost' }],
       events: ['removeLeftoverSignatures', 'ROLLBACK', 'SELECT RELEASE_LOCK'],
     });
   });

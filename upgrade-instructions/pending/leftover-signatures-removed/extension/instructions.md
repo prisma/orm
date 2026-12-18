@@ -35,4 +35,4 @@ const outcomes = await family.signSpaces({ driver, spaces });
 const { outcomes } = await family.signSpaces({ driver, spaces });
 ```
 
-A migration runner written against the last release compiles as it is; it removes no signature, which leaves the row for the next command that writes signatures with a runner that does.
+A migration runner written against the last release compiles as it is; it removes no signature, which leaves the row for the next command that writes signatures with a runner that does. A runner or `signSpaces` whose writes commit before the removal, so that a removal that fails cannot undo them, may report the rows it left in the optional `signaturesNotRemoved`, each with a `reason`, rather than fail.

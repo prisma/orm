@@ -78,19 +78,24 @@ function spaceNodes(
  * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created.
  */
 export function leftoverSignatureBlocks(
-  signatures: readonly { readonly space: string; readonly storageHash: string }[] | undefined,
+  signatures:
+    | readonly {
+        readonly space: string;
+        readonly storageHash: string;
+        readonly reason?: string;
+      }[]
+    | undefined,
   tense: 'removed' | 'would remove' | 'not removed',
 ): readonly Block[] {
   if (signatures === undefined || signatures.length === 0) return [];
   if (tense === 'not removed') {
-    const one = signatures.length === 1;
-    return [
-      {
+    return signatures.map(
+      (signature): Block => ({
         kind: 'summary',
         status: 'warn',
-        text: `Did not remove the ${one ? 'signature of space' : 'signatures of spaces'} ${signatures.map(({ space }) => `"${space}"`).join(', ')}, which this project no longer has: another process changed ${one ? 'it' : 'them'} after this command read ${one ? 'it' : 'them'}, or removing ${one ? 'it' : 'them'} failed after the changes were applied. Nothing else is affected; the next command that writes signatures removes ${one ? 'it' : 'them'}.`,
-      },
-    ];
+        text: `Did not remove the signature of space "${signature.space}", which this project no longer has. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} Nothing else is affected; the next command that writes signatures removes it.`,
+      }),
+    );
   }
   const spaces = signatures.map(({ space }) => `"${space}"`).join(', ');
   const one = signatures.length === 1;

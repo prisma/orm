@@ -534,11 +534,18 @@ describe('MongoMigrationRunner database policies', () => {
       [{ space: 'pgvector', storageHash: 'leftover-hash' }],
     );
 
+    const value = result.assertOk();
     expect({
-      removed: result.assertOk().removedSignatures,
+      removed: value.removedSignatures,
+      notRemoved: value.signaturesNotRemoved,
       signature: store.signature?.storageHash,
       left: [...store.otherSignatures.keys()],
-    }).toEqual({ removed: [], signature: DEST, left: ['pgvector'] });
+    }).toEqual({
+      removed: [],
+      notRemoved: [{ space: 'pgvector', storageHash: 'leftover-hash', reason: 'connection lost' }],
+      signature: DEST,
+      left: ['pgvector'],
+    });
   });
 
   it('reports policies that become unreadable during a run that records policies as corrupt policies', async () => {

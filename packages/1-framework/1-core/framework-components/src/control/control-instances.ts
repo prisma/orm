@@ -86,7 +86,7 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
      */
     readonly expectedDatabasePolicies?: DatabasePolicies;
     /**
-     * Signatures of spaces the project no longer has. After its writes succeed, and only when it signed every space without a conflict, the family removes each under the same lock, and in the same transaction where it writes them all in one, while it still holds the storage hash given. It never removes the Prisma contract space's signature.
+     * Signatures of spaces the project no longer has. After its writes succeed, and only when it signed every space without a conflict, the family removes each under the same lock, and in the same transaction where it writes them all in one, while it still holds the storage hash given. It never removes the Prisma contract space's signature. A family that writes the signatures one by one has written them before the removal, so a removal that fails does not fail the call: it reports the signatures it left in `signaturesNotRemoved`, with the cause.
      */
     readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<SignSpacesResult>;

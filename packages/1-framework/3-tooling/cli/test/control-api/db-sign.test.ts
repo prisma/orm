@@ -812,6 +812,15 @@ describe('signContractSpaces with a signature of a space the project no longer h
       result.ok
         ? { removed: result.value.removedSignatures, left: result.value.signaturesNotRemoved }
         : undefined,
-    ).toEqual({ removed: [], left: [{ space: 'citext', storageHash: LEFTOVER_HASH }] });
+    ).toEqual({
+      removed: [],
+      left: [
+        {
+          space: 'citext',
+          storageHash: LEFTOVER_HASH,
+          reason: expect.stringContaining('another process changed'),
+        },
+      ],
+    });
   });
 });

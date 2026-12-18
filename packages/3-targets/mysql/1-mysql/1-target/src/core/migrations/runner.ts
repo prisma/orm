@@ -22,6 +22,7 @@ import {
   failedPrecheckWhy,
   isPrismaContractSpace,
   type LeftoverSignature,
+  type LeftoverSignatureNotRemoved,
   type MigrationOperationPolicy,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
@@ -172,11 +173,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         }
         const applied = await this.#applySpaces(driver, perSpaceOptions);
         if (!applied.ok) return applied;
-        const removedSignatures = await this.#removeLeftoverSignatures(
+        const removal = await this.#removeLeftoverSignatures(
           driver,
           options.leftoverSignatures ?? [],
         );
-        return ok({ ...applied.value, removedSignatures });
+        return ok({ ...applied.value, ...removal });
       },
       (result) => result.ok,
     );
@@ -506,22 +507,29 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /**
-   * Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. Every space has committed by then, so a removal that fails does not fail the run: it removes none, and the caller, told none was removed, says the rows stay for the next write.
+   * Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. Every space has committed by then, so a removal that fails does not fail the run: it removes none and reports every row as not removed, with the cause.
    */
   async #removeLeftoverSignatures(
     driver: Driver,
     signatures: readonly LeftoverSignature[],
-  ): Promise<readonly LeftoverSignature[]> {
-    if (signatures.length === 0) return [];
+  ): Promise<{
+    readonly removedSignatures: readonly LeftoverSignature[];
+    readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  }> {
+    if (signatures.length === 0) return { removedSignatures: [] };
     try {
       await driver.query('START TRANSACTION');
       const removed = await this.family.removeLeftoverSignatures({ driver, signatures });
       await driver.query('COMMIT');
-      return removed;
+      return { removedSignatures: removed };
     } catch (error) {
       if (isInvariantError(error)) throw error;
       await driver.query('ROLLBACK').catch(() => undefined);
-      return [];
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        removedSignatures: [],
+        signaturesNotRemoved: signatures.map((signature) => ({ ...signature, reason })),
+      };
     }
   }
 
