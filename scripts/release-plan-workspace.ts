@@ -19,6 +19,17 @@ import { publicShells } from '../packages/0-shared/publish-surface/src/shells.ts
 
 export const PUBLISHED_DIR = join('packages', '9-public', '@prisma');
 
+/** Where `set-version` records each published package's version for `prisma orm init`. */
+export const RELEASE_VERSIONS_PATH = join(
+  'packages',
+  '1-framework',
+  '3-tooling',
+  'cli',
+  'src',
+  'orm',
+  'release-versions.json',
+);
+
 export interface WorkspaceManifest extends PublishedManifest {
   readonly private?: boolean;
 }
