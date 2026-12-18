@@ -1,6 +1,6 @@
 # Recording a Drive finding
 
-A finding is something a `drive-*` skill run ran into that a maintainer should act on. It is a Linear ticket in team TML, related to [TML-2567](https://linear.app/prisma-company/issue/TML-2567) so the open tickets in its related list are every open Drive change; the repository keeps no list of them ([Open process changes](README.md#open-process-changes)). A lesson that has already landed goes in [`calibration/`](calibration/README.md), not here.
+A finding is something a `drive-*` skill run ran into that a maintainer should act on. It is a Linear ticket in team TML, related to [TML-2567](https://linear.app/prisma-company/issue/TML-2567) so the open tickets in its related list are every open Drive change; the repository keeps no list of them ([Open process changes](README.md#open-process-changes)). A lesson that has already landed is not a finding: a calibration lesson goes in [`calibration/`](calibration/README.md), and a team convention in its category README ([where calibration belongs](calibration/README.md#when-calibration-belongs-somewhere-else)).
 
 ## When to record
 
@@ -14,7 +14,7 @@ Skip it when:
 - The run was routine, with no surprises.
 - Something went well and needs no action.
 - It was a one-off typo or an external blocker (a CI flake, the network) the skill did not cause.
-- A ticket already covers it: comment on that ticket instead.
+- A ticket already covers it: comment on that ticket instead. If that ticket is closed, the problem has come back: reopen it, say where it recurred, and check it is related to TML-2567.
 
 ## Tags
 

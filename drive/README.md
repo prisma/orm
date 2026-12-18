@@ -44,7 +44,7 @@ The split between canonical (portable) and project-context (team-specific) is th
 
 Changes the Drive process needs are Linear tickets in team TML; this repository keeps no list of them. [`trial.md`](trial.md) says what is worth recording and the shape of the ticket.
 
-- **Search first.** Look in Linear, including [TML-2567](https://linear.app/prisma-company/issue/TML-2567), which holds the Drive trial's remaining suggestions for the skills in prisma/ignite. If a ticket covers it, comment there.
+- **Search first.** Look in Linear, including [TML-2567](https://linear.app/prisma-company/issue/TML-2567), which holds the Drive trial's remaining suggestions for the skills in prisma/ignite. If a ticket covers it, comment there; if that ticket is closed, reopen it and check it is related to TML-2567.
 - **File a ticket** that stands on its own.
 - **Relate every Drive finding to TML-2567.** Its open related tickets are the set of open Drive changes, which is how a retro or an ignite pull request finds them all; for a change to a skill in prisma/ignite, the pull request to ignite is how the ticket gets done.
-- **A lesson that has already landed** belongs in [`calibration/`](calibration/README.md), for example [`failure-modes.md`](calibration/failure-modes.md), not in a ticket.
+- **A lesson that has already landed** is not a ticket: a calibration lesson goes in [`calibration/`](calibration/README.md), for example [`failure-modes.md`](calibration/failure-modes.md), and a team convention goes in its category README ([where calibration belongs](calibration/README.md#when-calibration-belongs-somewhere-else)).
