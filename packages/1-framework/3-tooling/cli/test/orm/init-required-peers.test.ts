@@ -8,6 +8,7 @@ import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: '
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
@@ -76,6 +77,7 @@ async function harness(facade: string) {
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : importFromProject(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({

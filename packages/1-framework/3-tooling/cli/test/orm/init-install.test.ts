@@ -8,11 +8,14 @@ import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: '
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const emit = vi.fn();
+/** The versions released with the running toolchain, which init installs our packages at. */
+const releaseVersions = new Map(RELEASE_VERSIONS);
 
 /** The production tree, with `init` rebuilt around the injected fake emit. */
 const commands: MountedTree = {
@@ -22,6 +25,7 @@ const commands: MountedTree = {
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
     lookUpRegistryPeers: noRegistryPeersLookup,
+    releaseVersions,
   }),
 };
 const groups = BIN_GROUPS;
@@ -53,6 +57,8 @@ beforeEach(() => {
   script = [];
   onRun = () => undefined;
   runningCli = '8.0.0-rc.45';
+  releaseVersions.clear();
+  for (const [name, version] of RELEASE_VERSIONS) releaseVersions.set(name, version);
   emit.mockReset().mockResolvedValue(undefined);
 });
 
@@ -235,6 +241,73 @@ describe('init installs', () => {
         devDeps: { packagesInstalled: { devDeps: [`prisma@${line}`, '@types/node'] } },
         warnings: [],
         advice: false,
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'installs the toolchain and the framework released with the running toolchain when the registry would resolve their range to a later release',
+    async () => {
+      cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
+      for (const name of [
+        '@prisma/orm-postgres',
+        '@prisma/orm-toolchain',
+        '@prisma/orm-framework',
+      ]) {
+        releaseVersions.set(name, '8.1.0');
+      }
+      const latest = '8.1.3';
+      const asked: string[] = [];
+      onRun = (args) => {
+        if (args[0] !== 'add') return undefined;
+        const manifest = readManifest();
+        const field = args.includes('-D') ? 'devDependencies' : 'dependencies';
+        const lines: Record<string, unknown> = { ...(manifest[field] as Record<string, unknown>) };
+        for (const arg of args.slice(1).filter((arg) => !arg.startsWith('-'))) {
+          asked.push(arg);
+          const at = arg.indexOf('@', 1);
+          const name = at === -1 ? arg : arg.slice(0, at);
+          const spec = at === -1 ? 'latest' : arg.slice(at + 1);
+          const resolved = /^\d/.test(spec) ? spec : latest;
+          const manifestPath = join(projectDir, 'node_modules', ...name.split('/'), 'package.json');
+          const installed = existsSync(manifestPath)
+            ? JSON.parse(readFileSync(manifestPath, 'utf-8'))
+            : { name };
+          installedAt(name, resolved, { ...installed, version: resolved });
+          lines[name] = pnpmLine(spec === 'latest' ? `^${resolved}` : spec);
+        }
+        writeFileSync(
+          join(projectDir, 'package.json'),
+          `${JSON.stringify({ ...manifest, [field]: lines })}\n`,
+          'utf-8',
+        );
+        return undefined;
+      };
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        exitCode: run.exitCode,
+        asked: asked.filter((arg) => arg.startsWith('@prisma/orm-')),
+        installed: {
+          toolchain: installedVersion('@prisma/orm-toolchain'),
+          framework: installedVersion('@prisma/orm-framework'),
+        },
+        lines: {
+          toolchain: listed('dependencies', '@prisma/orm-toolchain'),
+          framework: listed('dependencies', '@prisma/orm-framework'),
+        },
+      }).toEqual({
+        exitCode: 0,
+        asked: [
+          '@prisma/orm-postgres@8.1.0',
+          '@prisma/orm-postgres@8.1.0',
+          '@prisma/orm-framework@8.1.0',
+          '@prisma/orm-toolchain@8.1.0',
+        ],
+        installed: { toolchain: '8.1.0', framework: '8.1.0' },
+        lines: { toolchain: '^8.1.0', framework: '^8.1.0' },
       });
     },
     timeouts.coldTransformImport,

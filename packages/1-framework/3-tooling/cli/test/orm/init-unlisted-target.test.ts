@@ -14,6 +14,7 @@ import {
   type RegistryLookup,
   lookUpRegistryKeywords as realRegistryLookup,
 } from '../../src/orm/registry-keywords';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
@@ -88,6 +89,7 @@ function harness(
       importFromProject: loadModule,
       lookUpRegistryKeywords,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({

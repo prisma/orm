@@ -4,7 +4,6 @@ import type { PackageOperations } from '@prisma/cli-engine';
 import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
-import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import {
   formatAddArgs,
@@ -36,7 +35,7 @@ import {
   installedManifests,
   type RequiredPeer,
   type RequiredPeers,
-  requiredPeerSpecifier,
+  requestedPeerSpecifier,
   requirementSpecifier,
   resolveRequiredPeers,
 } from './init-required-peers';
@@ -45,6 +44,7 @@ import { normalizeError } from './normalize-error';
 import { keywordsOf } from './package-manifest';
 import { type ImportFromProject, installedManifest } from './project-modules';
 import type { LookUpRegistryKeywords, RegistryLookup } from './registry-keywords';
+import type { ReleaseVersions } from './release-versions';
 
 const InitContributionSchema = type({
   label: 'string',
@@ -150,11 +150,10 @@ export class TargetPackageInstallFailed extends Error {
   }
 }
 
-/** A listed facade ships with this toolchain at its version, and `prisma` runs ORM commands only beside the ORM it carries, so init installs that version, not the registry's `latest`. */
-function targetSpecifier(target: TargetPackage): string {
-  return target.listed === undefined
-    ? target.packageName
-    : `${target.packageName}@${TOOLCHAIN_VERSION}`;
+/** `prisma` runs ORM commands only beside the ORM it carries, so a facade released with this toolchain is installed at the version it was released at, not the registry's `latest`. */
+function targetSpecifier(packageName: string, releaseVersions: ReleaseVersions): string {
+  const version = releaseVersions.get(packageName);
+  return version === undefined ? packageName : `${packageName}@${version}`;
 }
 
 /**
@@ -173,6 +172,7 @@ export function createTargetPackagePreparation(ctx: {
   readonly importFromProject: ImportFromProject;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly signal: AbortSignal;
+  readonly releaseVersions: ReleaseVersions;
 }): PrepareTargetPackage {
   return async (target) => {
     const { packageName } = target;
@@ -196,7 +196,7 @@ export function createTargetPackagePreparation(ctx: {
 
     if (ctx.install) {
       const deps = [
-        ...(installsTarget ? [targetSpecifier(target)] : []),
+        ...(installsTarget ? [targetSpecifier(packageName, ctx.releaseVersions)] : []),
         ...['dotenv', ...drivers].filter((dep) => !declaredBefore.has(dep)),
       ];
       const installFailure = await installProjectDependencies({
@@ -224,6 +224,7 @@ export function createTargetPackagePreparation(ctx: {
       installedVersion: manifests.installedVersion,
       facadeLine: declaredBefore.has(packageName) ? 'keep' : installsTarget ? 'write' : 'report',
       providedByCli: PROVIDED_BY_CLI,
+      releaseVersions: ctx.releaseVersions,
       declared: () => declaredPackages(ctx.cwd),
       install: ctx.install
         ? (specifiers) =>
@@ -251,7 +252,10 @@ export function createTargetPackagePreparation(ctx: {
         ...new Set([
           ...installed,
           requiredPeers.facade,
-          ...requiredPeers.packages.flatMap((peer) => [peer.name, requiredPeerSpecifier(peer)]),
+          ...requiredPeers.packages.flatMap((peer) => [
+            peer.name,
+            requestedPeerSpecifier(peer, ctx.releaseVersions),
+          ]),
         ]),
       ];
       added = manifestChanges(ctx.packageManager, declaredBefore, declaredPackages(ctx.cwd));

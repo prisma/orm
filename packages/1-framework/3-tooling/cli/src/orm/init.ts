@@ -2,7 +2,6 @@ import { ifDefined } from '@internal/utils/defined';
 import { flag } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import { quoteSpec } from '../commands/init/detect-package-manager';
 import { errorInitProbeFailed } from '../commands/init/errors';
@@ -36,7 +35,7 @@ import {
   installedCliDependencies,
   installedCliVersion,
   installedManifests,
-  requiredPeerSpecifier,
+  requestedPeerSpecifier,
   requiredPeersForSetup,
 } from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
@@ -52,6 +51,7 @@ import {
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
 } from './registry-keywords';
+import { RELEASE_VERSIONS, type ReleaseVersions } from './release-versions';
 
 function targetPackageOf(target: TargetPackage): OrmInitOutput['targetPackage'] {
   return { name: target.packageName, ...ifDefined('shortName', target.listed?.shortName) };
@@ -151,6 +151,8 @@ export interface InitCommandDependencies {
   readonly importFromProject: ImportFromProject;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly lookUpRegistryPeers: LookUpRegistryPeers;
+  /** The versions released with this toolchain, which init installs our packages at. */
+  readonly releaseVersions: ReleaseVersions;
 }
 
 export const createInitCommand = (injected: InitCommandDependencies) =>
@@ -248,6 +250,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             importFromProject: injected.importFromProject,
             lookUpRegistryKeywords: injected.lookUpRegistryKeywords,
             signal: ctx.signal,
+            releaseVersions: injected.releaseVersions,
           }),
           checkPrisma7Source: createPrisma7SourceCheck({
             cwd: ctx.cwd,
@@ -258,7 +261,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           runningCli,
           requiredPeersFor: requiredPeersForSetup({
             cwd: ctx.cwd,
-            facadeVersion: TOOLCHAIN_VERSION,
+            releaseVersions: injected.releaseVersions,
             providedByCli: PROVIDED_BY_CLI,
             signal: ctx.signal,
             readPublished: (name, spec, signal) =>
@@ -303,11 +306,13 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       );
       const deps = [
         inputs.requiredPeers.facade,
-        ...ormPeers.map(requiredPeerSpecifier),
+        ...ormPeers.map((peer) => requestedPeerSpecifier(peer, injected.releaseVersions)),
         'dotenv',
         ...drivers,
         ...otherPeers.map((peer) =>
-          peer.outcome === 'already-listed' ? peer.name : requiredPeerSpecifier(peer),
+          peer.outcome === 'already-listed'
+            ? peer.name
+            : requestedPeerSpecifier(peer, injected.releaseVersions),
         ),
         ...(moveClient ? ['@prisma/client@7'] : []),
       ];
@@ -553,4 +558,5 @@ export const initCommand = createInitCommand({
   importFromProject,
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
+  releaseVersions: RELEASE_VERSIONS,
 });

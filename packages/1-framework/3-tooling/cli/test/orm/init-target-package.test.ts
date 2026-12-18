@@ -22,6 +22,7 @@ import {
   importFromProject,
   type ProjectImport,
 } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS, type ReleaseVersions } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
@@ -52,7 +53,10 @@ afterEach(() => {
 });
 
 /** The project's own resolver, with `<package>/init` answered by `loadInit`. */
-function harness(loadInit: ImportFromProject = importFromProject) {
+function harness(
+  loadInit: ImportFromProject = importFromProject,
+  releaseVersions: ReleaseVersions = RELEASE_VERSIONS,
+) {
   const commands: MountedTree = {
     ...BIN_COMMANDS,
     'orm init': createInitCommand({
@@ -61,6 +65,7 @@ function harness(loadInit: ImportFromProject = importFromProject) {
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : importFromProject(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions,
     }),
   };
   return createTestCli({
@@ -118,7 +123,7 @@ function writePackage(
 
 describe('init takes the project from the facade', () => {
   it(
-    "installs a listed facade at this toolchain's own version, whatever the registry calls latest",
+    'installs a listed facade at the version released with this toolchain',
     async () => {
       script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
 
@@ -127,6 +132,26 @@ describe('init takes the project from the facade', () => {
       expect(installs).toEqual([
         ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
       ]);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'installs an Early Access facade at the version it was released at, not at the root version',
+    async () => {
+      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
+
+      await harness(
+        importFromProject,
+        new Map([
+          ['@prisma/orm-mongo', '8.1.1-ea.0'],
+          ['@prisma/orm-toolchain', '8.1.1'],
+        ]),
+      ).run(['orm', 'init', '--target', 'mongo', '--authoring', 'psl', '--json'], {
+        cwd: projectDir,
+      });
+
+      expect(installs).toEqual([['add', '@prisma/orm-mongo@8.1.1-ea.0', 'dotenv', 'mongodb']]);
     },
     timeouts.coldTransformImport,
   );
