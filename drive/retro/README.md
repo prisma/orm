@@ -13,7 +13,7 @@ When a retro lesson could land in multiple surfaces, the team's preference:
 - **Failure-mode patterns specific to this codebase** → [`drive/calibration/failure-modes.md`](../calibration/failure-modes.md); the matching grep pattern (if any) → [`drive/calibration/grep-library.md`](../calibration/grep-library.md).
 - **Failure-mode patterns that generalise to any contract-first system** → canonical (via `drive-update-skills`).
 - **Durable architectural decisions** → ADR under [docs/architecture docs/adrs/](../../docs/architecture%20docs/adrs/).
-- **Process changes that affect the whole methodology** → propose upstream PR to `prisma/ignite` (after one or two repetitions to confirm the pattern).
+- **Process changes that affect the whole methodology** → record it under [Open process changes](../README.md#open-process-changes), as a ticket related to TML-2567, and send the pull request to `prisma/ignite` after one or two repetitions confirm the pattern.
 
 ## Recurring-pattern catalogue
 

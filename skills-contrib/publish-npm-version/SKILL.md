@@ -33,7 +33,7 @@ Read [`docs/oss/releasing.md`](../../docs/oss/releasing.md) before running this 
 - The full release procedure (this skill covers steps 1-2; merging the PR is the publish trigger, and promoting the release to `latest` is a separate, later step).
 - That there are no patch releases: a fix ships in the next release, which is cut early when the fix cannot wait.
 
-This SKILL.md covers steps 1-2 — opening the bump PR, assembling upgrade guides, and driving the release notes. Merging (step 3) stays the human gate. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for fragment storage, synthesis, archives, and coverage-check modes.
+This SKILL.md covers steps 1-2 — opening the bump PR, assembling upgrade guides, and driving the release notes. The releaser re-checks the open items against Linear (step 3), and merging (step 4) stays the human gate. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for fragment storage, synthesis, archives, and coverage-check modes.
 
 ## Pre-flight
 

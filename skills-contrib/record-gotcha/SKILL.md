@@ -25,11 +25,11 @@ When in doubt about whether something is gotcha-worthy, capture it. The cost of 
 prisma/orm keeps no gotchas file. Its gotchas are Linear tickets, indexed by one line each in the Gotchas section of [`docs/follow-ups.md`](../../docs/follow-ups.md#gotchas). prisma/orm is a product-team repository, so first offer the operator the three paths in § Escalation mode. If they pick "capture as gotcha", do this, in order:
 
 1. **Search for a duplicate** in the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and in the Gotchas section of `docs/follow-ups.md`. If one exists, add your evidence to its ticket as a comment and stop.
-2. **File the ticket first,** in the Prisma 8 gotchas project, status `Triage`, no priority, no labels. Its description is the whole file-entry template below (symptom, cause, workaround, reproduction). Its `**Source:**` line names where you hit it: the example, branch or commit.
+2. **File the ticket first,** in the Prisma 8 gotchas project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below; its `**Source:**` line names where you hit it: the example, branch or commit. If Prisma 8 cannot fix the gotcha (for example it lives in a published Prisma 7 release), file no ticket; the line in step 3 says why instead.
 3. **Add one line under "Open" in the Gotchas section** of `docs/follow-ups.md`: the symptom in one sentence, then the ticket link, in the shape of the lines already there.
 4. **When it is fixed,** move the line to that section's "Resolved" list and say what fixed it. Do not delete it: the list keeps the history of what users met.
 
-The rest of this skill (the file entry, `## Contents`, the commit-SHA permalinks) applies to repositories that keep a gotchas file. In prisma/orm, use only its templates for the ticket's description.
+The rest of this skill (the file entry, `## Contents`, the commit-SHA permalinks, and the rule that a file entry needs its ticket) applies to repositories that keep a gotchas file. In prisma/orm, use only its Linear ticket template, for the ticket's description.
 
 ---
 
