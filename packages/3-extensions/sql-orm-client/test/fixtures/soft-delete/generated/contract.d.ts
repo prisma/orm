@@ -21,7 +21,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'211f89d26c98e408fa7e5e2997a35af87a52937f391fe9762b381784e0ab9f41'>;
+  StorageHashBase<'6dbf2a009f29ae2c37a0802cd1433051d0e6454c8cc2d5f438a76564e6af6034'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
@@ -363,6 +363,7 @@ export namespace Models {
   export type public_Seat = {
     code: FieldOutputTypes['public']['Seat']['code'];
     id: FieldOutputTypes['public']['Seat']['id'];
+    label: FieldOutputTypes['public']['Seat']['label'];
     number: FieldOutputTypes['public']['Seat']['number'];
     row: FieldOutputTypes['public']['Seat']['row'];
     venue: FieldOutputTypes['public']['Seat']['venue'];
@@ -551,6 +552,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly number: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -578,6 +585,12 @@ type ContractBase = Omit<
                   readonly prefix: 'seats_code_idx';
                   readonly columns: readonly ['code'];
                   readonly unique: false;
+                },
+                {
+                  readonly name: 'seats_label_lower_404c0cdf';
+                  readonly prefix: 'seats_label_lower';
+                  readonly expression: 'lower(label)';
+                  readonly unique: true;
                 },
                 {
                   readonly name: 'seats_row_number_idx_1607af87';
@@ -814,6 +827,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly number: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -834,6 +851,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly code: { readonly column: 'code' };
                 readonly id: { readonly column: 'id' };
+                readonly label: { readonly column: 'label' };
                 readonly number: { readonly column: 'number' };
                 readonly row: { readonly column: 'row' };
                 readonly venue: { readonly column: 'venue' };

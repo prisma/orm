@@ -216,6 +216,13 @@
                   "kind": "scalar"
                 }
               },
+              "label": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "number": {
                 "nullable": false,
                 "type": {
@@ -246,6 +253,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "label": {
+                  "column": "label"
                 },
                 "number": {
                   "column": "number"
@@ -546,6 +556,11 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "label": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
                 "number": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -571,6 +586,12 @@
                   "name": "seats_code_idx_8e43b86b",
                   "prefix": "seats_code_idx",
                   "unique": false
+                },
+                {
+                  "expression": "lower(label)",
+                  "name": "seats_label_lower_404c0cdf",
+                  "prefix": "seats_label_lower",
+                  "unique": true
                 },
                 {
                   "columns": [
@@ -702,7 +723,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "211f89d26c98e408fa7e5e2997a35af87a52937f391fe9762b381784e0ab9f41"
+    "storageHash": "6dbf2a009f29ae2c37a0802cd1433051d0e6454c8cc2d5f438a76564e6af6034"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

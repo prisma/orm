@@ -8,7 +8,8 @@
 // Tag's `addresses` is a list of value objects, stored as one jsonb value.
 //
 // Seat declares a unique index over (row, number), a partial unique index over
-// venue and a plain index over code, for the conflict targets of conflictOn.
+// venue, a unique index over an expression of label and a plain index over
+// code, for the conflict targets of conflictOn.
 
 type Address {
   street String
@@ -63,8 +64,10 @@ model Seat {
   number Int
   venue  Int
   code   Int
+  label  String
 
   @@index([row, number], unique: true)
+  @@index(expression: sql`lower(label)`, unique: true, name: "seats_label_lower")
   @@index([venue], unique: true, where: sql`venue > 0`)
   @@index([code])
   @@map("seats")
