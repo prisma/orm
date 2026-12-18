@@ -20,7 +20,7 @@
     "@internal/target-mongo": "workspace:8.0.0-rc.29",
     "@internal/target-postgres": "workspace:8.0.0-rc.29",
     "@internal/utils": "workspace:8.0.0-rc.29",
-    "@prisma/cli-engine": "0.12.2",
+    "@prisma/cli-engine": "0.12.3",
     "@prisma/orm-extension-pgvector": "workspace:8.0.0-rc.29",
     "@prisma/orm-family-mongo": "workspace:8.0.0-rc.29",
     "@prisma/orm-family-sql": "workspace:8.0.0-rc.29",
