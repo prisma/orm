@@ -38,7 +38,7 @@ Key tensions:
 - **ADR 001**: Migrations are directed edges from `fromHash` to `toHash`, applicable only when the database's contract signature equals `fromHash`.
 - **ADR 010**: Canonicalization rules applied before all hashing.
 - **ADR 028**: On-disk format with `migration.json` + `ops.json`, content-addressed `migrationId`.
-- **ADR 039**: Migration graph path resolution, cycle/orphan detection.
+- **ADR 039**: Migration graph path resolution and deterministic tie-breaking.
 - **ADR 140**: Package layering — CLI cannot import SQL-domain code directly.
 
 ## Decision
@@ -57,7 +57,7 @@ Migrations are directed edges in a graph where nodes are contract hashes and edg
 
 **Ordering**: `findPath(graph, source, target)` uses BFS shortest-path to determine the migration sequence between any two contract hashes. This tolerates cycles (e.g., `C1 → C2 → C1 → C3`) — the pathfinder selects the shortest route.
 
-**Target resolution**: every command resolves its origin and its destination from a ref, the emitted contract, the database's contract signature or an explicit flag, never from the graph's shape. The graph has no canonical history: it may have several roots and several tips, a migration whose `from` was deleted, and cycles, and none of these is an error. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
+**Target resolution**: every command resolves its origin and its destination from a ref, the emitted contract, the database's contract signature or an explicit flag. The one place the graph's shape is read is advice: when `migration status`, `db migrate` or `db update` suggests the `migration plan` to run next, it takes `--from` from where the history continuing from the database's position ends, and offers a choice when there are several ends. The graph has no canonical history: it may have several roots and several tips, and cycles, and none of these stops a command; `migration check` reports a migration whose `from` no other migration produces, and is not the empty contract, as `MIGRATION.CHECK_UNREACHABLE_MIGRATION`, so a deleted ancestor is caught where the migrations are checked. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
 
 **Branches**: two migrations from one contract to different contracts are two branches. They are a legal shape; a command acts on the branch its target names.
 
@@ -146,7 +146,7 @@ Rejected because: sequence numbers require coordination (who assigns the next nu
 
 Treat the graph as one history: walk from the empty contract to the one contract with no outgoing migration, and refuse a graph with several tips, a missing first migration or a dangling `from`.
 
-Rejected because: users delete migrations that no longer serve anyone, environments start at contracts other than the empty one, and rollbacks make cycles, so every one of those shapes is normal. A command that guessed its target from the graph's shape would act on the wrong contract as soon as there were two branches. Targets are always an input.
+Rejected because: environments start at contracts other than the empty one, branches are planned independently, and rollbacks make cycles, so several tips and cycles are normal shapes. A command that guessed its target from the graph's shape would act on the wrong contract as soon as there were two branches. Targets are always an input.
 
 ## References
 

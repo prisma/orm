@@ -10,15 +10,14 @@ Migrations are modeled as directed edges from `fromHash` to `toHash`. At apply t
 - Ambiguous or conflicting edges can lead to non-deterministic path selection
 - Cycles in the graph (e.g., rollback migrations) must not cause infinite loops in pathfinding
 - Without a consistent tie-breaker, two environments may choose different valid paths
-- Orphan edges and unreachable nodes accumulate without guardrails
 
 ## Goals
 
 - Deterministic, repeatable path selection between any two hashes
-- Linear-time detection of cycles and orphans during graph load
+- Pathfinding that terminates on any graph shape, cycles included
 - Stable tie-breaking across machines and CI
 - Simple complexity profile suitable for local runs and CI
-- Clear error codes and diagnostics when integrity is violated
+- Clear error codes and diagnostics when a migration itself is malformed
 
 ## Non-goals
 
@@ -70,7 +69,7 @@ Not a conflict with reconstruction:
 ### Integrity checks on load
 
 - **Same source and target check**: a self-edge (`from == to`) is rejected with `MIGRATION.SAME_SOURCE_AND_TARGET` unless the migration carries at least one `data`-class operation. Self-edges with data ops are first-class (pure data migrations on the current contract hash). See [ADR 001 §Self-edges](ADR%20001%20-%20Migrations%20as%20Edges.md) and [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
-- **No shape checks.** Loading reports no cycle, orphan edge, dangling target or missing root. A graph may have no root, one or many; no tip, one or many; a `from` whose migration was deleted; and cycles, such as a rollback. All of these are normal: deleting migrations that no longer serve anyone is expected, and an environment can start at any contract. BFS pathfinding tracks visited states, so cycles cannot loop it (see §Path computation below). See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
+- **No shape checks on load.** Loading reports no cycle, orphan edge or missing root, so a command can find a path on any graph shape: no root, one or many; no tip, one or many; and cycles, such as a rollback. An environment can start at any contract. BFS pathfinding tracks visited states, so cycles cannot loop it (see §Path computation below). The integrity check is `migration check`: `migration check` reports a migration whose `from` no other migration produces, and is not the empty contract, as `MIGRATION.CHECK_UNREACHABLE_MIGRATION`, so a deleted ancestor is caught where the migrations are checked. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
 - **Parallel edges**: two migrations with the same `from` and `to` are both kept; the tie-break below orders them.
 
 ### Path computation
@@ -107,7 +106,7 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 
 ### Orphans and parallel edges policy
 
-- An edge no command's origin reaches is not an error; it is simply not on any path a command takes.
+- Loading does not report an edge no command's origin reaches; it is simply not on any path a command takes. `migration check` reports a migration that starts from a contract no other migration produces.
 - Parallel edges are allowed, and the tie-break decides which one a path takes.
 
 ### Diagnostics
@@ -142,7 +141,7 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 ## Implementation notes
 
 - Implement `graph.index.json` writer/reader with file digest table
-- Extend CLI with `migrate graph update`, `migrate graph lint`, `migrate graph prune`
+- Extend CLI with `migrate graph update`
 - Loader verifies index freshness and returns actionable errors
 - Telemetry records `graphVersion` with each apply for reproducibility
 

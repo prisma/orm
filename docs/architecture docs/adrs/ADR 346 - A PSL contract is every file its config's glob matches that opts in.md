@@ -43,7 +43,7 @@ model Post {
 - **The default output** is beside the PSL files: the directory before the first wildcard, so `./prisma/**/*.prisma` writes `./prisma/contract.json`. A path with no wildcard writes beside that file.
 - **`contract format`** formats every member.
 - **The language server reads every member,** open or not. Open editor text wins; an unopened member is read from disk. The server reports diagnostics for closed members too: by push, or by pull with related documents for clients that support it. The [language server README](../../../packages/1-framework/3-tooling/language-server/README.md) has the protocol details and the caching rules.
-- **A fault no user can cause is an assertion.** The interpreter asserts that it has a target context, which the typed config always supplies, instead of reporting a diagnostic against some file.
+- **The target context is a required input.** The interpreter's input type requires the target context, which the typed config always supplies, so there is no diagnostic to report against some file.
 
 ## Why
 
@@ -55,7 +55,7 @@ PSL resolves names across the whole contract: a relation, an enum used as a type
 
 **Reading unopened files** is necessary because of the cross-file names. An editor that shows errors only for open files, as tsserver and clangd do, would hide most of the errors a change causes in PSL. Servers for whole-project languages, such as gopls, report on closed files too. File watching by the client is the protocol's way to learn of changes on disk, but several editors do not provide it reliably, so a member not covered by a watcher is checked for a changed modification time and size before its cached text is used. A contract source is tens of files, so reading synchronously keeps each validation pass atomic without the snapshot machinery large language servers need.
 
-**Asserting the target context** removes the only reason the interpreter would need one "first" document to report against.
+**Requiring the target context** removes the only reason the interpreter would need one "first" document to report against.
 
 ## Consequences
 
@@ -71,7 +71,7 @@ PSL resolves names across the whole contract: a relation, an enum used as a type
 - **`contract emit` reading every file the config names, without the opt-in test.** Emit and the editor would disagree on the contract.
 - **Membership by the config alone, without the opt-in line.** Simpler, since the language server already requires a config. The line is kept because it lets a Prisma 8 file and another `.prisma` file sit under one glob; a project layout where that never happens would be the reason to reopen it.
 - **Report a file that matches but lacks the line.** That makes every file carry ceremony and turns "not mine" into an error.
-- **Report an internal fault against the first file in sorted order, or against the config file.** The first blames an innocent user file for a fault the user cannot cause. The config file is where config-load failures already go, and would be the place if the fault ever became reachable by users.
+- **Report a missing target context against the first file in sorted order, or against the config file.** The first blames an innocent user file for a fault the user cannot cause. The config file is where config-load failures already go, and would be the place if the fault ever became reachable by users.
 - **Diagnostics only for open files.** Wrong for a language whose errors are mostly across files.
 - **A watcher inside the server, as rust-analyzer has.** Watcher lifecycles and platform quirks are not worth it while the client's watcher plus the modification-time check is correct.
 - **Pull diagnostics as the only delivery.** Client support outside VS Code is uneven, so pull is served only to clients that declare related-document support, and push serves the rest.
