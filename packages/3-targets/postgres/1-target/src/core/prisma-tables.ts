@@ -4,6 +4,12 @@ export const PRISMA_TABLES_SCHEMA = 'prisma';
 /** The schema the release candidates of Prisma 8 kept Prisma's own tables in, which the first migration of the `_prisma` contract space renames to {@link PRISMA_TABLES_SCHEMA}. */
 export const RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA = 'prisma_contract';
 
+/** The schemas reserved for Prisma's own tables, which hold none of a project's objects. */
+export const PRISMA_RESERVED_SCHEMAS: ReadonlySet<string> = new Set([
+  PRISMA_TABLES_SCHEMA,
+  RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
+]);
+
 /** The table the release candidates of Prisma 8 kept each space's signature and the database's policies in, which the first migration of the `_prisma` contract space moves into `signatures` and `config`. */
 export const RELEASE_CANDIDATE_MARKER_TABLE = 'marker';
 
