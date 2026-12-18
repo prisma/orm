@@ -6,8 +6,8 @@ changes:
     detection:
       glob: "**/*.{prisma,psl,ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?![\s\S]*(?:(?:mysql|mariadb|sqlite)Driver(?![\w$])|conn\.interactiveTransactions))[\s\S]*capabilities[ \t]*\{[^}]*\+(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
-        - '(?<![\s\S])(?![\s\S]*(?:(?:mysql|mariadb|sqlite)Driver(?![\w$])|conn\.interactiveTransactions))[\s\S]*requiredCapabilities[\s\S]*?(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
+        - 'capabilities[ \t]*\{[^}]*\+(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
+        - '(?:\.\.\.|requiredCapabilities[ \t]*:[ \t]*)(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
   - id: transaction-needs-a-contract-type-that-requires-it
     summary: |
       On MySQL, MariaDB and SQLite, as on PostgreSQL, `transaction()` is now a type error for a client whose contract type does not name `conn.interactiveTransactions`, even when its `contract.json` requires it. A contract typed wide, such as `Contract<SqlStorage>`, a type built from it, a contract made by a test helper, or `contractFromJson` given a broad type argument, names no capability. Type it with the emitted `Contract` type from `contract.d.ts`, or, for a contract built by hand, intersect its type with one whose `requiredCapabilities` lists the keys the contract requires, `conn.interactiveTransactions` among them.
@@ -19,7 +19,7 @@ changes:
 
 ## `transaction-needs-driver-capabilities`
 
-For every file matched by `detection` that lists the capabilities of a MySQL, MariaDB or SQLite contract in an extension, its example projects or its test projects, and does not already list `conn.interactiveTransactions`, add the driver's list beside the database's list, then run `prisma contract emit`:
+In every file matched by `detection` in an extension, its example projects or its test projects, check each capability list of a MySQL, MariaDB or SQLite contract on its own; a file can hold several lists, or import the driver's list for another one. Leave a list that already includes the driver's list or `conn.interactiveTransactions`. To every other list, add the driver's list beside the database's list, then run `prisma contract emit`:
 
 - In a Prisma schema's `capabilities` block, add `+mysqlDriver` after `+mysql8_4`, `+mariadbDriver` after `+mariadb10_11`, or `+sqliteDriver` after `+sqlite3_38`.
 - In `requiredCapabilities`, in `defineContract` or in the config's `contract: { path, requiredCapabilities }` entry, add `...mysqlDriver`, `...mariadbDriver` or `...sqliteDriver`, and add that name to the file's import from the same module as the database's list (`@prisma/orm-mysql/contract-builder` or `@prisma/orm-mysql/config`, and the same for MariaDB and SQLite).
@@ -38,7 +38,7 @@ Code that never calls `transaction()` is not affected; the driver's list is stil
 
 Type-check the project, including its tests, and fix every error whose message names `` `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions` ``. The files `detection` matches are only a hint: the contract's type is often written in one file, such as a helper that builds the client, and `transaction()` called in another, so follow each error to where the contract is typed:
 
-- If the contract comes from an emitted `contract.json`, give `contractFromJson` the emitted type: `contractFromJson<Contract>(contractJson)`, with `import type { Contract } from './contract.d'` (the path of the emitted `contract.d.ts`). Its list names `conn.interactiveTransactions` once the source lists the driver's capabilities (see `transaction-needs-driver-capabilities`).
+- If the contract comes from an emitted `contract.json`, give `contractFromJson` the emitted type: `contractFromJson<Contract>(contractJson)`, with `import type { Contract } from './contract.d.js'`, as `prisma orm init` writes it (the path of the emitted `contract.d.ts`). Its list names `conn.interactiveTransactions` once the source lists the driver's capabilities (see `transaction-needs-driver-capabilities`).
 - If the contract is built by hand or by a helper, and its `requiredCapabilities` includes `'conn.interactiveTransactions'`, intersect its type with one that names the keys it requires:
 
   ```ts
