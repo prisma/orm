@@ -79,7 +79,7 @@ The registry resolves all three by giving the system one place that knows which 
 
 ## The registry primitive
 
-An entry names a `type` literal and carries a validator describing the entry's `options`. It may also name the access method an index of the type is created with, and traits that the codec of every column an index of the type covers must carry.
+An entry names a `type` literal and carries a validator describing the entry's `options`. It may also name the access method an index of the type is created with, traits that the codec of every column an index of the type covers must carry, and whether an index of the type keeps its columns in an order.
 
 ```ts
 type IndexTypeEntry<TOptions> = {
@@ -87,10 +87,13 @@ type IndexTypeEntry<TOptions> = {
   readonly options: StandardSchemaV1<TOptions, unknown>;
   readonly accessMethod?: string;
   readonly columnTraits?: readonly string[];
+  readonly ordered?: boolean;
 };
 ```
 
 The contract build checks `columnTraits` through the contract's codec lookup, beside the options, and refuses an index over a column whose codec lacks one with `CONTRACT.INDEX_INVALID`. A column whose codec the contract's codec lookup does not know never reaches this check: the build refuses it earlier, with `CONTRACT.CODEC_DESCRIPTOR_MISSING`. Postgres's `fullText` type requires `textual`, so a full-text index written through the general index API cannot cover a number column.
+
+`ordered: true` says the type's access method keeps the index's columns in an order, so a column of an index of the type may carry a `direction` or a `nulls` placement. Without it the type is unordered, and the contract build refuses an index of the type that has such a column with `CONTRACT.INDEX_INVALID`, naming the index, the type and the column, because the database would refuse the index. An index without `type` is not checked by this rule. Of Postgres's types only `btree` sets `ordered`; `hash`, `gin`, `gist`, `spgist`, `brin` and `fullText` do not. A `fullText` index with an ordered column is refused earlier, by the target's own full-text check, because the index is built over a search document rendered from its weight groups, so a direction or a `nulls` placement on a column would be dropped. The Postgres Prisma 7 binding reads the same flag: `sort` in a Prisma 7 schema is refused on an index type that does not set it.
 
 ### Access methods and the types a target converts
 
@@ -137,6 +140,7 @@ At the seam, the lowering builds the per-contract registry from the definition's
 - Unregistered `type` literals.
 - `options` that fail the registered validator (missing required keys, wrong types, extra keys *if* the registrant opted into `'+': 'reject'`).
 - `options` set without `type`.
+- A column with a `direction` or a `nulls` placement on an index whose type does not set `ordered`.
 
 Errors fire at authoring time — at the line that wrote the offending model — not when a downstream consumer loads the emitted `contract.json`.
 
