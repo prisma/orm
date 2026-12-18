@@ -260,7 +260,7 @@ Mongo timestamps the ORM fills: in PSL, write `createdAt DateTime @onCreate(now(
 
 ## Workflow — Add an extension-typed scalar (pgvector)
 
-The concept: an extension contributes a namespace (`pgvector.*`) plus two descriptor flavours — a *control* descriptor for the config and a *pack* descriptor for the TS builder. Register the control descriptor in `ormConfig`'s `extensions` (array form). If you're authoring with the TS builder, also register the pack descriptor in `defineContract.extensions` (record form). Then reference the namespaced constructor from the contract.
+The concept: an extension package contributes a namespace (`pgvector.*`) plus two descriptor flavours — a *control* descriptor for the config and a *pack* descriptor for the TS builder. Register the control descriptor in `ormConfig`'s `extensions` (array form). If you're authoring with the TS builder, also register the pack descriptor in `defineContract.extensions` (record form). Then declare the PostgreSQL extension the type needs, and reference the namespaced constructor from the contract. The package declares no PostgreSQL extension: the application's contract does, in the schema it chooses.
 
 `prisma.config.ts`:
 
@@ -289,6 +289,8 @@ capabilities {
   +postgresDriver
 }
 
+extension vector {}
+
 model Document {
   id        Int                          @id @default(autoincrement())
   content   String
@@ -296,7 +298,19 @@ model Document {
 }
 ```
 
-Emit. The named-type lowering puts `vector(1536)` on the column and the type map in `contract.d.ts` carries the right TS type.
+Emit. The named-type lowering puts `vector(1536)` on the column and the type map in `contract.d.ts` carries the right TS type. The planner creates the extension (`CREATE EXTENSION IF NOT EXISTS "vector" WITH SCHEMA "public"`) before the table, and `db sign` / `db verify` check it is there. Without `extension vector {}`, the first migration fails inside its transaction with PostgreSQL's `type "vector" does not exist`, and nothing is committed. In `contract.ts`, return `entities: [extension('vector')]` from the `defineContract` callback, with `extension` from `@prisma/orm-postgres/contract-builder`.
+
+Where the extension goes is the declaration's namespace:
+
+| Declaration | Where the extension is created and checked |
+| --- | --- |
+| `extension vector {}` | schema `public` |
+| `namespace extensions { extension vector {} }` | schema `extensions`, created first |
+| `namespace unbound { extension vector {} }` | no schema named: wherever the connection's search path puts it; verification accepts any schema on the search path except Prisma's own `prisma` |
+
+Columns name the type with no schema (`vector(1536)`), so the extension's schema must be on the search path of every connection, the migration connection included. With a named namespace such as `extensions`, add that schema to the search path (for example `ALTER ROLE <role> SET search_path = "$user", public, extensions`); `db verify` does not check this, and a `CREATE TABLE` or a query on a connection without it fails with `type "vector" does not exist`. On Supabase, whose roles have `extensions` on the search path, use `namespace extensions` or `namespace unbound`.
+
+For PostGIS and citext, write the declaration inside a namespace block (`namespace unbound { extension postgis {} }`), not at the top level: a top-level block named `postgis` or `citext` hides the package's `postgis.Geometry` or `citext.Citext`, and emit fails with `PSL_UNSUPPORTED_NAMED_TYPE_CONSTRUCTOR` or `PSL_UNRESOLVED_REFERENCE`.
 
 If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 
