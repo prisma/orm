@@ -1,5 +1,7 @@
 # ADR 348 — Migration intent is stated on the command line, not in the contract
 
+**Status:** Accepted
+
 ## Decision
 
 When a change between two contracts could mean more than one thing, the user says which on the command line, in the names of their contract:
@@ -11,7 +13,7 @@ prisma db update --rename Profile:User --delete Legacy --allow User
 
 - **Four verbs over the contract's own names.** `--rename` keeps data under a new name (a namespace, model, field, enum value or value object field). `--delete` consents to losing a subject's data. `--convert` answers a type change, or a changed discriminator value, by keeping the data. `--backfill` asks for a step that fills a field that has become required. `db update` adds `--allow`, consent to an operation that changes who can read or write a model's data.
 - **Statements never enter the contract.** They are not part of `contract.json` or its hashes. For `migration plan` the written migration is the record of what was meant; for `db update`, the database is.
-- **The planner never guesses.** A model, field or enum value with the same name on both sides is the same thing, and the planner does not infer a rename from storage or from similar shapes. A change that would lose data is planned only when a statement covers it. Each uncovered loss becomes a question: in a terminal the command asks it, and the answer is the same statement; where nobody can answer, the command fails and prints the flags that answer it.
+- **The planner never guesses a rename.** A model, field or enum value with the same coordinate on both sides is the same thing ([ADR 324](<./ADR 324 - The same coordinate is the same object.md>)), and the planner does not infer a rename from similar shapes. ADR 324's one exception is MongoDB, where a model that no statement and no name pairs is paired by the collection it keeps. A change that would lose data is planned only when a statement covers it. Each uncovered loss becomes a question: in a terminal the command asks it, and the answer is the same statement; where nobody can answer, the command fails and prints the flags that answer it.
 - **No value or expression on the command line.** `--convert` and `--backfill` write a placeholder into `migration.ts` where the conversion or the value goes, and the user writes it there.
 - **One meaning for both commands.** `migration plan` and `db update` share the planner, so a statement means the same to both; `db update` is a migration planned in memory and applied at once. `--convert` of a field and `--backfill` need a slot in a migration file, so `db update` refuses them (`MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE`).
 - **A statement that cannot be used is an error.** A name that does not resolve in the origin or destination contract, a rename onto an existing name, a statement a control policy forbids, or a consent that answers no question all fail before anything is written or applied.
@@ -22,7 +24,7 @@ prisma db update --rename Profile:User --delete Legacy --allow User
 
 The two contracts cannot say whether a model that is gone was renamed or meant to be deleted, or whether a type change should keep the data. Something has to say it, and the user is the only one who knows.
 
-A statement applies to one planning run. Nothing has to be left in the source afterwards, and nothing has to track whether every environment has used it: the migration file carries the operations it produced, and `db update` runs only against a development database.
+A statement applies to one planning run. Nothing has to be left in the source afterwards, and nothing has to track whether every environment has used it: the migration file carries the operations it produced, and `db update` applies at once and keeps no migration file, so its statements apply to that one run and leave nothing for another environment to replay.
 
 The user writes the names they wrote in the contract source, never storage names, SQL or literal values, because the contract source is the vocabulary they work in. A conversion or a fill value needs the expressiveness of the migration file, which is where the hand-written route already is; a statement is a shorthand for what a user could write in `migration.ts` by hand, and that route stays.
 
@@ -41,3 +43,5 @@ Refusing to guess keeps planning deterministic and makes data loss something a p
 - **A conversion expression or a fill value on the command line,** such as `--convert User.age:"nullif(trim($value),'')::integer"` or `--fill 0`. Users cannot be expected to type SQL into a shell, and a JSON literal has no types, which reopens the gap the data-type and cast design closes for defaults ([ADR 254](<./ADR 254 - Data types and casts.md>)).
 - **`--placeholder` in place of `--convert`.** It names the mechanism, not the intent, and would let the planner never do more of the work without changing the flag.
 - **A blanket `--confirm` for every destructive change.** It consents to losses the user has not seen; `--delete` names each subject.
+
+What would reopen this decision: none is recorded.

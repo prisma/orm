@@ -28,8 +28,7 @@ The database stores a contract signature:
 - the runner refuses to apply an edge if the signature does not match `fromHash`
 
 The planner computes edges by diffing contracts:
-- for the MVP we support additive changes
-- renames, deletions and conversions are stated on the command line as statements (`--rename <old>:<new>`, `--delete`, `--allow`, `--convert`, `--backfill`), which never enter the contract or the edge, so planning stays deterministic ([Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements))
+- renames, deletions, conversions and backfills are stated on the command line as statements (`--rename <old>:<new>`, `--delete`, `--convert`, `--backfill`), and `db update` takes `--allow` for a change to who can read or write a model's data; statements never enter the contract or the edge, so planning stays deterministic ([Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements))
 
 The runner applies edges with safety controls:
 - advisory lock per database
@@ -82,7 +81,7 @@ The storage overhead is minimal (contracts are small JSON files) while providing
 
 ### Planner responsibilities
 - compute minimal, deterministic ops for a pair of contracts
-- refuse a change that would lose data unless a statement covers it
+- plan a change that would lose data only when a statement covers it; otherwise ask, or fail where nobody can answer
 - include required supporting operations such as equality indexes for foreign keys
 
 ### Runner responsibilities

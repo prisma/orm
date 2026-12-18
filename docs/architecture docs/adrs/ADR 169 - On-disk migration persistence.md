@@ -57,9 +57,9 @@ Migrations are directed edges in a graph where nodes are contract hashes and edg
 
 **Ordering**: `findPath(graph, source, target)` uses BFS shortest-path to determine the migration sequence between any two contract hashes. This tolerates cycles (e.g., `C1 → C2 → C1 → C3`) — the pathfinder selects the shortest route.
 
-**Target resolution**: `findLeaf(graph)` finds the unique node reachable from `EMPTY_CONTRACT_HASH` that has no outgoing edges. If the graph has multiple branch tips (divergent branches), `findLeaf` throws `AMBIGUOUS_TARGET`. If the graph has cycles with no exit node (e.g., `C1 ↔ C2`), it throws `NO_TARGET` with guidance to use `--from`.
+**Target resolution**: every command resolves its origin and its destination from a ref, the emitted contract, the database's contract signature or an explicit flag, never from the graph's shape. The graph has no canonical history: it may have several roots and several tips, a migration whose `from` was deleted, and cycles, and none of these is an error. See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
 
-**Branch detection**: Two migrations sharing the same `from` hash that target different `to` hashes create divergent branches, detected as `AMBIGUOUS_TARGET`. This is a hard error requiring explicit resolution — the system never silently picks a winner.
+**Branches**: two migrations from one contract to different contracts are two branches. They are a legal shape; a command acts on the branch its target names.
 
 **Ref-based targeting**: Named refs map environment names (e.g., `staging`, `production`) to a `(hash, invariants)` tuple. Storage is per-file: `migrations/refs/<name>.json`, each file carrying `{ hash, invariants: string[] }`. When a ref is provided via `--to`, `migration status` and `migrate` use the ref hash as the structural target *and* compute `effectiveRequired = ref.invariants − contract signature.invariants` to drive invariant-aware routing through `findPathWithInvariants`. This allows commands to work on divergent graphs by selecting a specific branch and additionally requires the selected path to apply the named data invariants. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
 
@@ -141,6 +141,12 @@ Rejected because: timestamps cannot detect branches (two developers plan at 10:0
 Assign monotonically increasing numbers to migrations.
 
 Rejected because: sequence numbers require coordination (who assigns the next number?), which conflicts with offline, independent planning. Two developers both get "sequence 2" with no structural way to detect the conflict.
+
+### One history from the empty contract to a single tip
+
+Treat the graph as one history: walk from the empty contract to the one contract with no outgoing migration, and refuse a graph with several tips, a missing first migration or a dangling `from`.
+
+Rejected because: users delete migrations that no longer serve anyone, environments start at contracts other than the empty one, and rollbacks make cycles, so every one of those shapes is normal. A command that guessed its target from the graph's shape would act on the wrong contract as soon as there were two branches. Targets are always an input.
 
 ## References
 

@@ -1,4 +1,4 @@
-# Source-test inventory — port-all-tests
+# Source-test inventory
 
 The scope of the ported corpus; the rules for porting are in [`PORTING.md`](./PORTING.md). Every suite below carries an in/out-of-scope verdict; the in-scope rows are the porting work-list. Counts were measured on the pinned checkouts:
 

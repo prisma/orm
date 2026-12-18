@@ -55,11 +55,11 @@ Notes: Prisma 8 PSL lowercases table names (model `User` → table `user`) but k
 
 ## Exceptions
 
-- `relation_link_test` matrices of `writes/nested_mutations/already_converted/nested_update_many_inside_update.rs` and `nested_delete_many_inside_update.rs`: by owner decision (2026-11-12), an exception to the matrix rule in [`PORTING.md`](./PORTING.md), each test is ported against one representative variant of its relation shape (parent id simple, child id simple, child references the parent's id; the junction for many-to-many), with the parent found by its id. Nested filtered writes do not depend on the key's shape, and composite keys are covered by the many-to-many integration tests in `test/sql-orm-client/`. The other variants are listed in the suites' `non-ported/` files. The four representative schemas live in `engines/writes/nested_mutations/_fixture/` and are shared by the suites under `nested_mutations/`.
+- `relation_link_test` matrices of `writes/nested_mutations/already_converted/nested_update_many_inside_update.rs` and `nested_delete_many_inside_update.rs`: by owner decision (2026-11-12), an exception to the rule against under-porting a matrix ([`PORTING.md`](./PORTING.md) § No workarounds), each test is ported against one representative variant of its relation shape (parent id simple, child id simple, child references the parent's id; the junction for many-to-many), with the parent found by its id. Nested filtered writes do not depend on the key's shape, and composite keys are covered by the many-to-many integration tests in `test/sql-orm-client/`. The other variants are listed in the suites' `non-ported/` files. The four representative schemas live in `engines/writes/nested_mutations/_fixture/` and are shared by the suites under `nested_mutations/`.
 
 ## Roll-up
 
-_Totals are finalised at project close-out. Live progress is tracked in the checklist corpus._
+_Progress is tracked in the [checklist corpus](./checklists/README.md); count the totals from it._
 
 | Corpus | Ported & passing | Ported & failing (`test.fails`) | Non-portable |
 | --- | --- | --- | --- |

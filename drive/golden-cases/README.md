@@ -1,6 +1,6 @@
 # Golden-case library
 
-Canonical Drive briefs with co-located acceptance sets and pre-written QA plans. The `run-one-brief` harness (the `drive-judge-harness` skill in [prisma/ignite](https://github.com/prisma/ignite/tree/main/skills/.pilot/drive-judge-harness)) spawns an orchestrator run on a brief; the resulting natively-instrumented trace accretes the corpus the LLM judge (TML-2736) calibrates against, and the acceptance set + QA plan supply the Tier-1 correctness signal (validation gates + QA run + judge intent).
+Canonical Drive briefs with co-located acceptance sets and pre-written QA plans. The `run-one-brief` harness (the `drive-judge-harness` skill in [prisma/ignite](https://github.com/prisma/ignite/tree/main/skills/.pilot/drive-judge-harness)) spawns an orchestrator run on a brief; the trace the run records adds to the corpus the LLM judge (TML-2736) is calibrated against, and the acceptance set and QA plan say whether the run was correct (validation gates, the QA run and the judge's verdict on intent).
 
 ## Anatomy of a case
 
@@ -8,7 +8,7 @@ Each `<case-slug>/` directory holds:
 
 | File | Role |
 |---|---|
-| `case.json` | Machine-readable metadata. The harness reads `slug`, `title`, `shape`, `recommended_model`, `summary`. Real-history cases also carry `source` (`linear` id + `prs` + `merge_shas`) and `base_sha` — the harness loader ignores the extra fields today; the experiment-engine slice will wire `base_sha` into a checkout. |
+| `case.json` | Machine-readable metadata. The harness reads `slug`, `title`, `shape`, `recommended_model`, `summary`. Real-history cases also carry `source` (`linear` id + `prs` + `merge_shas`) and `base_sha` — the harness loader ignores the extra fields; running a case at its `base_sha` is part of the unbuilt experiment engine (TML-2737). |
 | `brief.md` | The Drive entry-point — the work description an orchestrator runs. For real-history cases this is the task **as posed** (the Linear ticket), solution-scrubbed so the run still has to do the design/planning work. |
 | `acceptance.md` | The acceptance set: expected triage verdict, expected outcome / requirements, and the **correctness oracle**. |
 | `reference.md` | _(real-history cases)_ The **known-good output** — the merged PR(s) by SHA, a prose description of what the shipped solution did, and why it's the reference standard. The output itself is fetchable via `git diff <base_sha> <merge_sha>`. |

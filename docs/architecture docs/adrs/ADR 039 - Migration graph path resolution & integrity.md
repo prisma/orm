@@ -70,11 +70,8 @@ Not a conflict with reconstruction:
 ### Integrity checks on load
 
 - **Same source and target check**: a self-edge (`from == to`) is rejected with `MIGRATION.SAME_SOURCE_AND_TARGET` unless the migration carries at least one `data`-class operation. Self-edges with data ops are first-class (pure data migrations on the current contract hash). See [ADR 001 §Self-edges](ADR%20001%20-%20Migrations%20as%20Edges.md) and [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
-- **Cycle detection**: DFS with color marking, reported as `WARN_MIG_GRAPH_CYCLE` for diagnostics. Cycles are tolerated at runtime — BFS pathfinding uses visited-state tracking to avoid infinite loops (see §Path computation below). See ADR 169 §3.
-- **Parallel edge policy**: two edges with same `(from, to)` but different `opsHash` require label `parallel-ok`, else `ERR_MIG_GRAPH_PARALLEL_EDGE`
-- **Orphan edge detection**: edges unreachable from any genesis or that lead to no declared target are flagged as `WARN_MIG_ORPHAN_EDGE` (excludes edges marked `archived: true`)
-- **Dangling target detection**: `to` with no inbound edges and not a genesis is `ERR_MIG_GRAPH_DANGLING_TARGET`
-- **Genesis set**: `{EMPTY_DB_HASH}` plus declared baselines labeled `baseline`
+- **No shape checks.** Loading reports no cycle, orphan edge, dangling target or missing root. A graph may have no root, one or many; no tip, one or many; a `from` whose migration was deleted; and cycles, such as a rollback. All of these are normal: deleting migrations that no longer serve anyone is expected, and an environment can start at any contract. BFS pathfinding tracks visited states, so cycles cannot loop it (see §Path computation below). See [Migration System § Graph-based ordering](../subsystems/7.%20Migration%20System.md#graph-based-ordering).
+- **Parallel edges**: two migrations with the same `from` and `to` are both kept; the tie-break below orders them.
 
 ### Path computation
 
@@ -110,13 +107,12 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 
 ### Orphans and parallel edges policy
 
-- Orphans are warnings by default and can be enforced as errors in CI
-- Parallel edges are allowed only with `parallel-ok` labels and deterministic preference via tie-break
+- An edge no command's origin reaches is not an error; it is simply not on any path a command takes.
+- Parallel edges are allowed, and the tie-break decides which one a path takes.
 
 ### Diagnostics
 
 - Stable error codes with minimal subgraph rendering and remediation suggestions
-- `migrate graph lint` and `migrate graph prune` commands surface issues and clean up orphans
 
 ## Consequences
 

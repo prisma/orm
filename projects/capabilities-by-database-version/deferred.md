@@ -5,7 +5,7 @@ Every entry recorded here during the project now has a Linear ticket, or was dro
 | Entry | Outcome |
 | --- | --- |
 | A contract source given no capabilities is not refused | Filed: TML-4162 |
-| What the ORM client does without interactive transactions | Dropped: every driver provides `conn.interactiveTransactions` (`packages/3-targets/*/3-driver/src/core/capabilities.ts`); the decision belongs with the first driver that does not |
+| What the ORM client does without interactive transactions | Dropped: every driver provides `conn.interactiveTransactions` (`packages/3-targets/**/3-driver/src/core/capabilities.ts`); the decision belongs with the first driver that does not |
 | `init` writes the newest version, not the server's | Filed: TML-4163 |
 | The CLI's general advice after a drift guesses the workflow | Covered: TML-4002 |
 | The database refusal travels as a schema issue | Filed: TML-4164 |
