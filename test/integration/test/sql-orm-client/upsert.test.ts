@@ -53,7 +53,7 @@ describe('integration/upsert', () => {
         const upserted = await users.upsert({
           create: { id: 3, name: 'Bob Create', email: 'bob@example.com', invitedById: null },
           update: { name: 'Bob Updated' },
-          conflictOn: { email: 'bob@example.com' },
+          conflictOn: ['email'],
         });
 
         expect(upserted).toEqual({
@@ -113,7 +113,7 @@ describe('integration/upsert', () => {
         const created = await tags.upsert({
           create: { name: 'typescript' },
           update: { name: 'typescript' },
-          conflictOn: { name: 'typescript' },
+          conflictOn: ['name'],
         });
 
         expect(created.id).toEqual(expect.any(String));
@@ -123,7 +123,7 @@ describe('integration/upsert', () => {
         const updated = await tags.upsert({
           create: { name: 'typescript' },
           update: { name: 'typescript-updated' },
-          conflictOn: { name: 'typescript' },
+          conflictOn: ['name'],
         });
 
         expect(updated.id).toBe(created.id);

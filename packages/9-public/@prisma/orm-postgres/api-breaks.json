@@ -4201,5 +4201,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "ea8723d71ad57275",
     "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1e895b04c2a5e84e",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   }
 ]

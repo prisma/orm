@@ -542,14 +542,12 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'auto-baseline with extension pack keeps the extension space emit pinned apart from app bundles (pgvector)',
+      'auto-baseline with pgvector composed writes only the app bundle, since pgvector carries no contract space',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupExtensionJourney(connectionString, createTempDir);
           expect((await runContractEmit(ctx)).exitCode).toBe(0);
-          expect(existsSync(join(ctx.testDir, 'migrations', 'pgvector', 'refs', 'head.json'))).toBe(
-            true,
-          );
+          expect(existsSync(join(ctx.testDir, 'migrations', 'pgvector'))).toBe(false);
 
           const plan = await runMigrationPlan(ctx, ['--name', 'initial', '--json']);
           expect(plan.exitCode).toBe(0);

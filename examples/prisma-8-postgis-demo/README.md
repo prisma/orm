@@ -289,9 +289,10 @@ export const contract = contractFromJson<Contract>(contractJson);
 export const db = postgres({ contract, extensions: [postgis] });
 ```
 
-The control descriptor declares `CREATE EXTENSION IF NOT EXISTS postgis`
-as a database dependency, so `prisma db init` enables PostGIS for
-you on first use. The runtime descriptor registers the `pg/geometry@1`
+The application's contract declares the PostgreSQL extension
+(`extension postgis {}` in `src/prisma/contract.prisma`, which means schema
+`public`), so `prisma db init` and the migrations create it before the tables
+that use its `geometry` type. The runtime descriptor registers the `pg/geometry@1`
 codec and the geospatial query operations (`distance`, `distanceSphere`,
 `dwithin`, `contains`, `within`, `intersects`, `intersectsBbox`).
 

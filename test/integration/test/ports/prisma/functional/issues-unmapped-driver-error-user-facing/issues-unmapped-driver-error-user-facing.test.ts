@@ -135,7 +135,7 @@ describe('ports/prisma/functional/issues-unmapped-driver-error-user-facing', () 
           const error = await db.orm.public.User.upsert({
             create: { id: 'u1', email: 'alice@example.com', name: 'Alice' },
             update: { name: 'Alice' },
-            conflictOn: { email: 'alice@example.com' },
+            conflictOn: ['email'],
           }).catch((e) => e);
 
           expect(SqlQueryError.is(error)).toBe(true);

@@ -169,29 +169,25 @@ pgvector (whose contract declares only `vector(N)` under `storage.types`) is the
 
 ```text
 migrations/
-├── 20260508T0942_user_init/         ← app-space migration (today's convention)
-│   ├── manifest.json
-│   ├── ops.json
-│   └── contract.json
-├── cipherstash/                     ← extension-space root
-│   ├── contract.json                 ← pinned current contract
-│   ├── contract.d.ts                 ← pinned current typings
+├── app/                             ← application space
+│   ├── refs/head.json
+│   └── 20260508T0942_user_init/
+│       ├── migration.json
+│       └── ops.json
+├── cipherstash/                     ← extension space, pinned by the framework
 │   ├── refs/head.json                ← pinned head ref (hash + invariants)
 │   └── 20260601T0000_install_eql_bundle/
-│       ├── manifest.json
-│       ├── ops.json
-│       └── contract.json
-└── pgvector/
-    ├── contract.json
-    ├── contract.d.ts
-    ├── refs/head.json
-    └── 20240601T0000_install_vector/
-        └── …
+│       ├── migration.json
+│       └── ops.json
+└── snapshots/                       ← contract snapshot store, shared by every space
+    └── <storage hash>/
+        ├── contract.json
+        └── contract.d.ts
 ```
 
-App-space's current `contract.json` continues to live at the project root (today's convention preserved). Extension-space contracts live as *pinned mirrors* under `migrations/<space-id>/`. The asymmetry is deliberate: app-space is the user's authoring surface; extension-space contracts are framework-owned mirrors of state authored elsewhere.
+The application's current `contract.json` lives where the project emits it. An extension space's folder holds its head ref and its migrations; the contract a head ref or a migration names is read from the snapshot store under `migrations/snapshots/`, keyed by storage hash. The asymmetry is deliberate: the application space is the user's authoring surface; an extension space's files are framework-owned mirrors of state authored elsewhere.
 
-The framework owns the pinned files: every `migrate` invocation overwrites them from each loaded extension's descriptor `contractSpace` values, alongside materialising any new migration directories. The user reviews the resulting diff in their PR.
+The framework owns the pinned files. `contract emit` and `migration plan` write them from each configured extension's descriptor `contractSpace` values: the head ref, the head contract's snapshot, and any migration directory not yet on disk. They also remove the folder of a space no configured extension has with a contract space any more, when the folder holds `refs/head.json`, which marks it as one the framework wrote; a folder without it, such as a user's `migrations/seeds/`, is never removed. Each such folder is first renamed to a hidden name, which takes it out of the loader's view at once, then deleted, so a deletion that fails part way leaves only the hidden folder, which the next run deletes. Snapshots stay, as every migration's do. The user reviews the resulting diff in their PR.
 
 Space identifiers are constrained to `[a-z][a-z0-9_-]{0,63}` (filesystem-safe and round-trippable through path manipulation). The Prisma contract space's name, `_prisma`, is outside that pattern and never names a folder: it is not in the user's repository ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
 
@@ -208,7 +204,7 @@ The signature table was a single-row table keyed by `id`. It becomes one row per
 Three properties hold:
 
 1. **The signature is the truth-of-record** for the live database's per-space applied state.
-2. **The set of signature rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma contract space's row counted as declared. Mismatches surface as verifier errors with clear remediation.
+2. **The set of signature rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma contract space's row counted as declared. The commands that write signatures keep it true. A row of a space the project used to have is a *leftover row*: its space is not in the aggregate, and the contract it records is in the repository's snapshot store. Every successful runner apply (in `db init`, `db update` and `db migrate`, including a run that only records the database's policies) and every `db sign` that signs every space remove each leftover row in the same write, under the same lock, only while it still holds the hash the command read, and never the Prisma contract space's row. Removing a row drops nothing the space created; a space with no row is at the empty contract. A `db migrate` that calls no runner ("Already up to date"), a failed apply, and a `db sign` in which a space fails verification remove nothing, so until the next write the row stays, and `db verify` passes and names it. A row that another process changed after the command read it is left, and so is every row on MySQL, MariaDB and MongoDB when the removal fails after the apply committed: the command succeeds and names the rows it did not remove. A row whose contract the repository never held is an *orphan row*, not a leftover row: another version of the project sharing the database may own it. `db verify` reports it and `db init` and `db update` refuse it, in a dry run too, with advice naming both ways it arises: another version of the project uses the database, or the snapshot under `migrations/snapshots/<hash>/` is missing.
 3. **A signature never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's signature advances or none does. The Prisma contract space's signature is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On a target whose DDL is not, a space's signature advances only after its operations ran and its schema verified.
 
 ### Per-space planner, runner, verifier
@@ -252,7 +248,7 @@ At family-create time the framework asserts `hash(canonicalize(descriptor.contra
 
 ### What apply-time does not need
 
-Once `migrate` has run, the user's repo carries everything `db init` / `db apply` / `db verify` need: app-space `contract.json` at the project root, plus pinned per-space `contract.json` / `contract.d.ts` / `refs/head.json` and migration directories under `migrations/<space-id>/`. Apply-time and verify-time paths read **only** the user's repo for these spaces — they never import an extension descriptor module. The Prisma contract space is read from the target descriptor, which is always loaded when migrations are applied because the runner is in the target package. This is what makes the system work in CI / production environments where the extension package may not even be installed:
+Once `contract emit` or `migrate` has run, the user's repo carries everything `db init` / `db apply` / `db verify` need: the application's `contract.json`, each extension space's `refs/head.json` and migration directories under `migrations/<space-id>/`, and the contracts they name in the snapshot store under `migrations/snapshots/`. Apply-time and verify-time paths read **only** the user's repo for these spaces — they never import an extension descriptor module. The Prisma contract space is read from the target descriptor, which is always loaded when migrations are applied because the runner is in the target package. This is what makes the system work in CI / production environments where the extension package may not even be installed:
 
 ```bash
 $ rm -rf node_modules/@internal/extension-cipherstash
@@ -273,9 +269,9 @@ $ prisma-next migrate     # ✗ MIGRATION.EXTENSION_DESCRIPTOR_NOT_FOUND
 
 | Kind | Cause |
 |---|---|
-| `declaredButUnmigrated` | Extension declared in `extensions` but no pinned `contract.json` on disk. |
-| `orphanSignature` | Contract signature row for a space not in `extensions`. |
-| `orphanPinnedDir` | Pinned `migrations/<space-id>/` directory for a space not in `extensions`. |
+| `declaredButUnmigrated` | Extension declared in `extensions` but no pinned folder on disk. |
+| `orphanSignature` | Contract signature row for a space not in `extensions` whose contract the repository does not hold. A row whose contract it holds is a leftover row, which the next signature write removes. |
+| `orphanPinnedDir` | `migrations/<space-id>/` directory for a space not in `extensions`. `contract emit` removes it when it holds `refs/head.json`; any other such directory the user moves by hand. |
 | `hashMismatch` | Signature row's hash differs from pinned contract's hash (or descriptor's hash, depending on which side is being checked). |
 | `invariantsMismatch` | Pinned contract's required invariants are not all in the signature row's applied invariants set. |
 
@@ -364,7 +360,7 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 
 ### Non-goals (deferred)
 
-- **Extension removal semantics.** Removing an extension from `extensions` while user schema still depends on extension-installed types (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`). No command removes a contract space: the migration loader refuses its leftover folder under `migrations/`, and the verifier reports its leftover contract signature row as an error. Removing one by hand, by deleting the folder and the signature row, is safe only when nothing in the application's own contract or database depends on objects the space installed, or the application declares those objects itself. Tables and columns the space installed stay in the database, and `db verify --strict` reports them as extras until they are dropped or declared in the application's contract.
+- **Dropping what a removed extension created.** Removing an extension from `extensions` removes its space: `contract emit` removes its pinned folder, and the next command that writes signatures removes its signature row (property 2). Nothing drops what the space created. Tables and columns it installed stay in the database, owned by nobody, and `db verify --strict` reports them as extras until the application declares them in its own contract or drops them with its own migration. Removing an extension while the application's schema still depends on objects it installed (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`) is safe only when the application declares those objects itself. Moving a space to the empty contract through the runner is not offered: the empty contract is a placeholder hash, never a destination, and a plan synthesised from a space's last contract would miss what its migrations created outside that contract.
 - **Codec-id-changed lifecycle event.** When a user upgrades an extension in a way that changes a codec ID (`cipherstash:string@1` → `@2`), the codec needs a way to emit a "rotate" migration op. Cleanly extends the existing event vocabulary; deferred until needed.
 - **Cross-space dependencies as a first-class concept.** Convention-based ordering (extensions first, app-space second) is sufficient for v1 given the fixed apply order.
 - **Cross-space codec hooks.** Codec-emitted ops are app-space-bound by API shape — the hook signature has no parameter for cross-space context. See [ADR 213](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md).

@@ -26,7 +26,6 @@ import {
   sqlTypeLookupsOf,
   subjectsOfCalls,
   type TargetRefusal,
-  thenEmit,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
@@ -62,10 +61,7 @@ import { ownEntry } from '../own-entry';
 import { PostgresRlsPolicy } from '../postgres-rls-policy';
 import { postgresNodeStorageCoordinate } from '../schema-ir/node-storage-coordinate';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
-import {
-  knownExtensionLocation,
-  PostgresExtensionSchemaNode,
-} from '../schema-ir/postgres-extension-schema-node';
+import { PostgresExtensionSchemaNode } from '../schema-ir/postgres-extension-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind, type SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
@@ -293,10 +289,6 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       POSTGRES_RESERVED_SCHEMAS,
     );
     if (reservedSchemas.length > 0) return plannerFailure(reservedSchemas);
-    const packExtensions = extensionsDeclaredByPacks(options);
-    if (packExtensions.length > 0) {
-      return plannerFailure(packExtensions);
-    }
 
     // The one combined tree diff drives the whole plan: relational findings
     // become structural DDL via `planIssues`, policy findings become RLS ops
@@ -1202,50 +1194,11 @@ function retainUnownedExtras(
     if (node === undefined) return true;
     const coordinate = postgresNodeStorageCoordinate(node);
     if (coordinate === undefined) return true;
-    if (PostgresExtensionSchemaNode.is(node)) {
-      if (ownership.declaresEntity({ namespaceId: UNBOUND_NAMESPACE_ID, ...coordinate })) {
-        return false;
-      }
-      const location = knownExtensionLocation(node.location);
-      if (location.kind === 'searchPath') return true;
-      return !ownership.declaresEntity({
-        namespaceId: namespaceIdOf(location.schemaName),
-        ...coordinate,
-      });
-    }
+    if (PostgresExtensionSchemaNode.is(node)) return true;
     const ddlSchemaName = issueSchemaName(issue);
     if (ddlSchemaName === undefined) return true;
     return !ownership.declaresEntity({ namespaceId: namespaceIdOf(ddlSchemaName), ...coordinate });
   });
-}
-
-/**
- * Refuses each extension this contract declares in a named namespace that another contract space declares in the unbound namespace: an extension is declared once, and the pack that declares it installs it.
- */
-function extensionsDeclaredByPacks(
-  options: SqlMigrationPlannerPlanOptions,
-): readonly SqlPlannerConflict[] {
-  const { ownership } = options;
-  if (ownership === undefined) return [];
-  return Object.values(options.contract.storage.namespaces).flatMap((namespace) =>
-    namespace.id === UNBOUND_NAMESPACE_ID
-      ? []
-      : Object.keys(namespace.entries['extension'] ?? {})
-          .filter((name) =>
-            ownership.declaresEntity({
-              namespaceId: UNBOUND_NAMESPACE_ID,
-              entityKind: 'extension',
-              entityName: name,
-            }),
-          )
-          .map(
-            (name): SqlPlannerConflict => ({
-              kind: 'unsupportedOperation',
-              summary: `Database extension "${name}" is declared in namespace "${namespace.id}" by this contract, and an extension declares it in namespace "${UNBOUND_NAMESPACE_ID}".`,
-              why: `${thenEmit('Remove this declaration from the contract source')}; then run the command again. The extension that declares database extension "${name}" installs it.`,
-            }),
-          ),
-  );
 }
 
 /**

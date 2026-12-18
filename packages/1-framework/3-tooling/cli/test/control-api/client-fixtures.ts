@@ -85,12 +85,14 @@ export function createMockComponents() {
       },
       timings: { total: 10 },
     }),
-    signSpaces: async ({ spaces }: { readonly spaces: readonly SpaceToSign[] }) =>
-      spaces.map(({ space, contract }) => ({
+    signSpaces: async ({ spaces }: { readonly spaces: readonly SpaceToSign[] }) => ({
+      outcomes: spaces.map(({ space, contract }) => ({
         status: 'created',
         space,
         contract: { storageHash: contract.storage.storageHash, profileHash: contract.profileHash },
       })),
+      removedSignatures: [],
+    }),
   } as unknown as ControlFamilyInstance<string, unknown>;
 
   const mockHook: EmissionSpi = {

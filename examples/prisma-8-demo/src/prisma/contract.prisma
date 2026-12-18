@@ -5,6 +5,8 @@ capabilities {
   +postgresDriver
 }
 
+extension vector {}
+
 types {
   Embedding1536 = pgvector.Vector(1536)
 }

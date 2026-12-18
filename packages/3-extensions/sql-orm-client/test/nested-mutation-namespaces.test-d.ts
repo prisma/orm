@@ -70,20 +70,29 @@ describe('nested mutations when two namespaces declare the parent model with rel
   });
 });
 
-type ShadowTaskWithoutReporter = Omit<
-  PublicModels['Task'],
-  'discriminator' | 'variants' | 'fields'
+type PublicTask = PublicModels['Task'];
+
+type ShadowTaskWithKeyField = Omit<
+  PublicTask,
+  'discriminator' | 'variants' | 'fields' | 'storage'
 > & {
-  readonly fields: Omit<PublicModels['Task']['fields'], 'reporterId'>;
+  readonly fields: Omit<PublicTask['fields'], 'id'> & {
+    readonly taskId: PublicTask['fields']['id'];
+  };
+  readonly storage: Omit<PublicTask['storage'], 'fields'> & {
+    readonly fields: Omit<PublicTask['storage']['fields'], 'id'> & {
+      readonly taskId: PublicTask['storage']['fields']['id'];
+    };
+  };
 };
 
-type ShadowedWithoutReporter = Omit<Contract, 'domain'> & {
+type ShadowedWithKeyField = Omit<Contract, 'domain'> & {
   readonly domain: Omit<Contract['domain'], 'namespaces'> & {
     readonly namespaces: Contract['domain']['namespaces'] & {
       readonly shadow: Omit<PublicNamespace, 'models'> & {
         readonly models: {
           readonly Project: ShadowProject;
-          readonly Task: ShadowTaskWithoutReporter;
+          readonly Task: ShadowTaskWithKeyField;
         };
       };
     };
@@ -92,27 +101,32 @@ type ShadowedWithoutReporter = Omit<Contract, 'domain'> & {
 
 describe('nested create options when two namespaces declare the target model with different fields', () => {
   test('conflictOn takes the fields of the target model in the namespace of the relation', () => {
-    const inPublic: MutationUpdateInput<ShadowedWithoutReporter, 'Project', 'public'> = {
+    const inPublic: MutationUpdateInput<ShadowedWithKeyField, 'Project', 'public'> = {
+      tasks: (tasks) =>
+        tasks.variant('bug').create({ title: 'Crash' }, { onConflict: 'skip', conflictOn: ['id'] }),
+    };
+    const shadowFieldInPublic: MutationUpdateInput<ShadowedWithKeyField, 'Project', 'public'> = {
       tasks: (tasks) =>
         tasks
           .variant('bug')
-          .create({ title: 'Crash' }, { onConflict: 'skip', conflictOn: ['reporterId'] }),
+          // @ts-expect-error taskId is a field of shadow.Task only
+          .create({ title: 'Crash' }, { onConflict: 'skip', conflictOn: ['taskId'] }),
     };
-    const inShadow: MutationUpdateInput<ShadowedWithoutReporter, 'Project', 'shadow'> = {
+    const inShadow: MutationUpdateInput<ShadowedWithKeyField, 'Project', 'shadow'> = {
       tasks: (tasks) =>
         tasks.create(
-          { id: 1, title: 'Crash', type: 'bug' },
-          { onConflict: 'skip', conflictOn: ['title'] },
+          { taskId: 1, title: 'Crash', type: 'bug' },
+          { onConflict: 'skip', conflictOn: ['taskId'] },
         ),
     };
-    const reporterInShadow: MutationUpdateInput<ShadowedWithoutReporter, 'Project', 'shadow'> = {
+    const publicFieldInShadow: MutationUpdateInput<ShadowedWithKeyField, 'Project', 'shadow'> = {
       tasks: (tasks) =>
-        // @ts-expect-error
+        // @ts-expect-error id is a field of public.Task only
         tasks.create(
-          { id: 1, title: 'Crash', type: 'bug' },
-          { onConflict: 'skip', conflictOn: ['reporterId'] },
+          { taskId: 1, title: 'Crash', type: 'bug' },
+          { onConflict: 'skip', conflictOn: ['id'] },
         ),
     };
-    void [inPublic, inShadow, reporterInShadow];
+    void [inPublic, shadowFieldInPublic, inShadow, publicFieldInShadow];
   });
 });

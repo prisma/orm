@@ -431,7 +431,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         db.Account.upsert({
           create: { email: 'a@example.com', handle: 'a' },
           update: { handle: 'b' },
-          conflictOn: { email: 'a@example.com' },
+          conflictOn: ['email'],
         }),
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
@@ -448,7 +448,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         db.User.upsert({
           create: ada,
           update: { email: 'new@example.com' },
-          conflictOn: { email: ada.email },
+          conflictOn: ['email'],
         }),
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
@@ -456,7 +456,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
           '`upsert()` on model "User" is unavailable: your contract declares no dependency on `db.returning`. It updates conflict column "email", and without `db.returning` the row is read back by the create\'s values for the conflict columns. To enable it, add `db.returning` to your contract\'s required capabilities.',
       });
       await expect(
-        db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: { id: 1 } }),
+        db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: ['id'] }),
       ).rejects.toMatchObject({ code: 'ORM.CAPABILITY_MISSING' });
     });
   });

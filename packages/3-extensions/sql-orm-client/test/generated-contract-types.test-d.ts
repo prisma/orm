@@ -341,7 +341,7 @@ userCollection.createAndCount([
 userCollection.upsert({
   create: { id: 'user_001', name: 'Alice', email: 'alice@example.com', active: true, metadata: {} },
   update: { name: 'Alice Updated' },
-  conflictOn: { id: 'user_001' },
+  conflictOn: ['id'],
 });
 userCollection.upsert({
   create: { id: 'user_001', name: 'Alice', email: 'alice@example.com', active: true, metadata: {} },
@@ -363,7 +363,7 @@ userCollection.upsert({
   create: { id: 'user_001', name: 'Alice', email: 'alice@example.com', active: true, metadata: {} },
   update: { name: 'Alice Updated' },
   // @ts-expect-error invalid conflict key for upsert()
-  conflictOn: { unknown: 'value' },
+  conflictOn: ['unknown'],
 });
 const updatableUsers = userCollection.where({ email: 'alice@example.com' });
 updatableUsers.updateFirst({ name: 'Alice' });

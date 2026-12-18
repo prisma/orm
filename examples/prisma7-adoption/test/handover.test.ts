@@ -173,6 +173,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
           expect(baseline).toMatchObject({ from: null, to: signedHash });
           expect(operationClasses(baseline)).toEqual([
             ['schema.public', 'additive'],
+            ['extension.citext', 'additive'],
             ['createNativeEnumType.Role', 'additive'],
             ['table.Post', 'additive'],
             ['table.Tag', 'additive'],
@@ -363,7 +364,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
               await run(dir, freshUrl, 'prisma', ['db', 'migrate', '--json']),
             ).result;
             expect(replayed).toMatchObject({ mode: 'apply', signature: { storageHash: keyHash } });
-            expect(replayed['migrations']).toHaveLength(6);
+            expect(replayed['migrations']).toHaveLength(5);
             expect(await constraintNames(freshUrl)).toEqual(
               await constraintNames(connectionString),
             );

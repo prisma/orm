@@ -183,6 +183,7 @@ The example authors its RLS policies in PSL (`policy_select` / `policy_update` +
 ## Not supported (out of v0.1 scope)
 
 - **Direct merged cross-space queries** — `db.sql.auth.users` off the app db does not exist by design (cross-space *querying* was not built; only FK *references* cross the boundary). Use `db.asServiceRole().supabase.sql.auth.users` for Supabase-internal tables.
+- **Following a relation into Supabase's tables** — a relation from your model to `auth.AuthUser` (or another model of the Supabase contract space) gives the database a foreign key, and that is all. Queries cannot follow it: `include`, a relation filter or a nested write through it is a compile error, and fails at run time with `ORM.RELATION_OTHER_SPACE` if the types are bypassed. Use the foreign key field, such as `userId`, by value.
 - **Supabase Realtime** — the WebSocket change feed is a separate subsystem.
 - **Storage uploads** — `storage.*` tables are declared for reference/reads; file upload/download helpers are out of scope (use `@supabase/storage-js`).
 - **PostgREST / `@supabase/supabase-js` interop** — Prisma 8 connects directly to Postgres; there is no `serviceRoleKey` / PostgREST path.

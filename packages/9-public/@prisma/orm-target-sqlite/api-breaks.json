@@ -5391,48 +5391,246 @@
     "reason": "`BigIntNumber`, renamed `IntegerNumber` during the release candidates, and `sql.String`, renamed `sql.Varchar`, are removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
   },
   {
+    "path": "./target",
+    "export": "SQLITE_NEWEST_VERSION",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e630cb0e16b97c35",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteVersion",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "779f53e81f4fcfa0",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
+    "path": "./target/server-version-range",
+    "export": "SQLITE_NEWEST_VERSION",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e630cb0e16b97c35",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
+    "path": "./target/server-version-range",
+    "export": "SqliteVersion",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "779f53e81f4fcfa0",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
     "path": "./target/pack",
     "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "c4c8cb6713de66e4",
+    "fingerprint": "594cbcddb6ecdb4a",
     "reason": "`BigIntNumber`, renamed `IntegerNumber` during the release candidates, and `sql.String`, renamed `sql.Varchar`, are removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
   },
   {
-    "path": "./target",
-    "export": "SQLITE_NEWEST_VERSION",
+    "path": "./adapter/control",
+    "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e630cb0e16b97c35",
-    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+    "fingerprint": "cfc7aec443cf0edb",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
   },
   {
     "path": "./target",
-    "export": "SqliteVersion",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "779f53e81f4fcfa0",
-    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
-  },
-  {
-    "path": "./target/server-version-range",
-    "export": "SQLITE_NEWEST_VERSION",
+    "export": "createSqliteControlTargetDescriptor",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e630cb0e16b97c35",
-    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+    "fingerprint": "c8b6efa204ab92a7",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
   },
   {
-    "path": "./target/server-version-range",
-    "export": "SqliteVersion",
+    "path": "./target/control",
+    "export": "createSqliteControlTargetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c8b6efa204ab92a7",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./target/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "08274ea778d48c1a",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./target",
+    "export": "Migration",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "779f53e81f4fcfa0",
-    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+    "fingerprint": "d252b8ee7924ce9c",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d252b8ee7924ce9c",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "87700501ce29ed05",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "87700501ce29ed05",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "SqlitePlanResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "9064312906f49af1",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "TypeScriptRenderableSqliteMigration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "b56603da6d151902",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "TypeScriptRenderableSqliteMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "b56603da6d151902",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "createSqliteMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d371fb6a94d23d18",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d252b8ee7924ce9c",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/migration",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d252b8ee7924ce9c",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/planner",
+    "export": "SqliteMigrationPlanner",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "87700501ce29ed05",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/planner",
+    "export": "SqliteMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "87700501ce29ed05",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/planner",
+    "export": "SqlitePlanResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "9064312906f49af1",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/planner",
+    "export": "createSqliteMigrationPlanner",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d371fb6a94d23d18",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/planner-produced-sqlite-migration",
+    "export": "TypeScriptRenderableSqliteMigration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "b56603da6d151902",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/planner-produced-sqlite-migration",
+    "export": "TypeScriptRenderableSqliteMigration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "b56603da6d151902",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d252b8ee7924ce9c",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./target/migration",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d252b8ee7924ce9c",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   }
 ]

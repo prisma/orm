@@ -38,6 +38,7 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type LeftoverSignature,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -227,6 +228,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>
     >;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const driver = options.driver;
     const perSpaceOptions = options.perSpaceOptions;
@@ -257,6 +259,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         perSpaceOptions,
         fkWasEnabled,
         options.expectedDatabasePolicies,
+        options.leftoverSignatures ?? [],
       );
     } catch (error) {
       if (fkWasEnabled) await this.afterFailure(driver.query('PRAGMA foreign_keys = ON'));
@@ -274,6 +277,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>>,
     fkWasEnabled: boolean,
     expectedDatabasePolicies: DatabasePolicies | undefined,
+    leftoverSignatures: readonly LeftoverSignature[],
   ): Promise<MigrationRunnerResult> {
     await this.beginExclusiveTransaction(driver);
     let result: MigrationRunnerResult;
@@ -283,7 +287,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
           ? okVoid()
           : await checkDatabasePoliciesHeld(this.family, driver, expectedDatabasePolicies);
       result = policiesCheck.ok
-        ? await this.executeSpaces(driver, perSpaceOptions, fkWasEnabled)
+        ? await this.executeSpaces(driver, perSpaceOptions, fkWasEnabled, leftoverSignatures)
         : policiesCheck;
     } catch (error) {
       await this.afterFailure(this.rollbackTransaction(driver));
@@ -312,6 +316,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     driver: SqlControlDriverInstance<string>,
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>>,
     fkWasEnabled: boolean,
+    leftoverSignatures: readonly LeftoverSignature[],
   ): Promise<MigrationRunnerResult> {
     const perSpaceResults: Array<{
       space: string;
@@ -342,7 +347,11 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         );
       }
     }
-    return ok({ perSpaceResults });
+    const removedSignatures =
+      leftoverSignatures.length === 0
+        ? []
+        : await this.family.removeLeftoverSignatures({ driver, signatures: leftoverSignatures });
+    return ok({ perSpaceResults, removedSignatures });
   }
 
   private async readForeignKeysEnabled(

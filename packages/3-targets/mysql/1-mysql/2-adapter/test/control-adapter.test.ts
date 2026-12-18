@@ -135,6 +135,25 @@ describe('MysqlControlAdapter', () => {
     });
   });
 
+  it.each([
+    ['holds the hash given', 'core', true],
+    ['holds another hash', 'other', false],
+  ])('deletes a signature row only while it %s', async (_case, held, deleted) => {
+    const driver = recordingDriver((sql) =>
+      sql.startsWith('SELECT core_hash') ? [{ core_hash: held }] : [],
+    );
+
+    const result = await createAdapter().deleteSignature(driver, 'pgvector', 'core');
+
+    expect({ result, statements: driver.statements }).toEqual({
+      result: deleted,
+      statements: [
+        'SELECT core_hash FROM `prisma_signatures` WHERE space = ? FOR UPDATE',
+        ...(deleted ? ['DELETE FROM `prisma_signatures` WHERE space = ? AND core_hash = ?'] : []),
+      ],
+    });
+  });
+
   it('refuses to insert a signature before prisma_signatures exists, naming the command that creates it', async () => {
     const driver = catalogDriver([], []);
     await expect(

@@ -1,5 +1,6 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import type { Contract } from '@internal/contract/types';
+import { sql } from '@internal/sql-contract/sql-expression';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { autoincrement } from '@internal/sql-contract-ts/contract-builder';
 import { defineContract, field, model, rel } from '../contract-builder';
@@ -12,6 +13,39 @@ const Counter = model('Counter', {
     slug: field.column(textColumn).unique(),
   },
 }).sql({ table: 'counters' });
+function counterWithIndex(name: string, table: string, index: 'plain' | 'partial' | 'expression') {
+  return model(name, {
+    fields: {
+      id: field.column(int4Column).default(autoincrement()).id(),
+      slug: field.column(textColumn).unique(),
+      code: field.column(textColumn),
+    },
+  }).sql(({ cols, constraints }) => ({
+    table,
+    indexes: [
+      index === 'plain'
+        ? constraints.index([cols.code], { unique: true })
+        : index === 'partial'
+          ? constraints.index([cols.code], { unique: true, where: sql`(code <> '')` })
+          : constraints.index({
+              expression: sql`(lower(code))`,
+              unique: true,
+              name: `${table}_code`,
+            }),
+    ],
+  }));
+}
+const CodedCounter = counterWithIndex('CodedCounter', 'coded_counters', 'plain');
+const PartlyCodedCounter = counterWithIndex(
+  'PartlyCodedCounter',
+  'partly_coded_counters',
+  'partial',
+);
+const LowerCodedCounter = counterWithIndex(
+  'LowerCodedCounter',
+  'lower_coded_counters',
+  'expression',
+);
 const Note = model('Note', {
   fields: {
     id: field.column(textColumn).defaultSql('gen_random_uuid()').id(),
@@ -44,10 +78,19 @@ const Owner = OwnerBase.relations({
   folders: rel.hasMany(() => Folder, { by: 'ownerId' }),
 }).sql({ table: 'owners' });
 
-const generatedContract: Contract<SqlStorage> = {
-  ...defineContract({ models: { Counter, Note, Owner, Folder, Page } }),
+const generatedContract: Contract<SqlStorage> = defineContract({
   requiredCapabilities: ['db.defaultInInsert'],
-};
+  models: {
+    Counter,
+    CodedCounter,
+    PartlyCodedCounter,
+    LowerCodedCounter,
+    Note,
+    Owner,
+    Folder,
+    Page,
+  },
+});
 
 export const generatedContext = {
   ...buildTestContextFromContract(generatedContract),

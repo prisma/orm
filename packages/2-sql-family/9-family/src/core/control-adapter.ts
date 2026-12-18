@@ -155,6 +155,15 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
+   * Deletes the signature row of `space` only while its storage hash is `storageHash`. Returns `true` when it deleted the row, `false` when there was none or it held another hash. Callers run it under the signature lock, in the transaction that writes signatures.
+   */
+  deleteSignature(
+    driver: SqlControlDriverInstance<TTarget>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean>;
+
+  /**
    * Appends a ledger entry for `space`.
    * The SQL ledger table keys rows by an autoincrement id and partitions reads
    * by `space`, so `entry.edgeId` carries no dedicated column; `from` / `to`

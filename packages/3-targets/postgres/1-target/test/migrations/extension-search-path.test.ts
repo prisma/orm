@@ -119,13 +119,13 @@ function plan(input: {
   });
 }
 
-/** A composition in which an extension pack declares `vector` in the unbound namespace. */
-const PGVECTOR_COMPOSED: SchemaOwnership = {
+/** A composition in which another contract space declares a table and no extension. */
+const SIBLING_SPACE_COMPOSED: SchemaOwnership = {
   declaresEntity: (coordinate) =>
-    coordinate.namespaceId === UNBOUND &&
-    coordinate.entityKind === 'extension' &&
-    coordinate.entityName === 'vector',
-  namespaceDeclaringSpaces: (namespaceId) => (namespaceId === UNBOUND ? ['pgvector'] : []),
+    coordinate.namespaceId === 'auth' &&
+    coordinate.entityKind === 'table' &&
+    coordinate.entityName === 'users',
+  namespaceDeclaringSpaces: (namespaceId) => (namespaceId === 'auth' ? ['supabase'] : []),
 };
 
 async function plannedOperations(input: Parameters<typeof plan>[0]) {
@@ -188,6 +188,33 @@ describe('db verify checks an unbound extension against the search path', () => 
     expect(result.ok).toBe(false);
     expect(result.schema.issues.map((issue) => issue.explanation?.text)).toEqual([
       'extension "vector" is installed in schema "extensions", which is not on the search path (pg_catalog, public). Add schema "extensions" to the connection\'s search_path, or reinstall the extension in a schema on it.',
+    ]);
+  });
+
+  it.each([
+    [
+      'prisma',
+      'PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection\'s search path, which is "prisma" when the connecting role is named "prisma"',
+    ],
+    ['prisma_contract', 'An earlier Prisma release installed it there'],
+  ])(
+    'fails, naming the reserved schema, when the extension is in %s, even on the search path',
+    (schemaName, reason) => {
+      const result = verify(contract, liveDatabase({ vector: schemaName }, [schemaName, 'public']));
+      expect(result.ok).toBe(false);
+      expect(result.schema.issues.map((issue) => issue.explanation?.text)).toEqual([
+        `extension "vector" is installed in schema "${schemaName}", which is reserved for Prisma's own tables. ${reason}. Declare it in a named schema instead, for example \`extension vector {}\` for schema public. If it was already in "${schemaName}" before this command, also move it. \`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: 'vector', schema: 'public' })\` to the migration \`prisma migration plan\` writes. An extension PostgreSQL cannot move, such as PostGIS, has to be dropped and created again in the new schema, with its data saved first.`,
+      ]);
+    },
+  );
+
+  it('names the misplaced extension in the advice', () => {
+    const result = verify(
+      contractDeclaring({ pg_trgm: UNBOUND }),
+      liveDatabase({ pg_trgm: 'prisma' }, ['prisma', 'public']),
+    );
+    expect(result.schema.issues.map((issue) => issue.explanation?.text)).toEqual([
+      expect.stringContaining('for example `extension pg_trgm {}` for schema public'),
     ]);
   });
 
@@ -300,6 +327,34 @@ describe('planning an unbound extension', () => {
     });
   });
 
+  it('refuses to move a live extension that is in a reserved schema', () => {
+    const result = plan({
+      contract,
+      schema: liveDatabase({ vector: 'prisma' }, ['prisma', 'public']),
+    });
+    expect(result).toMatchObject({
+      kind: 'failure',
+      conflicts: [
+        {
+          kind: 'unsupportedOperation',
+          summary:
+            'Extension "vector" is installed in schema "prisma", which is reserved for Prisma\'s own tables. PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection\'s search path, which is "prisma" when the connecting role is named "prisma". The contract declares it in the unbound namespace, so the planner does not move it.',
+          why: `Declare it in a named schema instead, for example \`extension vector {}\` for schema public. If it was already in "prisma" before this command, also move it. \`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: 'vector', schema: 'public' })\` to the migration \`prisma migration plan\` writes. An extension PostgreSQL cannot move, such as PostGIS, has to be dropped and created again in the new schema, with its data saved first.`,
+        },
+      ],
+    });
+  });
+
+  it('moves it out of a reserved schema when the contract declares it in public', async () => {
+    const { operations } = await plannedOperations({
+      contract: contractDeclaring({ vector: 'public' }),
+      schema: liveDatabase({ vector: 'prisma' }, ['prisma', 'public']),
+    });
+    expect(operations.map((op) => op.execute)).toEqual([
+      ['ALTER EXTENSION "vector" SET SCHEMA "public"'],
+    ]);
+  });
+
   it('moves it from public offline when the destination names a namespace', async () => {
     const fromContract = contractDeclaring({ vector: UNBOUND });
     const { operations } = await plannedOperations({
@@ -341,55 +396,43 @@ describe('planning an unbound extension', () => {
   });
 });
 
-describe('planning an application beside a pack that declares the extension', () => {
+describe("planning the application's extensions beside another contract space", () => {
   it.each([
-    ['a named namespace', 'extensions'],
-    ['the default namespace', 'public'],
-  ])('refuses an application that declares it in %s', (_, namespaceId) => {
-    const result = plan({
+    [
+      'a named namespace',
+      'extensions',
+      'CREATE EXTENSION IF NOT EXISTS "vector" WITH SCHEMA "extensions"',
+    ],
+    [
+      'the default namespace',
+      'public',
+      'CREATE EXTENSION IF NOT EXISTS "vector" WITH SCHEMA "public"',
+    ],
+  ])('creates an extension the application declares in %s', async (_, namespaceId, sql) => {
+    const { operations } = await plannedOperations({
       contract: contractDeclaring({ vector: namespaceId }),
       schema: liveDatabase({}, DEFAULT_SEARCH_PATH),
-      ownership: PGVECTOR_COMPOSED,
+      ownership: SIBLING_SPACE_COMPOSED,
     });
-    expect(result).toMatchObject({
-      kind: 'failure',
-      conflicts: [
-        {
-          kind: 'unsupportedOperation',
-          summary: `Database extension "vector" is declared in namespace "${namespaceId}" by this contract, and an extension declares it in namespace "unbound".`,
-          why: 'Remove this declaration from the contract source; then run `prisma contract emit`; then run the command again. The extension that declares database extension "vector" installs it.',
-        },
-      ],
-    });
+    expect(operations.flatMap((op) => op.execute)).toContain(sql);
   });
 
-  it('plans no drop when the application stops declaring it', async () => {
-    const { operations } = await plannedOperations({
-      contract: contractDeclaring({}),
-      fromContract: contractDeclaring({ vector: 'public' }),
-      schema: liveDatabase({ vector: 'public' }, SUPABASE_SEARCH_PATH),
-      ownership: PGVECTOR_COMPOSED,
-    });
-    expect(operations).toEqual([]);
-  });
-
-  it("never drops the pack's extension installed in another schema", async () => {
+  it('drops an extension the application stops declaring', async () => {
     const { operations } = await plannedOperations({
       contract: contractDeclaring({}),
       fromContract: contractDeclaring({ vector: 'extensions' }),
       schema: liveDatabase({ vector: 'extensions' }, SUPABASE_SEARCH_PATH),
-      ownership: PGVECTOR_COMPOSED,
+      ownership: SIBLING_SPACE_COMPOSED,
     });
-    expect(operations).toEqual([]);
+    expect(operations.map((op) => op.id)).toEqual(['dropExtension.vector']);
   });
 
-  it('still drops an extension no space declares', async () => {
+  it('plans nothing for an installed extension no contract has declared', async () => {
     const { operations } = await plannedOperations({
       contract: contractDeclaring({}),
-      fromContract: contractDeclaring({ pg_trgm: 'public' }),
       schema: liveDatabase({ pg_trgm: 'public' }, SUPABASE_SEARCH_PATH),
-      ownership: PGVECTOR_COMPOSED,
+      ownership: SIBLING_SPACE_COMPOSED,
     });
-    expect(operations.map((op) => op.id)).toEqual(['dropExtension.pg_trgm']);
+    expect(operations).toEqual([]);
   });
 });

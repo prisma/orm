@@ -21,7 +21,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'78932de7075af8eea520adad4007725e1468b6dc041f3a50b16644f52bfe96a6'>;
+  StorageHashBase<'6dbf2a009f29ae2c37a0802cd1433051d0e6454c8cc2d5f438a76564e6af6034'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'6ef5a128834df3aa273a48731949517b6f132e7b44f545559a0c028b714ddb66'>;
@@ -360,6 +360,15 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'comments' | 'user';
   };
+  export type public_Seat = {
+    code: FieldOutputTypes['public']['Seat']['code'];
+    id: FieldOutputTypes['public']['Seat']['id'];
+    label: FieldOutputTypes['public']['Seat']['label'];
+    number: FieldOutputTypes['public']['Seat']['number'];
+    row: FieldOutputTypes['public']['Seat']['row'];
+    venue: FieldOutputTypes['public']['Seat']['venue'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Tag = {
     addresses: FieldOutputTypes['public']['Tag']['addresses'];
     id: FieldOutputTypes['public']['Tag']['id'];
@@ -380,6 +389,7 @@ export declare const models: {
   public: {
     Comment: Models.public_Comment;
     Post: Models.public_Post;
+    Seat: Models.public_Seat;
     Tag: Models.public_Tag;
     User: Models.public_User;
   };
@@ -528,6 +538,76 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly seats: {
+              columns: {
+                readonly code: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly number: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly row: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly venue: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'seats_code_idx_8e43b86b';
+                  readonly prefix: 'seats_code_idx';
+                  readonly columns: readonly ['code'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'seats_label_lower_404c0cdf';
+                  readonly prefix: 'seats_label_lower';
+                  readonly expression: 'lower(label)';
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'seats_row_number_idx_1607af87';
+                  readonly prefix: 'seats_row_number_idx';
+                  readonly columns: readonly ['row', 'number'];
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'seats_venue_idx_3cd4512c';
+                  readonly prefix: 'seats_venue_idx';
+                  readonly columns: readonly ['venue'];
+                  readonly where: 'venue > 0';
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly tags: {
               columns: {
                 readonly addresses: {
@@ -617,6 +697,7 @@ type ContractBase = Omit<
   readonly roots: {
     readonly comments: { readonly namespace: 'public' & NamespaceId; readonly model: 'Comment' };
     readonly posts: { readonly namespace: 'public' & NamespaceId; readonly model: 'Post' };
+    readonly seats: { readonly namespace: 'public' & NamespaceId; readonly model: 'Seat' };
     readonly tags: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
     readonly users: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
@@ -733,6 +814,47 @@ type ContractBase = Omit<
                 readonly title: { readonly column: 'title' };
                 readonly userId: { readonly column: 'user_id' };
                 readonly views: { readonly column: 'views' };
+              };
+            };
+          };
+          readonly Seat: {
+            readonly fields: {
+              readonly code: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly number: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly row: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly venue: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'seats';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly code: { readonly column: 'code' };
+                readonly id: { readonly column: 'id' };
+                readonly label: { readonly column: 'label' };
+                readonly number: { readonly column: 'number' };
+                readonly row: { readonly column: 'row' };
+                readonly venue: { readonly column: 'venue' };
               };
             };
           };
