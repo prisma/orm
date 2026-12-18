@@ -9,7 +9,7 @@ import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planne
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 
-const migrationsDir = join(import.meta.dirname, '../../../../../3-extensions/pgvector/migrations');
+const migrationsDir = join(import.meta.dirname, 'fixtures/ops-without-expectation');
 
 describe('an ops.json written before checks carried an expectation', () => {
   it('reads, keeps its hash, and plans its checks without one', async () => {
