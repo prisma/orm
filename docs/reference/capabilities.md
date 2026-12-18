@@ -162,7 +162,7 @@ A release candidate, `8.0.0-rc.25` or earlier, stored the list as `capabilities`
 
 | When | What is checked | On failure |
 | --- | --- | --- |
-| Authoring a Prisma schema | A feature that needs a key, such as `@@check` or a scalar list | A diagnostic, such as `PSL_CHECK_UNSUPPORTED_TARGET` or `PSL_SCALAR_LIST_UNSUPPORTED_TARGET` |
+| Authoring a Prisma schema | A feature that needs a key, such as `@@check`, a scalar list, or `nulls:` in an `@@index` `sort(...)` | A diagnostic at the feature, such as `PSL_CHECK_UNSUPPORTED_TARGET`, `PSL_SCALAR_LIST_UNSUPPORTED_TARGET` or `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET` |
 | Type-checking a query | A method that needs a key, such as `forUpdate()`, `distinctOn()` or `outerFullJoin()` | The method is not offered |
 | Running a query | The same methods, for a contract whose type does not name its keys, such as a list typed as `readonly string[]` | `ORM.CAPABILITY_MISSING`. A locking clause that reaches a renderer that cannot write it fails with `RUNTIME.AST_UNSUPPORTED`: MySQL's and MariaDB's renderers refuse every row lock, even for a contract that lists a lock key |
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the key |
@@ -207,7 +207,7 @@ These databases follow the same rules as PostgreSQL. Each target holds a table o
 
 `db.rightJoin` is `RIGHT JOIN` and `db.fullJoin` is `FULL JOIN`; the SQL builder offers `outerRightJoin()` and `outerFullJoin()` only to a contract that requires them. MySQL and MariaDB have no `FULL JOIN`. SQLite added both joins in 3.39, so a contract that uses them on SQLite spreads `sqlite3_39`, and signing refuses a SQLite library older than 3.39. Every Node.js version Prisma supports bundles a newer SQLite.
 
-No MySQL, MariaDB or SQLite list has `db.indexNullsOrder`: these databases keep a direction on an index column but no nulls placement, so a contract on these databases that places nulls on an index column is refused when it is built. A direction alone, such as `sort(createdAt, Desc)`, needs no key.
+No MySQL, MariaDB or SQLite list has `db.indexNullsOrder`: these databases keep a direction on an index column but no nulls placement, so a contract built from their lists that places nulls on an index column is refused when it is built; a contract that lists the key anyway is refused when the database is signed or migrated. A direction alone, such as `sort(createdAt, Desc)`, needs no key.
 
 MySQL and MariaDB have none of the three `db.insertOnConflict…` keys. `ON DUPLICATE KEY UPDATE` fires on any unique key, so it cannot be limited to named conflict columns (`db.insertOnConflictTarget`). Skipping a conflicting row would need `INSERT IGNORE`, which also turns foreign-key and `NOT NULL` errors into warnings, so the adapter refuses it (`db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`).
 
