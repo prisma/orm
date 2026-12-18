@@ -821,12 +821,6 @@ export interface MigrateRanEntry {
 }
 
 /**
- * Successful migrate result. Carries both the top-level fields
- * (`signatureHash` is the **app space's** post-migrate signature) and the
- * per-space breakdown (`perSpace` — signatures / operations in canonical
- * schedule order).
- */
-/**
  * Path-decision summary for the **app space** post-migrate. Surfaced
  * at the top level (and consumed by the cli-journeys suite, which
  * inspects `requiredInvariants`/`satisfiedInvariants`/
@@ -852,9 +846,13 @@ export interface MigratePathDecision {
   }[];
 }
 
+/**
+ * Successful migrate result: the application space's signature after the run, and the per-space breakdown (`perSpace`, in canonical schedule order).
+ */
 export interface MigrateSuccess {
   readonly migrationsApplied: number;
-  readonly signatureHash: string;
+  /** The application space's contract signature after the run, as `perSpace[].signature` names each space's. */
+  readonly signature: { readonly storageHash: string };
   readonly applied: readonly MigrateRanEntry[];
   readonly summary: string;
   /**

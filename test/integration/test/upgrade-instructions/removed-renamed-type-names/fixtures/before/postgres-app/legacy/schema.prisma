@@ -1,0 +1,8 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model Account {
+  id     Int @id
+  visits Int @db.SmallInt
+}

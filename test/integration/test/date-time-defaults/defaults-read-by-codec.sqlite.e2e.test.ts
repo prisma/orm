@@ -38,7 +38,7 @@ model Sample {
   text    String       @default("hello")
   count   Int          @default(42)
   big     BigInt       @default(9007199254740993)
-  small   BigIntNumber @default(7)
+  small   IntegerNumber @default(7)
   ratio   Float        @default(1.5)
   price   Decimal      @default("1.50")
   flag    Boolean      @default(true)

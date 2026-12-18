@@ -1,9 +1,12 @@
-import type { ChangeStrategy } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { CliStructuredError } from '../../utils/cli-errors';
-import { chooseAction, runCommandAction } from '../../utils/next-actions';
-import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import { runCommandAction } from '../../utils/next-actions';
+import { adoptFirstAction, type CliInvocation, cliCommand } from '../../utils/printed-command';
+import {
+  type ContractSignatureOutsideGraph,
+  errorSignatureOutsideGraph,
+} from '../../utils/signature-not-in-graph';
 
 /**
  * One condition `migration status` found while still delivering its full answer, as an envelope diagnostic.
@@ -40,59 +43,29 @@ export function signatureMissingFinding(adoptFirst: string): StatusFinding {
     severity: 'info',
     summary: message,
     why: 'No contract signature is found in the database, and the application has migrations left to apply.',
-    nextActions: [chooseAction(adoptFirst)],
+    nextActions: [adoptFirstAction(adoptFirst)],
   };
 }
 
-const AUTHOR_MIGRATIONS_BACK =
-  "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again";
-
 /**
- * The signature of `space` names no contract in the migration graph. The advice follows the database's
- * change policy `change`; when the policies cannot be read (`undefined`), it recommends no command,
- * since the policy might forbid it.
+ * The signature of a space names no contract in the migration graph, in the words and with the advice `db migrate` gives
+ * for it. When the policies cannot be read, it recommends no command, since the policy might forbid it, and says so in
+ * its `why`.
  */
-export function signatureNotInGraphFinding(
-  space: string,
-  change: readonly ChangeStrategy[] | undefined,
-  invocation: CliInvocation | undefined,
-): StatusFinding {
-  const message = `Database was updated outside the migration system (contract signature for space "${space}" does not match any migration)`;
+export function signatureNotInGraphFinding(found: ContractSignatureOutsideGraph): StatusFinding {
+  const error = errorSignatureOutsideGraph(found);
+  const nextActions = error.nextActions ?? [];
   const why =
-    'The contract signature the database carries names no contract in the on-disk migration graph.';
-  if (change === undefined) {
-    return {
-      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-      severity: 'warn',
-      summary: message,
-      why: `${why} ${POLICIES_FIRST}.`,
-      meta: { spaceId: space },
-      nextActions: [],
-    };
-  }
-  const reconciles = change.includes('reconcile');
-  const sign = cliCommand(invocation, 'db sign');
-  const update = cliCommand(invocation, 'db update');
+    nextActions.length === 0 && error.fix !== undefined ? `${error.why} ${error.fix}` : error.why;
   return {
     code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     severity: 'warn',
-    summary: message,
-    why,
-    meta: { spaceId: space, change: [...change] },
-    nextActions: reconciles
-      ? [
-          runCommandAction(
-            'Overwrite the contract signature if the database already matches the contract',
-            sign,
-          ),
-          runCommandAction('Or push the current contract to the database', update),
-        ]
-      : [chooseAction(AUTHOR_MIGRATIONS_BACK)],
+    summary: error.message,
+    ...ifDefined('why', why),
+    nextActions,
+    ...ifDefined('meta', error.meta),
   };
 }
-
-const POLICIES_FIRST =
-  "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first";
 
 /** The policies the database records cannot be read, because they are not valid or the role may not read them; `migration status` reports it and goes on. */
 export function policiesUnreadableFinding(unreadable: CliStructuredError): StatusFinding {

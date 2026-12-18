@@ -43,7 +43,7 @@ test('a scalar convenience call with no row does not compile', () => {
   });
 });
 
-test('Int64 is a PSL name only, and the renamed explicit types have helpers', () => {
+test('Int64, renamed Int64BigInt, has no helper, and the renamed explicit types have helpers', () => {
   defineContract({}, ({ type }) => {
     // @ts-expect-error Int64 is renamed Int64BigInt
     type.Int64();

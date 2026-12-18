@@ -23,9 +23,7 @@ withTempDir(({ createTempDir }) => {
     // <physical name>)`, carrying Postgres's own reprint of the predicate.
     // Once declared, the constraint is no longer an undeclared extra, so a
     // plan run under a policy that allows destructive operations no longer
-    // drops it — this is the defect the check-constraint-unification project
-    // exists to close (projects/sql-check-constraint-unification/slices/
-    // authored-check-constraints/spec.md, "The defect").
+    // drops it (ADR 244).
     const db = useDevDatabase({
       onReady: (cs) =>
         withClient(cs, (client) =>

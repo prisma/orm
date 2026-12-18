@@ -68,7 +68,7 @@ beforeEach(() => {
   mocks.migrate.mockReset().mockResolvedValue(
     ok({
       migrationsApplied: 1,
-      signatureHash: C1,
+      signature: { storageHash: C1 },
       applied: [],
       summary: 'applied',
       perSpace: [],
@@ -203,7 +203,7 @@ describe('db migrate --permit-policy-change', () => {
     mocks.migrate.mockResolvedValue(
       ok({
         migrationsApplied: 0,
-        signatureHash: C2,
+        signature: { storageHash: C2 },
         applied: [],
         summary: 'Policies updated: change: migrate',
         perSpace: [],

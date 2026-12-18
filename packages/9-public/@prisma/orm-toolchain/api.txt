@@ -62,7 +62,7 @@
 (not exported) interface MigrateSuccess, readonly required property applied: readonly MigrateRanEntry[]
 (not exported) interface MigrateSuccess, readonly required property migrationsApplied: number
 (not exported) interface MigrateSuccess, readonly required property perSpace: ReadonlyArray<PerSpaceExecutionEntry>
-(not exported) interface MigrateSuccess, readonly required property signatureHash: string
+(not exported) interface MigrateSuccess, readonly required property signature: { readonly storageHash: string; }
 (not exported) interface MigrateSuccess, readonly required property summary: string
 (not exported) interface PerSpaceExecutionEntry
 (not exported) interface PerSpaceExecutionEntry, readonly optional property signature?: { readonly storageHash: string; }

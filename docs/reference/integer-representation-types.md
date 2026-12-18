@@ -64,7 +64,7 @@ Aggregates over these columns resolve through the targets' descriptor matrices, 
 | SQLite `BigInt(as: number)` (`sqlite/integer@1`) | `number`, throwing outside ±(2^53 − 1) | `bigint` (`sqlite/bigint@1`) | `number` | not contributed | the column's own type |
 | MySQL and MariaDB `BigInt(as: number)` (`mysql/bigintnumber@1`) | `number`, throwing outside ±(2^53 − 1) | `bigint` (`mysql/bigint@1`) | `number`, the exact sum cast to a `double` and divided by the count | not contributed | the column's own type |
 
-`sum` over `unboundedint` keeps its own codec because a sum of integers is integral, so the codec's integrality-checked `bigint` `fromWire` is the right reader for the total. `min` and `max` return the column's own type on both targets through the numeric-trait fallback. SQLite contributes no `avgDecimal`, having no exact decimal result codec to answer one with: `sqlite/decimal@1` compares its text and offers no arithmetic. A `count` and the `sum` of an integer column read as `sqlite/bigintnumber@1`, which a column no longer has: `BigIntNumber` is a deprecated alias of `IntegerNumber`.
+`sum` over `unboundedint` keeps its own codec because a sum of integers is integral, so the codec's integrality-checked `bigint` `fromWire` is the right reader for the total. `min` and `max` return the column's own type on both targets through the numeric-trait fallback. SQLite contributes no `avgDecimal`, having no exact decimal result codec to answer one with: `sqlite/decimal@1` compares its text and offers no arithmetic. A `count` and the `sum` of an integer column read as `sqlite/bigintnumber@1`, which a column no longer has: the name `BigIntNumber` was renamed `IntegerNumber`, whose codec is `sqlite/integer@1`, and is no longer accepted.
 
 ## Run it
 

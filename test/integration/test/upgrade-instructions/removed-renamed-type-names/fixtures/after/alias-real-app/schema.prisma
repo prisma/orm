@@ -1,0 +1,11 @@
+// use prisma-8
+
+types {
+  Real = Int4
+}
+
+model Score {
+  id     Int @id
+  score  Real
+  visits Int2
+}

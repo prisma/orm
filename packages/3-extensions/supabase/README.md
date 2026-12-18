@@ -56,7 +56,7 @@ See [`examples/supabase`](../../../examples/supabase) for the full runnable walk
 
 ## Runtime usage
 
-The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes.
+The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes. The one exception is the `.supabase` admin root on `asServiceRole()`, which runs as the login role on purpose: it is reachable only from the binding that already bypasses RLS. *Admin reads* below says why.
 
 ```ts
 // db.ts
@@ -97,7 +97,7 @@ const users = await admin.supabase
 
 A role-bound client offers `sql`, `orm`, `raw`, `prepare`, `query`, `execute`, `toSql`, `enums`, `nativeEnums` and `transaction`. `enums` and `nativeEnums` are the application contract's, as on a `postgres()` client, and every role-bound client and transaction shares the same objects. `query(plan)` and `execute(plan)` have the types they have on a `postgres()` client and on `tx`, and run under the bound role. For an ORM plan, `query` yields the database rows, not the result the ORM builds from them. `toSql(plan)` returns `{ sql, params }` with no database: `params` are the plan's values before codecs encode them, middleware rewrites (`beforeCompile`) are not applied, a plan with `prepare` bind sites throws `RUNTIME.PREPARE_BIND_ON_ADHOC`, and a plan built for another contract throws `PLAN.HASH_MISMATCH`. A plan from `db.asServiceRole().supabase` belongs to the Supabase contract, so render it with `db.asServiceRole().supabase.toSql(plan)`. Inside `transaction(async (tx) => ...)`, `tx` offers the same query members with the same types: `sql`, `orm`, `raw`, `prepare`, `query`, `execute`, `toSql`, `enums` and `nativeEnums`. The transaction runs every statement under the bound role. `tx.transaction(async (inner) => ...)` runs the callback in a savepoint, under the bound role, and `inner` has the same type and members as `tx`, to any depth. The type is `SupabaseTransactionContext<Contract>`, which is `PostgresTransactionContext<Contract>`.
 
-Creating the client opens no connection. It checks `jwtSecret` or `jwksUrl`, `cursor`, `transactionOptions` and the database input, and logs the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning once if its connection does not provide a capability the contract requires, unless `verifyContractSignature: false` is passed. The pool is created on the first query, so `db.asAnon().toSql(plan)` works with no database.
+Creating the client opens no connection. It checks `jwtSecret` or `jwksUrl`, `cursor`, `transactionOptions` and the database input, and logs nothing. When an operation creates its runtime, such as the first query, it logs the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning once if its connection does not provide a capability the contract requires, unless `verifyContractSignature: false` is passed. The pool is created on the first query, so `db.asAnon().toSql(plan)` works with no database.
 
 ```ts
 const userDb = await db.asUser(jwt);
@@ -123,7 +123,7 @@ Pass `collections` to give models custom collection classes: `supabase({ contrac
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`. It receives:
 
 - the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
-- the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when the client is created and its connection does not provide a capability the contract requires;
+- the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when an operation creates the client's runtime, such as the first query, and its connection does not provide a capability the contract requires;
 - the warnings `lints()` emits for rules whose severity is `warn`;
 - `budgets()` violations, only in `mode: 'permissive'` (see the `mode` paragraph below);
 - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
@@ -167,7 +167,14 @@ try {
 
 ### Admin reads of `auth.*` / `storage.*`
 
-The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser` / `asAnon` have no `.supabase`. It is the extension's own contract surface, never merged into the app contract. Note that a real Supabase project grants `service_role` **no table privileges** on `auth.*` / `storage.*` (only schema `USAGE`); before using the admin root, run the narrow grant once for what you read, e.g. `GRANT USAGE ON SCHEMA auth TO service_role; GRANT SELECT ON TABLE auth.users TO service_role;`. Prefer the GoTrue Admin API for user *management*; direct `service_role` SQL is for ad-hoc admin reads (Supabase-internal schemas can drift across platform upgrades). See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
+The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser` / `asAnon` have no `.supabase`. It is the extension's own contract surface, never merged into the app contract.
+
+- **It runs as the login role.** Its queries run as the role the client logs in as, without switching to `service_role`: Supabase gives `service_role` no privileges on the `auth` tables, and gives them to `postgres`, the role in the project's connection string. So it works on a stock project with no setup.
+- **A custom login role has its own access.** A client that logs in as a role of its own has that role's privileges. Supabase gives a new role none on `auth`, so its reads there fail with `permission denied` unless the role has been given privileges on those tables. Most `auth` and `storage` tables also have row-level security enabled, so a role without `BYPASSRLS` sees only the rows their policies allow, with no error. `postgres` has `BYPASSRLS`.
+- **It can write.** As `postgres`, ORM creates, updates and deletes on `auth.*` succeed, so treat it as a read surface by convention. Prefer the Supabase Auth admin API for user *management*; direct SQL here is for ad-hoc admin reads (Supabase-internal schemas can drift across platform upgrades).
+- **It sees your pool's session settings.** On a `pg.Pool` you pass in, it runs with whatever session settings your own code left on a connection, including a role from `SET ROLE`, apart from the settings Prisma applies itself, such as `DateStyle`. Reset what you set before releasing a connection to that pool.
+
+See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
 
 ### Authoring RLS in TypeScript
 

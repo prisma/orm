@@ -143,7 +143,7 @@ A contract that lists no capabilities has these effects:
 
 The remedy is to add the list to the source, such as the default above, and emit again: a `capabilities` block in a Prisma schema, or the lists imported from `@prisma/orm-postgres/config`.
 
-A list without `postgresDriver` does not require `conn.interactiveTransactions`, so `transaction()` is unavailable to it.
+A list without `conn.interactiveTransactions`, which `postgresDriver` includes, makes `transaction()` unavailable. Nothing warns when the contract is emitted or the client is created: calling `transaction()` is a type error when the contract's type is known, and is otherwise refused with `ORM.CAPABILITY_MISSING`, which says to add the key. `prisma orm init` writes the driver's list into every new project.
 
 The type-level checks (see [Where each check happens](#where-each-check-happens)) see a key only if the contract's type names it. Spreads of these lists, a `filter` of them and keys written out keep the names. A list typed `readonly string[]`, which is what `RequiredCapabilities` is, names none.
 
@@ -165,7 +165,7 @@ A release candidate, `8.0.0-rc.25` or earlier, stored the list as `capabilities`
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the key |
 | Calling `transaction()` | `conn.interactiveTransactions` | `ORM.CAPABILITY_MISSING` |
 | Calling `prepare` with a list parameter (`many`) | `db.scalarList` | `ORM.CAPABILITY_MISSING`, before the callback runs |
-| Creating the client | The `conn.` keys must be provided by the client's driver | A type error, and a warning with code `CONTRACT.CAPABILITIES_NOT_PROVIDED` through the client's `log`, once per runtime: once for most clients, and once per `connect()` for `postgresServerless`. `verifyContractSignature: false` turns the warning off |
+| Creating the client | The `conn.` keys must be provided by the client's driver | A type error, and a warning with code `CONTRACT.CAPABILITIES_NOT_PROVIDED` through the client's `log` when its runtime is created (by the first query, `db.runtime()` or `db.connect()`), before the database is used, once per client: `postgresServerless` gives it from its first `connect()` only. `verifyContractSignature: false` turns the warning off |
 | `db verify`, `db sign` | The `db.` keys against the server's version (`server_version_num`) | `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is signed |
 | `db migrate`, `db update`, `db init` | The contract's `db.` keys against the server's version, first for the Prisma contract space, then for every other contract space, before any of them runs | `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. Refused at the first check, nothing is changed; refused at the second, only the Prisma contract space may have been updated, and the error says so |
 

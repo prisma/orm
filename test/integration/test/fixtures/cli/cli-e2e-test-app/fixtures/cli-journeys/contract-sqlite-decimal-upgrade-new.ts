@@ -8,7 +8,7 @@ export const contract = defineContract(
         fields: {
           id: field.column(type.Int()).id(),
           total: field.column(type.Decimal()),
-          visits: field.column(type.BigIntNumber()),
+          visits: field.column(type.IntegerNumber()),
         },
       }).sql({ table: 'invoice' }),
     },

@@ -323,10 +323,13 @@ describe('planEverySpace', () => {
   function pointsToTheUpgradeGuide(result: Awaited<ReturnType<typeof planned>>) {
     const actions = result.ok ? undefined : result.failure.toEnvelope().nextActions;
     return (
-      actions?.length === 1 &&
-      actions[0]?.kind === 'user-choice' &&
-      actions[0].label.includes('Sign every database in that release') &&
-      !actions[0].label.includes('db sign')
+      actions !== undefined &&
+      actions.length > 0 &&
+      actions.every(
+        (action) => action.kind === 'user-choice' && !action.label.includes('db sign'),
+      ) &&
+      actions[0]?.label.includes('8.0.0-rc.28-to-8.0.0-rc.29') === true &&
+      actions[1]?.label.includes('8.0.0-rc.25-to-8.0.0-rc.26') === true
     );
   }
 
@@ -356,6 +359,14 @@ describe('planEverySpace', () => {
   it.each([
     ['two migrations put it at its head', pgvectorTwoMigrations, extensionSignedByEarlierRelease],
     ['the one migration it ships was applied', pgvector, extensionInstalledByEarlierRelease],
+    [
+      'only its later contract got a new hash',
+      pgvectorTwoMigrations,
+      [
+        ledgerRow('pgvector', '20260101T0000_ext_initial', EXT_MIDDLE),
+        ledgerRow('pgvector', '20260102T0000_ext_second', EXT_OLD_HEAD),
+      ],
+    ],
     [
       'its ledger puts it behind its head',
       pgvectorThreeMigrations,

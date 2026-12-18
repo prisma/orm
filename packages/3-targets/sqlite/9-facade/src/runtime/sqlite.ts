@@ -22,6 +22,7 @@ import type {
   BindSiteParams,
   Declaration,
   ExecutionContext,
+  InteractiveTransactionsListed,
   ParamsFromDeclaration,
   Runtime,
   SqlExecutionOptions,
@@ -31,6 +32,7 @@ import type {
 } from '@internal/sql-runtime';
 import {
   activitySource,
+  assertInteractiveTransactionsListed,
   createExecutionContext,
   createSqlExecutionStack,
   delegatingActivitySource,
@@ -106,6 +108,14 @@ export interface SqliteTransactionContext<
   ): Promise<R>;
 }
 
+/** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
+export type SqliteTransactionCallback<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses,
+  R,
+> = ((tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
+  InteractiveTransactionsListed<TContract>;
+
 export interface SqliteStaticMembers<TContract extends Contract<SqlStorage>>
   extends SqliteStaticContext<TContract> {
   readonly stack: SqlExecutionStackWithDriver<SqliteTargetId>;
@@ -119,7 +129,7 @@ export interface SqliteClient<
   connect(bindingInput?: { readonly path: string }): Promise<Runtime>;
   runtime(): Runtime;
   transaction<R>(
-    fn: (tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>,
+    fn: SqliteTransactionCallback<TContract, TCollections, R>,
     options?: SqliteTransactionOptions,
   ): Promise<R>;
   close(): Promise<void>;
@@ -414,6 +424,7 @@ export default function sqlite<
       fn: (tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>,
       localOptions?: SqliteTransactionOptions,
     ): Promise<R> {
+      assertInteractiveTransactionsListed(context.contract);
       const local = validateTransactionOptions(localOptions);
       const isolationLevel =
         local?.isolationLevel !== undefined

@@ -25,6 +25,7 @@ import {
   errorPlanAnswerInvalid,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
+  noSignatureSteps,
   storeOriginSnapshotSteps,
   type UnusedConsent,
 } from '../../utils/cli-errors';
@@ -451,6 +452,16 @@ export function originSnapshotRecovery(invocation: CliInvocation | undefined): s
   return [
     'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
     ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
+  ].join('\n');
+}
+
+/**
+ * How to keep the data of a storage subject that was renamed, when the database has no contract signature: no earlier contract names it, so the steps record the contract the database is at with `db sign`, which checks the database against it and stores its snapshot, then answer with a rename. The commands repeat the `--config` and `--db` of `invocation`.
+ */
+export function noSignatureRecovery(invocation: CliInvocation | undefined): string {
+  return [
+    'If it was renamed, keep its data instead: the database has no contract signature, so no earlier contract names it. Record the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+    ...noSignatureSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
   ].join('\n');
 }
 
@@ -1176,17 +1187,23 @@ function acceptingNamespaceAnswers(
 
 function withRecoveryOnFirstStorageQuestion(
   asked: readonly { readonly loss: PlannedDataLoss; readonly question: PlanQuestion }[],
-  recoveryApplies: boolean,
-  invocation: CliInvocation | undefined,
+  recovery: string | undefined,
 ): readonly PlanQuestion[] {
-  const first = recoveryApplies
-    ? asked.findIndex(({ loss }) => loss.subject.kind === 'storage')
-    : -1;
+  const first =
+    recovery === undefined ? -1 : asked.findIndex(({ loss }) => loss.subject.kind === 'storage');
   return asked.map(({ question }, index) =>
-    index === first
-      ? { ...question, question: `${question.question}\n${originSnapshotRecovery(invocation)}` }
-      : question,
+    index === first ? { ...question, question: `${question.question}\n${recovery}` } : question,
   );
+}
+
+/** The steps that keep a renamed subject's data, when the origin contract is unknown: the database has no signature, or the snapshot of the one it names is missing. */
+function originRecovery(
+  originKnown: boolean,
+  originUnsigned: boolean,
+  invocation: CliInvocation | undefined,
+): string | undefined {
+  if (originKnown) return undefined;
+  return originUnsigned ? noSignatureRecovery(invocation) : originSnapshotRecovery(invocation);
 }
 
 /**
@@ -1209,6 +1226,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly consentAll: { readonly [verb in ConsentVerb]: boolean };
   readonly origin: ContractWithDomain;
   readonly originKnown: boolean;
+  /** The origin is unknown because the database has no contract signature, not because a snapshot is missing. */
+  readonly originUnsigned?: boolean;
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
@@ -1335,8 +1354,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
               contracts,
             ),
           })),
-          !input.originKnown,
-          input.invocation,
+          originRecovery(input.originKnown, input.originUnsigned === true, input.invocation),
         ),
         plan.namespaces?.added ?? [],
       ),

@@ -16,7 +16,7 @@ export const contract = defineContract(
   ({ field, model, type, gen }) => {
     // `BigInt({ as: 'number' })` is INTEGER storage read as a JS `number`,
     // throwing rather than rounding outside ±(2^53 − 1). SQLite contributes no
-    // `UnboundedInt`: that type needs lossless unbounded integer storage, which
+    // `BigInt(storage: numeric)`: that type needs lossless unbounded integer storage, which
     // SQLite has not got, so the type simply is not on offer here. The PostgreSQL
     // sibling demo (`examples/prisma-8-demo`) has all three representations.
     const BigIntAsNumber = field.column(type.BigInt({ as: 'number' }));

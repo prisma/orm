@@ -26,8 +26,6 @@ const expectedScalars = [
   ['Binary', 'mongo/binary@1'],
 ] as const;
 
-const deprecatedAliases = [['Int64', 'Int64BigInt']] as const;
-
 const convenienceTypes = [
   'Int',
   'BigInt',
@@ -47,7 +45,6 @@ describe('mongoScalarAuthoringTypes', () => {
         'PlainJson',
         'Bson',
         'Vector',
-        ...deprecatedAliases.map(([name]) => name),
         ...convenienceTypes,
       ].sort(),
     );
@@ -59,17 +56,6 @@ describe('mongoScalarAuthoringTypes', () => {
       });
     }
   });
-
-  it.each(deprecatedAliases)(
-    'keeps %s as a deprecated alias of %s with the same codec and native type',
-    (alias, replacement) => {
-      expect(mongoScalarAuthoringTypes[alias]).toEqual({
-        ...mongoScalarAuthoringTypes[replacement],
-        documentation: expect.stringContaining(`Deprecated: use ${replacement}.`),
-        deprecated: { replacement },
-      });
-    },
-  );
 
   it.each([
     ['BsonString', 'string'],

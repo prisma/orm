@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import {
   errorDatabasePoliciesReadFailed,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import { errorPrismaCollectionsMissing } from '@internal/family-mongo/control';
@@ -493,12 +494,12 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
             .match((f) => f.space.eq(space))
             .sort({ appliedAt: 1, _id: 1 })
             .build();
-    const docs = await withSignatureReadErrorHandling(
+    const docs = await withLedgerReadErrorHandling(
       async () => {
         await ensurePrismaContractSpaceNotBehind(extractDb(driver), space);
         return this.#execute(driver, command);
       },
-      { space: space ?? '*', signatureLocation: MONGO_LEDGER_COLLECTION },
+      { space, ledgerLocation: MONGO_LEDGER_COLLECTION },
     );
 
     const entries: LedgerEntryRecord[] = [];

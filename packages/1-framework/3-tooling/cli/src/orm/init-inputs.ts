@@ -475,7 +475,9 @@ function freshInitWarning(cause: string, detection: Prisma7Detection): string {
     ...(config.kind === 'prisma7' && config.path === CONFIG_FILE
       ? [`asks before replacing the Prisma 7 ${CONFIG_FILE}`]
       : []),
-    ...(cli.kind === 'earlier' ? ['installs prisma@latest, which replaces the Prisma 7 CLI'] : []),
+    ...(cli.kind === 'earlier'
+      ? ['installs the Prisma 8 CLI, which replaces the Prisma 7 CLI']
+      : []),
   ];
   const consequences = effects.length === 0 ? '' : ` It ${effects.join(', and it ')}.`;
   return `${cause}, so init sets up a fresh Prisma 8 project instead and leaves ${schema.path} alone.${consequences}`;
@@ -875,6 +877,7 @@ function prisma6SchemaFound(
   { schema, target }: Prisma6Schema,
   packageManager: PackageManager,
   requiredPeers: RequiredPeers,
+  runningCli: string,
 ) {
   const { config, cli } = detection;
   const ownConfigPath =
@@ -890,6 +893,7 @@ function prisma6SchemaFound(
       urlEnv: schema.urlEnv,
       packageManager,
       cliVersion: cli.kind === 'earlier' ? cli.version : undefined,
+      runningCli,
       ownConfigPath,
       requiredPeers,
       peerPackages: target.peerPackages,
@@ -903,7 +907,7 @@ function starterBesidePrisma6Warnings(cwd: string): readonly string[] {
   const found = prisma6Schema(detectSchema(cwd, conventionalSchemaPath(cwd).path));
   if (found === undefined) return [];
   return [
-    `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
+    `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
   ];
 }
 
@@ -930,6 +934,8 @@ export async function resolveInitInputs(ctx: {
   readonly warn: (text: string) => void;
   /** The manager the printed Prisma 6 setup names in its commands. */
   readonly packageManager: PackageManager;
+  /** The `prisma` the printed Prisma 6 setup installs: the one running init. */
+  readonly runningCli: string;
   /** The required peers of a facade, for the printed Prisma 6 setup. */
   readonly requiredPeersFor: (packageName: string) => Promise<RequiredPeers>;
 }): Promise<ResolvedInitInputs> {
@@ -960,7 +966,13 @@ export async function resolveInitInputs(ctx: {
         );
       }
       for (const warning of requiredPeers.warnings) ctx.warn(warning);
-      throw prisma6SchemaFound(detection, prisma6, ctx.packageManager, requiredPeers);
+      throw prisma6SchemaFound(
+        detection,
+        prisma6,
+        ctx.packageManager,
+        requiredPeers,
+        ctx.runningCli,
+      );
     }
     if (await choosePrisma7Path({ flags, prompt, detection, flagTarget, warn: ctx.warn })) {
       return resolvePrisma7Inputs({
