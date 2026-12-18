@@ -728,6 +728,11 @@ function hasExecutionCreateDefault(
   );
 }
 
+function listedFields(fields: readonly string[]): string {
+  const quoted = fields.map((field) => `"${field}"`);
+  return quoted.length === 1 ? `the field ${quoted[0]}` : `the fields ${quoted.join(', ')}`;
+}
+
 export function assertRelationInThisSpace(
   modelName: string,
   relationName: string,
@@ -736,8 +741,12 @@ export function assertRelationInThisSpace(
   if (relation.toSpace === undefined) return;
   throw ormError(
     'ORM.RELATION_OTHER_SPACE',
-    `Relation "${relationName}" on model "${modelName}" points to a model in contract space "${relation.toSpace}". Querying across contract spaces is not supported: the database enforces the foreign key, but a query cannot follow it.`,
-    { meta: { model: modelName, relation: relationName, space: relation.toSpace } },
+    `Relation "${relationName}" on model "${modelName}" points to a model in contract space "${relation.toSpace}", so a query cannot follow it.`,
+    {
+      why: 'Querying across contract spaces is not supported. A relation into another contract space exists so the database enforces its foreign key.',
+      fix: `Remove "${relationName}" from the include, filter or nested write, and use ${listedFields(relation.on.localFields)} of ${modelName} directly, by value.`,
+      meta: { model: modelName, relation: relationName, space: relation.toSpace },
+    },
   );
 }
 
