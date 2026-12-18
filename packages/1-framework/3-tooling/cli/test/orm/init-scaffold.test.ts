@@ -5,7 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
-import { initWarnings } from '../helpers/init-warnings';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 let projectDir: string;
@@ -95,7 +95,7 @@ describe('init scaffold', () => {
         expect(run.exitCode).toBe(0);
         expect(merged).toContain('"strict": true');
         expect(run.presented?.diagnostics).toContainEqual({
-          code: 'CLI.INIT_NOTE',
+          code: 'CLI.INIT_TSCONFIG_UPDATED',
           severity: 'info',
           summary: 'Updated tsconfig.json with required compiler options.',
           nextActions: [],
@@ -454,8 +454,13 @@ describe('init scaffold', () => {
 
         const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
-        expect(initWarnings(run)).toEqual(
-          expect.arrayContaining([expect.stringContaining('catalog overrides detected')]),
+        expect(initWarningDiagnostics(run)).toEqual(
+          expect.arrayContaining([
+            {
+              code: 'CLI.INIT_PNPM_CATALOG_OVERRIDE',
+              summary: expect.stringContaining('dotenv: 16.4.5'),
+            },
+          ]),
         );
       },
       timeouts.coldTransformImport,
@@ -471,8 +476,13 @@ describe('init scaffold', () => {
         });
 
         expect(run.exitCode).toBe(0);
-        expect(initWarnings(run)).toEqual(
-          expect.arrayContaining([expect.stringContaining('DATABASE_URL')]),
+        expect(initWarningDiagnostics(run)).toEqual(
+          expect.arrayContaining([
+            {
+              code: 'CLI.INIT_PROBE_FAILED',
+              summary: expect.stringContaining('DATABASE_URL'),
+            },
+          ]),
         );
       },
       timeouts.coldTransformImport,

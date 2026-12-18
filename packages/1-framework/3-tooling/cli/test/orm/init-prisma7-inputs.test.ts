@@ -241,7 +241,12 @@ describe(
           prompt,
         });
 
-        expect(inputs.warnings).toEqual([expect.stringContaining('prisma7.config.ts')]);
+        expect(inputs.warnings).toEqual([
+          {
+            code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
+            summary: expect.stringContaining('prisma7.config.ts'),
+          },
+        ]);
         expect(inputs.sideBySide).toBeNull();
       });
 

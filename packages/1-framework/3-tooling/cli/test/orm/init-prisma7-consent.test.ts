@@ -3,6 +3,7 @@ import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { timeouts } from '@repo/test-utils';
 import { basename } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { InitWarning } from '../../src/orm/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
   flags,
@@ -246,19 +247,23 @@ describe(
           [PRISMA7_QUESTION]: true,
           'How do you want to write your schema?': 'psl',
         });
-        const warned: { readonly text: string; readonly promptsSoFar: number }[] = [];
+        const warned: { readonly warning: InitWarning; readonly promptsSoFar: number }[] = [];
 
         const inputs = await resolveInputs({
           cwd: projectDir,
           flags: flags(NO_FLAGS),
           prompt,
           checkPrisma7Source: stubCheck({ outcome: 'no-source' }),
-          warn: (text) => warned.push({ text, promptsSoFar: calls.length }),
+          warn: (warning) => warned.push({ warning, promptsSoFar: calls.length }),
         });
 
         expect(warned).toEqual([
           {
-            text: '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone.',
+            warning: {
+              code: 'CLI.INIT_PRISMA7_SCHEMA_LEFT_ALONE',
+              summary:
+                '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone.',
+            },
             promptsSoFar: 1,
           },
         ]);
@@ -267,6 +272,10 @@ describe(
       });
 
       it('records what it installed so the install phase skips it', async () => {
+        const FROM_THE_INSTALL: InitWarning = {
+          code: 'CLI.INIT_PNPM_CATALOG_OVERRIDE',
+          summary: 'from the install',
+        };
         writePrisma7Schema();
         const { prompt } = scriptedPrompt();
 
@@ -277,13 +286,13 @@ describe(
           prepareTargetPackage: stubPrepare({
             installed: ADDED.packages,
             added: ADDED,
-            warnings: ['from the install'],
+            warnings: [FROM_THE_INSTALL],
           }),
         });
 
         expect(inputs).toMatchObject({
           preinstalled: ADDED.packages,
-          warnings: ['from the install'],
+          warnings: [FROM_THE_INSTALL],
         });
       });
     });

@@ -4,7 +4,6 @@ import type { PackageOperations } from '@prisma/cli-engine';
 import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
-import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import {
   formatAddArgs,
   formatInstallCommand,
@@ -40,6 +39,7 @@ import {
   resolveRequiredPeers,
 } from './init-required-peers';
 import { exactVersionOf, requirementAdmits } from './init-version-lines';
+import { catalogWarnings, type InitWarning } from './init-warnings';
 import { normalizeError } from './normalize-error';
 import { keywordsOf } from './package-manifest';
 import { type ImportFromProject, installedManifest } from './project-modules';
@@ -122,7 +122,7 @@ export interface PreparedTargetPackage {
   readonly installed: readonly string[];
   /** The installed packages the project did not declare before; `undefined` when there are none. */
   readonly added: PackagesAdded | undefined;
-  readonly warnings: readonly string[];
+  readonly warnings: readonly InitWarning[];
 }
 
 /** Installs the facade with `dotenv` and the drivers the list names, then loads its init contribution. */
@@ -189,7 +189,7 @@ export function createTargetPackagePreparation(ctx: {
     if (target.listed === undefined) {
       await checkTargetPackageKeyword(ctx, packageName, { manifestPath, installsTarget });
     }
-    const warnings: string[] = [];
+    const warnings: InitWarning[] = [];
     let installed: readonly string[] = [];
     let added: PackagesAdded | undefined;
     let ranCommand: string | undefined;
@@ -209,7 +209,7 @@ export function createTargetPackagePreparation(ctx: {
         throw new TargetPackageInstallFailed(installFailure);
       }
       if (ctx.packageManager === 'pnpm') {
-        warnings.push(...buildCatalogWarnings(ctx.cwd, deps));
+        warnings.push(...catalogWarnings(ctx.cwd, deps));
       }
       // A facade already in place counts as installed, so the later install leaves it
       // alone too and the project keeps the version it has.

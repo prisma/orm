@@ -252,7 +252,7 @@ It then writes `prisma.config.ts` with the package's contract entry for the sche
 - `3`: an interactive prompt was cancelled
 A failed dependency install or contract emit fails the run at exit `2`, with `CLI.INIT_INSTALL_FAILED` or `CLI.INIT_EMIT_FAILED` as its error; the error's `meta.filesWritten` lists what init had already written. When the first install, of the facade, fails, nothing is written.
 
-**`--json`:** the result names the database package, every file written, deleted, or renamed, and every package installed; the next steps are the envelope's `nextActions`, and each warning is a `CLI.INIT_WARNING` diagnostic. On the Prisma 7 path `authoring` is `prisma7`, `schemaPath` is the Prisma 7 schema, and `prisma7` records the adoption; on a normal run `filesRenamed` is `[]` and `prisma7` is left out. The schema is `@prisma/orm-toolchain/cli/orm-init-output.schema.json`.
+**`--json`:** the result names the database package, every file written, deleted, or renamed, and every package installed; the next steps are the envelope's `nextActions`, and each warning is a `warn` diagnostic with a code of its own, such as `CLI.INIT_ENV_FILE_KEPT` or `CLI.INIT_PNPM_CATALOG_OVERRIDE`, listed in the error reference, so a script can tell them apart. On the Prisma 7 path `authoring` is `prisma7`, `schemaPath` is the Prisma 7 schema, and `prisma7` records the adoption; on a normal run `filesRenamed` is `[]` and `prisma7` is left out. The schema is `@prisma/orm-toolchain/cli/orm-init-output.schema.json`.
 
 ```json
 {

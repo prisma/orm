@@ -93,7 +93,10 @@ function copyFixture(): void {
 }
 
 /** The Prisma 7 fixture is an app with dependencies and no `type`, which init leaves as it is. */
-const MODULE_TYPE_KEPT = expect.stringContaining('package.json declares no "type"');
+const MODULE_TYPE_KEPT = {
+  code: 'CLI.INIT_MODULE_TYPE_KEPT',
+  summary: expect.stringContaining('package.json declares no "type"'),
+};
 
 function hashTree(dir: string): string {
   const hash = createHash('sha256');
@@ -331,7 +334,10 @@ describe('the Prisma 7 scaffold', () => {
         "export default { schema: 'prisma/schema.prisma' };\n",
       );
       expect(outcome.warnings).toEqual([
-        expect.stringContaining('prisma/config'),
+        {
+          code: 'CLI.INIT_PRISMA7_CONFIG_IMPORT_NOT_FOUND',
+          summary: expect.stringContaining('prisma/config'),
+        },
         MODULE_TYPE_KEPT,
       ]);
     });
