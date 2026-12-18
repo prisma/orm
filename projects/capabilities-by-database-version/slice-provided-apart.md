@@ -32,7 +32,7 @@ The PostgreSQL design is the reference. After this slice every SQL database work
 - **No `prisma7Schema`, and no ready `ContractConfig` in `defineConfig`, for MySQL, MariaDB or SQLite.** Their `defineConfig` takes a contract path today, three type tests pin that, and no user-facing function produces a ready config for them. Prisma 7 migration is not a capability feature.
 - **No `init` for MariaDB.** It has none today.
 - **No release-candidate default for MySQL, MariaDB or SQLite.** See decision 10.
-- **No detection of the wrong database family,** such as the MySQL facade connected to a MariaDB server. Recorded in [deferred.md](deferred.md).
+- **No detection of the wrong database family,** such as the MySQL facade connected to a MariaDB server. Recorded in Linear.
 - **No connect-time check of the database's version,** on any database. The signature is the check of the database (ADR 335).
 - **No change to the stored format, the hash rules or the format version.** Only what MySQL, MariaDB and SQLite contracts list, and so their profile hashes, change.
 
