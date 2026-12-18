@@ -432,7 +432,7 @@ jobs:
       - name: Checkout the release's tag as data
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v${{ inputs.promote-version }}
+          ref: refs/tags/v${{ inputs.promote-version }}
           path: release-data
           persist-credentials: false
 
@@ -440,7 +440,7 @@ jobs:
         env:
           VERSION: ${{ inputs.promote-version }}
         run: |
-          tagged="$(git rev-parse "v$VERSION^{commit}")"
+          tagged="$(git rev-parse "refs/tags/v$VERSION^{commit}")"
           if [ "$(git -C release-data rev-parse HEAD)" != "$tagged" ]; then
             echo "::error::The two checkouts of v$VERSION differ; the tag moved during the run."
             exit 1
