@@ -15,9 +15,7 @@
       {
         "description": "verify extension \"vector\" is not installed",
         "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
-        "params": [
-          "vector"
-        ],
+        "params": ["vector"],
         "expectation": {
           "expects": "absent",
           "object": "extension \"vector\""
@@ -34,9 +32,7 @@
       {
         "description": "confirm extension \"vector\" is installed",
         "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
-        "params": [
-          "vector"
-        ],
+        "params": ["vector"],
         "expectation": {
           "expects": "present",
           "object": "extension \"vector\""
