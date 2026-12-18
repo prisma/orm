@@ -28,6 +28,7 @@ function matchingRelation(
     ([, relation]) =>
       relation.to.model === joined.name &&
       relation.to.namespace === joined.namespaceId &&
+      relation.to.space === undefined &&
       'on' in relation &&
       sameFields(relation.on.localFields, on.from) &&
       sameFields(relation.on.targetFields, on.to),
