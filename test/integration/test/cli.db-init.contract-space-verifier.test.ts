@@ -50,7 +50,7 @@ withTempDir(({ createTempDir }) => {
 
           expect(errorJson).toMatchObject({
             code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-            why: expect.stringContaining('`prisma.signatures` holds signatures of spaces'),
+            why: expect.stringContaining('Prisma keeps in `prisma.signatures` a record'),
           });
           const meta = errorJson['meta'] as
             | { violations?: Array<{ kind: string; spaceId: string }> }
