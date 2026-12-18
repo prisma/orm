@@ -37,6 +37,7 @@ The principle:
 
 - **`onDelete: 'cascade'` on a foreign key targeting an externally-managed table.** Permitted; no diagnostic. The user explicitly wrote `cascade` — that is the audit trail. Adding a planner warning would fire every build on a path the user committed to deliberately.
 - **`dangerouslyAllowAnyRole` on an RLS policy.** Permitted; no diagnostic. The word "dangerously" in the API name is the audit trail. A separate diagnostic would be noise.
+- **A contract that leaves out its driver's capabilities.** No diagnostic. Two warnings were built for it (at emit, and when the client starts), and a way to quiet them was planned for authors who left the list out on purpose. They were removed: the user is already told where it matters, because `transaction()` without `conn.interactiveTransactions` is a type error and is refused with a message that names the key to add. Before adding a warning, check what the user already sees at the point of use.
 - **Unresolved field reference in a relation.** Diagnostic, no opt-in — there is no legitimate path through "yes, I meant to reference a field that doesn't exist."
 
 ## Why this matters
