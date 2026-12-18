@@ -18,7 +18,6 @@ This directory contains the primary documentation for the repository.
 - [Project intent](./design/00-purpose/project-intent.md) — who Prisma 8 is for, what it optimises for, and what not to assume
 - [Vision](./design/00-purpose/vision.md) — values, durable themes, and how to judge a request
 - [Steering list](./architecture%20docs/ADR-INDEX.md#steering-list) — requests already answered, with what to use instead
-- [Open items](./follow-ups.md) — every open item the repository records (gaps in Prisma 8, gotchas, Drive process changes), each with its Linear ticket
 
 ## Architecture deep dives
 

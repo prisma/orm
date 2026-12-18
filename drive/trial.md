@@ -1,6 +1,6 @@
 # Recording a Drive finding
 
-A finding is something a `drive-*` skill run ran into that a maintainer should act on. It is a Linear ticket in team TML plus one line under [Open process changes](README.md#open-process-changes) in `drive/README.md`. A lesson that has already landed goes in [`calibration/`](calibration/README.md), not here.
+A finding is something a `drive-*` skill run ran into that a maintainer should act on. It is a Linear ticket in team TML; the repository keeps no list of them ([Open process changes](README.md#open-process-changes)). A lesson that has already landed goes in [`calibration/`](calibration/README.md), not here.
 
 ## When to record
 
@@ -27,7 +27,7 @@ Tag each finding with one of:
 
 ## The ticket
 
-The ticket holds the finding; the line in `drive/README.md` says it in one sentence and links the ticket. Write the ticket's description in this shape:
+Write the ticket's description in this shape:
 
 ````markdown
 ## 2026-05-21 · drive-create-spec · friction
@@ -46,4 +46,4 @@ Fields: the date, the `drive-*` skill that surfaced it, the tag, a one-paragraph
 
 ## History
 
-This protocol began as the recording rules of a two-week trial of the Drive skills (2026-05-19 to 2026-06-02), when they still lived in this repository. Findings were then logged in a `findings.md` beside each category README. Those logs were checked on 2026-12-18: findings that had landed, or only recorded what happened, were dropped, and the open ones became the tickets listed under Open process changes. The trial's suggestions for the skills in prisma/ignite are collected on [TML-2567](https://linear.app/prisma-company/issue/TML-2567).
+This protocol began as the recording rules of a two-week trial of the Drive skills (2026-05-19 to 2026-06-02), when they still lived in this repository. Findings were then logged in a `findings.md` beside each category README. Those logs were checked on 2026-12-18: findings that had landed, or only recorded what happened, were dropped, and the open ones became Linear tickets. The trial's suggestions for the skills in prisma/ignite are collected on [TML-2567](https://linear.app/prisma-company/issue/TML-2567).

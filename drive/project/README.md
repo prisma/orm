@@ -2,7 +2,7 @@
 
 Loaded by `drive-create-project`, `drive-close-project`, `drive-deliver-workflow`, and `drive-plan-project`. Holds prisma-next's operational conventions for project-scope work — tracker integration, status-update cadence, slice-composition patterns, and close-out destinations.
 
-> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket and add a line for it under [Open process changes](../README.md#open-process-changes) in `drive/README.md`. The quality bar is in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Calibration
 

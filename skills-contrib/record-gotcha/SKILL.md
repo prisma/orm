@@ -12,7 +12,7 @@ A gotcha is **not** a bug in code your team maintains. If you own the surface an
 This skill is the canonical workflow for capturing gotchas. When the trigger fires:
 
 1. Determine whether you're in a product-team repo or somewhere else — the escalation mode depends on it (see § Escalation mode).
-2. Write a short entry to the matching gotchas log (a per-product file or `gotchas.md`; in prisma/orm, a line in `docs/follow-ups.md`, as § In prisma/orm says).
+2. Write a short entry to the matching gotchas log (a per-product file or `gotchas.md`; prisma/orm keeps none, as § In prisma/orm says).
 3. File a Triage-state ticket in the matching `*-gotchas` Linear project.
 4. Cross-link the two so future readers can navigate either way.
 
@@ -22,14 +22,13 @@ When in doubt about whether something is gotcha-worthy, capture it. The cost of 
 
 ## In prisma/orm
 
-prisma/orm keeps no gotchas file. Its gotchas are Linear tickets, indexed by one line each in the Gotchas section of [`docs/follow-ups.md`](../../docs/follow-ups.md#gotchas). prisma/orm is a product-team repository, so first offer the operator the three paths in § Escalation mode. If they pick "capture as gotcha", do this, in order:
+prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview), and nothing else. prisma/orm is a product-team repository, so first offer the operator the three paths in § Escalation mode. If they pick "capture as gotcha":
 
-1. **Search for a duplicate** in the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and in the Gotchas section of `docs/follow-ups.md`. If one exists, add your evidence to its ticket as a comment and stop.
-2. **File the ticket first,** in the Prisma 8 gotchas project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below; its `**Source:**` line names where you hit it: the example, branch or commit. If Prisma 8 cannot fix the gotcha (for example it lives in a published Prisma 7 release), file no ticket; the line in step 3 says why instead.
-3. **Add one line under "Open" in the Gotchas section** of `docs/follow-ups.md`: the symptom in one sentence, then the ticket link, in the shape of the lines already there.
-4. **When it is fixed,** move the line to that section's "Resolved" list and say what fixed it. Do not delete it: the list keeps the history of what users met.
+1. **Search the Prisma 8 gotchas project for a duplicate.** If one exists, add your evidence to it as a comment and stop.
+2. **File the ticket** in that project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below; its `**Source:**` line names where you hit it: the example, branch or commit.
+3. **When it is fixed,** comment with what fixed it and close the ticket.
 
-The rest of this skill (the file entry, `## Contents`, the commit-SHA permalinks, and the rule that a file entry needs its ticket) applies to repositories that keep a gotchas file. In prisma/orm, use only its Linear ticket template, for the ticket's description.
+The rest of this skill (the gotchas file, its entry template, `## Contents`, the commit-SHA permalinks, and the rule that a file entry needs its ticket) applies to repositories that keep a gotchas file.
 
 ---
 
@@ -88,7 +87,7 @@ If you find yourself wanting to file a gotcha for a fourth product (Eclipse, Sla
 
 **Where to record locally**, in priority order:
 
-1. In prisma/orm, follow § In prisma/orm: the ticket holds the entry, and `docs/follow-ups.md` gets one line.
+1. In prisma/orm, follow § In prisma/orm: the ticket is the only record.
 2. Else, if `docs/prisma-8-gotchas.md`, `docs/compute-gotchas.md`, or `docs/ppg-gotchas.md` exist — append to the matching one.
 3. Otherwise, append to `gotchas.md` at the repo root. Create it (using the bootstrap template below) if missing.
 

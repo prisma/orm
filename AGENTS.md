@@ -115,7 +115,6 @@ See `architecture.config.json` for the complete mapping and `pnpm lint:deps` to 
 - Day-to-day playbook (add SQL operation, split monolith, fix import violation, etc.): [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md)
 - Shape and deliver a project (spec → plan → implement): run `drive-start-workflow`; methodology in [prisma/ignite](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md); project artifacts live under `projects/` (see [`projects/README.md`](projects/README.md))
 - Cut the next npm minor release: `.agents/skills/publish-npm-version/SKILL.md` ([`docs/oss/releasing.md`](docs/oss/releasing.md))
-- Open items: a Linear ticket plus a line in [`docs/follow-ups.md`](docs/follow-ups.md).
 
 ## Check requests and proposals against the vision
 

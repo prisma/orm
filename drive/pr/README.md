@@ -2,7 +2,7 @@
 
 Loaded by `drive-pr-description` and `drive-pr-walkthrough`. Holds prisma-next's PR conventions — title prefix, body shape, commit style, walkthrough placement, and Linear linkage.
 
-> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket and add a line for it under [Open process changes](../README.md#open-process-changes) in `drive/README.md`. The quality bar is in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Calibration
 

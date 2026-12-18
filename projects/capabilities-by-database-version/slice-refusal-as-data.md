@@ -39,7 +39,7 @@ Older than supported, and version not read: keep today's text, rendered from the
 
 ## Not in this slice
 
-The general drift advice for other mismatches (`db update` or "change the contract") is a guess about the user's workflow and is often wrong for a project that uses migrations. That is recorded in [the open items](../../docs/follow-ups.md), not fixed here.
+The general drift advice for other mismatches (`db update` or "change the contract") is a guess about the user's workflow and is often wrong for a project that uses migrations. That is recorded in Linear, not fixed here.
 
 ## Tests
 
