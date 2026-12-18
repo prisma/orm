@@ -39,7 +39,7 @@ Projects 2 to 7, 12 and 13 are Must for GA, 9 is Aim, and 8, 10 and 11 are Later
 
 ## Status
 
-As of 2026-12-16. `8.0.0-rc.28` is still the latest release. Same system as the GA plan (`planning/plan.md` on branch `planning/prisma-8-ga`, stream 7), which has the detail; everything due at or before 8.0 is in its `rollout-8.0.md`.
+As of 2026-12-18. `8.0.0-rc.29` is published under `next`; `latest` still names rc.28. Same system as the GA plan (`planning/plan.md` on branch `planning/prisma-8-ga`, stream 7), which has the detail; everything due at or before 8.0 is in its `rollout-8.0.md`.
 
 **Waits for next ORM release:** Yes when the next step cannot start until a published ORM release contains merged work.
 
@@ -61,6 +61,25 @@ As of 2026-12-16. `8.0.0-rc.28` is still the latest release. Same system as the 
 | 13 | 🔄 | The `prisma` tool's interface | Must | lovelace-53 (from anastasia-63), in prisma/prisma-cli; ramone-79 finished the ORM's commands (prisma/orm#31456, merged) | A second copy of our packages stops ORM and Composer commands with `CLI.SECOND_PACKAGE_COPY` (prisma/prisma-cli#417, in `prisma` since before `8.0.0-rc.43`). `--json` prints one result envelope with a published schema: in `@prisma/cli-engine` 0.11.0 and the CLI's own commands (prisma/prisma-cli#449, #455, #456), in Composer (prisma/composer#519) and in the ORM (prisma/orm#31440). prisma/orm#31446 (merged 2026-12-16) gives the ORM commands' results one shape and schemas | The policy page's "Prisma CLI" section (TML-4025), and the rest of every command's flags, exit codes and output | Yes |
 | 14 | ⏳ | Config, CLI and query builder input warn before a later release rejects it, as schema files already do | Aim | none | Not started; split out of project 9 on 2026-12-17 | Decide whether it is needed at GA, then design it | No |
 | 15 | ⏳ | A change made for a database below GA (MySQL, MariaDB, SQLite) does not change PostgreSQL's behaviour: such changes stay out of the shared SQL family and framework packages, or tests show they do not affect a GA target | Aim | none | Not started; split out of project 9 on 2026-12-17 | Decide whether it is needed at GA, then design it | No |
+
+### Left before GA
+
+The projects above are done, but some owe items on the 8.0 rollout checklist (`planning/rollout-8.0.md` on branch `planning/prisma-8-ga`), which has each item's full text and check. 8.0 launches in two steps: a GA release candidate on `latest` (the soft launch), then the same code as `8.0.1` (promotion to GA).
+
+| Checklist item | What | From project | Owner | When |
+| --- | --- | --- | --- | --- |
+| 2 | Delete the readers of format version 0 | 2 | none | Before the GA release candidate |
+| 3 | Save samples of every file and database record 8.0 writes | 2 | none | Before the GA release candidate, after the last hash change |
+| 4 | Squash the release candidates' migrations of Prisma's own tables (TML-4085) | 7 | none | Before the GA release candidate, after the last hash change |
+| 15 | Emit Prisma's own contract space again after the last hash change | 7 | none | Before the GA release candidate, after the last hash change |
+| 24 | Supabase's Prisma guide works with Prisma 8 | 7 | none; needs a Supabase project from Will | Before the GA release candidate |
+| 11 | The `prisma/config` and engine promises (TML-3986) | 3 | prisma-cli maintainers; nobody tracking | Before the GA release candidate |
+| 14 | `SqlRuntimeBase`'s prepared-statement members: mark Early Access or promote | 3 | none | Before the GA release candidate |
+| 25 | The "marker" to "signature" renames reached Composer and the CLI | lead | buckbeak-90 | Before the GA release candidate |
+| 19 | No `prisma` process runs a second copy of our packages: decision record and policy page | 13 | lovelace-53 | Before the GA release candidate |
+| 21, 26 | Extension badges and the docs that say 8 is released | 12 | buckbeak-90 to arrange | Soft launch |
+| S1, 32 | GA release candidate on `latest`; dry run of the `8.0.1` publish | lead | buckbeak-90 to arrange | Soft launch |
+| 27, G1 | `prisma` as plain `8.0.x`; policy says the promise is in effect | 12, 13 | buckbeak-90 to arrange | Promotion to GA |
 
 Outside this stream: the capabilities rename (GA plan, stream 6 row 10, iommi-43): prisma/orm#31263 and its documentation clean-up #31269 merged; the next design, capabilities listed in a block of the Prisma schema, is a draft (prisma/orm#31447).
 
