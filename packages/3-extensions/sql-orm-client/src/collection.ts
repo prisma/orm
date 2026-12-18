@@ -209,7 +209,11 @@ import {
 } from './types';
 import { paramRefForStorageColumn } from './where-binding';
 import { normalizeWhereArg } from './where-interop';
-import { assertBulkWriteIgnoresNothing, assertRelationUpdateIgnoresNothing } from './write-guards';
+import {
+  assertBulkWriteIgnoresNothing,
+  assertCreateIgnoresNothing,
+  assertRelationUpdateIgnoresNothing,
+} from './write-guards';
 
 type Annotations = ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
 
@@ -1964,6 +1968,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    assertCreateIgnoresNothing(this.state, this.modelName, 'create()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'create');
     return runOrmCall(
       this.ctx.runtime,
@@ -2093,6 +2098,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    assertCreateIgnoresNothing(this.state, this.modelName, 'createAll()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAll()');
     const annotations = this.#collectAnnotationsFromMeta(configureCallback, 'write', 'createAll');
@@ -2233,6 +2239,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): Promise<number> {
     assertLockCompatible(this.state, 'mutation');
+    assertCreateIgnoresNothing(this.state, this.modelName, 'createAndCount()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAndCount()');
     const annotations = this.#collectAnnotationsFromMeta(
@@ -2324,13 +2331,7 @@ export class CollectionBase<
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
     this.#assertNotMtiVariant('upsert()');
-    if (this.state.filters.some((filter) => filter !== this.state.variantFilter)) {
-      throw ormError(
-        'ORM.ARGUMENT_INVALID',
-        `upsert() on model "${this.modelName}" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter, put the values that identify the row in create, and name their fields in conflictOn.`,
-        { meta: { method: 'upsert', model: this.modelName } },
-      );
-    }
+    assertCreateIgnoresNothing(this.state, this.modelName, 'upsert()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 
     const conflictColumns = resolveUpsertConflictColumns(

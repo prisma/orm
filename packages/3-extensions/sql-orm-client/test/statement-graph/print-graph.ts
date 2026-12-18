@@ -12,6 +12,8 @@ import {
   type Edge,
   type NodeId,
 } from '../../src/statement-graph/edge';
+import { ExistingRowCheck } from '../../src/statement-graph/existing-row-check';
+import { FilterCheck } from '../../src/statement-graph/filter-check';
 import { Find } from '../../src/statement-graph/find';
 import { FindByKeys } from '../../src/statement-graph/find-by-keys';
 import { FindRelated } from '../../src/statement-graph/find-related';
@@ -109,6 +111,12 @@ function printFindByKeys(node: FindByKeys): string {
   return `${find} by (${keys}) for ${node.owner.operation}`;
 }
 
+function printFilterCheck(node: FilterCheck): string {
+  const keys = node.keyColumns.map(([, target]) => target.alias).join(', ');
+  const find = printFind(node.ast).replace('Find', 'FilterCheck');
+  return `${find} by (${keys}) for ${node.owner.operation}`;
+}
+
 function printFindRelated(node: FindRelated): string {
   const keys = node.keyColumns.map(([, target]) => target.alias).join(', ');
   return `FindRelated ${sourceName(innermost(node.ast))} by (${keys})`;
@@ -127,6 +135,14 @@ function printNode(node: Node): string {
   }
   if (node instanceof FindByKeys) {
     return printFindByKeys(node);
+  }
+  if (node instanceof FilterCheck) {
+    return printFilterCheck(node);
+  }
+  if (node instanceof ExistingRowCheck) {
+    const table = sourceName(node.existing);
+    const locked = node.existing.locking === undefined ? '' : ' for update';
+    return `ExistingRowCheck ${table}${locked} for ${node.owner.operation}`;
   }
   if (node instanceof Find) {
     return printFind(node.ast);

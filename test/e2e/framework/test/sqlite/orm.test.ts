@@ -208,6 +208,50 @@ describe('e2e: ORM on SQLite', { timeout: timeouts.databaseOperation }, () => {
     });
   });
 
+  describe('through a filtered collection', () => {
+    it('create() writes a row inside the filter, and refuses one outside it without writing it', async () => {
+      await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ ormClient }) => {
+        const users = ormClient[UNBOUND_NAMESPACE_ID].User;
+        const created = await users
+          .where({ name: 'Filtered' })
+          .create({ id: 300, name: 'Filtered', email: 'filtered@example.com' });
+        await expect(
+          users
+            .where({ name: 'Filtered' })
+            .create({ id: 301, name: 'Other', email: 'other@example.com' }),
+        ).rejects.toMatchObject({
+          code: 'ORM.ARGUMENT_INVALID',
+          meta: { problem: 'row-outside-filter' },
+        });
+
+        expect({ created: created.id, other: await users.where({ id: 301 }).first() }).toEqual({
+          created: 300,
+          other: null,
+        });
+        await users.where({ id: 300 }).deleteAndCount();
+      });
+    });
+
+    it('upsert() refuses to update a row outside the filter and leaves it unchanged', async () => {
+      await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ ormClient }) => {
+        const users = ormClient[UNBOUND_NAMESPACE_ID].User;
+        const before = await users.where({ id: 1 }).first();
+        await expect(
+          users.where({ name: 'Taken over' }).upsert({
+            create: { id: 1, name: 'Taken over', email: 'taken@example.com' },
+            update: { name: 'Taken over' },
+            conflictOn: ['id'],
+          }),
+        ).rejects.toMatchObject({
+          code: 'ORM.ARGUMENT_INVALID',
+          meta: { problem: 'existing-row-outside-filter' },
+        });
+
+        expect(await users.where({ id: 1 }).first()).toEqual(before);
+      });
+    });
+  });
+
   describe('update', () => {
     it('updates and returns updated row', async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ ormClient }) => {
