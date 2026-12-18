@@ -74,7 +74,7 @@ export default defineConfig({
 
 ### `@internal/sqlite/contract-builder`
 
-TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_39, ...sqliteDriver]`: what SQLite 3.38 provides and what the SQLite driver's connection provides. A list without `conn.interactiveTransactions`, which `sqliteDriver` includes, makes `transaction()` unavailable: calling it is a type error when the contract's type is known, and is refused otherwise. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
+TypeScript contract authoring DSL (`defineContract`, `field`, `model`, `rel`, …). The `defineContract` facade pre-binds `family` and `target` — callers do not pass those fields. It takes `requiredCapabilities`, the capabilities the contract requires, usually `[...sqlite3_39, ...sqliteDriver]`: what SQLite 3.39 provides and what the SQLite driver's connection provides. A list without `conn.interactiveTransactions`, which `sqliteDriver` includes, makes `transaction()` unavailable: calling it is a type error when the contract's type is known, and is refused otherwise. A missing list is a type error; a missing or empty list is refused at run time with `CONTRACT.ARGUMENT_INVALID`.
 
 ```typescript
 import { defineContract, sqlite3_39, sqliteDriver } from '@prisma/orm-sqlite/contract-builder';
