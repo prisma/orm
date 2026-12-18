@@ -4119,7 +4119,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "3daf90ad7a58d4ec",
-    "reason": "`runtime()` and `connect()` return the client's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the client owns its runtime, so `close()` on it closed the driver while the client still looked open. Close the client with `close()` and prepare statements with `prepare()`."
+    "reason": "`runtime()` and `connect()` return the client's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the client owns its runtime, so `close()` on it closed the driver while the client still looked open. Close the client with `close()` and prepare statements with `prepare()`. Also: It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./serverless",
@@ -4128,7 +4128,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "8ebf6c82968ef4c4",
-    "reason": "`runtime()` returns the connection's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the connection owns its runtime. Close the connection with `close()` and prepare statements with `prepare()`."
+    "reason": "`runtime()` returns the connection's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the connection owns its runtime. Close the connection with `close()` and prepare statements with `prepare()`. Also: It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./config",
@@ -4285,15 +4285,6 @@
   },
   {
     "path": "./runtime",
-    "export": "PostgresClient",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d444fdfca9c98df5",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
-  },
-  {
-    "path": "./runtime",
     "export": "PostgresQueryMembers",
     "test": "type",
     "kind": "break",
@@ -4316,17 +4307,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "604fbeedb95ce8d2",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
-  },
-  {
-    "path": "./serverless",
-    "export": "PostgresServerlessConnection",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "a5b3a7191b63822c",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "01c3881dda143aac",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./static",
