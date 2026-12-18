@@ -2,38 +2,44 @@
 changes:
   - id: upsert-conflict-on-is-a-list
     summary: |
-      In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the unique key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
+      In the SQL ORM client, `upsert()`'s `conflictOn` is now the list of the field names of the key to resolve conflicts on, such as `conflictOn: ['email']`, as `createAll()` and `createAndCount()` take it. It took field-to-value pairs, such as `conflictOn: { email: 'a@example.com' }`, and read only the field names: the row was always found by the `create` values. The object form is a type error and is refused at run time with `ORM.ARGUMENT_INVALID`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - 'conflictOn\s*:\s*\{'
-  - id: conflict-on-names-one-unique-key
+        - '(?=[\s\S]*\.upsert\()[\s\S]*\bconflictOn\b'
+  - id: conflict-on-names-one-conflict-target
     summary: |
-      In the SQL ORM client, `conflictOn` in `upsert()`, `createAll()`, `createAndCount()` and a nested `create()` must name exactly the fields of the primary key or of one unique constraint the contract declares, in any order. Part of a compound key, a field that is not unique, two keys at once, or a column only a unique index the contract does not declare covers is a type error, and is refused at run time with `ORM.ARGUMENT_INVALID`, which names the model's keys.
+      In the SQL ORM client, `conflictOn` in `upsert()`, `createAll()`, `createAndCount()` and a nested `create()` must name exactly the fields of one conflict target the contract declares, in any order: the primary key, a unique constraint, or a unique index over plain columns with no `where` condition. Part of a compound key, a field that is not unique, two keys at once, a field named twice, an empty list, or a column only an undeclared, partial or expression index covers is refused at run time with `ORM.ARGUMENT_INVALID`, which names the model's targets; all but a field named twice are type errors too.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - 'conflictOn\s*:\s*\['
+        - '\bconflictOn\b'
 ---
 
 ## `upsert-conflict-on-is-a-list`
 
-In every file matched by `detection` in an extension, its example projects or its test projects, rewrite each `conflictOn` object of an `upsert()` call on the SQL ORM client as the list of its keys, in the same order, and drop the values:
+In every file matched by `detection` in an extension, its example projects or its test projects, find each `conflictOn` given to an `upsert()` of the SQL ORM client, whether written inline, in shorthand (`upsert({ create, update, conflictOn })`) or held in a variable, and rewrite the object as the list of its keys, in the same order, dropping the values:
 
 - `conflictOn: { email: 'a@example.com' }` becomes `conflictOn: ['email']`.
 - `conflictOn: { email }` becomes `conflictOn: ['email']`.
 - `conflictOn: { tenantId: t, userId: u }` becomes `conflictOn: ['tenantId', 'userId']`.
+- An object built elsewhere, such as a criterion also passed to `whereUnique()`, becomes the list of its field names where `upsert()` is called; keep the object for `whereUnique()`, which still takes one.
+
+`detection` cannot see every case, so also run the type-check in `conflict-on-names-one-conflict-target`: it reports every `conflictOn` that is still an object.
 
 The row is still found by the `create` values of those fields, so make sure `create` gives each of them. If a value in the old object differed from the one in `create`, the call already used the `create` value; the object's value was never read.
 
 Leave the MongoDB ORM's `where(…).upsert(…)` as it is: it has no `conflictOn`.
 
-## `conflict-on-names-one-unique-key`
+## `conflict-on-names-one-conflict-target`
 
 Type-check the extension, its example projects and its test projects, and fix each `conflictOn` the compiler now refuses:
 
-- Name all the fields of a compound key, not part of it.
-- If the fields are unique in the database but the contract does not declare them unique, declare the unique constraint in the schema (`@unique`, or `@@unique([…])` for several fields), run `prisma contract emit`, and bring each database to the new contract as for any other change to the schema.
-- If the fields are not unique, the database cannot resolve a conflict on them; name a key that is, or leave `conflictOn` out to use the primary key (`upsert()`) or any unique constraint (`createAll()` and `createAndCount()` with `onConflict: 'skip'`).
+- **A list held in a variable typed `string[]`.** The compiler cannot tell which fields it holds. Write the list inline in the call, or declare it with `as const`, such as `const emailKey = ['email'] as const`.
+- **An empty list, `conflictOn: []`.** It is refused now. Leave `conflictOn` out instead: `upsert()` then resolves conflicts on the primary key, and `createAll()` and `createAndCount()` with `onConflict: 'skip'` skip on any unique key.
+- **Part of a compound key.** Name all its fields.
+- **Fields that are unique in the database but not declared unique in the contract**, such as a unique index created by hand. Declare it in the schema as the database has it: a unique index, `@@index([a, b], unique: true, map: "<the index's name in the database>")`, keeps the database as it is. Do not declare `@unique` or `@@unique` over the same fields, which would add a second unique structure. Run `prisma contract emit`, then `prisma db verify`, which should report that the database matches the new contract. Record that with `prisma db sign`. In a project that keeps migrations, also plan a migration for the change (`prisma migration plan`) so that a new database gets the index; sign each database that already has the index instead of migrating it.
+- **A partial or expression unique index.** It cannot be named in `conflictOn`, because the database needs its condition or expression to match it. Name another key, or write the statement with the raw lane.
+- **Fields that are not unique.** The database cannot resolve a conflict on them. Name a key, or leave `conflictOn` out.
 
-If the compiler reports nothing but the call is refused with `ORM.ARGUMENT_INVALID` when it runs, the contract's type is too wide to name its keys, such as a contract typed `Contract<SqlStorage>`: fix the list as above, from the keys the message names.
+If the compiler reports nothing but the call is refused with `ORM.ARGUMENT_INVALID` when it runs, the contract's type is too wide to name its keys, such as a contract typed `Contract<SqlStorage>`, or the list names a field twice: fix the list from the keys the message names.
