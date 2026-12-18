@@ -546,18 +546,18 @@ export default async function supabase<
     claims: {},
   };
 
-  // Supabase grants the auth tables to the login role (postgres), not to service_role, so this root
-  // runs as the login role. See ADR 237.
-  const loginRole = delegatingRuntime(extRuntime);
+  // Supabase grants the auth tables to postgres, the role its connection strings log in as, and not
+  // to service_role, so this root runs as the login role. See ADR 237.
+  const loginRoleRuntime = delegatingRuntime(extRuntime);
 
   const supabaseSchemas: SupabaseSchemasDb = {
     sql: extStatic.sql,
     toSql: extStatic.toSql,
-    orm: orm({ runtime: loginRole, context: extContext }),
+    orm: orm({ runtime: loginRoleRuntime, context: extContext }),
     fragment: extStatic.fragment,
     nativeEnums: extStatic.nativeEnums,
-    query: loginRole.query,
-    execute: loginRole.execute,
+    query: loginRoleRuntime.query,
+    execute: loginRoleRuntime.execute,
   };
 
   let closePromise: Promise<void> | undefined;

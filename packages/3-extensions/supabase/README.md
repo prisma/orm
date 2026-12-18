@@ -56,7 +56,7 @@ See [`examples/supabase`](../../../examples/supabase) for the full runnable walk
 
 ## Runtime usage
 
-The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes.
+The `/runtime` subpath exports the `supabase(...)` factory. It returns a `SupabaseDb` that has **no top-level query surface** — you bind a role first. That is deliberate: a Supabase app has no meaningful "no role" execution context, and defaulting to the connection's login role is exactly the silent-RLS-bypass footgun the design removes. The one exception is the `.supabase` admin root on `asServiceRole()`, which runs as the login role on purpose: it is reachable only from the binding that already bypasses RLS, and see *Admin reads* below for why.
 
 ```ts
 // db.ts
@@ -168,7 +168,7 @@ try {
 
 ### Admin reads of `auth.*` / `storage.*`
 
-The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser` / `asAnon` have no `.supabase`. It is the extension's own contract surface, never merged into the app contract. Its queries run as the role the client logs in as, without switching to `service_role`: Supabase gives `service_role` no privileges on the `auth` tables, and gives them to `postgres`, the role in the project's connection string. So it works on a stock project with no setup. A client that logs in as a role of its own has that role's access, and Supabase gives such a role none on `auth`. Prefer the Supabase Auth admin API for user *management*; direct SQL here is for ad-hoc admin reads (Supabase-internal schemas can drift across platform upgrades). See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
+The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser` / `asAnon` have no `.supabase`. It is the extension's own contract surface, never merged into the app contract. Its queries run as the role the client logs in as, without switching to `service_role`: Supabase gives `service_role` no privileges on the `auth` tables, and gives them to `postgres`, the role in the project's connection string. So it works on a stock project with no setup. A client that logs in as a role of its own has that role's access, and Supabase gives such a role none on `auth`. As `postgres` it can also write: ORM creates, updates and deletes on `auth.*` succeed, so treat it as a read surface by convention. Prefer the Supabase Auth admin API for user *management*; direct SQL here is for ad-hoc admin reads (Supabase-internal schemas can drift across platform upgrades). On a `pg.Pool` you pass in, it also runs with whatever session settings your own code left on a connection. See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
 
 ### Authoring RLS in TypeScript
 

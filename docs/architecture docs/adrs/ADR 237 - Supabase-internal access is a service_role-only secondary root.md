@@ -20,7 +20,7 @@ db.asAnon().supabase;             // ✗ does not exist — .supabase is service
 (await db.asUser(jwt)).supabase;  // ✗ does not exist
 ```
 
-`admin.supabase` is a **secondary root**: a complete, separate query surface (`.sql`, `.orm`, `.nativeEnums`, `.execute`) bound to the *extension's* contract, present only on the `service_role`-bound db. Its queries run as the role the client logs in as, with no role switch, because on Supabase that role (`postgres`) is the one that can read the `auth` tables.
+`admin.supabase` is a **secondary root**: a complete, separate query surface (`.sql`, `.orm`, `.nativeEnums`, `.execute`) bound to the *extension's* contract, present only on the `service_role`-bound db. `service_role` decides who may reach it; the role the client logs in as runs its queries, with no role switch, because on Supabase that role (`postgres`) is the one that can read the `auth` tables.
 
 ## Decision
 
@@ -40,7 +40,7 @@ Reading Supabase's own tables is admin work: it sees every user's rows and bypas
 
 The queries cannot run *as* `service_role`, though. Supabase gives `service_role` usage on the `auth` schema but no privileges on its tables: `SELECT` on `auth.users` as `service_role` fails with `permission denied for table users`. The tables belong to `supabase_auth_admin`, and Supabase grants them in full to `postgres`, the role a Supabase connection string logs in as. (`service_role` does hold privileges on the `storage` tables.) So the `.supabase` root runs as the login role, which works on a stock project with no grants and no database changes, as Prisma should.
 
-Running as the login role means the root has whatever that role has. With the `postgres` connection string that includes writes to `auth.*`; see the consequences below. An app that logs in as a role of its own, such as one created for Prisma, gets what that role has, and Supabase gives such a role no access to `auth`. Its admin reads fail with `permission denied`.
+Running as the login role means the root has whatever that role has, and whatever session settings the connection carries. Role-bound sessions reset the role and claims before they return a connection to the pool, so the root never inherits a bound role; on a `pg.Pool` the app passes in, settings the app's own code leaves on a connection do reach it. With the `postgres` connection string that includes writes to `auth.*`; see the consequences below. An app that logs in as a role of its own, such as one created for Prisma, gets what that role has, and Supabase gives such a role no access to `auth`. Its admin reads fail with `permission denied`.
 
 (The widespread "you can't query `auth.users` on Supabase" advice describes the PostgREST/`supabase-js` HTTP path, which excludes the `auth` schema from its API. It does not apply to a direct connection.)
 

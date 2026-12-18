@@ -41,6 +41,6 @@ SUPABASE_ANON_KEY='…' \
 pnpm test
 ```
 
-(`DATABASE_URL` is the direct, service_role-capable DB URL; `SUPABASE_JWT_SECRET` signs the self-minted HS256 test tokens; `SUPABASE_URL` + `SUPABASE_ANON_KEY` enable the GoTrue/JWKS test.)
+(`DATABASE_URL` is the direct DB URL, logging in as `postgres`; `SUPABASE_JWT_SECRET` signs the self-minted HS256 test tokens; `SUPABASE_URL` + `SUPABASE_ANON_KEY` enable the GoTrue/JWKS test.)
 
 The suite is **skipped** (green) whenever `DATABASE_URL` or `SUPABASE_JWT_SECRET` is unset, except the admin read, which needs only `DATABASE_URL`; the GoTrue/JWKS test additionally needs `SUPABASE_URL` + `SUPABASE_ANON_KEY`. Three flows self-mint HS256 tokens with the stack's real `SUPABASE_JWT_SECRET`; the JWKS flow uses a token the stack's own auth server issues (ES256 on a current stack) and verifies it through `/auth/v1/.well-known/jwks.json` — the signing configuration a new Supabase project has out of the box. Seeded `auth.users` rows are torn down after each flow.
