@@ -1,10 +1,19 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import testContractSpaceExtension from './contract-space-fixture/control';
+import {
+  TEST_EXTERNAL_HEAD_HASH,
+  TEST_EXTERNAL_SPACE_ID,
+} from './contract-space-fixture/external-space';
 import { bootstrapPostgresSignTables } from './postgres-bootstrap';
-import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
+import {
+  runMigrationFile,
+  runOnEngine,
+  setupTestDirectoryFromFixtures,
+  withTempDir,
+} from './utils/cli-test-helpers';
 
 const EXT_SPACE_ID = testContractSpaceExtension.id;
 const EXT_HEAD_HASH = testContractSpaceExtension.contractSpace!.headRef.hash;
@@ -16,6 +25,34 @@ function documentOf(run: { readonly envelope: unknown }): Record<string, unknown
     | undefined;
   if (envelope === undefined) return undefined;
   return envelope.ok ? envelope.result : envelope.error;
+}
+
+/** Plans a migration and runs its `migration.ts`, which writes its `ops.json`. */
+async function planMigration(
+  project: { readonly testDir: string; readonly configPath: string },
+  name: string,
+): Promise<void> {
+  const plan = await runOnEngine(project, [
+    'migration',
+    'plan',
+    '--name',
+    name,
+    '--config',
+    project.configPath,
+    '--no-color',
+  ]);
+  expect(plan.exitCode, `migration plan failed:\n${plan.stderr}`).toBe(0);
+  const appDir = join(project.testDir, 'migrations', 'app');
+  const latest = readdirSync(appDir)
+    .filter((entry) => entry.endsWith(`_${name}`))
+    .sort()
+    .at(-1);
+  const emitted = await runMigrationFile(
+    join(appDir, latest ?? name, 'migration.ts'),
+    [],
+    project.testDir,
+  );
+  expect(emitted.exitCode, emitted.stderr).toBe(0);
 }
 
 /**
@@ -122,6 +159,113 @@ withTempDir(({ createTempDir }) => {
             removed: [{ spaceId: EXT_SPACE_ID, storageHash: EXT_HEAD_HASH }],
           });
           expect(await signatureSpaces()).not.toContain(EXT_SPACE_ID);
+
+          const verifyAfter = await run(['db', 'verify']);
+          expect({
+            exitCode: verifyAfter.exitCode,
+            leftover: documentOf(verifyAfter)?.['leftoverSignatures'],
+          }).toEqual({ exitCode: 0, leftover: undefined });
+
+          await leaveExtensionSignature();
+          const sign = await run(['db', 'sign']);
+          expect({
+            exitCode: sign.exitCode,
+            removed: documentOf(sign)?.['removedSignatures'],
+          }).toEqual({
+            exitCode: 0,
+            removed: [{ spaceId: EXT_SPACE_ID, storageHash: EXT_HEAD_HASH }],
+          });
+          expect(await signatureSpaces()).not.toContain(EXT_SPACE_ID);
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+  describe('removing an extension whose signature a real apply wrote', () => {
+    it(
+      'leaves the row while db migrate has nothing to apply, and removes it with the next migration',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const project = setupTestDirectoryFromFixtures(
+            createTempDir,
+            'migrate-external-space',
+            'prisma.config.with-db.ts',
+            { '{{DB_URL}}': connectionString },
+          );
+          const signatureSpaces = () =>
+            withClient(connectionString, async (client) => {
+              const { rows } = await client.query<{ space: string }>(
+                'SELECT space FROM prisma.signatures ORDER BY space',
+              );
+              return rows.map(({ space }) => space);
+            });
+
+          expect((await runOnEngine(project, ['contract', 'emit', '--json'])).exitCode).toBe(0);
+          await planMigration(project, 'initial');
+          expect((await runOnEngine(project, ['db', 'migrate', '--json'])).exitCode).toBe(0);
+          expect(await signatureSpaces()).toContain(TEST_EXTERNAL_SPACE_ID);
+
+          const withoutExtensionPath = join(project.testDir, 'prisma.config.without-extension.ts');
+          writeFileSync(
+            withoutExtensionPath,
+            readFileSync(project.configPath, 'utf-8').replace(
+              'extensions: [testExternalSpaceExtension],',
+              'extensions: [],',
+            ),
+          );
+          const withoutExtension = { ...project, configPath: withoutExtensionPath };
+          const run = (argv: readonly string[]) =>
+            runOnEngine(withoutExtension, [
+              ...argv,
+              '--config',
+              withoutExtensionPath,
+              '--json',
+              '--no-color',
+            ]);
+
+          const emit = await run(['contract', 'emit']);
+          expect(documentOf(emit)?.['removedSpaceFolders']).toEqual([
+            {
+              spaceId: TEST_EXTERNAL_SPACE_ID,
+              path: join(project.testDir, 'migrations', TEST_EXTERNAL_SPACE_ID),
+            },
+          ]);
+
+          const upToDate = await run(['db', 'migrate']);
+          expect({
+            exitCode: upToDate.exitCode,
+            removed: documentOf(upToDate)?.['removedSignatures'],
+          }).toEqual({ exitCode: 0, removed: undefined });
+          expect(await signatureSpaces()).toContain(TEST_EXTERNAL_SPACE_ID);
+
+          const verifyBefore = await run(['db', 'verify']);
+          expect({
+            exitCode: verifyBefore.exitCode,
+            leftover: documentOf(verifyBefore)?.['leftoverSignatures'],
+          }).toEqual({
+            exitCode: 0,
+            leftover: [{ spaceId: TEST_EXTERNAL_SPACE_ID, storageHash: TEST_EXTERNAL_HEAD_HASH }],
+          });
+
+          const contractPath = join(project.testDir, 'contract.ts');
+          writeFileSync(
+            contractPath,
+            readFileSync(contractPath, 'utf-8').replace(
+              "}).sql({ table: 'user' }),",
+              "}).sql({ table: 'user' }),\n    Post: model('Post', { fields: { id: field.column(int4Column).id() } }).sql({ table: 'post' }),",
+            ),
+          );
+          expect((await run(['contract', 'emit'])).exitCode).toBe(0);
+          await planMigration(withoutExtension, 'post');
+          const applied = await run(['db', 'migrate']);
+          expect({
+            exitCode: applied.exitCode,
+            removed: documentOf(applied)?.['removedSignatures'],
+          }).toEqual({
+            exitCode: 0,
+            removed: [{ spaceId: TEST_EXTERNAL_SPACE_ID, storageHash: TEST_EXTERNAL_HEAD_HASH }],
+          });
+          expect(await signatureSpaces()).not.toContain(TEST_EXTERNAL_SPACE_ID);
 
           const verifyAfter = await run(['db', 'verify']);
           expect({
