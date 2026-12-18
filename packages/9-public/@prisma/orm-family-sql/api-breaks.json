@@ -14250,18 +14250,18 @@
     "path": "./family/pack",
     "export": "default",
     "test": "value",
-    "kind": "break",
+    "kind": "allowed",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e94d760f19623303",
-    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
   },
   {
     "path": "./family/pack",
     "export": "sqlIntegerArgumentGeneratorFunctions",
     "test": "value",
-    "kind": "break",
+    "kind": "allowed",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "0ec6b10d8ec4e7f9",
-    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
   }
 ]
