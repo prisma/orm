@@ -132,6 +132,24 @@ describe('executeDbInit', () => {
       ]);
     });
 
+    it('refuses in a dry run the orphan signature the apply would refuse', async () => {
+      const { result, execute } = runWithSignatures(
+        new Map([['cipher', signatureAt(UNKNOWN_HASH)]]),
+        'plan',
+      );
+      const refused = await result.then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect({ refused, ran: execute.mock.calls.length }).toMatchObject({
+        refused: {
+          code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+          meta: { violations: [{ kind: 'orphanSignature', spaceId: 'cipher' }] },
+        },
+        ran: 0,
+      });
+    });
+
     it('says in a dry run which leftover signatures an apply would remove', async () => {
       const { result, execute } = runWithSignatures(
         new Map([['pgvector', signatureAt(LEFTOVER_HASH)]]),

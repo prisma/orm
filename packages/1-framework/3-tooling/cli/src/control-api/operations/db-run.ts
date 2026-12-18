@@ -360,21 +360,19 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   }
 
   // 2a. Signatures of spaces outside the aggregate. A leftover one is removed by the apply; an
-  // orphan one refuses the apply, while a dry run still shows what a run would do.
+  // orphan one refuses the run, a dry run included, so the preview fails as the apply would.
   const outside = await signaturesOutsideAggregate({
     aggregate,
     signatures: signatureRows,
     migrationsDir,
   });
-  if (mode === 'apply') {
-    const orphanError = orphanSignaturesError(
-      outside.orphan,
-      migrationsDir,
-      familyInstance.signatureLocation,
-    );
-    if (orphanError !== null) {
-      throw orphanError;
-    }
+  const orphanError = orphanSignaturesError(
+    outside.orphan,
+    migrationsDir,
+    familyInstance.signatureLocation,
+  );
+  if (orphanError !== null) {
+    throw orphanError;
   }
 
   onProgress?.({
