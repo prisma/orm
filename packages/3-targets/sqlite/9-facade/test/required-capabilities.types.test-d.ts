@@ -71,3 +71,21 @@ test('with a driver that lacks interactive transactions, a contract that require
     keyof StackProvides<typeof contract, StubStack>
   >().toEqualTypeOf<"conn.interactiveTransactions is required by the contract but not provided by this client's connection">();
 });
+
+test("transaction() is a type error naming the capability for a contract without the driver's list, and accepts a callback for one with it", () => {
+  const withTheDriver = sqlite({
+    contract: defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }),
+    path: ':memory:',
+  });
+  expectTypeOf(withTheDriver.transaction(async () => 1)).toEqualTypeOf<Promise<number>>();
+  const withoutTheDriver = sqlite({
+    contract: defineContract({ requiredCapabilities: sqlite3_38 }),
+    path: ':memory:',
+  });
+  () =>
+    // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
+    withoutTheDriver.transaction(async () => 1);
+  expectTypeOf<Parameters<typeof withoutTheDriver.transaction<number>>[0]>().toExtend<{
+    readonly '`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`': never;
+  }>();
+});

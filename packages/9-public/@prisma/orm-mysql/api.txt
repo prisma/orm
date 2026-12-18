@@ -36,11 +36,7 @@
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: export type RequiredCapabilities from @prisma/orm-family-sql/contract/capability-providers
 ./config: function createMysqlDefineConfig<TargetId extends string>(components: MysqlConfigComponents<TargetId>): MysqlDefineConfig<TargetId>
-./config: interface CapabilityListNames
-./config: interface CapabilityListNames, readonly required property driver: string
-./config: interface CapabilityListNames, readonly required property newestVersion: string
 ./config: interface MysqlConfigComponents, readonly required property adapter: PrismaConfig<'sql', TargetId>['adapter']
-./config: interface MysqlConfigComponents, readonly required property capabilityLists: CapabilityListNames
 ./config: interface MysqlConfigComponents, readonly required property capabilityMixins: readonly CapabilityMixin[]
 ./config: interface MysqlConfigComponents, readonly required property configModule: string
 ./config: interface MysqlConfigComponents, readonly required property contractBuilderModule: string
@@ -48,6 +44,7 @@
 ./config: interface MysqlConfigComponents, readonly required property family: PrismaConfig<'sql', TargetId>['family']
 ./config: interface MysqlConfigComponents, readonly required property migrationModule: string
 ./config: interface MysqlConfigComponents, readonly required property pack: TargetPackRef<'sql', TargetId>
+./config: interface MysqlConfigComponents, readonly required property requiredCapabilityLists: readonly string[]
 ./config: interface MysqlConfigComponents, readonly required property target: PrismaConfig<'sql', TargetId>['target']
 ./config: interface MysqlConfigComponents, readonly required property typesModule: string
 ./config: interface MysqlConfigComponents<TargetId extends string>
@@ -176,6 +173,7 @@
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
 ./runtime: export param from @prisma/orm-family-sql/relational-core/expression
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./runtime: export type InteractiveTransactionsCapability from @prisma/orm-family-sql/runtime
 ./runtime: export type MysqlPoolOptions from @prisma/orm-target-mysql/driver/runtime
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: function createMysqlClient<TargetId extends string, TAdapterInstance extends SqlRuntimeAdapterInstance<TargetId>, Adapter extends SqlRuntimeAdapterDescriptor<TargetId, TAdapterInstance>, Driver extends MysqlClientDriverDescriptor<TargetId>>(components: MysqlClientComponents<TargetId, TAdapterInstance, Adapter, Driver>): MysqlClientFactory<TargetId, Adapter, Driver>
@@ -183,7 +181,7 @@
 ./runtime: interface MysqlClient, required method close(): Promise<void>
 ./runtime: interface MysqlClient, required method connect(bindingInput?: { readonly url: string; }): Promise<Runtime>
 ./runtime: interface MysqlClient, required method runtime(): Runtime
-./runtime: interface MysqlClient, required method transaction<R>(fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>, options?: MysqlTransactionOptions): Promise<R>
+./runtime: interface MysqlClient, required method transaction<R>(fn: MysqlTransactionCallback<TContract, TCollections, R>, options?: MysqlTransactionOptions): Promise<R>
 ./runtime: interface MysqlClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> extends MysqlQueryMembers<TContract, TCollections>, MysqlStaticMembers<TContract, TargetId>
 ./runtime: interface MysqlClientComponents, readonly required property adapter: Adapter
 ./runtime: interface MysqlClientComponents, readonly required property driver: Driver
@@ -212,6 +210,7 @@
 ./runtime: type MysqlOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> = MysqlOptionsBase<TargetId> & { readonly contract: TContract; readonly collections?: TCollections; readonly url?: string; }
 ./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type MysqlTargetId = 'mysql'
+./runtime: type MysqlTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, R> = ((tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
 ./static: export default = const mysqlStatic: MysqlStaticFactory<'mysql'>
 ./static: export type FutureCase from @prisma/orm-framework/utils/types
 ./static: export type NonExhaustive from @prisma/orm-framework/utils/types

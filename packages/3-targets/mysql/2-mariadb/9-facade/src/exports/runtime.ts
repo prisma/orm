@@ -1,4 +1,5 @@
 export {
+  type InteractiveTransactionsCapability,
   IsolationLevel,
   isStructuredError,
   type MysqlBindingInput as MariadbBindingInput,
@@ -17,5 +18,6 @@ export {
   type MariadbQueryMembers,
   type MariadbStaticMembers,
   type MariadbTargetId,
+  type MariadbTransactionCallback,
   type MariadbTransactionContext,
 } from '../runtime/mariadb';

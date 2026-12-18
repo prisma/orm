@@ -28,6 +28,7 @@ import type {
   BindSiteParams,
   Declaration,
   ExecutionContext,
+  InteractiveTransactionsListed,
   ParamsFromDeclaration,
   Runtime,
   SqlExecutionOptions,
@@ -40,6 +41,7 @@ import type {
 } from '@internal/sql-runtime';
 import {
   activitySource,
+  assertInteractiveTransactionsListed,
   createExecutionContext,
   createSqlExecutionStack,
   delegatingActivitySource,
@@ -118,6 +120,14 @@ export interface MysqlTransactionContext<
   ): Promise<R>;
 }
 
+/** The callback `transaction()` runs. For a contract that does not list interactive transactions, no callback satisfies it, and the type error names the capability. */
+export type MysqlTransactionCallback<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses,
+  R,
+> = ((tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>) &
+  InteractiveTransactionsListed<TContract>;
+
 export interface MysqlStaticMembers<
   TContract extends Contract<SqlStorage>,
   TargetId extends string = MysqlTargetId,
@@ -134,7 +144,7 @@ export interface MysqlClient<
   connect(bindingInput?: { readonly url: string }): Promise<Runtime>;
   runtime(): Runtime;
   transaction<R>(
-    fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>,
+    fn: MysqlTransactionCallback<TContract, TCollections, R>,
     options?: MysqlTransactionOptions,
   ): Promise<R>;
   close(): Promise<void>;
@@ -494,6 +504,7 @@ export function createMysqlClient<
         fn: (tx: MysqlTransactionContext<TContract, TCollections>) => PromiseLike<R>,
         localOptions?: MysqlTransactionOptions,
       ): Promise<R> {
+        assertInteractiveTransactionsListed(context.contract);
         const local = validateTransactionOptions(localOptions, target.targetId);
         const isolationLevel =
           local?.isolationLevel !== undefined

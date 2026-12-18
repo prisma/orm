@@ -35,7 +35,7 @@ The facts come from three places:
 
 1. **The database itself:** the engine, its version, and the service it runs on. MySQL has no `RETURNING`. `MERGE … RETURNING` needs PostgreSQL 17. A managed service such as Aurora can differ from the version it reports.
 2. **How that database is configured:** server settings, such as MySQL's `sql_mode` or the `GROUP_CONCAT` length limit behind `db.jsonAggWithoutTruncation`, and topology, such as a MongoDB replica set, which transactions need.
-3. **The connection:** the adapter, the driver and the transport. It can narrow what the database offers: an HTTP driver or PgBouncer in transaction mode allows no interactive transactions or no session state. It may also widen it, with batching or pipelining. With SQLite the driver embeds the engine, so it decides the first kind too.
+3. **The connection:** the adapter, the driver and the transport. It can narrow what the database offers: an HTTP driver has no interactive transactions, and a pooler in transaction mode, such as PgBouncer's, keeps no session state between transactions, although it holds one server connection for the whole of each transaction. It may also widen it, with batching or pipelining. With SQLite the driver embeds the engine, so it decides the first kind too.
 
 The contract is where the application states what it requires, so it lists flags of all three kinds. What differs is which step checks them. Kinds 1 and 2 describe the database, and signing checks them. Kind 3 describes one connection to that database, and creating the client checks it. A database is often migrated over a direct connection and queried by the application over a pooler or an HTTP driver, so signing cannot answer for the connection the application will use.
 
