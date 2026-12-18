@@ -107,10 +107,10 @@ describe('a table with no primary key and no unique constraint', () => {
     expect(await collection.createAndCount([{ message: 'hi' }])).toBe(1);
   });
 
-  it('refuses a write through a filtered collection, whose rows it could not read back to check', async () => {
+  it('refuses a write through a filtered collection, whose rows it could not read back to check', () => {
     const { collection, runtime } = logs(withReturning);
 
-    await expect(collection.createAll([{ message: 'hello' }])).rejects.toThrow(
+    expect(() => collection.createAll([{ message: 'hello' }])).toThrow(
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
         meta: expect.objectContaining({ problem: 'row-outside-filter-unchecked' }),
