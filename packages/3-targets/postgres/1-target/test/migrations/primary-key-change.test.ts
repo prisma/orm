@@ -356,6 +356,39 @@ describe('a primary key change the plan cannot make', () => {
     expect(await plannedOperations(before, after)).toEqual([]);
   });
 
+  it.each([
+    ['the end contract declares with no tables', { public: { user: movedUser }, audit: {} }],
+    ['the end contract removes', { public: { user: movedUser } }],
+  ])(
+    'refuses, with only additive changes allowed, a referencing table in a schema %s, as db update drops that table',
+    (_, end) => {
+      const before = contractOf({
+        public: { user: user({ primaryKey: ['id'] }) },
+        audit: { entry },
+      });
+      const result = plan(before, contractOf(end), undefined, ['additive']);
+
+      expect(
+        result.kind === 'failure'
+          ? result.conflicts
+              .filter(({ summary }) => summary.startsWith('Primary key'))
+              .map(({ kind, summary, refusedOperationClass }) => ({
+                kind,
+                summary,
+                refusedOperationClass,
+              }))
+          : result,
+      ).toEqual([
+        {
+          kind: 'MIGRATION.POLICY_VIOLATION',
+          summary:
+            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare "audit"."entry".',
+          refusedOperationClass: 'destructive',
+        },
+      ]);
+    },
+  );
+
   it('creates a missing tolerated table that references the moved key', async () => {
     const tolerated = { ...entry, control: 'tolerated' as const };
     const before = contractOf({ public: { user: user({ primaryKey: ['id'] }) } });
@@ -529,6 +562,24 @@ describe('a primary key change the plan cannot make', () => {
       'Drop constraint "user_pkey" on "user"',
       'Drop table "entry"',
       'Drop schema "audit"',
+      'Add primary key on "user"',
+      'Add unique constraint on "user" (id)',
+      'Add foreign key "user_managerId_fkey" on "user"',
+    ]);
+  });
+
+  it('drops a referencing table in a schema the end contract declares with no tables', async () => {
+    const before = contractOf({
+      public: { user: user({ primaryKey: ['id'] }) },
+      audit: { entry },
+    });
+    const after = contractOf({ public: { user: movedUser }, audit: {} });
+
+    expect(await plannedOperations(before, after)).toEqual([
+      'Drop constraint "user_managerId_fkey" on "user"',
+      'Drop constraint "entry_userId_fkey" on "entry"',
+      'Drop constraint "user_pkey" on "user"',
+      'Drop table "entry"',
       'Add primary key on "user"',
       'Add unique constraint on "user" (id)',
       'Add foreign key "user_managerId_fkey" on "user"',
