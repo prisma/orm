@@ -2,11 +2,11 @@
 changes:
   - id: client-runtime-is-queryable
     summary: |
-      On the PostgreSQL, MySQL, MariaDB and SQLite clients, `db.runtime()` and `db.connect(...)` now return the runtime as a `ClientRuntime` (from `@prisma/orm-family-sql/runtime`, also re-exported by each database package's `/family-runtime`): it has `query`, `execute` and `connection()`, and no `close()`, `prepare()` or `telemetry()`. The client owns its runtime, so `db.close()` is the only way to close it; `db.runtime().close()` used to close the driver while the client still looked open. A PostgreSQL serverless connection's `db.runtime()` changes the same way.
+      On the PostgreSQL, MySQL, MariaDB and SQLite clients, `db.runtime()` and `db.connect(...)` now return the runtime as a `ClientRuntime` (from `@prisma/orm-family-sql/runtime`, also re-exported by each database package's `/family-runtime`): it has `query`, `execute` and `connection()`, and no `close()`, `prepare()` or `telemetry()`. The client owns its runtime, so `db.close()` closes it; `db.runtime().close()` used to close the driver while the client still looked open. The restriction is in the type only: the object is still the client's runtime, so JavaScript code or a cast can still call `close()`, `prepare()` and `telemetry()` on it, but `db.close()` and `db.prepare()` are the supported ways. A PostgreSQL serverless connection's `db.runtime()` changes the same way.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\.(?:runtime\(\)|connect\([^)]*\))'
+        - '\.(?:runtime\s*\(\s*\)|connect\s*\([^)]*\))'
 ---
 
 ## `client-runtime-is-queryable`
