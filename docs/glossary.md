@@ -204,6 +204,19 @@ A higher-level query interface that coordinates multiple queries on your behalf.
 
 The primary ORM abstraction for querying a model. Each aggregate root gets a `Collection` instance (e.g., `db.users` is a `Collection<Contract, 'User'>`). Collections use immutable fluent chaining — each method call (`.where()`, `.include()`, `.limit()`) returns a new Collection with accumulated state. Nothing executes until a terminal method (`.all()`, `.first()`) compiles the state into a family-specific query plan. The Collection interface is shared across families; only the terminal compilation differs. See [ADR 175](architecture%20docs/adrs/ADR%20175%20-%20Shared%20ORM%20Collection%20interface.md).
 
+### Runtime types (SQL)
+
+The SQL family has four types for "something that runs statements". From widest to narrowest:
+
+| Type | Module | What it is |
+| --- | --- | --- |
+| `Runtime` | `@prisma/orm-family-sql/runtime` | The runtime as its owner sees it. It adds `close()`, `prepare()` and `telemetry()` to `ClientRuntime`. Only code that creates a runtime holds one. |
+| `ClientRuntime` | `@prisma/orm-family-sql/runtime` | The runtime a client hands out with `db.runtime()` and `db.connect()`, to code that runs work on it but does not own it: `query`, `execute` and `connection()`. The client closes it, through `db.close()`. |
+| `RuntimeQueryable` | `@prisma/orm-family-sql/runtime` | Any queryable: a runtime, a connection or a transaction. It runs statements and has no `connection()`. |
+| `RuntimeQueryable` | `@prisma/orm-family-sql/orm-client` | What the ORM accepts as its `runtime`: anything that runs statements, with optional `connection()` and `transaction()`. A different type from the runtime module's, with the same name. |
+
+See [Runtime & Middleware Framework](architecture%20docs/subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md), "Shutdown".
+
 ---
 
 ## Architecture
