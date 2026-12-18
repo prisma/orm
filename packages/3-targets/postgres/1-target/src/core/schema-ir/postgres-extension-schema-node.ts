@@ -103,7 +103,7 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
     const expected = knownExtensionLocation(this.location);
     const actual = knownExtensionLocation(node.location);
     if (expected.kind === 'searchPath') {
-      return actual.kind !== 'installed' || unboundMisplacement(actual) === undefined;
+      return actual.kind !== 'installed' || unboundMisplacement(this.name, actual) === undefined;
     }
     if (actual.kind === 'searchPath') return false;
     return expected.schemaName === actual.schemaName;
@@ -122,7 +122,7 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
         found.kind === 'installed',
         'an extension left to the search path differs only from an installed extension',
       );
-      const misplacement = unboundMisplacement(found);
+      const misplacement = unboundMisplacement(this.name, found);
       invariant(misplacement !== undefined, 'an unbound extension differs only when misplaced');
       return {
         text: `extension "${this.name}" ${misplacement.problem}. ${misplacement.fix}`,
@@ -154,12 +154,13 @@ type InstalledLocation = Extract<PostgresExtensionLocation, { readonly kind: 'in
 
 /** What is wrong with where an extension declared in the unbound namespace is installed, and what fixes it; `undefined` when it is where the declaration wants it. */
 export function unboundMisplacement(
+  extensionName: string,
   location: InstalledLocation,
 ): { readonly problem: string; readonly fix: string } | undefined {
   if (PRISMA_TABLE_SCHEMAS.has(location.schemaName)) {
     return {
       problem: `is installed in schema "${location.schemaName}", which is reserved for Prisma's own tables`,
-      fix: 'Declare the extension in a named namespace of the contract instead of the unbound namespace, such as `extension vector {}` for public. Then move it there with `prisma db update`, or with setExtensionSchema in the planned migration. PostgreSQL cannot move an extension that is not relocatable, such as postgis: it must be reinstalled with DROP EXTENSION … CASCADE, which drops every column of its types, so save that data first.',
+      fix: `Declare the extension in a named namespace of the contract instead of the unbound namespace, such as \`extension ${extensionName} {}\` for public. Then move it there with \`prisma db update\`, or with setExtensionSchema in the planned migration. PostgreSQL cannot move an extension that is not relocatable, such as postgis: it must be reinstalled with DROP EXTENSION … CASCADE, which drops every column of its types, so save that data first.`,
     };
   }
   if (!location.searchPath.includes(location.schemaName)) {

@@ -202,6 +202,16 @@ describe('db verify checks an unbound extension against the search path', () => 
     },
   );
 
+  it('names the misplaced extension in the advice', () => {
+    const result = verify(
+      contractDeclaring({ pg_trgm: UNBOUND }),
+      liveDatabase({ pg_trgm: 'prisma' }, ['prisma', 'public']),
+    );
+    expect(result.schema.issues.map((issue) => issue.explanation?.text)).toEqual([
+      expect.stringContaining('such as `extension pg_trgm {}` for public'),
+    ]);
+  });
+
   it('fails when the extension is missing', () => {
     expect(verify(contract, liveDatabase({}, SUPABASE_SEARCH_PATH)).ok).toBe(false);
   });

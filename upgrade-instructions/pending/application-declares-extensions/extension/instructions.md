@@ -21,7 +21,7 @@ changes:
 A composed extension whose contract declares a PostgreSQL extension now stops every command when the configuration loads:
 
 ```text
-The extension "<id>" (version <version>) in your extensions list declares extension "<name>" in its contract. The application declares each extension in its own contract, and an extension in the list declares none. Upgrade "<id>" to a version that does not declare it, and declare extension "<name>" in your contract.
+The extension package "<id>" (version <version>) in your extensions list declares the database extension "<name>" in its contract. Your contract declares each database extension, and an extension package declares none. Upgrade "<id>" to a version that does not declare it, and declare extension "<name>" in your contract.
 ```
 
 1. Remove the `extension <name> {}` block, or the `extension('<name>', …)` entity, from your extension's contract source, and emit the contract again.

@@ -650,7 +650,7 @@ function mapExtensionNodeIssue(
         actualLocation.kind === 'installed',
         'an extension left to the search path differs only from an installed extension',
       );
-      const misplacement = unboundMisplacement(actualLocation);
+      const misplacement = unboundMisplacement(actual.name, actualLocation);
       invariant(misplacement !== undefined, 'an unbound extension differs only when misplaced');
       return notOk({
         kind: 'unsupportedOperation',

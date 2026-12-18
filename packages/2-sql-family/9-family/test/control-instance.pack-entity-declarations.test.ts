@@ -144,7 +144,7 @@ describe('loading packs that declare entities unique across namespaces', () => {
     expect(() =>
       load([pack('pgvector', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } })]),
     ).toThrow(
-      'The extension "pgvector" (version 0.0.1) in your extensions list declares extension "vector" in its contract. The application declares each extension in its own contract, and an extension in the list declares none. Upgrade "pgvector" to a version that does not declare it, and declare extension "vector" in your contract.',
+      'The extension package "pgvector" (version 0.0.1) in your extensions list declares the database extension "vector" in its contract. Your contract declares each database extension, and an extension package declares none. Upgrade "pgvector" to a version that does not declare it, and declare extension "vector" in your contract.',
     );
   });
 

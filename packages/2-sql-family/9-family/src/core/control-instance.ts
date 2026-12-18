@@ -505,7 +505,7 @@ export function refusePackDeclarationsOfDatabaseWideEntities(
         if (name === undefined) continue;
         throw sqlFamilyError(
           'CONTRACT.PACK_CONTRIBUTION_INVALID',
-          `The extension "${ext.id}" (version ${ext.version}) in your extensions list declares ${kind} "${name}" in its contract. The application declares each ${kind} in its own contract, and an extension in the list declares none. Upgrade "${ext.id}" to a version that does not declare it, and declare ${kind} "${name}" in your contract.`,
+          `The extension package "${ext.id}" (version ${ext.version}) in your extensions list declares the database ${kind} "${name}" in its contract. Your contract declares each database ${kind}, and an extension package declares none. Upgrade "${ext.id}" to a version that does not declare it, and declare ${kind} "${name}" in your contract.`,
           { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
         );
       }

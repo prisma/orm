@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -17,7 +17,35 @@ const PGVECTOR_RC_SNAPSHOT = join(
   PGVECTOR_RC_HEAD,
 );
 
-const UNBOUND_DECLARATION = "  entities: [extension('vector', { namespace: unbound })],\n";
+/** The application's contract: a `user` table with a `vector(3)` column, and `extension vector {}` once the project upgrades. */
+function contractSource(declaresVector: boolean): string {
+  return `import { int4Column } from '@internal/adapter-postgres/column-types';
+import { vector } from '@internal/extension-pgvector/column-types';
+import pgvector from '@internal/extension-pgvector/pack';
+import {
+  defineContract,
+  extension,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
+
+export const contract = defineContract({
+  requiredCapabilities: [...postgres18, ...postgresDriver],
+  extensions: { pgvector },
+  models: {
+    User: model('User', {
+      fields: {
+        id: field.column(int4Column).id(),
+        embedding: field.column(vector(3)),
+      },
+    }).sql({ table: 'user' }),
+  },
+  entities: [${declaresVector ? "extension('vector')" : ''}],
+});
+`;
+}
 
 function documentOf(run: { readonly envelope: unknown }): Record<string, unknown> | undefined {
   const envelope = run.envelope as
@@ -44,17 +72,16 @@ withTempDir(({ createTempDir }) => {
             { '{{DB_URL}}': connectionString },
           );
           const contractPath = join(project.testDir, 'contract.ts');
-          const declaring = readFileSync(contractPath, 'utf8');
-          expect(declaring).toContain(UNBOUND_DECLARATION);
-          writeFileSync(contractPath, declaring.replace(UNBOUND_DECLARATION, ''));
+          writeFileSync(contractPath, contractSource(false));
           const run = (...argv: string[]) =>
             runOnEngine(project, [...argv, '--json', '--no-color']);
 
           await withClient(connectionString, async (client) => {
-            await client.query(
-              'CREATE TABLE "user" (id integer NOT NULL, email text NOT NULL, PRIMARY KEY (id))',
-            );
             await client.query('CREATE EXTENSION vector');
+            await client.query(
+              'CREATE TABLE "user" (id integer NOT NULL, embedding vector(3) NOT NULL, PRIMARY KEY (id))',
+            );
+            await client.query(`INSERT INTO "user" (id, embedding) VALUES (1, '[1,2,3]')`);
           });
           expect((await run('contract', 'emit')).exitCode).toBe(0);
           const sign = await run('db', 'sign', '--advance-ref', 'db');
@@ -76,10 +103,7 @@ withTempDir(({ createTempDir }) => {
             ),
           );
 
-          writeFileSync(
-            contractPath,
-            declaring.replace(UNBOUND_DECLARATION, "  entities: [extension('vector')],\n"),
-          );
+          writeFileSync(contractPath, contractSource(true));
           const emit = await run('contract', 'emit');
           expect({
             exitCode: emit.exitCode,
@@ -115,10 +139,18 @@ withTempDir(({ createTempDir }) => {
             const extension = await client.query<{ schema: string }>(
               "SELECT n.nspname AS schema FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector'",
             );
+            const users = await client.query<{ id: number; embedding: string }>(
+              'SELECT id, embedding::text AS embedding FROM "user"',
+            );
             expect({
               spaces: rows.rows.map((row) => row.space),
               vectorIn: extension.rows.map((row) => row.schema),
-            }).toEqual({ spaces: ['app'], vectorIn: ['public'] });
+              users: users.rows,
+            }).toEqual({
+              spaces: ['app'],
+              vectorIn: ['public'],
+              users: [{ id: 1, embedding: '[1,2,3]' }],
+            });
           });
 
           const verify = await run('db', 'verify');
