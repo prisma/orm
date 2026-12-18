@@ -116,6 +116,7 @@
 ./contract-builder: export model from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export now from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export sort from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export sql from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./contract-builder: export type Bit from @prisma/orm-target-postgres/target/codec-types

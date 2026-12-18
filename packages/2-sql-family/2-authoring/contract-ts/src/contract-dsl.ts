@@ -969,6 +969,39 @@ export type ColumnRef<FieldName extends string = string> = {
   readonly fieldName: FieldName;
 };
 
+export type IndexColumnOrdering =
+  | { readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last' }
+  | { readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last' };
+
+export type SortedColumnRef<
+  FieldName extends string = string,
+  Ordering extends IndexColumnOrdering = IndexColumnOrdering,
+> = {
+  readonly kind: 'sortedColumnRef';
+  readonly column: ColumnRef<FieldName>;
+  readonly ordering: Ordering;
+};
+
+export type IndexFieldRef<FieldName extends string = string> =
+  | ColumnRef<FieldName>
+  | SortedColumnRef<FieldName>;
+
+export type SortedIndexField<FieldName extends string = string> = {
+  readonly field: FieldName;
+  readonly direction?: 'asc' | 'desc';
+  readonly nulls?: 'first' | 'last';
+};
+
+export type IndexField<FieldName extends string = string> = FieldName | SortedIndexField<FieldName>;
+
+export type IndexFields<FieldNames extends readonly string[] = readonly string[]> = {
+  readonly [K in keyof FieldNames]: IndexField<FieldNames[K] & string>;
+};
+
+export function indexFieldName(field: IndexField): string {
+  return typeof field === 'string' ? field : field.field;
+}
+
 /**
  * Reference to a field on a target model, produced by model `.refs` and
  * `constraints.ref(modelName, fieldName)`.
@@ -1155,8 +1188,8 @@ export type IndexOptionsInput<Options = Record<string, unknown>> =
 /** An authored index constraint's element structure — field tuple xor expression. */
 export type IndexConstraintElements<FieldNames extends readonly string[] = readonly string[]> =
   | {
-      /** Field-name tuple. */
-      readonly fields: FieldNames;
+      /** Field-name tuple; a sorted field carries its ordering. */
+      readonly fields: IndexFields<FieldNames>;
       readonly expression?: never;
     }
   | {
@@ -1249,8 +1282,61 @@ export type ForeignKeyConstraint<
   readonly index?: Index;
 };
 
-function normalizeFieldRefInput(input: ColumnRef | readonly ColumnRef[]): readonly string[] {
-  return (Array.isArray(input) ? input : [input]).map((ref) => ref.fieldName);
+type UnorderedConstraint = 'id' | 'unique' | 'foreignKey';
+
+function isSortedColumnRef(ref: ColumnRef | SortedColumnRef): ref is SortedColumnRef {
+  return ref.kind === 'sortedColumnRef';
+}
+
+function sortedColumnRefused(constraint: UnorderedConstraint, ref: SortedColumnRef) {
+  const written = `\`sort(${ref.column.fieldName})\` cannot be written in constraints.${constraint}`;
+  const meta = { constraint, fieldName: ref.column.fieldName };
+  switch (constraint) {
+    case 'id':
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `${written}: a primary key has no column order. Write the primary key without sort, and if the order matters add constraints.index([...], { unique: true }) with the sorted columns.`,
+        { meta },
+      );
+    case 'unique':
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `${written}: a unique constraint has no column order. Write constraints.index([...], { unique: true }) for a unique index with ordered columns.`,
+        { meta },
+      );
+    case 'foreignKey':
+      return contractError(
+        'CONTRACT.FOREIGN_KEY_INVALID',
+        `${written}: a foreign key takes columns, not their order. Write the plain column.`,
+        { meta },
+      );
+  }
+}
+
+function normalizeFieldRefInput(
+  input: ColumnRef | readonly ColumnRef[],
+  constraint: UnorderedConstraint,
+): readonly string[] {
+  const refs: readonly (ColumnRef | SortedColumnRef)[] = Array.isArray(input) ? input : [input];
+  return refs.map((ref) => {
+    if (isSortedColumnRef(ref)) throw sortedColumnRefused(constraint, ref);
+    return ref.fieldName;
+  });
+}
+
+function normalizeIndexFieldInput(
+  input: IndexFieldRef | readonly IndexFieldRef[],
+): readonly IndexField[] {
+  const refs: readonly IndexFieldRef[] = Array.isArray(input) ? input : [input];
+  return refs.map((ref) =>
+    isSortedColumnRef(ref)
+      ? {
+          field: ref.column.fieldName,
+          ...ifDefined('direction', ref.ordering.direction),
+          ...ifDefined('nulls', ref.ordering.nulls),
+        }
+      : ref.fieldName,
+  );
 }
 
 function normalizeTargetFieldRefInput(input: TargetFieldRef | readonly TargetFieldRef[]): {
@@ -1355,7 +1441,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
   ): IdConstraint {
     return {
       kind: 'id',
-      fields: normalizeFieldRefInput(fieldOrFields),
+      fields: normalizeFieldRefInput(fieldOrFields, 'id'),
       ...(options?.name ? { name: options.name } : {}),
     };
   }
@@ -1377,7 +1463,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
   ): UniqueConstraint {
     return {
       kind: 'unique',
-      fields: normalizeFieldRefInput(fieldOrFields),
+      fields: normalizeFieldRefInput(fieldOrFields, 'unique'),
       ...(options?.name ? { name: options.name } : {}),
     };
   }
@@ -1390,7 +1476,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
     const Where extends SqlExpression | undefined = undefined,
     const Unique extends boolean | undefined = undefined,
   >(
-    fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string> },
+    fields: { readonly [K in keyof FieldNames]: IndexFieldRef<FieldNames[K] & string> },
     options?: IndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>,
   ): IndexConstraint<
     FieldNames,
@@ -1413,8 +1499,8 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
   >;
   function index(
     fieldsOrOptions:
-      | ColumnRef
-      | readonly ColumnRef[]
+      | IndexFieldRef
+      | readonly IndexFieldRef[]
       | {
           readonly expression: IndexExpressionInput;
           readonly name?: string;
@@ -1456,7 +1542,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
     };
     return isExpressionForm
       ? { ...carried, expression: fieldsOrOptions.expression }
-      : { ...carried, fields: normalizeFieldRefInput(fieldsOrOptions) };
+      : { ...carried, fields: normalizeIndexFieldInput(fieldsOrOptions) };
   }
 
   function foreignKey<
@@ -1500,7 +1586,7 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
     const normalizedTarget = normalizeTargetFieldRefInput(target);
     return {
       kind: 'fk',
-      fields: normalizeFieldRefInput(fieldOrFields),
+      fields: normalizeFieldRefInput(fieldOrFields, 'foreignKey'),
       targetModel: normalizedTarget.modelName,
       targetFields: normalizedTarget.fieldNames,
       targetSource: normalizedTarget.source,
@@ -1551,6 +1637,20 @@ export function check(input: {
   };
 }
 
+export function sort<FieldName extends string, Ordering extends IndexColumnOrdering>(
+  column: ColumnRef<FieldName>,
+  ordering: Ordering,
+): SortedColumnRef<FieldName, Ordering> {
+  if (ordering.direction === undefined && ordering.nulls === undefined) {
+    throw contractError(
+      'CONTRACT.INDEX_INVALID',
+      `\`sort(${column.fieldName})\` needs a direction or a nulls placement; write the plain column for an index column without ordering.`,
+      { meta: { fieldName: column.fieldName } },
+    );
+  }
+  return { kind: 'sortedColumnRef', column, ordering };
+}
+
 export type ModelAttributesSpec = {
   readonly id?: IdConstraint;
   readonly uniques?: readonly UniqueConstraint[];
@@ -1582,7 +1682,7 @@ type PackAwareIndex<IndexTypes extends IndexTypeMap> = {
     const Where extends SqlExpression | undefined = undefined,
     const Unique extends boolean | undefined = undefined,
   >(
-    fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string> },
+    fields: { readonly [K in keyof FieldNames]: IndexFieldRef<FieldNames[K] & string> },
     options?: IndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>,
   ): IndexConstraint<
     FieldNames,

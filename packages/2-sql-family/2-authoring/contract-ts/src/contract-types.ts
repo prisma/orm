@@ -852,10 +852,16 @@ type DeclaredIndexConstraints<Definition, ModelName extends ModelNames<Definitio
     : readonly [];
 
 // An index constraint's type is a union of its arms (fields or expression, with or without a type), so each reading below takes the whole constraint rather than distributing over the arms.
+type IndexFieldNameOf<Field> = Field extends { readonly field: infer Name extends string }
+  ? Name
+  : Field;
+
+type IndexFieldNamesOf<Fields> = { readonly [K in keyof Fields]: IndexFieldNameOf<Fields[K]> };
+
 type IndexColumns<Definition, ModelName extends ModelNames<Definition>, Constraint> = [
   Constraint,
 ] extends [{ readonly fields?: infer Fields }]
-  ? Present<Fields> extends infer Defined extends readonly string[]
+  ? IndexFieldNamesOf<Present<Fields>> extends infer Defined extends readonly string[]
     ? [Defined] extends [never]
       ? readonly []
       : number extends Defined['length']
