@@ -402,13 +402,7 @@ Relevant points:
 2. Set up your database connection:
    - Create a `.env` file
    - Add your PostgreSQL connection string: `DATABASE_URL=postgresql://user:pass@localhost:5432/prisma_8_demo?schema=public`
-   - **Note**: This demo uses the pgvector extension. Ensure pgvector is installed in your PostgreSQL database:
-
-     ```sql
-     CREATE EXTENSION IF NOT EXISTS vector;
-     ```
-
-     The seed script will create the extension automatically if it doesn't exist.
+   - **Note**: This demo uses the pgvector extension. Your PostgreSQL server must have pgvector available. The contract declares the extension (`extension vector {}` in `src/prisma/contract.prisma`), so `db init` and the migrations create it in schema `public` before the tables that use its `vector` type.
 
 3. Emit contract and initialize database:
 
@@ -458,4 +452,4 @@ Run `pnpm dev` for the Vite app that visualizes the contract. It renders directl
 - **Vector Similarity Search**: The demo includes a `similarity-search.ts` query that demonstrates cosine distance operations using the pgvector extension pack. Through the ORM, `src/orm-client/search-posts-by-embedding.ts` calls `orm.Post.using.embedding_nearest(vector, maxDistance)`, the collection method the pgvector package contributes for each vector field: the posts nearest to the vector by cosine distance, nearest first.
 - **Full-Text Search**: `Post` declares `@@fullTextIndex([title], name: "post_title_search")` (the TypeScript twin is `fullTextIndex(cols.title, { name: 'post_title_search' })`), which emits a GIN index over `to_tsvector('english', "title")`. `src/orm-client/search-posts-by-title.ts` searches through the ORM with `fullTextMatches` and `fullTextRank`; `src/queries/full-text-search.ts` searches the same index through the SQL DSL, read from the table as `post.indexes.post_title_search`, so the query searches the document the index was built over, and adds the rank and a `<mark>`-highlighted `fullTextHeadline`. The query argument is a `tsquery`: both files wrap the search string in `websearchToTsquery` (imported from `@prisma/orm-postgres/target/full-text` in the ORM file, a `fns` member in the DSL file), which binds it as a parameter and parses it with `websearch_to_tsquery`, so `"an exact phrase"`, `-excluded` and `or` work as in a search box. A bare string is a type error; for a typeahead prefix match, `` tsquery`${term}:*` `` from the same import quotes the typed text as one term. Try `pnpm start -- repo-search-posts-text second` and `pnpm start -- full-text-search "first or second"`.
 - **Weighted Full-Text Search**: `Post` also declares `@@fullTextIndex([title, body], name: "post_search")`: one search document over the title (weight A) and the body (weight B). `src/orm-client/search-posts.ts` searches it with `orm.Post.using.post_search(q)`, the collection method the Postgres package contributes for each full-text index, named after the index. It filters to the matching posts and orders them by relevance, searching the document the index was built over, so a title match ranks above a body match and Postgres uses the index. Try `pnpm start -- repo-search-posts-weighted "second or third"` after `pnpm seed`.
-- **Extension Packs**: Shows how to configure and use extension packs (pgvector) in `prisma.config.ts`.
+- **Extension Packs**: Shows how to configure and use extension packs (pgvector) in `prisma.config.ts`. The pgvector package brings the `vector` type, its codecs and query operations; the application's contract declares the PostgreSQL extension itself.
