@@ -4,14 +4,14 @@ One slice per change, one pull request each, built in this order. Slices 1 and 2
 
 | # | Slice | Status |
 | --- | --- | --- |
-| 1 | `db.fullJoin` capability gates `outerFullJoin()` | Building |
+| 1 | `db.fullJoin` and `db.rightJoin` capabilities gate `outerFullJoin()` and `outerRightJoin()` | Merged (#31496) |
 | 2 | `conflictOn` names a unique key | Not started |
 | 3 | `db.runtime()` returns a queryable | Not started |
 | 4 | A write honors the collection's `where()` | Not started |
 
 ## Slice notes
 
-**1, `db.fullJoin`.** Follow `db.lateral`: the capability key in the SQL family, the `GatedMethod` type and the runtime gate in the SQL builder, `db.fullJoin` in every row of `postgresCapabilitiesByVersion`, none in MySQL, MariaDB or SQLite 3.38. Adding a key changes every emitted PostgreSQL contract that spreads a version list, so emitted fixtures and examples are regenerated, and the profile hash changes, which the upgrade note says. The capability-list tests pin the new lists.
+**1, `db.fullJoin`.** Grew to cover `db.rightJoin` and a SQLite 3.39 row (see the spec). Follow `db.lateral`: the capability key in the SQL family, the `GatedMethod` type and the runtime gate in the SQL builder, `db.fullJoin` in every row of `postgresCapabilitiesByVersion`, none in MySQL, MariaDB or SQLite 3.38. Adding a key changes every emitted PostgreSQL contract that spreads a version list, so emitted fixtures and examples are regenerated, and the profile hash changes, which the upgrade note says. The capability-list tests pin the new lists.
 
 **2, `conflictOn`.** A type for "one complete unique key or the primary key" as a list of field names, used by `upsert()`, `createAll()` and `createAndCount()`. The runtime reads names directly; the cast in `upsert()` goes.
 
