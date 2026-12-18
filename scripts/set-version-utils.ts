@@ -4,6 +4,7 @@
 
 import {
   ignoresLevels,
+  type ReleasePlan,
   releaseOfRootVersion,
 } from '../packages/0-shared/publish-surface/src/release-plan.ts';
 
@@ -102,6 +103,19 @@ export function rewriteManifestByPlan(
     published: new Set(Object.keys(options.plan)),
     ranges: planned?.ranges,
   });
+}
+
+/**
+ * The CLI's record of the version each published package has in this release, which `init` installs
+ * our packages at, as the text of its JSON file.
+ */
+export function releaseVersionsFile(plan: ReleasePlan): string {
+  const versions = Object.fromEntries(
+    Object.entries(plan)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([name, { version }]) => [name, version]),
+  );
+  return `${JSON.stringify(versions, null, 2)}\n`;
 }
 
 /**
