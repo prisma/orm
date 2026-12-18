@@ -6,7 +6,7 @@ import { signaturesOutsideAggregate } from '../../src/aggregate/signatures-outsi
 import { contractSnapshotDir } from '../../src/contract-snapshot-store';
 
 const KNOWN_HASH = 'a'.repeat(64);
-const UNKNOWN_HASH = 'b'.repeat(64);
+const ORPHAN_HASH = 'b'.repeat(64);
 const APP_HASH = 'c'.repeat(64);
 
 const aggregate = { app: { spaceId: 'app' }, extensions: [{ spaceId: 'audit' }] };
@@ -35,7 +35,7 @@ describe('signaturesOutsideAggregate', () => {
         ['audit', row(KNOWN_HASH)],
         ['pgvector', row(KNOWN_HASH)],
         ['citext', row(KNOWN_HASH)],
-        ['other', row(UNKNOWN_HASH)],
+        ['other', row(ORPHAN_HASH)],
         ['_prisma', row(KNOWN_HASH)],
       ]),
       migrationsDir,
@@ -46,11 +46,11 @@ describe('signaturesOutsideAggregate', () => {
         { space: 'citext', storageHash: KNOWN_HASH },
         { space: 'pgvector', storageHash: KNOWN_HASH },
       ],
-      unknown: [{ spaceId: 'other', row: row(UNKNOWN_HASH) }],
+      orphan: [{ space: 'other', storageHash: ORPHAN_HASH }],
     });
   });
 
-  it('counts a signature whose hash is not a storage hash as unknown', async () => {
+  it('counts a signature whose hash is not a storage hash as an orphan', async () => {
     const result = await signaturesOutsideAggregate({
       aggregate,
       signatures: new Map([['pgvector', row('not-a-hash')]]),
@@ -59,7 +59,7 @@ describe('signaturesOutsideAggregate', () => {
 
     expect(result).toEqual({
       leftover: [],
-      unknown: [{ spaceId: 'pgvector', row: row('not-a-hash') }],
+      orphan: [{ space: 'pgvector', storageHash: 'not-a-hash' }],
     });
   });
 
@@ -73,6 +73,6 @@ describe('signaturesOutsideAggregate', () => {
       migrationsDir,
     });
 
-    expect(result).toEqual({ leftover: [], unknown: [] });
+    expect(result).toEqual({ leftover: [], orphan: [] });
   });
 });

@@ -1,6 +1,9 @@
 export type { ContractSignatureRecordLike } from '../aggregate/signature-types';
 export { contractHashAtSignature } from '../aggregate/signature-types';
-export type { SignaturesOutsideAggregate } from '../aggregate/signatures-outside-aggregate';
+export type {
+  OrphanSignature,
+  SignaturesOutsideAggregate,
+} from '../aggregate/signatures-outside-aggregate';
 export { signaturesOutsideAggregate } from '../aggregate/signatures-outside-aggregate';
 export type { ContractSignatureCheckResult, VerifierOutput } from '../aggregate/verifier';
 export { verifyMigration } from '../aggregate/verifier';

@@ -4,10 +4,36 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   type ContractSpaceHeadRecord,
+  isPinnedSpaceFolder,
   listContractSpaceDirectories,
   type SpaceSignatureRecord,
   verifyContractSpaces,
 } from '../src/verify-contract-spaces';
+
+describe('isPinnedSpaceFolder', () => {
+  let projectMigrationsDir: string;
+
+  beforeEach(async () => {
+    projectMigrationsDir = await mkdtemp(join(tmpdir(), 'pinned-space-folder-'));
+    await mkdir(join(projectMigrationsDir, 'pgvector', 'refs'), { recursive: true });
+    await writeFile(join(projectMigrationsDir, 'pgvector', 'refs', 'head.json'), '{}');
+    await mkdir(join(projectMigrationsDir, 'seeds', 'refs', 'head.json'), { recursive: true });
+    await writeFile(join(projectMigrationsDir, 'notes'), 'a file');
+  });
+
+  afterEach(async () => {
+    await rm(projectMigrationsDir, { recursive: true, force: true });
+  });
+
+  it('is true only for a folder that holds refs/head.json as a file', () => {
+    expect({
+      pinned: isPinnedSpaceFolder(projectMigrationsDir, 'pgvector'),
+      headIsADirectory: isPinnedSpaceFolder(projectMigrationsDir, 'seeds'),
+      missing: isPinnedSpaceFolder(projectMigrationsDir, 'absent'),
+      aFile: isPinnedSpaceFolder(projectMigrationsDir, 'notes'),
+    }).toEqual({ pinned: true, headIsADirectory: false, missing: false, aFile: false });
+  });
+});
 
 describe('listContractSpaceDirectories', () => {
   let projectMigrationsDir: string;
