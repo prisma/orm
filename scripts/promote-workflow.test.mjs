@@ -199,11 +199,11 @@ describe('the permission check before any move', () => {
     );
   });
 
-  it('treats a throwaway tag it cannot remove as a refusal, since an add of a tag already there writes nothing', () => {
+  it('reports a throwaway tag it cannot remove, and moves nothing, since an add of a tag already there writes nothing', () => {
     const result = runMove(plan, { removalFails: ['@prisma/orm-a'] });
     assert.notEqual(result.status, 0);
     assert.deepEqual(result.moves, []);
-    assert.match(result.log, /npm refused a tag change on: @prisma\/orm-a\. Nothing moved/);
+    assert.match(result.log, /Could not remove the promote-check tag from: @prisma\/orm-a\./);
   });
 });
 

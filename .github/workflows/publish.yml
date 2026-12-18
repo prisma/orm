@@ -525,7 +525,11 @@ jobs:
           # A latest on a development build, which a package's first publish
           # leaves, is not a release, so moving off it is never a move back.
           while read -r name version <&3; do
-            if [ "$(npm view "$name@$version" version 2>/dev/null || true)" != "$version" ]; then
+            if ! found="$(npm view "$name@$version" version 2>/dev/null)"; then
+              echo "::error::Reading $name@$version from the registry failed. Nothing moved. Run the workflow again."
+              exit 1
+            fi
+            if [ "$found" != "$version" ]; then
               echo "::error::$name@$version is not on the registry. Nothing moved."
               exit 1
             fi
@@ -545,14 +549,23 @@ jobs:
           # on the release's version. Promoting the release latest already names
           # therefore checks every package and moves nothing.
           refused=()
+          unremoved=()
           while read -r name version <&3; do
-            if ! { npm dist-tag add "$name@$version" promote-check || npm dist-tag add "$name@$version" promote-check; } ||
-              ! { npm dist-tag rm "$name" promote-check || npm dist-tag rm "$name" promote-check; }; then
+            if ! { npm dist-tag add "$name@$version" promote-check || npm dist-tag add "$name@$version" promote-check; }; then
               refused+=("$name")
+            elif ! { npm dist-tag rm "$name" promote-check || npm dist-tag rm "$name" promote-check; }; then
+              unremoved+=("$name")
             fi
           done 3<<<"$entries"
           if [ ${#refused[@]} -gt 0 ]; then
             echo "::error::npm refused a tag change on: ${refused[*]}. Nothing moved. Where npm said the trusted publisher cannot manage dist-tags, tick \"Allow npm dist-tag\" on that package's publish.yml trusted publisher on npmjs.com (docs/oss/releasing.md). Then run the workflow again."
+          fi
+          # An add of a tag that already names the version writes nothing, so
+          # only the removal proves the permission when a tag was left behind.
+          if [ ${#unremoved[@]} -gt 0 ]; then
+            echo "::error::Could not remove the promote-check tag from: ${unremoved[*]}. Nothing moved. If npm said the trusted publisher cannot manage dist-tags, tick \"Allow npm dist-tag\" as above; otherwise run the workflow again, which removes it."
+          fi
+          if [ ${#refused[@]} -gt 0 ] || [ ${#unremoved[@]} -gt 0 ]; then
             exit 1
           fi
 
