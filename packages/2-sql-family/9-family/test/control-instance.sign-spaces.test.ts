@@ -165,7 +165,7 @@ describe('sql family signSpaces', () => {
       [EXT_SPACE_ID]: { storageHash: 'old-ext', profileHash: 'old-ext-profile' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         { space: APP_SPACE_ID, contract: appContract, expected: null },
@@ -204,7 +204,7 @@ describe('sql family signSpaces', () => {
       [APP_SPACE_ID]: { storageHash: FIXTURE_HASH, profileHash: 'fixture-profile-v1' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: appHashes }],
     });
@@ -222,7 +222,7 @@ describe('sql family signSpaces', () => {
       { casLosesOn: EXT_SPACE_ID },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         {
@@ -272,7 +272,7 @@ describe('sql family signSpaces', () => {
       [APP_SPACE_ID]: { storageHash: 'moved-by-migrate', profileHash: 'moved-profile' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         { space: EXT_SPACE_ID, contract: extContract, expected: null },
@@ -313,7 +313,7 @@ describe('sql family signSpaces', () => {
       { recordedPolicies: { change: ['migrate'] } },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [
         { space: EXT_SPACE_ID, contract: extContract, expected: null },
@@ -344,7 +344,7 @@ describe('sql family signSpaces', () => {
       { recordedPolicies: { change: ['migrate'] } },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: EXT_SPACE_ID, contract: extContract, expected: null }],
       expectedDatabasePolicies: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
@@ -365,7 +365,7 @@ describe('sql family signSpaces', () => {
       { recordedPolicies: { change: ['migrate'] } },
     );
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: EXT_SPACE_ID, contract: extContract, expected: null }],
       expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
@@ -391,7 +391,7 @@ describe('sql family signSpaces', () => {
   it('compares the policies the config records when the database has no application signature', async () => {
     const store = createSignatureStore({}, { recordedPolicies: { change: ['migrate'] } });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
       expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
@@ -419,7 +419,7 @@ describe('sql family signSpaces', () => {
       [APP_SPACE_ID]: { storageHash: 'written-by-migrate', profileHash: 'migrate-profile' },
     });
 
-    const signatures = await store.instance.signSpaces({
+    const { outcomes: signatures } = await store.instance.signSpaces({
       driver,
       spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
     });
@@ -504,13 +504,16 @@ describe('sql family signSpaces', () => {
     expect({
       removedSignatures,
       deletes: store.events.filter((e) => e.startsWith('delete')),
-    }).toEqual({ removedSignatures: undefined, deletes: [] });
+    }).toEqual({ removedSignatures: [], deletes: [] });
   });
 
   it('opens no transaction when there is no space to sign', async () => {
     const store = createSignatureStore({});
 
-    expect(await store.instance.signSpaces({ driver, spaces: [] })).toEqual([]);
+    expect(await store.instance.signSpaces({ driver, spaces: [] })).toEqual({
+      outcomes: [],
+      removedSignatures: [],
+    });
     expect(store.events).toEqual([]);
   });
 });
