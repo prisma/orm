@@ -3686,8 +3686,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "41488416831d045a",
-    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A SQLite contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+    "fingerprint": "b1dac4c16dec89a7",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A SQLite contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities. `runtime()` and `connect()` return the client's runtime as a `QueryableRuntime`, without `close()`, `prepare()` or `telemetry()`: the client owns its runtime, so `close()` on it closed the driver while the client still looked open. Close the client with `close()` and prepare statements with `prepare()`."
   },
   {
     "path": "./runtime",

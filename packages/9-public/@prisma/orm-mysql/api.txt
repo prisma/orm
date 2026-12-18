@@ -179,8 +179,8 @@
 ./runtime: function createMysqlClient<TargetId extends string, TAdapterInstance extends SqlRuntimeAdapterInstance<TargetId>, Adapter extends SqlRuntimeAdapterDescriptor<TargetId, TAdapterInstance>, Driver extends MysqlClientDriverDescriptor<TargetId>>(components: MysqlClientComponents<TargetId, TAdapterInstance, Adapter, Driver>): MysqlClientFactory<TargetId, Adapter, Driver>
 ./runtime: interface MysqlClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface MysqlClient, required method close(): Promise<void>
-./runtime: interface MysqlClient, required method connect(bindingInput?: { readonly url: string; }): Promise<Runtime>
-./runtime: interface MysqlClient, required method runtime(): Runtime
+./runtime: interface MysqlClient, required method connect(bindingInput?: { readonly url: string; }): Promise<QueryableRuntime>
+./runtime: interface MysqlClient, required method runtime(): QueryableRuntime
 ./runtime: interface MysqlClient, required method transaction<R>(fn: MysqlTransactionCallback<TContract, TCollections, R>, options?: MysqlTransactionOptions): Promise<R>
 ./runtime: interface MysqlClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> extends MysqlQueryMembers<TContract, TCollections>, MysqlStaticMembers<TContract, TargetId>
 ./runtime: interface MysqlClientComponents, readonly required property adapter: Adapter

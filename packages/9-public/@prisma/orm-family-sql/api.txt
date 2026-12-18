@@ -4940,12 +4940,13 @@
 ./runtime: interface PreparedStatement, readonly required property sql: string
 ./runtime: interface PreparedStatement, required method query(target: RuntimeScope, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface PreparedStatement<Params, Row>
+./runtime: interface QueryableRuntime extends RuntimeQueryable
+./runtime: interface QueryableRuntime, required method connection(): Promise<RuntimeConnection>
 ./runtime: interface RenderedSql
 ./runtime: interface RenderedSql, readonly required property params: readonly unknown[]
 ./runtime: interface RenderedSql, readonly required property sql: string
-./runtime: interface Runtime extends RuntimeQueryable
+./runtime: interface Runtime extends QueryableRuntime
 ./runtime: interface Runtime, required method close(): Promise<void>
-./runtime: interface Runtime, required method connection(): Promise<RuntimeConnection>
 ./runtime: interface Runtime, required method prepare<D extends Declaration<CT>, Row, CT extends CodecTypesBase = CodecTypesBase>(declaration: D, callback: PrepareCallback<D, Row>): Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>>
 ./runtime: interface Runtime, required method telemetry(): RuntimeTelemetryEvent | null
 ./runtime: interface RuntimeConnection extends RuntimeQueryable

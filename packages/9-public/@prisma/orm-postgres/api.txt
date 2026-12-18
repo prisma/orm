@@ -18,7 +18,7 @@
 (not exported) interface PostgresQueryMembersOptions, readonly required property toSql: ToSqlMember['toSql']
 (not exported) interface PostgresQueryMembersOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>
 (not exported) interface PostgresRuntimeBoundMembers, readonly required property orm: OrmClient<TContract, TCollections>
-(not exported) interface PostgresRuntimeBoundMembers, required method runtime(): Runtime
+(not exported) interface PostgresRuntimeBoundMembers, required method runtime(): QueryableRuntime
 (not exported) interface PostgresRuntimeBoundMembers, required method transaction<R>(fn: PostgresTransactionCallback<TContract, TCollections, R>, options?: PostgresTransactionOptions): Promise<R>
 (not exported) interface PostgresRuntimeBoundMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>
 (not exported) interface PostgresStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<PostgresTargetId>
@@ -298,7 +298,7 @@
 ./runtime: interface Ea_PostgresBindingRules
 ./runtime: interface Ea_PostgresBindingRules, readonly required property extension: string
 ./runtime: interface Ea_PostgresBindingRules, readonly required property kinds: Readonly<Partial<Record<BindingKind, true>>>
-./runtime: interface PostgresClient, required method connect(bindingInput?: PostgresBindingInput): Promise<Runtime>
+./runtime: interface PostgresClient, required method connect(bindingInput?: PostgresBindingInput): Promise<QueryableRuntime>
 ./runtime: interface PostgresClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, PostgresStaticMembers<TContract>, PostgresRuntimeBoundMembers<TContract, TCollections>, PostgresLifecycleMembers
 ./runtime: interface PostgresCursorOptions
 ./runtime: interface PostgresCursorOptions, readonly optional property batchSize?: number | undefined
