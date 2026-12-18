@@ -23,10 +23,18 @@ function read(file) {
 
 // Runs the move step against a stand-in registry client that logs its calls. `latest` gives a
 // package's current latest; `missing` lists name@version the registry lacks; `failing` lists
-// name@version whose tag move fails.
+// name@version whose move of latest fails; `unticked` lists packages whose trusted publisher
+// refuses every tag move.
 function runMove(
   plan,
-  { latest = {}, missing = [], failing = [], allowDowngrade = false, lookupFailsOnce = [] } = {},
+  {
+    latest = {},
+    missing = [],
+    failing = [],
+    unticked = [],
+    allowDowngrade = false,
+    lookupFailsOnce = [],
+  } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'promote-move-'));
   try {
@@ -48,6 +56,7 @@ function runMove(
         ),
         '  echo 0.0.0; exit 0',
         'fi',
+        `for u in ${list(unticked)}; do [ "$1" = dist-tag ] && [ "\${3%@*}" = "$u" ] && exit 1; done`,
         `for f in ${list(failing)}; do [ "$f" = "$3" ] && exit 1; done`,
         'exit 0',
         '',
@@ -72,7 +81,10 @@ function runMove(
       log: `${result.stdout}${result.stderr}`,
       moves: read(calls)
         .split('\n')
-        .filter((line) => line.startsWith('dist-tag')),
+        .filter((line) => line.startsWith('dist-tag add') && line.endsWith(' latest')),
+      probes: read(calls)
+        .split('\n')
+        .filter((line) => line.endsWith(' promote-check')),
       output: read(output).trim(),
     };
   } finally {
@@ -95,14 +107,33 @@ describe('the promotion jobs of publish.yml', () => {
     assert.deepEqual(workflow.jobs['mark-latest'].permissions, { contents: 'write' });
     assert.match(promote.if, /refs\/heads\/main/);
     assert.match(promote.if, /!inputs\.dry-run/);
+    assert.match(promote.if, /inputs\.promote-version != ''/);
     assert.match(check.if, /inputs\.promote-version != ''/);
     assert.match(publish.if, /inputs\.promote-version == ''/);
   });
 
-  it('use no stored npm token', () => {
-    for (const job of Object.values(workflow.jobs).filter((job) => job !== workflow.jobs.publish)) {
-      assert.doesNotMatch(JSON.stringify(job), /secrets\.|NODE_AUTH_TOKEN:/);
+  it('use no stored npm token and write no npm credentials', () => {
+    const jobs = ['check', 'promote', 'mark-latest'].map((name) => workflow.jobs[name]);
+    const envKeys = [
+      workflow.env,
+      ...jobs.flatMap((job) => [job.env, ...job.steps.map((step) => step.env)]),
+    ].flatMap((env) => Object.keys(env ?? {}));
+    assert.ok(
+      !envKeys.some((key) => /NODE_AUTH_TOKEN|NPM_.*TOKEN|NPM_CONFIG/.test(key)),
+      envKeys.join(', '),
+    );
+    for (const job of jobs) {
+      assert.doesNotMatch(
+        JSON.stringify(job),
+        /secrets\.|_authToken|NPM_CONFIG_USERCONFIG|\.npmrc/,
+      );
     }
+  });
+
+  it('install an exact npm version for the promotion', () => {
+    const install = workflow.jobs.promote.steps.find((step) => step.name === 'Install npm');
+    assert.match(install.run, /npm@\d+\.\d+\.\d+ *$/m);
+    assert.match(install.run, /--ignore-scripts/);
   });
 });
 
@@ -135,6 +166,31 @@ describe('the npm version check', () => {
       '12.2.0': true,
       '13.0.0': true,
     });
+  });
+});
+
+describe('the permission check before any move', () => {
+  it('adds and removes a throwaway tag only on the packages still to move', () => {
+    const result = runMove(plan, {
+      latest: { '@prisma/orm-a': '8.1.0', '@prisma/orm-b': '8.0.0', '@prisma/orm-c': '8.0.0' },
+    });
+    assert.equal(result.status, 0, result.log);
+    assert.deepEqual(result.probes, [
+      'dist-tag add @prisma/orm-b@8.0.0 promote-check',
+      'dist-tag rm @prisma/orm-b promote-check',
+      'dist-tag add @prisma/orm-c@8.0.0 promote-check',
+      'dist-tag rm @prisma/orm-c promote-check',
+    ]);
+  });
+
+  it('moves nothing and names every package whose trusted publisher cannot move tags', () => {
+    const result = runMove(plan, { unticked: ['@prisma/orm-b', '@prisma/orm-c'] });
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(result.moves, []);
+    assert.match(
+      result.log,
+      /npm refused a tag move on: @prisma\/orm-b @prisma\/orm-c\. Nothing moved\. Tick "Allow npm dist-tag"/,
+    );
   });
 });
 
@@ -178,7 +234,7 @@ describe('the move step', () => {
     assert.notEqual(result.status, 0);
     assert.match(
       result.log,
-      /Moved in this run: @prisma\/orm-a\. If npm says this trusted publisher cannot manage dist-tags, tick "Allow npm dist-tag".*Then run the workflow again to move the rest/,
+      /Moved in this run: @prisma\/orm-a\. Run the workflow again to move the rest/,
     );
     assert.deepEqual(result.moves, [
       'dist-tag add @prisma/orm-a@8.1.0 latest',

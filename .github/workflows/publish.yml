@@ -120,6 +120,12 @@ jobs:
       id-token: write # Required for npm OIDC Trusted Publishing
 
     steps:
+      - name: Check the inputs
+        if: ${{ inputs.allow-downgrade }}
+        run: |
+          echo "::error::allow-downgrade applies only to a promotion, with promote-version set."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -375,18 +381,20 @@ jobs:
             -f "client_payload[version]=$VERSION"
 
   # --- Promotion to `latest`: a dispatch with `promote-version`, which
-  # publishes nothing. Three jobs, so that the job able to move tags meets no
-  # code from the repository and no repository write access:
+  # publishes nothing. Three jobs, so that the promotion job that moves tags
+  # meets no code from the repository and no repository write access:
   #   - check: read-only, no id-token. Runs this workflow's own scripts on the
   #     release's tag, checked out as data only, and outputs what to move. A
   #     dry run ends here, from any branch.
   #   - promote: main only, not a dry run. Moves the tags through npm trusted
   #     publishing (OIDC), which allows it for each package whose trusted
   #     publisher has "Allow npm dist-tag" ticked. Checks out nothing and has
-  #     no repository permissions.
+  #     no repository permissions. npm grants that permission to this whole
+  #     file, so the publish job above could move tags too; see
+  #     docs/oss/supply-chain.md.
   #   - mark-latest: marks the GitHub Release as Latest, for a stable release.
   check:
-    name: Check the release
+    name: Check the promotion
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.promote-version != '' }}
     runs-on: ubuntu-latest
     permissions:
@@ -399,7 +407,12 @@ jobs:
         env:
           VERSION: ${{ inputs.promote-version }}
           DRY_RUN: ${{ inputs.dry-run }}
+          DIST_TAG: ${{ inputs.dist-tag }}
         run: |
+          if [ "$DIST_TAG" != "next" ]; then
+            echo "::error::dist-tag is for publishing; a promotion always moves latest. Leave dist-tag at next."
+            exit 1
+          fi
           if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then
             echo "::error::\"$VERSION\" is not a release version, such as 8.0.0-rc.26 or 8.1.0."
             exit 1
@@ -456,7 +469,7 @@ jobs:
   promote:
     name: Move latest to the release
     needs: check
-    if: ${{ github.ref == 'refs/heads/main' && !inputs.dry-run }}
+    if: ${{ github.ref == 'refs/heads/main' && !inputs.dry-run && inputs.promote-version != '' }}
     runs-on: ubuntu-latest
     environment: npm-promote
     permissions:
@@ -466,8 +479,13 @@ jobs:
 
     steps:
       # A move through OIDC needs npm 11.21.0 or later on the 11 line, or 12.2.0
-      # or later. The runner's Node.js ships it; this says so plainly if a
-      # runner image ever does not.
+      # or later, which the runner's own Node.js may not ship. The exact
+      # version is pinned and installed outside any checkout, with no scripts.
+      - name: Install npm
+        run: |
+          npm install --prefix "$RUNNER_TEMP/npm" --no-save --no-audit --no-fund --ignore-scripts npm@11.21.3
+          echo "$RUNNER_TEMP/npm/node_modules/.bin" >> "$GITHUB_PATH"
+
       - name: Check the npm version
         run: |
           set -euo pipefail
@@ -521,6 +539,25 @@ jobs:
             fi
           done 3<<<"$entries"
 
+          # A package whose trusted publisher cannot move tags would stop the
+          # run part-way, leaving latest split across releases. So each package
+          # still to move proves the permission first, by adding and removing a
+          # throwaway tag on the version latest already names.
+          unticked=()
+          while read -r name version <&3; do
+            current="$(npm view "$name" dist-tags.latest)"
+            [ "$current" = "$version" ] && continue
+            if npm dist-tag add "$name@$current" promote-check; then
+              npm dist-tag rm "$name" promote-check || echo "::warning::Could not remove the promote-check tag from $name; remove it by hand."
+            else
+              unticked+=("$name")
+            fi
+          done 3<<<"$entries"
+          if [ ${#unticked[@]} -gt 0 ]; then
+            echo "::error::npm refused a tag move on: ${unticked[*]}. Nothing moved. Tick \"Allow npm dist-tag\" on each one's publish.yml trusted publisher on npmjs.com (docs/oss/releasing.md), then run the workflow again."
+            exit 1
+          fi
+
           moved=()
           while read -r name version <&3; do
             if [ "$(npm view "$name" dist-tags.latest)" = "$version" ]; then
@@ -531,7 +568,7 @@ jobs:
               moved+=("$name")
               echo "$name: latest moved to $version"
             else
-              echo "::error::Moving latest failed for $name@$version. Moved in this run: ${moved[*]:-none}. If npm says this trusted publisher cannot manage dist-tags, tick \"Allow npm dist-tag\" on the package's publish.yml trusted publisher on npmjs.com (docs/oss/releasing.md). Then run the workflow again to move the rest; packages already moved are left alone."
+              echo "::error::Moving latest failed for $name@$version. Moved in this run: ${moved[*]:-none}. Run the workflow again to move the rest; packages already moved are left alone."
               exit 1
             fi
           done 3<<<"$entries"
