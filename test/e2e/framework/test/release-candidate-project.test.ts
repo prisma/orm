@@ -125,6 +125,29 @@ const fixtureHashes = {
 
 const defaultCapabilities = [...postgresDriver, ...postgres18];
 
+/** The keys the released contract-hash-inputs script writes for these projects: their release candidate's `sql.` and `postgres.` keys, renamed. The script is frozen, so a key a later release adds to postgres18 is not among them. */
+const keysTheUpgradeScriptWrites = [
+  'db.checkConstraint',
+  'db.defaultInInsert',
+  'db.distinctOn',
+  'db.forKeyShare',
+  'db.forNoKeyUpdate',
+  'db.forShare',
+  'db.forUpdate',
+  'db.insertOnConflictSkip',
+  'db.insertOnConflictTarget',
+  'db.insertOnConflictWithoutTarget',
+  'db.jsonAgg',
+  'db.jsonAggWithoutTruncation',
+  'db.lateral',
+  'db.lockNowait',
+  'db.lockOf',
+  'db.lockSkipLocked',
+  'db.outerReferencesInDerivedTables',
+  'db.returning',
+  'db.scalarList',
+];
+
 const scratchDirs: string[] = [];
 
 afterEach(async () => {
@@ -257,7 +280,7 @@ describe('a project as the last release candidate left it', {
       expect(snapshots).toHaveLength(1);
       for (const contract of [rewritten, ...snapshots]) {
         expect(contract).not.toHaveProperty('capabilities');
-        expect(contractFromJson(contract).requiredCapabilities).toEqual(postgres18);
+        expect(contractFromJson(contract).requiredCapabilities).toEqual(keysTheUpgradeScriptWrites);
       }
     },
   );
