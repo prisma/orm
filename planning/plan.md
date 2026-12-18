@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 8 of 9 (89%) | `█████████░` | 1 | 0 |
-| Work found along the way | 8 of 20 (40%) | `████░░░░░░` | 8 | 4 |
+| Work found along the way | 9 of 20 (45%) | `█████░░░░░` | 7 | 4 |
 | Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| **All streams** | **54 of 68 (79%)** | `████████░░` | **10** | **4** |
+| **All streams** | **55 of 68 (81%)** | `████████░░` | **9** | **4** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 8 of 20 Must projects done (40%). 8 in progress (rows 8, 9, 10, 13, 18, 20, 22, 23), 4 not started (rows 11, 14, 21, 24).
+**GA readiness:** 9 of 20 Must projects done (45%). 7 in progress (rows 8, 9, 13, 18, 20, 22, 23), 4 not started (rows 11, 14, 21, 24).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -142,7 +142,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 7 | ✅ 2/2 | Convenience types `Int`, `BigInt`, `Float`, `Decimal`, `String`, `Boolean` and `Bytes` on PostgreSQL, over explicit types that take the database's names | Must | Will | Done 2026-11-20. The breaking work it left is in rows 9, 11 and 12. |  |
 | 8 | 🔄 | Complete or remove the `budgets` and `lints` middleware of the SQL runtime. Both check one statement at a time, so they flag any `SELECT` without a `LIMIT`, including ones the ORM client sends itself | Must | Serhii | In progress (2026-12-17): Serhii is removing them (TML-3873). | Remove both middleware |
 | 9 | 🔄 1/2 | Decimals, dates, times and durations read as values the application can compute with, not as strings | Must (started) | Serhii | `Decimal` reads as a `BigNumber` (merged 2026-12-10, breaking). Dates, times and durations still read as strings (TML-3828, backlog). The session `value-decisions` is preparing the decision (2026-12-17). Assigned to Serhii on 2026-12-17 (TML-3828). Research so far: `temporal-polyfill` is already a required peer of the PostgreSQL and MongoDB facades, but only the command-line tools use it as a fallback; the runtime needs a global `Temporal`, which Node 26, Bun 1.3 and Deno 2.6 lack. | Serhii decides whether dates, times and durations must change before GA |
-| 10 | 🔄 4/4 | Capabilities by database version: the contract states the database version and the connection capabilities it requires, the target declares what each version provides, a database is signed only if it provides what the contract requires, and the client checks its stack against the contract | Must | Will | All parts have merged, including the docs clean-up (prisma/orm#31269) and the capabilities block in a Prisma schema (prisma/orm#31447, 2026-12-16). The close-out is not done. | Close out the project |
+| 10 | ✅ 4/4 | Capabilities by database version: the contract states the database version and the connection capabilities it requires, the target declares what each version provides, a database is signed only if it provides what the contract requires, and the client checks its stack against the contract | Must | Will | All parts have merged, including the docs clean-up (prisma/orm#31269) and the capabilities block in a Prisma schema (prisma/orm#31447, 2026-12-16). Done 2026-12-16. Its project folder is removed with the rest by the clean-up audit (row 23). |  |
 | 11 | ⏳ | PostgreSQL `Json` fields refuse a value that is not JSON. Today the codecs store a changed value with no error: a `Date` becomes text, an `undefined` member is dropped, `NaN` becomes `null` | Must | Serhii | Not started (TML-3778). Handed to Serhii to decide on 2026-12-17, with the dates question (row 9). MySQL, MariaDB and MongoDB already refuse a value that is not JSON with a shared check; PostgreSQL and SQLite are the only databases that change the value silently. It makes writes fail that succeed today, so it lands before GA or not at all. | Serhii decides: refuse non-JSON values before 8.0, or not in 8.x at all |
 | 12 | ✅ | Remove the deprecated type names before GA: PostgreSQL's `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, MongoDB's `Int64`, SQLite's `BigIntNumber` and `sql.String` | Must | Will | Done 2026-12-17 (prisma/orm#31474). |  |
 | 13 | 🔄 | Querying other contract spaces: the three changes that must land before 8.0 so the feature can come later without a break: reserve the PSL names `use` and `expose`, type a relation into another contract space as `never` in the TypeScript builder, and refuse at run time to follow one (today it can read the application's own table of the same name) | Must | Will | Research done 2026-12-17 (faust-64): the feature itself needs no breaking change. Design written and reviewed (`projects/cross-space-queries/design.md` on branch `design/cross-space-queries`). | Agree the design with Will, then make the three changes |
