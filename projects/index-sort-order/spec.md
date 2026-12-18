@@ -116,10 +116,10 @@ Each decision was reached in design discussion with the operator.
 ## Project Definition of Done
 
 - [ ] Team-DoD floor items (inherited; see [`drive/calibration/dod.md`](../../drive/calibration/dod.md)).
-- [ ] The At-a-glance PSL schema, and the TS equivalent, run through `contract emit`, `migration plan`, `migration apply` and `db verify` with no drift on Postgres, MySQL, MariaDB and SQLite (with `nulls` removed for the last three).
-- [ ] On MySQL, MariaDB and SQLite, `nulls:` in a contract without `db.indexNullsOrder` is refused at `contract emit` with a diagnostic naming the capability.
-- [ ] `@@index([sort(a, Desc)], type: Gin)` is refused at `contract emit`.
-- [ ] `@@unique([sort(a, Desc)])` and `@@id([sort(a, Desc)])` in Prisma 8 PSL, and the TS equivalents, are refused with a pointer to `@@index(..., unique: true)`.
+- [x] The At-a-glance PSL schema, and the TS equivalent, run through `contract emit`, `migration plan`, `migration apply` and `db verify` with no drift on Postgres, MySQL, MariaDB and SQLite (with `nulls` removed for the last three).
+- [x] On MySQL, MariaDB and SQLite, `nulls:` in a contract without `db.indexNullsOrder` is refused at `contract emit` with a diagnostic naming the capability.
+- [x] `@@index([sort(a, Desc)], type: Gin)` is refused at `contract emit`.
+- [x] `@@unique([sort(a, Desc)])` and `@@id([sort(a, Desc)])` in Prisma 8 PSL, and the TS equivalents, are refused with a pointer to `@@index(..., unique: true)`.
 - [ ] A `DESC` index created by hand in each database is reported by `db verify` as different from an `ASC` index in the contract, and `contract infer` prints it with `sort(...)`.
 - [ ] An existing expression index such as `"price" DESC` introspects, compares and verifies exactly as before, shown by a regression test written before introspection changes.
 - [ ] `@@index([sort(userId, Desc)])` next to a foreign key on `userId` produces one index, not two; `@@index([userId, sort(createdAt, Desc)])` backs the foreign key when named with `index: "<name>"`.
