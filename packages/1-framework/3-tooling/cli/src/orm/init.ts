@@ -41,7 +41,7 @@ import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold'
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
 import { cliLineBeside, exactVersionOf, requirementAdmits } from './init-version-lines';
 import { catalogWarnings, type InitWarning } from './init-warnings';
-import { normalizeError } from './normalize-error';
+import { isCliError, normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
 import { type ImportFromProject, importFromProject } from './project-modules';
@@ -279,6 +279,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           }),
         });
       } catch (error) {
+        if (isCliError(error)) {
+          throw run.failure(normalizeError(error));
+        }
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }

@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import type { MountedTree, PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
@@ -88,6 +89,53 @@ function scaffoldArgv(...extra: string[]): string[] {
 function skillCalls(): readonly RunnerCall[] {
   return calls.filter((call) => call.args.includes('skills'));
 }
+
+describe('a refusal while init reads the project', () => {
+  it(
+    'carries the warnings init reported before it',
+    async () => {
+      const prisma6Commands: MountedTree = {
+        ...BIN_COMMANDS,
+        'orm init': createInitCommand({
+          emitScaffoldedContract: emit,
+          importFromProject,
+          lookUpRegistryKeywords: noRegistryLookup,
+          lookUpRegistryPeers: async () => undefined,
+          releaseVersions: RELEASE_VERSIONS,
+        }),
+      };
+      // Outside the CLI's fixture app, whose own installed facades would be read first.
+      const project = mkdtempSync(join(tmpdir(), 'orm-init-prisma6-warnings-'));
+      onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+      writeFileSync(
+        join(project, 'package.json'),
+        `${JSON.stringify({ name: 'p6-shop', devDependencies: { prisma: '^6.19.0' } })}\n`,
+        'utf-8',
+      );
+      mkdirSync(join(project, 'prisma'), { recursive: true });
+      writeFileSync(
+        join(project, 'prisma/schema.prisma'),
+        'datasource db {\n  provider = "mongodb"\n  url      = env("MONGO_URL")\n}\n',
+        'utf-8',
+      );
+
+      const run = await createTestCli({
+        commands: prisma6Commands,
+        groups,
+        packageManagerRunner: runner,
+      }).run(['orm', 'init', '--json'], { cwd: project });
+
+      expect({
+        code: run.envelope?.ok === false ? run.envelope.error.code : undefined,
+        warnings: initWarningDiagnostics(run).map(({ code }) => code),
+      }).toEqual({
+        code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
+        warnings: ['CLI.INIT_REQUIRED_PEERS_UNREAD'],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+});
 
 describe('init installs', () => {
   function installedAt(name: string, version: string, extra: Record<string, unknown> = {}): void {
