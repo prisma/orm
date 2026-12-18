@@ -72,7 +72,8 @@ Test: an existing Prisma 7 database can be signed by Prisma 8.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | ✅ 5/5 | Emulator controls in the `prisma` CLI: start, stop, list, reset | Must, urgent | Will | Done 2026-10-21. Reset was not built. | Decide whether a reset command is still needed |
 | 1b | ✅ | A Prisma Studio command in the `prisma` CLI | Must | Serhii | Done 2026-12-08, in `prisma@8.0.0-rc.42`. | Check the docs no longer tell Prisma 8 users to run Studio from Prisma 7 |
-| 2 | 🔄 2/3 | VS Code extension: go-to-definition, multi-file PSL, emulator controls | Must | Serhii | Go-to-definition and multi-file PSL are done. File watching (prisma/orm#30535) is approved and not merged. Emulator controls are not started. | Merge the approved file-watching PR (prisma/orm#30535) |
+| 2 | 🔄 2/3 | VS Code extension: go-to-definition, multi-file PSL, emulator controls | Must | Serhii | Go-to-definition and multi-file PSL are done. Emulator controls are not started; no ticket. |  |
+| 2b | ⏳ | VS Code extension: the language server watches schema files itself, without notifications from the editor (prisma/orm#30535) | Later | Serhii | The PR is approved but has merge conflicts with main, and hasn't changed since 2026-10-16. |  |
 | 3 | ⏳ | Make the extension's handling of local and remote Prisma Postgres match the CLI and its emulators | Must | Serhii | Not started |  |
 | 4 | ✅ 1/1 | Multi-file PSL | Must | Serhii | Done 2026-09-30 | |
 | 5 | ✅ 1/1 | Several `types` blocks in a schema, so type aliases can sit beside the models that use them | Must | Serhii | Done 2026-10-16. |  |
