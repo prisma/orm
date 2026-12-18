@@ -1,6 +1,6 @@
 # Ported test corpus
 
-Behavioral-compatibility corpus for Prisma 8, ported faithfully from the two upstream Prisma suites pinned for the [`port-all-tests`](../../../../projects/port-all-tests/spec.md) project:
+Behavioral-compatibility corpus for Prisma 8, ported faithfully, by the rules in [`PORTING.md`](./PORTING.md), from the two upstream Prisma suites pinned here (in scope: [`inventory.md`](./inventory.md)):
 
 - `prisma/prisma` @ `a6d01554528e016bea1467a072776b0e2b94dcba`
 - `prisma/prisma-engines` @ `e922089b7d7502aff4249d5da3420f6fa55fc6ad`
@@ -16,9 +16,9 @@ A non-portable entry can go stale when Prisma 8 gains what it said was missing. 
 - **Not yet ported** — the test can now be expressed; the entry names the API that expresses it. It waits to be ported into bucket 1 or 2, and its line is then deleted.
 - **Needs re-examination** — the reason first given no longer holds, and whether the test can be expressed has not been settled. It waits for someone to port it or to write the reason that still holds.
 
-Both count as non-portable until they are moved. Their ledger lines in `projects/port-all-tests/checklists/` are unchecked, because the reason that justified the check no longer holds.
+Both count as non-portable until they are moved. Their ledger lines in [`checklists/`](./checklists/README.md) are unchecked, because the reason that justified the check no longer holds.
 
-The per-test ledger is the checklist corpus at [`projects/port-all-tests/checklists/`](../../../../projects/port-all-tests/checklists/README.md); the reviewer checks a box only once its disposition is verified.
+The per-test ledger is the checklist corpus at [`checklists/`](./checklists/README.md); the reviewer checks a box only once its disposition is verified.
 
 ## Layout
 
@@ -55,11 +55,11 @@ Notes: Prisma 8 PSL lowercases table names (model `User` → table `user`) but k
 
 ## Exceptions
 
-- `relation_link_test` matrices of `writes/nested_mutations/already_converted/nested_update_many_inside_update.rs` and `nested_delete_many_inside_update.rs`: by owner decision (2026-11-12), an exception to the matrix rule in [`projects/port-all-tests/spec.md`](../../../../projects/port-all-tests/spec.md), each test is ported against one representative variant of its relation shape (parent id simple, child id simple, child references the parent's id; the junction for many-to-many), with the parent found by its id. Nested filtered writes do not depend on the key's shape, and composite keys are covered by the many-to-many integration tests in `test/sql-orm-client/`. The other variants are listed in the suites' `non-ported/` files. The four representative schemas live in `engines/writes/nested_mutations/_fixture/` and are shared by the suites under `nested_mutations/`.
+- `relation_link_test` matrices of `writes/nested_mutations/already_converted/nested_update_many_inside_update.rs` and `nested_delete_many_inside_update.rs`: by owner decision (2026-11-12), an exception to the rule against under-porting a matrix ([`PORTING.md`](./PORTING.md) § No workarounds), each test is ported against one representative variant of its relation shape (parent id simple, child id simple, child references the parent's id; the junction for many-to-many), with the parent found by its id. Nested filtered writes do not depend on the key's shape, and composite keys are covered by the many-to-many integration tests in `test/sql-orm-client/`. The other variants are listed in the suites' `non-ported/` files. The four representative schemas live in `engines/writes/nested_mutations/_fixture/` and are shared by the suites under `nested_mutations/`.
 
 ## Roll-up
 
-_Totals are finalised at project close-out. Live progress is tracked in the checklist corpus._
+_Progress is tracked in the [checklist corpus](./checklists/README.md); count the totals from it._
 
 | Corpus | Ported & passing | Ported & failing (`test.fails`) | Non-portable |
 | --- | --- | --- | --- |

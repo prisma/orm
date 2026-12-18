@@ -16,17 +16,17 @@ The capture workflow is documented in [`skills-contrib/record-gotcha/SKILL.md`](
 
 - [Demo fixture contract snapshots fail to deserialize during `migrate` (PN-CLI-4003)](#demo-fixture-contract-snapshots-fail-to-deserialize-during-migrate-pn-cli-4003)
 - [`migration plan` silently planned from an empty database when no `db` ref existed (resolved)](#migration-plan-silently-planned-from-an-empty-database-when-no-db-ref-existed-resolved)
-- [`migration plan --from db` fails with MIGRATION.NO_TARGET once a rollback cycle exists](#migration-plan---from-db-fails-with-migrationno_target-once-a-rollback-cycle-exists)
+- [`migration plan --from db` failed with MIGRATION.NO_TARGET once a rollback cycle existed (resolved)](#migration-plan---from-db-failed-with-migrationno_target-once-a-rollback-cycle-existed-resolved)
 - [`DateTime` columns come back as `Temporal.PlainDateTime` and Node 24 has no `Temporal` (resolved)](#datetime-columns-come-back-as-temporalplaindatetime-and-node-24-has-no-temporal-resolved)
 - [`@prisma/client@7`'s peer on `prisma` makes `prisma` resolve to Prisma 7 beside Prisma 8](#prismaclient7s-peer-on-prisma-makes-prisma-resolve-to-prisma-7-beside-prisma-8)
 - [pnpm's `no-downgrade` trust policy refuses `prisma@7.10.0`](#pnpms-no-downgrade-trust-policy-refuses-prisma7100)
-- [Every Prisma 7 command needs `--config prisma7.config.ts` once Prisma 8 owns `prisma.config.ts`](#every-prisma-7-command-needs---config-prisma7configts-once-prisma-8-owns-prismaconfigts)
+- [Every Prisma 7 command needed `--config prisma7.config.ts` once Prisma 8 owned `prisma.config.ts` (resolved)](#every-prisma-7-command-needed---config-prisma7configts-once-prisma-8-owned-prismaconfigts-resolved)
 
 ---
 
 ## Demo fixture contract snapshots fail to deserialize during `migrate` (PN-CLI-4003)
 
-**Filed upstream:** pending — authored in a session without Linear access; please file in [`pn-gotchas`](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and replace this line.
+**Filed upstream:** [TML-4004](https://linear.app/prisma-company/issue/TML-4004)
 **Product:** Prisma 8
 **Version:** `main` @ `e7bd0deb8` (workspace `0.14.0`)
 **First hit:** running the migration-graph demo fixtures end-to-end while writing the public migrations docs
@@ -60,7 +60,7 @@ $ pnpm prisma-next migrate --to prod --db $DB --config fixtures/diamond/prisma.c
 
 ## `migration plan` silently planned from an empty database when no `db` ref existed (resolved)
 
-**Filed upstream:** pending — authored in a session without Linear access; please file in [`pn-gotchas`](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and replace this line.
+**Filed upstream:** not filed; resolved before it was filed.
 **Product:** Prisma 8
 **Version:** `main` @ `e7bd0deb8` (workspace `0.14.0`)
 **First hit:** planning the second migration of a fresh walkthrough project while writing the public migrations docs
@@ -84,9 +84,9 @@ $ pnpm prisma-next migrate --to prod --db $DB --config fixtures/diamond/prisma.c
 
 ---
 
-## `migration plan --from db` fails with MIGRATION.NO_TARGET once a rollback cycle exists
+## `migration plan --from db` failed with MIGRATION.NO_TARGET once a rollback cycle existed (resolved)
 
-**Filed upstream:** pending — authored in a session without Linear access; please file in [`pn-gotchas`](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and replace this line.
+**Filed upstream:** not filed; resolved before it was filed.
 **Product:** Prisma 8
 **Version:** `main` @ `e7bd0deb8` (workspace `0.14.0`)
 **First hit:** planning the next forward migration after a verified rollback, while writing the public migrations docs
@@ -108,6 +108,8 @@ The same command with `--from 20260707T1005_init` (a migration directory name) s
 
 **Workaround.** After any rollback, pass `--from <migration-directory>` or `--from <full-hash>` explicitly. Ref names work again once the next forward migration breaks the ambiguity.
 
+**Resolved.** `migration plan` resolves a ref named in `--from`, and the `db` ref it uses by default, straight to the contract hash the ref records (`resolveFromForPlan` in [`plan-resolution.ts`](packages/1-framework/3-tooling/cli/src/control-api/operations/plan-resolution.ts)). It no longer infers a latest tip, so a cycle in the graph does not stop it, and the `MIGRATION.NO_TARGET` error no longer exists. The rollback-cycle journey ([`rollback-cycle.e2e.test.ts`](test/integration/test/cli-journeys/rollback-cycle.e2e.test.ts)) plans forward out of a cycle.
+
 **Reproduction.**
 1. Project with `init` → `add_display_name` applied, then plan and apply a rollback (`migration plan --to add_display_name^ …`, `migrate --to add_display_name^`), giving the graph a cycle.
 2. `ref set db <init-hash>` (or rely on an advanced `db` ref).
@@ -121,7 +123,7 @@ The same command with `--from 20260707T1005_init` (a migration directory name) s
 
 ## `DateTime` columns come back as `Temporal.PlainDateTime` and Node 24 has no `Temporal` (resolved)
 
-**Filed upstream:** pending — authored in a session without Linear access; please file in [`pn-gotchas`](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and replace this line.
+**Filed upstream:** not filed; resolved before it was filed.
 **Product:** Prisma 8
 **Version:** workspace `8.0.0-rc.11`, Node 24.13
 **First hit:** `examples/prisma7-adoption`, reading a Prisma 7 `DateTime @updatedAt` column through the Prisma 8 ORM
@@ -146,7 +148,7 @@ The same command with `--from 20260707T1005_init` (a migration directory name) s
 
 ## `@prisma/client@7`'s peer on `prisma` makes `prisma` resolve to Prisma 7 beside Prisma 8
 
-**Filed upstream:** pending — authored in a session without Linear access; please file in [`pn-gotchas`](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and replace this line.
+**Filed upstream:** not filed. Prisma 8 cannot change the peer dependency that `@prisma/client@7` publishes; the upgrade guide's explicit `prisma@latest` dev dependency is the answer, and the [`prisma7-adoption` example](examples/prisma7-adoption/README.md) documents it.
 **Product:** Prisma 8
 **Version:** `@prisma/client@7.10.0`, `@prisma/prisma7@7.10.0`, pnpm 10.27
 **First hit:** `examples/prisma7-adoption`, running `prisma contract emit` after installing Prisma 7 as the upgrade guide describes
@@ -168,7 +170,7 @@ The same command with `--from 20260707T1005_init` (a migration directory name) s
 
 ## pnpm's `no-downgrade` trust policy refuses `prisma@7.10.0`
 
-**Filed upstream:** pending — authored in a session without Linear access; please file in [`pn-gotchas`](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and replace this line.
+**Filed upstream:** [TML-4097](https://linear.app/prisma-company/issue/TML-4097)
 **Product:** Prisma 8
 **Version:** `prisma@7.10.0` (dependency of `@prisma/prisma7@7.10.0`), pnpm 10.27
 **First hit:** `examples/prisma7-adoption`, first `pnpm install` after adding Prisma 7
@@ -188,9 +190,9 @@ The same command with `--from 20260707T1005_init` (a migration directory name) s
 
 ---
 
-## Every Prisma 7 command needs `--config prisma7.config.ts` once Prisma 8 owns `prisma.config.ts`
+## Every Prisma 7 command needed `--config prisma7.config.ts` once Prisma 8 owned `prisma.config.ts` (resolved)
 
-**Filed upstream:** pending — authored in a session without Linear access; please file in [`pn-gotchas`](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview) and replace this line.
+**Filed upstream:** not filed; resolved before it was filed.
 **Product:** Prisma 8
 **Version:** `@prisma/prisma7@7.10.0`
 **First hit:** `examples/prisma7-adoption`, running `prisma7 migrate deploy` after renaming the config as the upgrade guide describes
@@ -200,6 +202,8 @@ The same command with `--from 20260707T1005_init` (a migration directory name) s
 **Cause.** The `prisma7` binary is the Prisma 7 CLI with a different name; it still discovers `prisma.config.ts` by default. The guide renames the file to `prisma7.config.ts` but its script examples (`prisma7 generate`, `prisma7 migrate dev`) do not pass `--config`.
 
 **Workaround.** Pass `--config prisma7.config.ts` on every Prisma 7 command; the example's `v7:*` scripts do.
+
+**Resolved.** Prisma 7.10.0 looks for `prisma7.config.*` before `prisma.config.*`, so `prisma7` finds its own config without `--config`. The example's scripts still pass it, so each command shows which config it reads ([`examples/prisma7-adoption/README.md`](examples/prisma7-adoption/README.md)).
 
 **Reproduction.**
 1. A project with both config files, as the guide's phases 1 and 2 leave it.

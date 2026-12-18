@@ -30,6 +30,10 @@ Each category README documents how this team operates the matching skill — the
 | [`retro/`](retro/README.md) | `drive-run-retro` | Team-specific retro prompts, landing-surface preferences | (Retros *update* calibration, don't read from it) |
 | [`health/`](health/README.md) | `drive-check-health`, `drive-deliver-workflow` | Drift-signal thresholds, pick-next heuristics, throughput baselines | `calibration/sizing.md` |
 
+## Golden cases
+
+[`golden-cases/`](golden-cases/README.md) holds the Drive briefs, acceptance sets and QA plans that the `drive-judge-harness` skill runs against this repository's history.
+
 ## Reconciliation loop
 
 Lessons accumulate in `calibration/` from `drive-run-retro` invocations. When a lesson generalises across teams, it gets promoted to canonical via `drive-update-skills`. When a canonical body changes upstream, `drive-reconcile-skills` flags overlays that may now be redundant or contradictory.
