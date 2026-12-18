@@ -104,6 +104,7 @@ Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgen
 - Row 24 (`fns.now()`) stays Must although it only adds something: without it a PostgreSQL backfill stamps rows with the time the migration was compiled, and the docs work around that.
 - File watching in the VS Code extension's language server (prisma/orm#30535) is its own project, stream 3 row 2b, and moves to after GA. It changes no API the 8.0 promise covers, and its PR has been stalled since October.
 - Stream 6 row 27 (a bulk write whose filter has only `undefined` values changes every row, TML-3425) is Must by the stream 6 test: fixing it after 8.0 changes which code compiles or what it does.
+- Stream 6 row 13 (the two cross-space relation fixes) is Later. Neither breaks working code: the run-time fix turns wrong data into an error, and the type fix only stops code that always fails at run time. So both may ship in any 8.x.
 - The rest of stream 3 is Later: the VS Code extension's emulator controls (row 2) and matching the extension's handling of local and remote Prisma Postgres to the CLI (row 3). Go-to-definition and multi-file PSL in the extension are done.
 
 ## Changes of 2026-12-15

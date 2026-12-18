@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 8 of 9 (89%) | `█████████░` | 1 | 0 |
-| Work found along the way | 10 of 22 (45%) | `█████░░░░░` | 8 | 4 |
+| Work found along the way | 10 of 21 (48%) | `█████░░░░░` | 7 | 4 |
 | Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| **All streams** | **56 of 70 (80%)** | `████████░░` | **10** | **4** |
+| **All streams** | **56 of 69 (81%)** | `████████░░` | **9** | **4** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 10 of 22 Must projects done (45%). 8 in progress (rows 8, 9, 13, 18, 20, 22, 27, 28), 4 not started (rows 11, 14, 21, 24).
+**GA readiness:** 10 of 21 Must projects done (48%). 7 in progress (rows 8, 9, 18, 20, 22, 27, 28), 4 not started (rows 11, 14, 21, 24).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -145,7 +145,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 10 | ✅ 4/4 | Capabilities by database version: the contract states the database version and the connection capabilities it requires, the target declares what each version provides, a database is signed only if it provides what the contract requires, and the client checks its stack against the contract | Must | Will | All parts have merged, including the docs clean-up (prisma/orm#31269) and the capabilities block in a Prisma schema (prisma/orm#31447, 2026-12-16) and the warning when a contract leaves out its driver's capabilities (prisma/orm#31471, 2026-12-17). Done for GA 2026-12-17. After GA: a way to quiet that warning, MongoDB, and the project's close-out. Removing the release-candidate stopgap is rollout item 31. prisma/orm#31483 (merged 2026-12-18) is in no release yet; checking it on the GA release candidate is rollout item S2. |  |
 | 11 | ⏳ | PostgreSQL `Json` fields refuse a value that is not JSON. Today the codecs store a changed value with no error: a `Date` becomes text, an `undefined` member is dropped, `NaN` becomes `null` | Must | Serhii | Not started (TML-3778). Handed to Serhii to decide on 2026-12-17, with the dates question (row 9). MySQL, MariaDB and MongoDB already refuse a value that is not JSON with a shared check; PostgreSQL and SQLite are the only databases that change the value silently. It makes writes fail that succeed today, so it lands before GA or not at all. | Serhii decides: refuse non-JSON values before 8.0, or not in 8.x at all |
 | 12 | ✅ | Remove the deprecated type names before GA: PostgreSQL's `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, MongoDB's `Int64`, SQLite's `BigIntNumber` and `sql.String` | Must | Will | Done 2026-12-17 (prisma/orm#31474). |  |
-| 13 | 🔄 | Querying other contract spaces: the two bug fixes that must land before 8.0 so the feature can come later without a break: type a relation into another contract space as `never` in the TypeScript builder, and refuse at run time to follow one (today it can read the application's own table of the same name) | Must | Will | Research done 2026-12-17 (faust-64): the feature itself needs no breaking change. A draft design was written and reviewed (`projects/cross-space-queries/design.md` on branch `design/cross-space-queries`); it is not agreed, and its syntax may change. We decided on 2026-12-18 not to reserve PSL names before 8.0. | Make the two fixes once Will agrees |
+| 13 | ⏳ | Querying other contract spaces: two bug fixes. Type a relation into another contract space as `never` in the TypeScript builder, and refuse at run time to follow one (today it can read the application's own table of the same name and return the wrong rows) | Later | Will | faust-64 found on 2026-12-18 that neither must land before 8.0: the run-time fix turns wrong data into an error, which is a bug fix allowed in any 8.x, and the type fix only stops code that always fails at run time. The run-time fix is still worth doing soon, because it returns wrong data. A draft design for the feature is on branch `design/cross-space-queries`; it is not agreed. | Make the run-time fix soon |
 | 13b | ⏳ | Querying other contract spaces: an application's queries reach the models of another space, such as an extension pack's | Later | Will | Designed (same design as row 13); not built. |  |
 | 14 | ⏳ | A time limit on each wait for a table lock while migrations run on PostgreSQL. Today the runner waits with no limit, so a migration blocked by a long query blocks every query on that table behind it. Adding the limit after 8.0 would make migrations fail that succeed today | Must | Will | Not started by us. The design is in issue prisma/orm#31182. An outside contributor's PR, prisma/orm#31265, implements it and needs review. | Review prisma/orm#31265 against the design |
 | 14b | ⏳ | The rest of safe migrations on large tables: a migration states which groups of its operations run in a transaction (so `CREATE INDEX CONCURRENTLY` is possible), operations that take the low-lock form of a change, and table size estimates given at plan time | Later | Will | Not started. |  |
