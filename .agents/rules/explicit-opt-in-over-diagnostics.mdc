@@ -22,6 +22,8 @@ The principle:
 - The opt-in is itself self-documenting (e.g., `onDelete: 'cascade'`, `allowCrossSchemaCascade: true`, `dangerouslyAllowX`).
 - The diagnostic would fire on every build for a path the user already chose intentionally.
 
+**Neither** — when the feature already tells the user where they use it (a type error, or a refusal that names the fix).
+
 **Diagnostic, no opt-in** — the right answer when:
 
 - The behaviour is almost certainly a bug (e.g., shadowed variable, dead code).
@@ -37,6 +39,7 @@ The principle:
 
 - **`onDelete: 'cascade'` on a foreign key targeting an externally-managed table.** Permitted; no diagnostic. The user explicitly wrote `cascade` — that is the audit trail. Adding a planner warning would fire every build on a path the user committed to deliberately.
 - **`dangerouslyAllowAnyRole` on an RLS policy.** Permitted; no diagnostic. The word "dangerously" in the API name is the audit trail. A separate diagnostic would be noise.
+- **A contract that leaves out its driver's capabilities.** Neither. Warnings at emit and at client start were built, then removed: `transaction()` without `conn.interactiveTransactions` is already a type error, and its refusal names the key to add.
 - **Unresolved field reference in a relation.** Diagnostic, no opt-in — there is no legitimate path through "yes, I meant to reference a field that doesn't exist."
 
 ## Why this matters

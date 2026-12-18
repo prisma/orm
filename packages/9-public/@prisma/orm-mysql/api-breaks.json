@@ -1715,8 +1715,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "cc30aef7ada4c30d",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. It also requires `capabilityMixins`, the lists the target supplies as mixins a Prisma schema's `capabilities` block includes; `createMysqlDefineConfig` refuses components whose `capabilityLists` (`{ newestVersion, driver }`) name a list with no mixin. Its components name their capability lists by role, `capabilityLists: { newestVersion, driver }`, so the warning for a contract that requires no connection capability can name the driver's list."
+    "fingerprint": "604f75f8f9f89bcb",
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. It also requires `capabilityMixins`, the lists the target supplies as mixins a Prisma schema's `capabilities` block includes; `createMysqlDefineConfig` refuses components whose `requiredCapabilityLists` name a list with no mixin."
   },
   {
     "path": "./config",
@@ -1733,8 +1733,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
-    "fingerprint": "e720aeed380753da",
-    "reason": "Its components now include `configModule` and `capabilityLists` (`{ newestVersion, driver }`), the module and list names its refusal of a Prisma schema without a list shows in the line to write. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database. Its components also require `capabilityMixins`, the lists the target supplies as mixins a Prisma schema's `capabilities` block includes, which must include every list `capabilityLists` (`{ newestVersion, driver }`) names; its refusals show the `capabilities` block to add. Its components name their capability lists by role, `capabilityLists: { newestVersion, driver }`, so the warning for a contract that requires no connection capability can name the driver's list."
+    "fingerprint": "8321a81baea458d7",
+    "reason": "Its components now include `configModule` and `requiredCapabilityLists`, the module and list names its refusal of a Prisma schema without a list shows in the line to write. The config's `db` section takes `ledgerContracts?: boolean`, whether commands store each migration's contract in the database. Its components also require `capabilityMixins`, the lists the target supplies as mixins a Prisma schema's `capabilities` block includes, which must include every list `requiredCapabilityLists` names; its refusals show the `capabilities` block to add."
   },
   {
     "path": "./config",
@@ -3798,24 +3798,6 @@
     "reason": "`@prisma/orm-mysql/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mysql/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
   },
   {
-    "path": "./config",
-    "export": "MysqlConfigComponents",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cc30aef7ada4c30d",
-    "reason": "Its components name their capability lists by role, `capabilityLists: { newestVersion, driver }`, in place of the ordered `requiredCapabilityLists`, so the warning for a contract that requires no connection capability can name the driver's list. See \"mysql-config-components-capability-lists\" in the extension upgrade guide."
-  },
-  {
-    "path": "./config",
-    "export": "createMysqlDefineConfig",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e720aeed380753da",
-    "reason": "Its components name their capability lists by role, `capabilityLists: { newestVersion, driver }`, in place of the ordered `requiredCapabilityLists`, so the warning for a contract that requires no connection capability can name the driver's list. See \"mysql-config-components-capability-lists\" in the extension upgrade guide."
-  },
-  {
     "path": "./family/control",
     "export": "prismaTablesMissingSummary",
     "test": "exists",
@@ -3841,6 +3823,42 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "53948b4b5df4622a",
     "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "98ebd3f7708e86ee",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlClientFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "471a4c96bd1b1504",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMysqlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "78d8f4de4d38f190",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a802a2e27df57018",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
   },
   {
     "path": "./runtime",

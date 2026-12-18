@@ -1,9 +1,8 @@
-import type { ContractConfig, FormatterConfig, PrismaConfig } from '@internal/config/config-types';
+import type { FormatterConfig, PrismaConfig } from '@internal/config/config-types';
 import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
-import { warnWhenNoConnectionCapability } from '@internal/family-sql/connection-capabilities';
 import {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
@@ -25,13 +24,8 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
-import { capabilityLists, requiredCapabilityLists } from '../contract/required-capability-lists';
-import {
-  configModule,
-  contractBuilderModule,
-  contractTypesModule,
-  controlComponents,
-} from './components';
+import { requiredCapabilityLists } from '../contract/required-capability-lists';
+import { contractBuilderModule, contractTypesModule, controlComponents } from './components';
 import { moduleBase } from './module-base';
 
 /**
@@ -91,71 +85,48 @@ export function defineConfig<const Path extends string>(
   const contractConfig =
     extname(entry.path) === '.ts'
       ? typescriptContractOf(entry, output)
-      : prismaSchemaContractOf(entry, output, extensions);
+      : prismaContract(entry.path, {
+          output,
+          target: sqlitePackRef,
+          createNamespace: sqliteCreateNamespace,
+          enumInferenceCodecs: { text: SQLITE_TEXT_CODEC_ID, int: SQLITE_INTEGER_CODEC_ID },
+          composedExtensionPackRefs: extensions,
+          ...ifDefined(
+            'requiredCapabilities',
+            entry.requiredCapabilities === undefined
+              ? undefined
+              : requiredCapabilitiesBesideSchemaFor(
+                  blindCast<
+                    RequiredCapabilities,
+                    'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
+                  >(entry.requiredCapabilities),
+                  entry.path,
+                  requiredCapabilityLists,
+                ),
+          ),
+          capabilityMixins,
+          missingRequiredCapabilities: {
+            kind: 'refuse',
+            message: capabilitiesBlockMissing(requiredCapabilityLists),
+          },
+        });
 
   return coreDefineConfig({
     ...controlComponents,
     extensions,
-    contract: {
-      ...contractConfig,
-      typesModule: contractTypesModule,
-    },
+    contract: { ...contractConfig, typesModule: contractTypesModule },
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },
     ...ifDefined('db', options.db),
     ...ifDefined('formatter', options.formatter),
   });
 }
 
-function typescriptContractOf(entry: UntypedEntry, output: string): ContractConfig {
+function typescriptContractOf(entry: UntypedEntry, output: string) {
   if (entry.requiredCapabilities !== undefined) {
     throw typescriptContractEntryWithCapabilities(entry.path);
   }
-  return warnWhenNoConnectionCapability(
-    typescriptContractFromPath(entry.path, output, {
-      target: sqlitePackRef,
-      contractBuilderModule,
-    }),
-    capabilityLists.driver,
-    { kind: 'defineContract', module: contractBuilderModule },
-    entry.path,
-  );
-}
-
-function prismaSchemaContractOf(
-  entry: UntypedEntry,
-  output: string,
-  extensions: readonly ControlExtensionDescriptor<'sql', 'sqlite'>[],
-): ContractConfig {
-  return warnWhenNoConnectionCapability(
-    prismaContract(entry.path, {
-      output,
-      target: sqlitePackRef,
-      createNamespace: sqliteCreateNamespace,
-      enumInferenceCodecs: { text: SQLITE_TEXT_CODEC_ID, int: SQLITE_INTEGER_CODEC_ID },
-      composedExtensionPackRefs: extensions,
-      ...ifDefined(
-        'requiredCapabilities',
-        entry.requiredCapabilities === undefined
-          ? undefined
-          : requiredCapabilitiesBesideSchemaFor(
-              blindCast<
-                RequiredCapabilities,
-                'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
-              >(entry.requiredCapabilities),
-              entry.path,
-              requiredCapabilityLists,
-            ),
-      ),
-      capabilityMixins,
-      missingRequiredCapabilities: {
-        kind: 'refuse',
-        message: capabilitiesBlockMissing(requiredCapabilityLists),
-      },
-    }),
-    capabilityLists.driver,
-    entry.requiredCapabilities === undefined
-      ? { kind: 'block' }
-      : { kind: 'besideTheContractPath', path: entry.path, module: configModule },
-    entry.path,
-  );
+  return typescriptContractFromPath(entry.path, output, {
+    target: sqlitePackRef,
+    contractBuilderModule,
+  });
 }

@@ -151,12 +151,13 @@
 ./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
 ./runtime: export param from @prisma/orm-family-sql/relational-core/expression
 ./runtime: export type FutureCase from @prisma/orm-framework/utils/types
+./runtime: export type InteractiveTransactionsCapability from @prisma/orm-family-sql/runtime
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: interface SqliteClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface SqliteClient, required method close(): Promise<void>
 ./runtime: interface SqliteClient, required method connect(bindingInput?: { readonly path: string; }): Promise<Runtime>
 ./runtime: interface SqliteClient, required method runtime(): Runtime
-./runtime: interface SqliteClient, required method transaction<R>(fn: (tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>, options?: SqliteTransactionOptions): Promise<R>
+./runtime: interface SqliteClient, required method transaction<R>(fn: SqliteTransactionCallback<TContract, TCollections, R>, options?: SqliteTransactionOptions): Promise<R>
 ./runtime: interface SqliteClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends SqliteQueryMembers<TContract, TCollections>, SqliteStaticMembers<TContract>
 ./runtime: interface SqliteOptionsBase extends SqlExecutionOptions<SqliteTargetId>
 ./runtime: interface SqliteOptionsBase, readonly optional property transactionOptions?: SqliteTransactionOptions | undefined
@@ -177,6 +178,7 @@
 ./runtime: type SqliteOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = SqliteOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; readonly path?: string; }
 ./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type SqliteTargetId = 'sqlite'
+./runtime: type SqliteTransactionCallback<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses, R> = ((tx: SqliteTransactionContext<TContract, TCollections>) => PromiseLike<R>) & InteractiveTransactionsListed<TContract>
 ./static: export default = function sqliteStatic<TContract extends Contract<SqlStorage>>(options: { readonly contract: TContract; readonly extensions?: readonly SqlRuntimeExtensionDescriptor<SqliteTargetId>[]; }): SqliteStaticContext<TContract>
 ./static: export type FutureCase from @prisma/orm-framework/utils/types
 ./static: export type NonExhaustive from @prisma/orm-framework/utils/types

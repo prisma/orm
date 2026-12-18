@@ -8,7 +8,6 @@ import {
   defineConfig as coreDefineConfig,
   defaultContractOutputPath,
 } from '@internal/config/config-types';
-import { warnWhenNoConnectionCapability } from '@internal/family-sql/connection-capabilities';
 import {
   contractNeitherPathNorEntry,
   isOtherTypescriptExtension,
@@ -32,7 +31,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { extname, join } from 'pathe';
 import { capabilityMixins } from '../contract/capability-mixins';
-import { type CapabilityListNames, capabilityLists } from '../contract/required-capability-lists';
+import { requiredCapabilityLists } from '../contract/required-capability-lists';
 import {
   configModule,
   contractBuilderModule,
@@ -85,9 +84,9 @@ export interface MysqlConfigComponents<TargetId extends string> {
   readonly contractBuilderModule: string;
   /** The module the config imports the lists of capabilities from, which the refusal of a Prisma schema without its list names. */
   readonly configModule: string;
-  /** The names `configModule` and `contractBuilderModule` export the newest version's list and the driver's list under, which the refusal of a contract without its list and the warning of a contract that requires no connection capability show. */
-  readonly capabilityLists: CapabilityListNames;
-  /** The lists `configModule` exports, supplied as mixins a Prisma schema's `capabilities` block includes. It supplies both lists `capabilityLists` names. */
+  /** The names `configModule` exports the newest version's list and the driver's list under, such as `['mysql8_4', 'mysqlDriver']`, which the refusal of a Prisma schema without its list shows. */
+  readonly requiredCapabilityLists: readonly string[];
+  /** The lists `configModule` exports, supplied as mixins a Prisma schema's `capabilities` block includes. It supplies every list `requiredCapabilityLists` names. */
   readonly capabilityMixins: readonly CapabilityMixin[];
 }
 
@@ -139,13 +138,12 @@ function buildConfig<TargetId extends string>(
 export function createMysqlDefineConfig<TargetId extends string>(
   components: MysqlConfigComponents<TargetId>,
 ): MysqlDefineConfig<TargetId> {
-  const lists = [components.capabilityLists.newestVersion, components.capabilityLists.driver];
-  const driverList = components.capabilityLists.driver;
+  const lists = components.requiredCapabilityLists;
   const supplied = new Set(components.capabilityMixins.map(({ name }) => name));
   const unsupplied = lists.filter((list) => !supplied.has(list));
   if (unsupplied.length > 0) {
     throw new InvariantError(
-      `The target "${components.pack.targetId}" names lists it supplies no mixin for, which its refusals and warnings would tell an author to include: ${unsupplied.join(', ')}`,
+      `The target "${components.pack.targetId}" names lists it supplies no mixin for, which its refusals would tell an author to include: ${unsupplied.join(', ')}`,
     );
   }
   return (options) => {
@@ -161,15 +159,10 @@ export function createMysqlDefineConfig<TargetId extends string>(
         components,
         options,
         extensions,
-        warnWhenNoConnectionCapability(
-          typescriptContractFromPath(entry.path, output, {
-            target: components.pack,
-            contractBuilderModule: components.contractBuilderModule,
-          }),
-          driverList,
-          { kind: 'defineContract', module: components.contractBuilderModule },
-          entry.path,
-        ),
+        typescriptContractFromPath(entry.path, output, {
+          target: components.pack,
+          contractBuilderModule: components.contractBuilderModule,
+        }),
       );
     }
     if (isOtherTypescriptExtension(extension)) {
@@ -180,38 +173,31 @@ export function createMysqlDefineConfig<TargetId extends string>(
       components,
       options,
       extensions,
-      warnWhenNoConnectionCapability(
-        prismaContract(entry.path, {
-          output,
-          target: components.pack,
-          createNamespace: mysqlCreateNamespace,
-          enumInferenceCodecs: { text: MYSQL_ENUM_CODEC_ID, int: MYSQL_INT_CODEC_ID },
-          composedExtensionPackRefs: extensions,
-          ...ifDefined(
-            'requiredCapabilities',
-            listed === undefined
-              ? undefined
-              : requiredCapabilitiesBesideSchemaFor(
-                  blindCast<
-                    RequiredCapabilities,
-                    'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
-                  >(listed),
-                  entry.path,
-                  lists,
-                ),
-          ),
-          capabilityMixins: components.capabilityMixins,
-          missingRequiredCapabilities: {
-            kind: 'refuse',
-            message: capabilitiesBlockMissing(lists),
-          },
-        }),
-        driverList,
-        listed === undefined
-          ? { kind: 'block' }
-          : { kind: 'besideTheContractPath', path: entry.path, module: components.configModule },
-        entry.path,
-      ),
+      prismaContract(entry.path, {
+        output,
+        target: components.pack,
+        createNamespace: mysqlCreateNamespace,
+        enumInferenceCodecs: { text: MYSQL_ENUM_CODEC_ID, int: MYSQL_INT_CODEC_ID },
+        composedExtensionPackRefs: extensions,
+        ...ifDefined(
+          'requiredCapabilities',
+          listed === undefined
+            ? undefined
+            : requiredCapabilitiesBesideSchemaFor(
+                blindCast<
+                  RequiredCapabilities,
+                  'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
+                >(listed),
+                entry.path,
+                lists,
+              ),
+        ),
+        capabilityMixins: components.capabilityMixins,
+        missingRequiredCapabilities: {
+          kind: 'refuse',
+          message: capabilitiesBlockMissing(components.requiredCapabilityLists),
+        },
+      }),
     );
   };
 }
@@ -223,7 +209,7 @@ const mysqlComponents: MysqlConfigComponents<'mysql'> = {
   migrationModule,
   contractBuilderModule,
   configModule,
-  capabilityLists,
+  requiredCapabilityLists,
   capabilityMixins,
 };
 
