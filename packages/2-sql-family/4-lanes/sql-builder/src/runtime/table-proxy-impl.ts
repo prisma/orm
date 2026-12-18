@@ -222,12 +222,19 @@ export class TableProxyImpl<
     return this.#toJoined().outerLeftJoin(other, on);
   }
 
-  outerRightJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>> {
-    return this.#toJoined().outerRightJoin(other, on);
-  }
+  outerRightJoin = this._gate(
+    'db.rightJoin',
+    'outerRightJoin',
+    <Other extends JoinSource<ScopeTable, string | never>>(
+      other: Other,
+      on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+    ): JoinedTables<
+      QC,
+      MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>
+    > => {
+      return this.#toJoined().outerRightJoin(other, on);
+    },
+  ) as TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['outerRightJoin'];
 
   outerFullJoin = this._gate(
     'db.fullJoin',

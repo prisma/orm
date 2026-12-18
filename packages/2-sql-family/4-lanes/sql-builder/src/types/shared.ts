@@ -65,10 +65,14 @@ export interface WithJoin<QC extends QueryContext, AvailableScope extends Scope,
     on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
   ): JoinedTables<QC, MergeScopes<AvailableScope, NullableScope<Other[typeof JoinOuterScope]>>>;
 
-  outerRightJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>>;
+  outerRightJoin: GatedMethod<
+    Capabilities,
+    'db.rightJoin',
+    <Other extends JoinSource<ScopeTable, string | never>>(
+      other: Other,
+      on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+    ) => JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>>
+  >;
 
   outerFullJoin: GatedMethod<
     Capabilities,

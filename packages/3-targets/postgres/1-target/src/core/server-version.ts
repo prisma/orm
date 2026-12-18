@@ -21,6 +21,7 @@ const postgres15Capabilities = Object.freeze([
   'db.lockSkipLocked',
   'db.outerReferencesInDerivedTables',
   'db.returning',
+  'db.rightJoin',
   'db.scalarList',
 ] as const satisfies DatabaseCapabilities);
 

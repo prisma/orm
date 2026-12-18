@@ -139,16 +139,23 @@ export class JoinedTablesImpl<QC extends QueryContext, AvailableScope extends Sc
     return this.#addJoin(other, 'left', targetScope, on);
   }
 
-  outerRightJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>> {
-    const targetScope = mergeScopes(
-      nullableScope(this.#state.scope as AvailableScope),
-      other.getJoinOuterScope() as Other[typeof JoinOuterScope],
-    );
-    return this.#addJoin(other, 'right', targetScope, on);
-  }
+  outerRightJoin = this._gate(
+    'db.rightJoin',
+    'outerRightJoin',
+    <Other extends JoinSource<ScopeTable, string | never>>(
+      other: Other,
+      on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+    ): JoinedTables<
+      QC,
+      MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>
+    > => {
+      const targetScope = mergeScopes(
+        nullableScope(this.#state.scope as AvailableScope),
+        other.getJoinOuterScope() as Other[typeof JoinOuterScope],
+      );
+      return this.#addJoin(other, 'right', targetScope, on);
+    },
+  ) as JoinedTables<QC, AvailableScope>['outerRightJoin'];
 
   outerFullJoin = this._gate(
     'db.fullJoin',

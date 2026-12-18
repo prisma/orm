@@ -23,6 +23,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
   16: [
@@ -45,6 +46,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
   17: [
@@ -67,6 +69,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
   18: [
@@ -89,6 +92,7 @@ const capabilitiesAsShipped = {
     'db.lockSkipLocked',
     'db.outerReferencesInDerivedTables',
     'db.returning',
+    'db.rightJoin',
     'db.scalarList',
   ],
 };
