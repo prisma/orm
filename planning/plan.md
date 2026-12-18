@@ -169,7 +169,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 
 Each project brings its code changes, its checks and its documentation together, so what is on `main` is what is in force. Project 4 comes before project 3, which needs it.
 
-**Rollout checklist:** everything that has to happen at or before the cut of release 8.0 is listed, with an owner and a check, in [rollout-8.0.md](rollout-8.0.md). A project that creates such work adds its item there.
+**Rollout checklist:** 8.0 launches in two steps: a soft launch, where the GA release candidate goes to npm's `latest` with the GA docs, and then promotion of the same code to GA as `8.0.1`. Everything that has to happen before or at either step is listed, with an owner and a check, in [rollout-8.0.md](rollout-8.0.md). A project that creates such work adds its item there.
 
 | # | Progress | Project | GA | Owner | Status | Next |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -184,7 +184,7 @@ Each project brings its code changes, its checks and its documentation together,
 | 9 | ✅ | Classify every change to behaviour in its pull request, and list it by class in the release notes | Aim | Will | Done 2026-12-17 (prisma/orm#31460). | |
 | 10 | ⏳ | Make the changes an upgrade needs with a deterministic tool, not a guide | Later | Will | Not started | |
 | 11 | ⏳ | Follow each maker's lifetime for supported versions of Node.js, TypeScript and databases, and test them in CI | Later | Will | Not started | |
-| 12 | 🔄 | Publish one versioning and compatibility policy for Prisma's open-source products, and a page for each product that applies it | Must | Will | The shared policy page is live, with Composer's section (prisma/composer#517, prisma/web#9127). Deno is no longer supported. Left: the page's section on the `prisma` tool (TML-4025), and the extensions registry update (prisma/web#8969), which merges the day 8.0 ships. CI for the minimum MongoDB and Bun versions (TML-4018) is not planned. | Write the policy page's section on the `prisma` tool; publish the extensions registry page the day 8.0 ships |
+| 12 | 🔄 | Publish one versioning and compatibility policy for Prisma's open-source products, and a page for each product that applies it | Must | Will | The shared policy page is live, with Composer's section (prisma/composer#517, prisma/web#9127). Deno is no longer supported. Left: the page's section on the `prisma` tool (TML-4025), and the extensions registry update (prisma/web#8969), which merges at the soft launch. CI for the minimum MongoDB and Bun versions (TML-4018) is not planned. | Write the policy page's section on the `prisma` tool; publish the extensions registry page at the soft launch |
 | 13 | ✅ | Keep scripts and agents that drive the `prisma` command-line tool working, by designing every command's flags, exit codes and machine-readable output before `8.0.0` and checking them in CI | Must | Will | Done 2026-12-16. Every command's `--json` prints one envelope with a published JSON Schema, and the ORM's command results have one shape (prisma/orm#31440, #31446). `prisma` takes the ORM's major and minor version (prisma/prisma-cli#467). |  |
 
 ## Databases
