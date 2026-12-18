@@ -33,8 +33,9 @@ Leave the MongoDB ORM's `where(…).upsert(…)` as it is: it has no `conflictOn
 
 ## `conflict-on-names-one-conflict-target`
 
-Type-check the project, including its tests, and fix each `conflictOn` the compiler now refuses. The type-check reports a JavaScript file only when the project's `tsconfig.json` sets `checkJs` or the file starts with `// @ts-check`; search every other JavaScript file for `conflictOn` and check it against the cases below by hand:
+Type-check the project, including its tests, and fix each `conflictOn` the compiler now refuses. The type-check reports a JavaScript file only when the project includes it and either its `tsconfig.json` sets `checkJs` or the file starts with `// @ts-check`, and never one marked `// @ts-nocheck`; search every JavaScript file not checked that way for `conflictOn` and check it against the cases below by hand:
 
+- **An object, such as `conflictOn: { email }` given to `upsert()`.** Rewrite it as the list of its keys, `conflictOn: ['email']`, as the first section describes.
 - **A list held in a variable typed `string[]`.** The compiler cannot tell which fields it holds. Write the list inline in the call, or declare it with `as const`, such as `const emailKey = ['email'] as const`.
 - **An empty list, `conflictOn: []`.** It is refused now. Leave `conflictOn` out instead: `upsert()` then resolves conflicts on the primary key, and `createAll()` and `createAndCount()` with `onConflict: 'skip'` skip on any unique key.
 - **Part of a compound key.** Name all its fields.
