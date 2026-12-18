@@ -940,19 +940,35 @@ type IndexMethod<Definition, ModelName extends ModelNames<Definition>, Constrain
   ? Record<never, never>
   : IndexMethodOfSpec<Definition, ModelName, IndexSpecOfConstraint<Constraint>>;
 
+type IndexOptionsOfColumns<
+  Definition,
+  ModelName extends ModelNames<Definition>,
+  Options,
+> = Options extends IndexOptionsFunction
+  ? (Options & { readonly columnOf: ModelColumnOf<Definition, ModelName> })['options']
+  : Options;
+
 type IndexMethodOfSpec<Definition, ModelName extends ModelNames<Definition>, Spec> = (Spec extends {
-  readonly type: infer Type extends string;
+  readonly type: infer Type;
 }
-  ? { readonly type: Type }
+  ? [Exclude<Type, undefined>] extends [never]
+    ? Record<never, never>
+    : undefined extends Type
+      ? { readonly type?: Extract<Type, string> }
+      : { readonly type: Extract<Type, string> }
   : Record<never, never>) &
   (Spec extends { readonly options: infer Options }
-    ? [Options] extends [undefined]
+    ? [Exclude<Options, undefined>] extends [never]
       ? Record<never, never>
-      : {
-          readonly options: Options extends IndexOptionsFunction
-            ? (Options & { readonly columnOf: ModelColumnOf<Definition, ModelName> })['options']
-            : Options;
-        }
+      : undefined extends Options
+        ? {
+            readonly options?: IndexOptionsOfColumns<
+              Definition,
+              ModelName,
+              Exclude<Options, undefined>
+            >;
+          }
+        : { readonly options: IndexOptionsOfColumns<Definition, ModelName, Options> }
     : Record<never, never>);
 
 type IsExpressionIndex<Constraint> = [Constraint] extends [{ readonly expression: object }]

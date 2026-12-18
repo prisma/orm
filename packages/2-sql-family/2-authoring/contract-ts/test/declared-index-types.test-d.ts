@@ -91,6 +91,13 @@ const contract = defineContract({
         },
         { kind: 'index', expression: sql`abs(label)`, name: 'raw_label', unique: true },
         { kind: 'index', fields: ['code'], name: 'raw_code' },
+        {
+          kind: 'index',
+          fields: ['code'],
+          name: 'raw_maybe_options',
+          type: 'gin',
+          ...(scoped ? { options: { fastupdate: true } } : {}),
+        },
         maybePartial,
         {
           kind: 'index',
@@ -224,5 +231,18 @@ describe('an index declared as a plain object is typed from what the object says
 
   test('options given as a function are typed as what it returns', () => {
     expectTypeOf<RawNamed<'raw_cb'>['options']>().toEqualTypeOf<{ readonly fastupdate: true }>();
+  });
+
+  test('a type or options spread in conditionally is an optional key', () => {
+    type Pd = Extract<ChildIndex, { readonly prefix: 'child_pd' }>;
+    expectTypeOf<Pd['type']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<
+      Record<never, never> extends Pick<Pd, 'type'> ? true : false
+    >().toEqualTypeOf<true>();
+    type MaybeOptions = RawNamed<'raw_maybe_options'>;
+    expectTypeOf<MaybeOptions['options']>().toEqualTypeOf<{ fastupdate: boolean } | undefined>();
+    expectTypeOf<
+      Record<never, never> extends Pick<MaybeOptions, 'options'> ? true : false
+    >().toEqualTypeOf<true>();
   });
 });
