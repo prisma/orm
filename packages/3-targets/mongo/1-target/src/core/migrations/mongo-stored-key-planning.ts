@@ -349,7 +349,7 @@ function plannedRewriteOf(
     variant: planned.place.variant,
     model: planned.place.model,
     storedKey: { key: fieldText(planned.change, contracts), together: planned.models },
-    renameStatement: planned.change.statement,
+    statement: planned.change.statement,
     keepAdvice:
       planned.change.statement !== undefined
         ? undefined
@@ -403,7 +403,7 @@ export function planStoredKeyRewrites(
           model: undefined,
           storedKey: { key: `key ${JSON.stringify(key)}`, together: [] },
           keepAdvice: 'put the field back',
-          renameStatement: undefined,
+          statement: undefined,
         },
         contract,
         rewriteCollectionOf(input.schema, call.options.collection),

@@ -882,7 +882,7 @@ function placeRefusals(
           model: place.model,
           storedKey: { key: enumValueText(enums.fromContract, change.enumValue), together },
           keepAdvice: change.statement === undefined ? keptValue(change) : undefined,
-          renameStatement: change.statement,
+          statement: change.statement,
         },
         input.contract,
         rewriteCollectionOf(input.schema, place.collection),

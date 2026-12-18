@@ -130,7 +130,7 @@ export function convertTransform(
       model: change.destination,
       storedKey: undefined,
       keepAdvice: undefined,
-      renameStatement: undefined,
+      statement,
     },
   };
 }
@@ -241,7 +241,7 @@ export function backfillTransform(
       model: statement.field,
       storedKey: undefined,
       keepAdvice: undefined,
-      renameStatement: undefined,
+      statement,
     },
   };
 }

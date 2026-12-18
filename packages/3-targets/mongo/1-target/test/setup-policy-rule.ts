@@ -1,25 +1,30 @@
 import { policyRuleBreaches } from '@repo/test-utils/policy-rule';
-import { expect } from 'vitest';
-import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
+import { beforeAll, expect } from 'vitest';
 
-const plan = MongoMigrationPlanner.prototype.plan;
+let wrapped = false;
 
-MongoMigrationPlanner.prototype.plan = function checkedPlan(
-  this: MongoMigrationPlanner,
-  ...args: Parameters<typeof plan>
-) {
-  const result = plan.apply(this, args);
-  if (result.kind === 'failure') expect(policyRuleBreaches(result.conflicts)).toEqual([]);
-  return result;
-};
+beforeAll(async () => {
+  if (wrapped) return;
+  wrapped = true;
+  const { MongoMigrationPlanner } = await import('../src/core/migrations/mongo-planner');
 
-const planCalls = MongoMigrationPlanner.prototype.planCalls;
+  const plan = MongoMigrationPlanner.prototype.plan;
+  MongoMigrationPlanner.prototype.plan = function checkedPlan(
+    this: InstanceType<typeof MongoMigrationPlanner>,
+    ...args: Parameters<typeof plan>
+  ) {
+    const result = plan.apply(this, args);
+    if (result.kind === 'failure') expect(policyRuleBreaches(result.conflicts)).toEqual([]);
+    return result;
+  };
 
-MongoMigrationPlanner.prototype.planCalls = function checkedPlanCalls(
-  this: MongoMigrationPlanner,
-  ...args: Parameters<typeof planCalls>
-) {
-  const result = planCalls.apply(this, args);
-  if (result.kind === 'failure') expect(policyRuleBreaches(result.conflicts)).toEqual([]);
-  return result;
-};
+  const planCalls = MongoMigrationPlanner.prototype.planCalls;
+  MongoMigrationPlanner.prototype.planCalls = function checkedPlanCalls(
+    this: InstanceType<typeof MongoMigrationPlanner>,
+    ...args: Parameters<typeof planCalls>
+  ) {
+    const result = planCalls.apply(this, args);
+    if (result.kind === 'failure') expect(policyRuleBreaches(result.conflicts)).toEqual([]);
+    return result;
+  };
+});

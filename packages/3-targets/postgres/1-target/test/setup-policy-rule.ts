@@ -1,14 +1,20 @@
 import { policyRuleBreaches } from '@repo/test-utils/policy-rule';
-import { expect } from 'vitest';
-import { PostgresMigrationPlanner } from '../src/core/migrations/planner';
+import { beforeAll, expect } from 'vitest';
 
-const plan = PostgresMigrationPlanner.prototype.plan;
+let wrapped = false;
 
-PostgresMigrationPlanner.prototype.plan = function checkedPlan(
-  this: PostgresMigrationPlanner,
-  ...args: Parameters<typeof plan>
-) {
-  const result = plan.apply(this, args);
-  if (result.kind === 'failure') expect(policyRuleBreaches(result.conflicts)).toEqual([]);
-  return result;
-};
+beforeAll(async () => {
+  if (wrapped) return;
+  wrapped = true;
+  const { PostgresMigrationPlanner } = await import('../src/core/migrations/planner');
+
+  const plan = PostgresMigrationPlanner.prototype.plan;
+  PostgresMigrationPlanner.prototype.plan = function checkedPlan(
+    this: InstanceType<typeof PostgresMigrationPlanner>,
+    ...args: Parameters<typeof plan>
+  ) {
+    const result = plan.apply(this, args);
+    if (result.kind === 'failure') expect(policyRuleBreaches(result.conflicts)).toEqual([]);
+    return result;
+  };
+});

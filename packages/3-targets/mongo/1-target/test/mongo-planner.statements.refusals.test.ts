@@ -1,8 +1,10 @@
 import { asNamespaceId } from '@internal/contract/types';
+import type { ResolvedMigrationStatement } from '@internal/framework-components/control';
 import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import {
   contract,
+  NS,
   plan,
   profiles,
   profilesSchema,
@@ -322,6 +324,29 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         summary:
           'Cannot rename field "Reading.value" to "Reading.reading": collection "readings" is a time-series collection',
         why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Give the field its stored name "value" again (with @map("value") in PSL); then run `prisma contract emit`; then run the command again without this statement.',
+      },
+    ]);
+  });
+
+  it('cannot be backfilled, and the refusal carries the --backfill statement', () => {
+    const backfill: ResolvedMigrationStatement = {
+      kind: 'backfill',
+      entity: 'field',
+      field: { namespaceId: NS, model: 'Reading', field: 'value' },
+    };
+    const result = plan({
+      from: readings('from', []),
+      to: readings('to', ['value']),
+      schema,
+      statements: [backfill],
+    });
+    expect(result.kind === 'failure' ? result.conflicts : result).toEqual([
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        summary:
+          'Cannot backfill field "value" in collection "readings": it is a time-series collection',
+        why: expect.any(String),
+        refusedStatement: backfill,
       },
     ]);
   });

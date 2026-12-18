@@ -89,8 +89,8 @@ export interface PlannedRewrite {
   readonly storedKey: { readonly key: string; readonly together: readonly string[] } | undefined;
   /** For a contract change no statement asks for, how to leave it out of the contract instead; `undefined` for a rewrite a statement asks for (`--rename`, `--convert`, `--backfill`). */
   readonly keepAdvice: string | undefined;
-  /** For a key rename or a value replacement, the rename statement that asks for it, which its refusal carries; `undefined` for a contract change, and for every other kind of rewrite, whose refusal kind does not depend on it. */
-  readonly renameStatement: ResolvedMigrationStatement | undefined;
+  /** The statement that asks for the rewrite (`--rename`, `--convert`, `--backfill`), which its refusal carries; `undefined` for a contract change no statement asks for. */
+  readonly statement: ResolvedMigrationStatement | undefined;
 }
 
 interface RewriteWords {
@@ -229,8 +229,13 @@ function action(rewrite: PlannedRewrite): string {
 function refusalOf(rewrite: PlannedRewrite, summary: string, why: string): MongoPlannerConflict {
   const { conflictKind } = WORDS[rewrite.kind];
   return conflictKind === undefined
-    ? renameRefused(rewrite.renameStatement, summary, why)
-    : { kind: conflictKind, summary, why };
+    ? renameRefused(rewrite.statement, summary, why)
+    : {
+        kind: conflictKind,
+        summary,
+        why,
+        ...(rewrite.statement === undefined ? {} : { refusedStatement: rewrite.statement }),
+      };
 }
 
 function timeSeriesRefusal(rewrite: PlannedRewrite): MongoPlannerConflict {

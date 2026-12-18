@@ -30,7 +30,7 @@ For every file matched by `detection`, find code that reads the planner's warnin
 | `documentsNotRewritten` | `MIGRATION.DOCUMENTS_NOT_REWRITTEN` |
 | `requiredFieldNotFilled` | `MIGRATION.REQUIRED_FIELD_NOT_FILLED` |
 
-`migration plan` with no earlier contract and nothing to create used to fail with `MIGRATION.PLANNING_FAILED` and one conflict of kind `nothingToCreate`. It now fails with its own code, `MIGRATION.NOTHING_TO_CREATE`, with the same summary, `why` and exit code, and no `meta.conflicts`. Code that looked for that conflict compares the error's `code` instead.
+`migration plan` with no earlier contract and nothing to create used to fail with `MIGRATION.PLANNING_FAILED`, whose message was `Migration planning failed`, whose `why` was `This contract describes nothing migration plan can create, so there is no first migration to plan.`, whose `fix` was the advice to run `prisma migration new`, and whose `meta.conflicts` held one conflict of kind `nothingToCreate`. It now fails with its own code, `MIGRATION.NOTHING_TO_CREATE`, at the same exit code: its message is that sentence, its `why` is the advice to run `prisma migration new`, and it has no `fix` and no `meta.conflicts`. Code that looked for that conflict compares the error's `code` instead, and code that read the advice from `fix` reads `why`.
 
 The detection also matches these names where they mean something else; change only the comparisons described above.
 

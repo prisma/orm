@@ -995,6 +995,7 @@ async function executeMigrationPlanCommandInner(
         aggregate,
         snapshotsImportPathFrom(baselinePackageDir, migrationsDir),
         migrationModule.value,
+        refusedWith([], []),
       );
       if (!baselineLeg.ok) {
         return baselineLeg;

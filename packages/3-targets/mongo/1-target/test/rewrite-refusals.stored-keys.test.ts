@@ -14,7 +14,7 @@ function timeSeriesRefusal(kind: 'renameStoredKey' | 'removeStoredKey' | 'fillSt
       model: undefined,
       storedKey: undefined,
       keepAdvice: undefined,
-      renameStatement: undefined,
+      statement: undefined,
     },
     noModels,
     { timeSeries: true, validator: undefined },

@@ -403,11 +403,12 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract does not declare "public"."post".',
           why: 'This plan allows only additive changes, as `prisma db init` does, so it cannot change a primary key. Run `prisma db update` instead, which drops "public"."post" together with its foreign key. To keep "public"."post", first add "public"."post" to the contract source; then run `prisma contract emit`; then run `prisma db update`.',
           location: { entityKind: 'table', entityName: 'post', constraint: 'post_authorId_fkey' },
+          refusedOperationClass: 'destructive',
         },
       ],
     });
