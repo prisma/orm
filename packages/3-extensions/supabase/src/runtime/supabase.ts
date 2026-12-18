@@ -113,9 +113,9 @@ export type SupabaseTransactionContext<
 /**
  * The client for Supabase's own schemas (`auth`, `storage`), typed by their
  * contract, `SupabaseSchemasContract`. Exposed as a separate secondary root,
- * never merged into the app contract, and only reachable through
- * `service_role`, the one role with grants on those schemas over a direct
- * Postgres connection.
+ * never merged into the app contract, and reachable only from `asServiceRole()`.
+ * Its queries run as the role the client logs in as, without switching role:
+ * Supabase grants the `auth` tables to `postgres`, not to `service_role`.
  *
  * Deliberately omits `transaction` (which {@link RoleBoundDb} has): the primary
  * app root and this secondary root are served by separate runtimes that do not
@@ -546,16 +546,18 @@ export default async function supabase<
     claims: {},
   };
 
-  const serviceRole = roleScope(extRuntime, serviceRoleBinding);
+  // Supabase grants the auth tables to the login role (postgres), not to service_role, so this root
+  // runs as the login role. See ADR 237.
+  const loginRole = delegatingRuntime(extRuntime);
 
   const supabaseSchemas: SupabaseSchemasDb = {
     sql: extStatic.sql,
     toSql: extStatic.toSql,
-    orm: orm({ runtime: serviceRole, context: extContext }),
+    orm: orm({ runtime: loginRole, context: extContext }),
     fragment: extStatic.fragment,
     nativeEnums: extStatic.nativeEnums,
-    query: serviceRole.query,
-    execute: serviceRole.execute,
+    query: loginRole.query,
+    execute: loginRole.execute,
   };
 
   let closePromise: Promise<void> | undefined;
