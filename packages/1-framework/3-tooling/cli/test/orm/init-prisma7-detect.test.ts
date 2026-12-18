@@ -235,7 +235,10 @@ describe('detectPrisma7Project', () => {
         expect(detection.schema).toMatchObject({ kind: 'datasource', provider: 'postgresql' });
         expect(detection.schemaPathSource).toBe('default');
         expect(detection.warnings).toEqual([
-          expect.stringContaining('prisma.config.ts could not be evaluated'),
+          {
+            code: 'CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED',
+            summary: expect.stringContaining('prisma.config.ts could not be evaluated'),
+          },
         ]);
       },
       timeouts.coldTransformImport,
@@ -295,9 +298,14 @@ describe('detectPrisma7Project', () => {
           },
           schema: { kind: 'datasource', path: 'db/schema.prisma', provider: 'postgresql' },
           schemaPathSource: 'config',
-          warnings: [expect.stringContaining('prisma.config.ts could not be evaluated')],
+          warnings: [
+            {
+              code: 'CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED',
+              summary: expect.stringContaining('prisma.config.ts could not be evaluated'),
+            },
+          ],
         });
-        expect(detection.warnings[0]).not.toContain('default schema path');
+        expect(detection.warnings[0]?.summary).not.toContain('default schema path');
       },
       timeouts.coldTransformImport,
     );
@@ -351,7 +359,12 @@ describe('detectPrisma7Project', () => {
           prisma7ConfigPath: 'prisma7.config.mts',
         });
         expect(detection.schemaPathSource).toBe('default');
-        expect(detection.warnings).toEqual([expect.stringContaining('prisma7.config.mts')]);
+        expect(detection.warnings).toEqual([
+          {
+            code: 'CLI.INIT_PRISMA7_CONFIGS_BOTH_PRESENT',
+            summary: expect.stringContaining('prisma7.config.mts'),
+          },
+        ]);
       },
       timeouts.coldTransformImport,
     );

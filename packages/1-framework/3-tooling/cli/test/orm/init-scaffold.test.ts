@@ -5,7 +5,7 @@ import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
-import { initWarnings } from '../helpers/init-warnings';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 let projectDir: string;
@@ -470,8 +470,13 @@ describe('init scaffold', () => {
         });
 
         expect(run.exitCode).toBe(0);
-        expect(initWarnings(run)).toEqual(
-          expect.arrayContaining([expect.stringContaining('DATABASE_URL')]),
+        expect(initWarningDiagnostics(run)).toEqual(
+          expect.arrayContaining([
+            {
+              code: 'CLI.INIT_PROBE_INCONCLUSIVE',
+              summary: expect.stringContaining('DATABASE_URL'),
+            },
+          ]),
         );
       },
       timeouts.coldTransformImport,

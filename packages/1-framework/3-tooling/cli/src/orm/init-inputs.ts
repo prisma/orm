@@ -61,6 +61,7 @@ import {
   TargetPackageRefusedAfterInstall,
   withPackagesAddedAction,
 } from './init-target-package';
+import type { InitWarning } from './init-warnings';
 
 /** The flag values `init` reads, after the engine has parsed them. */
 export interface InitFlagValues {
@@ -118,7 +119,7 @@ export interface ResolvedInitInputs {
   readonly contractSource: InitContractSource;
   readonly sideBySide: Prisma7SideBySidePlan | null;
   /** What detection and the Prisma 7 check could not do; reported, never fatal. */
-  readonly warnings: readonly string[];
+  readonly warnings: readonly InitWarning[];
   readonly install: boolean;
   readonly requiredPeers: RequiredPeers;
   /** Whether init added the facade, so its line is init's to write. */
@@ -388,7 +389,7 @@ async function choosePrisma7Path(ctx: {
   readonly prompt: PromptSurface;
   readonly detection: Prisma7Detection;
   readonly flagTarget: TargetPackage | undefined;
-  readonly warn: (text: string) => void;
+  readonly warn: (warning: InitWarning) => void;
   readonly cliSpecifier: string;
 }): Promise<boolean> {
   if (ctx.flags.fromPrisma7Schema !== undefined) {
@@ -475,7 +476,7 @@ function freshInitWarning(
   cause: string,
   detection: Prisma7Detection,
   cliSpecifier: string,
-): string {
+): InitWarning {
   const { config, schema, cli } = detection;
   const effects = [
     ...(config.kind === 'prisma7' && config.path === CONFIG_FILE
@@ -486,7 +487,10 @@ function freshInitWarning(
       : []),
   ];
   const consequences = effects.length === 0 ? '' : ` It ${effects.join(', and it ')}.`;
-  return `${cause}, so init sets up a fresh Prisma 8 project instead and leaves ${schema.path} alone.${consequences}`;
+  return {
+    code: 'CLI.INIT_PRISMA7_SCHEMA_LEFT_ALONE',
+    summary: `${cause}, so init sets up a fresh Prisma 8 project instead and leaves ${schema.path} alone.${consequences}`,
+  };
 }
 
 function sideBySidePlan(detection: Prisma7Detection): Prisma7SideBySidePlan | null {
@@ -558,7 +562,7 @@ async function resolvePrisma7Inputs(ctx: {
   readonly flagTarget: TargetPackage | undefined;
   readonly prepareTargetPackage: PrepareTargetPackage;
   readonly checkPrisma7Source: CheckPrisma7Source;
-  readonly warn: (text: string) => void;
+  readonly warn: (warning: InitWarning) => void;
   readonly cliSpecifier: string;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt, detection, flagTarget } = ctx;
@@ -740,7 +744,7 @@ async function resolveStarterInputs(ctx: {
   readonly target: TargetPackage | undefined;
   readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
-  readonly warnings: readonly string[];
+  readonly warnings: readonly InitWarning[];
   /** The facade the Prisma 7 path already installed before it found no source. */
   readonly prepared: PreparedTargetPackage | undefined;
   readonly prepareTargetPackage: PrepareTargetPackage;
@@ -800,7 +804,7 @@ async function confirmStarterInputs(ctx: {
   readonly target: TargetPackage;
   readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
-  readonly warnings: readonly string[];
+  readonly warnings: readonly InitWarning[];
   readonly prepared: PreparedTargetPackage;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt, flagAuthoring, target, prepared } = ctx;
@@ -917,11 +921,14 @@ function prisma6SchemaFound(
 }
 
 /** Said to a starter run in a Prisma 6 project, which it leaves alone but crowds. */
-function starterBesidePrisma6Warnings(cwd: string, cliSpecifier: string): readonly string[] {
+function starterBesidePrisma6Warnings(cwd: string, cliSpecifier: string): readonly InitWarning[] {
   const found = prisma6Schema(detectSchema(cwd, conventionalSchemaPath(cwd).path));
   if (found === undefined) return [];
   return [
-    `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with ${cliSpecifier}. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
+    {
+      code: 'CLI.INIT_PRISMA6_CLI_BROKEN',
+      summary: `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with ${cliSpecifier}. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
+    },
   ];
 }
 
@@ -945,7 +952,7 @@ export async function resolveInitInputs(ctx: {
   readonly prepareTargetPackage: PrepareTargetPackage;
   readonly checkPrisma7Source: CheckPrisma7Source;
   /** Reports a warning at once, for what the user should know before the next question. */
-  readonly warn: (text: string) => void;
+  readonly warn: (warning: InitWarning) => void;
   /** The manager the printed Prisma 6 setup names in its commands. */
   readonly packageManager: PackageManager;
   /** The required peers of a facade, for the printed Prisma 6 setup. */
@@ -975,9 +982,10 @@ export async function resolveInitInputs(ctx: {
     if (prisma6 !== undefined) {
       const requiredPeers = await ctx.requiredPeersFor(prisma6.target.packageName);
       for (const unread of requiredPeers.unread) {
-        ctx.warn(
-          `init could not read the peer dependencies of ${unread} from the registry, so the install command below leaves out the packages it needs as required peers. After installing ${unread}, add each package its package.json lists under peerDependencies, at the range listed there.`,
-        );
+        ctx.warn({
+          code: 'CLI.INIT_REQUIRED_PEERS_UNREAD',
+          summary: `init could not read the peer dependencies of ${unread} from the registry, so the install command below leaves out the packages it needs as required peers. After installing ${unread}, add each package its package.json lists under peerDependencies, at the range listed there.`,
+        });
       }
       for (const warning of requiredPeers.warnings) ctx.warn(warning);
       throw prisma6SchemaFound(

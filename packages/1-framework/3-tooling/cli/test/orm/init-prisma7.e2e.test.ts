@@ -19,7 +19,7 @@ import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { emitScaffoldedContract } from '../../src/orm/init-emit';
 import { importFromProject } from '../../src/orm/project-modules';
-import { initWarnings } from '../helpers/init-warnings';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
@@ -192,7 +192,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
         expect(init.envelope).toMatchObject({ ok: true });
         expect(
           init.envelope?.diagnostics.map(({ code, severity }) => ({ code, severity })),
-        ).toEqual(initWarnings(init).map(() => ({ code: 'CLI.INIT_WARNING', severity: 'warn' })));
+        ).toEqual(initWarningDiagnostics(init).map(({ code }) => ({ code, severity: 'warn' })));
         expect(initWarnings(init)).toEqual(
           expect.arrayContaining([
             expect.stringContaining('package.json declares no "type"'),

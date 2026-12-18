@@ -131,13 +131,37 @@ Writing a file failed: currently raised when `contract format` cannot write the 
 
 During `prisma orm init`, `--authoring` and `--schema-path` disagree on file extension, for example `--authoring psl` with a schema path ending in `.ts`. Raised before any scaffold files are written, so the project tree stays untouched. Payload: `authoring`, `schemaPath`, `actualExtension`, `expectedExtension`.
 
+### CLI.INIT_CLI_PACKAGE_LISTED
+
+A `warn` diagnostic on a `prisma orm init` run: `package.json` lists a package the `prisma` package already brings at the version it runs on, such as `@prisma/cli-engine`. Init leaves the line; remove it unless the project's own code imports the package. The run still exits `0`. Payload: none.
+
+### CLI.INIT_COMPOSER_LINE_UNREAD
+
+A `warn` diagnostic on a `prisma orm init` run in a project that uses Prisma Composer: init could not read the installed version of a Prisma package the project lists, so it left that line in `package.json` as it was. List the package at an exact version: the one installed, or the one your Composer version names. The run still exits `0`. Payload: none.
+
+### CLI.INIT_COMPOSER_VERSION_MISMATCH
+
+A `warn` diagnostic on a `prisma orm init` run in a project that uses Prisma Composer: the Composer version the installed `prisma` depends on differs from the one `package.json` lists. Update Composer and `prisma` together, so that `prisma` carries the Composer version the project lists. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_CONTRIBUTION_UNAVAILABLE
 
 `prisma orm init` installed the database package, but the package does not export `./init` (`reason: no-entrypoint`), its init module cannot be loaded because the file its export names is missing or the module throws while loading (`reason: unloadable`, with the cause in `why`), or the default export of `<package>/init` is not an init contribution (`reason: invalid-shape`, with what is wrong in `why`). `invalid-shape` also covers a package whose config module exports `prisma7Schema` while its contribution has no `prisma7QuickReference`. Init resolves `./init` with the `import` condition. The package stays installed and no scaffold file is written. The next actions name what init's install changed in `package.json`, read from the file before and after: the packages it declared, with the command that removes them, and any declaration whose range it rewrote, with the old range. They are left out when the install changed nothing. The fix is to write `prisma.config.ts` by hand, importing `defineConfig` from the package, or, for `unloadable`, to reinstall it. When `--target` (or the name typed into the picker) is not in the list of known database packages, `why` first says the value is not one of the short names and was therefore taken as a package name, and the fix adds that a listed package is named by its short name; `--target sqlite`, for example, installs the registry package `sqlite`. Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `module`, `reason`, `takenAsPackageName: true` for a package in no list, and `packagesAdded` when init's install changed `package.json`: the declarations it added, or an empty list when it only rewrote a declared range.
 
+### CLI.INIT_DATABASE_BELOW_MINIMUM
+
+A `warn` diagnostic on a `prisma orm init --probe-db` run: the probe reached the database, and its server is older than the database package supports. `--strict-probe` does not turn this into a failure, since the probe did its job. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_EMIT_FAILED
 
 During `prisma orm init`, the `prisma contract emit` step failed after a successful dependency install. Scaffolded files and installed dependencies remain on disk; the user fixes the contract file and re-runs the emit command. The run fails with this error at exit `2`. Payload: what init changed before it failed, `filesWritten`, `filesDeleted` and `filesRenamed` (each `{ from, to }`, such as the Prisma 7 config moved to `prisma7.config.ts`), `packagesInstalled` (`deps` and `devDeps`), and `cause`.
+
+### CLI.INIT_ENV_EXAMPLE_REPLACED
+
+A `warn` diagnostic on a `prisma orm init` run: `.env.example` already existed, and init replaced it with the Prisma ORM template. The run still exits `0`. Payload: none.
+
+### CLI.INIT_ENV_FILE_KEPT
+
+A `warn` diagnostic on a `prisma orm init --write-env` run: `.env` already exists, so init left it untouched. Compare it with `.env.example` for any new keys. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_FLAG_CONFLICT
 
@@ -159,21 +183,49 @@ A flag passed to `prisma orm init` has a value outside its allowed set (for exam
 
 `prisma orm init` could not parse the project's existing `tsconfig.json`, even with JSONC tolerance (comments and trailing commas). Init merges required compiler options into it, so an unreadable file blocks the run; raised before any scaffold file is written. Maps to init exit code 2 (PRECONDITION). Payload: `path`, `cause`.
 
+### CLI.INIT_MANIFEST_CREATED
+
+A `warn` diagnostic on a `prisma orm init` run: the directory had no `package.json`, so init created a minimal one. Edit its `name` and `version`. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_MISSING_FLAGS
 
 `prisma orm init` ran non-interactively (e.g. `--yes`, or stdin is not a TTY) but one or more required inputs (`--target`, `--authoring`, `--schema-path`) were not supplied as flags. Every missing flag is listed so scripts and agents can react without parsing English. When detection found a Prisma 7 project, the message also names `--from-prisma7-schema <path>` as the alternative; a Prisma 6 MongoDB project gets `CLI.INIT_PRISMA6_SCHEMA_FOUND` instead. Maps to init exit code 2 (PRECONDITION). Payload: `missingFlags`, `prisma7SchemaPath` (`null` when nothing Prisma 7 was found).
+
+### CLI.INIT_MODULE_TYPE_KEPT
+
+A `warn` diagnostic on a `prisma orm init` run: `package.json` declares no `"type"` in a project that already has dependencies, or declares a type other than `module`. Init keeps it, and says how the scaffolded `db.ts`, an ES module, loads under it. Set `"type": "module"` when the project is ready for it. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_NOTE
 
 An `info` diagnostic on a completed `prisma orm init` run: something init did that a person may want to know, such as `Updated tsconfig.json with required compiler options.` The summary is the note. Payload: none.
 
+### CLI.INIT_PNPM_CATALOG_OVERRIDE
+
+A `warn` diagnostic on a `prisma orm init` run under pnpm: the surrounding workspace's catalog pins one or more of the packages init installs, so pnpm installs the catalog's versions. The summary lists each package, its catalog version and the workspace file. The run still exits `0`. Payload: none.
+
+### CLI.INIT_PRISMA6_CLI_BROKEN
+
+A `warn` diagnostic on a `prisma orm init --target … --authoring …` run in a project with a Prisma 6 schema: the starter it sets up breaks the Prisma 6 CLI. The `prisma.config.ts` it writes makes every Prisma 6 command fail until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the running `prisma`. Run `prisma orm init` without `--target` and `--authoring` for the side-by-side setup instead (see `CLI.INIT_PRISMA6_SCHEMA_FOUND`). The run still exits `0`. Payload: none.
+
 ### CLI.INIT_PRISMA6_SCHEMA_FOUND
 
 `prisma orm init` found a Prisma 6 MongoDB schema (a `datasource` with `provider = "mongodb"`, which Prisma 7 does not have) where the Prisma 6 CLI looks for it (the path a Prisma 6 `prisma.config.*` or the `prisma.schema` field of `package.json` names, else `prisma/schema.prisma`, `schema.prisma` or the `prisma/schema` folder), or at the path `--from-prisma7-schema` names. Prisma 8 can read that schema through `prisma6Schema`, but init does not set it up: both CLIs are published as `prisma`, and the Prisma 6 CLI also reads `prisma.config.ts`. Init stops before asking, installing, or writing anything, and its next actions are the side-by-side setup: move the Prisma 6 CLI to an npm alias (`"prisma6": "npm:prisma@<version>"`) run through a `prisma6` script with its own config file, add a `postinstall` script that generates the Prisma 6 client after an install whenever the `prisma6` alias is installed (an install without dev dependencies skips it), install Prisma 8, write `prisma.config.ts` with `prisma6Schema`, then run `contract emit` and `db sign`. Passing `--target` and `--authoring` skips this and sets up a starter in the same project, with a warning that it breaks the Prisma 6 CLI: the `prisma.config.ts` it writes makes every Prisma 6 command fail until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the `prisma` that is running (`prisma@<version>`). Maps to init exit code 2 (PRECONDITION). Payload: `schemaPath`, `prismaConfig` (the Prisma 8 config to write), `prisma6Config` (the Prisma 6 config to write; `null` when the project's own `prisma.config.*` is to be renamed instead).
 
+### CLI.INIT_PRISMA7_CONFIGS_BOTH_PRESENT
+
+A `warn` diagnostic on a `prisma orm init` run in a Prisma 7 project: `prisma.config.*` is a Prisma 7 config, and a `prisma7.config.*` already exists, so init cannot rename one onto the other. On the Prisma 7 path the same situation is the failure `CLI.INIT_PRISMA7_CONFIG_COLLISION`. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_PRISMA7_CONFIG_COLLISION
 
 On the Prisma 7 path of `prisma orm init`, `prisma.config.*` evaluated as a Prisma 7 config (no `$prismaConfig` marker) while a `prisma7.config.*` also exists. Init renames the Prisma 7 config to `prisma7.config.*` so Prisma 8 can write its own, and cannot rename onto an existing file. Nothing is written. Maps to init exit code 2 (PRECONDITION). Payload: `prismaConfigPath`, `prisma7ConfigPath`.
+
+### CLI.INIT_PRISMA7_CONFIG_IMPORT_NOT_FOUND
+
+A `warn` diagnostic on the Prisma 7 path of `prisma orm init`: the Prisma 7 config init renamed to `prisma7.config.*` does not import `'prisma/config'`, so its imports were left unchanged. If it imports the Prisma 7 config helper another way, point that import at `'@prisma/prisma7/config'`. The run still exits `0`. Payload: none.
+
+### CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED
+
+A `warn` diagnostic on a `prisma orm init` run in a Prisma 7 project: `prisma.config.*` (or `prisma7.config.*`) could not be evaluated, so init assumed the default schema path, or read it from the `prisma7.config.*` beside it. The summary names the file and the error. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_PRISMA7_CONFIG_UNREADABLE
 
@@ -187,6 +239,10 @@ On the Prisma 7 path of `prisma orm init`, the schema's `datasource` block decla
 
 The path `prisma orm init` was asked to use as a Prisma 7 schema (`--from-prisma7-schema`, or the path the interactive question named) does not exist, or neither it nor any `.prisma` file under it has a `datasource` block. Nothing is written. Maps to init exit code 2 (PRECONDITION). Payload: `schemaPath`, `reason` (`absent` or `no-datasource`).
 
+### CLI.INIT_PRISMA7_SCHEMA_LEFT_ALONE
+
+A `warn` diagnostic on a `prisma orm init` run in a Prisma 7 project that cannot keep its Prisma 7 schema, because the database package chosen is not in the list of those that can, or cannot read Prisma 7 schemas: init sets up a fresh Prisma 8 project instead and leaves the schema alone. It is reported before the next question, and says what the fresh setup will replace. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_PRISMA7_SCHEMA_REFUSED
 
 On the Prisma 7 path of `prisma orm init`, the database package's Prisma 7 contract source refused the schema, for example because it contains a `view` block. Init runs the source after installing the database package, `dotenv` and the drivers the list entry names, and before any consent question or file change, so no scaffold file is written. The `why` lists each diagnostic as `<sourceId>:<line>:<column> <code> <message>`. The next actions say to edit the schema as each finding says (the database package's README lists every refusal and its fix) or to run init without `--from-prisma7-schema`. When init's install added declarations to `package.json`, the next actions name them and give the command that removes them; when it only rewrote a declared range, `packagesAdded` is empty and the next action names the declaration and its old range to restore. When the install changed nothing, there is no such action. Maps to init exit code 2 (PRECONDITION). Payload: `schemaPath`, `summary`, `diagnostics`, and `packagesAdded` when the install changed `package.json`: the declarations it added (the remove command names only these), or an empty list when it only rewrote a declared range.
@@ -199,9 +255,21 @@ On the Prisma 7 path of `prisma orm init`, the database package cannot read the 
 
 On the Prisma 7 path of `prisma orm init`, `--target` names a different database than the schema's `datasource` provider, for example `--target mongodb` for a schema that declares `provider = "postgresql"`. With `--from-prisma7-schema` it is refused before anything is asked, installed, or written. Without the flag init does not ask its Prisma 7 question and runs as a fresh init, so this code is not raised. Maps to init exit code 2 (PRECONDITION). Payload: `schemaPath`, `provider`, `target` (as passed).
 
+### CLI.INIT_PRISMA_LINE_UNDECIDED
+
+A `warn` diagnostic on a `prisma orm init` run: init left the `prisma` line in `package.json` as the package manager wrote it. `prisma` pins `@prisma/orm-toolchain` and `@prisma/orm-framework`, so its line takes the kind of range those two are listed at, and they are not both exact, both a tilde or both a caret. Give all three the same kind of range on `prisma`'s version. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_PROBE_FAILED
 
 `prisma orm init --probe-db --strict-probe` was run and the database probe could not complete. Every case needs `--strict-probe`; without it each is a warning and init succeeds. The cases: `DATABASE_URL` is not set in the shell environment (the probe does not read `.env`); the database package's probe could not connect (a network or authentication error, or the probe threw); it did not finish within 60 seconds; its driver is not installed, or is installed but failed to load; it connected but its version query failed or the answer held no readable version; it gave a malformed answer; or the database package has no probe. A server older than the stated minimum is never this error, only a warning. Scaffolded files are already on disk when this fires. Maps to init exit code 2 (PRECONDITION). Payload: `filesWritten`, `cause`.
+
+### CLI.INIT_PROBE_INCONCLUSIVE
+
+A `warn` diagnostic on a `prisma orm init --probe-db` run without `--strict-probe`: the probe could not tell the server version, for example because `DATABASE_URL` is not set, the connection failed or timed out, or the database package's probe gave a malformed answer. Under `--strict-probe` the same outcome is the failure `CLI.INIT_PROBE_FAILED`. The run still exits `0`. Payload: none.
+
+### CLI.INIT_README_KEPT
+
+A `warn` diagnostic on a `prisma orm init` run: `README.md` already exists, so init left it untouched and wrote none. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_REINIT_NEEDS_FORCE
 
@@ -251,6 +319,22 @@ Every fix ends with the same advice. If the package manager refuses the add or t
 
 Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `missing`, `listedMissing`, `installCommand` when some missing package is not listed, and `restoreCommand` when some is.
 
+### CLI.INIT_REQUIRED_PEERS_UNREAD
+
+A `warn` diagnostic on a `prisma orm init` run in a Prisma 6 project: init could not read a package's peer dependencies from the registry, so the printed install command leaves out the packages it needs as required peers. After installing that package, add each package its `package.json` lists under `peerDependencies`, at the range listed there. The run still exits `0`. Payload: none.
+
+### CLI.INIT_REQUIRED_PEER_INSTALLED_AT_ANOTHER_VERSION
+
+A `warn` diagnostic on a `prisma orm init` run: a required peer is installed at a version other than the one the database package needs, so init could not work out the packages that peer needs in turn. Once the required version is installed, add each package its `package.json` lists under `peerDependencies`, at the range listed there. The run still exits `0`. Payload: none.
+
+### CLI.INIT_REQUIRED_PEER_LEFT_AT_ANOTHER_VERSION
+
+A `warn` diagnostic on a `prisma orm init` run: `package.json` lists a required peer at a version other than the one a package needs, and init left the line as it is. The summary says what to install: for a Prisma ORM package, the version that puts every Prisma ORM package at one version; for another package, the exact version needed. The run still exits `0`. Payload: none.
+
+### CLI.INIT_SCRIPT_KEPT
+
+A `warn` diagnostic on a `prisma orm init` run: `package.json` already has a script of a name init writes, with a different command, so init kept the project's script. The summary names the script and both commands. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_SKILL_INSTALL_FAILED
 
 Retired. `prisma orm init` used to fetch the agent skills from GitHub with `skills add`, and raised this at exit `6` when that fetch failed. The skills now ship inside the `@prisma/orm-*` packages a project installs, and `orm init` no longer touches them at all: skills setup belongs to the family-level `prisma init` command, and `prisma skills sync` copies the skills out of the installed packages whenever it runs. Init's remaining failure exits are `4` (dependency install failed) and `5` (contract emission failed); there is no exit `6`, and nothing raises this code.
@@ -291,10 +375,6 @@ Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `installCommand
 The user cancelled an interactive `prisma orm init` prompt (Ctrl-C, escape, or declining a selection) before all required inputs were supplied. No files were modified. Severity is `info`, not `error`; maps to init exit code 3 (USER_ABORTED). Payload: none.
 
 Raised by the commander `orm init` (deleted in the S5 cutover). On the engine-hosted `orm init` a cancelled prompt is the engine's own `CLI.PROMPT_CANCELLED`, which exits 3 for every command rather than only this one; the engine-hosted `orm init` keeps this code for a consent the user declines, which settles as an errored envelope at exit 2 like every other structured failure there. Because that command's consent declares a token, the engine answers a wrong or absent answer with `CLI.PROMPT_INVALID` or `CLI.CONSENT_REQUIRED` before a decline can be expressed, so the code is the refusal that runs if a future consent drops its token.
-
-### CLI.INIT_WARNING
-
-A `warn` diagnostic on a `prisma orm init` run: something init left for the user, such as an existing `.env` it did not overwrite, a `package.json` it created, a catalog override, or a server older than the package supports under `--probe-db`. The summary is the warning; the run still exits `0`. Payload: none.
 
 ### CLI.INIT_WRITE_FAILED
 

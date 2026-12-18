@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
-import { initWarnings } from '../helpers/init-warnings';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -233,9 +233,9 @@ describe('init installs', () => {
   const cliLine = () => listed('devDependencies', 'prisma');
 
   const cliWarnings = (run: Parameters<typeof initWarnings>[0]) =>
-    initWarnings(run).filter(
-      (warning) => warning.includes('prisma line') || warning.includes('lists prisma'),
-    );
+    initWarningDiagnostics(run)
+      .filter(({ code }) => code === 'CLI.INIT_PRISMA_LINE_UNDECIDED')
+      .map(({ summary }) => summary);
 
   it.each([
     ['at GA, under pnpm', pnpmLine, '8.1.0', '~8.1.0', '8.1.2', '^8.1.0', '^8.1.2', 1],
@@ -526,7 +526,13 @@ describe('init installs', () => {
 
   describe('in an application that uses Prisma Composer', () => {
     const composerWarnings = (run: Parameters<typeof initWarnings>[0]) =>
-      initWarnings(run).filter((warning) => warning.includes('Composer'));
+      initWarningDiagnostics(run)
+        .filter(
+          ({ code }) =>
+            code === 'CLI.INIT_COMPOSER_LINE_UNREAD' ||
+            code === 'CLI.INIT_COMPOSER_VERSION_MISMATCH',
+        )
+        .map(({ summary }) => summary);
 
     function composerProject(): void {
       listsBefore({

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { evaluateConfigModule } from '@internal/config-loader';
 import { join, resolve } from 'pathe';
+import type { InitWarning } from '../../orm/init-warnings';
 
 /**
  * What `init` learned about the config file an earlier Prisma CLI reads.
@@ -73,7 +74,7 @@ export interface Prisma7Detection {
   readonly schema: Prisma7SchemaDetection;
   readonly schemaPathSource: 'flag' | 'config' | 'package-json' | 'default';
   readonly cli: Prisma7CliDetection;
-  readonly warnings: readonly string[];
+  readonly warnings: readonly InitWarning[];
 }
 
 export const PRISMA7_DEFAULT_SCHEMA_PATH = 'prisma/schema.prisma';
@@ -286,17 +287,24 @@ function detectCli(cwd: string): Prisma7CliDetection {
   };
 }
 
-function warningsFor(config: Prisma7ConfigDetection): string[] {
+function warningsFor(config: Prisma7ConfigDetection): InitWarning[] {
   switch (config.kind) {
     case 'unreadable':
       return [
-        config.schema === undefined
-          ? `${config.path} could not be evaluated, so the default schema path is assumed: ${config.why}`
-          : `${config.path} could not be evaluated, so the schema path is read from ${config.prisma7ConfigPath}: ${config.why}`,
+        {
+          code: 'CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED',
+          summary:
+            config.schema === undefined
+              ? `${config.path} could not be evaluated, so the default schema path is assumed: ${config.why}`
+              : `${config.path} could not be evaluated, so the schema path is read from ${config.prisma7ConfigPath}: ${config.why}`,
+        },
       ];
     case 'collision':
       return [
-        `${config.prismaConfigPath} is a Prisma 7 config, but ${config.prisma7ConfigPath} already exists; init cannot rename one onto the other.`,
+        {
+          code: 'CLI.INIT_PRISMA7_CONFIGS_BOTH_PRESENT',
+          summary: `${config.prismaConfigPath} is a Prisma 7 config, but ${config.prisma7ConfigPath} already exists; init cannot rename one onto the other.`,
+        },
       ];
     default:
       return [];

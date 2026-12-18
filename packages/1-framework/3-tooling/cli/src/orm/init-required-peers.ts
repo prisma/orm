@@ -7,6 +7,7 @@ import {
   requirementAdmits,
   versionLines,
 } from './init-version-lines';
+import type { InitWarning } from './init-warnings';
 import { installedManifest } from './project-modules';
 import { type PublishedPackage, REGISTRY_LOOKUP_TIMEOUT_MILLIS } from './registry-keywords';
 
@@ -45,7 +46,7 @@ export interface RequiredPeers {
   readonly packages: readonly RequiredPeer[];
   /** Packages whose own manifest could not be read, so their peers are missing from `packages`. */
   readonly unread: readonly string[];
-  readonly warnings: readonly string[];
+  readonly warnings: readonly InitWarning[];
 }
 
 export function requiredPeerSpecifier(peer: RequiredPeer): string {
@@ -281,7 +282,7 @@ export async function resolveRequiredPeers(ctx: {
   const facadeSpecifier = `${ctx.packageName}@${listedFacade ?? lines.facade}`;
   const wanted = new Map<string, { readonly range: string; readonly by: string }>();
   const outcomes = new Map<string, RequiredPeerOutcome>();
-  const warnings: string[] = [];
+  const warnings: InitWarning[] = [];
   let unread: string[] = [];
   let level: { readonly name: string; readonly manifest: ReadManifest | undefined }[] = [
     { name: ctx.packageName, manifest: facade },
@@ -354,9 +355,10 @@ export async function resolveRequiredPeers(ctx: {
         continue;
       }
       outcomes.set(name, 'left-at-another-version');
-      warnings.push(
-        `package.json lists ${name} at ${listed}${installed === undefined ? '' : `, installed at ${installed}`}, but ${by} needs ${line}; init left it as it is. ${ours ? `Install ${name}@${line} so every Prisma ORM package is at one version.` : `Change the line to ${exactVersionOf(line)} and install.`}`,
-      );
+      warnings.push({
+        code: 'CLI.INIT_REQUIRED_PEER_LEFT_AT_ANOTHER_VERSION',
+        summary: `package.json lists ${name} at ${listed}${installed === undefined ? '' : `, installed at ${installed}`}, but ${by} needs ${line}; init left it as it is. ${ours ? `Install ${name}@${line} so every Prisma ORM package is at one version.` : `Change the line to ${exactVersionOf(line)} and install.`}`,
+      });
     }
     if (ctx.install === undefined || toInstall.length === 0) break;
     const failure = await ctx.install(toInstall);
@@ -374,9 +376,10 @@ export async function resolveRequiredPeers(ctx: {
   for (const [name, { installed: installedAt, range: asked, by }] of atAnotherVersion) {
     const range = exactVersionOf(asked) ?? asked;
     unread = unread.filter((unreadName) => unreadName !== name);
-    warnings.push(
-      `${name} is installed at ${installedAt}, but ${by} needs ${range}, so init could not work out the packages ${name} needs as required peers. Once ${name}@${range} is installed, add each package its package.json lists under peerDependencies, at the range listed there.`,
-    );
+    warnings.push({
+      code: 'CLI.INIT_REQUIRED_PEER_INSTALLED_AT_ANOTHER_VERSION',
+      summary: `${name} is installed at ${installedAt}, but ${by} needs ${range}, so init could not work out the packages ${name} needs as required peers. Once ${name}@${range} is installed, add each package its package.json lists under peerDependencies, at the range listed there.`,
+    });
   }
 
   return {

@@ -2,7 +2,6 @@ import { ifDefined } from '@internal/utils/defined';
 import { flag } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import { quoteSpec } from '../commands/init/detect-package-manager';
 import { errorInitProbeFailed } from '../commands/init/errors';
 import { versionMajor } from '../commands/init/prisma7-detect';
@@ -41,6 +40,7 @@ import {
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
 import { createTargetPackagePreparation, declaredPackages } from './init-target-package';
 import { cliLineBeside, exactVersionOf, requirementAdmits } from './init-version-lines';
+import { catalogWarnings, type InitWarning } from './init-warnings';
 import { normalizeError } from './normalize-error';
 import type { OrmInitOutput } from './output/init';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -60,7 +60,7 @@ function probeWarning(
   outcome: ProbeOutcome,
   strictProbe: boolean,
 ): {
-  readonly warning: string | undefined;
+  readonly warning: InitWarning | undefined;
   readonly fatal: string | undefined;
 } {
   switch (outcome.kind) {
@@ -69,7 +69,10 @@ function probeWarning(
     // The probe ran and found an old server, which is the probe doing its job
     // rather than failing at it, so --strict-probe does not escalate it.
     case 'below-minimum':
-      return { warning: outcome.message, fatal: undefined };
+      return {
+        warning: { code: 'CLI.INIT_DATABASE_BELOW_MINIMUM', summary: outcome.message },
+        fatal: undefined,
+      };
     case 'no-database-url':
     case 'invalid-result':
     case 'connection-failed':
@@ -80,7 +83,10 @@ function probeWarning(
     case 'unsupported':
       return strictProbe
         ? { warning: undefined, fatal: outcome.message }
-        : { warning: outcome.message, fatal: undefined };
+        : {
+            warning: { code: 'CLI.INIT_PROBE_INCONCLUSIVE', summary: outcome.message },
+            fatal: undefined,
+          };
   }
 }
 
@@ -89,8 +95,11 @@ function isComposerPackage(name: string): boolean {
   return name === '@prisma/composer' || name.startsWith('@prisma/composer-');
 }
 
-function composerLineUnread(name: string): string {
-  return `init could not read the installed version of ${name}, so it left its line in package.json as it is. This project uses Prisma Composer, so list ${name} at an exact version: the one installed, or the one your Composer version names.`;
+function composerLineUnread(name: string): InitWarning {
+  return {
+    code: 'CLI.INIT_COMPOSER_LINE_UNREAD',
+    summary: `init could not read the installed version of ${name}, so it left its line in package.json as it is. This project uses Prisma Composer, so list ${name} at an exact version: the one installed, or the one your Composer version names.`,
+  };
 }
 
 function composerMismatch(
@@ -98,8 +107,11 @@ function composerMismatch(
   carried: string,
   listed: string,
   cliVersion: string,
-): string {
-  return `prisma ${cliVersion} carries ${composer} ${carried}, but package.json lists ${composer} at ${listed}. Update Composer and prisma together, so that prisma carries the Composer version the project lists.`;
+): InitWarning {
+  return {
+    code: 'CLI.INIT_COMPOSER_VERSION_MISMATCH',
+    summary: `prisma ${cliVersion} carries ${composer} ${carried}, but package.json lists ${composer} at ${listed}. Update Composer and prisma together, so that prisma carries the Composer version the project lists.`,
+  };
 }
 
 /**
@@ -131,9 +143,12 @@ function specifierLine(specifier: string): string | undefined {
   return at === -1 ? undefined : specifier.slice(at + 1);
 }
 
-function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): string {
+function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): InitWarning {
   const [toolchain, framework] = pinned.map((line) => line ?? 'no line');
-  return `init left the prisma line as the package manager wrote it. prisma pins @prisma/orm-toolchain and @prisma/orm-framework, so its line takes the kind of range package.json lists those two at, and they are listed at ${toolchain} and ${framework}, which are not both an exact version, both a tilde or both a caret. Give both of them and prisma the same kind of range, on prisma's version ${version}, so that one update moves them together.`;
+  return {
+    code: 'CLI.INIT_PRISMA_LINE_UNDECIDED',
+    summary: `init left the prisma line as the package manager wrote it. prisma pins @prisma/orm-toolchain and @prisma/orm-framework, so its line takes the kind of range package.json lists those two at, and they are listed at ${toolchain} and ${framework}, which are not both an exact version, both a tilde or both a caret. Give both of them and prisma the same kind of range, on prisma's version ${version}, so that one update moves them together.`,
+  };
 }
 
 const [FIRST_TARGET, SECOND_TARGET] = KNOWN_TARGET_PACKAGES;
@@ -221,13 +236,8 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
     installsPackages: true,
     handler: async (args, ctx) => {
       const run = createRunRecord();
-      const warn = (text: string): void => {
-        run.add({
-          code: 'CLI.INIT_WARNING',
-          severity: 'warn',
-          summary: text,
-          nextActions: [],
-        });
+      const warn = ({ code, summary }: InitWarning): void => {
+        run.add({ code, severity: 'warn', summary, nextActions: [] });
       };
 
       const cliSpecifier = `prisma@${ctx.cli.version}`;
@@ -490,7 +500,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           );
         }
         if (packageManager === 'pnpm') {
-          for (const warning of buildCatalogWarnings(ctx.cwd, [...depsToInstall, ...devDeps])) {
+          for (const warning of catalogWarnings(ctx.cwd, [...depsToInstall, ...devDeps])) {
             warn(warning);
           }
         }
