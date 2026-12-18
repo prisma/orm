@@ -170,4 +170,4 @@ The result is still typed non-null when both arguments are non-null, so a query 
 
 ## Status
 
-The clauses, expressions and functions the builder cannot write yet, such as common table expressions and window functions, are tracked as Linear tickets. Meanwhile `fns.raw` writes a missing expression untyped where an expression goes, and a whole statement the builder cannot express, such as one with `WITH` or `UNION`, is written with the raw SQL lane, `db.raw.sql`.
+The clauses, expressions and functions the builder cannot write yet, such as common table expressions and window functions, are tracked as Linear tickets. Meanwhile `fns.raw` writes a missing expression where an expression goes, with its SQL text unchecked and its result typed by `.returns(codec)`, and a whole statement the builder cannot express, such as one with `WITH` or `UNION`, is written with the raw SQL lane, `db.raw.sql`.

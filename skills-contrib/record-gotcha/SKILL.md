@@ -32,6 +32,8 @@ The rest of this skill (the gotchas file, its entry template, `## Contents`, the
 
 ---
 
+prisma/orm is a product-team repository for Prisma 8 only. For a Prisma 8 gotcha, offer the three paths (§ Escalation mode). For a Prisma Postgres or Prisma Compute gotcha hit here, the operator is consuming that product from outside, so capture it silently.
+
 ## Consuming vs. maintaining — the boundary
 
 The trigger depends on the *role* the operator is wearing in the moment, not on the repo they're sitting in.
@@ -97,7 +99,7 @@ If you find yourself wanting to file a gotcha for a fourth product (Eclipse, Sla
 
 How the agent behaves when the trigger fires depends on **which repo it's in**:
 
-- **Product-team repo** (e.g. prisma/orm, `prisma-8-ws`, the Compute workspace, the PPg workspace) → **surface the gotcha and offer three paths.** The operator is likely on the affected product's team and is in a position to decide whether this is gotcha-worthy, a regular bug, or already known. Don't capture silently — ask.
+- **Product-team repo** (e.g. prisma/orm for Prisma 8 gotchas, `prisma-8-ws`, the Compute workspace, the PPg workspace) → **surface the gotcha and offer three paths.** The operator is likely on the affected product's team and is in a position to decide whether this is gotcha-worthy, a regular bug, or already known. Don't capture silently — ask.
 - **Any other repo** (customer pet projects, hackathon entries, internal demos, sandbox repos) → **silent capture.** Run the gotcha workflow without escalating. The operator is consuming the product as an outsider; the dogfood signal is exactly the friction they would otherwise not formalize.
 
 If you can't tell which kind of repo you're in, treat it as "other" — silent capture is the safer default for a dogfood pipeline.
