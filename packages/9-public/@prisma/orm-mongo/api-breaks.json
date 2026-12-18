@@ -2328,7 +2328,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7cdb2668b243d17a",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./control",
@@ -2463,7 +2463,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "177aee76ea918f29",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract/types",
@@ -2472,7 +2472,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-types",
@@ -2481,7 +2481,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-types",
@@ -2518,6 +2518,42 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-mongo/family-contract` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mongo/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaCollectionsMissingSummary",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private, as in @prisma/orm-family-mongo: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaCollectionsMissingWhy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private, as in @prisma/orm-family-mongo: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./control",
+    "export": "createMongoControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ba2f4a77c9784772",
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "09c4079eebff7473",
+    "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   },
   {
     "path": "./config",

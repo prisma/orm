@@ -225,4 +225,19 @@ describe('renderPostgresSuppression', () => {
     expect(conflict.summary.endsWith("but declared 'managed'")).toBe(true);
     expect(conflict.summary).not.toContain('table');
   });
+
+  it('a declared policy equal to the effective one is not reported as a difference', () => {
+    const record: SuppressionRecord = {
+      subject: { ...enumSubject, explicitNodeControlPolicy: 'external' },
+      policy: 'external',
+      factoryName: 'createNativeEnumType',
+      createsNewObject: true,
+    };
+
+    const conflict = renderPostgresSuppression(record, contract);
+
+    expect(conflict.summary).toBe(
+      "control policy suppressed: native_enum \"sales.order_status\" — namespace 'sales' has effective control 'external'",
+    );
+  });
 });

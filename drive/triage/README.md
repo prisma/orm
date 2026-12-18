@@ -2,7 +2,7 @@
 
 Loaded by `drive-triage-work` and `drive-start-workflow`. Holds prisma-next's accumulated triage protocol — failure modes, sizing anchors, ticket-shape patterns, Linear-sync conventions.
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Sizing anchors (calibration for this repo)
 

@@ -100,7 +100,7 @@ export function defineConfig<const Path extends string>(
                     RequiredCapabilities,
                     'requiredCapabilitiesFor refuses a value that is not a list of capability keys'
                   >(entry.requiredCapabilities),
-                  `beside the contract path '${entry.path}' in the config`,
+                  entry.path,
                   requiredCapabilityLists,
                 ),
           ),

@@ -2,6 +2,7 @@ import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contr
 import {
   errorDatabasePoliciesReadFailed,
   parseSignatureRowSafely,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import {
@@ -205,7 +206,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     driver: SqlControlDriverInstance<TargetId>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    return withSignatureReadErrorHandling(
+    return withLedgerReadErrorHandling(
       async () => {
         const found = await unlessPrismaContractSpace(
           space,
@@ -214,7 +215,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
         if (found !== undefined) throw errorReleaseCandidateTablesLeft(found);
         return (await readLedgerEntries(driver, space)) ?? [];
       },
-      { space: space ?? '*', signatureLocation: LEDGER_TABLE },
+      { space, ledgerLocation: LEDGER_TABLE },
     );
   }
 

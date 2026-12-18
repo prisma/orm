@@ -2,6 +2,7 @@ import {
   ACCESS_WIDENING_LEVELS,
   CHANGE_STRATEGIES,
   DATA_LOSS_LEVELS,
+  type DatabasePolicies,
   type DatabasePolicyDifference,
   type DeclaredDatabasePolicies,
   type MigrationOperationClass,
@@ -74,6 +75,26 @@ export function declaredPoliciesOf(policies: DeclaredDatabasePolicies): Declared
             ...ifDefined('accessWidening', policies.dataProtection.accessWidening),
           },
     ),
+  };
+}
+
+/** The policies a database records, each setting it does not record at its default. */
+export const databasePoliciesOutput = type({
+  change: openSet(CHANGE_STRATEGIES).array(),
+  dataProtection: {
+    dataLoss: openSet(DATA_LOSS_LEVELS),
+    accessWidening: openSet(ACCESS_WIDENING_LEVELS),
+  },
+});
+export type DatabasePoliciesOutput = typeof databasePoliciesOutput.infer;
+
+export function databasePoliciesOutputOf(policies: DatabasePolicies): DatabasePoliciesOutput {
+  return {
+    change: [...policies.change],
+    dataProtection: {
+      dataLoss: policies.dataProtection.dataLoss,
+      accessWidening: policies.dataProtection.accessWidening,
+    },
   };
 }
 

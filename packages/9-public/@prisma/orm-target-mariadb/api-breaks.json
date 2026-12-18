@@ -360,6 +360,15 @@
     "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mysql/decimal-bignumber@1`, where it read decimal text through `mysql/decimal@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text."
   },
   {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ae3b3e48d2f2b48d",
+    "reason": "`sql.String`, renamed `sql.Varchar` during the release candidates, is removed from the target's `type` namespace; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
     "path": "./adapter/control",
     "export": "default",
     "test": "value",

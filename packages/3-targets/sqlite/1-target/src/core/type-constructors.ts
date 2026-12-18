@@ -18,18 +18,16 @@ import {
   SQLITE_TIME_TEMPORAL_CODEC_ID,
 } from './codec-ids';
 
-const integerNumber = {
-  kind: 'typeConstructor',
-  documentation:
-    'An integer read as a JavaScript number within its safe integer range, stored as SQLite integer.',
-  output: { codecId: SQLITE_INTEGER_CODEC_ID },
-} as const;
-
 /**
  * The explicit SQLite scalar types. An explicit type is named after the SQLite column type that stores it: `Text`, `Real` and `Blob`. `integer` is read by more than one codec of its data type, so those types carry the value too: `IntegerNumber` and `IntegerBigInt`. A type with a data type of its own, which a `text` column stores, is named after that data type, as ADR 315 and rule 7 of ADR 322 give it: `DecimalString`, `PlainJson` and the date and time types. `IntegerBoolean` is an exception that rule 7 records: `sqlite/boolean` is a data type of its own, which an `integer` column stores, and its name takes the form of the other `integer` types. PSL writes them as field types and the TypeScript builder calls them as `type.X()`. ADR 315, ADR 322.
  */
 export const sqliteExplicitScalarTypes = {
-  IntegerNumber: integerNumber,
+  IntegerNumber: {
+    kind: 'typeConstructor',
+    documentation:
+      'An integer read as a JavaScript number within its safe integer range, stored as SQLite integer.',
+    output: { codecId: SQLITE_INTEGER_CODEC_ID },
+  },
   IntegerBigInt: {
     kind: 'typeConstructor',
     documentation: 'An integer read as a JavaScript bigint, stored as SQLite integer.',
@@ -150,19 +148,11 @@ export const sqliteConvenienceScalarTypes = {
 } as const satisfies AuthoringTypeNamespace;
 
 /**
- * The explicit types' former names, kept for one release line as deprecated aliases. Each gives the same codec as its replacement, and the PSL interpreter warns where one is written (ADR 257).
- */
-export const sqliteDeprecatedScalarTypes = {
-  BigIntNumber: { ...integerNumber, deprecated: { replacement: 'IntegerNumber' } },
-} as const satisfies AuthoringTypeNamespace;
-
-/**
- * SQLite's scalar types other than the date and time types: the explicit types, the convenience types and the deprecated aliases. `sqliteScalarTypeConstructors` adds the date and time types.
+ * SQLite's scalar types other than the date and time types: the explicit types and the convenience types. `sqliteScalarTypeConstructors` adds the date and time types.
  */
 export const sqliteScalarAuthoringTypes = {
   ...sqliteExplicitScalarTypes,
   ...sqliteConvenienceScalarTypes,
-  ...sqliteDeprecatedScalarTypes,
 } as const satisfies AuthoringTypeNamespace;
 
 /**

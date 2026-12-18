@@ -67,7 +67,7 @@
 (not exported) interface MigrateSuccess, readonly required property applied: readonly MigrateRanEntry[]
 (not exported) interface MigrateSuccess, readonly required property migrationsApplied: number
 (not exported) interface MigrateSuccess, readonly required property perSpace: ReadonlyArray<PerSpaceExecutionEntry>
-(not exported) interface MigrateSuccess, readonly required property signatureHash: string
+(not exported) interface MigrateSuccess, readonly required property signature: { readonly storageHash: string; }
 (not exported) interface MigrateSuccess, readonly required property summary: string
 (not exported) interface PerSpaceExecutionEntry
 (not exported) interface PerSpaceExecutionEntry, readonly optional property signature?: { readonly storageHash: string; }
@@ -93,7 +93,7 @@
 (not exported) interface PrismaVitePlugin, required method configureServer(server: PrismaViteDevServer): Promise<void>
 (not exported) interface PrismaVitePlugin, required method handleHotUpdate(context: { readonly file: string; }): void
 (not exported) interface SignatureNotRemovedReport extends LeftoverSignatureNotRemoved
-(not exported) interface SignatureNotRemovedReport, readonly required property next: 'db-sign' | 'db-verify'
+(not exported) interface SignatureNotRemovedReport, readonly required property next: NonExhaustive<'db-sign' | 'db-verify'>
 (not exported) interface TemporaryValueReport
 (not exported) interface TemporaryValueReport, readonly required property field: string
 (not exported) interface TemporaryValueReport, readonly required property value: string

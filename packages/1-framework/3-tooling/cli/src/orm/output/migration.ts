@@ -17,6 +17,7 @@ import {
   temporaryValueOutput,
 } from './db';
 import {
+  databasePoliciesOutput,
   everyValueOf,
   migrationEndsOf,
   migrationOutput,
@@ -109,6 +110,19 @@ export const migrationStatusOutput = type({
     targetContract: 'string',
     migrations: statusMigrationOutput.array(),
   }).array(),
+  'policies?': databasePoliciesOutput.describe(
+    "The database's change policy and data protection policy. A setting the database does not record is shown at its default. Absent when no database was read, when the read of the policies failed, which `policiesUnreadable` then says, or when they are not valid, which a `CONTRACT.DATABASE_POLICIES_CORRUPT` diagnostic reports",
+  ),
+  'policiesUnreadable?': type({
+    code: type('string').describe(
+      'The code of the error the read of the policies failed with. An open set: a later release may add values. Known values: CONTRACT.DATABASE_POLICIES_READ_FAILED, for a role that may not read them, CLI.UNEXPECTED, and any DRIVER.* code',
+    ),
+    databaseConfigLocation: type('string').describe(
+      'Where the database keeps its policies, as a phrase for a person to read: the one the error messages about the policies use, which names the kind of object and its name. It is not an identifier',
+    ),
+  }).describe(
+    'Present when the database was read but the read of its policies failed. It is not a warning; a finding reports the failure only when the status needs the policies',
+  ),
   'policyDifferences?': policyDifferenceOutput.array(),
 });
 export type MigrationStatusOutput = typeof migrationStatusOutput.infer;

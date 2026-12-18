@@ -14,7 +14,7 @@ import {
   type TargetPackage,
 } from '../commands/init/target-packages';
 import { chooseAction } from '../utils/next-actions';
-import { runFindingsCollector } from './db/run-findings';
+import { createRunRecord } from './db/run-record';
 import { defineOrmCommand } from './define-command';
 import { buildInitNextActions, initPresentations } from './init-blocks';
 import { emitFailedError, installFailedError, NO_FILES_CHANGED } from './init-diagnostics';
@@ -35,7 +35,7 @@ import {
   installedCliDependencies,
   installedCliVersion,
   installedManifests,
-  requiredPeerSpecifier,
+  requestedPeerSpecifier,
   requiredPeersForSetup,
 } from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
@@ -51,6 +51,7 @@ import {
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
 } from './registry-keywords';
+import { RELEASE_VERSIONS, type ReleaseVersions } from './release-versions';
 
 function targetPackageOf(target: TargetPackage): OrmInitOutput['targetPackage'] {
   return { name: target.packageName, ...ifDefined('shortName', target.listed?.shortName) };
@@ -84,7 +85,6 @@ function probeWarning(
   }
 }
 
-const LATEST_CLI = 'prisma@latest';
 /** Whether `name` is a Prisma Composer package: `@prisma/composer` or one whose name starts with `@prisma/composer-`. */
 function isComposerPackage(name: string): boolean {
   return name === '@prisma/composer' || name.startsWith('@prisma/composer-');
@@ -151,6 +151,8 @@ export interface InitCommandDependencies {
   readonly importFromProject: ImportFromProject;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly lookUpRegistryPeers: LookUpRegistryPeers;
+  /** The versions released with this toolchain, which init installs our packages at. */
+  readonly releaseVersions: ReleaseVersions;
 }
 
 export const createInitCommand = (injected: InitCommandDependencies) =>
@@ -221,9 +223,9 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
     outputSchema: outputSchemaSpecifier('orm init'),
     installsPackages: true,
     handler: async (args, ctx) => {
-      const findings = runFindingsCollector();
+      const run = createRunRecord();
       const warn = (text: string): void => {
-        findings.add({
+        run.add({
           code: 'CLI.INIT_WARNING',
           severity: 'warn',
           summary: text,
@@ -232,6 +234,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       };
 
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
+      const runningCli = `prisma@${ctx.cli.version}`;
       let inputs: ResolvedInitInputs;
       try {
         inputs = await resolveInitInputs({
@@ -247,6 +250,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             importFromProject: injected.importFromProject,
             lookUpRegistryKeywords: injected.lookUpRegistryKeywords,
             signal: ctx.signal,
+            releaseVersions: injected.releaseVersions,
           }),
           checkPrisma7Source: createPrisma7SourceCheck({
             cwd: ctx.cwd,
@@ -254,8 +258,10 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           }),
           warn,
           packageManager,
+          runningCli,
           requiredPeersFor: requiredPeersForSetup({
             cwd: ctx.cwd,
+            releaseVersions: injected.releaseVersions,
             providedByCli: PROVIDED_BY_CLI,
             signal: ctx.signal,
             readPublished: (name, spec, signal) =>
@@ -266,7 +272,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (!(error instanceof InitInstallFailedBeforeWriting)) {
           throw error;
         }
-        return notOk(findings.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
+        return notOk(run.failure(installFailedError(error.failure, NO_FILES_CHANGED)));
       }
       for (const warning of inputs.warnings) {
         warn(warning);
@@ -277,7 +283,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         warn(warning);
       }
       for (const note of scaffold.notes) {
-        findings.add({ code: 'CLI.INIT_NOTE', severity: 'info', summary: note, nextActions: [] });
+        run.add({ code: 'CLI.INIT_NOTE', severity: 'info', summary: note, nextActions: [] });
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -300,11 +306,13 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       );
       const deps = [
         inputs.requiredPeers.facade,
-        ...ormPeers.map(requiredPeerSpecifier),
+        ...ormPeers.map((peer) => requestedPeerSpecifier(peer, injected.releaseVersions)),
         'dotenv',
         ...drivers,
         ...otherPeers.map((peer) =>
-          peer.outcome === 'already-listed' ? peer.name : requiredPeerSpecifier(peer),
+          peer.outcome === 'already-listed'
+            ? peer.name
+            : requestedPeerSpecifier(peer, injected.releaseVersions),
         ),
         ...(moveClient ? ['@prisma/client@7'] : []),
       ];
@@ -315,7 +323,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       // scaffolded files reference process.env, which only typechecks with
       // Node's ambient types present; a project that already pins @types/node
       // keeps its own major.
-      const cliDevDeps = [LATEST_CLI];
+      const cliDevDeps = [runningCli];
       const devDeps: readonly string[] = [
         ...(scaffold.hasTypesNode ? cliDevDeps : [...cliDevDeps, '@types/node']),
         ...(movePackages !== null ? ['@prisma/prisma7@7'] : []),
@@ -383,7 +391,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         };
         return ok(
           ctx.present(
-            { data: document, diagnostics: findings.diagnostics() },
+            { data: document, diagnostics: run.diagnostics() },
             initPresentations({
               document,
               nextActions: [
@@ -407,7 +415,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           devDeps,
         });
         if (installFailure !== undefined) {
-          return notOk(findings.failure(installFailedError(installFailure, scaffold)));
+          return notOk(run.failure(installFailedError(installFailure, scaffold)));
         }
         const declared = declaredPackages(ctx.cwd);
         const cliVersion = installedCliVersion(ctx.cwd);
@@ -465,7 +473,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           const linesFailure = await ctx.packages.installDependencies({ cwd: ctx.cwd });
           if (!linesFailure.ok) {
             return notOk(
-              findings.failure(
+              run.failure(
                 installFailedError(
                   linesFailure.failure,
                   scaffold,
@@ -485,7 +493,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (cliVersion !== undefined) {
           const written = listed.get('prisma');
           devDepsWritten = devDeps.flatMap((dep) =>
-            dep !== LATEST_CLI ? [dep] : written === undefined ? [] : [`prisma@${written}`],
+            dep !== runningCli ? [dep] : written === undefined ? [] : [`prisma@${written}`],
           );
         }
         if (packageManager === 'pnpm') {
@@ -504,7 +512,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         } catch (error) {
           ctx.report({ kind: 'step-finished', step: emitStep, outcome: 'failed' });
           return notOk(
-            findings.failure(
+            run.failure(
               emitFailedError(causeMessage(error), {
                 ...scaffold,
                 packagesInstalled: { deps: reportedDeps(), devDeps: devDepsWritten },
@@ -550,4 +558,5 @@ export const initCommand = createInitCommand({
   importFromProject,
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
+  releaseVersions: RELEASE_VERSIONS,
 });

@@ -100,7 +100,7 @@ function buildCursorWhere(
   orderBy: readonly OrderByItem[] | undefined,
   cursor: Readonly<Record<string, unknown>> | undefined,
 ): AnyExpression | undefined {
-  if (!cursor || !orderBy || orderBy.length === 0) {
+  if (!cursor) {
     return undefined;
   }
 

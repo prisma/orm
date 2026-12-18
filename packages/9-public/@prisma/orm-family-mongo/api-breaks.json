@@ -2031,7 +2031,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "dd433e4a6d3ca78e",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract",
@@ -2040,7 +2040,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "dd433e4a6d3ca78e",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract",
@@ -2193,7 +2193,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9fd28c34aabb97f9",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-ts",
@@ -2211,7 +2211,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e681dee36ff11166",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-ts",
@@ -2337,7 +2337,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9fd28c34aabb97f9",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -2355,7 +2355,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e681dee36ff11166",
-    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "`ControlPolicy` is now an open set, so a later 8.x release may add a policy and code that switches over it needs a default branch; a contract with a policy the release does not know is refused when it is loaded (ADR 224). The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -2796,7 +2796,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "23caabc5c258c6bf",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract",
@@ -2805,7 +2805,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "798505daf0f8ed3b",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./family",
@@ -2814,7 +2814,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "23caabc5c258c6bf",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./family",
@@ -2823,7 +2823,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "798505daf0f8ed3b",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./family/runtime",
@@ -2832,7 +2832,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "23caabc5c258c6bf",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./family/runtime",
@@ -2841,7 +2841,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "798505daf0f8ed3b",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-ts",
@@ -2850,7 +2850,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1f5767ecd2582eb6",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -2859,7 +2859,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1f5767ecd2582eb6",
-    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract",
@@ -2886,7 +2886,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9a2bddbf346fd78c",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./contract-psl",
@@ -2895,7 +2895,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "867b8862b460c1e2",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./family",
@@ -2904,7 +2904,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0af1414398f52800",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./family",
@@ -2913,7 +2913,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ee7e859d83bf0bfb",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./family/pack",
@@ -2922,7 +2922,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0af1414398f52800",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./family/pack",
@@ -2931,7 +2931,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "596cdb7fc8c78b79",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./family/pack",
@@ -2940,7 +2940,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "ee7e859d83bf0bfb",
-    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/pending/capabilities-block."
+    "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
   },
   {
     "path": "./query-builder",
@@ -2950,6 +2950,60 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9fa92a8c3d0caeae",
     "reason": "The query builder's filter and update operators now take a BSON scalar such as an `ObjectId` as well as a `MongoValue`, so a type that holds those operators, as this one does through its field accessor, differs from the last release's."
+  },
+  {
+    "path": "./family",
+    "export": "prismaCollectionsMissingSummary",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family",
+    "export": "prismaCollectionsMissingWhy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaCollectionsMissingSummary",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaCollectionsMissingWhy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoMiddleware",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "677b85e823becc4d",
+    "reason": "`beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntimeOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "8c15e1df1a82df64",
+    "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   },
   {
     "path": "./family",
@@ -3094,5 +3148,77 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "140476062f6df0b9",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "InterpretPslDocumentToMongoContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "9a2bddbf346fd78c",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "interpretPslDocumentToMongoContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "6a1fb552ca5ef548",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "mongoAttributeSpecs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "867b8862b460c1e2",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+  },
+  {
+    "path": "./family",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0af1414398f52800",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+  },
+  {
+    "path": "./family",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+  },
+  {
+    "path": "./family/pack",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0af1414398f52800",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+  },
+  {
+    "path": "./family/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "596cdb7fc8c78b79",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
+  },
+  {
+    "path": "./family/pack",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "It reaches `Scope`, the PSL binder's name scope, which gains `lookupQualified` and the protected `ownCandidates` its subclasses implement, so a qualified name such as `pgvector.Vector` resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package neither constructs nor subclasses it; the comparison fails only because a class with a new protected member is not assignable from the old one."
   }
 ]

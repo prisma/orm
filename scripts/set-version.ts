@@ -5,9 +5,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { planWorkspace } from './release-plan-workspace.ts';
+import { planWorkspace, RELEASE_VERSIONS_PATH } from './release-plan-workspace.ts';
 import {
   manifestFollowingRootVersion,
+  releaseVersionsFile,
   restampExtensionVersion,
   rewriteManifestByPlan,
   rewriteWorkspaceDepsByPlan,
@@ -69,6 +70,12 @@ for (const pkg of workspacePackages) {
   console.log(`Updated ${pkg.name} to ${packageJson.version}`);
   updatedCount++;
 }
+
+// `prisma orm init` installs our packages at the versions they have in the release that runs it,
+// which from the levels line on differ from the root version.
+const releaseVersionsPath = path.join(rootDir, RELEASE_VERSIONS_PATH);
+await fs.writeFile(releaseVersionsPath, releaseVersionsFile(plan));
+console.log(`Recorded the release's package versions in ${RELEASE_VERSIONS_PATH}`);
 
 // Project-boundary manifests (tracked package.json files that are not
 // workspace members but carry `workspace:` pins, e.g. the per-database

@@ -10,6 +10,7 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
+import { createSqlParamRefMutator } from '@internal/sql-relational-core/middleware';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
@@ -91,7 +92,7 @@ describe('budgets middleware', () => {
         });
         const ctx = createMiddlewareContext();
 
-        await mw.beforeEncode?.(plan, ctx);
+        await mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan));
         await mw.onRow?.({}, plan, ctx);
         await mw.onRow?.({}, plan, ctx);
         await expect(mw.onRow?.({}, plan, ctx)).rejects.toMatchObject({
@@ -111,8 +112,8 @@ describe('budgets middleware', () => {
         const ctxA = createMiddlewareContext();
         const ctxB = createMiddlewareContext();
 
-        await mw.beforeEncode?.(planA, ctxA);
-        await mw.beforeEncode?.(planB, ctxB);
+        await mw.beforeEncode?.(planA, ctxA, createSqlParamRefMutator(planA));
+        await mw.beforeEncode?.(planB, ctxB, createSqlParamRefMutator(planB));
 
         await mw.onRow?.({}, planA, ctxA);
         await mw.onRow?.({}, planB, ctxB);
@@ -257,7 +258,7 @@ describe('budgets middleware', () => {
         });
         const ctx = createMiddlewareContext({ mode: 'permissive' });
 
-        await mw.beforeEncode?.(plan, ctx);
+        await mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan));
         expect(ctx.log.warn).toHaveBeenCalledWith(
           expect.objectContaining({ code: 'BUDGET.ROWS_EXCEEDED' }),
         );
@@ -277,7 +278,7 @@ describe('budgets middleware', () => {
         const mw = budgets({ maxRows: 10_000, defaultTableRows: 10_000 });
         const ctx = createMiddlewareContext();
 
-        await mw.beforeEncode?.(plan, ctx);
+        await mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan));
         expect(ctx.log.warn).not.toHaveBeenCalled();
       },
       timeouts.default,
@@ -291,7 +292,9 @@ describe('budgets middleware', () => {
         const mw = budgets({ maxRows: 50, defaultTableRows: 10_000 });
         const ctx = createMiddlewareContext();
 
-        await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+        await expect(
+          mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan)),
+        ).rejects.toMatchObject({
           code: 'BUDGET.ROWS_EXCEEDED',
           category: 'BUDGET',
           details: expect.objectContaining({ source: 'ast' }),
@@ -317,7 +320,9 @@ describe('budgets middleware', () => {
         // estimatedRows: 5 can only come from tableRows[ast.from.name].
         // If FROM lookup fell back to defaultTableRows (10_000), the limit
         // would dominate Math.min and surface estimatedRows: 10 instead.
-        await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+        await expect(
+          mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan)),
+        ).rejects.toMatchObject({
           code: 'BUDGET.ROWS_EXCEEDED',
           category: 'BUDGET',
           details: expect.objectContaining({ source: 'ast', estimatedRows: 5 }),
@@ -334,7 +339,7 @@ describe('budgets middleware', () => {
         const mw = budgets({ maxRows: 1 });
         const ctx = createMiddlewareContext();
 
-        await mw.beforeEncode?.(plan, ctx);
+        await mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan));
       },
       timeouts.default,
     );
@@ -349,7 +354,7 @@ describe('budgets middleware', () => {
         const mw = budgets({ maxRows: 1, defaultTableRows: 10_000 });
         const ctx = createMiddlewareContext();
 
-        await mw.beforeEncode?.(plan, ctx);
+        await mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan));
         expect(ctx.log.warn).not.toHaveBeenCalled();
       },
       timeouts.default,
@@ -365,7 +370,9 @@ describe('budgets middleware', () => {
         const mw = budgets({ maxRows: 50, defaultTableRows: 10_000 });
         const ctx = createMiddlewareContext();
 
-        await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+        await expect(
+          mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan)),
+        ).rejects.toMatchObject({
           code: 'BUDGET.ROWS_EXCEEDED',
           details: expect.objectContaining({ source: 'ast' }),
         });
@@ -381,7 +388,9 @@ describe('budgets middleware', () => {
         const mw = budgets({ maxRows: 100_000, defaultTableRows: 100 });
         const ctx = createMiddlewareContext();
 
-        await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+        await expect(
+          mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan)),
+        ).rejects.toMatchObject({
           code: 'BUDGET.ROWS_EXCEEDED',
           details: { source: 'ast', maxRows: 100_000 },
         });
@@ -406,7 +415,9 @@ describe('budgets middleware', () => {
         });
         const ctx = createMiddlewareContext();
 
-        await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+        await expect(
+          mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan)),
+        ).rejects.toMatchObject({
           code: 'BUDGET.ROWS_EXCEEDED',
           details: expect.objectContaining({ source: 'ast', estimatedRows: 5 }),
         });

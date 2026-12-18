@@ -3750,7 +3750,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-types",
@@ -3759,7 +3759,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Removed with `UNBOUND_DOMAIN_NAMESPACE_ID` from @prisma/orm-framework/contract/types: `UNBOUND_NAMESPACE_ID` from @prisma/orm-framework/contract holds the late-binding namespace's id on both planes, and that id is `unbound`, where it was `__unbound__`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./contract-types",
@@ -3796,6 +3796,105 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-mysql/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-mysql/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaTablesMissingSummary",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaTablesMissingWhy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./control",
+    "export": "createMysqlControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "53948b4b5df4622a",
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "98ebd3f7708e86ee",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlClientFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "471a4c96bd1b1504",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMysqlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "78d8f4de4d38f190",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a802a2e27df57018",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: the call rejects with `ORM.CAPABILITY_MISSING` unless the contract's list includes the capability, and its callback is a type error unless the contract's type names it too. A MySQL contract must have both: its list, written in the source and emitted, must include the driver's list or the key, and a contract typed wide, such as `Contract<SqlStorage>`, must be typed with the emitted `Contract` type or one whose `requiredCapabilities` names the key; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "b53d382ed0f26575",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlOptionsBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "02f61bc5aea4e57e",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlRuntimeImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7ca1dca8194b2b2a",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7ca1dca8194b2b2a",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   },
   {
     "path": "./config",

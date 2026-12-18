@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
 import { SqlStorage } from '@internal/sql-contract/types';
-import type { SqlMiddleware } from '@internal/sql-runtime';
+import type { InteractiveTransactionsCapability, SqlMiddleware } from '@internal/sql-runtime';
 import { startActivityOn } from '@internal/sql-runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -28,7 +28,11 @@ vi.mock('@internal/sql-orm-client', async (importOriginal) => {
 
 import sqlite from '../src/runtime/sqlite';
 
-const contract: Contract<SqlStorage> = {
+type TransactionalContract = Contract<SqlStorage> & {
+  readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
+};
+
+const contract: TransactionalContract = {
   target: 'sqlite',
   targetFamily: 'sql',
   profileHash: profileHash('sqlite-orm-activity-source'),
@@ -41,7 +45,7 @@ const contract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  requiredCapabilities: [],
+  requiredCapabilities: ['conn.interactiveTransactions'],
   meta: {},
 };
 

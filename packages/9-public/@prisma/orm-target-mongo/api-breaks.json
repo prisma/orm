@@ -1545,7 +1545,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7d02b394f5517cb8",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./target",
@@ -1590,7 +1590,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "7d02b394f5517cb8",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./target/pack",
@@ -1599,7 +1599,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "1410d986e5a55e3c",
-    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/pending/unbound-namespace-id."
+    "reason": "Control descriptors, pack refs, runtime target descriptors, control stacks and contract source contexts no longer carry `capabilities`: no component adds what it provides to a contract, which requires the list its author writes (ADR 335). Runtime adapter and driver descriptors keep it. A bare `Decimal` field now reads and writes a `BigNumber` from `bignumber.js`, through the codec `mongo/decimal128-bignumber@1`, where it read decimal text through `mongo/decimal128@1`; write `Decimal(as: string)`, or `type.Decimal({ as: 'string' })` in TypeScript, to keep decimal text. The late-binding namespace has the id `unbound`, where it was `__unbound__`, in the constants, the contract types and every file Prisma writes; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/unbound-namespace-id."
   },
   {
     "path": "./target",
@@ -1897,6 +1897,33 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-target-mongo/target/codec-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "668c7f2ecb7547de",
+    "reason": "`Int64`, renamed `Int64BigInt` during the release candidates, is removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target/pack",
+    "export": "MongoTargetPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "668c7f2ecb7547de",
+    "reason": "`Int64`, renamed `Int64BigInt` during the release candidates, is removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7933236374d44cd4",
+    "reason": "`Int64`, renamed `Int64BigInt` during the release candidates, is removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
   },
   {
     "path": "./target",

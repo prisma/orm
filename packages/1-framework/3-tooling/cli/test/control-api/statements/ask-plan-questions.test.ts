@@ -3,6 +3,7 @@ import { ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import {
   askPlanQuestions,
+  noSignatureRecovery,
   originSnapshotRecovery,
   type PlannedDataLoss,
   type PlannedQuestions,
@@ -145,6 +146,15 @@ describe('questions about storage when the origin contract is unknown', () => {
     expect(originSnapshotRecovery(undefined)).toContain(
       '2. Replace any `<url>` with the URL of the database, run',
     );
+  });
+
+  it('give the steps that record the contract a database with no signature is at, which signs it', () => {
+    expect(noSignatureRecovery(undefined).split('\n')).toEqual([
+      'If it was renamed, keep its data instead: the database has no contract signature, so no earlier contract names it. Record the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+      '1. Write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database; then run `prisma contract emit`.',
+      "2. Replace any `<url>` with the URL of the database, and run `prisma db sign --advance-ref db` (`db` is the ref for your development database; for any other database, give here and in step 3 a ref name that no ref in your migrations uses yet, never a ref a deploy runs to, such as `production`). It checks that the database has everything that contract declares, records it as the contract the database is at, and stores its contract snapshot. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by step 3.",
+      '3. Put the new contract source back; then run `prisma contract emit`; then run the refused command again with `--advance-ref db`, or with the ref name you gave in step 2.',
+    ]);
   });
 
   it('names the database in the recovery commands when db.connection in the config has no value', () => {

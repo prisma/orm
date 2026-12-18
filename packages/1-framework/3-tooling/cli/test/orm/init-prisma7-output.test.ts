@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -21,6 +22,7 @@ const commands: MountedTree = {
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
     lookUpRegistryPeers: noRegistryPeersLookup,
+    releaseVersions: RELEASE_VERSIONS,
   }),
 };
 

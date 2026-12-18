@@ -450,12 +450,21 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
   const HASH_OLD_INITIAL = '1'.repeat(64);
   const HASH_OLD_LATEST = '2'.repeat(64);
   const EVERY_MIGRATION =
-    'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release computed by other rules.';
-  const SIGN_AS_THE_GUIDE_SAYS =
-    'Sign the database as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in `contract-hash-inputs`, under "Sign every database in that release\'s deploy": they say whether the database needs signing, at which contract, and with which command. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26';
+    'Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts.';
+  const GUIDES_URL =
+    'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades';
+  const SIGN_AFTER_RC_29 = `If the database was last deployed with a release from 8.0.0-rc.26 to 8.0.0-rc.28, sign it as the upgrade instructions from 8.0.0-rc.28 to 8.0.0-rc.29 say, under "Deploy and sign every database". ${GUIDES_URL}/8.0.0-rc.28-to-8.0.0-rc.29`;
+  const SIGN_AFTER_RC_26 = `If the database was last deployed before 8.0.0-rc.26, sign it as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in \`contract-hash-inputs\`, under "Sign every database in that release's deploy". ${GUIDES_URL}/8.0.0-rc.25-to-8.0.0-rc.26`;
   const GUIDE_ADVICE = {
-    fix: SIGN_AS_THE_GUIDE_SAYS,
-    nextActions: [{ kind: 'user-choice', label: SIGN_AS_THE_GUIDE_SAYS }],
+    fix: [
+      'The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.',
+      SIGN_AFTER_RC_29,
+      SIGN_AFTER_RC_26,
+    ].join('\n'),
+    nextActions: [
+      { kind: 'user-choice', label: SIGN_AFTER_RC_29 },
+      { kind: 'user-choice', label: SIGN_AFTER_RC_26 },
+    ],
   };
   const RECONCILE_ADVICE = {
     fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
@@ -514,11 +523,58 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     });
   });
 
+  it('explains one application migration at another hash, among migrations at theirs, as planned again, and gives the recovery of a database off its graph', () => {
+    const oneChanged = [
+      applied('20261001T0000_initial', null, HASH_A),
+      applied('20261014T0000_request_description_again', HASH_A, HASH_OLD_LATEST),
+    ];
+
+    expect(earlierRelease(oneChanged)).toEqual({
+      why: whyFor(
+        HASH_OLD_LATEST,
+        `After ${HASH_A}, the last graph contract it reached, it applied 20261014T0000_request_description_again, which has since been planned again with different content.`,
+      ),
+      ...RECONCILE_ADVICE,
+    });
+  });
+
+  it('points to the signing step when two of the application migrations it applied are at another hash and an earlier one is not', () => {
+    const partlyChanged = [
+      applied('20261001T0000_initial', null, HASH_A),
+      applied('20261014T0000_request_description_again', HASH_A, HASH_OLD_INITIAL),
+      applied('20261020T0000_add_post', HASH_OLD_INITIAL, HASH_OLD_LATEST),
+    ];
+
+    expect(earlierRelease(partlyChanged, { graph: graphWithThird })).toEqual({
+      why: whyFor(
+        HASH_OLD_LATEST,
+        'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again and 20261020T0000_add_post the ledger records the hashes an earlier release gave those contracts, and its contract signature names the one 20261020T0000_add_post ended at.',
+      ),
+      ...GUIDE_ADVICE,
+    });
+  });
+
+  it('names the migration of the last ledger row as the one the signature names, after a reset that applied it again', () => {
+    const resetAfterAnUpgrade = [
+      applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
+      applied('20261014T0000_request_description_again', HASH_OLD_INITIAL, HASH_OLD_LATEST),
+      applied('20261020T0000_add_post', HASH_B, HASH_EMITTED),
+      applied('20261001T0000_initial', null, HASH_OLD_INITIAL),
+    ];
+
+    expect(earlierRelease(resetAfterAnUpgrade, { graph: graphWithThird }).why).toBe(
+      whyFor(
+        HASH_OLD_INITIAL,
+        'Every migration its ledger records is still on disk under the same name, but for 20261001T0000_initial and 20261014T0000_request_description_again the ledger records the hashes an earlier release gave those contracts, and its contract signature names the one 20261001T0000_initial ended at.',
+      ),
+    );
+  });
+
   it('says a single applied migration may have been planned again, and gives the recovery of a database off its graph', () => {
     expect(earlierRelease(oldLedger.slice(0, 1))).toEqual({
       why: whyFor(
         HASH_OLD_INITIAL,
-        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
+        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which gave its contract another hash, applied it, or it has since been planned again with different content.',
       ),
       ...RECONCILE_ADVICE,
     });
@@ -533,7 +589,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     expect(earlierRelease(appliedTwice)).toEqual({
       why: whyFor(
         HASH_OLD_INITIAL,
-        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which computed contract hashes by other rules, applied it, or it has since been planned again with different content.',
+        'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but with another hash: either an earlier release, which gave its contract another hash, applied it, or it has since been planned again with different content.',
       ),
       ...RECONCILE_ADVICE,
     });
@@ -611,6 +667,22 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       });
     });
 
+    it('points to the signing step when only the later contracts got new hashes, as when a release renames a namespace only some of them have', () => {
+      const partlyChanged = [
+        applied('20261001T0000_initial', null, HASH_A),
+        applied('20261014T0000_request_description_again', HASH_A, HASH_OLD_LATEST),
+      ];
+
+      expect(earlierRelease(partlyChanged, extension)).toEqual({
+        why: whyFor(
+          HASH_OLD_LATEST,
+          'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again the ledger records the hash an earlier release gave that contract, and its contract signature names it.',
+          'pgvector',
+        ),
+        ...GUIDE_ADVICE,
+      });
+    });
+
     it('points there when the one migration it ships was applied, since its user cannot plan that migration again', () => {
       expect(
         earlierRelease(oldLedger.slice(0, 1), {
@@ -621,7 +693,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       ).toEqual({
         why: whyFor(
           HASH_OLD_INITIAL,
-          'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but its contract signature and ledger record the hash an earlier release computed by other rules.',
+          'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but its contract signature and ledger record the hash an earlier release gave that contract.',
           'pgvector',
         ),
         ...GUIDE_ADVICE,

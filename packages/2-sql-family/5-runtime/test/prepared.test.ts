@@ -367,7 +367,6 @@ describe('runtime.prepare', () => {
         name: 'override-userId',
         familyId: 'sql',
         async beforeEncode(_plan, _ctx, params) {
-          if (!params) return;
           for (const entry of params.entries()) {
             captured.push(entry.value);
             if (entry.codecId === 'pg/int4@1') {

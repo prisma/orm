@@ -97,6 +97,7 @@ The chain order does not depend on which extensions are installed; the pre-fligh
 
 An extension with versions of its own may have no release for some steps of the chain and a release for a later one. A release candidate cut after the extension's last release is one such step. The extension at its old release names the old Prisma versions, so the project cannot install those steps with it. The `prisma` command-line tool is the same: for some steps no `prisma` version fits, and a `prisma` command must run on the toolchain of the packages installed at that time. Take those steps, and the later step, together, using the per-step flow's own parts:
 
+- Before the bump, read every grouped step's guide and do the steps each one's order section puts before the upgrade or before the install, in the chain's order, with the release installed now. If one of them needs a release in between installed, stop and tell the user: those steps cannot be taken together.
 - Do the bump once, to the later step's versions: the first later step for which every extension has a release and a `prisma` version fits.
 - Install once.
 - Read and apply the upgrade instructions of every step from the first of them to that later step, in the chain's order, with no install in between.
@@ -109,6 +110,8 @@ A step's own guide can also tell you to install a later release in place of its 
 ## Per-step flow
 
 For each `(from, to)` step in the chain:
+
+Before the bump, read the step's guide, `<skill>/upgrading/app/upgrades/<from>-to-<to>/instructions.md`. If its section that orders the steps, such as `Order of the steps`, has steps to do before you upgrade or before the install, do them first, with the release the project is on now. Then start at 1.
 
 1. **Bump the app's Prisma packages.** Change these entries in the project's `package.json`, under both `dependencies` and `devDependencies`:
    - the database package, such as `@prisma/orm-postgres`;

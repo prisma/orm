@@ -26,12 +26,6 @@ import {
   MONGO_VECTOR_CODEC_ID,
 } from './codec-ids';
 
-const int64BigInt = {
-  kind: 'typeConstructor',
-  documentation: 'A signed 64-bit integer read as a bigint, stored as BSON long.',
-  output: { codecId: MONGO_INT64_CODEC_ID },
-} as const;
-
 /**
  * The explicit MongoDB scalar types, each named after the BSON type that stores it, which PSL writes as field types and the TypeScript builder calls as `type.X()`. Each names a codec; the collection validator reads the BSON types from the data type the codec represents, not from the constructor.
  */
@@ -61,7 +55,11 @@ const mongoExplicitScalarTypes = {
     documentation: 'A double-precision floating-point number, stored as BSON double.',
     output: { codecId: MONGO_DOUBLE_CODEC_ID },
   },
-  Int64BigInt: int64BigInt,
+  Int64BigInt: {
+    kind: 'typeConstructor',
+    documentation: 'A signed 64-bit integer read as a bigint, stored as BSON long.',
+    output: { codecId: MONGO_INT64_CODEC_ID },
+  },
   Int64Number: {
     kind: 'typeConstructor',
     documentation:
@@ -106,17 +104,6 @@ const mongoExplicitScalarTypes = {
       codecId: MONGO_VECTOR_CODEC_ID,
       typeParams: { length: { kind: 'arg', index: 0 } },
     },
-  },
-} as const satisfies AuthoringTypeNamespace;
-
-/**
- * The explicit types' former names, kept for one release line as deprecated aliases. Each gives the same codec as its replacement, and the PSL interpreter warns where one is written. A deprecated name has no `type.*` helper. ADR 257.
- */
-const mongoDeprecatedScalarTypes = {
-  Int64: {
-    ...int64BigInt,
-    documentation: `Deprecated: use Int64BigInt. ${int64BigInt.documentation}`,
-    deprecated: { replacement: 'Int64BigInt' },
   },
 } as const satisfies AuthoringTypeNamespace;
 
@@ -212,12 +199,11 @@ const mongoConvenienceScalarTypes = {
 } as const satisfies AuthoringTypeNamespace;
 
 /**
- * MongoDB's scalar types other than the date and time types: the explicit types, the convenience types and the deprecated aliases. `mongoScalarTypeConstructors` adds the date and time types.
+ * MongoDB's scalar types other than the date and time types: the explicit types and the convenience types. `mongoScalarTypeConstructors` adds the date and time types.
  */
 export const mongoScalarAuthoringTypes = {
   ...mongoExplicitScalarTypes,
   ...mongoConvenienceScalarTypes,
-  ...mongoDeprecatedScalarTypes,
 } as const satisfies AuthoringTypeNamespace;
 
 /**

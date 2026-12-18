@@ -5,7 +5,7 @@ import type { NextAction } from '@prisma/cli-engine/protocol';
 import type { MigrationPlanArguments } from '../../control-api/operations/plan-arguments';
 import { labelsText } from '../../control-api/statements/plan-questions';
 import { statementFlag } from '../../control-api/statements/statement-flag';
-import type { PerSpaceExecutionEntry } from '../../control-api/types';
+import type { PerSpaceExecutionEntry, SignatureNotRemovedReport } from '../../control-api/types';
 import { skippedOperationsText } from '../../utils/applied-summary';
 import {
   type MigrationCommandResult,
@@ -88,7 +88,7 @@ export function leftoverSignatureBlocks(
         readonly space: string;
         readonly storageHash: string;
         readonly reason?: string;
-        readonly next?: 'db-sign' | 'db-verify';
+        readonly next?: SignatureNotRemovedReport['next'];
       }[]
     | undefined,
   tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',

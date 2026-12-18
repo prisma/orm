@@ -755,6 +755,7 @@ export class CollectionBase<
     >({
       filters: [...this.state.filters, filter],
       variantValue: variantInfo.value,
+      variantFilter: filter,
     });
   }
 
@@ -1612,10 +1613,7 @@ export class CollectionBase<
     CollectionRowOf<this>,
     CollectionTypeStateOf<this>
   > {
-    const prepared: Omit<
-      PreparedCollection<TContract, ModelName, Row, CollectionTypeStateOf<this>>,
-      typeof TypeState
-    > = {
+    const prepared: Omit<PreparedCollection<TContract, ModelName, Row, State>, typeof TypeState> = {
       aggregate: (fn, configure) => this.#preparedAggregate(fn, configure),
       all: (configure) => {
         assertPreparableIncludes(this.contract, this.state, 'all');
@@ -2295,7 +2293,7 @@ export class CollectionBase<
    * });
    * ```
    *
-   * Not supported on MTI variants.
+   * Not supported on MTI variants. Refused after `where()`, which upsert() would ignore.
    */
   async upsert<Self extends HasRow<this[typeof RowType]>>(
     this: Self,
@@ -2324,6 +2322,13 @@ export class CollectionBase<
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
     this.#assertNotMtiVariant('upsert()');
+    if (this.state.filters.some((filter) => filter !== this.state.variantFilter)) {
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `upsert() on model "${this.modelName}" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter, put the values that identify the row in create, and name their fields in conflictOn.`,
+        { meta: { method: 'upsert', model: this.modelName } },
+      );
+    }
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 
     const conflictColumns = resolveUpsertConflictColumns(

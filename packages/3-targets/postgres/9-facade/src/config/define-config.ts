@@ -99,11 +99,7 @@ function contractConfigFromEntry(
       'requiredCapabilities',
       listed === undefined
         ? undefined
-        : requiredCapabilitiesBesideSchemaFor(
-            listed,
-            `beside the contract path '${entry.path}' in the config`,
-            defaultRequiredCapabilityLists,
-          ),
+        : requiredCapabilitiesBesideSchemaFor(listed, entry.path, defaultRequiredCapabilityLists),
     ),
     composedExtensionPackRefs: extensions,
     capabilityMixins,

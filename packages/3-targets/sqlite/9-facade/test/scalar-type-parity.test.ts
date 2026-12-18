@@ -27,7 +27,7 @@ const REPRESENTATIVE_SCHEMA = `model sample {
   id        Int      @id
   name      String
   big       BigInt
-  bounded   BigIntNumber
+  bounded   IntegerNumber
   ratio     Float
   price     Decimal
   createdAt DateTime
@@ -74,7 +74,6 @@ describe('sqlite scalar types derived from the unified namespace', () => {
       String: { codecId: 'sqlite/text@1' },
       Int: { codecId: 'sqlite/integer@1' },
       BigInt: { codecId: 'sqlite/bigint@1' },
-      BigIntNumber: { codecId: 'sqlite/integer@1' },
       Float: { codecId: 'sqlite/real@1' },
       Decimal: { codecId: 'sqlite/decimal@1' },
       Boolean: { codecId: 'sqlite/boolean@1' },
@@ -98,7 +97,6 @@ describe('sqlite scalar types derived from the unified namespace', () => {
   it('exposes the derived scalar names as controlStack.scalarTypes', () => {
     expect([...stack.scalarTypes].sort()).toEqual([
       'BigInt',
-      'BigIntNumber',
       'Blob',
       'Boolean',
       'Bytes',

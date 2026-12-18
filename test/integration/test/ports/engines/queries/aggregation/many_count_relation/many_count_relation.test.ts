@@ -1,4 +1,3 @@
-import type { Ordered } from '@internal/sql-orm-client';
 import { describe, expect, it } from 'vitest';
 import { timeouts, withPostgresPort } from '../../../../../_harness/postgres';
 import type { Contract as CompoundContract } from './_fixture/compound/generated/contract';
@@ -11,10 +10,6 @@ import type { Contract as NestedContract } from './_fixture/nested/generated/con
 import nestedContractJson from './_fixture/nested/generated/contract.json' with { type: 'json' };
 import type { Contract as SelfContract } from './_fixture/self/generated/contract';
 import selfContractJson from './_fixture/self/generated/contract.json' with { type: 'json' };
-
-function treatAsOrdered<C>(collection: C): Ordered<C> {
-  return collection as Ordered<C>;
-}
 
 function withManyCountRelation(fn: Parameters<typeof withPostgresPort<Contract>>[1]) {
   return withPostgresPort<Contract>({ contractJson }, fn);
@@ -127,13 +122,21 @@ describe('ports/engines/queries/aggregation/many_count_relation', () => {
           .select('id')
           .include('comments', (comments) =>
             comments.combine({
-              rows: treatAsOrdered(comments.select('id')).cursor({ id: 1 }).limit(1),
+              rows: comments
+                .select('id')
+                .orderBy((c) => c.id.asc())
+                .cursor({ id: 1 })
+                .limit(1),
               count: comments.count(),
             }),
           )
           .include('categories', (categories) =>
             categories.combine({
-              rows: treatAsOrdered(categories.select('id')).cursor({ id: 1 }).limit(1),
+              rows: categories
+                .select('id')
+                .orderBy((c) => c.id.asc())
+                .cursor({ id: 1 })
+                .limit(1),
               count: categories.count(),
             }),
           )
@@ -142,8 +145,8 @@ describe('ports/engines/queries/aggregation/many_count_relation', () => {
         expect(result).toEqual([
           {
             id: 1,
-            comments: { rows: [{ id: 1 }], count: 4 },
-            categories: { rows: [{ id: 1 }], count: 4 },
+            comments: { rows: [{ id: 2 }], count: 4 },
+            categories: { rows: [{ id: 2 }], count: 4 },
           },
         ]);
       }),

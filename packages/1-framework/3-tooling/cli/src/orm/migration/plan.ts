@@ -31,7 +31,7 @@ import {
   cliInvocation,
   selfEmitCommand,
 } from '../../utils/printed-command';
-import { plannerWarningDiagnostic } from '../db/run-findings';
+import { plannerWarningDiagnostic } from '../db/run-record';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
 import { type MigrationPlanOutput, migrationPlanOutputOf } from '../output/migration';

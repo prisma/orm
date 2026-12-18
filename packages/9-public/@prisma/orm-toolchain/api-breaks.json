@@ -5994,6 +5994,24 @@
     "reason": "`@prisma/orm-toolchain/migration-tools/spaces` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-framework/components/control`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
   },
   {
+    "path": "./cli/control-api",
+    "export": "ControlClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f31f3e164ad3e5d5",
+    "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "createControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e8a14b99b75edd9a",
+    "reason": "The success of `migrate`, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature. Its db sign result also names the leftover signatures it removed: signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes."
+  },
+  {
     "path": "./cli",
     "export": "ormConfigSection",
     "test": "value",
@@ -6009,15 +6027,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "919fa5a2a7b37022",
-    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
-  },
-  {
-    "path": "./cli/control-api",
-    "export": "createControlClient",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d6edd921067f3093",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
