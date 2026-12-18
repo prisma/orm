@@ -102,7 +102,12 @@ describe('defineConfig for MariaDB', () => {
         ),
     }).toEqual({
       target: 'mariadb',
-      capabilities: ['conn.interactiveTransactions', 'db.defaultInInsert', 'db.jsonAgg'],
+      capabilities: [
+        'conn.interactiveTransactions',
+        'db.defaultInInsert',
+        'db.jsonAgg',
+        'db.rightJoin',
+      ],
       codecTypes: true,
     });
   });

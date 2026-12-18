@@ -66,6 +66,22 @@ describe('conflictOn', () => {
     );
   });
 
+  it('refuses a list whose elements are not field names, even ones that print as a key', () => {
+    const contract = deserializeTestContract(softDeleteJson);
+    const resolve = (conflictOn: unknown) =>
+      resolveInsertConflictColumns(contract, 'public', 'Seat', 'upsert()', conflictOn);
+    const refusal = (element: string) =>
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: `upsert() on model "Seat" takes conflictOn as a list of the field names of one unique key, such as ['email'], but element 0 is ${element}. The keys of the model: ['id'], ['row', 'number'].`,
+        meta: { action: 'upsert()', model: 'Seat', problem: 'conflict-on-not-a-list', index: 0 },
+      });
+
+    expect(() => resolve([['id']])).toThrow(refusal('an object'));
+    expect(() => resolve([{ toString: () => 'id' }])).toThrow(refusal('an object'));
+    expect(() => resolve([1])).toThrow(refusal('a number'));
+  });
+
   it('createAll() uses the key columns of the list', async () => {
     const { collection, runtime } = createReturningCollectionFor('UserRole');
     runtime.setNextResults([[roleRow]]);
