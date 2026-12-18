@@ -263,6 +263,7 @@ function updateDocument(inputs: {
         }),
     ...ifDefined('perSpace', value.perSpace),
     ...ifDefined('removedSignatures', value.removedSignatures),
+    ...ifDefined('signaturesNotRemoved', value.signaturesNotRemoved),
     ...ifDefined('signaturesToRemove', value.signaturesToRemove),
     ...ifDefined('changedStorageEntities', value.changedStorageEntities),
     ...ifDefined('databasePoliciesUpdated', value.databasePoliciesUpdated),

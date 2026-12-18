@@ -175,7 +175,7 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
     ...ifDefined('classifyEntityKind', classifyEntityKind),
   });
   const outside = skipSignature
-    ? { leftover: [], unknown: [] }
+    ? { leftover: [], orphan: [] }
     : await signaturesOutsideAggregate({
         aggregate,
         signatures: signaturesBySpaceId,
@@ -371,7 +371,7 @@ function finaliseVerifyResult(args: {
         aggregate.app.spaceId,
         {
           perSpace: verifyResult.value.signatureCheck.perSpace,
-          orphanSignatures: args.outside.unknown,
+          orphanSignatures: args.outside.orphan,
         },
         migrationsDir,
         invocation,

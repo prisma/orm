@@ -231,6 +231,11 @@ const dbRunFields = {
     .describe(
       'Signatures of spaces the project no longer has that the run removed; in `apply` mode only',
     ),
+  'signaturesNotRemoved?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the run was to remove and did not; the next command that writes signatures removes them. In `apply` mode only',
+    ),
   'signaturesToRemove?': leftoverSignatureOutput
     .array()
     .describe(
@@ -304,6 +309,11 @@ export const dbMigrateOutput = type({
     .describe(
       'Signatures of spaces the project no longer has that the run removed; in `apply` mode only',
     ),
+  'signaturesNotRemoved?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the run was to remove and did not; the next command that writes signatures removes them. In `apply` mode only',
+    ),
   'signaturesToRemove?': leftoverSignatureOutput
     .array()
     .describe(
@@ -348,6 +358,7 @@ export function dbRunOutputOf(
     ...ifDefined('perSpace', result.perSpace?.map(perSpaceOf)),
     ...ifDefined('advancedRef', refOf(result.advancedRef ?? result.plannedAdvanceRef)),
     ...ifDefined('removedSignatures', leftoverSignaturesOf(result.removedSignatures)),
+    ...ifDefined('signaturesNotRemoved', leftoverSignaturesOf(result.signaturesNotRemoved)),
     ...ifDefined('signaturesToRemove', leftoverSignaturesOf(result.signaturesToRemove)),
     ...ifDefined(
       'changedStorageEntities',
@@ -576,6 +587,7 @@ export function dbMigrateOutputOf(inputs: {
   readonly signatureHash?: string;
   readonly databasePoliciesUpdated?: MigrateSuccess['databasePoliciesUpdated'];
   readonly removedSignatures?: MigrateSuccess['removedSignatures'];
+  readonly signaturesNotRemoved?: MigrateSuccess['removedSignatures'];
   readonly signaturesToRemove?: MigrateSuccess['removedSignatures'];
 }): DbMigrateOutput {
   return {
@@ -596,6 +608,7 @@ export function dbMigrateOutputOf(inputs: {
       inputs.databasePoliciesUpdated?.map(policyDifferenceOf),
     ),
     ...ifDefined('removedSignatures', leftoverSignaturesOf(inputs.removedSignatures)),
+    ...ifDefined('signaturesNotRemoved', leftoverSignaturesOf(inputs.signaturesNotRemoved)),
     ...ifDefined('signaturesToRemove', leftoverSignaturesOf(inputs.signaturesToRemove)),
   };
 }
@@ -613,5 +626,6 @@ export function dbMigrateApplyOutputOf(
     signatureHash: success.signatureHash,
     databasePoliciesUpdated: success.databasePoliciesUpdated,
     removedSignatures: success.removedSignatures,
+    signaturesNotRemoved: success.signaturesNotRemoved,
   });
 }

@@ -39,6 +39,7 @@ import { buildContractSpaceAggregate } from './contract-space-aggregate-loader';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
 import { runIntrospection } from './db-verify';
 import { appSpaceOf } from './plan-arguments';
+import { signaturesNotRemoved } from './run-migration';
 
 export interface ExecuteDbSignOptions<TFamilyId extends string, TTargetId extends string> {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
@@ -142,6 +143,8 @@ export interface ExecuteDbSignSuccess {
   readonly changePolicy: readonly ChangeStrategy[];
   /** The signatures of spaces the project no longer has that the sign removed. It removes them only when every space signed. */
   readonly removedSignatures: readonly LeftoverSignature[];
+  /** The leftover signatures it was to remove and did not, because another process changed them after they were read; the next command that writes signatures removes them. */
+  readonly signaturesNotRemoved: readonly LeftoverSignature[];
 }
 
 export type ExecuteDbSignResult = Result<ExecuteDbSignSuccess, CliStructuredError>;
@@ -388,5 +391,9 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     }),
     changePolicy: inForce.change,
     removedSignatures,
+    signaturesNotRemoved:
+      policiesConflict === undefined && known.every((outcome) => outcome.status !== 'conflict')
+        ? signaturesNotRemoved(leftover, removedSignatures)
+        : [],
   });
 }

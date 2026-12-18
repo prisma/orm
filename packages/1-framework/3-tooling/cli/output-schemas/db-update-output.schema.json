@@ -542,6 +542,22 @@
       },
       "required": ["storageHash"]
     },
+    "signaturesNotRemoved": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the run was to remove and did not; the next command that writes signatures removes them. In `apply` mode only",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
+    },
     "signaturesToRemove": {
       "type": "array",
       "description": "Signatures of spaces the project no longer has that an apply would remove; in `plan` mode only",

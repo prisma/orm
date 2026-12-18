@@ -18,6 +18,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefFile } from '@internal/migration-tools/errors';
+import { isPinnedSpaceFolder } from '@internal/migration-tools/space-directories';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
@@ -27,7 +28,6 @@ import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors'
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
 import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
 import { migrationTsKeepsItsHash } from '../../utils/next-actions';
-import { isPinnedSpaceFolder } from '../../utils/pinned-space-folder';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught, formatVersionFailure } from './caught-errors';
 

@@ -1,5 +1,6 @@
 import type { IntegrityViolation } from '@internal/migration-tools/aggregate-loading';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { isPinnedSpaceFolder } from '@internal/migration-tools/space-directories';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { join, relative } from 'pathe';
@@ -10,7 +11,6 @@ import {
   runCommandAction,
   snapshotRepairActions,
 } from './next-actions';
-import { isPinnedSpaceFolder } from './pinned-space-folder';
 
 export type { CheckFailure } from '../commands/json/schemas';
 

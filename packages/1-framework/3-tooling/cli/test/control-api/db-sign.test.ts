@@ -83,6 +83,7 @@ function familySigning(
     ['app', signatureAt('old-app')],
   ]),
   config?: DatabaseConfigRecord,
+  removesNone = false,
 ) {
   const calls: string[] = [];
   const signed: SpaceToSign[][] = [];
@@ -126,7 +127,10 @@ function familySigning(
       signed.push([...spaces]);
       checkedPolicies.push(expectedDatabasePolicies);
       leftoversGiven.push(leftoverSignatures);
-      return { outcomes: outcomes(spaces), removedSignatures: leftoverSignatures ?? [] };
+      return {
+        outcomes: outcomes(spaces),
+        removedSignatures: removesNone ? [] : (leftoverSignatures ?? []),
+      };
     },
   });
   return { familyInstance, calls, signed, checkedPolicies, leftoversGiven };
@@ -790,5 +794,24 @@ describe('signContractSpaces with a signature of a space the project no longer h
       given: family.leftoversGiven,
       removed: result.ok ? result.value.removedSignatures : undefined,
     }).toEqual({ given: [undefined], removed: [] });
+  });
+
+  it('reports one the family did not remove, which the next write removes', async () => {
+    const family = familySigning(signedEverySpace, () => true, signatures, undefined, true);
+
+    const result = await signContractSpaces({
+      driver,
+      familyInstance: family.familyInstance,
+      aggregate,
+      frameworkComponents: [],
+      migrationsDir,
+      invocation: INVOCATION,
+    });
+
+    expect(
+      result.ok
+        ? { removed: result.value.removedSignatures, left: result.value.signaturesNotRemoved }
+        : undefined,
+    ).toEqual({ removed: [], left: [{ space: 'citext', storageHash: LEFTOVER_HASH }] });
   });
 });

@@ -111,6 +111,7 @@ interface DbSignDocument {
   readonly spaces: readonly SignedOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
   readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignature[];
 }
 
 /** The contract that was signed, as the bytes the snapshot store keeps. */
@@ -410,6 +411,7 @@ function signPresentations(inputs: {
       { kind: 'tree', roots: document.spaces.map(spaceNode) },
       { kind: 'summary', status: 'ok', text: document.summary },
       ...leftoverSignatureBlocks(document.removedSignatures, 'removed'),
+      ...leftoverSignatureBlocks(document.signaturesNotRemoved, 'not removed'),
       ...(inputs.advanced === null
         ? [
             {
@@ -864,11 +866,16 @@ export function createDbSignCommand(
           spaces: spaces.filter(isSigned),
           advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
           removedSignatures: signed.value.removedSignatures,
+          signaturesNotRemoved: signed.value.signaturesNotRemoved,
         };
         const output: DbSignOutput = {
           spaces: results.map(signedSpaceOf),
           advancedRefs,
           ...ifDefined('removedSignatures', leftoverSignaturesOf(signed.value.removedSignatures)),
+          ...ifDefined(
+            'signaturesNotRemoved',
+            leftoverSignaturesOf(signed.value.signaturesNotRemoved),
+          ),
         };
         return ok(
           ctx.present(

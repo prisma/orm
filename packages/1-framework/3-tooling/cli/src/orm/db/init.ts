@@ -121,6 +121,7 @@ function initDocument(inputs: {
         }),
     ...ifDefined('perSpace', value.perSpace),
     ...ifDefined('removedSignatures', value.removedSignatures),
+    ...ifDefined('signaturesNotRemoved', value.signaturesNotRemoved),
     ...ifDefined('signaturesToRemove', value.signaturesToRemove),
     advancedRef: inputs.advancedRef,
     plannedAdvanceRef: inputs.plannedAdvanceRef,

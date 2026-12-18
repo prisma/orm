@@ -509,14 +509,21 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       summary,
     }),
     ...ifDefined('databasePoliciesUpdated', policiesToWrite?.differences),
-    ...removedSignaturesOf(applied.value.removedSignatures),
+    ...removedSignaturesOf(applied.value),
   });
 }
 
-function removedSignaturesOf(
-  removed: readonly LeftoverSignature[],
-): Pick<MigrateSuccess, 'removedSignatures'> {
-  return removed.length === 0 ? {} : { removedSignatures: removed };
+function removedSignaturesOf({
+  removedSignatures,
+  signaturesNotRemoved,
+}: {
+  readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignature[];
+}): Pick<MigrateSuccess, 'removedSignatures' | 'signaturesNotRemoved'> {
+  return {
+    ...(removedSignatures.length === 0 ? {} : { removedSignatures }),
+    ...(signaturesNotRemoved.length === 0 ? {} : { signaturesNotRemoved }),
+  };
 }
 
 /** The migration of `edges` that holds the operation at `operationIndex` of their joined operations. */
@@ -657,7 +664,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
       summary: `Policies updated: ${declaredSettingsText(policiesToWrite.differences)}`,
     }),
     databasePoliciesUpdated: policiesToWrite.differences,
-    ...removedSignaturesOf(applied.value.removedSignatures),
+    ...removedSignaturesOf(applied.value),
   });
 }
 

@@ -1,0 +1,174 @@
+import { mkdir, rm } from 'node:fs/promises';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import type {
+  ControlDriverInstance,
+  ControlFamilyInstance,
+  LeftoverSignature,
+  MigrationPlanOperation,
+  MigrationRunner,
+  TargetMigrationsCapability,
+} from '@internal/framework-components/control';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { computeMigrationHash } from '@internal/migration-tools/hash';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
+import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import type { NamedRef } from '@internal/migration-tools/refs';
+import { blindCast } from '@internal/utils/casts';
+import { ok } from '@internal/utils/result';
+import { createSqlContract } from '@repo/test-utils';
+import { join } from 'pathe';
+import { afterEach, describe, expect, it } from 'vitest';
+import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { databaseConfig } from '../helpers/database-config';
+import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
+
+const APP_CONTRACT: Contract = createSqlContract();
+const APP_HEAD = APP_CONTRACT.storage.storageHash;
+const LEFTOVER_HASH = 'a'.repeat(64);
+const LEFTOVER: LeftoverSignature = { space: 'pgvector', storageHash: LEFTOVER_HASH };
+
+const CREATE_TABLE: MigrationPlanOperation = {
+  id: 'table.post',
+  label: 'Create table post',
+  operationClass: 'additive',
+};
+
+const projectDirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(projectDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+async function migrationsDirWithLeftoverSnapshot(): Promise<string> {
+  const projectDir = createTestProjectDir('migrate-leftover-signatures');
+  projectDirs.push(projectDir);
+  const migrationsDir = join(projectDir, 'migrations');
+  const ops = [CREATE_TABLE];
+  const base: Omit<MigrationMetadata, 'migrationHash'> = {
+    from: EMPTY_CONTRACT_HASH,
+    to: APP_HEAD,
+    providedInvariants: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+  };
+  await writeMigrationPackage(
+    join(migrationsDir, 'app', '20260101T0000_initial'),
+    { ...base, migrationHash: computeMigrationHash(base, ops) },
+    ops,
+  );
+  await mkdir(join(migrationsDir, 'snapshots', LEFTOVER_HASH), { recursive: true });
+  return migrationsDir;
+}
+
+function signatureAt(storageHash: string): ContractSignatureRecord {
+  return { storageHash, profileHash: '', updatedAt: new Date(0), invariants: [] };
+}
+
+async function migrate(args: {
+  readonly appAt: string | undefined;
+  readonly ref?: NamedRef;
+  readonly removes?: (given: readonly LeftoverSignature[]) => readonly LeftoverSignature[];
+}) {
+  const migrationsDir = await migrationsDirWithLeftoverSnapshot();
+  const given: (readonly LeftoverSignature[] | undefined)[] = [];
+  const runner: MigrationRunner<'sql', 'postgres'> = {
+    execute: async ({ perSpaceOptions, leftoverSignatures }) => {
+      given.push(leftoverSignatures);
+      return ok({
+        perSpaceResults: perSpaceOptions.map((option) => ({
+          space: option.space,
+          value: {
+            operationsPlanned: option.plan.operations.length,
+            operationsExecuted: option.plan.operations.length,
+          },
+        })),
+        removedSignatures: (args.removes ?? ((all) => all))(leftoverSignatures ?? []),
+      });
+    },
+  };
+  const signatures = new Map([
+    ...(args.appAt === undefined ? [] : [['app', signatureAt(args.appAt)] as const]),
+    ['pgvector', signatureAt(LEFTOVER_HASH)] as const,
+  ]);
+  const familyInstance = blindCast<
+    ControlFamilyInstance<'sql', unknown>,
+    'executeMigrate reads only these family members'
+  >({
+    familyId: 'sql',
+    signatureLocation: 'prisma.signatures',
+    databaseConfigLocation: 'the table prisma.config',
+    deserializeContract: (json: unknown) => json,
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => databaseConfig(),
+    accessChangesOf: () => [],
+  });
+  const result = await executeMigrate({
+    driver: blindCast<ControlDriverInstance<'sql', 'postgres'>, 'never queried'>({}),
+    invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
+    familyInstance,
+    contract: APP_CONTRACT,
+    migrations: blindCast<
+      TargetMigrationsCapability<'sql', 'postgres', ControlFamilyInstance<'sql', unknown>>,
+      'executeMigrate only creates a runner'
+    >({ createRunner: () => runner }),
+    frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
+    migrationsDir,
+    extensions: [],
+    targetId: 'postgres',
+    ...(args.ref === undefined ? {} : { target: { kind: 'ref', ref: args.ref } }),
+    ...(args.ref === undefined ? {} : { permitPolicyChange: true }),
+  });
+  const value = result.ok ? result.value : undefined;
+  return {
+    given,
+    removed: value?.removedSignatures,
+    notRemoved: value?.signaturesNotRemoved,
+    summary: value?.summary,
+  };
+}
+
+describe('executeMigrate and a signature of a space the project no longer has', () => {
+  it('passes it to the runner when migrations run, and reports it removed', async () => {
+    expect(await migrate({ appAt: undefined })).toMatchObject({
+      given: [[LEFTOVER]],
+      removed: [LEFTOVER],
+      notRemoved: undefined,
+    });
+  });
+
+  it('passes it to the runner on a run that records only the policies', async () => {
+    expect(
+      await migrate({
+        appAt: APP_HEAD,
+        ref: {
+          name: 'production',
+          hash: APP_HEAD,
+          invariants: [],
+          policies: { change: ['migrate'] },
+        },
+      }),
+    ).toMatchObject({
+      given: [[LEFTOVER]],
+      removed: [LEFTOVER],
+      summary: 'Policies updated: change: migrate',
+    });
+  });
+
+  it('leaves it when nothing is pending, since no runner runs', async () => {
+    expect(await migrate({ appAt: APP_HEAD })).toEqual({
+      given: [],
+      removed: undefined,
+      notRemoved: undefined,
+      summary: 'Already up to date',
+    });
+  });
+
+  it('reports a row the runner did not remove, which the next write removes', async () => {
+    expect(await migrate({ appAt: undefined, removes: () => [] })).toMatchObject({
+      given: [[LEFTOVER]],
+      removed: undefined,
+      notRemoved: [LEFTOVER],
+    });
+  });
+});

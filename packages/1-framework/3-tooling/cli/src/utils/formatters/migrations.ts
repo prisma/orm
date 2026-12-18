@@ -129,6 +129,8 @@ export interface MigrationCommandResult {
   readonly addedNamespaces?: readonly string[];
   /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. */
   readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run was to remove and did not. */
+  readonly signaturesNotRemoved?: readonly LeftoverSignature[];
   /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. */
   readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly advancedRef?: { readonly name: string; readonly hash: string } | null;

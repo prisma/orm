@@ -141,6 +141,11 @@ export const dbSignOutput = type({
   'removedSignatures?': leftoverSignatureOutput
     .array()
     .describe('Signatures of spaces the project no longer has that the sign removed'),
+  'signaturesNotRemoved?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the sign was to remove and did not, because another process changed them; the next command that writes signatures removes them',
+    ),
 });
 export type DbSignOutput = typeof dbSignOutput.infer;
 

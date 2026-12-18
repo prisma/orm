@@ -1,6 +1,6 @@
 import type { Block } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
-import { relative } from 'pathe';
+import { basename, relative } from 'pathe';
 import type { RemovedSpaceFolder } from '../control-api/operations/contract-space-seed-phase';
 
 /** Names the pinned folders the seed phase removed because no configured extension has their space any more. */
@@ -36,7 +36,11 @@ export function spaceFolderNotRemovedDiagnostic(
     code: 'MIGRATION.SPACE_FOLDER_NOT_REMOVED',
     severity: 'warn',
     summary: `${command} could not remove ${relative(cwd, folder.path)}, the pinned folder of space "${folder.spaceId}", which no configured extension has any more`,
-    why: `${folder.reason} Until it is removed, commands that load the migrations directory refuse it. Run ${command} again, or remove the folder.`,
+    why: `${folder.reason} ${
+      basename(folder.path).startsWith('.')
+        ? 'It is already out of the way: no command reads it as a space.'
+        : 'Until it is removed, commands that load the migrations directory refuse it.'
+    } Run ${command} again, or remove the folder.`,
     nextActions: [],
     meta: { spaceId: folder.spaceId, path: folder.path },
   };

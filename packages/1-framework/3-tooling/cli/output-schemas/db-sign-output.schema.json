@@ -76,6 +76,22 @@
         },
         "required": ["spaceId", "storageHash"]
       }
+    },
+    "signaturesNotRemoved": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the sign was to remove and did not, because another process changed them; the next command that writes signatures removes them",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
     }
   },
   "required": ["advancedRefs", "spaces"]

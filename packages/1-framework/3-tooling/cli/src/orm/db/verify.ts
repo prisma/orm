@@ -15,6 +15,7 @@ import { flag, noDataLines } from '@prisma/cli-engine';
 import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
 import { CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
 import { createControlClient } from '../../control-api/client';
+import { COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES } from '../../control-api/operations/signature-check-failures';
 import type { DbVerifyMode } from '../../control-api/types';
 import {
   ActionableCliError,
@@ -359,7 +360,7 @@ function leftoverSignatureNote(signatures: readonly LeftoverSignature[]): readon
     {
       kind: 'summary',
       status: 'info',
-      text: `The database still has the ${one ? 'signature of space' : 'signatures of spaces'} ${spaces}, which this project no longer has. The next command that writes signatures (a db migrate that applies a migration, or db sign) removes ${one ? 'it' : 'them'}.`,
+      text: `The database still has the ${one ? 'signature of space' : 'signatures of spaces'} ${spaces}, which this project no longer has. ${one ? 'It does' : 'They do'} not fail the check. The next command that writes signatures (${COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES.replaceAll('`', '')}) removes ${one ? 'it' : 'them'}.`,
     },
   ];
 }
@@ -441,6 +442,7 @@ function schemaPresentations(inputs: {
   readonly output: DbVerifyOutput;
   readonly header: Block;
   readonly strict: boolean;
+  readonly leftoverSignatures?: readonly LeftoverSignature[];
 }): Presentations {
   return {
     stdout: noDataLines(
@@ -459,6 +461,7 @@ function schemaPresentations(inputs: {
         status: inputs.document.ok ? 'ok' : 'error',
         text: inputs.document.summary,
       },
+      ...leftoverSignatureNote(inputs.leftoverSignatures ?? []),
     ],
     json: () => inputs.output,
   };
@@ -760,6 +763,7 @@ export function createDbVerifyCommand(
               driftCombined === undefined
                 ? undefined
                 : { results: aggregate.value.schemaResults, unclaimed: driftCombined.unclaimed },
+            leftoverSignatures: aggregate.value.leftoverSignatures,
           });
           return ok(
             ctx.present(
@@ -777,7 +781,12 @@ export function createDbVerifyCommand(
                     : []),
                 ],
               },
-              verifyPresentations({ document, output, header }),
+              verifyPresentations({
+                document,
+                output,
+                header,
+                leftoverSignatures: aggregate.value.leftoverSignatures,
+              }),
             ),
           );
         }
@@ -836,6 +845,7 @@ export function createDbVerifyCommand(
             contract: verified.contract,
             verified,
             schema: { results: aggregate.value.schemaResults, unclaimed: combined.unclaimed },
+            leftoverSignatures: aggregate.value.leftoverSignatures,
           });
           return ok(
             ctx.present(
@@ -848,7 +858,13 @@ export function createDbVerifyCommand(
                   invocation,
                 }),
               },
-              schemaPresentations({ document, output, header, strict }),
+              schemaPresentations({
+                document,
+                output,
+                header,
+                strict,
+                leftoverSignatures: aggregate.value.leftoverSignatures,
+              }),
             ),
           );
         }

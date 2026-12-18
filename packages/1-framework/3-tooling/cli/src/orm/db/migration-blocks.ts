@@ -79,9 +79,19 @@ function spaceNodes(
  */
 export function leftoverSignatureBlocks(
   signatures: readonly { readonly space: string; readonly storageHash: string }[] | undefined,
-  tense: 'removed' | 'would remove',
+  tense: 'removed' | 'would remove' | 'not removed',
 ): readonly Block[] {
   if (signatures === undefined || signatures.length === 0) return [];
+  if (tense === 'not removed') {
+    const one = signatures.length === 1;
+    return [
+      {
+        kind: 'summary',
+        status: 'warn',
+        text: `Did not remove the ${one ? 'signature of space' : 'signatures of spaces'} ${signatures.map(({ space }) => `"${space}"`).join(', ')}, which this project no longer has: another process changed ${one ? 'it' : 'them'} after this command read ${one ? 'it' : 'them'}, or removing ${one ? 'it' : 'them'} failed after the changes were applied. Nothing else is affected; the next command that writes signatures removes ${one ? 'it' : 'them'}.`,
+      },
+    ];
+  }
   const spaces = signatures.map(({ space }) => `"${space}"`).join(', ');
   const one = signatures.length === 1;
   const verb = tense === 'removed' ? 'Removed' : 'Would remove';
@@ -408,6 +418,7 @@ function applyBlocks(
     ...permittedStatementBlocks(result),
     ...fallbackSignatureBlocks(result),
     ...leftoverSignatureBlocks(result.removedSignatures, 'removed'),
+    ...leftoverSignatureBlocks(result.signaturesNotRemoved, 'not removed'),
     ...(advanced === null || advanced === undefined
       ? []
       : [

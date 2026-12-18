@@ -1,5 +1,5 @@
 /**
- * Backs `db init` / `db update`. Strategy: introspect → planMigration; planFromDiff-for-app + resolveRecordedPath-extensions; plan-mode; refuses unknown signatures and removes leftover ones in the apply.
+ * Backs `db init` / `db update`. Strategy: introspect → planMigration; planFromDiff-for-app + resolveRecordedPath-extensions; plan-mode; refuses orphan signatures and removes leftover ones in the apply.
  */
 
 import type { Contract } from '@internal/contract/types';
@@ -130,7 +130,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
-import { unknownSignatureAdvice } from './signature-check-failures';
+import { orphanSignatureAdvice } from './signature-check-failures';
 
 /**
  * Span IDs emitted via `onProgress` during the run flow.
@@ -360,20 +360,20 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   }
 
   // 2a. Signatures of spaces outside the aggregate. A leftover one is removed by the apply; an
-  // unknown one refuses the apply, while a dry run still shows what a run would do.
+  // orphan one refuses the apply, while a dry run still shows what a run would do.
   const outside = await signaturesOutsideAggregate({
     aggregate,
     signatures: signatureRows,
     migrationsDir,
   });
   if (mode === 'apply') {
-    const unknownError = unknownSignaturesError(
-      outside.unknown,
+    const orphanError = orphanSignaturesError(
+      outside.orphan,
       familyInstance.signatureLocation,
       migrationsDir,
     );
-    if (unknownError !== null) {
-      throw unknownError;
+    if (orphanError !== null) {
+      throw orphanError;
     }
   }
 
@@ -724,6 +724,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     databasePoliciesUpdated: policiesToWrite?.differences,
     permitted,
     removedSignatures: applied.value.removedSignatures,
+    signaturesNotRemoved: applied.value.signaturesNotRemoved,
   });
 }
 
@@ -864,27 +865,27 @@ function aggregatePlannerWarnings(
 }
 
 /**
- * Refuses signatures of spaces this project does not have whose contract the repository does not hold: the run cannot tell whether another version of the project still uses them. A leftover signature, whose contract the repository holds, is removed by the apply instead.
+ * Refuses orphan signatures: signatures of spaces this project does not have whose contract the repository does not hold: the run cannot tell whether another version of the project still uses them. A leftover signature, whose contract the repository holds, is removed by the apply instead.
  */
-function unknownSignaturesError(
-  unknown: SignaturesOutsideAggregate['unknown'],
+function orphanSignaturesError(
+  orphans: SignaturesOutsideAggregate['orphan'],
   signatureLocation: string,
   migrationsDir: string,
 ): CliStructuredError | null {
-  const [first] = unknown;
+  const [first] = orphans;
   if (first === undefined) return null;
-  const listed = unknown.map(({ spaceId, row }) => `"${spaceId}" at ${row.storageHash}`).join(', ');
-  const advice = unknownSignatureAdvice(first.spaceId, first.row.storageHash, migrationsDir);
+  const listed = orphans.map(({ space, storageHash }) => `"${space}" at ${storageHash}`).join(', ');
+  const advice = orphanSignatureAdvice(first, migrationsDir);
   const summary =
-    unknown.length === 1
-      ? `The database has a signature of space "${first.spaceId}", which this project does not have`
-      : `The database has signatures of ${unknown.length} spaces this project does not have`;
+    orphans.length === 1
+      ? `The database has a signature of space "${first.space}", which this project does not have`
+      : `The database has signatures of ${orphans.length} spaces this project does not have`;
   return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
     why: `\`${signatureLocation}\` holds signatures of spaces this project does not have, and this repository holds none of the contracts they record: ${listed}. ${advice.causes}`,
     fix: advice.remedy,
     docsUrl: 'https://pris.ly/contract-spaces',
     meta: {
-      violations: unknown.map(({ spaceId }) => ({ kind: 'orphanSignature', spaceId })),
+      violations: orphans.map(({ space }) => ({ kind: 'orphanSignature', spaceId: space })),
     },
   });
 }
@@ -952,10 +953,14 @@ function wrapApplyResult(args: {
   readonly databasePoliciesUpdated: readonly DatabasePolicyDifference[] | undefined;
   readonly permitted: readonly DataProtectionKey[];
   readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly LeftoverSignature[];
 }): DbInitResult | DbUpdateResult {
   const success: DbInitSuccess | DbUpdateSuccess = {
     mode: 'apply',
     ...(args.removedSignatures.length > 0 ? { removedSignatures: args.removedSignatures } : {}),
+    ...(args.signaturesNotRemoved.length > 0
+      ? { signaturesNotRemoved: args.signaturesNotRemoved }
+      : {}),
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databasePoliciesUpdated', args.databasePoliciesUpdated),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),

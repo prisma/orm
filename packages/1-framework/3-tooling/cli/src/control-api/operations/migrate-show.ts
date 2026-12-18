@@ -108,7 +108,7 @@ export interface MigrateShowPlanSuccess {
   readonly summary: string;
   /** Present when the preview read the database: the signature hash, or the empty contract, of each space whose plan uses the signature. */
   readonly databaseSignatureHashBySpace?: ReadonlyMap<string, string>;
-  /** The signatures of spaces the project no longer has that `db migrate` would remove, when the preview read the database's signatures and migrations would run. */
+  /** The signatures of spaces the project no longer has that `db migrate` would remove, when the preview read the database's signatures and the real run would call the runner: migrations would run, or the database's policies would be recorded. */
   readonly signaturesToRemove?: readonly LeftoverSignature[];
 }
 
@@ -249,6 +249,7 @@ export async function executeMigrateShowPlan(
   }
 
   let changeInForce: readonly ChangeStrategy[] | undefined;
+  let writesPolicies = false;
   if (needsDatabase && driver !== undefined) {
     const client = (options.createClient ?? createControlClient)({
       family: config.family,
@@ -305,6 +306,7 @@ export async function executeMigrateShowPlan(
       if (!permitted.ok) {
         return notOk(permitted.failure);
       }
+      writesPolicies = permitted.value.toWrite !== undefined;
       const forbidden = refuseForbiddenMigrations({
         appSpaceId: aggregate.app.spaceId,
         checked: permitted.value,
@@ -448,7 +450,7 @@ export async function executeMigrateShowPlan(
         );
 
   const signaturesToRemove =
-    liveOrigin && databaseSignatures !== undefined && count > 0
+    liveOrigin && databaseSignatures !== undefined && (count > 0 || writesPolicies)
       ? (
           await signaturesOutsideAggregate({
             aggregate,

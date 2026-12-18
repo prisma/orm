@@ -1,5 +1,8 @@
 import { CONTRACT_SNAPSHOTS_DIRNAME } from '@internal/framework-components/control';
-import type { ContractSignatureCheckResult } from '@internal/migration-tools/aggregate-verification';
+import type {
+  ContractSignatureCheckResult,
+  OrphanSignature,
+} from '@internal/migration-tools/aggregate-verification';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { join } from 'pathe';
@@ -12,10 +15,7 @@ export function mapSignatureCheckFailures(
   section: {
     readonly perSpace: ReadonlyMap<string, ContractSignatureCheckResult>;
     /** Signatures of spaces outside the aggregate whose contract the repository does not hold. */
-    readonly orphanSignatures: readonly {
-      readonly spaceId: string;
-      readonly row: { readonly storageHash: string };
-    }[];
+    readonly orphanSignatures: readonly OrphanSignature[];
   },
   migrationsDir: string,
   invocation: CliInvocation | undefined,
@@ -52,9 +52,8 @@ export function mapSignatureCheckFailures(
   for (const orphan of section.orphanSignatures) {
     violations.push({
       kind: 'orphanSignature',
-      spaceId: orphan.spaceId,
-      remediation: unknownSignatureAdvice(orphan.spaceId, orphan.row.storageHash, migrationsDir)
-        .remedy,
+      spaceId: orphan.space,
+      remediation: orphanSignatureAdvice(orphan, migrationsDir).remedy,
     });
   }
   if (violations.length === 0) return null;
@@ -71,17 +70,20 @@ export function mapSignatureCheckFailures(
   });
 }
 
+/** The commands that remove the signatures of spaces a project no longer has, as advice names them. */
+export const COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES =
+  '`db init`, `db update`, a `db migrate` that applies something, or a `db sign` that signs every space';
+
 /**
  * Why a signature of a space this project does not have, whose contract the repository does not hold, is there, and what to do about each cause.
  */
-export function unknownSignatureAdvice(
-  spaceId: string,
-  storageHash: string,
+export function orphanSignatureAdvice(
+  { space: spaceId, storageHash }: OrphanSignature,
   migrationsDir: string,
 ): { readonly causes: string; readonly remedy: string } {
   const snapshotDir = join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME, storageHash);
   return {
     causes: `Either another version of this project uses this database and has space "${spaceId}", or this repository once had the space and its contract snapshot \`${snapshotDir}/\` is missing, for example never committed or deleted.`,
-    remedy: `If another version of this project uses this database, deploy the version that has space "${spaceId}". If this repository once had the space, restore \`${snapshotDir}/\` from version control; the next command that writes signatures (a \`db migrate\` that applies a migration, or \`db sign\`) then removes the signature.`,
+    remedy: `If another version of this project uses this database, deploy the version that has space "${spaceId}". If this repository once had the space, restore \`${snapshotDir}/\` from version control; the next command that writes signatures (${COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES}) then removes the signature.`,
   };
 }

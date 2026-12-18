@@ -263,6 +263,17 @@ export interface RunMigrationValue {
   readonly perSpace: readonly PerSpaceExecutionEntry[];
   /** The leftover signatures the runner says it removed. */
   readonly removedSignatures: readonly LeftoverSignature[];
+  /** The leftover signatures it was given and did not remove: another process changed them after they were read, or removing them failed after the apply committed. */
+  readonly signaturesNotRemoved: readonly LeftoverSignature[];
+}
+
+/** The signatures of `given` that are not in `removed`. */
+export function signaturesNotRemoved(
+  given: readonly LeftoverSignature[],
+  removed: readonly LeftoverSignature[],
+): readonly LeftoverSignature[] {
+  const gone = new Set(removed.map(({ space, storageHash }) => `${space}\0${storageHash}`));
+  return given.filter(({ space, storageHash }) => !gone.has(`${space}\0${storageHash}`));
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
@@ -420,6 +431,10 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     totalOpsExecuted,
     perSpace,
     removedSignatures: runnerResult.value.removedSignatures ?? [],
+    signaturesNotRemoved: signaturesNotRemoved(
+      leftoverSignatures ?? [],
+      runnerResult.value.removedSignatures ?? [],
+    ),
   });
 }
 

@@ -1,9 +1,10 @@
-import { rm, stat } from 'node:fs/promises';
+import { readdir, rename, rm } from 'node:fs/promises';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { materialiseExtensionMigrationPackageIfMissing } from '@internal/migration-tools/io';
 import {
+  isPinnedSpaceFolder,
   isValidSpaceId,
   listContractSpaceDirectories,
   readContractSpaceHeadRef,
@@ -12,7 +13,6 @@ import { planAllSpaces, type SpacePlanOutput } from '@internal/migration-tools/s
 import {
   emitContractSpaceArtifacts,
   spaceMigrationDirectory,
-  spaceRefsDirectory,
 } from '@internal/migration-tools/spaces';
 import type { NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
@@ -75,7 +75,7 @@ export interface ContractSpaceSeedPhaseResult {
   readonly seeded: readonly ContractSpaceSeedPhaseRecord[];
   /** The pinned folders of spaces no configured extension has any more, which the phase removed. */
   readonly removed: readonly RemovedSpaceFolder[];
-  /** Such folders it could not remove, each with the reason; running it again removes them. */
+  /** Such folders it could not remove, each with the reason: a folder it could not rename out of the loader's view, at its own path, or what it renamed and could not finish deleting, at its hidden path. Running it again removes them. */
   readonly notRemoved: readonly (RemovedSpaceFolder & { readonly reason: string })[];
 }
 
@@ -213,44 +213,78 @@ export async function runContractSpaceSeedPhase(
   return { seeded, removed, notRemoved };
 }
 
+/** The prefix of the hidden name a pinned folder is moved to before it is deleted; the aggregate loader skips names that start with a dot. */
+const REMOVING_PREFIX = '.removing-';
+
 /**
- * Removes each folder under `migrations/` that the aggregate loader would load as an extension space, that holds `refs/head.json`, and whose space is not a configured extension with a contract space: the framework wrote it, and nothing writes it again. A folder without `refs/head.json`, such as a user's `migrations/seeds/`, is never removed. A folder it fails to remove is reported and left with the others it has not reached removed.
+ * Removes each folder under `migrations/` that the aggregate loader would load as an extension space, that holds `refs/head.json` ({@link isPinnedSpaceFolder}), and whose space is not a configured extension with a contract space: the framework wrote it, and nothing writes it again. A folder without `refs/head.json`, such as a user's `migrations/seeds/`, is never removed.
+ *
+ * Each folder is first renamed to a hidden name, which takes it out of the loader's view in one step, then deleted. A deletion that fails part way leaves only the hidden folder, which the next run deletes; it is reported. A folder that cannot be renamed is reported and left as it was, and the others are still removed.
  */
 async function removeStalePinnedFolders(
   migrationsDir: string,
   configuredSpaces: ReadonlySet<string>,
   signal: AbortSignal | undefined,
 ): Promise<Pick<ContractSpaceSeedPhaseResult, 'removed' | 'notRemoved'>> {
-  const stale = (await listContractSpaceDirectories(migrationsDir)).filter(
-    (spaceId) =>
-      spaceId !== APP_SPACE_ID && isValidSpaceId(spaceId) && !configuredSpaces.has(spaceId),
-  );
   const removed: RemovedSpaceFolder[] = [];
   const notRemoved: (RemovedSpaceFolder & { reason: string })[] = [];
-  for (const spaceId of stale) {
-    const path = spaceMigrationDirectory(migrationsDir, spaceId);
-    if (!(await fileExists(join(spaceRefsDirectory(path), 'head.json')))) continue;
-    signal?.throwIfAborted();
+  const deleteHidden = async (spaceId: string, hidden: string): Promise<void> => {
     try {
-      await rm(path, { recursive: true });
-      removed.push({ spaceId, path });
+      await rm(hidden, { recursive: true, force: true });
     } catch (error) {
-      notRemoved.push({
-        spaceId,
-        path,
-        reason: error instanceof Error ? error.message : String(error),
-      });
+      notRemoved.push({ spaceId, path: hidden, reason: reasonOf(error) });
     }
+  };
+
+  for (const hidden of await hiddenRemovals(migrationsDir)) {
+    signal?.throwIfAborted();
+    await deleteHidden(hidden.spaceId, hidden.path);
+  }
+
+  const stale = (await listContractSpaceDirectories(migrationsDir)).filter(
+    (spaceId) =>
+      spaceId !== APP_SPACE_ID &&
+      isValidSpaceId(spaceId) &&
+      !configuredSpaces.has(spaceId) &&
+      isPinnedSpaceFolder(migrationsDir, spaceId),
+  );
+  for (const spaceId of stale) {
+    signal?.throwIfAborted();
+    const path = spaceMigrationDirectory(migrationsDir, spaceId);
+    const hidden = join(migrationsDir, `${REMOVING_PREFIX}${spaceId}-${Date.now()}`);
+    try {
+      await rename(path, hidden);
+    } catch (error) {
+      notRemoved.push({ spaceId, path, reason: reasonOf(error) });
+      continue;
+    }
+    removed.push({ spaceId, path });
+    await deleteHidden(spaceId, hidden);
   }
   return { removed, notRemoved };
 }
 
-async function fileExists(path: string): Promise<boolean> {
+/** The hidden folders an earlier run renamed a pinned folder to and could not finish deleting. */
+async function hiddenRemovals(
+  migrationsDir: string,
+): Promise<readonly { readonly spaceId: string; readonly path: string }[]> {
+  let names: readonly string[];
   try {
-    return (await stat(path)).isFile();
-  } catch {
-    return false;
+    names = await readdir(migrationsDir);
+  } catch (error) {
+    if (error instanceof Error && Reflect.get(error, 'code') === 'ENOENT') return [];
+    throw error;
   }
+  return names
+    .filter((name) => name.startsWith(REMOVING_PREFIX))
+    .map((name) => ({
+      spaceId: name.slice(REMOVING_PREFIX.length).replace(/-\d+$/, ''),
+      path: join(migrationsDir, name),
+    }));
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** The head the space's `refs/head.json` holds before the seed phase writes it; null when it is absent or its content cannot be read, since the seed phase writes it again from the installed extension. A format version this release does not read is still refused. */

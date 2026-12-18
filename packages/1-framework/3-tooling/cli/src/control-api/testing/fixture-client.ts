@@ -176,6 +176,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
       ],
       changePolicy: ['migrate', 'reconcile'],
       removedSignatures: [],
+      signaturesNotRemoved: [],
     }),
     bringPrismaContractSpaceUpToDate: undefined,
     readSignature: fixtureSignature(),
