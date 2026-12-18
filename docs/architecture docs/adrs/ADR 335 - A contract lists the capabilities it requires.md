@@ -195,7 +195,7 @@ The client does not read the database's capabilities at connect time. A database
 
 ### A feature the contract declares no dependency on is unavailable
 
-A method or a schema feature that needs a capability the contract does not require is refused. Where the type system can see the need, as with `transaction()`, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `db.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal has one form, which says the feature is unavailable and how to enable it:
+A method or a schema feature that needs a capability the contract does not require is refused, on every SQL database. Where the type system can see the need, as with `transaction()` on the PostgreSQL, MySQL, MariaDB and SQLite clients, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `db.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal has one form, which says the feature is unavailable and how to enable it:
 
 ```text
 `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.
