@@ -14,7 +14,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*\.transaction\()[\s\S]*(?:Contract<SqlStorage>|contractFromJson<(?:Contract<|SqlContract\b)|\bcreateContract\b)'
+        - '(?:Contract<SqlStorage>|(?<![\w$])SqlContract(?![\w$])|[cC]ontractFromJson<(?!Contract>)|(?<![\w$])createContract(?![\w$]))'
 ---
 
 ## `transaction-needs-driver-capabilities`
@@ -30,7 +30,7 @@ Code that never calls `transaction()` is not affected; the driver's list is stil
 
 ## `transaction-needs-a-contract-type-that-requires-it`
 
-For every file matched by `detection` in the application, its scripts or its tests that calls `transaction()` on a MySQL, MariaDB, SQLite or PostgreSQL client whose contract is typed wide, and that now fails to type-check with a property named `` `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions` ``:
+Type-check the project, including its tests, and fix every error whose message names `` `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions` ``. The files `detection` matches are only a hint: the contract's type is often written in one file, such as a helper that builds the client, and `transaction()` called in another, so follow each error to where the contract is typed:
 
 - If the contract comes from an emitted `contract.json`, give `contractFromJson` the emitted type: `contractFromJson<Contract>(contractJson)`, with `import type { Contract } from './contract.d'` (the path of the emitted `contract.d.ts`). Its list names `conn.interactiveTransactions` once the source lists the driver's capabilities (see `transaction-needs-driver-capabilities`).
 - If the contract is built by hand or by a helper, and its `requiredCapabilities` includes `'conn.interactiveTransactions'`, intersect its type with one that names the capability:
