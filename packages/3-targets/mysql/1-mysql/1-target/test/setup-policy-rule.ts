@@ -1,5 +1,5 @@
+import { policyRuleBreaches } from '@repo/test-utils/policy-rule';
 import { expect } from 'vitest';
-import { policyRuleBreaches } from '../../../../../2-sql-family/9-family/test/policy-rule';
 import { MysqlMigrationPlanner } from '../src/core/migrations/planner';
 
 const plan = MysqlMigrationPlanner.prototype.plan;
