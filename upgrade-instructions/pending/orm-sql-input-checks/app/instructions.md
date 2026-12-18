@@ -5,7 +5,7 @@ changes:
       In a `sql()` builder callback, reading a column the field argument does not have, as `f.missing` or `f.users.missing`, throws `ORM.COLUMN_UNKNOWN` at the read, and reading a column more than one joined table has, as `f.id`, throws `ORM.COLUMN_AMBIGUOUS`; both used to read as `undefined`.
   - id: raw-returns-refuses-unregistered-codec
     summary: |
-      A raw projection whose `.returns(...)` names a codec id the client does not register, such as a misspelt `'pg/timestamptz@1'`, throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the query is built; the column used to come back undecoded.
+      A raw single-value projection whose `.returns(...)` names a codec id the client does not register, such as a misspelt `'pg/timestamptz@1'`, throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the query is built; the column used to come back undecoded.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
@@ -49,11 +49,15 @@ In a callback of the `sql()` query builder, such as `select('x', (f) => …)` or
 - `f.<table>.<column>` that the table does not have throws `ORM.COLUMN_UNKNOWN` naming the table. Correct the column name, or read it from the table that has it.
 - `f.<column>` that more than one joined table has throws `ORM.COLUMN_AMBIGUOUS`. Its `fix` lists the reads to choose from; write `f.<table>.<column>`, as `f.users.id`, or `f['user-profiles'].id` for a table name that is not a JavaScript identifier.
 
-Code that tested a column's presence with `f.x !== undefined` or `f.x ?? …` gets the error instead of `undefined`; test the name against the table's columns in the contract instead, as `Object.hasOwn(contract.storage.namespaces['public'].entries.table.users.columns, name)`; `name in f` and `Object.hasOwn(f, name)` are false even for a column the table has. Awaiting `f`, `JSON.stringify(f)` and test matchers such as `expect(f)` do not throw.
+Code that tested a column's presence on `f` needs a change:
+
+- `f.x !== undefined` and `f.x ?? …` now throw instead of giving `undefined`. Test the name against the table's columns in the contract instead, as `Object.hasOwn(contract.storage.namespaces['public'].entries.table.users.columns, name)`.
+- `name in f` and `Object.hasOwn(f, name)` do not work either: they are false even for a column the table has.
+- Awaiting `f`, `JSON.stringify(f)` and test matchers such as `expect(f)` do not throw.
 
 ## `raw-returns-refuses-unregistered-codec`
 
-`fns.raw`…`.returns(<codec id>)` in a `select` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
+`fns.raw`…`.returns(<codec id>)` in a `select` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. Only a single-value projection is checked: a list projection, `.returns({ codecId, many: { … } })`, is not checked when the query is built. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
 
 ## `cursor-needs-order-by`
 
@@ -80,8 +84,18 @@ await db.orm.User.upsert({ create: { ...create, email }, update, conflictOn: { e
 
 ## `shorthand-where-needs-equality`
 
-In `where({ field: value })` a value no longer compiles for a value-object field, or for a field whose codec cannot compare values for equality, such as a Postgres `Json` field stored as `json`. Such a call already threw `ORM.FILTER_UNSUPPORTED` when it ran. `null` is still accepted, as an `IS NULL` test. To filter a JSON field by equality, declare it `Json(storage: jsonb)`; to filter on a part of a value object, use a `where` callback.
+A value-object field is a field whose type is a value object: an object defined entirely by its members' values, with no identity of its own, such as an `address` with `street`, `city` and `zip`, stored in one column. In `where({ field: value })` a value no longer compiles for a value-object field, or for a field whose codec cannot compare values for equality, such as a Postgres `Json` field stored as `json`. Such a call already threw `ORM.FILTER_UNSUPPORTED` when it ran. `null` is still accepted, as an `IS NULL` test.
+
+To filter a JSON field by equality, declare it `Json(storage: jsonb)`. The ORM client has no filter on one member of a value object; write the condition as raw SQL in a `where` callback, as here on Postgres, where the value object is stored as `jsonb`:
+
+```ts
+db.orm.User.where((u, { fns }) => fns.raw`${u.address}->>'city' = ${'Berlin'}`.returns('pg/bool@1'));
+```
 
 ## `explicit-pool-binding-is-checked`
 
-`postgres({ binding: { kind: 'pgPool', pool } })` and `supabase({ binding: { kind: 'pgPool', pool } })` throw `RUNTIME.BINDING_INVALID` when `pool` is not a `pg.Pool`, and `binding: { kind: 'pgClient', client }` when `client` is not a `pg.Client`. The check is the one the `pg` option already used: the object must have the members of a pool (`totalCount`, `idleCount`, `waitingCount`) or of a client (`escapeIdentifier`, `escapeLiteral`). Pass a `pg.Pool` as `pool` and a `pg.Client` as `client`. A client passed as `pool`, or a pool passed as `client`, is refused; to switch, change both the kind and the property, as `{ kind: 'pgClient', client }`. A test that passes a plain object as a pool needs a real `pg.Pool`, or a fake with those members.
+`postgres({ binding: { kind: 'pgPool', pool } })` and `supabase({ binding: { kind: 'pgPool', pool } })` throw `RUNTIME.BINDING_INVALID` when `pool` is not a `pg.Pool`, and `binding: { kind: 'pgClient', client }` when `client` is not a `pg.Client`. The check is the one the `pg` option already used:
+
+- A pool must have the members `totalCount`, `idleCount` and `waitingCount`; a client must have `escapeIdentifier` and `escapeLiteral`.
+- A client passed as `pool`, or a pool passed as `client`, is refused. To switch, change both the kind and the property, as `{ kind: 'pgClient', client }`.
+- A test that passes a plain object as a pool needs a real `pg.Pool`, or a fake with those members.
