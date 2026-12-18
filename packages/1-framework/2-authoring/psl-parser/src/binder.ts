@@ -1248,10 +1248,12 @@ function resolveEntity(
   const found =
     written.namespace === undefined
       ? ctx.scope.lookup(written.name)
-      : qualifiedMember(
+      : resolveQualified(
+          entityQualifier(node),
           written.namespace,
           written.name,
-          bindQualifier(entityQualifier(node), ctx.scope, ctx.references),
+          ctx.scope,
+          ctx.references,
         );
   if (found === undefined) {
     const name = describeWrittenEntityReference(written);
@@ -1333,7 +1335,7 @@ function resolveTypeReference(
   const found =
     namespaceId === undefined
       ? scope.lookup(name, place)
-      : qualifiedMember(namespaceId, name, bindQualifier(qualifier, scope, references));
+      : resolveQualified(qualifier, namespaceId, name, scope, references);
   if (found === undefined) {
     const written = namespaceId === undefined ? name : `${namespaceId}.${name}`;
     const message = describeUnresolved?.(written) ?? `Cannot find type "${written}"`;
@@ -1369,6 +1371,22 @@ function resolveTypeReference(
 interface BadQualifier {
   readonly badQualifier: string;
   readonly qualifier: string;
+}
+
+/** `namespaceId.name` from the nearest namespace that has the member; otherwise what the nearest `namespaceId` says, for its diagnostic. */
+function resolveQualified(
+  qualifier: IdentifierAst | undefined,
+  namespaceId: string,
+  name: string,
+  scope: Scope,
+  references: ResolutionSink,
+): ScopeResolution | BadQualifier | undefined {
+  const nearest = scope.lookupQualified(namespaceId, name);
+  if (nearest === undefined) {
+    return qualifiedMember(namespaceId, name, bindQualifier(qualifier, scope, references));
+  }
+  if (qualifier !== undefined) references.set(qualifier.syntax, nearest.qualifier);
+  return nearest.member;
 }
 
 function qualifiedMember(
