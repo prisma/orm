@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import type { MountedTree, PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import type { ReleaseVersion } from '../../src/orm/init-release';
@@ -15,7 +16,9 @@ import { createTestProjectDir } from '../utils/test-project-dir';
 const emit = vi.fn();
 /** What the registry says the database package's version from the running prisma's release is. */
 let release: ReleaseVersion;
-const releaseAsked: { readonly packageName: string; readonly cliVersion: string }[] = [];
+const releaseAsked: { readonly packageName: string; readonly toolchainVersion: string }[] = [];
+/** The `@prisma/orm-toolchain` init runs from; `undefined` outside a published toolchain. */
+let toolchain: string | undefined;
 
 /** The production tree, with `init` rebuilt around the injected fake emit. */
 const commands: MountedTree = {
@@ -25,10 +28,11 @@ const commands: MountedTree = {
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
     lookUpRegistryPeers: noRegistryPeersLookup,
-    lookUpReleaseVersion: async (packageName, cliVersion) => {
-      releaseAsked.push({ packageName, cliVersion });
+    lookUpReleaseVersion: async (packageName, toolchainVersion) => {
+      releaseAsked.push({ packageName, toolchainVersion });
       return release;
     },
+    readToolchainVersion: () => toolchain,
   }),
 };
 const groups = BIN_GROUPS;
@@ -57,8 +61,9 @@ beforeEach(() => {
   calls = [];
   script = [];
   onRun = () => undefined;
-  release = { kind: 'unknown' };
+  release = { kind: 'no-toolchain-peer' };
   releaseAsked.length = 0;
+  toolchain = '8.0.0-rc.29';
   emit.mockReset().mockResolvedValue(undefined);
 });
 
@@ -95,42 +100,210 @@ function skillCalls(): readonly RunnerCall[] {
 describe('the database package init installs', () => {
   const firstInstall = () => calls[0]?.args;
 
+  const releaseWarnings = (run: Parameters<typeof initWarningDiagnostics>[0]) =>
+    initWarningDiagnostics(run).filter(
+      ({ code }) => code === 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD',
+    );
+
   it(
-    "is the version from the running prisma's release, not the one latest names",
+    "is the version from the running toolchain's release, not the one latest names",
     async () => {
       release = { kind: 'found', version: '8.0.0-rc.29' };
 
       const run = await harness(undefined, '8.0.0-rc.45').run(scaffoldArgv(), { cwd: projectDir });
 
-      expect({ exitCode: run.exitCode, firstInstall: firstInstall(), releaseAsked }).toEqual({
+      expect({
+        exitCode: run.exitCode,
+        firstInstall: firstInstall(),
+        releaseAsked,
+        warnings: releaseWarnings(run),
+      }).toEqual({
         exitCode: 0,
         firstInstall: ['add', '@prisma/orm-postgres@8.0.0-rc.29', 'dotenv', 'pg'],
-        releaseAsked: [{ packageName: '@prisma/orm-postgres', cliVersion: '8.0.0-rc.45' }],
+        releaseAsked: [{ packageName: '@prisma/orm-postgres', toolchainVersion: '8.0.0-rc.29' }],
+        warnings: [],
       });
     },
     timeouts.coldTransformImport,
   );
 
   it(
-    'is installed by its name, and the run warns, when the registry has no version from that release',
+    'is installed by its name, without a warning, when no version names a toolchain peer',
     async () => {
-      release = { kind: 'none-admits' };
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ firstInstall: firstInstall(), warnings: releaseWarnings(run) }).toEqual({
+        firstInstall: ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        warnings: [],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'is installed by its name, and the run says the registry could not be read, naming it',
+    async () => {
+      release = {
+        kind: 'unread',
+        registry: 'https://registry.example.test',
+        cause: 'the registry did not answer within 10 seconds',
+      };
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ firstInstall: firstInstall(), warnings: releaseWarnings(run) }).toEqual({
+        firstInstall: ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        warnings: [
+          {
+            code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD',
+            summary: expect.stringContaining(
+              'the registry https://registry.example.test could not be read (the registry did not answer within 10 seconds)',
+            ),
+          },
+        ],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'is installed by its name, and the run says why, when init does not run from a published toolchain',
+    async () => {
+      toolchain = undefined;
 
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
       expect({
         firstInstall: firstInstall(),
-        warnings: initWarningDiagnostics(run).filter(
-          ({ code }) => code === 'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
-        ),
+        releaseAsked,
+        warnings: releaseWarnings(run),
       }).toEqual({
         firstInstall: ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        releaseAsked: [],
         warnings: [
           {
-            code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
-            summary: expect.stringContaining(`prisma ${RUNNING_CLI}`),
+            code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_UNREAD',
+            summary: expect.stringContaining('not running from a published @prisma/orm-toolchain'),
           },
         ],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'stops init before it installs anything when no version accepts the running toolchain',
+    async () => {
+      release = {
+        kind: 'none-admits',
+        registry: 'https://registry.npmjs.org',
+        newest: { version: '8.0.0-rc.28', toolchainRange: '8.0.0-rc.28' },
+      };
+
+      const run = await harness().run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const error = run.envelope?.ok === false ? run.envelope.error : undefined;
+
+      expect({ exitCode: run.exitCode, code: error?.code, calls, why: error?.why }).toEqual({
+        exitCode: 2,
+        code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
+        calls: [],
+        why: expect.stringContaining(
+          'Its newest version, 8.0.0-rc.28, accepts @prisma/orm-toolchain 8.0.0-rc.28.',
+        ),
+      });
+      expect(JSON.stringify(error?.nextActions)).toContain(
+        'Run `prisma orm init` from a prisma whose @prisma/orm-toolchain',
+      );
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'does not blame the prisma build for a failed install of the other packages',
+    async () => {
+      writeFileSync(
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({
+          name: 'app',
+          devDependencies: { dotenv: '^16.0.0' },
+          peerDependencies: { pg: '^8.20.0' },
+        })}\n`,
+        'utf-8',
+      );
+      onRun = (args) =>
+        args.includes('dotenv') && !args.includes('-D')
+          ? { exitCode: 1, stderr: 'ERR_PNPM_FETCH_404' }
+          : undefined;
+
+      const run = await harness('pnpm', '0.0.0-pr.123.abc').run([...scaffoldArgv(), '--json'], {
+        cwd: projectDir,
+      });
+      const error = run.envelope?.ok === false ? run.envelope.error : undefined;
+
+      expect({
+        code: error?.code,
+        installs: calls.map((call) => call.args),
+        blamesPrisma: error?.why?.includes('prisma@'),
+      }).toEqual({
+        code: 'CLI.INIT_INSTALL_FAILED',
+        installs: [
+          ['add', '@prisma/orm-postgres'],
+          ['add', 'dotenv', 'pg'],
+        ],
+        blamesPrisma: false,
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+});
+
+describe('the printed Prisma 6 setup', () => {
+  it(
+    "reads the database package at its version from the running toolchain's release",
+    async () => {
+      const peersAsked: string[] = [];
+      const prisma6Commands: MountedTree = {
+        ...BIN_COMMANDS,
+        'orm init': createInitCommand({
+          emitScaffoldedContract: emit,
+          importFromProject,
+          lookUpRegistryKeywords: noRegistryLookup,
+          lookUpRegistryPeers: async (packageName, spec) => {
+            peersAsked.push(`${packageName}@${spec}`);
+            return undefined;
+          },
+          lookUpReleaseVersion: async () => ({ kind: 'found', version: '8.0.0-rc.29' }),
+          readToolchainVersion: () => '8.0.0-rc.29',
+        }),
+      };
+      // Outside the CLI's fixture app, whose own installed facades would be read first.
+      const project = mkdtempSync(join(tmpdir(), 'orm-init-prisma6-release-'));
+      onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+      writeFileSync(
+        join(project, 'package.json'),
+        `${JSON.stringify({ name: 'p6-shop', devDependencies: { prisma: '^6.19.0' } })}\n`,
+        'utf-8',
+      );
+      mkdirSync(join(project, 'prisma'), { recursive: true });
+      writeFileSync(
+        join(project, 'prisma/schema.prisma'),
+        'datasource db {\n  provider = "mongodb"\n  url      = env("MONGO_URL")\n}\n',
+        'utf-8',
+      );
+
+      const run = await createTestCli({
+        commands: prisma6Commands,
+        groups,
+        packageManagerRunner: runner,
+        version: RUNNING_CLI,
+      }).run(['orm', 'init', '--json'], { cwd: project });
+
+      expect({
+        code: run.envelope?.ok === false ? run.envelope.error.code : undefined,
+        facadeAsked: peersAsked[0],
+      }).toEqual({
+        code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
+        facadeAsked: '@prisma/orm-mongo@8.0.0-rc.29',
       });
     },
     timeouts.coldTransformImport,

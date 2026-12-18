@@ -106,7 +106,8 @@
     "./cli/orm-init-output.schema.json": "./dist/cli/orm-init-output.schema.json"
   },
   "imports": {
-    "#cli-telemetry-sender": "./dist/cli-telemetry__sender.mjs"
+    "#cli-telemetry-sender": "./dist/cli-telemetry__sender.mjs",
+    "#toolchain-manifest": "./package.json"
   },
   "repository": {
     "type": "git",

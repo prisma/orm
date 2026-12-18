@@ -13,7 +13,8 @@ import { fixtureContribution } from '../utils/fixture-contribution';
 import {
   noRegistryLookup,
   noRegistryPeersLookup,
-  unknownRelease,
+  noToolchainPeer,
+  RUNNING_TOOLCHAIN,
 } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -79,7 +80,8 @@ async function harness(facade: string) {
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : importFromProject(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
       lookUpRegistryPeers: noRegistryPeersLookup,
-      lookUpReleaseVersion: unknownRelease,
+      lookUpReleaseVersion: noToolchainPeer,
+      readToolchainVersion: () => RUNNING_TOOLCHAIN,
     }),
   };
   return createTestCli({

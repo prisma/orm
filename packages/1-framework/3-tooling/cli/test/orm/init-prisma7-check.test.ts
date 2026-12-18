@@ -24,7 +24,8 @@ import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-packag
 import {
   noRegistryLookup,
   noRegistryPeersLookup,
-  unknownRelease,
+  noToolchainPeer,
+  RUNNING_TOOLCHAIN,
 } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -76,7 +77,8 @@ function harness(packageManager?: PackageManagerId) {
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : loadTargetConfig(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
       lookUpRegistryPeers: noRegistryPeersLookup,
-      lookUpReleaseVersion: unknownRelease,
+      lookUpReleaseVersion: noToolchainPeer,
+      readToolchainVersion: () => RUNNING_TOOLCHAIN,
     }),
   };
   return createTestCli({

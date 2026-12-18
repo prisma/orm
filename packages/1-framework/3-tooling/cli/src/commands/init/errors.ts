@@ -528,6 +528,8 @@ export function errorInitTargetPackageNotVerified(
     readonly installCommand: string;
     /** The command that updates the package to its latest version. */
     readonly updateCommand: string;
+    /** The version init checked on the registry: the one it installs, or `latest`. */
+    readonly version: string;
   } & (
     | { readonly reason: 'keyword-missing'; readonly registry: string | undefined }
     | { readonly reason: 'not-found'; readonly registry: string }
@@ -556,7 +558,7 @@ export function errorInitTargetPackageNotVerified(
             }
           : {
               summary: `${packageName} does not list the keyword ${keyword}`,
-              why: `The latest version of ${packageName} on ${options.registry} does not list the keyword ${keyword} in its package.json. ${required}, so it did not install ${packageName}. Nothing was changed.`,
+              why: `${options.version === 'latest' ? 'The latest version' : `Version ${options.version}`} of ${packageName} on ${options.registry} does not list the keyword ${keyword} in its package.json. ${required}, so it did not install ${packageName}. Nothing was changed.`,
               fix: `Check the package name. ${maintainer}`,
             };
       case 'not-found':
@@ -589,6 +591,41 @@ export function errorInitTargetPackageNotVerified(
       ...takenAsPackageNameMeta(true),
     },
   });
+}
+
+/**
+ * The database package ties each version to a release through its peer dependency on
+ * `@prisma/orm-toolchain`, and no published version accepts the toolchain that is running. Any
+ * version installed would bring a second toolchain, so init stops before it installs anything.
+ */
+export function errorInitTargetPackageReleaseNotFound(options: {
+  readonly packageName: string;
+  readonly toolchainVersion: string;
+  readonly registry: string;
+  readonly newest: { readonly version: string; readonly toolchainRange: string };
+  /** The package is in no list, so the value was taken as a package name. */
+  readonly unlisted: boolean;
+}): CliStructuredError {
+  const { packageName, toolchainVersion, newest } = options;
+  return new CliStructuredError(
+    'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
+    `No version of ${packageName} works with this prisma`,
+    {
+      ...explainUnlisted(options.unlisted, packageName, {
+        why: `This prisma runs @prisma/orm-toolchain ${toolchainVersion}, and no version of ${packageName} on ${options.registry} accepts it as a peer dependency. Its newest version, ${newest.version}, accepts @prisma/orm-toolchain ${newest.toolchainRange}. Any version init installed would bring a second copy of @prisma/orm-toolchain beside the one prisma uses, so it installed nothing. Nothing was changed.`,
+        fix: `Run \`prisma orm init\` from a prisma whose @prisma/orm-toolchain ${packageName} accepts: \`npm view prisma dist-tags\` lists the published versions, and \`npm view prisma@<version> dependencies\` names the toolchain each one uses.`,
+      }),
+      docsUrl: docsUrlFor('CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND'),
+      meta: {
+        packageName,
+        toolchainVersion,
+        registry: options.registry,
+        newestVersion: newest.version,
+        newestToolchainRange: newest.toolchainRange,
+        ...takenAsPackageNameMeta(options.unlisted),
+      },
+    },
+  );
 }
 
 /**

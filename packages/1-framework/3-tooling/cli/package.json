@@ -111,7 +111,8 @@
     }
   },
   "imports": {
-    "#cli-telemetry-sender": "@internal/cli-telemetry/sender"
+    "#cli-telemetry-sender": "@internal/cli-telemetry/sender",
+    "#toolchain-manifest": "./package.json"
   },
   "engines": {
     "node": ">=24"

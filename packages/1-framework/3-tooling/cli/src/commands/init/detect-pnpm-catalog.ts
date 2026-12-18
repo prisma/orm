@@ -32,7 +32,7 @@ export interface PnpmCatalogScanResult {
  * Implements FR7.3 / Spec Decision 8 (honour-and-warn): when `init` runs
  * inside a pnpm workspace whose catalog overrides one of the packages it
  * installs, surface a structured warning so the user knows the catalog
- * version (not the published `latest`) is what ended up in their
+ * version (not the one init asked for) is what ended up in their
  * `node_modules`. pnpm itself does this silently; the warning closes the
  * "looks fine, must be wrong version six months later" gap.
  *

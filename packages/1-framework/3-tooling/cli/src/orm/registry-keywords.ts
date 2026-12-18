@@ -1,6 +1,6 @@
 import { type } from 'arktype';
 import { redactUrlCredentials } from '../utils/url-credentials';
-import { pinnedToolchain, type ReleaseVersion, releaseVersionOf } from './init-release';
+import { type ReleaseVersion, releaseVersionOf } from './init-release';
 import { keywordsOf } from './package-manifest';
 
 /** What asking the registry for the latest version of a package gave. `registry` is the URL asked, without credentials. */
@@ -10,14 +10,15 @@ export type RegistryLookup =
   | { readonly kind: 'lookup-failed'; readonly registry: string; readonly cause: string };
 
 /**
- * Reads the `keywords` of the latest version of a package from the registry `env` names. Rejects
- * with the signal's reason when `signal` aborts.
+ * Reads the `keywords` of version `spec` of a package (a version, or a dist-tag such as `latest`) from
+ * the registry `env` names. Rejects with the signal's reason when `signal` aborts.
  */
 export type LookUpRegistryKeywords = (
   packageName: string,
   options: {
     readonly env: Readonly<Record<string, string | undefined>>;
     readonly signal: AbortSignal;
+    readonly spec: string;
   },
 ) => Promise<RegistryLookup>;
 
@@ -37,6 +38,8 @@ export const REGISTRY_PACKUMENT_LIMIT_BYTES = 64 * 1024 * 1024;
 const ABBREVIATED_PACKUMENT = 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8';
 
 const Packument = type({ name: 'string', versions: 'Record<string, unknown>' });
+
+const DistTags = type('Record<string, string>');
 
 class ManifestTooLarge extends Error {}
 
@@ -160,10 +163,7 @@ type ManifestLookup =
 function lookUpManifest(
   packageName: string,
   spec: string,
-  options: {
-    readonly env: Readonly<Record<string, string | undefined>>;
-    readonly signal: AbortSignal;
-  },
+  options: LookupOptions,
 ): Promise<ManifestLookup> {
   return lookUpDocument(
     `${packageName.replace('/', '%2F')}/${encodeURIComponent(spec)}`,
@@ -176,12 +176,16 @@ function lookUpManifest(
   );
 }
 
+interface LookupOptions {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly signal: AbortSignal;
+  /** One time limit shared by several reads; each read gets its own when absent. */
+  readonly deadline?: AbortSignal;
+}
+
 async function lookUpDocument(
   path: string,
-  options: {
-    readonly env: Readonly<Record<string, string | undefined>>;
-    readonly signal: AbortSignal;
-  },
+  options: LookupOptions,
   request: DocumentRequest,
   validate: (body: unknown) => Record<string, unknown> | string,
 ): Promise<ManifestLookup> {
@@ -194,9 +198,13 @@ async function lookUpDocument(
     cause: redactUrlCredentials(cause),
   });
 
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), REGISTRY_LOOKUP_TIMEOUT_MILLIS);
-  const signal = AbortSignal.any([options.signal, timeout.signal]);
+  const own = new AbortController();
+  const timer =
+    options.deadline === undefined
+      ? setTimeout(() => own.abort(), REGISTRY_LOOKUP_TIMEOUT_MILLIS)
+      : undefined;
+  const timeout = options.deadline ?? own.signal;
+  const signal = AbortSignal.any([options.signal, timeout]);
   let answer: Awaited<ReturnType<typeof readDocument>>;
   try {
     answer = await readDocument(url, signal, request);
@@ -204,7 +212,7 @@ async function lookUpDocument(
     if (options.signal.aborted) {
       throw options.signal.reason;
     }
-    if (timeout.signal.aborted) {
+    if (timeout.aborted) {
       return failed(
         `the registry did not answer within ${REGISTRY_LOOKUP_TIMEOUT_MILLIS / 1000} seconds`,
       );
@@ -237,7 +245,7 @@ async function lookUpDocument(
 }
 
 export const lookUpRegistryKeywords: LookUpRegistryKeywords = async (packageName, options) => {
-  const lookup = await lookUpManifest(packageName, 'latest', options);
+  const lookup = await lookUpManifest(packageName, options.spec, options);
   return lookup.kind === 'read'
     ? { kind: 'read', registry: lookup.registry, keywords: keywordsOf(lookup.manifest) }
     : lookup;
@@ -286,14 +294,14 @@ export interface PublishedPackage {
 }
 
 /**
- * The version of `packageName` from the release of the running `prisma`, `cliVersion`: the
- * registry's manifest of that `prisma` names the toolchain it pins, and the package's published
- * versions name the toolchain each belongs with. Rejects with the signal's reason when `signal`
- * aborts.
+ * The version of `packageName` that belongs to the release of the running toolchain,
+ * `toolchainVersion`: the newest whose `@prisma/orm-toolchain` peer admits it. The versions behind
+ * the package's dist-tags are read first; the whole list of versions only when none of them admits
+ * it. Every read shares one time limit. Rejects with the signal's reason when `signal` aborts.
  */
 export type LookUpReleaseVersion = (
   packageName: string,
-  cliVersion: string,
+  toolchainVersion: string,
   options: {
     readonly env: Readonly<Record<string, string | undefined>>;
     readonly signal: AbortSignal;
@@ -302,38 +310,88 @@ export type LookUpReleaseVersion = (
 
 export const lookUpReleaseVersion: LookUpReleaseVersion = async (
   packageName,
-  cliVersion,
+  toolchainVersion,
   options,
 ) => {
-  const cli = await lookUpManifest('prisma', cliVersion, options);
-  const toolchain = cli.kind === 'read' ? pinnedToolchain(cli.manifest['dependencies']) : undefined;
-  if (toolchain === undefined) return { kind: 'unknown' };
-  const packument = await lookUpDocument(
-    packageName.replace('/', '%2F'),
-    options,
-    { accept: ABBREVIATED_PACKUMENT, limit: REGISTRY_PACKUMENT_LIMIT_BYTES },
-    (body) => {
-      const read = Packument(body);
-      return read instanceof type.errors ? read.summary : read;
-    },
-  );
-  if (packument.kind !== 'read') return { kind: 'unknown' };
-  const versions = packument.manifest['versions'];
-  const published =
-    typeof versions === 'object' && versions !== null
-      ? Object.fromEntries(
-          Object.entries(versions).map(([version, manifest]) => [
-            version,
-            stringRecord(
-              typeof manifest === 'object' && manifest !== null
-                ? Reflect.get(manifest, 'peerDependencies')
-                : undefined,
-            ),
-          ]),
-        )
-      : {};
-  return releaseVersionOf(published, toolchain);
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), REGISTRY_LOOKUP_TIMEOUT_MILLIS);
+  const shared: LookupOptions = { ...options, deadline: limit.signal };
+  const name = packageName.replace('/', '%2F');
+  try {
+    const tags = await lookUpDocument(
+      `-/package/${name}/dist-tags`,
+      shared,
+      MANIFEST_REQUEST,
+      (body) => {
+        const read = DistTags(body);
+        return read instanceof type.errors ? read.summary : read;
+      },
+    );
+    if (tags.kind !== 'read') return unread(packageName, tags);
+    const tagged = [...new Set(Object.values(tags.manifest).filter(isString))];
+    const manifests = await Promise.all(
+      tagged.map((version) => lookUpManifest(packageName, version, shared)),
+    );
+    const failed = manifests.find((manifest) => manifest.kind !== 'read');
+    if (failed !== undefined) return unread(packageName, failed);
+    const fromTags = releaseVersionOf(
+      Object.fromEntries(
+        manifests.flatMap((manifest) =>
+          manifest.kind === 'read' && typeof manifest.manifest['version'] === 'string'
+            ? [[manifest.manifest['version'], stringRecord(manifest.manifest['peerDependencies'])]]
+            : [],
+        ),
+      ),
+      toolchainVersion,
+    );
+    if (fromTags.kind !== 'none-admits') return fromTags;
+    const packument = await lookUpDocument(
+      name,
+      shared,
+      { accept: ABBREVIATED_PACKUMENT, limit: REGISTRY_PACKUMENT_LIMIT_BYTES },
+      (body) => {
+        const read = Packument(body);
+        return read instanceof type.errors ? read.summary : read;
+      },
+    );
+    if (packument.kind !== 'read') return unread(packageName, packument);
+    const versions = packument.manifest['versions'];
+    const match = releaseVersionOf(
+      typeof versions === 'object' && versions !== null
+        ? Object.fromEntries(
+            Object.entries(versions).map(([version, manifest]) => [
+              version,
+              stringRecord(
+                typeof manifest === 'object' && manifest !== null
+                  ? Reflect.get(manifest, 'peerDependencies')
+                  : undefined,
+              ),
+            ]),
+          )
+        : {},
+      toolchainVersion,
+    );
+    return match.kind === 'none-admits' ? { ...match, registry: packument.registry } : match;
+  } finally {
+    clearTimeout(timer);
+  }
 };
+
+function unread(
+  packageName: string,
+  lookup: Exclude<ManifestLookup, { readonly kind: 'read' }>,
+): ReleaseVersion {
+  return {
+    kind: 'unread',
+    registry: lookup.registry,
+    cause:
+      lookup.kind === 'not-found' ? `the registry has no package ${packageName}` : lookup.cause,
+  };
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
 
 function stringRecord(value: unknown): Readonly<Record<string, string>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

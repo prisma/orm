@@ -12,7 +12,8 @@ import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   noRegistryLookup,
   noRegistryPeersLookup,
-  unknownRelease,
+  noToolchainPeer,
+  RUNNING_TOOLCHAIN,
 } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
@@ -25,7 +26,8 @@ const commands: MountedTree = {
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
     lookUpRegistryPeers: noRegistryPeersLookup,
-    lookUpReleaseVersion: unknownRelease,
+    lookUpReleaseVersion: noToolchainPeer,
+    readToolchainVersion: () => RUNNING_TOOLCHAIN,
   }),
 };
 

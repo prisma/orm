@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { releaseVersionOf } from '../../src/orm/init-release';
-import { lookUpReleaseVersion } from '../../src/orm/registry-keywords';
+import {
+  lookUpReleaseVersion,
+  REGISTRY_LOOKUP_TIMEOUT_MILLIS,
+  REGISTRY_PACKUMENT_LIMIT_BYTES,
+} from '../../src/orm/registry-keywords';
 
 const TOOLCHAIN = '@prisma/orm-toolchain';
 
@@ -32,29 +36,66 @@ describe('releaseVersionOf', () => {
     ).toEqual({ kind: 'found', version: '8.1.0-ea.1' });
   });
 
-  it('finds none for a release the package has no version of', () => {
+  it('finds none for a release the package has no version of, naming its newest', () => {
     expect(
-      releaseVersionOf({ '8.0.0-rc.44': { [TOOLCHAIN]: '8.0.0-rc.44' } }, '8.0.0-rc.45'),
-    ).toEqual({ kind: 'none-admits' });
+      releaseVersionOf(
+        {
+          '8.0.0-rc.43': { [TOOLCHAIN]: '8.0.0-rc.43' },
+          '8.0.0-rc.44': { [TOOLCHAIN]: '8.0.0-rc.44' },
+        },
+        '8.0.0-rc.45',
+      ),
+    ).toEqual({
+      kind: 'none-admits',
+      newest: { version: '8.0.0-rc.44', toolchainRange: '8.0.0-rc.44' },
+    });
   });
 
-  it('cannot tell for a package that names no toolchain peer', () => {
+  it('ties no version to a release for a package that names no toolchain peer', () => {
     expect(releaseVersionOf({ '1.0.0': { pg: '^8.0.0' } }, '8.0.0-rc.45')).toEqual({
-      kind: 'unknown',
+      kind: 'no-toolchain-peer',
     });
   });
 });
 
 describe('lookUpReleaseVersion', () => {
-  const requested: string[] = [];
+  const REGISTRY = 'https://registry.npmjs.org';
+  const TAGS_URL = `${REGISTRY}/-/package/@prisma%2Form-postgres/dist-tags`;
+  const PACKUMENT_URL = `${REGISTRY}/@prisma%2Form-postgres`;
+  const requested: { readonly url: string; readonly accept: string | null }[] = [];
 
-  function registry(documents: Readonly<Record<string, unknown>>): void {
-    vi.stubGlobal('fetch', async (url: string | URL) => {
-      requested.push(String(url));
-      const body = documents[String(url)];
-      return body === undefined
-        ? new Response('{}', { status: 404 })
-        : new Response(JSON.stringify(body), { status: 200 });
+  type Answer = () => Promise<Response>;
+
+  function json(body: unknown): Answer {
+    return async () => new Response(JSON.stringify(body), { status: 200 });
+  }
+
+  function manifestAt(version: string, toolchainRange: string): Answer {
+    return json({
+      name: '@prisma/orm-postgres',
+      version,
+      peerDependencies: { [TOOLCHAIN]: toolchainRange },
+    });
+  }
+
+  /** A body that sends its first bytes and then nothing more. */
+  function stalled(): Answer {
+    return async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"name":'));
+          },
+        }),
+        { status: 200 },
+      );
+  }
+
+  function registry(answers: Readonly<Record<string, Answer>>): void {
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      requested.push({ url: String(url), accept: new Headers(init?.headers).get('accept') });
+      const answer = answers[String(url)];
+      return answer === undefined ? new Response('{}', { status: 404 }) : answer();
     });
   }
 
@@ -62,38 +103,144 @@ describe('lookUpReleaseVersion', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     requested.length = 0;
   });
 
-  it("reads the toolchain the running prisma pins, then the package's version from that release", async () => {
+  it("finds the release's version among the versions the dist-tags name, without the full list", async () => {
     registry({
-      'https://registry.npmjs.org/prisma/8.0.0-rc.45': {
-        name: 'prisma',
-        version: '8.0.0-rc.45',
-        dependencies: { [TOOLCHAIN]: '8.0.0-rc.29' },
-      },
-      'https://registry.npmjs.org/@prisma%2Form-postgres': {
+      [TAGS_URL]: json({ latest: '8.0.0-rc.28', next: '8.0.0-rc.29', dev: '8.0.0-rc.30-dev.3' }),
+      [`${PACKUMENT_URL}/8.0.0-rc.28`]: manifestAt('8.0.0-rc.28', '8.0.0-rc.28'),
+      [`${PACKUMENT_URL}/8.0.0-rc.29`]: manifestAt('8.0.0-rc.29', '8.0.0-rc.29'),
+      [`${PACKUMENT_URL}/8.0.0-rc.30-dev.3`]: manifestAt('8.0.0-rc.30-dev.3', '8.0.0-rc.30-dev.3'),
+    });
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.29', options)).toEqual({
+      kind: 'found',
+      version: '8.0.0-rc.29',
+    });
+    expect(requested.map(({ url }) => url)).not.toContain(PACKUMENT_URL);
+  });
+
+  it('reads the abbreviated list of every version when no dist-tag admits the running toolchain', async () => {
+    registry({
+      [TAGS_URL]: json({ latest: '8.0.0-rc.28' }),
+      [`${PACKUMENT_URL}/8.0.0-rc.28`]: manifestAt('8.0.0-rc.28', '8.0.0-rc.28'),
+      [PACKUMENT_URL]: json({
         name: '@prisma/orm-postgres',
         versions: {
+          '8.0.0-rc.27': { peerDependencies: { [TOOLCHAIN]: '8.0.0-rc.27' } },
           '8.0.0-rc.28': { peerDependencies: { [TOOLCHAIN]: '8.0.0-rc.28' } },
-          '8.0.0-rc.29': { peerDependencies: { [TOOLCHAIN]: '8.0.0-rc.29' } },
-          '8.0.0-rc.30': { peerDependencies: { [TOOLCHAIN]: '8.0.0-rc.30' } },
         },
+      }),
+    });
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.27', options)).toEqual({
+      kind: 'found',
+      version: '8.0.0-rc.27',
+    });
+    expect(requested.find(({ url }) => url === PACKUMENT_URL)?.accept).toMatch(
+      /^application\/vnd\.npm\.install-v1\+json/,
+    );
+  });
+
+  it('names the registry and the newest version when no version admits the running toolchain', async () => {
+    registry({
+      [TAGS_URL]: json({ latest: '8.0.0-rc.28' }),
+      [`${PACKUMENT_URL}/8.0.0-rc.28`]: manifestAt('8.0.0-rc.28', '8.0.0-rc.28'),
+      [PACKUMENT_URL]: json({
+        name: '@prisma/orm-postgres',
+        versions: { '8.0.0-rc.28': { peerDependencies: { [TOOLCHAIN]: '8.0.0-rc.28' } } },
+      }),
+    });
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', options)).toEqual({
+      kind: 'none-admits',
+      registry: REGISTRY,
+      newest: { version: '8.0.0-rc.28', toolchainRange: '8.0.0-rc.28' },
+    });
+  });
+
+  it('reads no full list for a package whose tagged versions name no toolchain peer', async () => {
+    registry({
+      [TAGS_URL]: json({ latest: '1.0.0' }),
+      [`${PACKUMENT_URL}/1.0.0`]: json({ name: '@prisma/orm-postgres', version: '1.0.0' }),
+    });
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', options)).toEqual({
+      kind: 'no-toolchain-peer',
+    });
+    expect(requested.map(({ url }) => url)).not.toContain(PACKUMENT_URL);
+  });
+
+  it('says the registry could not be read when an answer is not JSON', async () => {
+    registry({ [TAGS_URL]: async () => new Response('<html>proxy login</html>', { status: 200 }) });
+
+    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', options)).toEqual({
+      kind: 'unread',
+      registry: REGISTRY,
+      cause: expect.stringMatching(/^the registry's answer is not a package manifest/),
+    });
+  });
+
+  it('says the registry could not be read when the list of versions is larger than the limit', async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    registry({
+      [TAGS_URL]: json({ latest: '8.0.0-rc.28' }),
+      [`${PACKUMENT_URL}/8.0.0-rc.28`]: manifestAt('8.0.0-rc.28', '8.0.0-rc.28'),
+      [PACKUMENT_URL]: async () => {
+        let sent = 0;
+        return new Response(
+          new ReadableStream({
+            pull(controller) {
+              sent += chunk.byteLength;
+              controller.enqueue(chunk);
+              if (sent > REGISTRY_PACKUMENT_LIMIT_BYTES) controller.close();
+            },
+          }),
+          { status: 200 },
+        );
       },
     });
 
     expect(await lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', options)).toEqual({
-      kind: 'found',
-      version: '8.0.0-rc.29',
+      kind: 'unread',
+      registry: REGISTRY,
+      cause: `the registry's answer is larger than ${REGISTRY_PACKUMENT_LIMIT_BYTES / 1024 / 1024} MiB`,
     });
   });
 
-  it('cannot tell when the running prisma is not on the registry, as for a preview build', async () => {
-    registry({});
+  it('gives every read one time limit together', async () => {
+    vi.useFakeTimers();
+    registry({
+      [TAGS_URL]: async () => {
+        await new Promise((resolve) => setTimeout(resolve, REGISTRY_LOOKUP_TIMEOUT_MILLIS - 1));
+        return new Response(JSON.stringify({ latest: '8.0.0-rc.28' }), { status: 200 });
+      },
+      [`${PACKUMENT_URL}/8.0.0-rc.28`]: stalled(),
+    });
 
-    expect(await lookUpReleaseVersion('@prisma/orm-postgres', '0.0.0-pr.123.abc', options)).toEqual(
-      { kind: 'unknown' },
-    );
-    expect(requested).toEqual(['https://registry.npmjs.org/prisma/0.0.0-pr.123.abc']);
+    const pending = lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', options);
+    await vi.advanceTimersByTimeAsync(REGISTRY_LOOKUP_TIMEOUT_MILLIS);
+
+    expect(await pending).toEqual({
+      kind: 'unread',
+      registry: REGISTRY,
+      cause: `the registry did not answer within ${REGISTRY_LOOKUP_TIMEOUT_MILLIS / 1000} seconds`,
+    });
+  });
+
+  it('rethrows the reason when the run is cancelled', async () => {
+    registry({ [TAGS_URL]: stalled() });
+    const run = new AbortController();
+    const reason = new DOMException('cancelled', 'AbortError');
+
+    const pending = lookUpReleaseVersion('@prisma/orm-postgres', '8.0.0-rc.45', {
+      env: {},
+      signal: run.signal,
+    });
+    run.abort(reason);
+
+    await expect(pending).rejects.toBe(reason);
   });
 });

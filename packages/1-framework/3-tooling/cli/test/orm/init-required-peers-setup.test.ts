@@ -73,6 +73,18 @@ function forSetup(
 }
 
 describe('the list the printed Prisma 6 setup names', () => {
+  it("reads the facade at its version from the running toolchain's release, not at latest", async () => {
+    await requiredPeersForSetup({
+      facadeVersion: async () => '8.0.0-rc.29',
+      cwd: projectDir,
+      providedByCli: new Set(),
+      signal: never,
+      readPublished,
+    })('@prisma/orm-mongo');
+
+    expect(asked[0]).toBe('@prisma/orm-mongo@8.0.0-rc.29');
+  });
+
   it('reads the published manifests of a facade that is not installed, each level at once', async () => {
     const list = await forSetup()('@prisma/orm-mongo');
 

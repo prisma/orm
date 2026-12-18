@@ -24,7 +24,7 @@ function lookUp(
   env: Readonly<Record<string, string | undefined>> = {},
   signal: AbortSignal = new AbortController().signal,
 ) {
-  return lookUpRegistryKeywords(packageName, { env, signal });
+  return lookUpRegistryKeywords(packageName, { env, signal, spec: 'latest' });
 }
 
 /** A body that sends its first bytes and then nothing more. */
@@ -249,6 +249,20 @@ describe('lookUpRegistryKeywords', () => {
     run.abort(reason);
 
     await expect(pending).rejects.toBe(reason);
+  });
+});
+
+describe('lookUpRegistryKeywords at a version', () => {
+  it('reads the keywords of the version init installs, not latest', async () => {
+    answer(manifest({ name: 'acmedb', version: '2.1.0', keywords: ['prisma-orm-extension'] }));
+
+    await lookUpRegistryKeywords('acmedb', {
+      env: {},
+      signal: new AbortController().signal,
+      spec: '2.1.0',
+    });
+
+    expect(requested.map(({ url }) => url)).toEqual(['https://registry.npmjs.org/acmedb/2.1.0']);
   });
 });
 

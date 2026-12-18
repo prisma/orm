@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initConfigFile } from '../../src/commands/init/contract-entry';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
+import type { ReleaseVersion } from '../../src/orm/init-release';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
 import {
   type LookUpRegistryKeywords,
@@ -17,7 +18,7 @@ import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
-import { noRegistryPeersLookup, unknownRelease } from '../utils/registry-keywords';
+import { noRegistryPeersLookup, RUNNING_TOOLCHAIN } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const UNLISTED = 'prisma-orm-somedb';
@@ -28,13 +29,16 @@ let installs: (readonly string[])[];
 let loaded: string[];
 let installsFail: boolean;
 let lookups: string[];
+let keywordSpecs: string[];
+let release: ReleaseVersion;
 let registryAnswer: RegistryLookup;
 
 const REGISTRY = 'https://registry.example.test';
 const KEYWORD = 'prisma-orm-extension';
 
-const fakeRegistryLookup: LookUpRegistryKeywords = async (packageName) => {
+const fakeRegistryLookup: LookUpRegistryKeywords = async (packageName, { spec }) => {
   lookups.push(packageName);
+  keywordSpecs.push(spec);
   return registryAnswer;
 };
 
@@ -52,6 +56,8 @@ beforeEach(() => {
   installs = [];
   loaded = [];
   installsFail = false;
+  keywordSpecs = [];
+  release = { kind: 'no-toolchain-peer' };
   lookups = [];
   registryAnswer = { kind: 'read', registry: REGISTRY, keywords: ['database', KEYWORD] };
 });
@@ -87,7 +93,8 @@ function harness(
       importFromProject: loadModule,
       lookUpRegistryKeywords,
       lookUpRegistryPeers: noRegistryPeersLookup,
-      lookUpReleaseVersion: unknownRelease,
+      lookUpReleaseVersion: async () => release,
+      readToolchainVersion: () => RUNNING_TOOLCHAIN,
     }),
   };
   return createTestCli({
@@ -132,6 +139,24 @@ const starter = (target: string) => [
 ];
 
 describe('init with a facade that is in no list', () => {
+  it(
+    "checks the keyword of the version it installs from the running toolchain's release",
+    async () => {
+      release = { kind: 'found', version: '2.1.0' };
+
+      const run = await harness(await unlistedPackage()).run(starter(UNLISTED), {
+        cwd: projectDir,
+      });
+
+      expect({ exitCode: run.exitCode, keywordSpecs, firstInstall: installs[0] }).toEqual({
+        exitCode: 0,
+        keywordSpecs: ['2.1.0'],
+        firstInstall: ['add', `${UNLISTED}@2.1.0`, 'dotenv'],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
   it(
     'installs the package and dotenv first, and the drivers its contribution names later',
     async () => {

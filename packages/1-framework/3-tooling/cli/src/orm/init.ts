@@ -30,6 +30,7 @@ import {
   writeDependencyLines,
 } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
+import { readRunningToolchainVersion } from './init-release';
 import {
   installedCliDependencies,
   installedCliVersion,
@@ -168,6 +169,8 @@ export interface InitCommandDependencies {
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly lookUpRegistryPeers: LookUpRegistryPeers;
   readonly lookUpReleaseVersion: LookUpReleaseVersion;
+  /** The version of the `@prisma/orm-toolchain` running init; `undefined` outside a published toolchain. */
+  readonly readToolchainVersion: () => string | undefined;
 }
 
 export const createInitCommand = (injected: InitCommandDependencies) =>
@@ -244,6 +247,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       };
 
       const cliSpecifier = `prisma@${ctx.cli.version}`;
+      const toolchainVersion = injected.readToolchainVersion();
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
       let inputs: ResolvedInitInputs;
       try {
@@ -260,7 +264,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             importFromProject: injected.importFromProject,
             lookUpRegistryKeywords: injected.lookUpRegistryKeywords,
             lookUpReleaseVersion: injected.lookUpReleaseVersion,
-            cliVersion: ctx.cli.version,
+            toolchainVersion,
             signal: ctx.signal,
           }),
           checkPrisma7Source: createPrisma7SourceCheck({
@@ -277,7 +281,8 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             readPublished: (name, spec, signal) =>
               injected.lookUpRegistryPeers(name, spec, { env: ctx.env, signal }),
             facadeVersion: async (name, signal) => {
-              const release = await injected.lookUpReleaseVersion(name, ctx.cli.version, {
+              if (toolchainVersion === undefined) return undefined;
+              const release = await injected.lookUpReleaseVersion(name, toolchainVersion, {
                 env: ctx.env,
                 signal,
               });
@@ -585,4 +590,5 @@ export const initCommand = createInitCommand({
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
   lookUpReleaseVersion,
+  readToolchainVersion: readRunningToolchainVersion,
 });
