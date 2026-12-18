@@ -209,7 +209,7 @@ A `warn` diagnostic on a `prisma orm init --target … --authoring …` run in a
 
 ### CLI.INIT_PRISMA7_CONFIG_COLLISION
 
-`prisma.config.*` is a Prisma 7 config (it evaluated with no `$prismaConfig` marker) while a `prisma7.config.*` also exists. Init renames the Prisma 7 config to `prisma7.config.*` so Prisma 8 can write its own, and cannot rename onto an existing file. On the Prisma 7 path of `prisma orm init` this is an error: nothing is written, and it maps to init exit code 2 (PRECONDITION), with the payload `prismaConfigPath`, `prisma7ConfigPath`. When init only detects the Prisma 7 project, before anything asks it to rename the config, it is a `warn` diagnostic: the run goes on, the summary names both files, and there is no payload.
+`prisma.config.*` is a Prisma 7 config (it evaluated with no `$prismaConfig` marker) while a `prisma7.config.*` also exists. Init renames the Prisma 7 config to `prisma7.config.*` so Prisma 8 can write its own, and cannot rename onto an existing file. Init reports this only on the Prisma 7 path of `prisma orm init`, which `--from-prisma7-schema` or a yes to the Prisma 7 question starts, and there it is an error: nothing is written, and it maps to init exit code 2 (PRECONDITION), with the payload `prismaConfigPath`, `prisma7ConfigPath`. When the user declines the Prisma 7 question, or passes `--target` and `--authoring` for a starter, init renames nothing and does not report it.
 
 ### CLI.INIT_PRISMA7_CONFIG_IMPORT_NOT_FOUND
 
@@ -217,7 +217,10 @@ A `warn` diagnostic on the Prisma 7 path of `prisma orm init`: the Prisma 7 conf
 
 ### CLI.INIT_PRISMA7_CONFIG_UNREADABLE
 
-`prisma orm init` found a Prisma 7 project whose `prisma.config.*` or `prisma7.config.*` exists but failed to evaluate (typically a Prisma 7 config importing `prisma/config` in a checkout whose dependencies are not installed). On the Prisma 7 path, when `prisma.config.*` is the file, this is an error: init cannot tell whether the file is Prisma 7's, to rename, or its own, to replace, so it refuses rather than overwrite it. The fix is to install the project's dependencies so the config evaluates, or rename it to `prisma7.config.<ext>` by hand; when a `prisma7.config.*` already exists, init leaves `prisma.config.*` alone and the fix is to install the dependencies and fix the error in it instead. Nothing is written. The error maps to init exit code 2 (PRECONDITION), with the payload `path`, `why`, `prisma7ConfigPath` (`null` when none exists). Otherwise it is a `warn` diagnostic: init assumes the default schema path, or reads it from the `prisma7.config.*` beside an unreadable `prisma.config.*`, and goes on. The summary names the file and the error; there is no payload. An unreadable `prisma7.config.*` is only ever a warning, because init never writes it. The normal path is unaffected: without the flag or a yes to the Prisma 7 question, the file is treated as it is today.
+`prisma orm init` found a Prisma 7 project whose `prisma.config.*` or `prisma7.config.*` exists but failed to evaluate (typically a Prisma 7 config importing `prisma/config` in a checkout whose dependencies are not installed). Init reports it only on the Prisma 7 path, which `--from-prisma7-schema` or a yes to the Prisma 7 question starts. When the user declines the Prisma 7 question, or passes `--target` and `--authoring` for a starter, init does not report it, and the file is treated as it is today. On the Prisma 7 path:
+
+- When `prisma.config.*` is the file, it is an error: init cannot tell whether the file is Prisma 7's, to rename, or its own, to replace, so it refuses rather than overwrite it. The fix is to install the project's dependencies so the config evaluates, or rename it to `prisma7.config.<ext>` by hand; when a `prisma7.config.*` already exists, init leaves `prisma.config.*` alone and the fix is to install the dependencies and fix the error in it instead. Nothing is written. The error maps to init exit code 2 (PRECONDITION), with the payload `path`, `why`, `prisma7ConfigPath` (`null` when none exists).
+- When `prisma7.config.*` is the file, which init never writes, it is a `warn` diagnostic: init assumes the default schema path and goes on. The summary names the file and the error; there is no payload.
 
 ### CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED
 
@@ -305,7 +308,7 @@ Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `missing`, `lis
 
 ### CLI.INIT_REQUIRED_PEERS_UNREAD
 
-A `warn` diagnostic on a `prisma orm init` run in a Prisma 6 project: init could not read a package's peer dependencies from the registry, so the printed install command leaves out the packages it needs as required peers. After installing that package, add each package its `package.json` lists under `peerDependencies`, at the range listed there. The run still exits `0`. Payload: none.
+A `warn` diagnostic on a `prisma orm init` run in a Prisma 6 project: init could not read a package's peer dependencies from the registry, so the printed install command leaves out the packages it needs as required peers. After installing that package, add each package its `package.json` lists under `peerDependencies`, at the range listed there. It is reported only with the `CLI.INIT_PRISMA6_SCHEMA_FOUND` refusal that prints the setup, so the run exits `2`. Payload: none.
 
 ### CLI.INIT_REQUIRED_PEER_INSTALLED_AT_ANOTHER_VERSION
 
@@ -356,7 +359,7 @@ Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `installCommand
 
 ### CLI.INIT_TSCONFIG_UPDATED
 
-An `info` diagnostic on a completed `prisma orm init` run: the project already had a `tsconfig.json`, and init merged the compiler options it needs into it, keeping the options the project had. Payload: none.
+An `info` diagnostic on a completed `prisma orm init` run: the project already had a `tsconfig.json`, and init merged the compiler options the scaffold needs into it. It sets `resolveJsonModule` to `true`, replacing a `false`, and adds `node` to `types`, keeping the entries already there. It sets `module` to `preserve` and `moduleResolution` to `bundler`, replacing the project's values, unless the project already uses a pair the scaffold typechecks under, which it keeps: `bundler` with `preserve` or `esnext`, or, when `package.json` says `"type": "module"`, `node16` with `node18` or `node20`, or `nodenext` with `nodenext`, `node18` or `node20`. Every other option, and the file's comments and formatting, stay as they were. Payload: none.
 
 ### CLI.INIT_USER_ABORTED
 
