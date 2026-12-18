@@ -38,6 +38,7 @@ export {
   model,
   now,
   rel,
+  sort,
   sql,
   unbound,
 } from '@internal/sql-contract-ts/contract-builder';

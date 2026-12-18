@@ -17,6 +17,7 @@ import type {
   TargetPackRef,
 } from '@internal/framework-components/components';
 import type { StorageType } from '@internal/framework-components/ir';
+import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import type { IndexTypeRegistration } from '@internal/sql-contract/index-types';
 import type {
   AggregateTypesFromDescriptors,
@@ -852,15 +853,46 @@ type DeclaredIndexConstraints<Definition, ModelName extends ModelNames<Definitio
     : readonly [];
 
 // An index constraint's type is a union of its arms (fields or expression, with or without a type), so each reading below takes the whole constraint rather than distributing over the arms.
+type IndexFieldNameOf<Field> = Field extends { readonly field: infer Name extends string }
+  ? Name
+  : Field;
+
+type IndexFieldNamesOf<Fields> = { readonly [K in keyof Fields]: IndexFieldNameOf<Fields[K]> };
+
+type IndexColumnNameOf<Column> = Column extends { readonly name: infer Name extends string }
+  ? Name
+  : Column;
+
+type IndexColumnNamesOf<Columns> = { readonly [K in keyof Columns]: IndexColumnNameOf<Columns[K]> };
+
+type SortedIndexColumnOf<ColumnName, Field> = Field extends unknown
+  ? {
+      readonly [Key in keyof ({ readonly name: ColumnName } & Omit<Field, 'field'>)]: ({
+        readonly name: ColumnName;
+      } & Omit<Field, 'field'>)[Key];
+    }
+  : never;
+
+type IndexColumnsOfFields<Fields, ColumnNames> = {
+  readonly [K in keyof Fields]: Fields[K] extends string
+    ? ColumnNames[K & keyof ColumnNames]
+    : SortedIndexColumnOf<ColumnNames[K & keyof ColumnNames], Fields[K]>;
+};
+
 type IndexColumns<Definition, ModelName extends ModelNames<Definition>, Constraint> = [
   Constraint,
 ] extends [{ readonly fields?: infer Fields }]
-  ? Present<Fields> extends infer Defined extends readonly string[]
+  ? IndexFieldNamesOf<Present<Fields>> extends infer Defined extends readonly string[]
     ? [Defined] extends [never]
       ? readonly []
       : number extends Defined['length']
-        ? readonly string[]
-        : FieldNamesToColumnNames<Definition, ModelName, Defined>
+        ? Present<Fields> extends readonly string[]
+          ? readonly string[]
+          : readonly IndexColumn[]
+        : IndexColumnsOfFields<
+            Present<Fields>,
+            FieldNamesToColumnNames<Definition, ModelName, Defined>
+          >
     : readonly []
   : readonly [];
 
@@ -920,7 +952,7 @@ type IndexNameOf<Constraint> = [Constraint] extends [{ readonly name?: infer Nam
 type IndexNamedByPrefix<Definition, ModelName extends ModelNames<Definition>, Constraint> = {
   readonly name: string;
   readonly prefix: [IndexNameOf<Constraint>] extends [never]
-    ? `${ModelTableName<Definition, ModelName>}_${JoinColumns<IndexColumns<Definition, ModelName, Constraint>>}_idx`
+    ? `${ModelTableName<Definition, ModelName>}_${JoinColumns<IndexColumnNamesOf<IndexColumns<Definition, ModelName, Constraint>>>}_idx`
     : IndexNameOf<Constraint>;
 };
 
@@ -1125,7 +1157,7 @@ type PlainDeclaredIndexColumnsOf<
     readonly options: undefined;
     readonly partial: false;
   }
-    ? IndexColumns<Definition, ModelName, Constraints[K]>
+    ? IndexColumnNamesOf<IndexColumns<Definition, ModelName, Constraints[K]>>
     : never;
 }[number];
 

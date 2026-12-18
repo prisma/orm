@@ -84,7 +84,10 @@ import type {
   SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
-import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import {
+  capabilityUnavailableMessage,
+  indexNullsOrderUnavailableMessage,
+} from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type {
   LoweredPackEntity,
@@ -136,6 +139,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
 import { compareStrings } from './compare-strings';
+import { modelConstraintSortDiagnostics } from './constraint-sort';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
 import { type DeprecatedTypeNameWarner, deprecatedTypeNameWarner } from './deprecated-type-names';
@@ -860,6 +864,12 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         blockPrimaryKeyDeclared = true;
         continue;
       }
+      const sortRefusals = modelConstraintSortDiagnostics(modelAttribute, input.sources);
+      if (sortRefusals.length > 0) {
+        diagnostics.push(...sortRefusals);
+        blockPrimaryKeyDeclared = true;
+        continue;
+      }
       const node = modelAttribute.node;
       const parsed = interpretModelAttribute({
         node,
@@ -903,6 +913,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       continue;
     }
     if (modelAttribute.name === 'unique') {
+      const sortRefusals = modelConstraintSortDiagnostics(modelAttribute, input.sources);
+      if (sortRefusals.length > 0) {
+        diagnostics.push(...sortRefusals);
+        continue;
+      }
       const node = modelAttribute.node;
       const parsed = interpretModelAttribute({
         node,
@@ -957,6 +972,16 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         diagnostics,
       });
       if (parsed === undefined) {
+        continue;
+      }
+      const nullsRefusals = indexNullsPlacementDiagnostics(
+        parsed.fields ?? [],
+        model.name,
+        input.capabilities,
+        source,
+      );
+      if (nullsRefusals.length > 0) {
+        diagnostics.push(...nullsRefusals);
         continue;
       }
       let columnNames: readonly IndexColumn[] | undefined;
@@ -3254,6 +3279,27 @@ export function interpretPslDocumentToSqlContract(
   };
 
   return ok(patchedContract);
+}
+
+function indexNullsPlacementDiagnostics(
+  fields: readonly (string | TypedFuncCall)[],
+  modelName: string,
+  capabilities: readonly string[] | undefined,
+  source: DiagnosticSource,
+): readonly PslDiagnostic[] {
+  const capability = `${DATABASE}.indexNullsOrder`;
+  if (capabilities === undefined || capabilities.includes(capability)) return [];
+  return fields.flatMap((element) =>
+    typeof element === 'string' || element.args['nulls'] === undefined
+      ? []
+      : [
+          {
+            code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
+            message: indexNullsOrderUnavailableMessage(modelName, indexFieldName(element)),
+            ...source.at(element.span),
+          },
+        ],
+  );
 }
 
 function indexColumnOf(element: string | TypedFuncCall, columnName: string): IndexColumn {
