@@ -1,6 +1,6 @@
 # Queries that reach other contract spaces
 
-Status: design, not built. Building it is planned for after 8.0. Three small changes are needed before 8.0 so that it can be added in an 8.x release; they are in [What must change before 8.0](#what-must-change-before-80).
+Status: a draft, not agreed. The syntax, `use` and `@@expose`, is one option among others. Two bug fixes are needed before 8.0 whatever the design becomes; they are in [What must change before 8.0](#what-must-change-before-80).
 
 ## At a glance
 
@@ -324,7 +324,7 @@ The repository's rule is that work does not add to the framework domain, `packag
 | `0-foundation/contract` | The `Contract` type gains `exposes` and `uses`; validation of both; `canonicalization.ts`, whose list of root keys is fixed; the exposure hash beside the storage hash; an entity coordinate with an optional use |
 | `1-core/config` | `spaces` in the config type; `composedExtensionContracts` becomes `composedSpaceContracts` |
 | `1-core/framework-components` | `ContractSpace` gains the space id for folder spaces |
-| `2-authoring/psl-parser`, `psl-printer` | The `use` declaration, `as` and its model list; reserving `use` and `expose` (before 8.0, below) |
+| `2-authoring/psl-parser`, `psl-printer` | The `use` declaration, `as` and its model list |
 | `3-tooling/config-loader` | Resolving `spaces` entries and folder configs into one list |
 | `3-tooling/emitter` | Typing uses in `contract.d.ts`; a relation into a used model typed as a relation |
 | `3-tooling/cli` | The aggregate loader built from composed spaces; pinning folder spaces; writing exposure hashes on every database command |
@@ -365,7 +365,6 @@ The glossary gains entries for contract space, space id, composition, exposure, 
 | `RUNTIME.SPACE_CONTRACT_MISMATCH` | A registered contract's space id differs from its key in `spaces`, or the key is the main contract's own space |
 | `RUNTIME.SPACE_IS_EXTENSION` | A key in `spaces` is the id of an extension in the stack |
 | `ORM.USE_READ_ONLY` | A write to a model used for reading only, from the ORM or the SQL builder |
-| `PSL.RESERVED_NAME` | An extension contributes a block or attribute under a reserved name (before 8.0, below) |
 | `ORM.RELATION_OTHER_SPACE` | Following a relation into a space the contract does not use (before 8.0, below) |
 
 ## What must change before 8.0
@@ -387,13 +386,14 @@ From 8.0.0, an application must upgrade to any later 8.x with no change to its c
 | `ContractSignatureReader` | `readSignature(queryable)` | A new optional member; targets without it are not asked about other spaces. |
 | The cache middleware's key | Storage hash, SQL, parameters | Also the exposure hashes of uses a plan touches; unchanged for plans that touch none. The key is not specified behaviour. |
 
-Three things cannot wait:
+Two things cannot wait. Both are bugs in 8.0 as it stands, and both are needed whatever this design becomes:
 
-1. **Reserve the PSL names `use` and `expose`.** Today an extension may register a top-level block named `use` or a model attribute named `@@expose`. If one does during 8.x, then adding either as a built-in name later would stop that extension loading, and with it every application that uses it, which the compatibility policy forbids. Before 8.0, the parser reserves `use` as a top-level keyword and `expose` as a model attribute name, and refuses either as a contributed name when the stack is assembled (`PSL.RESERVED_NAME`, a new check). A PSL source that writes `use` or `@@expose` gets the parser's existing error for an unknown declaration or attribute until the feature gives them meaning. The TypeScript builder needs no reservation: `defineContract`'s options and the model builder's methods are ours, and packages cannot add to them.
-2. **Type a relation into another space as `never` in the TypeScript builder too.** A contract written in TypeScript and passed to the client without emitting (`postgres<typeof contract>({ contract })`) types such a relation as the general `ContractRelation` (`BuiltRelation` in `packages/2-sql-family/2-authoring/contract-ts/src/contract-types.ts`). Checked on 2026-12-17 with a type check and one run against a mocked driver, using a relation into the Supabase extension's space: `db.orm.public.Profile.include('user')` compiles, `user` gets a type that means nothing, and the call throws `Model "AuthUser" has no field "id" the contract names`, with no error code, before any SQL is sent. In this design the relation is `never` until its model is used. The builder must type it `never` before 8.0, with a type test for both ways of using a contract, so that code which compiles in 8.0 keeps its meaning.
-3. **Refuse to follow a relation into another space at run time.** The ORM resolves a relation's target by namespace and model and ignores `to.space`. If the application has its own model with that namespace and name, following the relation, from JavaScript, through a cast, or in the TypeScript flow above, silently reads the application's table and returns wrong rows. Before 8.0, the ORM refuses to follow a relation whose target carries a space, with `ORM.RELATION_OTHER_SPACE`, at the point the relation is followed: `include`, a relation filter, or a nested write. It must not refuse where it resolves relations (`resolveModelRelations`), because that runs for every query on the model, and `Order.all()` works today. The feature later narrows the refusal to spaces the contract does not use.
+1. **Type a relation into another space as `never` in the TypeScript builder too.** A contract written in TypeScript and passed to the client without emitting (`postgres<typeof contract>({ contract })`) types such a relation as the general `ContractRelation` (`BuiltRelation` in `packages/2-sql-family/2-authoring/contract-ts/src/contract-types.ts`). Checked on 2026-12-17 with a type check and one run against a mocked driver, using a relation into the Supabase extension's space: `db.orm.public.Profile.include('user')` compiles, `user` gets a type that means nothing, and the call throws `Model "AuthUser" has no field "id" the contract names`, with no error code, before any SQL is sent. In this design the relation is `never` until its model is used. The builder must type it `never` before 8.0, with a type test for both ways of using a contract, so that code which compiles in 8.0 keeps its meaning.
+2. **Refuse to follow a relation into another space at run time.** The ORM resolves a relation's target by namespace and model and ignores `to.space`. If the application has its own model with that namespace and name, following the relation, from JavaScript, through a cast, or in the TypeScript flow above, silently reads the application's table and returns wrong rows. Before 8.0, the ORM refuses to follow a relation whose target carries a space, with `ORM.RELATION_OTHER_SPACE`, at the point the relation is followed: `include`, a relation filter, or a nested write. It must not refuse where it resolves relations (`resolveModelRelations`), because that runs for every query on the model, and `Order.all()` works today. The feature later narrows the refusal to spaces the contract does not use.
 
-All three are small. None changes what an 8.0 application emits.
+Both are small, and neither changes what an 8.0 application emits.
+
+We considered reserving the PSL words `use` and `expose` before 8.0, so that no extension could claim them during 8.x. We decided against it: the syntax is not agreed, the risk that an extension claims either word is small, and if one does, the feature can choose another word.
 
 ## Alternatives considered
 
