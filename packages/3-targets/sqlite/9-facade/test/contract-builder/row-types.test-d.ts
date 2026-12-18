@@ -25,7 +25,7 @@ const contract = defineContract(
           id: field.column({ codecId: 'sqlite/integer@1' }).id(),
           label: field.column(type.sql.Varchar(50)),
           note: field.column(type.sql.Varchar(50)).optional(),
-          count: field.column(type.BigIntNumber()),
+          count: field.column(type.IntegerNumber()),
           seen: field.column(type.DateTime()),
           score: field.column({ codecId: 'sqlite/real@1' }),
           at: field.column({ codecId: 'sqlite/datetime@1' }),

@@ -4,7 +4,7 @@ import {
   instantiateAuthoringTypeConstructor,
 } from '@internal/framework-components/authoring';
 import { describe, expect, it } from 'vitest';
-import { postgresDeprecatedScalarTypes } from '../../src/core/type-constructors';
+import { postgresExplicitTypes } from '../../src/core/type-constructors';
 import { testBuildContext } from './build-context';
 import { buildModels, type ColumnShape, fieldText, INT_COLUMN, table } from './print-support';
 
@@ -99,29 +99,44 @@ describe('contract print writes a scalar column as the convenience type it becom
 });
 
 describe('contract print never writes a deprecated alias', () => {
+  const { inferred: _int2Inferred, ...int2 } = postgresExplicitTypes.Int2;
+  const { inferred: _varcharInferred, ...varchar } = postgresExplicitTypes.Varchar;
+  const deprecatedAliases: Record<string, AuthoringTypeConstructorDescriptor> = {
+    Short: { ...int2, deprecated: { replacement: 'Int2' } },
+    VarText: { ...varchar, deprecated: { replacement: 'Varchar' } },
+  };
   const stack = testBuildContext();
   const aliasesFirst: SqlPslBuildContext = {
     ...stack,
     authoringContributions: {
       ...stack.authoringContributions,
-      type: { ...postgresDeprecatedScalarTypes, ...stack.authoringContributions.type },
+      type: { ...deprecatedAliases, ...stack.authoringContributions.type },
+    },
+  };
+  const aliasesFirstNoneInferred: SqlPslBuildContext = {
+    ...aliasesFirst,
+    authoringContributions: {
+      ...aliasesFirst.authoringContributions,
+      type: { ...aliasesFirst.authoringContributions.type, Int2: int2, Varchar: varchar },
     },
   };
   const representativeArgs: Record<string, number> = { length: 12, precision: 10, scale: 2 };
 
-  it.each(Object.entries<AuthoringTypeConstructorDescriptor>(postgresDeprecatedScalarTypes))(
-    'prints the codec of %s without naming an alias, wherever the aliases are declared',
+  it.each(Object.entries(deprecatedAliases))(
+    'prints the codec of %s without naming an alias, wherever the aliases are declared and whether or not its type is marked inferred',
     (_alias, descriptor) => {
       const args = (descriptor.args ?? []).map((arg) => representativeArgs[arg.name ?? '']);
-      const printed = [[], args].map((written) => {
-        const output = instantiateAuthoringTypeConstructor(descriptor, written);
-        const dataType = stack.dataTypes.dataTypeOfCodec(output.codecId);
-        if (dataType === undefined) throw new Error(`no data type for ${output.codecId}`);
-        return printedType({ ...output, dataType, nullable: false }, aliasesFirst);
-      });
+      const printed = [aliasesFirst, aliasesFirstNoneInferred].flatMap((context) =>
+        [[], args].map((written) => {
+          const output = instantiateAuthoringTypeConstructor(descriptor, written);
+          const dataType = stack.dataTypes.dataTypeOfCodec(output.codecId);
+          if (dataType === undefined) throw new Error(`no data type for ${output.codecId}`);
+          return printedType({ ...output, dataType, nullable: false }, context);
+        }),
+      );
       for (const text of printed) {
         expect(text).toEqual(expect.stringMatching(/\S/));
-        expect(Object.keys(postgresDeprecatedScalarTypes)).not.toContain(text?.split('(')[0]);
+        expect(Object.keys(deprecatedAliases)).not.toContain(text?.split('(')[0]);
       }
     },
   );

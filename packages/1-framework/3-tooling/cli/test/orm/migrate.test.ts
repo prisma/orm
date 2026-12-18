@@ -179,7 +179,7 @@ function ormConfig(cwd: string, overrides: Record<string, unknown> = {}): Record
 function appliedSuccess(): Record<string, unknown> {
   return {
     migrationsApplied: 2,
-    signatureHash: C2,
+    signature: { storageHash: C2 },
     applied: [
       {
         spaceId: 'app',
@@ -406,7 +406,7 @@ describe('migrate', () => {
 
     it('keeps the code of the error that stopped the ref write', async () => {
       const cwd = await buildProject();
-      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: C1 }));
+      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signature: { storageHash: C1 } }));
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
@@ -563,7 +563,7 @@ describe('migrate', () => {
     it('warns when the store has no snapshot for the hash the database ended at', async () => {
       const cwd = await buildProject();
       await storeSnapshot(cwd, C2);
-      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: C1 }));
+      mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signature: { storageHash: C1 } }));
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
 
@@ -661,7 +661,9 @@ describe('migrate', () => {
       async function projectWithDbRef(): Promise<string> {
         const cwd = await buildProject();
         await writeRef(refsDirOf(cwd), 'db', { hash: C2, invariants: [] });
-        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: EMPTY }));
+        mocks.migrate.mockResolvedValue(
+          ok({ ...appliedSuccess(), signature: { storageHash: EMPTY } }),
+        );
         return cwd;
       }
 
@@ -696,7 +698,9 @@ describe('migrate', () => {
 
       it('says nothing when there is no db ref', async () => {
         const cwd = await buildProject();
-        mocks.migrate.mockResolvedValue(ok({ ...appliedSuccess(), signatureHash: EMPTY }));
+        mocks.migrate.mockResolvedValue(
+          ok({ ...appliedSuccess(), signature: { storageHash: EMPTY } }),
+        );
 
         const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', '@empty'], {
           cwd,
@@ -1020,6 +1024,51 @@ describe('migrate', () => {
       ok: false,
       error: { code: 'MIGRATION.TARGET_UNSUPPORTED' },
     });
+  });
+
+  it("says in --json that the records Prisma keeps for itself were brought up to date before a failure that is not the runner's", async () => {
+    const cwd = await buildProject();
+    mocks.bringPrismaContractSpaceUpToDate.mockResolvedValueOnce({
+      outcome: 'applied',
+      operationsExecuted: 1,
+    });
+    mocks.migrate.mockResolvedValue(
+      notOk(
+        buildPathNotFoundFailure(
+          'app',
+          EMPTY_CONTRACT_HASH,
+          C2,
+          { from: DEFAULT, to: reference(C2) },
+          { cwd, configPath: undefined, dbGiven: false },
+        ),
+      ),
+    );
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.PATH_UNREACHABLE', meta: { prismaContractSpaceApplied: true } },
+    });
+  });
+
+  it('says nothing of the records Prisma keeps for itself in --json when it did not change them', async () => {
+    const cwd = await buildProject();
+    mocks.migrate.mockResolvedValue(
+      notOk(
+        buildPathNotFoundFailure(
+          'app',
+          EMPTY_CONTRACT_HASH,
+          C2,
+          { from: DEFAULT, to: reference(C2) },
+          { cwd, configPath: undefined, dbGiven: false },
+        ),
+      ),
+    );
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(JSON.stringify(run.envelope)).not.toContain('prismaContractSpaceApplied');
   });
 
   it('maps an unreachable path to its migration code', async () => {

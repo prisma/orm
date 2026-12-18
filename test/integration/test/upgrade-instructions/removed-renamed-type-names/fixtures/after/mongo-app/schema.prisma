@@ -1,0 +1,7 @@
+// use prisma-8
+
+model Event {
+  id    ObjectId @id @map("_id")
+  total Int64BigInt
+  count Int64Number
+}

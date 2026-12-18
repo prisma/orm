@@ -162,6 +162,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'abc',
         signatureDiverged: false,
         signatureHash: 'abc',
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe('Up to date');
@@ -174,6 +175,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'deadbeef',
         signatureDiverged: false,
         signatureHash: 'signature',
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to deadbeef`');
@@ -187,9 +189,25 @@ describe('buildStatusHeadline', () => {
         refName: 'production',
         signatureDiverged: false,
         signatureHash: 'signature',
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to production`');
+  });
+
+  it('advises db migrate only for an empty database when the database has no signature', () => {
+    expect(
+      buildStatusHeadline({
+        pendingCount: 2,
+        targetHash: 'deadbeef',
+        signatureDiverged: false,
+        signatureHash: undefined,
+        unsigned: true,
+        invocation: undefined,
+      }),
+    ).toBe(
+      '2 pending — the database has no contract signature; if it is empty, run `{bin} db migrate --to deadbeef`',
+    );
   });
 
   it('reports divergence when the signature is not in the on-disk graph', () => {
@@ -199,6 +217,7 @@ describe('buildStatusHeadline', () => {
         targetHash: 'b'.repeat(64),
         signatureDiverged: true,
         signatureHash: 'a'.repeat(64),
+        unsigned: false,
         invocation: undefined,
       }),
     ).toBe("The database's contract signature aaaaaaaaaaaa is not in the on-disk migration graph");

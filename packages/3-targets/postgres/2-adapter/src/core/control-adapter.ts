@@ -7,9 +7,11 @@ import {
 } from '@internal/contract/types';
 import {
   errorDatabasePoliciesReadFailed,
+  errorLedgerReadFailed,
   errorSignatureReadFailed,
   errorSignatureRowCorrupt,
   rethrowSignatureReadError,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import {
@@ -230,16 +232,30 @@ const INSUFFICIENT_PRIVILEGE_SQLSTATE = '42501';
 interface PrismaTableRead {
   readonly location: string;
   readonly records: string;
+  readonly refused: (options: {
+    readonly why: string;
+    readonly space: string | undefined;
+    readonly fix: string;
+    readonly cause: unknown;
+  }) => Error;
 }
 
 const SIGNATURES_READ: PrismaTableRead = {
   location: POSTGRES_SIGNATURES_TABLE,
   records: 'the contract signatures',
+  refused: ({ space, ...rest }) =>
+    errorSignatureReadFailed({
+      ...rest,
+      space: space ?? APP_SPACE_ID,
+      signatureLocation: POSTGRES_SIGNATURES_TABLE,
+    }),
 };
 
 const LEDGER_READ: PrismaTableRead = {
   location: POSTGRES_LEDGER_TABLE,
   records: 'the migrations applied to the database',
+  refused: (options) =>
+    errorLedgerReadFailed({ ...options, ledgerLocation: POSTGRES_LEDGER_TABLE }),
 };
 
 /** The grants a role needs to read `table`, as the server's refusal names them; both when its message is not recognised, for example in another language. */
@@ -261,17 +277,16 @@ function missingReadGrants(
 async function withReadAdvice<T>(
   table: PrismaTableRead,
   operation: () => Promise<T>,
-  space: string,
+  space: string | undefined,
 ): Promise<T> {
   try {
     return await operation();
   } catch (error) {
     if (SqlQueryError.is(error) && error.sqlState === INSUFFICIENT_PRIVILEGE_SQLSTATE) {
       const grants = missingReadGrants(table, error.message);
-      throw errorSignatureReadFailed({
+      throw table.refused({
         why: `The role that runs this command may not read the table ${table.location}, which records ${table.records}: ${error.message}`,
         space,
-        signatureLocation: table.location,
         fix: `Grant the role that runs this command ${grants.text}, or run the command as a role that has ${grants.count === 1 ? 'it' : 'them'}.`,
         cause: error,
       });
@@ -559,21 +574,15 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads per-migration ledger rows from `prisma.ledger` in apply order. Probes the catalogues for the table first so a fresh database without the ledger table returns `[]` instead of raising "relation does not exist"; a role that may not read the table gets `CONTRACT.SIGNATURE_READ_FAILED`, whose advice names `prisma.ledger` and the grant the role needs.
+   * Reads per-migration ledger rows from `prisma.ledger` in apply order. Probes the catalogues for the table first so a fresh database without the ledger table returns `[]` instead of raising "relation does not exist"; a role that may not read the table gets `CONTRACT.LEDGER_READ_FAILED`, whose advice names `prisma.ledger` and the grant the role needs.
    */
   async readLedger(
     driver: SqlControlDriverInstance<'postgres'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', signatureLocation: POSTGRES_LEDGER_TABLE };
-    return withSignatureReadErrorHandling(
-      () =>
-        withReadAdvice(
-          LEDGER_READ,
-          () => this.readLedgerResult(driver, space),
-          ledgerContext.space,
-        ),
-      ledgerContext,
+    return withLedgerReadErrorHandling(
+      () => withReadAdvice(LEDGER_READ, () => this.readLedgerResult(driver, space), space),
+      { space, ledgerLocation: POSTGRES_LEDGER_TABLE },
     );
   }
 

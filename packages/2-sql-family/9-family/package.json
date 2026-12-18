@@ -14,6 +14,7 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
+    "@internal/config": "workspace:8.0.0-rc.29",
     "@internal/contract": "workspace:8.0.0-rc.29",
     "@internal/contract-authoring": "workspace:8.0.0-rc.29",
     "@internal/emitter": "workspace:8.0.0-rc.29",
@@ -59,6 +60,7 @@
     "src"
   ],
   "exports": {
+    "./connection-capabilities": "./dist/connection-capabilities.mjs",
     "./contract-entry": "./dist/contract-entry.mjs",
     "./control": "./dist/control.mjs",
     "./control-adapter": "./dist/control-adapter.mjs",

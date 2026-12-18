@@ -138,6 +138,8 @@ Errors raised while a migration is authored or emitted use the same `MIGRATION.`
 - **CONTRACT.SIGNATURE_MISSING**: DB not stamped with contract signature
 - **CONTRACT.SIGNATURE_MISMATCH**: contract hash the database is signed with differs from app
 - **CONTRACT.CAPABILITIES_NOT_PROVIDED**: the client's connection does not provide a `conn.` capability the contract requires (a warning)
+- **CONTRACT.CAPABILITIES_NOT_REQUIRED**: the client's connection provides a `conn.` capability the contract does not require, so the features that need it are unavailable (a warning)
+- **CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED**: the contract a command loads requires no `conn.` capability, so the features that need the connection are unavailable (a warning)
 - **CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED**: `db verify` or `db sign` found that the database's version does not provide a `db.` capability the contract requires
 - **MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED**: the same finding, from the migration commands
 - **ORM.CAPABILITY_MISSING**: a feature was used without the capability it needs. `ORM` is a namespace that [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) added to the list above

@@ -716,6 +716,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/family-sql',
           entry: 'family',
           subpaths: [
+            'connection-capabilities',
             'contract-entry',
             'control',
             'control-adapter',

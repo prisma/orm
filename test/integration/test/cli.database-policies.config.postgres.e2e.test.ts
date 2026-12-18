@@ -199,7 +199,7 @@ withTempDir(({ createTempDir }) => {
 
           expect(errorOf(migrated)).toMatchObject({
             code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-            summary: "The database's policies cannot be read",
+            summary: "The database's policies are not valid",
             why: expect.stringContaining(
               'The policies the database records are not a valid policy declaration',
             ),

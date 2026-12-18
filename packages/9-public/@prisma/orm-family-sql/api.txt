@@ -1504,9 +1504,10 @@
 ./contract/index-types: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
 ./contract/normal-form: const normalizeSqlStorage: NormalizeStorage
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
+./contract/required-capabilities: function besideTheContractPath(path: string): string
 ./contract/required-capabilities: function capabilitiesBlockMissing(lists: readonly string[]): string
 ./contract/required-capabilities: function capabilitiesBlockSource(lists: readonly string[]): string
-./contract/required-capabilities: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
+./contract/required-capabilities: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, path: string, lists: readonly string[]): Required
 ./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract/required-capabilities: interface RequiredCapabilitiesFix
@@ -1845,6 +1846,7 @@
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
 ./contract: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
+./contract: function besideTheContractPath(path: string): string
 ./contract: function buildSqlSchemaQualifiedView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSchemaQualifiedView<TContract>
 ./contract: function buildSqlSingleNamespaceView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSingleNamespaceView<TContract>
 ./contract: function capabilitiesBlockMissing(lists: readonly string[]): string
@@ -1872,7 +1874,7 @@
 ./contract: function renderSqlCatalogText<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function renderSqlTypeName<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function requireSqlExpression(value: unknown, what: string): SqlExpression
-./contract: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
+./contract: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, path: string, lists: readonly string[]): Required
 ./contract: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract: function resolveColumnValueObject(storage: Pick<StorageBase, 'namespaces'>, column: { readonly reference: EntityCoordinate<'storage', 'valueObject'>; readonly nullable: boolean; readonly many: false | { readonly elementNullable: boolean; }; }, codecs: CodecDescriptors): ResolvedColumnValueObject
@@ -2124,6 +2126,8 @@
 ./errors: class SqlQueryError, readonly required property table: string | undefined
 ./errors: class SqlQueryError, static readonly required property ERROR_NAME: "SqlQueryError"
 ./errors: class SqlQueryError, static required method is(error: unknown): error is SqlQueryError
+./family/connection-capabilities: function warnWhenNoConnectionCapability(config: ContractConfig, driverList: string, place: CapabilityListPlace, path: string): ContractConfig
+./family/connection-capabilities: type CapabilityListPlace = { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string; } | { readonly kind: 'block'; } | { readonly kind: 'blockOrSourceOptions'; readonly module: string; } | { readonly kind: 'defineContract'; readonly module: string; } | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string; }
 ./family/contract-entry: class RequiredCapabilitiesList extends TsExpression
 ./family/contract-entry: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
 ./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
@@ -2212,7 +2216,7 @@
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
 ./family/control: function ensureNoSpaceDeclaresReservedName<TTargetDetails>(perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>, reserved: PrismaReservedNames): void
 ./family/control: function errorPrismaTablesAtEarlierContract(locations: PrismaTablesLocations, releaseCandidateTablesFound?: readonly string[]): CliStructuredError
-./family/control: function errorPrismaTablesMissing(options: { readonly missing: readonly string[]; readonly locations: PrismaTablesLocations; readonly signatureLocation: string; }): CliStructuredError
+./family/control: function errorPrismaTablesMissing(options: PrismaTablesMissing): CliStructuredError
 ./family/control: function extractCodecControlHooks(descriptors: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>): Map<string, CodecControlHooks>
 ./family/control: function fieldEventStorage(field: { readonly namespaceId: string; readonly tableName: string; readonly columnName: string; }): SubjectStorage
 ./family/control: function fieldOfColumn(contract: ContractWithDomain, table: string, column: string): MigrationSubject | undefined
@@ -2233,8 +2237,7 @@
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
-./family/control: function prismaTablesMissingSummary(missing: readonly string[]): string
-./family/control: function prismaTablesMissingWhy(locations: PrismaTablesLocations): string
+./family/control: function prismaTablesMissingFailure(options: PrismaTablesMissing): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING'; }
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
@@ -2390,6 +2393,10 @@
 ./family/control: interface PrismaTablesLocations
 ./family/control: interface PrismaTablesLocations, readonly required property location: string
 ./family/control: interface PrismaTablesLocations, readonly required property releaseCandidateLocation: string
+./family/control: interface PrismaTablesMissing
+./family/control: interface PrismaTablesMissing, readonly required property locations: PrismaTablesLocations
+./family/control: interface PrismaTablesMissing, readonly required property missing: readonly string[]
+./family/control: interface PrismaTablesMissing, readonly required property signatureLocation: string
 ./family/control: interface RequiredColumn
 ./family/control: interface RequiredColumn, readonly required property column: string
 ./family/control: interface RequiredColumn, readonly required property reason: RowsWithoutValue['reason']
@@ -2740,7 +2747,7 @@
 ./family/pack: export default = const sqlFamilyPack: typeof sqlFamilyPackBase & { readonly __dataTypeArguments?: { readonly 'sql/expression': { readonly argument: SqlExpression; readonly parameter: string; }; }; }
 ./family/pack: function idGeneratorFunctionBindings(codecs: { readonly text: readonly string[]; readonly uuid?: readonly string[]; }): readonly GeneratorFunctionContribution[]
 ./family/pack: function sqlIntegerArgumentGeneratorFunctions(input: { readonly integer: DataTypeId; }): readonly [{ readonly name: "uuid"; readonly signature: (dataTypes: DataTypeSupport) => { readonly documentation: "Generates a UUID when a value is not supplied."; readonly positional: readonly [{ readonly key: "version"; readonly type: OptionalArgType<4 | 7, AttributeCtx, ArgType<4 | 7, AttributeCtx>>; readonly documentation: "The UUID version: `4` or `7`. Defaults to `4`."; }]; }; readonly bindings: readonly []; }, { readonly name: "cuid"; readonly signature: (dataTypes: DataTypeSupport) => { readonly documentation: "Generates a CUID2 identifier when a value is not supplied."; readonly positional: readonly [{ readonly key: "version"; readonly type: ArgType<2, AttributeCtx>; readonly documentation: "The CUID version. Only `2` is supported."; }]; }; readonly bindings: readonly []; }, { readonly name: "nanoid"; readonly signature: (dataTypes: DataTypeSupport) => { readonly documentation: "Generates a Nano ID when a value is not supplied."; readonly positional: readonly [{ readonly key: "size"; readonly type: OptionalArgType<number, AttributeCtx, ArgType<number, AttributeCtx>>; readonly documentation: "The identifier length, from `2` through `255`. Defaults to 21."; }]; }; readonly bindings: readonly []; }]
-./family/pack: function sqlTargetTypeConstructors<const SizeType extends string>(input: { readonly sizeType: SizeType; }): { readonly sql: { readonly Varchar: { readonly kind: "typeConstructor"; readonly documentation: "Variable-length text with a required maximum character length."; readonly args: readonly [{ readonly kind: "value"; readonly dataType: SizeType; readonly name: "length"; }]; readonly output: { readonly codecId: "sql/varchar@1"; readonly typeParams: { readonly length: { readonly kind: "arg"; readonly index: 0; }; }; }; }; readonly String: { readonly deprecated: { readonly replacement: "sql.Varchar"; }; readonly kind: "typeConstructor"; readonly documentation: "Variable-length text with a required maximum character length."; readonly args: readonly [{ readonly kind: "value"; readonly dataType: SizeType; readonly name: "length"; }]; readonly output: { readonly codecId: "sql/varchar@1"; readonly typeParams: { readonly length: { readonly kind: "arg"; readonly index: 0; }; }; }; }; readonly Char: { readonly kind: "typeConstructor"; readonly documentation: "Fixed-length text with a required character length."; readonly args: readonly [{ readonly kind: "value"; readonly dataType: SizeType; readonly name: "length"; }]; readonly output: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: { readonly kind: "arg"; readonly index: 0; }; }; }; }; }; }
+./family/pack: function sqlTargetTypeConstructors<const SizeType extends string>(input: { readonly sizeType: SizeType; }): { readonly sql: { readonly Varchar: { readonly kind: "typeConstructor"; readonly documentation: "Variable-length text with a required maximum character length."; readonly args: readonly [{ readonly kind: "value"; readonly dataType: SizeType; readonly name: "length"; }]; readonly output: { readonly codecId: "sql/varchar@1"; readonly typeParams: { readonly length: { readonly kind: "arg"; readonly index: 0; }; }; }; }; readonly Char: { readonly kind: "typeConstructor"; readonly documentation: "Fixed-length text with a required character length."; readonly args: readonly [{ readonly kind: "value"; readonly dataType: SizeType; readonly name: "length"; }]; readonly output: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: { readonly kind: "arg"; readonly index: 0; }; }; }; }; }; }
 ./family/psl-build: function generatorCallsFor(input: { readonly executionDefault: ExecutionMutationDefaultPhases; readonly field: GeneratorFunctionField; readonly list: boolean; readonly generatorFunctions: GeneratorFunctionRegistry; }): GeneratorCallsResult
 ./family/psl-build: function inferColumnTypes(input: { readonly tables: readonly IntrospectedTable[]; readonly constructors: InferredTypeConstructors; readonly authoringTypes: AuthoringTypeNamespace; readonly dataTypes: DataTypeSupport; readonly isEnumColumn: (column: SqlColumnIR) => boolean; readonly readsDefault: ColumnTypeReadsDefault | undefined; }): Promise<ColumnTypeOf>
 ./family/psl-build: function inferredTypeConstructors(input: { readonly authoringTypes: AuthoringTypeNamespace; readonly codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>; readonly dataTypeLookup: DataTypeLookup; }): InferredTypeConstructors
@@ -4951,6 +4958,7 @@
 ./runtime: interface RuntimeExecutionOptions, readonly optional property verifyContractSignature?: VerifyContractSignatureOption
 ./runtime: interface RuntimeOptions, readonly optional property closeRefusal?: CloseRefusal | undefined
 ./runtime: interface RuntimeOptions, readonly optional property ownsDriver?: boolean | undefined
+./runtime: interface RuntimeOptions, readonly optional property reportsConnectionCapabilities?: boolean | undefined
 ./runtime: interface RuntimeOptions, readonly required property adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>
 ./runtime: interface RuntimeOptions, readonly required property context: ExecutionContext<TContract>
 ./runtime: interface RuntimeOptions, readonly required property driver: SqlDriver<unknown>
