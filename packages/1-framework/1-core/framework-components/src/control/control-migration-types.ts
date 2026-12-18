@@ -533,6 +533,12 @@ export interface RowsWithoutValue {
   readonly rows: number;
   /** The position of the operation in the operations of the failing space's plan. */
   readonly operationIndex: number;
+  /**
+   * Set when the target's `dataTransform` takes an `invariantId`, so code can run in a migration that
+   * starts and ends at the same contract: `db migrate` runs one only for an invariant the ref it goes
+   * to requires.
+   */
+  readonly invariantDataTransform?: true;
 }
 
 interface FailedTypeChangeOf {

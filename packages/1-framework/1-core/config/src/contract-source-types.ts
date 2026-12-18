@@ -114,6 +114,8 @@ export interface PslContractSourceProvider extends ContractSourceProviderBase {
   readonly parserOptions?: PslParserOptions;
   /** The capability mixins this source's schema can include. Every tool that binds the source's files passes these to the binder. */
   readonly capabilityMixins?: readonly CapabilityMixin[];
+  /** Whether the config lists the contract's required capabilities beside the schema's path, so the schema may not list them in a `capabilities` block too. `contract infer` then writes no block. */
+  readonly requiredCapabilitiesInConfig?: boolean;
 }
 
 export interface TypeScriptContractSourceProvider extends ContractSourceProviderBase {

@@ -9,10 +9,9 @@ import {
   type AuthoringEntityTypeNamespace,
   isAuthoringEntityTypeDescriptor,
 } from '@internal/framework-components/authoring';
-import {
-  capabilityKeysDeclaredBy,
-  type TargetBoundComponentDescriptor,
-  type TargetDescriptor,
+import type {
+  TargetBoundComponentDescriptor,
+  TargetDescriptor,
 } from '@internal/framework-components/components';
 import type {
   ContractSignatureDestination,
@@ -26,10 +25,10 @@ import type {
   MigrationPlanOperation,
   OperationPreview,
   OperationPreviewCapable,
-  ProvidedCapabilitiesCapable,
   PslContractBuildCapable,
   PslContractDocument,
   PslContractInferCapable,
+  PslContractInferOptions,
   SchemaDiffIssue,
   SchemaViewCapable,
   SpaceSignOutcome,
@@ -225,7 +224,6 @@ export interface SqlControlFamilyInstance
   extends ControlFamilyInstance<'sql', SqlSchemaIRNode>,
     SchemaViewCapable<SqlSchemaIRNode>,
     PslContractInferCapable<SqlSchemaIRNode>,
-    ProvidedCapabilitiesCapable<SqlSchemaIRNode>,
     PslContractBuildCapable<Contract<SqlStorage>>,
     OperationPreviewCapable,
     SqlFamilyInstanceState {
@@ -288,7 +286,10 @@ export interface SqlControlFamilyInstance
     readonly contract?: unknown;
   }): Promise<SqlSchemaIRNode>;
 
-  inferPslContract(schemaIR: SqlSchemaIRNode): Promise<PslDocumentAst>;
+  inferPslContract(
+    schemaIR: SqlSchemaIRNode,
+    options?: PslContractInferOptions,
+  ): Promise<PslDocumentAst>;
 
   lowerAst(
     ast: AnyQueryAst | DdlNode,
@@ -638,10 +639,6 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     SqlControlTargetDescriptor<TTargetId, unknown>,
     'reading the optional target-descriptor databaseCapabilitiesNotProvided hook'
   >(target).databaseCapabilitiesNotProvided;
-  const targetDatabaseCapabilitiesProvided = blindCast<
-    SqlControlTargetDescriptor<TTargetId, unknown>,
-    'reading the optional target-descriptor databaseCapabilitiesProvided hook'
-  >(target).databaseCapabilitiesProvided;
   // The target's nodeKind → granularity classifier, resolved on demand by the
   // verdict and by the instance's `classifySubjectGranularity` method below —
   // never stamped onto an issue. Read lazily for the same
@@ -1099,7 +1096,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       return getControlAdapter().introspect(options.driver, options.contract);
     },
 
-    async inferPslContract(schemaIR: SqlSchemaIRNode): Promise<PslDocumentAst> {
+    async inferPslContract(
+      schemaIR: SqlSchemaIRNode,
+      options?: PslContractInferOptions,
+    ): Promise<PslDocumentAst> {
       if (!targetInferPslContract) {
         throw sqlFamilyError(
           'CONTRACT.INFER_UNSUPPORTED',
@@ -1111,16 +1111,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           },
         );
       }
-      return targetInferPslContract(schemaIR, pslBuildContext, describedContracts);
-    },
-
-    providedCapabilities(schemaIR: SqlSchemaIRNode): readonly string[] | undefined {
-      if (!targetDatabaseCapabilitiesProvided) return undefined;
-      const provided = new Set([
-        ...targetDatabaseCapabilitiesProvided(schemaIR),
-        ...(stack.driver === undefined ? [] : capabilityKeysDeclaredBy(stack.driver)),
-      ]);
-      return [...provided].sort();
+      return targetInferPslContract(schemaIR, pslBuildContext, describedContracts, options);
     },
 
     buildPslContract(contract: Contract<SqlStorage>): PslContractDocument {

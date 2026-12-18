@@ -1318,6 +1318,7 @@
 ./components/control: interface RowsHoldingValue, readonly required property rows: number
 ./components/control: interface RowsHoldingValue, readonly required property value: number | string
 ./components/control: interface RowsWithoutValue
+./components/control: interface RowsWithoutValue, readonly optional property invariantDataTransform?: true
 ./components/control: interface RowsWithoutValue, readonly required property field: MigrationSubject | undefined
 ./components/control: interface RowsWithoutValue, readonly required property operationIndex: number
 ./components/control: interface RowsWithoutValue, readonly required property reason: NonExhaustive<'backfillMissedRows' | 'newField' | 'nullValues'>
@@ -3141,6 +3142,7 @@
 ./components: interface RowsHoldingValue, readonly required property rows: number
 ./components: interface RowsHoldingValue, readonly required property value: number | string
 ./components: interface RowsWithoutValue
+./components: interface RowsWithoutValue, readonly optional property invariantDataTransform?: true
 ./components: interface RowsWithoutValue, readonly required property field: MigrationSubject | undefined
 ./components: interface RowsWithoutValue, readonly required property operationIndex: number
 ./components: interface RowsWithoutValue, readonly required property reason: NonExhaustive<'backfillMissedRows' | 'newField' | 'nullValues'>

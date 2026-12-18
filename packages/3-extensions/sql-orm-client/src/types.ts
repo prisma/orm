@@ -47,7 +47,7 @@ import type {
   IndexReference,
   TableIndexReferences,
 } from '@internal/sql-relational-core/index-reference';
-import type { NumericOperationImpl } from '@internal/sql-relational-core/query-operations';
+import type { NumericOperationEntry } from '@internal/sql-relational-core/query-operations';
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
 import type { ActivitySourceTarget } from '@internal/sql-runtime';
 import { listParameterElementsMayBeNull } from '@internal/sql-runtime/family-wiring';
@@ -977,12 +977,16 @@ export type OrmFunctionsOf<
 type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
   readonly impl: infer Impl;
 }
-  ? 'resultCodecIds' extends keyof Op
-    ? Op extends { readonly resultCodecIds?: infer ResultCodecIds extends Record<string, string> }
+  ? 'numericResultCodecIds' extends keyof Op
+    ? Op extends {
+        readonly numericResultCodecIds?: infer ResultCodecIds extends Readonly<
+          Record<string, string>
+        >;
+      }
       ? CT extends CodecTypesBase
-        ? NumericOperationImpl<CT, ResultCodecIds, Orderable>
-        : never
-      : never
+        ? NumericOperationEntry<CT, ResultCodecIds, Orderable>['impl']
+        : OrmOperation<Impl, CT>
+      : OrmOperation<Impl, CT>
     : OrmOperation<Impl, CT>
   : never;
 

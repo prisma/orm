@@ -32,6 +32,7 @@ import type {
   MigrationPlanOperation,
   MigrationPlanSubjects,
   OperationPreview,
+  PslContractInferOptions,
   RowsFailingCheck,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
@@ -672,6 +673,8 @@ export interface RowsWithoutValueReport {
   readonly rows: number;
   /** Whether the field is its model's discriminator, which the contract cannot make optional. */
   readonly discriminator: boolean;
+  /** Whether the target's `dataTransform` takes an `invariantId`, so code can run in a migration that starts and ends at the same contract. */
+  readonly invariantDataTransform?: true;
 }
 
 /** The result of `db update`: a failure is the structured error the command reports. */
@@ -1151,14 +1154,13 @@ export interface ControlClient {
    * Delegates to the family instance's inferPslContract method.
    *
    * @param schemaIR - The schema IR from introspect()
+   * @param options - The capability lists the configured contract source supplies, which the inferred `capabilities` block includes
    * @returns PslDocumentAst if the family supports the capability, undefined otherwise
    */
-  inferPslContract(schemaIR: unknown): Promise<PslDocumentAst | undefined>;
-
-  /**
-   * The capabilities the introspected database and the stack's connection provide, or `undefined` when the family or target cannot tell. `contract infer` lists them in the contract it writes.
-   */
-  providedCapabilities(schemaIR: unknown): readonly string[] | undefined;
+  inferPslContract(
+    schemaIR: unknown,
+    options?: PslContractInferOptions,
+  ): Promise<PslDocumentAst | undefined>;
 
   /**
    * Returns the assembled PSL block descriptors from the control stack — the full

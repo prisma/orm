@@ -19,10 +19,7 @@ import createTablesOps from '../../migrations/20261126T1200_create_prisma_tables
 };
 import headRef from '../../migrations/refs/head.json' with { type: 'json' };
 import contractJson from '../contract.json' with { type: 'json' };
-import {
-  postgresDatabaseCapabilitiesNotProvidedByTable,
-  postgresDatabaseCapabilitiesProvided,
-} from '../core/database-capabilities-not-provided';
+import { postgresDatabaseCapabilitiesNotProvidedByTable } from '../core/database-capabilities-not-provided';
 import { postgresTargetDescriptorMeta } from '../core/descriptor-meta';
 import { recordedAccessChangesOf } from '../core/migrations/access-changes';
 import { diffPostgresSchema } from '../core/migrations/diff-database-schema';
@@ -33,6 +30,7 @@ import { PostgresSchemaVerifier } from '../core/migrations/postgres-schema-verif
 import { readPostgresOperations } from '../core/migrations/read-operations';
 import { createPostgresMigrationRunner } from '../core/migrations/runner';
 import { PostgresContractSerializer } from '../core/postgres-contract-serializer';
+import { withInferredCapabilities } from '../core/psl-infer/capabilities-block';
 import { inferPostgresPslContract } from '../core/psl-infer/infer-psl-contract';
 import { buildPostgresPslContract } from '../core/psl-print/psl-contract';
 import { postgresQueryOperations } from '../core/query-operations';
@@ -67,9 +65,14 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
     contractSpace: prismaTablesSpace,
     queryOperations: () => postgresQueryOperations(),
     schemaVerifier: new PostgresSchemaVerifier(),
-    inferPslContract(schema, context, describedContracts) {
+    async inferPslContract(schema, context, describedContracts, options) {
       PostgresDatabaseSchemaNode.assert(schema);
-      return inferPostgresPslContract(schema, context, describedContracts);
+      return withInferredCapabilities({
+        document: await inferPostgresPslContract(schema, context, describedContracts),
+        table: postgresCapabilitiesByVersion,
+        serverVersionNumber: schema.serverVersionNumber,
+        supplied: options?.capabilityMixins ?? [],
+      });
     },
     buildPslContract(contract, context) {
       return buildPostgresPslContract(contract, context);
@@ -83,13 +86,6 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
         contract.requiredCapabilities,
         schema.serverVersionNumber,
       );
-    },
-    databaseCapabilitiesProvided(schema) {
-      PostgresDatabaseSchemaNode.assert(schema);
-      return postgresDatabaseCapabilitiesProvided({
-        table: postgresCapabilitiesByVersion,
-        serverVersionNumber: schema.serverVersionNumber,
-      });
     },
     classifySubjectGranularity: postgresDiffSubjectGranularity,
     classifyEntityKind: postgresDiffSubjectEntityKind,

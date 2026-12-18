@@ -104,3 +104,47 @@ describe('printPslFromAst given required capabilities', () => {
     );
   });
 });
+
+describe('printPslFromAst given a document with a capabilities block of included lists', () => {
+  const withLists: PslDocumentAst = {
+    ...document,
+    capabilities: { includes: ['postgres15', 'postgresDriver'] },
+  };
+
+  it('prints each list as an inclusion, after the marker', () => {
+    const out = printPslFromAst(withLists, { description: 'inferred' });
+
+    expect(out.split('\n').slice(0, 7)).toEqual([
+      '// use prisma-8',
+      '// inferred',
+      '',
+      'capabilities {',
+      '  +postgres15',
+      '  +postgresDriver',
+      '}',
+    ]);
+  });
+
+  it('prints a block that parses back to the same inclusions', () => {
+    const parsed = parse(printPslFromAst(withLists), 'schema.prisma');
+    const [block] = capabilitiesBlocksOf(parsed.document);
+
+    expect(parsed.diagnostics).toEqual([]);
+    expect(Array.from(block?.inclusions() ?? [], (inclusion) => inclusion.name()?.path())).toEqual([
+      ['postgres15'],
+      ['postgresDriver'],
+    ]);
+  });
+
+  it('refuses a list name that is not an identifier, naming it', () => {
+    expect(() =>
+      printPslFromAst({ ...document, capabilities: { includes: ['postgres-15'] } }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        message:
+          'The capabilities block includes the list "postgres-15", which a capabilities block cannot write: an included list is named by an identifier, as in "+postgres15"',
+      }),
+    );
+  });
+});

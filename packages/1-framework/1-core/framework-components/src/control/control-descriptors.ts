@@ -90,8 +90,6 @@ export interface ControlDriverDescriptor<
   >,
   TConnection = string,
 > extends DriverDescriptor<TFamilyId, TTargetId> {
-  /** The keys of the capabilities this driver's connection provides, such as `conn.interactiveTransactions`. `contract infer` lists them in the contract it writes. */
-  readonly capabilities?: readonly string[];
   create(connection: TConnection, options?: ControlDriverConnectOptions): Promise<TDriverInstance>;
 }
 

@@ -127,6 +127,20 @@ describe('rowsWithoutValueFailure', () => {
     });
   });
 
+  it('marks every report when the target says its data transforms take an invariant', async () => {
+    const failure = await rowsWithoutValueFailure({
+      failed: [mark('a', 'nullValues', 0)],
+      others: [mark('b', 'nullValues', 0)],
+      count: async () => 2,
+      contract,
+      invariantDataTransform: true,
+    });
+    expect(failure?.reports.map(({ invariantDataTransform }) => invariantDataTransform)).toEqual([
+      true,
+      true,
+    ]);
+  });
+
   it('reports nothing when no mark of the failed operation has rows', async () => {
     expect(
       await rowsWithoutValueFailure({

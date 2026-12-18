@@ -70,8 +70,8 @@ export function serializePrintDocument(
 
   sections.push(doc.headerComment);
 
-  if (doc.requiredCapabilities.length > 0) {
-    sections.push(serializeCapabilitiesBlock(doc.requiredCapabilities));
+  if (doc.capabilityIncludes.length > 0 || doc.requiredCapabilities.length > 0) {
+    sections.push(serializeCapabilitiesBlock(doc.capabilityIncludes, doc.requiredCapabilities));
   }
 
   const namedTypeEntries = [...doc.namedTypes].sort((a, b) => compareCodeUnits(a.name, b.name));
@@ -170,8 +170,20 @@ function wrapNamespaceBlock(name: string, innerSections: readonly string[]): str
   return `namespace ${name} {\n${indented}\n}`;
 }
 
-function serializeCapabilitiesBlock(keys: readonly string[]): string {
+const LIST_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function serializeCapabilitiesBlock(includes: readonly string[], keys: readonly string[]): string {
   const lines = ['capabilities {'];
+  for (const name of includes) {
+    if (!LIST_NAME.test(name)) {
+      throw contractError(
+        'CONTRACT.PRINT_UNSUPPORTED',
+        `The capabilities block includes the list "${name}", which a capabilities block cannot write: an included list is named by an identifier, as in "+postgres15"`,
+        { meta: { reason: 'capability-list-unwritable', name } },
+      );
+    }
+    lines.push(`${PSL_INDENT_UNIT}+${name}`);
+  }
   for (const key of keys) {
     if (!isCapabilityKey(key)) {
       throw contractError(

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { ormConfigSection } from '@internal/config-loader';
+import type { SuppliedCapabilityList } from '@internal/framework-components/control';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
-import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
@@ -58,6 +58,22 @@ function inferPresentations(inputs: {
   };
 }
 
+/**
+ * The lists the configured PSL source supplies, which the inferred `capabilities` block includes as `init` writes them. None when the config lists the capabilities beside the schema's path: a schema that lists them too is refused, so the inferred schema keeps the config's list and has no block.
+ */
+function suppliedCapabilityLists(
+  source:
+    | {
+        readonly format: string;
+        readonly capabilityMixins?: readonly SuppliedCapabilityList[] | undefined;
+        readonly requiredCapabilitiesInConfig?: boolean | undefined;
+      }
+    | undefined,
+): readonly SuppliedCapabilityList[] {
+  if (source?.format !== 'psl' || source.requiredCapabilitiesInConfig === true) return [];
+  return source.capabilityMixins ?? [];
+}
+
 function overwriteQuestion(displayPath: string): string {
   return `contract infer replaces ${displayPath} with the contract it reads from the database, losing anything you wrote in it.`;
 }
@@ -65,7 +81,7 @@ function overwriteQuestion(displayPath: string): string {
 /** What `contract infer` uses of the control client; doubles implement just this. */
 export type InferControlClient = Pick<
   ControlClient,
-  'introspect' | 'inferPslContract' | 'providedCapabilities' | 'getPslBlockDescriptors' | 'close'
+  'introspect' | 'inferPslContract' | 'getPslBlockDescriptors' | 'close'
 >;
 
 export interface ContractInferCommandDeps {
@@ -160,7 +176,9 @@ export function createContractInferCommand({
           connection: dbConnection,
           onProgress: controlProgressReporter(ctx.report),
         });
-        const pslContractAst = await client.inferPslContract(schema);
+        const pslContractAst = await client.inferPslContract(schema, {
+          capabilityMixins: suppliedCapabilityLists(ctx.config.contract?.source),
+        });
         if (pslContractAst === undefined) {
           return notOk(
             normalizeError(
@@ -180,7 +198,6 @@ export function createContractInferCommand({
           pslBlockDescriptors: client.getPslBlockDescriptors(),
           description:
             'Contract inferred from the live database schema. Edit as needed, then run `prisma contract emit`.',
-          ...ifDefined('requiredCapabilities', client.providedCapabilities(schema)),
         });
       } catch (error) {
         return notOk(

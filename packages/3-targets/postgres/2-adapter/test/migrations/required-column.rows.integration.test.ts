@@ -187,6 +187,7 @@ describe('a Postgres column that becomes required while rows have no value', {
             reason: 'nullValues',
             rows: 3,
             operationIndex: 0,
+            invariantDataTransform: true,
           },
         ],
       },

@@ -91,7 +91,7 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           code: 'MIGRATION.POLICY_MISMATCH',
           severity: 'error',
           docsUrl:
-            'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.POLICY_MISMATCH',
+            'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.POLICY_MISMATCH',
           summary: "The ref's policies differ from the database's",
           why: 'production declares change: migrate; the database has change: migrate, reconcile.',
           nextActions: [

@@ -42,7 +42,19 @@ export function hasSchemaView<TFamilyId extends string, TSchemaIR>(
  * opaque introspected schema IR. Consumed by `prisma contract infer`.
  */
 export interface PslContractInferCapable<TSchemaIR = unknown> {
-  inferPslContract(schemaIR: TSchemaIR): Promise<PslDocumentAst>;
+  inferPslContract(schemaIR: TSchemaIR, options?: PslContractInferOptions): Promise<PslDocumentAst>;
+}
+
+/** A named list of capability keys the configured contract source supplies, which a `capabilities` block includes as `+<name>`. */
+export interface SuppliedCapabilityList {
+  readonly name: string;
+  readonly keys: readonly string[];
+}
+
+/** What `contract infer` passes from the config to the inference. */
+export interface PslContractInferOptions {
+  /** The lists the configured contract source supplies. The inferred document's `capabilities` block includes those that name what the database and its connection provide. */
+  readonly capabilityMixins?: readonly SuppliedCapabilityList[];
 }
 
 export function hasPslContractInfer<TFamilyId extends string, TSchemaIR>(
@@ -51,23 +63,6 @@ export function hasPslContractInfer<TFamilyId extends string, TSchemaIR>(
   return (
     'inferPslContract' in instance &&
     typeof (instance as Record<string, unknown>)['inferPslContract'] === 'function'
-  );
-}
-
-/**
- * Capability declaring that a family can say which capabilities an introspected database and the stack's connection provide, as keys such as `db.returning`. `undefined` when the target cannot tell. `prisma contract infer` lists them in the contract it writes, so the contract requires only what the database it was read from provides.
- */
-export interface ProvidedCapabilitiesCapable<TSchemaIR = unknown> {
-  providedCapabilities(schemaIR: TSchemaIR): readonly string[] | undefined;
-}
-
-export function hasProvidedCapabilities<TFamilyId extends string, TSchemaIR>(
-  instance: ControlFamilyInstance<TFamilyId, TSchemaIR>,
-): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> &
-  ProvidedCapabilitiesCapable<TSchemaIR> {
-  return (
-    'providedCapabilities' in instance &&
-    typeof Reflect.get(instance, 'providedCapabilities') === 'function'
   );
 }
 

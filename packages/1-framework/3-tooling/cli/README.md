@@ -646,7 +646,7 @@ Inspect the live database schema and write an inferred PSL contract to disk. Use
 
 On Postgres it writes no model for `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
 
-The written schema lists the capabilities it requires in a `capabilities` block: those the database's version provides and those the driver's connection provides, as keys such as `db.returning`. So `contract emit` needs no list added, and `db sign` accepts the database the schema was read from. To support an older database than the one you read, remove the keys it does not provide, or replace the keys with the lists your target package supplies, such as `+postgres16` and `+postgresDriver`.
+The written schema lists the capabilities it requires in a `capabilities` block, as `orm init` writes it: `+postgres15` and `+postgresDriver`, for example. It includes the list your target package supplies that equals what the database's version provides, and the package's driver list, so `contract emit` needs no list added and `db sign` accepts the database the schema was read from. Lists with the same capabilities are named by the first the package supplies, which is the oldest version. The block is written only when the config's Prisma schema source supplies these lists, as the target package's `defineConfig` does. When the config lists the capabilities beside the contract path, the schema has no block, since `contract emit` refuses a contract that lists them in both places.
 
 **Command:**
 ```bash

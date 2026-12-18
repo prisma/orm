@@ -86,7 +86,7 @@ const MIGRATE_CASES: readonly AdviceCase[] = [
       ],
     },
     failed: FAILED,
-    reruns: [true, true, false],
+    reruns: [true, true, false, false, false],
   },
   {
     kind: 'rows that hold a removed enum value',

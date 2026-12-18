@@ -24,7 +24,6 @@ const EDITED = 'model Edited {\n  id Int @id\n}\n';
 const mocks = {
   introspect: vi.fn(),
   inferPslContract: vi.fn(),
-  providedCapabilities: vi.fn(),
   getPslBlockDescriptors: vi.fn(),
   close: vi.fn(),
   printPsl: vi.fn(),
@@ -35,7 +34,6 @@ const commands: MountedTree = {
     createControlClient: () => ({
       introspect: mocks.introspect,
       inferPslContract: mocks.inferPslContract,
-      providedCapabilities: mocks.providedCapabilities,
       getPslBlockDescriptors: mocks.getPslBlockDescriptors,
       close: mocks.close,
     }),
@@ -62,7 +60,6 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.introspect.mockReset().mockResolvedValue({ tables: [] });
   mocks.inferPslContract.mockReset().mockReturnValue({ kind: 'psl-document' });
-  mocks.providedCapabilities.mockReset().mockReturnValue(undefined);
   mocks.getPslBlockDescriptors.mockReset().mockReturnValue({});
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.printPsl.mockReset().mockReturnValue(PSL);
@@ -133,21 +130,58 @@ describe('contract infer', () => {
     );
   });
 
-  it('lists the capabilities the database and the connection provide', async () => {
+  it('passes the capability lists the configured Prisma schema source supplies to the inference', async () => {
     const dir = await projectDir();
     const schema = { tables: [], serverVersionNumber: 160004 };
     mocks.introspect.mockResolvedValue(schema);
-    mocks.providedCapabilities.mockReturnValue(['conn.interactiveTransactions', 'db.returning']);
+    const capabilityMixins = [
+      { name: 'postgres16', keys: ['db.returning'], description: 'PostgreSQL 16' },
+      { name: 'postgresDriver', keys: ['conn.interactiveTransactions'], description: 'driver' },
+    ];
+    const config = ormConfig(dir);
+    const contract = config['contract'] as { readonly source: object; readonly output: string };
 
-    await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], { cwd: dir });
+    await harness({
+      ...config,
+      contract: { ...contract, source: { ...contract.source, capabilityMixins } },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
 
-    expect(mocks.providedCapabilities).toHaveBeenCalledWith(schema);
-    expect(mocks.printPsl).toHaveBeenCalledWith(
-      { kind: 'psl-document' },
-      expect.objectContaining({
-        requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
-      }),
-    );
+    expect(mocks.inferPslContract).toHaveBeenCalledWith(schema, { capabilityMixins });
+  });
+
+  it('passes no capability lists when the config lists the capabilities beside the schema path', async () => {
+    const dir = await projectDir();
+    const config = ormConfig(dir);
+    const contract = config['contract'] as { readonly source: object; readonly output: string };
+
+    await harness({
+      ...config,
+      contract: {
+        ...contract,
+        source: {
+          ...contract.source,
+          capabilityMixins: [{ name: 'postgresDriver', keys: ['conn.x'], description: 'driver' }],
+          requiredCapabilitiesInConfig: true,
+        },
+      },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith({ tables: [] }, { capabilityMixins: [] });
+  });
+
+  it('passes no capability lists for a TypeScript contract source', async () => {
+    const dir = await projectDir();
+    const config = ormConfig(dir);
+
+    await harness({
+      ...config,
+      contract: {
+        source: { format: 'typescript', load: () => ({}) },
+        output: join(dir, 'generated', 'contract.json'),
+      },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith({ tables: [] }, { capabilityMixins: [] });
   });
 
   it('writes the printed PSL beside the emitted contract', async () => {

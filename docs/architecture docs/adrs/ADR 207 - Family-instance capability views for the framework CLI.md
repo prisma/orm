@@ -94,10 +94,9 @@ Among the capabilities on this pattern are these:
 | Capability                  | Module                                     | Implementing families | Consumer command(s)                                       |
 |-----------------------------|--------------------------------------------|-----------------------|-----------------------------------------------------------|
 | `SchemaViewCapable`         | `framework-components/control-capabilities` | SQL, Mongo            | `db schema` (renders tree from `CoreSchemaView`)          |
-| `PslContractInferCapable`   | `framework-components/control-capabilities` | SQL                   | `contract infer` (writes `.prisma` from `PslDocumentAst`) |
+| `PslContractInferCapable`   | `framework-components/control-capabilities` | SQL                   | `contract infer` (writes `.prisma` from `PslDocumentAst`, with the `capabilities` block of the lists the config's contract source supplies) |
 | `OperationPreviewCapable`   | `framework-components/control-capabilities` | SQL, Mongo            | `migration plan`/`show`, `db init`/`update` (plan mode)   |
 | `ContractStoreCapable`      | `framework-components/control-capabilities` | SQL, where the adapter descriptor declares a contract store (PostgreSQL) | `ControlClient.readContract`; the `db.ledgerContracts` setting of `db init`, `db update`, `db migrate` |
-| `ProvidedCapabilitiesCapable` | `framework-components/control-capabilities` | SQL (`undefined` where the target has no `databaseCapabilitiesProvided` hook) | `contract infer` (the schema's `capabilities` block) |
 
 The first three follow the five-step structure verbatim. New capabilities should follow the same template; deviations should be motivated and recorded.
 

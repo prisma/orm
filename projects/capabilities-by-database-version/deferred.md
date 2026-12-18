@@ -26,5 +26,5 @@ Every entry recorded here during the project now has a Linear ticket, or was dro
 | Thirteen decision record numbers are used more than once | Covered: TML-3020 |
 | An extension's features can depend on the installed version of its database extension | Filed: TML-4175 |
 | A contributed block written with no name is dropped silently | Filed: TML-4176 |
-| `contract infer` does not write a `capabilities` block | Fixed: `contract infer` lists what the database and the driver provide (TML-4177) |
+| `contract infer` does not write a `capabilities` block | Fixed (TML-4177): `contract infer` writes the block as `init` does, including the supplied list equal to what the database's version provides and the supplied driver list, for a config whose Prisma schema source supplies lists |
 | The `capabilities` block writes only `prefix.name` keys | Filed: TML-4178 |

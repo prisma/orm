@@ -3,6 +3,12 @@ import { SqlFamilyDescriptor } from '../core/control-descriptor';
 // Re-export core types from canonical source
 export { checkSqlDefaultText } from '@internal/sql-contract/validators';
 export { extractCodecControlHooks } from '../core/assembly';
+export {
+  capabilityListsFor,
+  databaseCapabilitiesProvidedByVersion,
+  type ParsedDatabaseVersion,
+  parseDatabaseVersion,
+} from '../core/capabilities-by-version';
 export type { SqlControlFamilyInstance } from '../core/control-instance';
 export type {
   SqlControlTargetDescriptor,
@@ -13,9 +19,6 @@ export type { SqlDefaultFunctionName } from '../core/default-functions';
 export { sqlDefaultFunctions } from '../core/default-functions';
 export {
   databaseCapabilitiesNotProvidedByVersion,
-  databaseCapabilitiesProvidedByVersion,
-  type ParsedDatabaseVersion,
-  parseDatabaseVersion,
   type SqlDatabaseCapabilitiesNotProvidedFn,
 } from '../core/diff/database-capabilities-not-provided';
 export type {

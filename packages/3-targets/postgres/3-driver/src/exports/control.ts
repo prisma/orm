@@ -11,7 +11,6 @@ import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type { Client } from 'pg';
 import { checkedPassword, type PostgresPassword } from '../connection-password';
-import { postgresDriverCapabilities } from '../core/capabilities';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
 import { normalizePgClientError, normalizePgConnectFailure } from '../normalize-error';
 import { watchClientLoss } from '../pg-client-state';
@@ -100,7 +99,6 @@ const postgresDriverDescriptor: ControlDriverDescriptor<
   PostgresControlConnection
 > = {
   ...postgresDriverDescriptorMeta,
-  capabilities: postgresDriverCapabilities,
   async create(
     connection: PostgresControlConnection,
     options?: ControlDriverConnectOptions,

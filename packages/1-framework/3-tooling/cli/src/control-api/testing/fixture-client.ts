@@ -71,7 +71,6 @@ export interface ControlClientFixtures {
   readonly introspect: unknown;
   readonly toSchemaView: CoreSchemaView | undefined;
   readonly inferPslContract: PslDocumentAst | undefined;
-  readonly providedCapabilities: readonly string[] | undefined;
   readonly getPslBlockDescriptors: AuthoringPslBlockDescriptorNamespace;
   readonly toOperationPreview: OperationPreview | undefined;
   readonly emit: EmitResult;
@@ -218,7 +217,6 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
     introspect: {},
     toSchemaView: undefined,
     inferPslContract: undefined,
-    providedCapabilities: undefined,
     getPslBlockDescriptors: {},
     toOperationPreview: undefined,
     emit: ok({
@@ -362,10 +360,6 @@ class FixtureControlClientImpl implements FixtureControlClient {
 
   async inferPslContract(schemaIR: unknown): Promise<PslDocumentAst | undefined> {
     return this.record('inferPslContract', schemaIR, this.fixtures.inferPslContract);
-  }
-
-  providedCapabilities(schemaIR: unknown): readonly string[] | undefined {
-    return this.record('providedCapabilities', schemaIR, this.fixtures.providedCapabilities);
   }
 
   getPslBlockDescriptors(): AuthoringPslBlockDescriptorNamespace {

@@ -1,5 +1,5 @@
 import { closeSync, openSync } from 'node:fs';
-import { docsUrlFor } from '@internal/utils/structured-error';
+import { DOCS_BASE } from '@internal/utils/structured-error';
 import type { HostProcess, LoadedConfig } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { join } from 'pathe';
@@ -69,12 +69,12 @@ describe('the orm command family', () => {
     expect(ormCommandFamily.configSection?.name).toBe('orm');
   });
 
-  it('links a failure the engine settles to its entry in the error reference', async () => {
+  it('links a failure the engine settles to the error reference by the address the engine derives', async () => {
     const run = await harness(recordingLoader().loadConfig).run(['migration', 'list', '--json']);
     const error = erroredEnvelope(run).error;
 
     expect(error.code).toBe('CLI.CONFIG_SECTION_INVALID');
-    expect(error.docsUrl).toBe(docsUrlFor(error.code));
+    expect(error.docsUrl).toBe(`${DOCS_BASE}/${error.code}`);
   });
 
   it('retires the removed verb, db migrate --show, the four removed status flags and the Prisma 7 commands, naming the binary as {bin}', () => {
