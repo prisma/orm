@@ -183,6 +183,7 @@
 (not exported) type NamedKeysOf<Params> = string extends KeysOfAnyMember<Params> ? never : KeysOfAnyMember<Params>
 (not exported) type NamespaceEnumEntries<TNamespace> = TNamespace extends { readonly enumMemberTypes?: infer MemberTuples; } ? unknown extends MemberTuples ? DomainEnumEntries<TNamespace> : { readonly [K in keyof Present<MemberTuples>]: { readonly members: Present<MemberTuples>[K]; }; } : DomainEnumEntries<TNamespace>
 (not exported) type NamespaceFieldTypes<Models, NamespaceOverrides, Parts, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = { readonly [M in keyof Models]: Lookup<Models[M], 'fields'> extends (infer Fields) ? [Fields] extends [never] ? never : InputClosedWhenEmpty<Side, { readonly [F in keyof Fields]: FieldValueType<Fields[F], Lookup<Lookup<Lookup<NamespaceOverrides, 'models'>, M>, F>, Parts, CodecTypes, ParameterizedOutputs, Side>; }> : never; }
+(not exported) type NamespaceLikeResolution = Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type NamespaceValueObjectsOf<TNamespace> = TNamespace extends { readonly entries: { readonly valueObject?: infer VO; }; } ? VO extends Record<string, ContractValueObject> ? VO : Record<never, never> : Record<never, never>
 (not exported) type NestedSpec<Spec, K> = K extends keyof Spec ? Spec[K] : Record<never, never>
@@ -4798,11 +4799,13 @@
 ./psl-parser/syntax: type StringLiteralQuote = NonExhaustive<"'" | '"' | '`'>
 ./psl-parser/syntax: type SyntaxElement = SyntaxNode | SyntaxToken
 ./psl-parser/syntax: type SyntaxKind = NonExhaustive<'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CapabilitiesBlock' | 'CapabilityKey' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock'>
+./psl-parser: class Scope, abstract protected required method ownCandidates(name: string): Iterable<ScopeResolution>
 ./psl-parser: class Scope, abstract protected required method ownNames(): Iterable<string>
 ./psl-parser: class Scope, abstract required method lookup(name: string, place?: LookupPlace): ScopeResolution | undefined
 ./psl-parser: class Scope, constructor(parent: Scope | undefined)
 ./psl-parser: class Scope, protected readonly required property parent: Scope | undefined
 ./psl-parser: class Scope, required method entries(): Iterable<readonly [string, ScopeResolution]>
+./psl-parser: class Scope, required method lookupQualified(qualifier: string, member: string): undefined | { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution | undefined; }
 ./psl-parser: const EMPTY_DATA_TYPES: DataTypeSupport
 ./psl-parser: const NAME_THE_PSL_SOURCE_LOSES = "__proto__"
 ./psl-parser: export type abstract class Scope
@@ -4838,7 +4841,7 @@
 ./psl-parser: function interpretExtensionBlocks(input: InterpretExtensionBlocksInput): InterpretExtensionBlocksResult
 ./psl-parser: function isCapabilityKey(text: string): boolean
 ./psl-parser: function isContributedTypeChoice(symbol: ContributedTypeSymbol): symbol is ContributedTypeChoiceSymbol
-./psl-parser: function isNamespaceLike(resolution: ScopeResolution): resolution is Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
+./psl-parser: function isNamespaceLike(resolution: ScopeResolution): resolution is NamespaceLikeResolution
 ./psl-parser: function isPrisma8Schema(text: string): boolean
 ./psl-parser: function isPslIdentifier(text: string): boolean
 ./psl-parser: function json(): JsonArgType<AttributeCtx>

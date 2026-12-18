@@ -27,14 +27,25 @@ describe('a qualified type reference', () => {
     expect(resolve('slug')).toMatchObject({ kind: 'model', symbol: { name: 'VarChar' } });
   });
 
-  it('still reports a qualifier that is not a namespace when no namespace has the member', () => {
+  it('reports a member missing from the namespace, not the same-named block, when no namespace has it', () => {
     const { resolve, diagnostics } = bindProject(
       'enum db {\n  A\n}\nmodel Post {\n  slug db.Nope\n}',
     );
 
-    expect(resolve('slug')).toEqual({ kind: 'unresolved', name: 'db' });
+    expect(resolve('slug')).toEqual({ kind: 'unresolved', name: 'db.Nope' });
     expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
-      '"db" is an enum, not a namespace',
+      'Cannot find type "db.Nope"',
+    ]);
+  });
+
+  it('still reports a qualifier that is not a namespace when no namespace has that name', () => {
+    const { resolve, diagnostics } = bindProject(
+      'enum flags {\n  A\n}\nmodel Post {\n  slug flags.Nope\n}',
+    );
+
+    expect(resolve('slug')).toEqual({ kind: 'unresolved', name: 'flags' });
+    expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      '"flags" is an enum, not a namespace',
     ]);
   });
 

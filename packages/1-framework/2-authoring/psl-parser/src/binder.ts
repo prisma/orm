@@ -1373,7 +1373,7 @@ interface BadQualifier {
   readonly qualifier: string;
 }
 
-/** `namespaceId.name` from the nearest namespace that has the member; otherwise what the nearest `namespaceId` says, for its diagnostic. */
+/** `namespaceId.name` from the nearest namespace that has the member; otherwise the member is missing from the nearest namespace of that name, or, when no namespace has that name, the nearest entry of that name says why for its diagnostic. */
 function resolveQualified(
   qualifier: IdentifierAst | undefined,
   namespaceId: string,

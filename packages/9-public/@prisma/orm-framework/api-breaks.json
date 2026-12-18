@@ -11959,5 +11959,14 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "d969e7f0fc0b7232",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Scope",
+    "test": "constructor",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "36e7a6354fde0ae0",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
   }
 ]

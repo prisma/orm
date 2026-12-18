@@ -59,18 +59,24 @@ export abstract class Scope {
   protected abstract ownCandidates(name: string): Iterable<ScopeResolution>;
 
   /**
-   * Resolves `qualifier.member` from the nearest scope that has a namespace named `qualifier` with that member; a same-named entry without the member, such as a block, does not stop the search.
+   * Resolves `qualifier.member` from the nearest scope that has a namespace named `qualifier` with that member; a same-named entry without the member, such as a block, does not stop the search. When no namespace has the member, it answers the nearest namespace named `qualifier` with no member, so the reference is reported as missing from that namespace; `undefined` when no namespace has that name.
    */
   lookupQualified(
     qualifier: string,
     member: string,
-  ): { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution } | undefined {
-    for (const candidate of this.ownCandidates(qualifier)) {
-      if (!isNamespaceLike(candidate)) continue;
-      const found = lookupMember(candidate, member);
-      if (found !== undefined) return { qualifier: candidate, member: found };
+  ):
+    | { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution | undefined }
+    | undefined {
+    let nearest: NamespaceLikeResolution | undefined;
+    for (let scope: Scope | undefined = this; scope !== undefined; scope = scope.parent) {
+      for (const candidate of scope.ownCandidates(qualifier)) {
+        if (!isNamespaceLike(candidate)) continue;
+        nearest ??= candidate;
+        const found = lookupMember(candidate, member);
+        if (found !== undefined) return { qualifier: candidate, member: found };
+      }
     }
-    return this.parent?.lookupQualified(qualifier, member);
+    return nearest === undefined ? undefined : { qualifier: nearest, member: undefined };
   }
 
   *entries(): Iterable<readonly [string, ScopeResolution]> {
@@ -85,6 +91,11 @@ export abstract class Scope {
       if (!seen.has(entry[0])) yield entry;
     }
   }
+}
+
+function firstOf<T>(items: Iterable<T>): T | undefined {
+  for (const item of items) return item;
+  return undefined;
 }
 
 function contributedResolution(member: ContributedMember): ScopeResolution {
@@ -139,14 +150,7 @@ class DocumentScope extends Scope {
   }
 
   lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
-    const { defaultNamespace, namedTypes, namespaces } = this.#symbols;
-    const member = namespaceMember(defaultNamespace, name);
-    if (member !== undefined) return member;
-    const namedType = namedTypes[name];
-    if (namedType !== undefined) return { kind: 'namedType', symbol: namedType };
-    const namespace = namespaces[name];
-    if (namespace !== undefined) return { kind: 'namespace', symbol: namespace };
-    return this.parent?.lookup(name, place);
+    return firstOf(this.ownCandidates(name)) ?? this.parent?.lookup(name, place);
   }
 
   protected *ownNames(): Iterable<string> {
@@ -181,7 +185,7 @@ class NamespaceScope extends Scope {
   }
 
   lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
-    return namespaceMember(this.#namespace, name) ?? this.parent?.lookup(name, place);
+    return firstOf(this.ownCandidates(name)) ?? this.parent?.lookup(name, place);
   }
 
   protected ownNames(): Iterable<string> {
