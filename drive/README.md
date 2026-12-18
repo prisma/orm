@@ -42,4 +42,9 @@ The split between canonical (portable) and project-context (team-specific) is th
 
 ## Open process changes
 
-Changes the Drive process needs are Linear tickets in team TML; this repository keeps no list of them. To record a finding, follow [`trial.md`](trial.md): search Linear first, including [TML-2567](https://linear.app/prisma-company/issue/TML-2567), which holds the Drive trial's remaining suggestions for the skills in prisma/ignite, then file a ticket that stands on its own. A change to a skill in prisma/ignite is filed the same way and related to TML-2567; the pull request to ignite is how that ticket gets done. A lesson that has already landed belongs in [`calibration/`](calibration/README.md), for example [`failure-modes.md`](calibration/failure-modes.md).
+Changes the Drive process needs are Linear tickets in team TML; this repository keeps no list of them. [`trial.md`](trial.md) says what is worth recording and the shape of the ticket.
+
+- **Search first.** Look in Linear, including [TML-2567](https://linear.app/prisma-company/issue/TML-2567), which holds the Drive trial's remaining suggestions for the skills in prisma/ignite. If a ticket covers it, comment there.
+- **File a ticket** that stands on its own.
+- **A change to a skill in prisma/ignite** is filed the same way and related to TML-2567; the pull request to ignite is how that ticket gets done.
+- **A lesson that has already landed** belongs in [`calibration/`](calibration/README.md), for example [`failure-modes.md`](calibration/failure-modes.md), not in a ticket.

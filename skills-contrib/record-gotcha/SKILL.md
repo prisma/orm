@@ -22,9 +22,9 @@ When in doubt about whether something is gotcha-worthy, capture it. The cost of 
 
 ## In prisma/orm
 
-prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview), and nothing else. prisma/orm is a product-team repository, so first offer the operator the three paths in § Escalation mode. If they pick "capture as gotcha":
+prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the gotchas project of the product it is about (§ The three products; for Prisma 8, the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview)), and nothing else. prisma/orm is a product-team repository, so first offer the operator the three paths in § Escalation mode. If they pick "capture as gotcha":
 
-1. **Search the Prisma 8 gotchas project for a duplicate.** If one exists, add your evidence to it as a comment and stop.
+1. **Search that product's gotchas project for a duplicate.** If one exists, add your evidence to it as a comment and stop.
 2. **File the ticket** in that project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below; its `**Source:**` line names where you hit it: the example, branch or commit.
 3. **When it is fixed,** comment with what fixed it and close the ticket.
 
