@@ -19,9 +19,9 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7693ab59169c07b52208e2ed4c19fda5ef877cdb4ecaf6c2aaeedd987f87ddf9'>;
+  StorageHashBase<'64571d339c266f230b7e3020d7b966a12291737c6b306a89c1cd180a941037a6'>;
 export type ExecutionHash =
-  ExecutionHashBase<'2b2b263f5a7cd07ab4d7b237380e1e89a620558c005eb7bf2e8c4a11e57fc9e7'>;
+  ExecutionHashBase<'a70c4ca49809ec4c9d2acb87048f2c5bac817a190395a60b71fdc6404b219bfa'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -384,6 +384,13 @@ export namespace Models {
     organizationReference: FieldOutputTypes['public']['LongNamed']['organizationReference'];
     readonly [RelationKeys]?: never;
   };
+  export type public_OrderedPost = {
+    createdAt: FieldOutputTypes['public']['OrderedPost']['createdAt'];
+    id: FieldOutputTypes['public']['OrderedPost']['id'];
+    title: FieldOutputTypes['public']['OrderedPost']['title'];
+    userId: FieldOutputTypes['public']['OrderedPost']['userId'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_PartialIndexed = {
     id: FieldOutputTypes['public']['PartialIndexed']['id'];
     writerId: FieldOutputTypes['public']['PartialIndexed']['writerId'];
@@ -470,6 +477,7 @@ export declare const models: {
     Generated: Models.public_Generated;
     KeyCovered: Models.public_KeyCovered;
     LongNamed: Models.public_LongNamed;
+    OrderedPost: Models.public_OrderedPost;
     PartialIndexed: Models.public_PartialIndexed;
     PlainIndexed: Models.public_PlainIndexed;
     Post: Models.public_Post;
@@ -668,6 +676,58 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly ordered_posts: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 36 };
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly user_id: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 36 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'ordered_posts_title_idx_1f287544';
+                  readonly prefix: 'ordered_posts_title_idx';
+                  readonly columns: readonly [
+                    { readonly name: 'title'; readonly direction: 'asc'; readonly nulls: 'last' },
+                  ];
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'ordered_posts_user_id_created_at_idx_5744852b';
+                  readonly prefix: 'ordered_posts_user_id_created_at_idx';
+                  readonly columns: readonly [
+                    'user_id',
+                    { readonly name: 'created_at'; readonly direction: 'desc' },
+                  ];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
             };
             readonly organization_membership_invitations: {
               columns: {
@@ -1205,6 +1265,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'KeyCovered';
     };
+    readonly ordered_posts: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OrderedPost';
+    };
     readonly organization_membership_invitations: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'LongNamed';
@@ -1488,6 +1552,48 @@ type ContractBase = Omit<
                 readonly organizationReference: {
                   readonly column: 'organization_reference_identifier';
                 };
+              };
+            };
+          };
+          readonly OrderedPost: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 36 };
+                };
+              };
+              readonly title: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 36 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'ordered_posts';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly id: { readonly column: 'id' };
+                readonly title: { readonly column: 'title' };
+                readonly userId: { readonly column: 'user_id' };
               };
             };
           };
@@ -2169,6 +2275,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'key_writers';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ordered_posts';
             readonly field: 'id';
             readonly namespace: 'public';
           };

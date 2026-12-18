@@ -994,8 +994,23 @@ export type SortedIndexField<FieldName extends string = string> = {
 
 export type IndexField<FieldName extends string = string> = FieldName | SortedIndexField<FieldName>;
 
-export type IndexFields<FieldNames extends readonly string[] = readonly string[]> = {
-  readonly [K in keyof FieldNames]: IndexField<FieldNames[K] & string>;
+type SortedIndexFieldOf<FieldName, Ordering> = Ordering extends unknown
+  ? {
+      readonly [Key in keyof ({ readonly field: FieldName } & Ordering)]: ({
+        readonly field: FieldName;
+      } & Ordering)[Key];
+    }
+  : never;
+
+export type IndexFieldOf<Ref> =
+  Ref extends SortedColumnRef<infer FieldName, infer Ordering>
+    ? SortedIndexFieldOf<FieldName, Ordering>
+    : Ref extends ColumnRef<infer FieldName>
+      ? FieldName
+      : never;
+
+export type IndexFieldsOf<Refs extends readonly IndexFieldRef[]> = {
+  readonly [K in keyof Refs]: IndexFieldOf<Refs[K]>;
 };
 
 export function indexFieldName(field: IndexField): string {
@@ -1186,10 +1201,10 @@ export type IndexOptionsInput<Options = Record<string, unknown>> =
   | DeferredIndexOptions<Options>;
 
 /** An authored index constraint's element structure — field tuple xor expression. */
-export type IndexConstraintElements<FieldNames extends readonly string[] = readonly string[]> =
+export type IndexConstraintElements<Fields extends readonly IndexField[] = readonly IndexField[]> =
   | {
-      /** Field-name tuple; a sorted field carries its ordering. */
-      readonly fields: IndexFields<FieldNames>;
+      /** Field tuple: a field name, or a sorted field with its ordering. */
+      readonly fields: Fields;
       readonly expression?: never;
     }
   | {
@@ -1221,10 +1236,10 @@ export type IndexSpec = {
 };
 
 export type IndexConstraint<
-  FieldNames extends readonly string[] = readonly string[],
+  Fields extends readonly IndexField[] = readonly IndexField[],
   Name extends string | undefined = string | undefined,
   Spec extends IndexSpec = IndexSpec,
-> = IndexConstraintElements<FieldNames> &
+> = IndexConstraintElements<Fields> &
   IndexConstraintMethod & {
     readonly kind: 'index';
     readonly where?: SqlExpression;
@@ -1469,17 +1484,17 @@ function createConstraintsDsl<IndexTypes extends IndexTypeMap = Record<never, ne
   }
 
   function index<
-    FieldNames extends readonly string[],
+    const Refs extends readonly IndexFieldRef[],
     const Name extends string | undefined = undefined,
     const Map extends string | undefined = undefined,
     const Type extends (keyof IndexTypes & string) | undefined = undefined,
     const Where extends SqlExpression | undefined = undefined,
     const Unique extends boolean | undefined = undefined,
   >(
-    fields: { readonly [K in keyof FieldNames]: IndexFieldRef<FieldNames[K] & string> },
+    fields: Refs,
     options?: IndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>,
   ): IndexConstraint<
-    FieldNames,
+    Extract<IndexFieldsOf<Refs>, readonly IndexField[]>,
     NoInfer<Name>,
     IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>
   >;
@@ -1675,17 +1690,17 @@ type AttributeContext<Fields extends Record<string, ScalarFieldBuilder>> = {
 
 type PackAwareIndex<IndexTypes extends IndexTypeMap> = {
   <
-    FieldNames extends readonly string[],
+    const Refs extends readonly IndexFieldRef[],
     const Name extends string | undefined = undefined,
     const Map extends string | undefined = undefined,
     const Type extends (keyof IndexTypes & string) | undefined = undefined,
     const Where extends SqlExpression | undefined = undefined,
     const Unique extends boolean | undefined = undefined,
   >(
-    fields: { readonly [K in keyof FieldNames]: IndexFieldRef<FieldNames[K] & string> },
+    fields: Refs,
     options?: IndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>,
   ): IndexConstraint<
-    FieldNames,
+    Extract<IndexFieldsOf<Refs>, readonly IndexField[]>,
     NoInfer<Name>,
     IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>
   >;

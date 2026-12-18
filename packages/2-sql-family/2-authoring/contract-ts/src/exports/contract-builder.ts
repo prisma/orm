@@ -52,7 +52,6 @@ export type {
   IndexExpressionInput,
   IndexField,
   IndexFieldRef,
-  IndexFields,
   IndexOptionsFunction,
   IndexOptionsInput,
   SortedColumnRef,
