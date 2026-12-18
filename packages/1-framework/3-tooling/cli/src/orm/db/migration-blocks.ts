@@ -121,8 +121,8 @@ export function leftoverSignatureBlocks(
         status: 'info',
         text:
           kind === 'removed'
-            ? `${what} The tables, types and database extensions ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`
-            : `${what} The database objects ${one ? 'it' : 'they'} created stay. A PostgreSQL extension such a package needs is declared by your contract now.`,
+            ? `${what} The database objects ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`
+            : `${what} The database objects ${one ? 'it' : 'they'} created stay. A database extension such a package needs is declared by your contract now.`,
       };
     },
   );

@@ -96,9 +96,9 @@ export function orphanSignatureAdvice(
   const deletes = orphans
     .map(
       ({ space, storageHash }) =>
-        `on PostgreSQL, MySQL or SQLite: \`DELETE FROM ${signatureLocation} WHERE space = '${space}' AND core_hash = '${storageHash}';\`; on MongoDB: \`db.${signatureLocation}.deleteOne({ _id: '${space}', storageHash: '${storageHash}' })\``,
+        `the record of space "${space}" whose storage hash is "${storageHash}"`,
     )
-    .join('. Then ');
+    .join(', and ');
   return {
     causes: `The database records ${one ? 'extension' : 'extensions'} ${extensions}, which this project does not list in \`extensions\`, and this repository has no copy of the contract ${one ? 'it' : 'each'} recorded (${snapshots}). Either this project used to have ${one ? 'the extension' : 'them'} and the snapshot is missing, for example never committed or deleted, or another deployment or branch of the project that uses ${one ? 'it' : 'them'} shares this database.`,
     fix: [

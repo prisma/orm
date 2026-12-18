@@ -193,11 +193,11 @@ describe('executeDbInit', () => {
           ),
         ),
         deletes: refused.fix.includes(
-          `DELETE FROM prisma.signatures WHERE space = 'vault' AND core_hash = '${OTHER_HASH}';`,
+          `the record of space "vault" whose storage hash is "${OTHER_HASH}"`,
         ),
         inOrder:
           at('restore') < at('another deployment or branch') &&
-          at('another deployment or branch') < at('DELETE FROM'),
+          at('another deployment or branch') < at('If neither applies'),
       }).toEqual({ bothSnapshots: true, deletes: true, inOrder: true });
     });
   });

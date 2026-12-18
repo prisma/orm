@@ -82,7 +82,7 @@ describe('db verify and signatures of spaces the project does not have', () => {
       meta: drift?.meta,
       fixOnce: fix.split('If neither applies').length === 2,
       labelled: fix.includes(
-        "on PostgreSQL, MySQL or SQLite: `DELETE FROM prisma.signatures WHERE space = 'pgvector'",
+        'delete the record from `prisma.signatures` yourself: the record of space "pgvector" whose storage hash is',
       ),
       neverCommitted: fix.includes('was never committed, so go on to the next step'),
     }).toEqual({

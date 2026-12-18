@@ -237,7 +237,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
 
     it('says the database objects stay and the contract declares the extension, not to drop them', () => {
       expect(text(leftoverSignatureBlocks([LEFTOVER], 'removed', configured))).toEqual([
-        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A PostgreSQL extension such a package needs is declared by your contract now.',
+        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A database extension such a package needs is declared by your contract now.',
       ]);
     });
 
@@ -251,8 +251,8 @@ describe('executeMigrate and a signature of a space the project no longer has', 
           ),
         ),
       ).toEqual([
-        'Would remove the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A PostgreSQL extension such a package needs is declared by your contract now.',
-        'Would remove the signature of extension "audit", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. The tables, types and database extensions it created stay in the database; drop them yourself if you no longer need them.',
+        'Would remove the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A database extension such a package needs is declared by your contract now.',
+        'Would remove the signature of extension "audit", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay in the database; drop them yourself if you no longer need them.',
       ]);
     });
 
