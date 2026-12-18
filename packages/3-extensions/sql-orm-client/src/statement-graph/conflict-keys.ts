@@ -130,7 +130,7 @@ export function requireRowsThatCanConflict(
     throw ormError(
       'ORM.ARGUMENT_INVALID',
       onConflict === 'skip'
-        ? `${call.action} on model "${call.modelName}" has nothing to skip on: table "${tableName}" has no primary key, unique constraint or unique index over columns, so onConflict "skip" cannot skip any row`
+        ? `${call.action} on model "${call.modelName}" has nothing to skip on: table "${tableName}" has no primary key, unique constraint or unique index, so onConflict "skip" cannot skip any row`
         : `${call.action} on model "${call.modelName}" has nothing to connect on: table "${tableName}" has no primary key, so onConflict "connect" needs conflictOn`,
       { meta: { ...call.meta, problem: 'no-conflict-key' } },
     );

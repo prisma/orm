@@ -78,21 +78,19 @@ const Owner = OwnerBase.relations({
   folders: rel.hasMany(() => Folder, { by: 'ownerId' }),
 }).sql({ table: 'owners' });
 
-const generatedContract: Contract<SqlStorage> = {
-  ...defineContract({
-    models: {
-      Counter,
-      CodedCounter,
-      PartlyCodedCounter,
-      LowerCodedCounter,
-      Note,
-      Owner,
-      Folder,
-      Page,
-    },
-  }),
+const generatedContract: Contract<SqlStorage> = defineContract({
   requiredCapabilities: ['db.defaultInInsert'],
-};
+  models: {
+    Counter,
+    CodedCounter,
+    PartlyCodedCounter,
+    LowerCodedCounter,
+    Note,
+    Owner,
+    Folder,
+    Page,
+  },
+});
 
 export const generatedContext = {
   ...buildTestContextFromContract(generatedContract),

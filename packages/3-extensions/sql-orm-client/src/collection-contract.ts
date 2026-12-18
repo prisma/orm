@@ -930,14 +930,14 @@ export function uniqueStructuresOf(
   });
 }
 
-/** The column sets a row can collide on when an insert skips on any unique structure: every unique key and every unique index over columns, partial ones included. */
+/** The column sets a row can collide on when an insert skips on any unique structure: every unique key and every unique index over columns, partial ones included, and an empty set for each unique index over an expression, which any row may collide on, since the ORM cannot tell which columns the expression reads. */
 export function resolveSkipConflictColumnSets(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   tableName: string,
 ): readonly (readonly string[])[] {
-  return uniqueStructuresOf(contract, namespaceId, tableName).flatMap((structure) =>
-    structure.kind === 'expression-index' ? [] : [structure.columns],
+  return uniqueStructuresOf(contract, namespaceId, tableName).map((structure) =>
+    structure.kind === 'expression-index' ? [] : structure.columns,
   );
 }
 
