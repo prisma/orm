@@ -136,15 +136,21 @@ describe('printPslFromAst given a document with a capabilities block of included
     ]);
   });
 
-  it('refuses a list name that is not an identifier, naming it', () => {
-    expect(() =>
-      printPslFromAst({ ...document, capabilities: { includes: ['postgres-15'] } }),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.PRINT_UNSUPPORTED',
-        message:
-          'The capabilities block includes the list "postgres-15", which a capabilities block cannot write: an included list is named by an identifier, as in "+version15"',
-      }),
-    );
+  it.each(['NaN', 'Infinity', 'postgres.15', '15postgres'])(
+    'refuses the list name %s, which the tokenizer does not read as an identifier',
+    (name) => {
+      expect(() => printPslFromAst({ ...document, capabilities: { includes: [name] } })).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PRINT_UNSUPPORTED',
+          message: `The capabilities block includes the list "${name}", which a capabilities block cannot write: an included list is named by an identifier, as in "+version15"`,
+        }),
+      );
+    },
+  );
+
+  it('prints a list name with a hyphen, which is an identifier', () => {
+    expect(
+      printPslFromAst({ ...document, capabilities: { includes: ['postgres-driver'] } }),
+    ).toContain('  +postgres-driver');
   });
 });
