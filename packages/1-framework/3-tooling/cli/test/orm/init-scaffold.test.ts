@@ -443,12 +443,12 @@ describe('init scaffold', () => {
     );
 
     it(
-      'warns that a surrounding pnpm catalog decides the versions',
+      'warns that a surrounding pnpm catalog decides the versions, under catalogMode prefer',
       async () => {
         writeFileSync(join(projectDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n", 'utf-8');
         writeFileSync(
           join(projectDir, 'pnpm-workspace.yaml'),
-          "packages:\n  - '.'\ncatalog:\n  dotenv: 16.4.5\n",
+          "packages:\n  - '.'\ncatalogMode: prefer\ncatalog:\n  dotenv: 16.4.5\n",
           'utf-8',
         );
 

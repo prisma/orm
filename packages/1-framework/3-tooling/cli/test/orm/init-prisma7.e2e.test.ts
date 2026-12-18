@@ -196,10 +196,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
           init.envelope?.diagnostics.map(({ code, severity }) => ({ code, severity })),
         ).toEqual(initWarningDiagnostics(init).map(({ code }) => ({ code, severity: 'warn' })));
         expect(initWarnings(init)).toEqual(
-          expect.arrayContaining([
-            expect.stringContaining('package.json declares no "type"'),
-            expect.stringContaining('pnpm workspace catalog overrides detected'),
-          ]),
+          expect.arrayContaining([expect.stringContaining('package.json declares no "type"')]),
         );
         expect(init.exitCode).toBe(0);
         expect(init.presented?.data).toMatchObject({ contractEmitted: true });
