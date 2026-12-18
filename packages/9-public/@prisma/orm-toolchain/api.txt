@@ -25,7 +25,7 @@
 (not exported) interface ExecuteDbSignSuccess
 (not exported) interface ExecuteDbSignSuccess, readonly required property changePolicy: readonly ChangeStrategy[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property removedSignatures: readonly LeftoverSignature[]
-(not exported) interface ExecuteDbSignSuccess, readonly required property signaturesNotRemoved: readonly LeftoverSignature[]
+(not exported) interface ExecuteDbSignSuccess, readonly required property signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property spaces: readonly DbSignSpaceOutcome[]
 (not exported) interface ExecuteDbVerifySuccess
 (not exported) interface ExecuteDbVerifySuccess, readonly required property appSpaceId: string
@@ -63,7 +63,7 @@
 (not exported) interface MigrateSuccess, readonly optional property databasePoliciesUpdated?: readonly DatabasePolicyDifference[]
 (not exported) interface MigrateSuccess, readonly optional property pathDecision?: MigratePathDecision
 (not exported) interface MigrateSuccess, readonly optional property removedSignatures?: readonly LeftoverSignature[]
-(not exported) interface MigrateSuccess, readonly optional property signaturesNotRemoved?: readonly LeftoverSignature[]
+(not exported) interface MigrateSuccess, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 (not exported) interface MigrateSuccess, readonly required property applied: readonly MigrateRanEntry[]
 (not exported) interface MigrateSuccess, readonly required property migrationsApplied: number
 (not exported) interface MigrateSuccess, readonly required property perSpace: ReadonlyArray<PerSpaceExecutionEntry>
@@ -183,7 +183,7 @@
 ./cli/control-api: interface DbInitSuccess, readonly optional property perSpace?: ReadonlyArray<PerSpaceExecutionEntry>
 ./cli/control-api: interface DbInitSuccess, readonly optional property removedSignatures?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbInitSuccess, readonly optional property signature?: { readonly storageHash: string; readonly profileHash?: string; }
-./cli/control-api: interface DbInitSuccess, readonly optional property signaturesNotRemoved?: readonly LeftoverSignature[]
+./cli/control-api: interface DbInitSuccess, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./cli/control-api: interface DbInitSuccess, readonly optional property signaturesToRemove?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbInitSuccess, readonly required property destination: { readonly storageHash: string; readonly profileHash?: string; }
 ./cli/control-api: interface DbInitSuccess, readonly required property mode: NonExhaustive<'apply' | 'plan'>
@@ -227,7 +227,7 @@
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property permitted?: readonly DataProtectionKey[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property removedSignatures?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property signature?: { readonly storageHash: string; readonly profileHash?: string; }
-./cli/control-api: interface DbUpdateSuccess, readonly optional property signaturesNotRemoved?: readonly LeftoverSignature[]
+./cli/control-api: interface DbUpdateSuccess, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property signaturesToRemove?: readonly LeftoverSignature[]
 ./cli/control-api: interface DbUpdateSuccess, readonly required property appliedStatements: readonly AppliedStatementReport[]
 ./cli/control-api: interface DbUpdateSuccess, readonly required property destination: { readonly storageHash: string; readonly profileHash?: string; }

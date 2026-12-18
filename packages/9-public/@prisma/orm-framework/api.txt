@@ -1117,6 +1117,8 @@
 ./components/control: interface LeftoverSignature
 ./components/control: interface LeftoverSignature, readonly required property space: string
 ./components/control: interface LeftoverSignature, readonly required property storageHash: string
+./components/control: interface LeftoverSignatureNotRemoved extends LeftoverSignature
+./components/control: interface LeftoverSignatureNotRemoved, readonly required property reason: string
 ./components/control: interface MigratableTargetDescriptor, readonly required property migrations: TargetMigrationsCapability<TFamilyId, TTargetId, TFamilyInstance>
 ./components/control: interface MigratableTargetDescriptor<TFamilyId extends string, TTargetId extends string, TFamilyInstance extends ControlFamilyInstance<TFamilyId, unknown> = ControlFamilyInstance<TFamilyId, unknown>> extends ControlTargetDescriptor<TFamilyId, TTargetId>
 ./components/control: interface MigrationAccessChange extends MigrationOperationSubject
@@ -1220,6 +1222,7 @@
 ./components/control: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsPlanned: number
 ./components/control: interface MigrationRunnerSuccessValue
 ./components/control: interface MigrationRunnerSuccessValue, readonly optional property removedSignatures?: readonly LeftoverSignature[]
+./components/control: interface MigrationRunnerSuccessValue, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./components/control: interface MigrationRunnerSuccessValue, readonly required property perSpaceResults: ReadonlyArray<{ readonly space: string; readonly value: MigrationRunnerPerSpaceSuccessValue; }>
 ./components/control: interface MigrationScaffoldContext
 ./components/control: interface MigrationScaffoldContext, readonly optional property contractJsonPath?: string
@@ -1364,6 +1367,7 @@
 ./components/control: interface SchemaViewCapable, required method toSchemaView(schema: TSchemaIR): CoreSchemaView
 ./components/control: interface SchemaViewCapable<TSchemaIR = unknown>
 ./components/control: interface SignSpacesResult
+./components/control: interface SignSpacesResult, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./components/control: interface SignSpacesResult, readonly required property outcomes: readonly SpaceSignOutcome[]
 ./components/control: interface SignSpacesResult, readonly required property removedSignatures: readonly LeftoverSignature[]
 ./components/control: interface SourceDiagnostic
@@ -2776,6 +2780,8 @@
 ./components: interface LeftoverSignature
 ./components: interface LeftoverSignature, readonly required property space: string
 ./components: interface LeftoverSignature, readonly required property storageHash: string
+./components: interface LeftoverSignatureNotRemoved extends LeftoverSignature
+./components: interface LeftoverSignatureNotRemoved, readonly required property reason: string
 ./components: interface ListCast
 ./components: interface ListCast, readonly required property cast: (elements: readonly JsonValue[]) => JsonValue
 ./components: interface ListCast, readonly required property of: readonly DataTypeId[]
@@ -2884,6 +2890,7 @@
 ./components: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsPlanned: number
 ./components: interface MigrationRunnerSuccessValue
 ./components: interface MigrationRunnerSuccessValue, readonly optional property removedSignatures?: readonly LeftoverSignature[]
+./components: interface MigrationRunnerSuccessValue, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./components: interface MigrationRunnerSuccessValue, readonly required property perSpaceResults: ReadonlyArray<{ readonly space: string; readonly value: MigrationRunnerPerSpaceSuccessValue; }>
 ./components: interface MigrationScaffoldContext
 ./components: interface MigrationScaffoldContext, readonly optional property contractJsonPath?: string
@@ -3262,6 +3269,7 @@
 ./components: interface SettledAggregateOverloads, readonly required property operations: ReadonlyMap<string, SettledAggregateOperation<TDescriptor>>
 ./components: interface SettledAggregateOverloads<TDescriptor extends AggregateDescriptor>
 ./components: interface SignSpacesResult
+./components: interface SignSpacesResult, readonly optional property signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[]
 ./components: interface SignSpacesResult, readonly required property outcomes: readonly SpaceSignOutcome[]
 ./components: interface SignSpacesResult, readonly required property removedSignatures: readonly LeftoverSignature[]
 ./components: interface SignatureArgumentOutput, readonly optional property _out?: T
