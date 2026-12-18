@@ -14,7 +14,7 @@ This skill is the canonical workflow for capturing gotchas. When the trigger fir
 1. Determine whether you're in a product-team repo or somewhere else — the escalation mode depends on it (see § Escalation mode).
 2. Write a short entry to the matching gotchas log (a per-product file or `gotchas.md`; prisma/orm keeps none, as § In prisma/orm says).
 3. File a Triage-state ticket in the matching `*-gotchas` Linear project.
-4. Cross-link the two so future readers can navigate either way.
+4. Where there is a gotchas file, cross-link the entry and the ticket so future readers can navigate either way.
 
 When in doubt about whether something is gotcha-worthy, capture it. The cost of a near-duplicate entry is trivial; the cost of losing the learning is permanent.
 
@@ -24,9 +24,9 @@ When in doubt about whether something is gotcha-worthy, capture it. The cost of 
 
 prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the gotchas project of the product it is about (§ The three products; for Prisma 8, the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview)), and nothing else. prisma/orm is a product-team repository for Prisma 8 only. For a Prisma 8 gotcha, first offer the operator the three paths in § Escalation mode. A Prisma Postgres or Prisma Compute gotcha hit here is captured without asking, because the operator is consuming that product from outside. For a Prisma 8 gotcha the operator chose to capture, or any Prisma Postgres or Compute gotcha:
 
-1. **Search that product's gotchas project for a duplicate.** If one exists, add your evidence to it as a comment and stop.
-2. **File the ticket** in that project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below; its `**Source:**` line names where you hit it: the example, branch or commit.
-3. **When it is fixed,** comment with what fixed it and close the ticket.
+1. **Search that product's gotchas project for a duplicate.** If an open one exists, add your evidence to it as a comment and stop. If the match is closed, the gotcha has come back: reopen it to `Triage` with a comment saying where it recurred, so it is tracked as open again.
+2. **File the ticket** in that project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below, with the title and each field written from what you observed, since there is no file entry to copy. The `**Source:**` line names where you hit it, for example `examples/prisma7-adoption at a1b2c3d`, so whoever picks the ticket up can reproduce it.
+3. **When it is fixed,** comment with what fixed it (the pull request or release) and close the ticket, so a later search that finds it knows whether the gotcha should still occur.
 
 The rest of this skill (the gotchas file, its entry template, `## Contents`, the commit-SHA permalinks, and the rule that a file entry needs its ticket) applies to repositories that keep a gotchas file.
 
