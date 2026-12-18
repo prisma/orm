@@ -3898,6 +3898,24 @@
   },
   {
     "path": "./config",
+    "export": "mysql8_4",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a2bec561a9552475",
+    "reason": "MySQL provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "mysql8_4",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a2bec561a9552475",
+    "reason": "MySQL provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
+  },
+  {
+    "path": "./config",
     "export": "MysqlConfigComponents",
     "test": "type",
     "kind": "break",

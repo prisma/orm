@@ -4176,6 +4176,15 @@
     "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides."
   },
   {
+    "path": "./target/server-version",
+    "export": "postgresCapabilitiesByVersion",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "91508a933d86b3ba",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
     "path": "./adapter/control",
     "export": "default",
     "test": "value",

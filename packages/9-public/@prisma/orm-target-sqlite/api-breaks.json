@@ -5391,6 +5391,42 @@
     "reason": "`BigIntNumber`, renamed `IntegerNumber` during the release candidates, and `sql.String`, renamed `sql.Varchar`, are removed from the target's scalar types; see \"removed-renamed-type-names\" in the upgrade guides."
   },
   {
+    "path": "./target",
+    "export": "SQLITE_NEWEST_VERSION",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e630cb0e16b97c35",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteVersion",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "779f53e81f4fcfa0",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
+    "path": "./target/server-version-range",
+    "export": "SQLITE_NEWEST_VERSION",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e630cb0e16b97c35",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
+    "path": "./target/server-version-range",
+    "export": "SqliteVersion",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "779f53e81f4fcfa0",
+    "reason": "SQLite 3.39 added FULL JOIN and RIGHT JOIN, so the table of SQLite versions gains a `3.39` row with `db.fullJoin` and `db.rightJoin`; the newest version and the version type follow it."
+  },
+  {
     "path": "./target/pack",
     "export": "default",
     "test": "value",

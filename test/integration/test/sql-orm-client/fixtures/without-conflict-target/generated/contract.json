@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3cc8862f20cb9f8342e0674af78aa96fb6a7c39b11c3419dbcd866b3043f847c",
+  "profileHash": "5ad2d22ece66aa3a45a4b4a90b39233f79e809d70104e65aa7333196506d76da",
   "roots": {
     "users": {
       "model": "User",
@@ -142,6 +142,7 @@
     "db.forNoKeyUpdate",
     "db.forShare",
     "db.forUpdate",
+    "db.fullJoin",
     "db.insertOnConflictSkip",
     "db.insertOnConflictWithoutTarget",
     "db.jsonAgg",
@@ -152,6 +153,7 @@
     "db.lockSkipLocked",
     "db.outerReferencesInDerivedTables",
     "db.returning",
+    "db.rightJoin",
     "db.scalarList"
   ],
   "extensions": {},

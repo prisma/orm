@@ -8,7 +8,7 @@ import {
 
 // Written out by hand, not read from the table, so that a change to the table fails here.
 const capabilitiesAsShipped = {
-  '10.11': ['db.defaultInInsert', 'db.jsonAgg'],
+  '10.11': ['db.defaultInInsert', 'db.jsonAgg', 'db.rightJoin'],
 };
 
 describe('the capabilities by MariaDB version', () => {
