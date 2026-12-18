@@ -5477,7 +5477,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d252b8ee7924ce9c",
+    "fingerprint": "b636ba1deb80dd00",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5486,7 +5486,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d252b8ee7924ce9c",
+    "fingerprint": "b636ba1deb80dd00",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5495,7 +5495,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "87700501ce29ed05",
+    "fingerprint": "9c916b02faa77fe1",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5504,7 +5504,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "87700501ce29ed05",
+    "fingerprint": "9c916b02faa77fe1",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5513,7 +5513,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9064312906f49af1",
+    "fingerprint": "a8528e3ec70c3da9",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5522,7 +5522,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b56603da6d151902",
+    "fingerprint": "f6e4352536b2c88c",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5531,7 +5531,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b56603da6d151902",
+    "fingerprint": "f6e4352536b2c88c",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5540,7 +5540,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d371fb6a94d23d18",
+    "fingerprint": "3dd6aeffa603e79b",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5549,7 +5549,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d252b8ee7924ce9c",
+    "fingerprint": "b636ba1deb80dd00",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5558,7 +5558,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d252b8ee7924ce9c",
+    "fingerprint": "b636ba1deb80dd00",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5567,7 +5567,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "87700501ce29ed05",
+    "fingerprint": "9c916b02faa77fe1",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5576,7 +5576,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "87700501ce29ed05",
+    "fingerprint": "9c916b02faa77fe1",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5585,7 +5585,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9064312906f49af1",
+    "fingerprint": "a8528e3ec70c3da9",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5594,7 +5594,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d371fb6a94d23d18",
+    "fingerprint": "3dd6aeffa603e79b",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5603,7 +5603,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b56603da6d151902",
+    "fingerprint": "f6e4352536b2c88c",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5612,7 +5612,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b56603da6d151902",
+    "fingerprint": "f6e4352536b2c88c",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5621,7 +5621,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d252b8ee7924ce9c",
+    "fingerprint": "b636ba1deb80dd00",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5630,7 +5630,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d252b8ee7924ce9c",
+    "fingerprint": "b636ba1deb80dd00",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -5909,8 +5909,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e5c1231acf93382b",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "cfbeb53efed44e26",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`, and it has a `unique` property, so SQLite creates an index the contract declares unique as unique; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -5918,8 +5918,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e5c1231acf93382b",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "cfbeb53efed44e26",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`, and it has a `unique` property, so SQLite creates an index the contract declares unique as unique; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -6098,8 +6098,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "895b12fcbfdd82ff",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "9a72bd91093f3487",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -6107,8 +6107,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "895b12fcbfdd82ff",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "9a72bd91093f3487",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -6152,8 +6152,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cba2c523f1f6c4cf",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "08b300d1bf0b4bb6",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -6161,8 +6161,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cba2c523f1f6c4cf",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "08b300d1bf0b4bb6",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -6170,7 +6170,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cba2c523f1f6c4cf",
+    "fingerprint": "08b300d1bf0b4bb6",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -6197,8 +6197,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "383da1563b3b53db",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "e1a373fc287144f8",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -6206,8 +6206,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "383da1563b3b53db",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "e1a373fc287144f8",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -6215,7 +6215,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "383da1563b3b53db",
+    "fingerprint": "e1a373fc287144f8",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -6584,7 +6584,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "87700501ce29ed05",
+    "fingerprint": "9c916b02faa77fe1",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -6674,7 +6674,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b56603da6d151902",
+    "fingerprint": "f6e4352536b2c88c",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -7448,8 +7448,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e5c1231acf93382b",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "cfbeb53efed44e26",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`, and it has a `unique` property, so SQLite creates an index the contract declares unique as unique; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7457,8 +7457,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e5c1231acf93382b",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "cfbeb53efed44e26",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`, and it has a `unique` property, so SQLite creates an index the contract declares unique as unique; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7610,8 +7610,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "895b12fcbfdd82ff",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "9a72bd91093f3487",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7619,8 +7619,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "895b12fcbfdd82ff",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "9a72bd91093f3487",
+    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7664,8 +7664,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cba2c523f1f6c4cf",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "08b300d1bf0b4bb6",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7673,8 +7673,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cba2c523f1f6c4cf",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "08b300d1bf0b4bb6",
+    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7682,7 +7682,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cba2c523f1f6c4cf",
+    "fingerprint": "08b300d1bf0b4bb6",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -7709,8 +7709,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "383da1563b3b53db",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "e1a373fc287144f8",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7718,8 +7718,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "383da1563b3b53db",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "e1a373fc287144f8",
+    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/op-factory-call",
@@ -7727,7 +7727,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "383da1563b3b53db",
+    "fingerprint": "e1a373fc287144f8",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -7772,7 +7772,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "87700501ce29ed05",
+    "fingerprint": "9c916b02faa77fe1",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -7781,7 +7781,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b56603da6d151902",
+    "fingerprint": "f6e4352536b2c88c",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -7801,149 +7801,5 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "713991dbb85a6cba",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
-  },
-  {
-    "path": "./target",
-    "export": "CreateIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8099ce72eed370",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target",
-    "export": "RecreateTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "35f6305172fb8124",
-    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target",
-    "export": "RenameColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ecdc043a86a30413",
-    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target",
-    "export": "RenameTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8440976afd59db",
-    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target",
-    "export": "CreateIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8099ce72eed370",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target",
-    "export": "RecreateTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "35f6305172fb8124",
-    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target",
-    "export": "RenameColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ecdc043a86a30413",
-    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target",
-    "export": "RenameTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8440976afd59db",
-    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8099ce72eed370",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RecreateTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "35f6305172fb8124",
-    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ecdc043a86a30413",
-    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8440976afd59db",
-    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8099ce72eed370",
-    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RecreateTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "35f6305172fb8124",
-    "reason": "The `columns` of each of `RecreateTableCall`'s `indexes` is `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite recreates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "ecdc043a86a30413",
-    "reason": "The `CreateIndexCall` in each of `RenameColumnCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1f8440976afd59db",
-    "reason": "The `CreateIndexCall` in each of `RenameTableCall`'s `indexReplacements` has `columns` of `readonly IndexColumn[]` where it was `readonly string[]`, so SQLite creates an index column with `DESC` or `ASC`; code that reads those columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns."
   }
 ]
