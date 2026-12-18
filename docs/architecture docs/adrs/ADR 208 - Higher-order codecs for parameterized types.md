@@ -250,7 +250,6 @@ The legacy `defineCodec({...})` factory and the family-side `mkCodec({...})` ins
 
 ## Future work
 
-- **`pgEnumCodec` factory audit.** The current factory is a placeholder (enum values aren't parameterized in the curried-factory sense). A separate ticket reshapes it.
 - **Mongo registration migration + Mongo runtime `forColumn`.** Separate follow-up for the Mongo family. Mongo demos don't use parameterized codecs today, so the gap is authoring-time only.
 - **Mongo control-plane unified `codecs:` registration surface.** Aligns Mongo with the SQL family's single-slot shape — separate ticket.
 - **Future schema libraries.** zod, valibot, etc. ship as parallel per-library extensions when each library has a clean serialize / rehydrate story. The arktype-json package is the structural template.

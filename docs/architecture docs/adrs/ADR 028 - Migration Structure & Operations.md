@@ -1,7 +1,5 @@
 # ADR 028 — Migration structure & operations
 
-> **Update — 2026-10:** edges do not carry the `hints` field shown below. A rename is stated on the command line as a statement, `--rename <old>:<new>`, and the planner turns it into rename operations in the edge's `ops`. See [Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements).
-
 ## Context
 
 Prisma Next models migrations as edges between data contract hashes rather than ordered files on disk. The system needs a well-defined migration structure that supports graph reconstruction, deterministic pathfinding, and operational transformations like squashing. Teams want to squash old edges into a baseline to speed fresh environment bootstrap while guaranteeing production safety.
@@ -53,7 +51,6 @@ Together, they form composable primitives: ADR 028 provides the mechanisms, ADR 
 - **Edge**: Directed transition `from` → `to` (storage hashes) with:
   - edgeId deterministic id derived from content-addressed hashing (see Edge attestation)
   - fromContract, toContract complete contract JSON for state reconstruction
-  - hints planner hints and strategies used during planning (derived from authoring-layer annotations or planner configuration, not from the canonical contract IR)
   - ops list in JSON IR or typed program reference
   - pre and post check sets
   - labels optional metadata like branch or tag
@@ -129,12 +126,6 @@ migrations/
   "kind": "regular",
   "fromContract": { /* complete source contract JSON */ },
   "toContract": { /* complete destination contract JSON */ },
-  "hints": {
-    "used": [],
-    "applied": ["additive_only"],
-    "plannerVersion": "1.0.0",
-    "planningStrategy": "additive"
-  },
   "pre": [{ "description": "ensure table \"user\" does not exist", "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.tables\n  WHERE table_schema = 'public' AND table_name = 'user'\n)" }],
   "post": [{ "description": "verify table \"user\" exists", "sql": "SELECT EXISTS (\n  SELECT 1 FROM information_schema.tables\n  WHERE table_schema = 'public' AND table_name = 'user'\n)" }],
   "labels": ["main"]
@@ -232,7 +223,6 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 - Require `--verify-edge` in all preflight runs
 - Require PPg hosted preflight before promotion to staging/production
-- Reject parallel edges (same `from`/`to`, different `edgeId`) unless a policy label is present
 - Enforce advisory locks and idempotency class constraints per adapter
 
 ### Notes and guardrails
@@ -252,12 +242,7 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 ## Parallel edges policy
 
-**Mechanical constraint:**
-- Default: parallel edges (same from/to, different opsHash) are rejected
-- Override: require explicit parallel-ok label with justification
-
-**Rationale:**
-This is an integrity rule, not a hygiene policy. It encourages simpler graph structures and rebase workflows.
+Two migrations with the same `from` and `to` are both kept, and no label is needed. The tie-break in [ADR 039](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md) decides which one a path takes, so every machine takes the same one.
 
 See ADR 102 for how parallel edges matter in the context of graph hygiene policy.
 
@@ -294,7 +279,6 @@ See ADR 102 for policy decisions on:
 
 ## Contract blob management and GC rules
 - Contract blobs are referenced by toContractRef and optionally fromContractRef in migration.json files
-- Migrations persist plannerHints as structured JSON for reproducible planning decisions
 - GC rules for unreferenced contracts: contracts referenced by active migrations, baselines, or contract signatures are retained
 - Squash behavior: when squashing migrations, contract references are preserved for audit and visualization
 - Contract blob storage is separate from migration storage to enable sharing across multiple migrations
