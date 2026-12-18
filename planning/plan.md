@@ -20,12 +20,12 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | --- | --- | --- | --- | --- |
 | Foundations and breaking changes | 8 of 8 (100%) | `██████████` | 0 | 0 |
 | Upgrade path from Prisma 7 | 7 of 7 (100%) | `██████████` | 0 | 0 |
-| Editor and tools | 4 of 6 (67%) | `███████░░░` | 1 | 1 |
+| Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 8 of 9 (89%) | `█████████░` | 1 | 0 |
 | Work found along the way | 8 of 20 (40%) | `████░░░░░░` | 8 | 4 |
 | Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| **All streams** | **54 of 70 (77%)** | `████████░░` | **11** | **5** |
+| **All streams** | **54 of 68 (79%)** | `████████░░` | **10** | **4** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -66,15 +66,15 @@ Test: an existing Prisma 7 database can be signed by Prisma 8.
 
 ## Stream 3: Editor and tools
 
-**GA readiness:** 4 of 6 Must projects done (67%). 1 in progress, 1 not started.
+**GA readiness:** 4 of 4 Must projects done (100%). 0 in progress, 0 not started.
 
 | # | Progress | Project | GA | Owner | Status | Next |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | ✅ 5/5 | Emulator controls in the `prisma` CLI: start, stop, list, reset | Must, urgent | Will | Done 2026-10-21. Reset was not built. | Decide whether a reset command is still needed |
 | 1b | ✅ | A Prisma Studio command in the `prisma` CLI | Must | Serhii | Done 2026-12-08, in `prisma@8.0.0-rc.42`. | Check the docs no longer tell Prisma 8 users to run Studio from Prisma 7 |
-| 2 | 🔄 2/3 | VS Code extension: go-to-definition, multi-file PSL, emulator controls | Must | Serhii | Go-to-definition and multi-file PSL are done. Emulator controls are not started; no ticket. |  |
+| 2 | 🔄 2/3 | VS Code extension: go-to-definition, multi-file PSL, emulator controls | Later | Serhii | Go-to-definition and multi-file PSL are done. Emulator controls are not started; no ticket. |  |
 | 2b | ⏳ | VS Code extension: the language server watches schema files itself, without notifications from the editor (prisma/orm#30535) | Later | Serhii | The PR is approved but has merge conflicts with main, and hasn't changed since 2026-10-16. |  |
-| 3 | ⏳ | Make the extension's handling of local and remote Prisma Postgres match the CLI and its emulators | Must | Serhii | Not started |  |
+| 3 | ⏳ | Make the extension's handling of local and remote Prisma Postgres match the CLI and its emulators | Later | Serhii | Not started |  |
 | 4 | ✅ 1/1 | Multi-file PSL | Must | Serhii | Done 2026-09-30 | |
 | 5 | ✅ 1/1 | Several `types` blocks in a schema, so type aliases can sit beside the models that use them | Must | Serhii | Done 2026-10-16. |  |
 
