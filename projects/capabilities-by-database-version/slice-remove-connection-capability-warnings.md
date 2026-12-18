@@ -21,7 +21,10 @@ The warnings are also not needed. A contract without the driver's list already t
    - The pending upgrade instructions slice 6 added are deleted, since nothing they describe ships.
 4. The plan: slice 6 is replaced by this slice, and slice 7 is dropped.
 
-The runtime option `reportsConnectionCapabilities` stays, with `postgresServerless`'s use of it. Slice 6 added it for both warnings, and it also makes `postgresServerless` give `CONTRACT.CAPABILITIES_NOT_PROVIDED` once per client. Without it, a `connect()` per request would log that warning on every request.
+Two things slice 6 added stay, because they serve more than the removed warnings:
+
+- The runtime option that says whether a runtime reports the capabilities its connection lacks, renamed `reportsCapabilitiesNotProvided` to match `warnOfCapabilitiesNotProvided`, and `postgresServerless`'s use of it. It makes `postgresServerless` give `CONTRACT.CAPABILITIES_NOT_PROVIDED` once per client. Without it, a `connect()` per request would log that warning on every request.
+- `besideTheContractPath` and the `path` parameter of `requiredCapabilitiesBesideSchemaFor`. The refusals of an empty list beside a schema path, in every SQL database's config, and the Prisma schema interpreter's refusal of a list written twice use them, so the phrase is written once.
 
 ## Acceptance criteria
 
