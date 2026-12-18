@@ -330,7 +330,6 @@ export function createMysqlClient<
     let closePromise: Promise<void> | undefined;
     let backgroundConnectError: unknown;
     let closed = false;
-    let ownedDispose: (() => Promise<void>) | undefined;
 
     const closedError = () =>
       mysqlClientError('DRIVER.NOT_CONNECTED', `${target.displayName} client is closed`, {
@@ -374,7 +373,6 @@ export function createMysqlClient<
         stream,
         ...ifDefined('poolOptions', options.poolOptions),
       });
-      ownedDispose = () => driver.close();
       runtimeDriver = driver;
       if (binding !== undefined) {
         void connectDriver(binding).catch(() => undefined);
@@ -522,8 +520,10 @@ export function createMysqlClient<
         if (closePromise) return closePromise;
         closed = true;
         closePromise = (async () => {
-          await connectPromise?.catch(() => undefined);
-          await ownedDispose?.();
+          if (!driverConnected) {
+            await connectPromise?.catch(() => undefined);
+          }
+          await runtimeInstance?.close();
         })();
         return closePromise;
       },

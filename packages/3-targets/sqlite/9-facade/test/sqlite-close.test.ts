@@ -1,6 +1,9 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash } from '@internal/contract/types';
 import { SqlStorage } from '@internal/sql-contract/types';
+import { RawQueryAst } from '@internal/sql-relational-core/ast';
+import { planFromAst } from '@internal/sql-relational-core/plan';
+import { startActivityOn } from '@internal/sql-runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -19,7 +22,36 @@ const contract: Contract<SqlStorage> = createContract<SqlStorage>({
   }),
 });
 
+declare module '@internal/framework-components/runtime' {
+  interface ClientActivityRegistry {
+    'sqlite-close-call': { result: unknown };
+  }
+}
+
+const testCall = { kind: 'sqlite-close-call', contentHash: async () => 'call' } as const;
+
 describe('sqlite close()', () => {
+  it("closes through the runtime, so an activity open on the client's runtime runs its next statement and the close waits for its end", async () => {
+    const db = sqlite({ contract });
+    const call = await startActivityOn(await db.connect({ path: ':memory:' }), testCall);
+    let closed = false;
+
+    const closing = db.close().then(() => {
+      closed = true;
+    });
+    const rows = await call
+      .query(planFromAst(RawQueryAst.rows(['select 1 as one'], {}), contract))
+      .toArray();
+    const closedBeforeEnd = closed;
+    await call.end({ outcome: 'succeeded', result: rows });
+    await closing;
+
+    expect({ rowCount: rows.length, closedBeforeEnd }).toEqual({
+      rowCount: 1,
+      closedBeforeEnd: false,
+    });
+  });
+
   it('releases the facade-owned SQLite driver when constructed from { path }', async () => {
     const db = sqlite({ contract, path: ':memory:' });
     db.runtime();

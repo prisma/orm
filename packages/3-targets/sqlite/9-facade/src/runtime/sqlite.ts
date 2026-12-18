@@ -258,7 +258,6 @@ export default function sqlite<
   let closePromise: Promise<void> | undefined;
   let backgroundConnectError: unknown;
   let closed = false;
-  let ownedDispose: (() => Promise<void>) | undefined;
 
   const closedError = () =>
     sqliteError('DRIVER.NOT_CONNECTED', 'SQLite client is closed', {
@@ -299,7 +298,6 @@ export default function sqlite<
     const driverDescriptor = stack.driver;
 
     const driver = driverDescriptor.create();
-    ownedDispose = () => driver.close();
     runtimeDriver = driver;
     if (binding !== undefined) {
       void connectDriver(binding).catch(() => undefined);
@@ -442,8 +440,10 @@ export default function sqlite<
       if (closePromise) return closePromise;
       closed = true;
       closePromise = (async () => {
-        await connectPromise?.catch(() => undefined);
-        await ownedDispose?.();
+        if (!driverConnected) {
+          await connectPromise?.catch(() => undefined);
+        }
+        await runtimeInstance?.close();
       })();
       return closePromise;
     },
