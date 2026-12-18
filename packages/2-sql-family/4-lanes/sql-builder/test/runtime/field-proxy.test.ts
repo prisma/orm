@@ -100,6 +100,23 @@ describe('createFieldProxy', () => {
     );
   });
 
+  it('escapes line terminators in a suggested table name, so the suggestion is valid JavaScript', () => {
+    const text = { codecId: 'pg/text@1', nullable: false } as const;
+    const scope = {
+      topLevel: {},
+      namespaces: {
+        'user\nprofiles': { id: text },
+        users: { id: text },
+      },
+    };
+    const proxy = createFieldProxy(scope) as Record<string, unknown>;
+    expect(() => proxy['id']).toThrow(
+      expect.objectContaining({
+        fix: "Name the table the column comes from: f['user\\u000aprofiles'].id or f.users.id",
+      }),
+    );
+  });
+
   it('answers undefined to the names await, serialization and test matchers look up', () => {
     const proxies = [
       createFieldProxy(usersScope) as Record<PropertyKey, unknown>,

@@ -45,7 +45,7 @@ function isIdentifier(name: string): boolean {
 }
 
 function stringLiteral(value: string): string {
-  return `'${value.replace(/['\\]/g, '\\$&')}'`;
+  return `'${value.replace(/['\\]/g, '\\$&').replace(/[\n\r\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}'`;
 }
 
 function propertyAccess(name: string): string {

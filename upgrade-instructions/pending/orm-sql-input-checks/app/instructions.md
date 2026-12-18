@@ -9,7 +9,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
-        - '\.returns\(\s*[''"`]'
+        - '\.returns\('
   - id: cursor-needs-order-by
     summary: |
       `cursor()` on an ORM collection with no `orderBy()` throws `ORM.ARGUMENT_INVALID`; the cursor used to be dropped, so the page started at the first row.
@@ -23,7 +23,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?![\s\S]*@prisma/orm-(?:family-)?mongo)[\s\S]*\.where(?:Unique)?\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)(?:\s*\.\w+\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\))*\s*\.upsert\('
+        - '\.upsert\('
   - id: shorthand-where-needs-equality
     summary: |
       Shorthand `where({ field: value })` accepts only `null` for a value-object field, or for a field whose codec cannot compare for equality, such as a Postgres `json` column; a value there no longer compiles, as it already threw `ORM.FILTER_UNSUPPORTED` when run.
@@ -33,7 +33,8 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
-        - "kind:\\s*['\"]pg(?:Pool|Client)['\"]"
+        - "['\"`]pg(?:Pool|Client)['\"`]"
+        - '\bbinding\s*:'
 ---
 
 # Calls that used to ignore an input now refuse it
@@ -48,11 +49,11 @@ In a callback of the `sql()` query builder, such as `select('x', (f) => …)` or
 - `f.<table>.<column>` that the table does not have throws `ORM.COLUMN_UNKNOWN` naming the table. Correct the column name, or read it from the table that has it.
 - `f.<column>` that more than one joined table has throws `ORM.COLUMN_AMBIGUOUS`. Its `fix` lists the reads to choose from; write `f.<table>.<column>`, as `f.users.id`, or `f['user-profiles'].id` for a table name that is not a JavaScript identifier.
 
-Code that tested a column's presence with `f.x !== undefined` or `f.x ?? …` gets the error instead of `undefined`; test the name against the table's columns instead. Awaiting `f`, `JSON.stringify(f)` and test matchers such as `expect(f)` do not throw.
+Code that tested a column's presence with `f.x !== undefined` or `f.x ?? …` gets the error instead of `undefined`; test the name against the table's columns in the contract instead, as `Object.hasOwn(contract.storage.namespaces['public'].entries.table.users.columns, name)`; `name in f` and `Object.hasOwn(f, name)` are false even for a column the table has. Awaiting `f`, `JSON.stringify(f)` and test matchers such as `expect(f)` do not throw.
 
 ## `raw-returns-refuses-unregistered-codec`
 
-`fns.raw`…`.returns('<codec id>')` in a `select` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
+`fns.raw`…`.returns(<codec id>)` in a `select` throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the codec id is not one the client registers, usually because it is misspelt or because the extension that provides the codec is not in the client's stack. Correct the id, or add the extension. A registered codec that needs type parameters, such as an enum codec, still gives the column no codec, as before.
 
 ## `cursor-needs-order-by`
 
@@ -64,9 +65,9 @@ db.orm.Post.orderBy((p) => p.createdAt.desc()).cursor({ createdAt: last.createdA
 
 ## `upsert-refuses-where`
 
-This applies to the SQL ORM client only: Postgres, MySQL, MariaDB and SQLite. In the MongoDB ORM (`@prisma/orm-mongo`), `where(…).upsert(…)` is how `upsert()` picks its document, and it is unchanged; leave those calls as they are. The detection skips a file that imports `@prisma/orm-mongo` or `@prisma/orm-family-mongo`, but not a file that receives a MongoDB client from elsewhere, so check which database the collection belongs to before changing a call.
+This applies to the SQL ORM client only: Postgres, MySQL, MariaDB and SQLite. In the MongoDB ORM (`@prisma/orm-mongo`), `where(…).upsert(…)` is how `upsert()` picks its document, and it is unchanged; leave those calls as they are. The detection finds every `upsert(` call, MongoDB ones included, so for each hit check whether the collection is filtered with `where()` or `whereUnique()` and which database it belongs to before changing it.
 
-In the SQL ORM client, `upsert({ create, update, conflictOn })` throws `ORM.ARGUMENT_INVALID` on a collection filtered with `where()` or `whereUnique()`, because it finds its row by the conflict columns and used to ignore the filter. Remove the `where()` or `whereUnique()`. Put the values that identify the row in `create`, and name their columns in `conflictOn`, whose values are not read:
+In the SQL ORM client, `upsert({ create, update, conflictOn })` throws `ORM.ARGUMENT_INVALID` on a collection filtered with `where()` or `whereUnique()`, because it finds its row by the conflict columns and used to ignore the filter. Remove the `where()` or `whereUnique()`. Put the values that identify the row in `create`, and name their fields in `conflictOn`, whose values are not read. `conflictOn` takes the model's field names, not database column names:
 
 ```ts
 // before
@@ -83,4 +84,4 @@ In `where({ field: value })` a value no longer compiles for a value-object field
 
 ## `explicit-pool-binding-is-checked`
 
-`postgres({ binding: { kind: 'pgPool', pool } })` and `supabase({ binding: { kind: 'pgPool', pool } })` throw `RUNTIME.BINDING_INVALID` when `pool` is not a `pg.Pool`, and `binding: { kind: 'pgClient', client }` when `client` is not a `pg.Client`. The check is the one the `pg` option already used: the object must have the members of a pool (`totalCount`, `idleCount`, `waitingCount`) or of a client (`escapeIdentifier`, `escapeLiteral`). Pass a `pg.Pool` as `pool` and a `pg.Client` as `client`; a client passed as a pool, or the reverse, swaps the kind. A test that passes a plain object as a pool needs a real `pg.Pool`, or a fake with those members.
+`postgres({ binding: { kind: 'pgPool', pool } })` and `supabase({ binding: { kind: 'pgPool', pool } })` throw `RUNTIME.BINDING_INVALID` when `pool` is not a `pg.Pool`, and `binding: { kind: 'pgClient', client }` when `client` is not a `pg.Client`. The check is the one the `pg` option already used: the object must have the members of a pool (`totalCount`, `idleCount`, `waitingCount`) or of a client (`escapeIdentifier`, `escapeLiteral`). Pass a `pg.Pool` as `pool` and a `pg.Client` as `client`. A client passed as `pool`, or a pool passed as `client`, is refused; to switch, change both the kind and the property, as `{ kind: 'pgClient', client }`. A test that passes a plain object as a pool needs a real `pg.Pool`, or a fake with those members.
