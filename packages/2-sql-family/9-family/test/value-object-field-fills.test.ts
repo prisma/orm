@@ -221,7 +221,7 @@ describe('planValueObjectFieldFills', () => {
 
   it('refuses a required field no backfill statement names, naming the statement', () => {
     expect(refusal(plan({ from: { GeoPoint: GEO }, to: { GeoPoint: GEO_WITH_COUNTRY } }))).toEqual({
-      kind: 'nullabilityConflict',
+      kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
       summary:
         'Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:\n- path "$" in column "location" of "place"',
       why: 'Add --backfill GeoPoint.country to write the value the plan fills them with.',
@@ -239,7 +239,7 @@ describe('planValueObjectFieldFills', () => {
     expect(
       refusal(plan({ from: { GeoPoint: GEO }, to: { GeoPoint: { country: 'scalar' } } })),
     ).toEqual({
-      kind: 'nullabilityConflict',
+      kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
       summary:
         'Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:\n- path "$" in column "location" of "place"',
       why: 'If it is a field renamed, add --rename GeoPoint.lat:GeoPoint.country. Otherwise add --backfill GeoPoint.country to write the value the plan fills them with. With --delete GeoPoint.lat, the new field still needs --backfill GeoPoint.country.',
@@ -343,7 +343,7 @@ describe('planValueObjectFieldFills', () => {
         });
 
         expect(refusal(result)).toMatchObject({
-          kind: 'nullabilityConflict',
+          kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
           why: `db update cannot choose a value for field "GeoPoint.country": ${reason}. Plan a migration with prisma migration plan --backfill GeoPoint.country instead, and write the value in its migration.ts.`,
         });
       },
@@ -361,7 +361,7 @@ describe('planValueObjectFieldFills', () => {
         }),
       ),
     ).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary:
         'Cannot fill value object field "GeoPoint.country": column "location" of "place" holds a union of value objects',
       why: 'The plan fills a key at every path from a column to its value object, and it cannot list the paths in such a column. Write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the JSON of column "location" of "place" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',

@@ -25,7 +25,11 @@ import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
-const PLAN_CONTEXT = { migrationPlanOrigin: reference('@empty'), invocation: undefined };
+const PLAN_CONTEXT = {
+  migrationPlanOrigin: reference('@empty'),
+  invocation: undefined,
+  targetId: 'postgres',
+};
 
 const REFUSAL =
   'Column "at": The contract holds this default in a form its data type does not store: pg/timestamptz needs a UTC offset, but "2024-01-01 00:00:00" has none. Add Z for UTC or an offset such as +02:00, as in "2024-01-01T12:34:56Z". Re-emit the contract, then try again.';
@@ -41,7 +45,10 @@ const MISSING_COLUMN: SchemaDiffIssue = {
   expected: { id: 'id', nodeKind: 'sql-column', isEqualTo: () => false, children: () => [] },
 };
 
-const WARNING = { kind: 'suppressed', summary: 'control policy suppressed: table "auth.x"' };
+const WARNING = {
+  kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
+  summary: 'control policy suppressed: table "auth.x"',
+};
 
 const mocks = {
   connect: vi.fn(),
@@ -501,7 +508,7 @@ describe('db init', () => {
         dbInitPlanningFailedError(
           [
             {
-              kind: 'policy-violation',
+              kind: 'MIGRATION.POLICY_VIOLATION',
               summary: 'destructive operation disallowed: Add validator on events',
               why: "Policy does not allow 'destructive' operations",
               refusedOperationClass: 'destructive',
@@ -536,7 +543,7 @@ describe('db init', () => {
 
   function refusedClass(refusedOperationClass: 'widening' | 'destructive' | 'data') {
     return {
-      kind: 'policy-violation',
+      kind: 'MIGRATION.POLICY_VIOLATION',
       summary: `${refusedOperationClass} operation disallowed`,
       why: `Policy does not allow '${refusedOperationClass}' operations`,
       refusedOperationClass,
@@ -652,10 +659,10 @@ describe('db init', () => {
       ok: true,
       diagnostics: [
         {
-          code: 'MIGRATION.PLANNER_WARNING',
+          code: WARNING.kind,
           severity: 'warn',
           summary: WARNING.summary,
-          meta: { kind: WARNING.kind },
+          meta: {},
         },
       ],
     });
@@ -693,7 +700,7 @@ describe('db init', () => {
     expect(stdoutEnvelope(run.stdout)).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.EXECUTION_FAILED' },
-      diagnostics: [{ code: 'MIGRATION.PLANNER_WARNING', summary: WARNING.summary }],
+      diagnostics: [{ code: WARNING.kind, summary: WARNING.summary }],
     });
   });
 

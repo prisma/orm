@@ -54,7 +54,7 @@ describe('MongoMigrationPlanner, a change the plan does not rewrite the document
       ),
     ).toEqual([
       {
-        kind: 'documentsNotRewritten',
+        kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
         summary: 'Field "Address.zip" of a value object changes type',
         why: WHY,
       },

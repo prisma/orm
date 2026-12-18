@@ -62,7 +62,7 @@ describe("collections of Prisma's names in a contract", () => {
         kind: 'failure',
         conflicts: [
           expect.objectContaining({
-            kind: 'unsupportedOperation',
+            kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
             summary: `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`,
             why: expect.stringMatching(
               /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model.*that the application created itself, rename it by hand first/,

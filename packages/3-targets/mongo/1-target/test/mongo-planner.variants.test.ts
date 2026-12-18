@@ -206,7 +206,7 @@ describe('MongoMigrationPlanner, a new variant that takes the value of a removed
     });
     expect(refusal(result)).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename model "Epic" to "Saga": the migration writes a value that another of its operations reads (${deleteLabel('bug')}; ${replaceLabel('epic', 'bug')})`,
         why: TWO_MIGRATIONS,
       },
@@ -251,7 +251,7 @@ describe('MongoMigrationPlanner, a base renamed without a statement', () => {
   it('refuses the plan when the discriminator is renamed too, offering both renames', () => {
     expect(refusal(plan({ from: BEFORE, to: renamedBase('kind'), schema: live }))).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot plan the migration: new discriminator field "Ticket.kind" has no value in the documents of collection tasks',
         why: 'A document\'s discriminator value says which variant it is, and no temporary value names a variant, so the plan does not fill the field. The documents hold their variant in "Task.type", which the plan removes: add --rename Task:Ticket --rename Ticket.type:Ticket.kind to keep it, and run the command again.',
@@ -270,7 +270,7 @@ describe('MongoMigrationPlanner, discriminator values one operation frees and an
     });
     expect(refusal(result)).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot convert variant "Epic": the migration writes a value that another of its operations reads (${deleteLabel('bug')}; ${replaceLabel('epic', 'bug')})`,
         why: TWO_MIGRATIONS,
       },
@@ -280,7 +280,7 @@ describe('MongoMigrationPlanner, discriminator values one operation frees and an
         ? { ...result.conflicts[0], summary: undefined, why: undefined }
         : undefined,
     ).toEqual({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary: undefined,
       why: undefined,
       refusedStatement: convert('Epic'),
@@ -299,7 +299,7 @@ describe('MongoMigrationPlanner, discriminator values one operation frees and an
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot convert variant "Bug": the migration writes a value that another of its operations reads (${replaceLabel('bug', 'epic')}; ${replaceLabel('epic', 'bug')})`,
         why: TWO_MIGRATIONS,
       },
@@ -338,7 +338,7 @@ describe('MongoMigrationPlanner, variant rewrites it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: 'Cannot convert variant "Bug": collection "tasks" is a time-series collection',
         why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite or delete the documents of a variant there. Put back the variant and its discriminator value in the contract source; then run `prisma contract emit`; then run the command again.',
       },
@@ -356,7 +356,7 @@ describe('MongoMigrationPlanner, variant rewrites it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot delete the documents of variant "Bug": collection "tasks" is a time-series collection',
         why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite or delete the documents of a variant there. Put back the variant and its discriminator value in the contract source; then run `prisma contract emit`; then run the command again.',
@@ -376,7 +376,7 @@ describe('MongoMigrationPlanner, variant rewrites it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: 'Cannot convert variant "Bug": collection "tasks" has control policy "external"',
         why: 'Statements rename only collections, and fields of collections, whose control policy is "managed". Make the change in the database yourself and leave out this statement.',
       },

@@ -284,7 +284,7 @@ export interface ExpectedConflict {
   readonly location?: Readonly<Record<string, string>>;
 }
 
-/** The whole error of a plan refused for a conflict of kind `unsupportedOperation`, which carries no statement. */
+/** The whole error of a plan refused for a conflict of kind `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, which carries no statement. */
 export function planningFailure(conflict: ExpectedConflict): Diagnostic {
   return {
     code: 'MIGRATION.PLANNING_FAILED',
@@ -292,7 +292,7 @@ export function planningFailure(conflict: ExpectedConflict): Diagnostic {
     summary: 'Migration planning failed',
     why: conflict.summary,
     nextActions: [{ kind: 'user-choice', label: conflict.why }],
-    meta: { conflicts: [{ kind: 'unsupportedOperation', ...conflict }] },
+    meta: { conflicts: [{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', ...conflict }] },
     docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
   };
 }

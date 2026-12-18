@@ -28,7 +28,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@prisma/cli-engine": "0.12.4",
+    "@prisma/cli-engine": "0.12.5",
     "@repo/prisma-bin": "workspace:8.0.0-rc.29",
     "@repo/test-utils": "workspace:8.0.0-rc.29",
     "@repo/tsconfig": "workspace:8.0.0-rc.29",

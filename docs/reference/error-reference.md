@@ -8,7 +8,7 @@ Exit codes (CLI): an expected structured failure exits `2`, a user abort exits `
 
 Some codes are not failures to run at all. `db verify` and `migration check` answer a question about the project, and a bad answer is still an answer: they finish, report their findings as diagnostics on a successful envelope, and exit `4`. Exit `2` is reserved for the cases where those commands could not do the job: an unknown `--space`, a migration reference that resolves to nothing, an unreachable database, a contract that has not been emitted. Every entry whose code can arrive on one of those runs says so and names the command. Each of those commands declares the numbers it can exit with, and its `--help` text spells out what each one means. Their results say what they found in `outcome`. `db sign` is not a check: it changes the database, so a space it leaves unsigned means it did not do its job, and the run fails at exit `2` with `MIGRATION.SIGN_SPACES_NOT_SIGNED`, each unsigned space's finding beside it in the envelope's `diagnostics`. Every `migration check` finding names its file in `where.path`, its cause in `why` and its contract space in `meta.spaceId`; the same codes, reported as `warn` diagnostics by `migration list`, `graph` and `status`, carry `meta.spaceId` too.
 
-A completed run also carries warnings and notes as diagnostics with codes on this page, such as `MIGRATION.PLANNER_WARNING`. They are `warn` or `info`, so the run still exits `0`. Each entry lists the fields a diagnostic's `meta` carries under **Payload**. Wherever a code is raised, its `meta` names each thing the same way, as the commands' results do: a contract space is `spaceId`, a ref is `ref` (`{ name }`, or `{ name, hash }`), a database signature is `signature` (`{ storageHash, profileHash? }`), a migration is named by its directory as `dirName`, and a contract hash on its own is `storageHash`. Some sites of a code add fields, or carry another payload, as the code's entry says.
+A completed run also carries warnings and notes as diagnostics with codes on this page, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`. They are `warn` or `info`, so the run still exits `0`. Each entry lists the fields a diagnostic's `meta` carries under **Payload**. Wherever a code is raised, its `meta` names each thing the same way, as the commands' results do: a contract space is `spaceId`, a ref is `ref` (`{ name }`, or `{ name, hash }`), a database signature is `signature` (`{ storageHash, profileHash? }`), a migration is named by its directory as `dirName`, and a contract hash on its own is `storageHash`. Some sites of a code add fields, or carry another payload, as the code's entry says.
 
 Codes that predate the dotted scheme were renamed at 0.16; the full old→new crosswalk (`PN-DOMAIN-NNNN` → `NAMESPACE.SUBCODE`) is in [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
@@ -129,13 +129,37 @@ Writing a file failed: currently raised when `contract format` cannot write the 
 
 During `prisma orm init`, `--authoring` and `--schema-path` disagree on file extension, for example `--authoring psl` with a schema path ending in `.ts`. Raised before any scaffold files are written, so the project tree stays untouched. Payload: `authoring`, `schemaPath`, `actualExtension`, `expectedExtension`.
 
+### CLI.INIT_PRISMA_LINE_KEPT
+
+A `warn` diagnostic on a `prisma orm init` run: init left the `prisma` line in `package.json` as the package manager wrote it. `prisma` pins `@prisma/orm-toolchain` and `@prisma/orm-framework`, so its line takes the kind of range those two are listed at, and they are not both exact, both a tilde or both a caret. Give all three the same kind of range on `prisma`'s version. The run still exits `0`. Payload: none.
+
+### CLI.INIT_COMPOSER_LINE_UNREAD
+
+A `warn` diagnostic on a `prisma orm init` run in a project that uses Prisma Composer: init could not read the installed version of a Prisma package the project lists, so it left that line in `package.json` as it was. List the package at an exact version: the one installed, or the one your Composer version names. The run still exits `0`. Payload: none.
+
+### CLI.INIT_COMPOSER_VERSION_MISMATCH
+
+A `warn` diagnostic on a `prisma orm init` run in a project that uses Prisma Composer: the Composer version the installed `prisma` depends on differs from the one `package.json` lists. Update Composer and `prisma` together, so that `prisma` carries the Composer version the project lists. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_CONTRIBUTION_UNAVAILABLE
 
 `prisma orm init` installed the database package, but the package does not export `./init` (`reason: no-entrypoint`), its init module cannot be loaded because the file its export names is missing or the module throws while loading (`reason: unloadable`, with the cause in `why`), or the default export of `<package>/init` is not an init contribution (`reason: invalid-shape`, with what is wrong in `why`). `invalid-shape` also covers a package whose config module exports `prisma7Schema` while its contribution has no `prisma7QuickReference`. Init resolves `./init` with the `import` condition. The package stays installed and no scaffold file is written. The next actions name what init's install changed in `package.json`, read from the file before and after: the packages it declared, with the command that removes them, and any declaration whose range it rewrote, with the old range. They are left out when the install changed nothing. The fix is to write `prisma.config.ts` by hand, importing `defineConfig` from the package, or, for `unloadable`, to reinstall it. When `--target` (or the name typed into the picker) is not in the list of known database packages, `why` first says the value is not one of the short names and was therefore taken as a package name, and the fix adds that a listed package is named by its short name; `--target sqlite`, for example, installs the registry package `sqlite`. Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `module`, `reason`, `takenAsPackageName: true` for a package in no list, and `packagesAdded` when init's install changed `package.json`: the declarations it added, or an empty list when it only rewrote a declared range.
 
+### CLI.INIT_DATABASE_BELOW_MINIMUM
+
+A `warn` diagnostic on a `prisma orm init --probe-db` run: the probe reached the database, and its server is older than the database package supports. `--strict-probe` does not turn this into a failure, since the probe did its job. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_EMIT_FAILED
 
 During `prisma orm init`, the `prisma contract emit` step failed after a successful dependency install. Scaffolded files and installed dependencies remain on disk; the user fixes the contract file and re-runs the emit command. The run fails with this error at exit `2`. Payload: what init changed before it failed, `filesWritten`, `filesDeleted` and `filesRenamed` (each `{ from, to }`, such as the Prisma 7 config moved to `prisma7.config.ts`), `packagesInstalled` (`deps` and `devDeps`), and `cause`.
+
+### CLI.INIT_ENV_EXAMPLE_REPLACED
+
+A `warn` diagnostic on a `prisma orm init` run: `.env.example` already existed, and init replaced it with the Prisma ORM template. The run still exits `0`. Payload: none.
+
+### CLI.INIT_ENV_FILE_KEPT
+
+A `warn` diagnostic on a `prisma orm init --write-env` run: `.env` already exists, so init left it untouched. Compare it with `.env.example` for any new keys. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_FLAG_CONFLICT
 
@@ -157,13 +181,25 @@ A flag passed to `prisma orm init` has a value outside its allowed set (for exam
 
 `prisma orm init` could not parse the project's existing `tsconfig.json`, even with JSONC tolerance (comments and trailing commas). Init merges required compiler options into it, so an unreadable file blocks the run; raised before any scaffold file is written. Maps to init exit code 2 (PRECONDITION). Payload: `path`, `cause`.
 
+### CLI.INIT_MANIFEST_CREATED
+
+A `warn` diagnostic on a `prisma orm init` run: the directory had no `package.json`, so init created a minimal one. Edit its `name` and `version`. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_MISSING_FLAGS
 
 `prisma orm init` ran non-interactively (e.g. `--yes`, or stdin is not a TTY) but one or more required inputs (`--target`, `--authoring`, `--schema-path`) were not supplied as flags. Every missing flag is listed so scripts and agents can react without parsing English. When detection found a Prisma 7 project, the message also names `--from-prisma7-schema <path>` as the alternative; a Prisma 6 MongoDB project gets `CLI.INIT_PRISMA6_SCHEMA_FOUND` instead. Maps to init exit code 2 (PRECONDITION). Payload: `missingFlags`, `prisma7SchemaPath` (`null` when nothing Prisma 7 was found).
 
-### CLI.INIT_NOTE
+### CLI.INIT_MODULE_TYPE_KEPT
 
-An `info` diagnostic on a completed `prisma orm init` run: something init did that a person may want to know, such as `Updated tsconfig.json with required compiler options.` The summary is the note. Payload: none.
+A `warn` diagnostic on a `prisma orm init` run: `package.json` declares no `"type"` in a project that already has dependencies, or declares a type other than `module`. Init keeps it, and says how the scaffolded `db.ts`, an ES module, loads under it. Set `"type": "module"` when the project is ready for it. The run still exits `0`. Payload: none.
+
+### CLI.INIT_PNPM_CATALOG_OVERRIDE
+
+A `warn` diagnostic on a `prisma orm init` run under pnpm: the surrounding workspace sets `catalogMode` to `prefer` or `strict` in `pnpm-workspace.yaml`, and its catalog lists one or more of the packages init installs at a range that admits the version init asks for. When init asks for no exact version, such as `@prisma/client@7`, or the range is one init cannot judge, such as `>=1 <2` or `workspace:*`, init cannot tell, so it warns. pnpm then saves those packages as `catalog:` and installs the version the catalog's range resolves to, which may differ from the one init asked for. Under pnpm's default `catalogMode`, `manual`, `pnpm add` installs what it is asked for, so init does not warn. The summary lists each package, its catalog range and the workspace file. The run still exits `0`. Payload: none.
+
+### CLI.INIT_PRISMA6_CLI_BROKEN
+
+A `warn` diagnostic on a `prisma orm init --target … --authoring …` run in a project with a Prisma 6 schema: the starter it sets up breaks the Prisma 6 CLI. The `prisma.config.ts` it writes makes every Prisma 6 command fail until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the running `prisma`. Run `prisma orm init` without `--target` and `--authoring` for the side-by-side setup instead (see `CLI.INIT_PRISMA6_SCHEMA_FOUND`). The run still exits `0`. Payload: none.
 
 ### CLI.INIT_PRISMA6_SCHEMA_FOUND
 
@@ -171,11 +207,18 @@ An `info` diagnostic on a completed `prisma orm init` run: something init did th
 
 ### CLI.INIT_PRISMA7_CONFIG_COLLISION
 
-On the Prisma 7 path of `prisma orm init`, `prisma.config.*` evaluated as a Prisma 7 config (no `$prismaConfig` marker) while a `prisma7.config.*` also exists. Init renames the Prisma 7 config to `prisma7.config.*` so Prisma 8 can write its own, and cannot rename onto an existing file. Nothing is written. Maps to init exit code 2 (PRECONDITION). Payload: `prismaConfigPath`, `prisma7ConfigPath`.
+`prisma.config.*` is a Prisma 7 config (it evaluated with no `$prismaConfig` marker) while a `prisma7.config.*` also exists. Init renames the Prisma 7 config to `prisma7.config.*` so Prisma 8 can write its own, and cannot rename onto an existing file. Init reports this only on the Prisma 7 path of `prisma orm init`, which `--from-prisma7-schema` or a yes to the Prisma 7 question starts, and there it is an error: nothing is written, and it maps to init exit code 2 (PRECONDITION), with the payload `prismaConfigPath`, `prisma7ConfigPath`. When the user declines the Prisma 7 question, or passes `--target` and `--authoring` for a starter, init renames nothing and does not report it.
+
+### CLI.INIT_PRISMA7_CONFIG_IMPORT_NOT_FOUND
+
+A `warn` diagnostic on the Prisma 7 path of `prisma orm init`: the Prisma 7 config init renamed to `prisma7.config.*` does not import `'prisma/config'`, so its imports were left unchanged. If it imports the Prisma 7 config helper another way, point that import at `'@prisma/prisma7/config'`. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_PRISMA7_CONFIG_UNREADABLE
 
-On the Prisma 7 path of `prisma orm init`, `prisma.config.*` exists but failed to evaluate (typically a Prisma 7 config importing `prisma/config` in a checkout whose dependencies are not installed). Init cannot tell whether the file is Prisma 7's, to rename, or its own, to replace, so it refuses rather than overwrite it. The fix is to install the project's dependencies so the config evaluates, or rename it to `prisma7.config.<ext>` by hand; when a `prisma7.config.*` already exists, init leaves `prisma.config.*` alone and the fix is to install the dependencies and fix the error in it instead. The normal path is unaffected: without the flag or a yes to the Prisma 7 question, the file is treated as it is today. Nothing is written. Maps to init exit code 2 (PRECONDITION). Payload: `path`, `why`, `prisma7ConfigPath` (`null` when none exists).
+`prisma orm init` found a Prisma 7 project whose `prisma.config.*` or `prisma7.config.*` exists but failed to evaluate (typically a Prisma 7 config importing `prisma/config` in a checkout whose dependencies are not installed). Init reports it only on the Prisma 7 path, which `--from-prisma7-schema` or a yes to the Prisma 7 question starts. When the user declines the Prisma 7 question, or passes `--target` and `--authoring` for a starter, init does not report it, and the file is treated as it is today. On the Prisma 7 path:
+
+- When `prisma.config.*` is the file, it is an error: init cannot tell whether the file is Prisma 7's, to rename, or its own, to replace, so it refuses rather than overwrite it. The fix is to install the project's dependencies so the config evaluates, or rename it to `prisma7.config.<ext>` by hand; when a `prisma7.config.*` already exists, init leaves `prisma.config.*` alone and the fix is to install the dependencies and fix the error in it instead. Nothing is written. The error maps to init exit code 2 (PRECONDITION), with the payload `path`, `why`, `prisma7ConfigPath` (`null` when none exists).
+- When `prisma7.config.*` is the file, which init never writes, it is a `warn` diagnostic: init assumes the default schema path and goes on. The summary names the file and the error; there is no payload.
 
 ### CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED
 
@@ -184,6 +227,10 @@ On the Prisma 7 path of `prisma orm init`, the schema's `datasource` block decla
 ### CLI.INIT_PRISMA7_SCHEMA_INVALID
 
 The path `prisma orm init` was asked to use as a Prisma 7 schema (`--from-prisma7-schema`, or the path the interactive question named) does not exist, or neither it nor any `.prisma` file under it has a `datasource` block. Nothing is written. Maps to init exit code 2 (PRECONDITION). Payload: `schemaPath`, `reason` (`absent` or `no-datasource`).
+
+### CLI.INIT_PRISMA7_SCHEMA_LEFT_ALONE
+
+A `warn` diagnostic on a `prisma orm init` run in a Prisma 7 project that cannot keep its Prisma 7 schema, because the database package chosen is not in the list of those that can, or cannot read Prisma 7 schemas: init sets up a fresh Prisma 8 project instead and leaves the schema alone. It is reported before the next question, and says what the fresh setup will replace. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_PRISMA7_SCHEMA_REFUSED
 
@@ -199,7 +246,15 @@ On the Prisma 7 path of `prisma orm init`, `--target` names a different database
 
 ### CLI.INIT_PROBE_FAILED
 
-`prisma orm init --probe-db --strict-probe` was run and the database probe could not complete. Every case needs `--strict-probe`; without it each is a warning and init succeeds. The cases: `DATABASE_URL` is not set in the shell environment (the probe does not read `.env`); the database package's probe could not connect (a network or authentication error, or the probe threw); it did not finish within 60 seconds; its driver is not installed, or is installed but failed to load; it connected but its version query failed or the answer held no readable version; it gave a malformed answer; or the database package has no probe. A server older than the stated minimum is never this error, only a warning. Scaffolded files are already on disk when this fires. Maps to init exit code 2 (PRECONDITION). Payload: `filesWritten`, `cause`.
+`prisma orm init --probe-db` could not complete the database probe. The cases: `DATABASE_URL` is not set in the shell environment (the probe does not read `.env`); the database package's probe could not connect (a network or authentication error, or the probe threw); it did not finish within 60 seconds; its driver is not installed, or is installed but failed to load; it connected but its version query failed or the answer held no readable version; it gave a malformed answer; or the database package has no probe. A server older than the stated minimum is never this code; it is `CLI.INIT_DATABASE_BELOW_MINIMUM`. Under `--strict-probe` this is an error: scaffolded files are already on disk when it fires, it maps to init exit code 2 (PRECONDITION), and its payload is `filesWritten`, `cause`. Without `--strict-probe` it is a `warn` diagnostic: the summary says why the probe was skipped, the run still exits `0`, and there is no payload.
+
+### CLI.INIT_PROVIDED_BY_CLI_LISTED
+
+A `warn` diagnostic on a `prisma orm init` run: `package.json` lists a package the `prisma` package already brings at the version it runs on, such as `@prisma/cli-engine`. Init leaves the line; remove it unless the project's own code imports the package. The run still exits `0`. Payload: none.
+
+### CLI.INIT_README_KEPT
+
+A `warn` diagnostic on a `prisma orm init` run: `README.md` already exists, so init left it untouched and wrote none. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_REINIT_NEEDS_FORCE
 
@@ -249,6 +304,22 @@ Every fix ends with the same advice. If the package manager refuses the add or t
 
 Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `missing`, `listedMissing`, `installCommand` when some missing package is not listed, and `restoreCommand` when some is.
 
+### CLI.INIT_REQUIRED_PEERS_UNREAD
+
+A `warn` diagnostic on a `prisma orm init` run in a Prisma 6 project: init could not read a package's peer dependencies from the registry, so the printed install command leaves out the packages it needs as required peers. After installing that package, add each package its `package.json` lists under `peerDependencies`, at the range listed there. It is reported only with the `CLI.INIT_PRISMA6_SCHEMA_FOUND` refusal that prints the setup, so the run exits `2`. Payload: none.
+
+### CLI.INIT_REQUIRED_PEER_INSTALLED_AT_ANOTHER_VERSION
+
+A `warn` diagnostic on a `prisma orm init` run: a required peer is installed at a version other than the one the database package needs, so init could not work out the packages that peer needs in turn. Once the required version is installed, add each package its `package.json` lists under `peerDependencies`, at the range listed there. The run still exits `0`. Payload: none.
+
+### CLI.INIT_REQUIRED_PEER_LEFT_AT_ANOTHER_VERSION
+
+A `warn` diagnostic on a `prisma orm init` run: `package.json` lists a required peer at a version other than the one a package needs, and init left the line as it is. The summary says what to install: for a Prisma ORM package, the version that puts every Prisma ORM package at one version; for another package, the exact version needed. The run still exits `0`. Payload: none.
+
+### CLI.INIT_SCRIPT_KEPT
+
+A `warn` diagnostic on a `prisma orm init` run: `package.json` already has a script of a name init writes, with a different command, so init kept the project's script. The summary names the script and both commands. The run still exits `0`. Payload: none.
+
 ### CLI.INIT_SKILL_INSTALL_FAILED
 
 Retired. `prisma orm init` used to fetch the agent skills from GitHub with `skills add`, and raised this at exit `6` when that fetch failed. The skills now ship inside the `@prisma/orm-*` packages a project installs, and `orm init` no longer touches them at all: skills setup belongs to the family-level `prisma init` command, and `prisma skills sync` copies the skills out of the installed packages whenever it runs. Init's remaining failure exits are `4` (dependency install failed) and `5` (contract emission failed); there is no exit `6`, and nothing raises this code.
@@ -284,15 +355,15 @@ Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `installCommand
 
 `prisma orm init` was given a package in no list, and before installing it found that the package does not list the keyword `prisma-orm-extension` in its `package.json` (`reason: keyword-missing`), that the registry has no such package (`reason: not-found`), or that it could not read the package's keywords from the registry (`reason: lookup-failed`). Init checks the copy it is about to load: the `latest` version on the registry `npm_config_registry` names (in any letter case; by default `https://registry.npmjs.org`) when it will install the package, and the installed `package.json` when the project already declares the package and has it on disk, or under `--skip-install`. Init sends no credentials, reads no other package-manager configuration and uses no proxy settings, so a package on a registry that needs credentials, on a scope's own registry, or behind a proxy is reported as `not-found` or `lookup-failed`; install it yourself and run init again. An installed `package.json` that cannot be parsed is `lookup-failed`. Nothing was changed. Maps to init exit code 2 (PRECONDITION). Payload: `reason`, `packageName`, `keyword`, `takenAsPackageName: true`, and `registry` (the URL init asked, without credentials) when init asked the registry.
 
+### CLI.INIT_TSCONFIG_UPDATED
+
+An `info` diagnostic on a completed `prisma orm init` run: the project already had a `tsconfig.json`, and init merged the compiler options the scaffold needs into it. It sets `resolveJsonModule` to `true`, replacing a `false`, and adds `node` to `types`, keeping the entries already there. It sets `module` to `preserve` and `moduleResolution` to `bundler`, replacing the project's values, unless the project already uses a pair the scaffold typechecks under, which it keeps: `bundler` with `preserve` or `esnext`, or, when `package.json` says `"type": "module"`, `node16` with `node18` or `node20`, or `nodenext` with `nodenext`, `node18` or `node20`. Every other option stays as it was, and so do the file's comments and formatting outside the values init replaces; a replaced value, such as the whole `types` array, loses comments inside it. Payload: none.
+
 ### CLI.INIT_USER_ABORTED
 
 The user cancelled an interactive `prisma orm init` prompt (Ctrl-C, escape, or declining a selection) before all required inputs were supplied. No files were modified. Severity is `info`, not `error`; maps to init exit code 3 (USER_ABORTED). Payload: none.
 
 Raised by the commander `orm init` (deleted in the S5 cutover). On the engine-hosted `orm init` a cancelled prompt is the engine's own `CLI.PROMPT_CANCELLED`, which exits 3 for every command rather than only this one; the engine-hosted `orm init` keeps this code for a consent the user declines, which settles as an errored envelope at exit 2 like every other structured failure there. Because that command's consent declares a token, the engine answers a wrong or absent answer with `CLI.PROMPT_INVALID` or `CLI.CONSENT_REQUIRED` before a decline can be expressed, so the code is the refusal that runs if a future consent drops its token.
-
-### CLI.INIT_WARNING
-
-A `warn` diagnostic on a `prisma orm init` run: something init left for the user, such as an existing `.env` it did not overwrite, a `package.json` it created, a catalog override, or a server older than the package supports under `--probe-db`. The summary is the warning; the run still exits `0`. Payload: none.
 
 ### CLI.INIT_WRITE_FAILED
 
@@ -1814,9 +1885,17 @@ A migration reference (directory name or hash prefix) passed to a CLI command ma
 
 A hash resolves to a node in the migration graph, but no on-disk migration package has that hash as its destination (`to`), so there is no bundle to read for it. Hit when resolving a ref or hash to a migration bundle (e.g. `migration show`, contract-at resolution). Payload: `storageHash`, `ref` (`{ name }`, when a ref was resolved).
 
+### MIGRATION.CHANGE_CANNOT_BE_PLANNED
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: the planner cannot make a change the contract needs. Examples are a column type, default or primary key that the MySQL planner does not change yet, an index or foreign key that SQLite changes only by rebuilding the table, a collection option MongoDB fixes when it creates the collection, stored values that move in a cycle, a rename with no statement whose new name is taken, and stored documents a MongoDB plan cannot rewrite. What the change touches (a column, an index, a foreign key, a row-level security policy, a document field) is in the conflict's `summary` and `location`, not in its code. The `why` gives the way to make the change: by hand in a migration, across two plans, or by a change to the contract source. When a statement can be left out of the plan so that the change is written by hand, the conflict carries `leaveOut`: the statements to leave out, whose `migration.ts` the user then adds the operations the `why` names to. Other conflicts of this code have no `leaveOut`; their `why` names the route, such as `migration new` for a change the MySQL planner does not make yet. The cases are listed under `MIGRATION.PLANNING_FAILED`.
+
 ### MIGRATION.CHANGE_POLICY_FORBIDS
 
 The database's change policy, recorded as `change` in the `policies` column of `prisma.config` on Postgres and of `prisma_config` on SQLite, MySQL and MariaDB, and in the `policies` field of the one document of `prisma_config` on MongoDB, does not permit the command's way of moving the database. The policy governs every contract space; an extension space's signature carries none. A database whose change policy is `migrate` alone changes only through migrations, so `db init`, `db update`, their `--dry-run`, and `db sign` refuse it with the summary "This database's change policy permits only migrations" and one next action: author a migration with `migration plan --from <origin>`, with `--to` the ref or recorded contract `db update --to` named (`db init` takes no `--to` and always targets the emitted contract, so its plan has no `--to`), run the `migration.ts` it writes with `node`, then apply it with `db migrate` to the same target, with the `--config` and `--db` the command was given. The `--from` follows the same rules as `MIGRATION.PATH_UNREACHABLE`; when no `migration plan` can start where the database is, the action says why instead. When the target is a ref that requires invariants the database does not record, the action also says to add to the migration that `migration plan` writes one `dataTransform` per missing invariant, with that invariant as its `invariantId`. When migrations on disk already lead from the database's contract to the target and provide those invariants, nothing needs authoring: the action names the target, says a migration planned now would be a second path between the same two contracts and `db migrate` applies only one of them, and gives `db migrate` alone, to the same target. When the database has no signature and a migration on disk starts at the empty contract, the advice adds that `db migrate` then applies the migrations on disk from the first one, which fits only an empty database, and that a database that is not empty is adopted first by recording the contract it is at with `db sign <contract>`, naming the migration whose result it matches (`migration list` shows them); `db migrate` then applies only the migrations after it. For `db sign <contract>`, that target is the contract named. This error refuses `db init`, `db update` and `db sign` only when the change policy does not permit `reconcile`, which is also what `db sign` needs, so for those commands the advice does not offer `db sign` to adopt the database: it says the change policy permits only migrations, so `db sign` cannot adopt it, and that a database that is not empty is to be reported to whoever owns it; the command that applies the migrations is then given for an empty database only ("On an empty database, apply them with …"). The decision is taken from the database's own change policy, not from one a ref declares under `--permit-policy-change`, because `db sign` is checked against the database's. A database in this state, policies and no signature, arises on PostgreSQL when the application's row of `prisma.signatures` is deleted. The same holds for the advice of `db migrate` (including its advice when a check fails before an operation on a database with no signature), `db migrate --dry-run` and `migration status` wherever they know the change policy and it does not permit `reconcile`. When the database is already at the target and records every invariant it requires, there is nothing to apply, and the message says so and prints no command. When the database is at the target but lacks invariants that no migration on disk provides, the action prints no `migration plan`, because a plan from a contract to itself is empty: it names the missing invariants and says to write a migration from that contract to itself, with `migration new --from <hash>` when a migration ends there, add to its `migration.ts` one `dataTransform` per missing invariant, with that invariant as its `invariantId`, run it with `node`, then apply it with `db migrate` to the same target. When that contract is not the emitted one, `migration new` would write to the wrong contract, so the advice says first to change the contract source so it describes that contract and run `contract emit`, and after `migration new` to change the source back and emit again, because `db update` and `migration plan` target the emitted contract. A database whose change policy is `reconcile` alone changes only through `db update`, so `db migrate` and the control API's `migrate` refuse it with the summary "This database's change policy permits only db update" and one next action, the `db update --to <target>` command. When the user named a ref, the advised command names the ref rather than its hash, and repeats `--permit-policy-change` only if the user gave it; the `db migrate` that applies an authored migration does the same. Raised before anything is planned or written, and previewed by `db migrate --dry-run`; `db init` and `db sign` on a database that records no policies are never refused; on PostgreSQL the policies are in `prisma.config`, so a database whose application signature was deleted keeps them, and `db init` and `db sign` are refused there as on any database whose change policy does not permit `reconcile`. On PostgreSQL the command has by then brought Prisma's own tables up to date, which on a release candidate's database renames the schema and moves its signature; that is the one change a refused command makes. The `why` names the strategies and the command: `The database records change: <strategies>, so <command> may not move it.` For `db sign` it ends `may not sign it.` instead. `db sign --force` signs such a database without this refusal; no message suggests the flag, because advice never offers a way around a policy. When the refused policy is the one a ref declares under `--permit-policy-change`, the error names the ref, not the database: the summary is `<ref> declares a change policy that permits only migrations` (or `only db update`), the `why` is `<ref> declares change: <strategies>, so <command> may not move it.`, and the next action targets the ref with the flag the user gave: `db update --to <ref> --permit-policy-change`, or a migration applied with `db migrate --to <ref> --permit-policy-change`. Payload: `spaceId`, always `app`; `command`, one of `db init`, `db update`, `db sign`, `db migrate`; `change`, the strategies that refused the command: those in force, or those the ref declares.
+
+### MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY
+
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. A change the plan would make falls under a namespace, table, policy or collection whose control policy does not let Prisma make it, so the plan leaves it out; the summary names the object and its effective control policy. Payload: none.
 
 ### MIGRATION.CHECK_CONTRACT_UNREADABLE
 
@@ -1974,6 +2053,8 @@ A contract-space check raised under one code, in two lanes with different exits:
 
 **A migration package that cannot be loaded.** A package that cannot be loaded, or whose hash or provided invariants do not match, refuses the commands that need the whole graph (`db migrate`, `migration plan`, `migration status`); the `fix` says to restore the package or to write its files again with `node "<package>/migration.ts"`.
 
+The planner raises the same situations before anything runs, as a conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED` from `db init`, `db update` and `migration plan`: a contract of a space other than `_prisma` that takes a name reserved for Prisma's own schemas, tables or collections, with the `summary` and `why` of the runner's refusal and a `location` that names it.
+
 ### MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE
 
 The project asks for each migration's contract to be stored in the database (`db.ledgerContracts: true` in `prisma.config.ts`), and a migration the run would apply has no contract it can store: its contract snapshot under the migrations' `snapshots/` folder is missing, or is present and cannot be read (not JSON, the JSON `null`, or content that does not match its hash). `db migrate` raises it for any migration; `db init` and `db update` raise it, when they apply, for an extension's migration. The `why` names the migration and, when the snapshot cannot be read, its path and the reason. None of the project's migrations was applied, though the run may already have brought the Prisma contract space up to date.
@@ -2079,6 +2160,10 @@ Runner-level failure during apply (`db init`, `db update`, `db migrate`): the pl
 ### MIGRATION.DIR_EXISTS
 
 `migration new`/`migration plan` refused to scaffold because the target migration directory already exists: each migration needs a unique directory. Pick a different `--name` or delete the existing directory. Payload: `dir`.
+
+### MIGRATION.DOCUMENTS_NOT_REWRITTEN
+
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a change to a collection's validator needs the documents already stored rewritten to fit, and no statement (`--rename`, `--delete`, `--convert`, `--backfill`) covers it, so the plan does not rewrite them. Write a `dataTransform` in `migration.ts`, before the validator change, that rewrites them; with `db update`, plan the change with `migration plan` instead. Payload: none.
 
 ### MIGRATION.DUPLICATE_INVARIANT_IN_EDGE
 
@@ -2229,6 +2314,10 @@ A diagnostic in `migration status`: the active ref requires data invariants that
 
 MySQL twin of `MIGRATION.POSTGRES_CONTROL_STACK_MISSING`: a `MysqlMigration` operation that writes DDL through the control adapter (`createTable`, `addColumn`) was invoked on an instance constructed without a control stack. Payload: `operation`.
 
+### MIGRATION.NOTHING_TO_CREATE
+
+`migration plan` refuses a first migration, one with no earlier contract, when the planner produces no operations for it: the contract describes nothing to create. Exit `2`. The message is `This contract describes nothing migration plan can create, so there is no first migration to plan.` The `why` says what to do if the database needs something the contract does not describe: run `prisma migration new` and write the operations in its `migration.ts` by hand, then run that `migration.ts` with `node` to write `ops.json`. `migration new` writes a migration only to the emitted contract, so with `--to` the `why` says to emit the target first. When there is an earlier contract, a plan with no operations is not refused: `migration plan` writes the migration with no operations and names the storage entities that changed, and `db migrate` applies it by moving the contract signature. The error has no `fix`. Payload: none.
+
 ### MIGRATION.NO_CHANGES
 
 `migration new` found the from and to contract hashes identical: there is nothing to migrate. Change the contract and re-run `prisma contract emit` first, or pass `--from <hash>` explicitly to author a data-only migration on the current contract hash. Payload: none.
@@ -2263,22 +2352,23 @@ An apply command (`db migrate`/`db update`) cannot find a path through the on-di
 
 ### MIGRATION.PLANNING_FAILED
 
-Migration planning (typically during `db init`/`db update`) failed because of conflicts, e.g. the live database already contains objects that clash with the plan. The envelope aggregates each conflict's summary and suggested fix. Payload: `conflicts`; a conflict's `location` and `refusedStatement` leave out `namespaceId` for the unbound namespace, which has no schema of its own.
+Migration planning (typically during `db init`/`db update`) failed because of conflicts, e.g. the live database already contains objects that clash with the plan. The envelope aggregates each conflict's summary and suggested fix. Payload: `conflicts`. Each conflict's `kind` is the code of its situation, which has its own entry on this page, such as `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, `MIGRATION.STATEMENT_REFUSED` or `MIGRATION.TABLE_NAME_CASE_CHANGED`; a conflict's `location` and `refusedStatement` leave out `namespaceId` for the unbound namespace, which has no schema of its own.
 
-**Reserved schemas (PostgreSQL).** The planner refuses a contract of any space but `_prisma` that declares a namespace whose schema is `prisma` or `prisma_contract`, which are reserved for Prisma's own tables. The conflict is `unsupportedOperation`, its `location` names the namespace (`namespaceId`), and it reads `Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma's own tables.`, with the same `why` as the runner's refusal under `MIGRATION.CONTRACT_SPACE_VIOLATION`. `contract emit` does not refuse it, because Prisma's own contract declares `prisma` and nothing in a contract says which space it is for; `migration plan`, `db init` and `db update` are the first to know.
+**Reserved schemas (PostgreSQL).** The planner refuses a contract of any space but `_prisma` that declares a namespace whose schema is `prisma` or `prisma_contract`, which are reserved for Prisma's own tables. The conflict is `MIGRATION.CONTRACT_SPACE_VIOLATION`, its `location` names the namespace (`namespaceId`), and it reads `Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma's own tables.`, with the same `why` as the runner's refusal under that code. `contract emit` does not refuse it, because Prisma's own contract declares `prisma` and nothing in a contract says which space it is for; `migration plan`, `db init` and `db update` are the first to know.
 
-**Unbound extension in Prisma's schema (PostgreSQL).** When the database has an extension the contract declares in `namespace unbound` installed in schema `prisma` or `prisma_contract`, the planner refuses with `unsupportedOperation`, because it never moves an unbound extension: `Extension "vector" is installed in schema "prisma", which is reserved for Prisma's own tables. … The contract declares it in the unbound namespace, so the planner does not move it.` Its fix is the advice described under [`CONTRACT.SCHEMA_VERIFICATION_FAILED`](#contractschema_verification_failed).
+**Unbound extension in Prisma's schema (PostgreSQL).** When the database has an extension the contract declares in `namespace unbound` installed in schema `prisma` or `prisma_contract`, the planner refuses with `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, because it never moves an unbound extension: `Extension "vector" is installed in schema "prisma", which is reserved for Prisma's own tables. … The contract declares it in the unbound namespace, so the planner does not move it.` Its fix is the advice described under [`CONTRACT.SCHEMA_VERIFICATION_FAILED`](#contractschema_verification_failed).
 
-**Refused `--rename` statements (`statementRefused`).** The conflict carries the statement (`refusedStatement`, in namespace, model and field names). The planner refuses:
+**Refused `--rename` statements (`MIGRATION.STATEMENT_REFUSED`).** The conflict carries the statement (`refusedStatement`, in namespace, model and field names). The planner refuses:
 
 - moving a model into the unbound namespace, which has no fixed schema;
 - renaming or moving a table, or renaming a column, whose control policy is not `managed`;
 - renaming a namespace with a table whose control policy is not `managed`, a namespace the starting schema does not have or whose new name it already has, Postgres's `public` (which Prisma owns and Postgres puts on every search path; the message says to move each model with `--rename <Model>:<new namespace>.<Model>` instead), or a schema another contract space also declares (the message names the space);
 - a model with no table; a table or column the starting schema does not have, or already has under the new name, or a table the destination namespace already has; a field that has a column on one side of the statement only;
 - a model or field rename whose table or column other models or fields share and do not move with it, or whose new table or column other models or fields from elsewhere also move into, as in `Cannot rename table "task" to "defect": table "task" also stores models "public.Epic" and "public.Task"`. Moving the rows of some models out of a shared table, or of two tables into one, is a data migration: the message says to leave out the statement, so the plan asks about the data it drops, or to write the change as a hand-written migration;
-- a rename that produces an operation the command's operation policy does not allow.
 
-**Renames with no statement.** On Postgres, SQLite and MongoDB, a model, field or enum member with the same name in both contracts whose table or collection, column or document key, or stored value changes is renamed with no statement. That rename is refused as `unsupportedOperation`, with no `refusedStatement`:
+A rename that produces an operation the command's operation policy does not allow is refused as `MIGRATION.POLICY_VIOLATION`, with the statement as `refusedStatement` and the operation's class as `refusedOperationClass`.
+
+**Renames with no statement.** On Postgres, SQLite and MongoDB, a model, field or enum member with the same name in both contracts whose table or collection, column or document key, or stored value changes is renamed with no statement. That rename is refused as `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, with no `refusedStatement`:
 
 - when its new name is the old name of another rename in the same plan, a swap or a chain, as in `Cannot rename table "accounts" to "users": table "users" is renamed in the same plan`. The message gives two plans through names nothing uses, such as `prisma_swap_users`, each planned and applied before the next, and says to run `contract emit` before each, since each follows a change of the contract source;
 - when a rename statement renames something into its old name (`another rename in the same plan takes table name "users"`);
@@ -2297,15 +2387,15 @@ A swap of two tables or columns of the same shape, with nothing else changed and
 - a field whose stored name contains `.` or starts with `$`. Renaming from such a name says to rename it in the database yourself; renaming to one says to choose another stored name;
 - renaming a time-series collection. The message says to leave out the statement. With `db update`: create the new collection with the old one's time-series options; then copy the documents; then run again with `--delete`. With `migration plan`: plan with `--delete`; then copy the documents in the written `migration.ts`, right after the creation and before the drop;
 - renaming a field of a time-series collection, since MongoDB updates its documents only through the metaField. The message says to give the field its stored name again;
-- removing a field of a time-series collection, a conflict of kind `fieldRemovalRefused`. The message says to put the field back in the contract source, optional if new documents leave it out; then run `prisma contract emit`; then run the command again;
-- renaming or removing a field of one root model in a collection that stores several root models without a discriminator, when another of them stores the same field and does not rename it to the same new name in the same plan. Removal is a `fieldRemovalRefused` conflict. The message says to move the models to separate collections, or to carry out the change in a `dataTransform` operation with a filter;
+- removing a field of a time-series collection, a conflict `MIGRATION.CHANGE_CANNOT_BE_PLANNED`. The message says to put the field back in the contract source, optional if new documents leave it out; then run `prisma contract emit`; then run the command again;
+- renaming or removing a field of one root model in a collection that stores several root models without a discriminator, when another of them stores the same field and does not rename it to the same new name in the same plan. Removal is a `MIGRATION.CHANGE_CANNOT_BE_PLANNED` conflict. The message says to move the models to separate collections, or to carry out the change in a `dataTransform` operation with a filter;
 - a collection the schema being planned from does not have, which includes a view; a collection rename onto a name the schema already has, or onto a name MongoDB rejects (empty, containing `$` or a null character, or starting with `system.`);
 - a field stored in documents on one side of the statement only, an embedded relation, or a field of a model that is embedded on one side of the statement only;
 - a collection whose control policy is not `managed`;
 - a field rename whose model's name and collection both change with no statement renaming the model. The message says to add the model rename before the field statement, so the collection is renamed with its documents;
 - `--convert` of a variant of an embedded model, since its documents are inside another model's.
 
-**MongoDB rewrites inside documents.** The rewrites of keys inside a field's value (`renameStoredKey`, `removeStoredKey`, `fillStoredKey`), of enum values (`replaceStoredValue`, `removeStoredValue`) and of variants (`replaceStoredValue` on the discriminator, `deleteDocuments`) are refused, as `statementRefused` for a statement and as `fieldRemovalRefused` or `unsupportedOperation` otherwise:
+**MongoDB rewrites inside documents.** The rewrites of keys inside a field's value (`renameStoredKey`, `removeStoredKey`, `fillStoredKey`), of enum values (`replaceStoredValue`, `removeStoredValue`) and of variants (`replaceStoredValue` on the discriminator, `deleteDocuments`) are refused, as `MIGRATION.STATEMENT_REFUSED` for a statement and as `MIGRATION.CHANGE_CANNOT_BE_PLANNED` otherwise:
 
 - in a time-series collection;
 - when another root model stored in the same collection, with no discriminator value to tell them apart, would have its documents changed too;
@@ -2319,30 +2409,28 @@ MongoDB enum values are compared by their stored values: a rename is refused whe
 
 **Enum values on Postgres and SQLite.** They are compared by their stored values. The planner refuses:
 
-- an enum value rename (`statementRefused`) when the destination enum still stores the old value under another member, as in `Cannot rename enum value "Status.ARCHIVED" to "Status.RETIRED": the destination enum still stores "archived", as enum value "Status.HIDDEN"`, since every row that holds it would change;
+- an enum value rename (`MIGRATION.STATEMENT_REFUSED`) when the destination enum still stores the old value under another member, as in `Cannot rename enum value "Status.ARCHIVED" to "Status.RETIRED": the destination enum still stores "archived", as enum value "Status.HIDDEN"`, since every row that holds it would change;
 - a rename when another member of the origin enum already stores the new stored value and keeps it, as in `Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores "done", as enum value "Status.DONE"`, since the rename would merge the data of the two members. Renames that shift values along, where each value's member moves on in the same run, are planned, last value first;
-- renames that move stored values in a cycle, as in `Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle, "active" to "old" and "old" to "active", …`. The message gives two plans through a value no member stores. Members that keep their names and move stored values in a cycle are refused the same way, as `unsupportedOperation`, as in `Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, …`;
-- a member that keeps its name and takes a stored value another member of the origin enum holds, when no change moves that value away (`unsupportedOperation`), as in `Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"`. The message says to remove that member in one plan and change this one in the next. Since the first plan asks about the removed member's rows, it adds that a column that takes no NULL cannot keep them when the answer is `--delete`: before that plan applies, the rows are deleted, or set to this member's old value to merge their data on purpose;
-- a removed or renamed enum value whose stored value is not a string or a number (`unsupportedOperation`);
-- an enum value that a member of a value object holds, when a column holds that value object in a union, a dictionary or a value object that contains itself, as in `Cannot remove enum value "Status.ARCHIVED": column "meta" of "ticket" holds a union of value objects` (`unsupportedOperation`, or `statementRefused` carrying the rename), since the plan cannot list every path to the member. The message says that this change cannot be planned yet and, until it can, to put back the members and stored values of the enum in the contract source as the origin contract has them; then run `prisma contract emit`; then plan again.
+- renames that move stored values in a cycle, as in `Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle, "active" to "old" and "old" to "active", …`. The message gives two plans through a value no member stores. Members that keep their names and move stored values in a cycle are refused the same way, as `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, as in `Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, …`;
+- a member that keeps its name and takes a stored value another member of the origin enum holds, when no change moves that value away (`MIGRATION.CHANGE_CANNOT_BE_PLANNED`), as in `Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"`. The message says to remove that member in one plan and change this one in the next. Since the first plan asks about the removed member's rows, it adds that a column that takes no NULL cannot keep them when the answer is `--delete`: before that plan applies, the rows are deleted, or set to this member's old value to merge their data on purpose;
+- a removed or renamed enum value whose stored value is not a string or a number (`MIGRATION.CHANGE_CANNOT_BE_PLANNED`);
+- an enum value that a member of a value object holds, when a column holds that value object in a union, a dictionary or a value object that contains itself, as in `Cannot remove enum value "Status.ARCHIVED": column "meta" of "ticket" holds a union of value objects` (`MIGRATION.CHANGE_CANNOT_BE_PLANNED`, or `MIGRATION.STATEMENT_REFUSED` carrying the rename), since the plan cannot list every path to the member. The message says that this change cannot be planned yet and, until it can, to put back the members and stored values of the enum in the contract source as the origin contract has them; then run `prisma contract emit`; then plan again.
 
 None of these enum messages offers a hand-written migration: on Postgres an enum stored as text or a number has a check constraint that lists its values, which a hand-written rewrite through another value would break, and whose new name the message cannot give.
 
 **Value objects and variants on SQL targets.**
 
 - A value object field rename or removal is refused the same way, as in `Cannot remove value object field "Label.icon": column "items" of "menu" holds it inside value object "NavItem", which contains itself, so the JSON can hold it at any depth`. Neither another plan nor leaving out the statement lifts it, so the message says to write the change as a hand-written migration: run `prisma migration new`; then rewrite the JSON of that column in the operations of the `migration.ts` it writes, with the other operations of the change; then run that `migration.ts` to emit its `ops.json`.
-- Two variants that move discriminator values onto each other in one plan are refused (`unsupportedOperation`), as in `Cannot rewrite discriminator value "bug" of variant "Bug" to "epic": variant "Epic" moves from that value in the same column`, since the column would hold one value for rows of two variants while the plan rewrites them. The message says to change one value in this migration and the other in a later one.
-- A field of a value object that becomes required, new or once optional, is refused (`nullabilityConflict`, meta `valueObjectField`) when objects a column holds may lack it, as in `Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:` followed by every column and path, one per line.
+- Two variants that move discriminator values onto each other in one plan are refused (`MIGRATION.CHANGE_CANNOT_BE_PLANNED`), as in `Cannot rewrite discriminator value "bug" of variant "Bug" to "epic": variant "Epic" moves from that value in the same column`, since the column would hold one value for rows of two variants while the plan rewrites them. The message says to change one value in this migration and the other in a later one.
+- A field of a value object that becomes required, new or once optional, is refused (`MIGRATION.REQUIRED_FIELD_NOT_FILLED`, meta `valueObjectField`) when objects a column holds may lack it, as in `Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:` followed by every column and path, one per line.
   - Under `migration plan`, the message says to add `--backfill GeoPoint.country`. When the value object also lost a field no statement renames, it says first that a renamed field takes `--rename GeoPoint.lat:GeoPoint.country`, and that `--delete GeoPoint.lat` still needs the backfill, as in `If it is a field renamed, add --rename GeoPoint.lat:GeoPoint.country. Otherwise add --backfill GeoPoint.country to write the value the plan fills them with. With --delete GeoPoint.lat, the new field still needs --backfill GeoPoint.country.`
   - `db update` fills a scalar field with a temporary value its data type takes and a list with `[]`. It refuses a field that holds one value object or one enum value, whose codec declares no JSON type, or whose data type refuses the empty value of that JSON type (as a `DateTime` refuses `""`), naming `migration plan --backfill`.
-- A fill is refused (`unsupportedOperation`) when a column holds the value object in a union, a dictionary or a value object that contains itself, as in `Cannot fill value object field "GeoPoint.country": column "meta" of "place" holds a union of value objects`. The message says to write the change as a hand-written migration in the same way.
+- A fill is refused (`MIGRATION.CHANGE_CANNOT_BE_PLANNED`) when a column holds the value object in a union, a dictionary or a value object that contains itself, as in `Cannot fill value object field "GeoPoint.country": column "meta" of "place" holds a union of value objects`. The message says to write the change as a hand-written migration in the same way.
 
-**Operations `db init` refuses.** `db init` applies only additive operations. When a conflict is an operation its policy refused (the conflict carries `refusedOperationClass`), such as adding a validator to a Mongo collection that already holds documents, the error's next action depends on the refused classes:
+**Operations `db init` refuses.** `db init` applies only additive operations. When a conflict is an operation its policy refused (`MIGRATION.POLICY_VIOLATION`, which carries `refusedOperationClass`), such as adding a validator to a Mongo collection that already holds documents, the error's next action depends on the refused classes:
 
 - when `db update` allows all of them (`widening` and `destructive`), the next action is `db update`, which applies them, asking what each operation that would lose data means;
 - when one is `data`, which `db update` does not apply, the next action is `migration plan`, to plan a migration that `db migrate` then applies.
-
-`migration plan` raises it, as a conflict of kind `nothingToCreate`, when the planner produces no operations for a first migration: the contract describes nothing to create. If the database needs something the contract does not describe, run `prisma migration new` and write the operations in `migration.ts` by hand. `migration new` writes a migration only to the emitted contract, so with `--to` the message says to emit the target first. When there is an earlier contract, a plan with no operations is not refused: `migration plan` writes the migration with no operations and names the storage entities that changed, and `db migrate` applies it by moving the contract signature.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 
@@ -2360,10 +2448,6 @@ A `warn` diagnostic of `migration plan`: no `--from` was given, and the default 
 
 `migration plan` or `migration new` was run without `--from` and without a `db` ref while migrations already exist on disk. Planning would silently fall back to an empty-database origin and produce a migration that recreates everything the existing history already creates, so the command refuses. Set the `db` ref to the contract the database is at (`migration ref set db <contract>`, offered as a choice that names the contract when a migration records only one, and otherwise points to `migration list`, which shows them, and `migration status`, which shows the contract the database's contract signature names; or `db update`), pass `--from <contract>` (offered as a choice that names where the migration history ends when no ref can be named), or (for `migration plan`) pass `--from @empty` to deliberately plan from an empty database. Every command it prints carries the `--config` the command was given. Payload: `reachableRefs`.
 
-### MIGRATION.PLANNER_WARNING
-
-A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it, such as a column dropped without a backfill. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. Payload: `kind` (the family's name for the warning, an open set), and when set `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
-
 ### MIGRATION.POLICY_MISMATCH
 
 `db migrate --to <ref>`, `db update --to <ref>`, `db migrate --dry-run --to <ref>` or the control API's `migrate` or `dbUpdate` given a ref: the ref declares policies (its `policies` field) that differ from those the database records (on PostgreSQL in `prisma.config`, on SQLite, MySQL, MariaDB and MongoDB in `prisma_config`), or from the defaults when it records none. Only the settings the ref declares are compared, and the change strategies are compared as a set. Raised before anything is planned or written, for the application space only. On PostgreSQL the command has by then brought Prisma's own tables up to date, which on a release candidate's database renames the schema and moves its signature; that is the one change a refused command makes. The `why` has one sentence per differing setting, `<ref> declares <setting>: <declared>; the database has <setting>: <in force>.`, with change strategies printed comma-separated. The next action is a user choice that suggests no policy change (ADR 334): `Nothing runs while <ref> declares policies that differ from the database's. Report the difference to whoever owns the database.` Payload: `spaceId`; `ref` (`{ name }`); `differences`, a list of `{ setting, declared, inForce }` where `setting` is the setting's key path in the ref's `policies`: `change`, `dataProtection.dataLoss` or `dataProtection.accessWidening`.
@@ -2371,6 +2455,8 @@ A `warn` diagnostic of `db init`, `db update` and `migration plan`: something th
 ### MIGRATION.POLICY_VIOLATION
 
 A planned operation's class (e.g. `destructive`) is not allowed by the execution-time operation policy in force for the command. Runner-level failure during apply. Payload: `operationId`, `operationClass`, `allowedClasses`.
+
+The planner raises it too, as a conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED` from `db init`, `db update` and `migration plan`, when the plan needs an operation whose class the command's operation policy leaves out, as `db init` allows only additive operations. The conflict carries that class as `refusedOperationClass`, the object as `location`, and, when a `--rename` statement asked for the change, the statement as `refusedStatement`. One planner check names no class: a caller of the planner whose policy leaves out `additive`, which every plan needs, gets `Migration planner requires additive operations be allowed` with no `refusedOperationClass`, since the check runs before any operation is planned. No command passes such a policy.
 
 ### MIGRATION.POSTCHECK_FAILED
 
@@ -2608,6 +2694,14 @@ Each runs once the directory is writable. On `db init` and `db update`, the re-r
 
 A reference parsed, but as the wrong kind for the argument position, e.g. a migration-only reference where a contract reference is required (raised by the shared ref-resolution mapper). The message and fix come from the resolver's own diagnosis. `db sign`, `db update --to` and `migration plan --to` raise it for the reserved references `@contract`, `@db`, and `@empty`, which they do not accept, and `migration ref set`, `migration plan --from` and `migration new --from` for `@contract` and `@db` (`migration ref set` refuses the empty contract with `MIGRATION.REF_SET_EMPTY_SENTINEL`); for `migration plan --to @empty` the message says that `@empty` is only valid as an origin; `migration plan --to empty`, the empty contract by its hash, raises it the same way. Payload: `input`, `expectedGrammar`.
 
+### MIGRATION.REQUIRED_FIELD_NOT_FILLED
+
+A required field gets no value in the data already stored. It is raised in two forms.
+
+On MongoDB it is a `warn` diagnostic of `db init`, `db update` and `migration plan`, and the run still plans; a failed `db init` or `db update` carries the warnings it collected beside its error. A new required field gets no value in the documents already stored, because its type has no temporary value or a unique index covers it. Plan with `--backfill <field>` and write the value in `migration.ts`; with `db update`, which cannot take `--backfill`, plan the change with `migration plan` instead. Payload: none.
+
+On SQL targets it is a conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED` from `db init`, `db update` and `migration plan`, and the run does not plan: a field of a value object becomes required, new or once optional, and objects a column holds may lack it. The conflict's `meta` carries `valueObjectField`, and its `location` the table and column. The messages are listed under `MIGRATION.PLANNING_FAILED`.
+
 ### MIGRATION.SAME_SOURCE_AND_TARGET
 
 A migration's `from` and `to` hashes are identical and it declares no data-transform operations, a pure no-op self-edge, which is only allowed when the migration runs at least one `dataTransform`. Change the contract, add a dataTransform, or delete the migration. Payload: `dirName`, `storageHash`.
@@ -2740,6 +2834,10 @@ To store the snapshot, and for an unreadable snapshot with no good copy:
 5. Put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>` and the same `--config` and `--db`.
 
 Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `storageHash`, the contract the signature names, left out when there is no signature; `snapshotDirectory`; and `unreadable` when the snapshot could not be read.
+
+### MIGRATION.STATEMENT_REFUSED
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: a statement the command was given (`--rename`, `--delete`, `--convert` or `--backfill`) is refused. The conflict carries the statement as `refusedStatement`, and the summary says why; the cases are listed under `MIGRATION.PLANNING_FAILED`.
 
 ### MIGRATION.STATEMENT_UNRESOLVED
 

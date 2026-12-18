@@ -445,7 +445,14 @@ function adviceAfterDbUpdate(
         } as never;
         return (
           planningRefusedError(
-            [{ kind: 'statementRefused', summary: 's', why: 'w', leaveOut: [rewrite] } as never],
+            [
+              {
+                kind: 'MIGRATION.STATEMENT_REFUSED',
+                summary: 's',
+                why: 'w',
+                leaveOut: [rewrite],
+              } as never,
+            ],
             {
               invocation,
               migrationPlan: plan,
@@ -454,6 +461,7 @@ function adviceAfterDbUpdate(
                 { verb: 'backfill', text: 'User.age' },
               ],
               resolved: [rewrite, { kind: 'backfill' } as never],
+              targetId: 'postgres',
             },
           ).toEnvelope().nextActions ?? []
         )

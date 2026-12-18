@@ -4,25 +4,28 @@ import {
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import { CliStructuredError, type Diagnostic } from '@prisma/cli-engine/protocol';
+import { plannerConflictCode } from '../../utils/planner-conflict-code';
 import { migrationStatementOf } from '../output/db';
 
 const statementOf = (statement: Parameters<typeof migrationStatementJson>[0]) =>
   migrationStatementOf(migrationStatementJson(statement));
 
 /**
- * What the planner flagged without refusing to plan it, as a `warn` diagnostic. Its `meta` carries the warning's
- * data: `kind`, and when set `refusedOperationClass`, `refusedStatement` and `leaveOut`, each statement written as
- * `appliedStatements` writes it.
+ * What the planner of the `targetId` target flagged without refusing to plan it, as a `warn` diagnostic whose code is
+ * the warning's `kind`, the documented code its target writes there. Its `meta` carries the warning's data: when set
+ * `refusedOperationClass`, `refusedStatement` and `leaveOut`, each statement written as `appliedStatements` writes it.
  */
-export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Diagnostic {
+export function plannerWarningDiagnostic(
+  targetId: string,
+  warning: MigrationPlannerConflict,
+): Diagnostic {
   return {
-    code: 'MIGRATION.PLANNER_WARNING',
+    code: plannerConflictCode(warning.kind, targetId, 'warning'),
     severity: 'warn',
     summary: warning.summary,
     ...ifDefined('why', warning.why),
     nextActions: [],
     meta: {
-      kind: warning.kind,
       ...ifDefined('refusedOperationClass', warning.refusedOperationClass),
       ...ifDefined(
         'refusedStatement',
@@ -41,17 +44,28 @@ export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Dia
  * keeping its code, so `--json` says both either way.
  */
 export function createRunRecord() {
-  let plannerWarnings: readonly MigrationPlannerConflict[] = [];
+  let plannerWarnings: {
+    readonly targetId: string;
+    readonly warnings: readonly MigrationPlannerConflict[];
+  } = {
+    targetId: '',
+    warnings: [],
+  };
   let prismaContractSpaceApplied = false;
   const found: Diagnostic[] = [];
   const diagnostics = (): readonly Diagnostic[] => [
     ...found,
-    ...plannerWarnings.map(plannerWarningDiagnostic),
+    ...plannerWarnings.warnings.map((warning) =>
+      plannerWarningDiagnostic(plannerWarnings.targetId, warning),
+    ),
   ];
   return {
-    onPlannerWarnings: (warnings: readonly MigrationPlannerConflict[]): void => {
-      plannerWarnings = warnings;
-    },
+    /** The listener for the warnings of the planner of the `targetId` target. */
+    onPlannerWarnings:
+      (targetId: string) =>
+      (warnings: readonly MigrationPlannerConflict[]): void => {
+        plannerWarnings = { targetId, warnings };
+      },
     add: (diagnostic: Diagnostic): void => {
       found.push(diagnostic);
     },
@@ -59,9 +73,12 @@ export function createRunRecord() {
       prismaContractSpaceApplied = true;
     },
     diagnostics,
-    /** The run's error, carrying what the run found before it failed. */
-    failure: (error: CliStructuredError): CliStructuredError => {
-      const findings = diagnostics();
+    /** The run's error, carrying what the run found before it failed, the findings `keep` accepts. */
+    failure: (
+      error: CliStructuredError,
+      keep: (finding: Diagnostic) => boolean = () => true,
+    ): CliStructuredError => {
+      const findings = diagnostics().filter(keep);
       if (findings.length === 0 && !prismaContractSpaceApplied) return error;
       const meta = prismaContractSpaceApplied
         ? { ...error.meta, prismaContractSpaceApplied: true }
