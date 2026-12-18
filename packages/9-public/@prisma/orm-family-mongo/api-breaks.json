@@ -384,7 +384,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "eb08a0636d18dee1",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts",
@@ -402,7 +402,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "0de869d01acca571",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts",
@@ -420,7 +420,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3f2533968c4b2cd1",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts",
@@ -618,7 +618,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "eb08a0636d18dee1",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -636,7 +636,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "0de869d01acca571",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -654,7 +654,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3f2533968c4b2cd1",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, ContractFieldType, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/canonicalization-hooks",
@@ -1185,7 +1185,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a5bd6677c360dc9f",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1194,7 +1194,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d5f0d9d616c326af",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1221,7 +1221,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f5259eeeb47191eb",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1257,7 +1257,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a0a419547246e59a",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -1545,7 +1545,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c9b40dcb4b312300",
-    "reason": "The phantom key’s string no longer names a workspace package. No stored file holds it: the emitter never writes it into a `contract.d.ts`."
+    "reason": "The phantom key\u2019s string no longer names a workspace package. No stored file holds it: the emitter never writes it into a `contract.d.ts`."
   },
   {
     "path": "./family",
@@ -1689,7 +1689,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4152497524557981",
-    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. `MongoDataTypeSpec` now depends on its parameter type: for parameters that name no keys, `params` and `paramKeys` come together or not at all, and parameters that name keys or narrow their values need both, since nothing else checks them, so a spec without `params` must have parameters that name no keys and narrow no values, and one whose hooks are typed with other parameters, taken by `normalize` or another hook or returned by a SQL type's `fromReported`, must declare `params`. A hook generic over its parameters, or typed `DataTypeParams & {…}`, is not caught and still needs `params`. An interface that extends `MongoDataTypeSpec` with no type argument, or with a type parameter, no longer compiles: write it as a type alias of an intersection, `type AcmeSpec<P extends DataTypeParams> = MongoDataTypeSpec<P> & { readonly flavour: string }`. An interface that extends it over concrete parameters, as `MongoDataTypeSpec<AcmeParams>`, still compiles. A function generic over the parameters that removes its own fields from such a spec by rest destructuring and passes the rest on no longer compiles; pass the whole spec, since `dataType`, `sqlDataType` and `mongoDataType` read only their own fields."
+    "reason": "A data type's `params` is now any synchronous Standard Schema (`StandardSchemaV1`) instead of arktype's `Type`, so a schema from any copy of arktype is checked, and a schema that answers asynchronously is refused; a data type with `params` declares its parameters beside it as `paramKeys`, and `dataType`, `sqlDataType` and `mongoDataType` refuse one without the other. `MongoDataTypeSpec` now depends on its parameter type: for parameters that name no keys, `params` and `paramKeys` come together or not at all, and parameters that name keys or narrow their values need both, since nothing else checks them, so a spec without `params` must have parameters that name no keys and narrow no values, and one whose hooks are typed with other parameters, taken by `normalize` or another hook or returned by a SQL type's `fromReported`, must declare `params`. A hook generic over its parameters, or typed `DataTypeParams & {\u2026}`, is not caught and still needs `params`. An interface that extends `MongoDataTypeSpec` with no type argument, or with a type parameter, no longer compiles: write it as a type alias of an intersection, `type AcmeSpec<P extends DataTypeParams> = MongoDataTypeSpec<P> & { readonly flavour: string }`. An interface that extends it over concrete parameters, as `MongoDataTypeSpec<AcmeParams>`, still compiles. A function generic over the parameters that removes its own fields from such a spec by rest destructuring and passes the rest on no longer compiles; pass the whole spec, since `dataType`, `sqlDataType` and `mongoDataType` read only their own fields."
   },
   {
     "path": "./contract/data-type",
@@ -2950,6 +2950,42 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9fa92a8c3d0caeae",
     "reason": "The query builder's filter and update operators now take a BSON scalar such as an `ObjectId` as well as a `MongoValue`, so a type that holds those operators, as this one does through its field accessor, differs from the last release's."
+  },
+  {
+    "path": "./family",
+    "export": "prismaCollectionsMissingSummary",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family",
+    "export": "prismaCollectionsMissingWhy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaCollectionsMissingSummary",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaCollectionsMissingWhy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
   },
   {
     "path": "./runtime",

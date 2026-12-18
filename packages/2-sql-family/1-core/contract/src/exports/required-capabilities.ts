@@ -1,4 +1,5 @@
 export {
+  besideTheContractPath,
   capabilitiesBlockMissing,
   capabilitiesBlockSource,
   type RequiredCapabilitiesFix,

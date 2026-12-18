@@ -74,6 +74,13 @@ describe('migration status', () => {
           ],
         },
       ],
+      policies: {
+        change: ['migrate', 'reconcile'],
+        dataProtection: {
+          dataLoss: 'data-loss-with-consent',
+          accessWidening: 'access-widening-with-consent',
+        },
+      },
     });
   });
 
@@ -317,6 +324,11 @@ describe('migration status', () => {
       rows: [
         { label: 'migrations', value: 'migrations' },
         { label: 'database', value: 'postgres://****:****@localhost:5432/appdb' },
+        { label: 'change policy', value: 'migrate, reconcile' },
+        {
+          label: 'data protection',
+          value: 'data-loss-with-consent, access-widening-with-consent',
+        },
       ],
     });
   });
@@ -376,10 +388,10 @@ describe('migration status', () => {
     );
 
     const adoptFirst =
-      'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+      'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it.';
     expect(run.exitCode).toBe(0);
     expect(statusHeadline(run)).toEqual(
-      `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+      `1 pending — the database has no contract signature; if it is empty, run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
     );
     expect(run.presented?.diagnostics).toEqual([
       {
@@ -403,7 +415,7 @@ describe('migration status', () => {
     });
 
     const notice =
-      "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
+      "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database.";
     expect({ exitCode: run.exitCode, configReads: db.counters.configReads }).toEqual({
       exitCode: 0,
       configReads: 1,
@@ -486,7 +498,7 @@ describe('migration status', () => {
     expect(run.presented?.presentation.human.at(-1)).toEqual({
       kind: 'summary',
       status: 'warn',
-      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+      text: `1 pending — the database has no contract signature; if it is empty, run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
     });
   });
 
@@ -501,7 +513,7 @@ describe('migration status', () => {
     expect(run.presented?.presentation.human.at(-1)).toEqual({
       kind: 'summary',
       status: 'warn',
-      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+      text: `1 pending — the database has no contract signature; if it is empty, run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
     });
   });
 

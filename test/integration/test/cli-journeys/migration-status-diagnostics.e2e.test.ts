@@ -393,8 +393,8 @@ withTempDir(({ createTempDir }) => {
             diagnostic.summary,
             ...diagnostic.nextActions.flatMap((action) => [action.label, action.command ?? '']),
           ]);
-          expect(hints.join('\n')).toMatch(/db sign/i);
-          expect(hints.join('\n')).toMatch(/db update/i);
+          expect(hints.join('\n')).toMatch(/db update .*--dry-run/i);
+          expect(hints.join('\n')).not.toMatch(/db sign/i);
         },
         timeouts.spinUpPpgDev,
       );

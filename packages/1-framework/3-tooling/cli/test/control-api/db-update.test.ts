@@ -13,6 +13,7 @@ import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import {
+  noSignatureRecovery,
   originSnapshotRecovery,
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
@@ -749,6 +750,25 @@ describe('executeDbUpdate', () => {
       );
 
       expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    });
+
+    it('advises recording the contract a database with no signature is at, not putting a contract source back to one it never had', async () => {
+      const asked: string[] = [];
+      await executeDbUpdate(
+        applyInputs({
+          familyInstance: createMockFamilyInstance({ readAllSignatures: async () => new Map() }),
+          answerQuestions: async (questions) => {
+            asked.push(...questions.map(({ question }) => question));
+            return questions.map((question) => ({
+              verb: question.verbs.includes('allow') ? 'allow' : 'delete',
+              text: question.subject,
+            }));
+          },
+        }),
+      );
+
+      expect(asked[0]).toContain(noSignatureRecovery(TEST_INVOCATION));
+      expect(asked[0]).not.toContain('the version the database is at');
     });
 
     it('asks about each loss and each access change in one batch before applying', async () => {

@@ -4041,6 +4041,33 @@
     "reason": "`@prisma/orm-postgres/family-contract/types` forwards a platform path that no longer re-exports it. Import it from `@prisma/orm-postgres/components/runtime`, which exports the same declaration. See \"scalars-and-shape-from-components-runtime\" in the application upgrade guide."
   },
   {
+    "path": "./family/control",
+    "export": "prismaTablesMissingSummary",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its summary is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./family/control",
+    "export": "prismaTablesMissingWhy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Made private, as in @prisma/orm-family-sql: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure with `prismaTablesMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./control",
+    "export": "createPostgresControlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "178b9a980dec2088",
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
     "path": "./contract-builder",
     "export": "type",
     "test": "value",

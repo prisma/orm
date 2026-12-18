@@ -5,6 +5,7 @@ export default defineConfig({
     'src/exports/test.ts',
     'src/exports/control.ts',
     'src/exports/control-adapter.ts',
+    'src/exports/connection-capabilities.ts',
     'src/exports/contract-entry.ts',
     'src/exports/ir.ts',
     'src/exports/migration.ts',

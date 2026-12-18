@@ -78,7 +78,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './db/ref-advancement';
-import { runFindingsCollector } from './db/run-findings';
+import { createRunRecord } from './db/run-record';
 import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import {
@@ -92,7 +92,7 @@ import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
 import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
 import { outputSchemaSpecifier } from './output/schema-files';
-import { reportPrismaContractSpaceApplied } from './prisma-contract-space-report';
+import { prismaContractSpaceAppliedReporter } from './prisma-contract-space-report';
 import { controlProgressReporter } from './progress';
 
 /** What `migrate --dry-run` reports. Read-only; no writes performed. */
@@ -404,7 +404,7 @@ export function createMigrateCommand(
       }
       const liveTarget = isLiveSignatureRef(args.flags.to);
       const startedAt = Date.now();
-      const findings = runFindingsCollector();
+      const run = createRunRecord();
       const prepared = await prepareMigrationRun({
         config: ctx.config,
         cwd: ctx.cwd,
@@ -493,7 +493,7 @@ export function createMigrateCommand(
           ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
         );
         const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
-        if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
+        if (prismaContractSpaceApplied) prismaContractSpaceAppliedReporter(ctx.report, run)();
         const appGraph = aggregate.app.graph();
         const signatures = await client.readAllSignatures();
         const appSignature = signatures.get(aggregate.app.spaceId) ?? null;
@@ -523,7 +523,7 @@ export function createMigrateCommand(
           change: inForce.change,
         });
         if (!planned.ok) {
-          return notOk(normalizeError(planned.failure));
+          return notOk(run.failure(normalizeError(planned.failure)));
         }
         if (refEntry !== undefined && refEntry.invariants.length > 0) {
           const invariantRefusal = refuseUnknownInvariants({
@@ -533,7 +533,7 @@ export function createMigrateCommand(
             ...ifDefined('refName', target.refName),
           });
           if (invariantRefusal) {
-            return notOk(normalizeError(invariantRefusal));
+            return notOk(run.failure(normalizeError(invariantRefusal)));
           }
         }
 
@@ -568,7 +568,7 @@ export function createMigrateCommand(
                   : {}),
               });
               if (!mapped.ok) {
-                return notOk(normalizeError(mapped.failure));
+                return notOk(run.failure(normalizeError(mapped.failure)));
               }
               throw error;
             }
@@ -599,7 +599,7 @@ export function createMigrateCommand(
           ),
         );
         if (refusal !== undefined) {
-          return notOk(normalizeError(refusal));
+          return notOk(run.failure(normalizeError(refusal)));
         }
         let advancement: RefAdvancement | null = null;
         if (decision.kind === 'advance') {
@@ -613,14 +613,14 @@ export function createMigrateCommand(
             client,
           });
           if (!prepared.ok) {
-            return notOk(normalizeError(prepared.failure));
+            return notOk(run.failure(normalizeError(prepared.failure)));
           }
           advancement = prepared.value;
         }
 
         const applied = await client.migrate({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db migrate', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db migrate', ctx.cwd),
           contract: applyContract,
           migrationsDir,
           invocation: {
@@ -636,16 +636,16 @@ export function createMigrateCommand(
           prismaContractSpaceApplied,
         });
         if (!applied.ok) {
-          return notOk(findings.failure(normalizeError(applied.failure)));
+          return notOk(run.failure(normalizeError(applied.failure)));
         }
-        diagnostics.push(...findings.diagnostics());
+        diagnostics.push(...run.diagnostics());
         const { value } = applied;
 
         const invocation = cliInvocation(ctx, args.flags.db);
         const refAfterChange = await advanceRefAfterChange({
           decision,
           advancement,
-          hash: value.signatureHash,
+          hash: value.signature.storageHash,
           refsDir,
           migrationsDir,
           writePointer: writeRefPointer,
@@ -668,7 +668,7 @@ export function createMigrateCommand(
         document = { success: value, advancedRef };
       } catch (error) {
         return notOk(
-          findings.failure(
+          run.failure(
             normalizeError(
               errorFromCaught(error, (message) => `Unexpected error during migrate: ${message}`, {
                 connection: typeof dbConnection === 'string' ? dbConnection : undefined,

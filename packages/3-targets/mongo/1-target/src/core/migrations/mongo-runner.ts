@@ -2,8 +2,7 @@ import { asNamespaceId, type ContractSignatureRecord } from '@internal/contract/
 import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
   fieldRewriteOf,
-  prismaCollectionsMissingSummary,
-  prismaCollectionsMissingWhy,
+  prismaCollectionsMissingFailure,
   signatureSwapFailure,
 } from '@internal/family-mongo/control';
 import type {
@@ -2154,13 +2153,12 @@ export class MongoMigrationRunner {
     if (!isPrismaContractSpace(space)) {
       const missing = await prismaCollectionOps.missingPrismaCollections();
       if (missing.length > 0) {
-        return runnerFailure(
-          'MIGRATION.PRISMA_TABLES_MISSING',
-          prismaCollectionsMissingSummary(missing),
-          {
-            why: prismaCollectionsMissingWhy(PRISMA_COLLECTIONS_LOCATIONS),
-            meta: { signatureLocation: prismaCollectionOps.signatureLocation },
-          },
+        return notOk(
+          prismaCollectionsMissingFailure({
+            missing,
+            locations: PRISMA_COLLECTIONS_LOCATIONS,
+            signatureLocation: prismaCollectionOps.signatureLocation,
+          }),
         );
       }
     }

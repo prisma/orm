@@ -7,6 +7,7 @@ import type { CliStructuredError } from '@internal/errors/control';
 import {
   errorDatabasePoliciesReadFailed,
   parseSignatureRowSafely,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import {
@@ -382,11 +383,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', signatureLocation: SQLITE_LEDGER_TABLE };
-    return withSignatureReadErrorHandling(
-      () => this.readLedgerResult(driver, space),
-      ledgerContext,
-    );
+    return withLedgerReadErrorHandling(() => this.readLedgerResult(driver, space), {
+      space,
+      ledgerLocation: SQLITE_LEDGER_TABLE,
+    });
   }
 
   private async readLedgerResult(
