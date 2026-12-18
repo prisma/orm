@@ -26,7 +26,7 @@ function logs(of: Contract<SqlStorage> = contract) {
   const runtime = createMockRuntime();
   const context = { ...buildTestContextFromContract(contract), contract: of };
   const collection = new Collection({ runtime, context }, 'Log', { namespaceId: 'public' });
-  return { runtime, collection: collection.where({ message: 'hello' }) };
+  return { runtime, collection: collection.where({ message: 'hello' }), all: collection };
 }
 
 describe('a table with no primary key and no unique constraint', () => {
@@ -92,18 +92,30 @@ describe('a table with no primary key and no unique constraint', () => {
   });
 
   it('createAll returns the rows its Insert returns with returning', async () => {
-    const { collection, runtime } = logs(withReturning);
+    const { all: collection, runtime } = logs(withReturning);
     runtime.setNextResults([[{ message: 'hi' }]]);
 
     expect(await collection.createAll([{ message: 'hi' }])).toEqual([{ message: 'hi' }]);
   });
 
   it('createAll is refused before any statement without returning, and createAndCount counts', async () => {
-    const { collection, runtime } = logs(withoutReturning);
+    const { all: collection, runtime } = logs(withoutReturning);
 
     await expect(collection.createAll([{ message: 'hi' }])).rejects.toThrow(refusal('create()'));
     expect(runtime.executions).toEqual([]);
     runtime.setNextStats([{ affectedRows: 1 }]);
     expect(await collection.createAndCount([{ message: 'hi' }])).toBe(1);
+  });
+
+  it('refuses a write through a filtered collection, whose rows it could not read back to check', async () => {
+    const { collection, runtime } = logs(withReturning);
+
+    await expect(collection.createAll([{ message: 'hello' }])).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ problem: 'row-outside-filter-unchecked' }),
+      }),
+    );
+    expect(runtime.executions).toEqual([]);
   });
 });

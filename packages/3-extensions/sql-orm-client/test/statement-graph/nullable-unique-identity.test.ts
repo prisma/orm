@@ -41,7 +41,7 @@ function logs(variant: keyof typeof contracts = 'stated') {
   const runtime = createMockRuntime();
   const context = buildTestContextFromContract(contracts[variant]);
   const collection = new Collection({ runtime, context }, 'Log', { namespaceId: 'public' });
-  return { runtime, collection: collection.where({ message: 'hello' }) };
+  return { runtime, collection: collection.where({ message: 'hello' }), all: collection };
 }
 
 function refusal(method: string) {
@@ -92,14 +92,14 @@ describe('a table whose only unique key has a nullable column', () => {
 
   describe('on a database without RETURNING', () => {
     it('refuses a create that returns its row', async () => {
-      const { collection, runtime } = logs('withoutReturning');
+      const { all: collection, runtime } = logs('withoutReturning');
 
       await expect(collection.create(ada)).rejects.toThrow(refusal('create()'));
       expect(runtime.executions).toEqual([]);
     });
 
     it('refuses a createAll() that returns its rows', async () => {
-      const { collection, runtime } = logs('withoutReturning');
+      const { all: collection, runtime } = logs('withoutReturning');
 
       await expect(collection.createAll([ada, { ...ada, message: 'bye' }])).rejects.toThrow(
         refusal('createAll()'),
