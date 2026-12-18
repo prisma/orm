@@ -83,7 +83,7 @@ node scripts/set-version.ts "$(node -p 'require("./package.json").version')"
 pnpm install --lockfile-only
 ```
 
-Without this, CI fails: `pnpm test:scripts` compares the committed `package.json` of every published package, its version and its ranges on our packages, with what the release plan gives for the root version. Until step 9 of [release 8.0](#procedure-release-80) removes the expected plan tables, also write `8.0.1.txt` and `8.1.0.txt` again, as above.
+Without this, CI fails: `pnpm test:scripts` compares the committed `package.json` of every published package, its version and its ranges on our packages, with what the release plan gives for the root version. Until step 10 of [release 8.0](#procedure-release-80) removes the expected plan tables, also write `8.0.1.txt` and `8.1.0.txt` again, as above.
 
 The direction of the change decides when it can be made:
 
@@ -230,7 +230,7 @@ Do the steps in this order.
    - an Early Access extension in an application with a GA database gets a tilde, `"@prisma/orm-extension-supabase": "~8.0.1-ea.0"`, and the other entries get carets, such as `^8.0.1`;
 
    Name the packages that are at Early Access. The notes are where every user learns this. The message of step 9 reaches fewer: npm and pnpm print it, and in our trials Yarn and Bun printed nothing.
-6. **Rewrite the pages that say Prisma 8 is a release candidate.** Search the repository for `release candidate`, `8.0.0-rc`, `8.0.0 final`, `until release 8.0` and `from release 8.0`, ignoring case, and correct every page a user or a contributor reads. Leave these as they are: the old release notes under `docs/releases/`, `CHANGELOG.md`, the upgrade guides under `skills/prisma-8/upgrading/`, the decision records, and this page, which step 9 deals with. The pages below are the main ones; the search finds more, among them the references of the `prisma-8` skill, which ship inside the packages.
+6. **Rewrite the pages that say Prisma 8 is a release candidate.** Search the repository for `release candidate`, `8.0.0-rc`, `8.0.0 final`, `until release 8.0` and `from release 8.0`, ignoring case, and correct every page a user or a contributor reads. Leave these as they are: the old release notes under `docs/releases/`, `CHANGELOG.md`, the upgrade guides under `skills/prisma-8/upgrading/`, the decision records, and this page, which step 10 deals with. The pages below are the main ones; the search finds more, among them the references of the `prisma-8` skill, which ship inside the packages.
 
    | File | What to change |
    | --- | --- |
@@ -249,7 +249,7 @@ Do the steps in this order.
 
 7. **Re-check the open items against Linear.** Delete each line in [`docs/follow-ups.md`](../follow-ups.md) and in [`drive/README.md`](../../drive/README.md#open-process-changes) under Open process changes whose ticket is done or canceled, in the release pull request. Under Gotchas in `docs/follow-ups.md`, a fixed gotcha's line moves to Resolved with what fixed it instead.
 8. **Do a dry run, then merge.**
-   1. Commit and push the edits of steps 5 and 6, so that the branch on GitHub is what will be merged.
+   1. Commit and push the edits of steps 5 to 7, so that the branch on GitHub is what will be merged.
    2. Run the `Publish to npm` workflow by hand on the release branch with its inputs left as they are: `dist-tag` is `next` and `dry-run` is on. It publishes nothing.
    3. In its log, the step that sets the versions lists every package with its version. The publish step prints the tag, `next`, once at its start, and prints a package's own tag only when it is a different one. Check that the versions are those of the table from step 1, and that no package shows a tag of its own: every tag in that table is `latest`, which a release publishes under `next`.
    4. Merge the pull request, which publishes the release under `next`. Release 8.0 stays `8.0.1` whatever happens next.
