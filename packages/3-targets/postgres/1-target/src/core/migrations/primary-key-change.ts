@@ -193,6 +193,7 @@ function removedForeignKeyRefusal(change: KeyChange, at: ForeignKeyAt) {
     at,
     `the contract leaves that foreign key out of ${quotedTable(at)}`,
     'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. Run `prisma db update` instead, which drops that foreign key before the key change.',
+    'widening',
   );
 }
 

@@ -423,14 +423,25 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract leaves that foreign key out of "public"."post".',
           why: 'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. Run `prisma db update` instead, which drops that foreign key before the key change.',
           location: { entityKind: 'table', entityName: 'post', constraint: 'post_authorId_fkey' },
+          refusedOperationClass: 'widening',
         },
       ],
     });
+  });
+
+  it('drops a referencing foreign key the contract leaves out, under the db update policy', () => {
+    const before = contractOf({ public: { user: user({ primaryKey: ['id'] }), post: post() } });
+    const unlinkedPost = { ...post(), foreignKeys: [post().foreignKeys[1]!] };
+    const after = contractOf({ public: { user: movedUser, post: unlinkedPost } });
+
+    expect(plan(before, after, undefined, ['additive', 'widening', 'destructive']).kind).toBe(
+      'success',
+    );
   });
 
   it('refuses when the referencing table is in a live schema neither contract declares', () => {
