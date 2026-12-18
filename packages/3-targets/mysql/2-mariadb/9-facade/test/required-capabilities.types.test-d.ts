@@ -8,7 +8,7 @@ import type { MariadbStackProvides } from '../src/runtime/stack-capabilities';
 
 test('the lists are typed as the union of their literal keys, the same from /contract-builder and /config', () => {
   expectTypeOf<(typeof mariadb10_11)[number]>().toEqualTypeOf<
-    'db.defaultInInsert' | 'db.jsonAgg'
+    'db.defaultInInsert' | 'db.jsonAgg' | 'db.rightJoin'
   >();
   expectTypeOf<(typeof mariadbDriver)[number]>().toEqualTypeOf<'conn.interactiveTransactions'>();
   expectTypeOf(config.mariadb10_11).toEqualTypeOf(mariadb10_11);

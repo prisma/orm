@@ -367,5 +367,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "ae3b3e48d2f2b48d",
     "reason": "`sql.String`, renamed `sql.Varchar` during the release candidates, is removed from the target's `type` namespace; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target",
+    "export": "mariadbCapabilitiesByVersion",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dd4b578bdd678f87",
+    "reason": "MariaDB provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
+  },
+  {
+    "path": "./target/server-version",
+    "export": "mariadbCapabilitiesByVersion",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dd4b578bdd678f87",
+    "reason": "MariaDB provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
   }
 ]
