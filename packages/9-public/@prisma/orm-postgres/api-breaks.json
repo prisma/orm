@@ -4129,5 +4129,77 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "8ebf6c82968ef4c4",
     "reason": "`runtime()` returns the connection's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the connection owns its runtime. Close the connection with `close()` and prepare statements with `prepare()`."
+  },
+  {
+    "path": "./config",
+    "export": "postgres15",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0a8e5db6e95153e2",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./config",
+    "export": "postgres16",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ffae305f67fad871",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./config",
+    "export": "postgres17",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "597aaf2b6fc43b9c",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./config",
+    "export": "postgres18",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ea8723d71ad57275",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "postgres15",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0a8e5db6e95153e2",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "postgres16",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ffae305f67fad871",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "postgres17",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "597aaf2b6fc43b9c",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "postgres18",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ea8723d71ad57275",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
   }
 ]
