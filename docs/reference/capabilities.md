@@ -200,7 +200,7 @@ These databases follow the same rules as PostgreSQL. Each target holds a table o
 | `db.insertOnConflictWithoutTarget` | | | yes |
 | `db.insertOnConflictTarget` | | | yes |
 
-None of the three has `db.fullJoin`, so `outerFullJoin()` is not offered: MySQL and MariaDB have no `FULL JOIN`, and SQLite added it in 3.39, after the oldest supported version.
+No MySQL, MariaDB or SQLite list has `db.fullJoin`, so `outerFullJoin()` is not offered on these databases: MySQL and MariaDB have no `FULL JOIN`, and SQLite added it in 3.39, after the oldest supported version.
 
 MySQL and MariaDB have none of the three `db.insertOnConflict…` keys. `ON DUPLICATE KEY UPDATE` fires on any unique key, so it cannot be limited to named conflict columns (`db.insertOnConflictTarget`). Skipping a conflicting row would need `INSERT IGNORE`, which also turns foreign-key and `NOT NULL` errors into warnings, so the adapter refuses it (`db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`).
 
