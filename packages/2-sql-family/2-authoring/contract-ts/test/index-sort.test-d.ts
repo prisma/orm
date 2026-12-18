@@ -33,11 +33,14 @@ describe('sort', () => {
 });
 
 describe('constraints.index', () => {
-  test('takes sorted and plain columns, and keeps the field names', () => {
+  test('takes sorted and plain columns, and keeps each field name and ordering', () => {
     model('Post', { fields: { id: int().id(), userId: int(), createdAt: int() } }).sql(
       ({ cols, constraints }) => {
         const index = constraints.index([cols.userId, sort(cols.createdAt, { direction: 'desc' })]);
-        expectTypeOf(index).toMatchTypeOf<IndexConstraint<readonly ['userId', 'createdAt']>>();
+        expectTypeOf<NonNullable<typeof index.fields>>().toEqualTypeOf<
+          readonly ['userId', { readonly field: 'createdAt'; readonly direction: 'desc' }]
+        >();
+        expectTypeOf(index).toMatchTypeOf<IndexConstraint>();
         return { table: 'post', indexes: [index] };
       },
     );
