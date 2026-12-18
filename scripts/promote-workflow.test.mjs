@@ -57,7 +57,7 @@ function runMove(
         '  echo 0.0.0; exit 0',
         'fi',
         `for u in ${list(unticked)}; do [ "$1" = dist-tag ] && [ "\${3%@*}" = "$u" ] && exit 1; done`,
-        `for f in ${list(failing)}; do [ "$f" = "$3" ] && exit 1; done`,
+        `for f in ${list(failing)}; do [ "$f" = "$3" ] && [ "$4" = latest ] && exit 1; done`,
         'exit 0',
         '',
       ].join('\n'),
@@ -170,17 +170,21 @@ describe('the npm version check', () => {
 });
 
 describe('the permission check before any move', () => {
-  it('adds and removes a throwaway tag only on the packages still to move', () => {
+  it('adds and removes a throwaway tag on every package, even when latest is already there', () => {
     const result = runMove(plan, {
-      latest: { '@prisma/orm-a': '8.1.0', '@prisma/orm-b': '8.0.0', '@prisma/orm-c': '8.0.0' },
+      latest: { '@prisma/orm-a': '8.1.0', '@prisma/orm-b': '8.1.0', '@prisma/orm-c': '8.1.0' },
     });
     assert.equal(result.status, 0, result.log);
-    assert.deepEqual(result.probes, [
-      'dist-tag add @prisma/orm-b@8.0.0 promote-check',
-      'dist-tag rm @prisma/orm-b promote-check',
-      'dist-tag add @prisma/orm-c@8.0.0 promote-check',
-      'dist-tag rm @prisma/orm-c promote-check',
-    ]);
+    assert.deepEqual(
+      { moves: result.moves, probes: result.probes },
+      {
+        moves: [],
+        probes: ['a', 'b', 'c'].flatMap((letter) => [
+          `dist-tag add @prisma/orm-${letter}@8.1.0 promote-check`,
+          `dist-tag rm @prisma/orm-${letter} promote-check`,
+        ]),
+      },
+    );
   });
 
   it('moves nothing and names every package whose trusted publisher cannot move tags', () => {

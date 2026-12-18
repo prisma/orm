@@ -540,14 +540,13 @@ jobs:
           done 3<<<"$entries"
 
           # A package whose trusted publisher cannot move tags would stop the
-          # run part-way, leaving latest split across releases. So each package
-          # still to move proves the permission first, by adding and removing a
-          # throwaway tag on the version latest already names.
+          # run part-way, leaving latest split across releases. So every package
+          # proves the permission first, by adding and removing a throwaway tag
+          # on the release's version. Promoting the release latest already names
+          # therefore checks every package and moves nothing.
           unticked=()
           while read -r name version <&3; do
-            current="$(npm view "$name" dist-tags.latest)"
-            [ "$current" = "$version" ] && continue
-            if npm dist-tag add "$name@$current" promote-check; then
+            if npm dist-tag add "$name@$version" promote-check; then
               npm dist-tag rm "$name" promote-check || echo "::warning::Could not remove the promote-check tag from $name; remove it by hand."
             else
               unticked+=("$name")
