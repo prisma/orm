@@ -7,7 +7,7 @@ import { createIntegrationTestDir } from './utils/cli-test-helpers';
 
 const WORKSPACE_ROOT = resolve(import.meta.dirname, '../../..');
 const CLI_BIN = resolve(WORKSPACE_ROOT, 'packages/1-framework/3-tooling/cli/dist/bin.mjs');
-/** The stand-in bin reports the toolchain's version as its own, so init installs `prisma` at it. */
+/** The stand-in bin reports the toolchain's version as its own, which names an unrelated `prisma` release; init asks for `prisma` at it all the same. */
 const CLI_VERSION: string = JSON.parse(
   readFileSync(resolve(WORKSPACE_ROOT, 'packages/1-framework/3-tooling/cli/package.json'), 'utf-8'),
 ).version;
