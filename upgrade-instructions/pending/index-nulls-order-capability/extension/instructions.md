@@ -31,8 +31,8 @@ If the release you upgrade across also adds `db.fullJoin` and `db.rightJoin` to 
 
 ## `index-nulls-needs-capability`
 
-`detection` finds each Prisma schema with a `sort(...)` that places nulls. For each one, run `prisma contract emit`:
+`detection` finds each Prisma schema with a `sort(...)` that places nulls. For each one, run `prisma contract emit`. A schema whose contract lists its capabilities and lacks the key is refused at each such `sort(...)` with `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET`, whose message names the field and `db.indexNullsOrder`:
 
 - **PostgreSQL, a contract built from `+postgres15` to `+postgres18`** (or from `postgres15` to `postgres18` in `requiredCapabilities`), or one that lists no capabilities: the list has the key, and the schema emits as before, with the new profile hash of `postgres-lists-gain-index-nulls-order`.
-- **PostgreSQL, a contract whose keys are written out one by one:** the refusal names `db.indexNullsOrder`. Add it to the `capabilities` block, or to `requiredCapabilities`, then emit, commit, deploy and sign as in `postgres-lists-gain-index-nulls-order`.
-- **MySQL, MariaDB and SQLite:** the refusal names `db.indexNullsOrder`, which no version of these databases provides. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
+- **PostgreSQL, a contract whose keys are written out one by one:** add `db.indexNullsOrder` to the `capabilities` block, or to `requiredCapabilities`, then emit, commit, deploy and sign as in `postgres-lists-gain-index-nulls-order`.
+- **MySQL, MariaDB and SQLite:** no version of these databases provides `db.indexNullsOrder`. Remove the `nulls:` argument from the `sort(...)`, keeping its direction; a `sort(...)` left with neither a direction nor `nulls:` becomes the plain field. These databases cannot hold a nulls placement in an index, so removing it changes no database. Do not add the key to the contract: signing refuses a key no version of the database provides.
