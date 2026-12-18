@@ -1004,7 +1004,7 @@
 ./components/control: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components/control: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components/control: interface ControlFamilyInstance, required method readSignature(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractSignatureRecord | null>
-./components/control: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignOutcome[]>
+./components/control: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<SignSpacesResult>
 ./components/control: interface ControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./components/control: interface ControlFamilyInstance, required method verify(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./components/control: interface ControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: TSchemaIR; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, string>>; }): VerifyDatabaseSchemaResult
@@ -1114,6 +1114,9 @@
 ./components/control: interface KeepDataEdit, readonly optional property swapsValues?: boolean
 ./components/control: interface KeepDataEdit, readonly required property remove: string
 ./components/control: interface KeepDataEdit, readonly required property replaceWith: string
+./components/control: interface LeftoverSignature
+./components/control: interface LeftoverSignature, readonly required property space: string
+./components/control: interface LeftoverSignature, readonly required property storageHash: string
 ./components/control: interface MigratableTargetDescriptor, readonly required property migrations: TargetMigrationsCapability<TFamilyId, TTargetId, TFamilyInstance>
 ./components/control: interface MigratableTargetDescriptor<TFamilyId extends string, TTargetId extends string, TFamilyInstance extends ControlFamilyInstance<TFamilyId, unknown> = ControlFamilyInstance<TFamilyId, unknown>> extends ControlTargetDescriptor<TFamilyId, TTargetId>
 ./components/control: interface MigrationAccessChange extends MigrationOperationSubject
@@ -1179,7 +1182,7 @@
 ./components/control: interface MigrationPlannerSuccessResult, readonly required property appliedStatements: readonly AppliedMigrationStatement[]
 ./components/control: interface MigrationPlannerSuccessResult, readonly required property kind: 'success'
 ./components/control: interface MigrationPlannerSuccessResult, readonly required property plan: MigrationPlanWithAuthoringSurface
-./components/control: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<MigrationRunnerResult>
+./components/control: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<MigrationRunnerResult>
 ./components/control: interface MigrationRunner<TFamilyId extends string = string, TTargetId extends string = string>
 ./components/control: interface MigrationRunnerExecutionChecks
 ./components/control: interface MigrationRunnerExecutionChecks, readonly optional property idempotencyChecks?: boolean
@@ -1216,6 +1219,7 @@
 ./components/control: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsExecuted: number
 ./components/control: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsPlanned: number
 ./components/control: interface MigrationRunnerSuccessValue
+./components/control: interface MigrationRunnerSuccessValue, readonly optional property removedSignatures?: readonly LeftoverSignature[]
 ./components/control: interface MigrationRunnerSuccessValue, readonly required property perSpaceResults: ReadonlyArray<{ readonly space: string; readonly value: MigrationRunnerPerSpaceSuccessValue; }>
 ./components/control: interface MigrationScaffoldContext
 ./components/control: interface MigrationScaffoldContext, readonly optional property contractJsonPath?: string
@@ -1448,6 +1452,7 @@
 ./components/control: type SchemaLabelPartRole = NonExhaustive<'detail' | 'keyword' | 'name' | 'title'>
 ./components/control: type SchemaNodeRef = readonly { readonly nodeKind: string; readonly id: string; }[]
 ./components/control: type SchemaViewNodeKind = NonExhaustive<'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root'>
+./components/control: type SignSpacesResult = readonly SpaceSignOutcome[] & { readonly removedSignatures?: readonly LeftoverSignature[]; }
 ./components/control: type SpaceSignConflict = NonExhaustive<SpaceDatabasePoliciesConflict | SpaceSignatureHashConflict, 'reason'>
 ./components/control: type SpaceSignOutcome = NonExhaustive<SpaceSignConflict | SpaceSigned, 'status', 'space'>
 ./components/control: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: ContractSignatureHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: ContractSignatureHashes; readonly previous: ContractSignatureHashes; }
@@ -2500,7 +2505,7 @@
 ./components: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components: interface ControlFamilyInstance, required method readSignature(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractSignatureRecord | null>
-./components: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignOutcome[]>
+./components: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<SignSpacesResult>
 ./components: interface ControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./components: interface ControlFamilyInstance, required method verify(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract: unknown; readonly expectedTargetId: string; readonly contractPath: string; readonly configPath?: string; }): Promise<VerifyDatabaseResult>
 ./components: interface ControlFamilyInstance, required method verifySchema(options: { readonly contract: unknown; readonly schema: TSchemaIR; readonly strict: boolean; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, string>>; }): VerifyDatabaseSchemaResult
@@ -2766,6 +2771,9 @@
 ./components: interface KeepDataEdit, readonly required property replaceWith: string
 ./components: interface LaneMetaBuilder, readonly required property annotations: ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>
 ./components: interface LaneMetaBuilder<K extends OperationKind> extends MetaBuilder<K>
+./components: interface LeftoverSignature
+./components: interface LeftoverSignature, readonly required property space: string
+./components: interface LeftoverSignature, readonly required property storageHash: string
 ./components: interface ListCast
 ./components: interface ListCast, readonly required property cast: (elements: readonly JsonValue[]) => JsonValue
 ./components: interface ListCast, readonly required property of: readonly DataTypeId[]
@@ -2836,7 +2844,7 @@
 ./components: interface MigrationPlannerSuccessResult, readonly required property appliedStatements: readonly AppliedMigrationStatement[]
 ./components: interface MigrationPlannerSuccessResult, readonly required property kind: 'success'
 ./components: interface MigrationPlannerSuccessResult, readonly required property plan: MigrationPlanWithAuthoringSurface
-./components: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<MigrationRunnerResult>
+./components: interface MigrationRunner, required method execute(options: { readonly driver: ControlDriverInstance<TFamilyId, TTargetId>; readonly perSpaceOptions: ReadonlyArray<MigrationRunnerPerSpaceOptions<TFamilyId, TTargetId>>; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<MigrationRunnerResult>
 ./components: interface MigrationRunner<TFamilyId extends string = string, TTargetId extends string = string>
 ./components: interface MigrationRunnerExecutionChecks
 ./components: interface MigrationRunnerExecutionChecks, readonly optional property idempotencyChecks?: boolean
@@ -2873,6 +2881,7 @@
 ./components: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsExecuted: number
 ./components: interface MigrationRunnerPerSpaceSuccessValue, readonly required property operationsPlanned: number
 ./components: interface MigrationRunnerSuccessValue
+./components: interface MigrationRunnerSuccessValue, readonly optional property removedSignatures?: readonly LeftoverSignature[]
 ./components: interface MigrationRunnerSuccessValue, readonly required property perSpaceResults: ReadonlyArray<{ readonly space: string; readonly value: MigrationRunnerPerSpaceSuccessValue; }>
 ./components: interface MigrationScaffoldContext
 ./components: interface MigrationScaffoldContext, readonly optional property contractJsonPath?: string
@@ -3482,6 +3491,7 @@
 ./components: type SessionSettings = Readonly<Record<string, string>>
 ./components: type Shape<M, Spec extends ShapeSpec<M, Spec> = Record<never, never>> = ShapeOf<M, Spec>
 ./components: type ShapeSpec<M, Spec> = { readonly [K in keyof Spec]: K extends '+' ? Exclude<PlusNames<M, Spec>, keyof Spec> : K extends '-' ? ScalarNamesOf<M> : K extends RelationNamesOf<M> ? ShapeSpec<RelatedModel<M, K>, Spec[K]> : UnknownSpecKey<M, K>; }
+./components: type SignSpacesResult = readonly SpaceSignOutcome[] & { readonly removedSignatures?: readonly LeftoverSignature[]; }
 ./components: type SingleNamespaceView<TEntries, TBuiltinKinds extends string> = { readonly [K in TBuiltinKinds]-?: K extends keyof TEntries ? NonNullable<TEntries[K]> : Record<string, never>; } & { readonly entries: { readonly [K in Exclude<keyof TEntries, TBuiltinKinds | number | symbol> as string extends K ? never : K]: TEntries[K]; }; }
 ./components: type SpaceSignConflict = NonExhaustive<SpaceDatabasePoliciesConflict | SpaceSignatureHashConflict, 'reason'>
 ./components: type SpaceSignOutcome = NonExhaustive<SpaceSignConflict | SpaceSigned, 'status', 'space'>

@@ -1897,5 +1897,41 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-target-mongo/target/codec-types` no longer re-exports it: only a database's facade forwards another package's names. Import it from `@prisma/orm-family-mongo/value`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the extension upgrade guide."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./target",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./target/control",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
   }
 ]

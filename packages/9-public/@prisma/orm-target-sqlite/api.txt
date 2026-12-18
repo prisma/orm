@@ -827,6 +827,7 @@
 ./adapter/control: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter/control: class SqliteControlAdapter, readonly required property signatureLocation: "prisma_signatures"
 ./adapter/control: class SqliteControlAdapter, readonly required property targetId: "sqlite"
+./adapter/control: class SqliteControlAdapter, required method deleteSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, storageHash: string): Promise<boolean>
 ./adapter/control: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
@@ -864,6 +865,7 @@
 ./adapter: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter: class SqliteControlAdapter, readonly required property signatureLocation: "prisma_signatures"
 ./adapter: class SqliteControlAdapter, readonly required property targetId: "sqlite"
+./adapter: class SqliteControlAdapter, required method deleteSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, storageHash: string): Promise<boolean>
 ./adapter: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>

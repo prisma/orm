@@ -4156,5 +4156,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "0e60959327983fa4",
     "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-column-shape."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7642f29aab023a24",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./target/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "676f4602ce88fafc",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
   }
 ]

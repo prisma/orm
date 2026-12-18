@@ -2950,5 +2950,23 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "9fa92a8c3d0caeae",
     "reason": "The query builder's filter and update operators now take a BSON scalar such as an `ObjectId` as well as a `MongoValue`, so a type that holds those operators, as this one does through its field accessor, differs from the last release's."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "80e68d9af1526ccf",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "80e68d9af1526ccf",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
   }
 ]

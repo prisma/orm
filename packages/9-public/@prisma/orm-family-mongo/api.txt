@@ -1058,6 +1058,7 @@
 ./family/control-adapter: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family/control-adapter: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
+./family/control-adapter: interface MongoControlAdapter, required method deleteSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, storageHash: string): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method initSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method introspectSchema(driver: ControlDriverInstance<'mongo', TTarget>): Promise<MongoSchemaIR>
 ./family/control-adapter: interface MongoControlAdapter, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', TTarget>): Promise<readonly string[]>
@@ -1080,6 +1081,7 @@
 ./family/control-adapter: interface PrismaCollectionOperations
 ./family/control-adapter: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface PrismaCollectionOperations, readonly required property signatureLocation: string
+./family/control-adapter: interface PrismaCollectionOperations, required method deleteSignature(space: string, storageHash: string): Promise<boolean>
 ./family/control-adapter: interface PrismaCollectionOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./family/control-adapter: interface PrismaCollectionOperations, required method missingPrismaCollections(): Promise<readonly string[]>
 ./family/control-adapter: interface PrismaCollectionOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
@@ -1227,6 +1229,7 @@
 ./family: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
+./family: interface MongoControlAdapter, required method deleteSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, storageHash: string): Promise<boolean>
 ./family: interface MongoControlAdapter, required method initSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./family: interface MongoControlAdapter, required method introspectSchema(driver: ControlDriverInstance<'mongo', TTarget>): Promise<MongoSchemaIR>
 ./family: interface MongoControlAdapter, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', TTarget>): Promise<readonly string[]>
@@ -1258,6 +1261,7 @@
 ./family: interface PrismaCollectionOperations
 ./family: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
 ./family: interface PrismaCollectionOperations, readonly required property signatureLocation: string
+./family: interface PrismaCollectionOperations, required method deleteSignature(space: string, storageHash: string): Promise<boolean>
 ./family: interface PrismaCollectionOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./family: interface PrismaCollectionOperations, required method missingPrismaCollections(): Promise<readonly string[]>
 ./family: interface PrismaCollectionOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
@@ -2994,6 +2998,7 @@
 ./query-builder/contract-free: class AggregateChain, required method sort(spec: Record<string, -1 | 1>): AggregateChain<Shape>
 ./query-builder/contract-free: class AggregateChain<Shape extends DocShape>
 ./query-builder/contract-free: class FilteredBuilder, constructor(collection: string, filters: ReadonlyArray<MongoFilterExpr>)
+./query-builder/contract-free: class FilteredBuilder, required method deleteOne(): DeleteOneCommand
 ./query-builder/contract-free: class FilteredBuilder, required method findOneAndUpdate(updaterFn: (fields: FieldAccessor<Shape>) => UpdaterResult, opts?: { readonly upsert?: boolean; readonly returnDocument?: 'after' | 'before'; }): FindOneAndUpdateCommand
 ./query-builder/contract-free: class FilteredBuilder, required method match(filterFn: (fields: FieldAccessor<Shape>) => MongoFilterExpr): FilteredBuilder<Shape>
 ./query-builder/contract-free: class FilteredBuilder<Shape extends DocShape>
