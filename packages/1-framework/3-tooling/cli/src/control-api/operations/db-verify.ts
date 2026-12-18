@@ -188,6 +188,7 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
     outside,
     onProgress,
     migrationsDir: options.migrationsDir,
+    signatureLocation: familyInstance.signatureLocation,
     prismaContractSpaceFinding:
       skipSignature || options.prismaContractSpace === undefined
         ? null
@@ -347,6 +348,7 @@ function finaliseVerifyResult(args: {
   outside: SignaturesOutsideAggregate;
   onProgress: OnControlProgress | undefined;
   migrationsDir: string;
+  signatureLocation: string;
   prismaContractSpaceFinding: CliStructuredError | null;
   invocation: CliInvocation | undefined;
 }): ExecuteDbVerifyResult {
@@ -375,6 +377,7 @@ function finaliseVerifyResult(args: {
         },
         migrationsDir,
         invocation,
+        args.signatureLocation,
       ) ?? args.prismaContractSpaceFinding);
   emitVerifySpan(onProgress, signatureDrift === null ? 'spanEndOk' : 'spanEndError');
   return ok({

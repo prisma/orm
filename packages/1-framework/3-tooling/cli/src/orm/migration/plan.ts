@@ -455,7 +455,7 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
             diagnostics: [
               ...planDiagnostics(planned.value),
               ...spaceFolders.notRemoved.map((folder) =>
-                spaceFolderNotRemovedDiagnostic(folder, ctx.cwd, 'migration plan'),
+                spaceFolderNotRemovedDiagnostic(folder, ctx.cwd),
               ),
             ],
           },

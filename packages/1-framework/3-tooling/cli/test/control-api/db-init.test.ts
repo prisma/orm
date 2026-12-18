@@ -144,18 +144,43 @@ describe('executeDbInit', () => {
       ]);
     });
 
-    it('refuses a signature whose contract the repository does not hold, naming both causes', async () => {
-      const { result } = runWithSignatures(new Map([['cipher', signatureAt(UNKNOWN_HASH)]]));
-      const refused = result.then(
+    it('refuses signatures whose contract the repository does not hold: restore each snapshot, run the version that uses them, or delete them', async () => {
+      const OTHER_HASH = 'c'.repeat(64);
+      const { result } = runWithSignatures(
+        new Map([
+          ['cipher', signatureAt(UNKNOWN_HASH)],
+          ['vault', signatureAt(OTHER_HASH)],
+        ]),
+      );
+      const refused = (await result.then(
         () => undefined,
         (error: unknown) => error,
-      );
-      expect(await refused).toMatchObject({
+      )) as { readonly fix: string; readonly why: string };
+      const at = (text: string) => refused.fix.indexOf(text);
+
+      expect(refused).toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-        why: expect.stringContaining('another version of this project'),
-        fix: expect.stringContaining(join('snapshots', UNKNOWN_HASH)),
-        meta: { violations: [{ kind: 'orphanSignature', spaceId: 'cipher' }] },
+        why: expect.stringContaining('another deployment or branch of the project'),
+        meta: {
+          violations: [
+            { kind: 'orphanSignature', spaceId: 'cipher' },
+            { kind: 'orphanSignature', spaceId: 'vault' },
+          ],
+        },
       });
+      expect({
+        bothSnapshots: [UNKNOWN_HASH, OTHER_HASH].every((hash) =>
+          refused.fix.includes(
+            `git log --diff-filter=D -- ${join(migrationsDir, 'snapshots', hash)}`,
+          ),
+        ),
+        deletes: refused.fix.includes(
+          `DELETE FROM prisma.signatures WHERE space = 'vault' AND core_hash = '${OTHER_HASH}';`,
+        ),
+        inOrder:
+          at('restore') < at('another deployment or branch') &&
+          at('another deployment or branch') < at('DELETE FROM'),
+      }).toEqual({ bothSnapshots: true, deletes: true, inOrder: true });
     });
   });
 

@@ -85,26 +85,28 @@ export function leftoverSignatureBlocks(
         readonly reason?: string;
       }[]
     | undefined,
-  tense: 'removed' | 'would remove' | 'not removed',
+  tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
 ): readonly Block[] {
   if (signatures === undefined || signatures.length === 0) return [];
-  if (tense === 'not removed') {
+  if (tense === 'not removed after apply' || tense === 'not removed after sign') {
+    const done =
+      tense === 'not removed after apply' ? 'The migration was applied' : 'The database was signed';
     return signatures.map(
       (signature): Block => ({
         kind: 'summary',
         status: 'warn',
-        text: `Did not remove the signature of space "${signature.space}", which this project no longer has. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} Nothing else is affected; the next command that writes signatures removes it.`,
+        text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", which is no longer in \`extensions\`. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} Run \`{bin} db verify\` to see whether it is still there.`,
       }),
     );
   }
-  const spaces = signatures.map(({ space }) => `"${space}"`).join(', ');
   const one = signatures.length === 1;
+  const names = signatures.map(({ space }) => `"${space}"`).join(', ');
   const verb = tense === 'removed' ? 'Removed' : 'Would remove';
   return [
     {
       kind: 'summary',
       status: 'info',
-      text: `${verb} the ${one ? 'signature of space' : 'signatures of spaces'} ${spaces}, which this project no longer has. What ${one ? 'that space' : 'those spaces'} created in the database stays.`,
+      text: `${verb} the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, which ${one ? 'is' : 'are'} no longer in \`extensions\`: the record Prisma keeps of the contract ${one ? 'its' : 'their'} part of the database is at. The tables, types and database extensions ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`,
     },
   ];
 }
@@ -423,7 +425,7 @@ function applyBlocks(
     ...permittedStatementBlocks(result),
     ...fallbackSignatureBlocks(result),
     ...leftoverSignatureBlocks(result.removedSignatures, 'removed'),
-    ...leftoverSignatureBlocks(result.signaturesNotRemoved, 'not removed'),
+    ...leftoverSignatureBlocks(result.signaturesNotRemoved, 'not removed after apply'),
     ...(advanced === null || advanced === undefined
       ? []
       : [

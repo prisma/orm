@@ -218,7 +218,7 @@ function applyPresentations(inputs: {
       { kind: 'summary', status: 'ok', text: success.summary },
       ...(success.perSpace.length === 0 ? [] : perSpaceBlocks(success.perSpace, 'apply')),
       ...leftoverSignatureBlocks(success.removedSignatures, 'removed'),
-      ...leftoverSignatureBlocks(success.signaturesNotRemoved, 'not removed'),
+      ...leftoverSignatureBlocks(success.signaturesNotRemoved, 'not removed after apply'),
       ...(advanced === null
         ? []
         : [

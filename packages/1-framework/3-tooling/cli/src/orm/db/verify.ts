@@ -15,7 +15,6 @@ import { flag, noDataLines } from '@prisma/cli-engine';
 import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
 import { CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
 import { createControlClient } from '../../control-api/client';
-import { COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES } from '../../control-api/operations/signature-check-failures';
 import type { DbVerifyMode } from '../../control-api/types';
 import {
   ActionableCliError,
@@ -355,12 +354,12 @@ function headerBlock(inputs: {
 function leftoverSignatureNote(signatures: readonly LeftoverSignature[]): readonly Block[] {
   if (signatures.length === 0) return [];
   const one = signatures.length === 1;
-  const spaces = signatures.map(({ space }) => `"${space}"`).join(', ');
+  const names = signatures.map(({ space }) => `"${space}"`).join(', ');
   return [
     {
       kind: 'summary',
       status: 'info',
-      text: `The database still has the ${one ? 'signature of space' : 'signatures of spaces'} ${spaces}, which this project no longer has. ${one ? 'It does' : 'They do'} not fail the check. The next command that writes signatures (${COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES.replaceAll('`', '')}) removes ${one ? 'it' : 'them'}.`,
+      text: `The database still has the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, which ${one ? 'is' : 'are'} no longer in \`extensions\`. This does not fail the check. Prisma removes ${one ? 'it' : 'them'} the next time \`{bin} db migrate\` applies a migration, or \`{bin} db update\` or \`{bin} db init\` runs. To remove ${one ? 'it' : 'them'} now, run \`{bin} db sign\`.`,
     },
   ];
 }

@@ -268,11 +268,14 @@ export interface RunMigrationValue {
   readonly signaturesNotRemoved: readonly LeftoverSignatureNotRemoved[];
 }
 
-/** Why a leftover signature a write was given and did not report, as removed or not, stayed: the write skips a row that no longer holds the hash read. */
-const CHANGED_AFTER_READ =
-  'It no longer held the contract this command read: another process changed or removed it.';
+/** Why a write that reports no removals at all left a leftover signature: it was written against a release whose writes do not remove them. */
+const WRITE_DOES_NOT_REMOVE =
+  'The migration runner for this database does not remove the signatures of extensions a project no longer uses.';
 
-/** The signatures of `given` that were not removed: those the write reports with their cause, and any other it did not remove, which changed after they were read. */
+/** Why a write that reports its removals left one it neither removed nor reported: it skips a signature that no longer holds the contract the command read. */
+const CHANGED_WHILE_RUNNING = 'Another process changed or removed it while this command ran.';
+
+/** The signatures of `given` that were not removed: those the write reports with their cause, and any other it did not remove, with why. */
 export function signaturesNotRemoved(
   given: readonly LeftoverSignature[],
   write: {
@@ -283,11 +286,11 @@ export function signaturesNotRemoved(
   const key = ({ space, storageHash }: LeftoverSignature) => `${space}\0${storageHash}`;
   const removed = new Set((write.removedSignatures ?? []).map(key));
   const reported = new Map((write.signaturesNotRemoved ?? []).map((left) => [key(left), left]));
+  const reason =
+    write.removedSignatures === undefined ? WRITE_DOES_NOT_REMOVE : CHANGED_WHILE_RUNNING;
   return given
     .filter((signature) => !removed.has(key(signature)))
-    .map(
-      (signature) => reported.get(key(signature)) ?? { ...signature, reason: CHANGED_AFTER_READ },
-    );
+    .map((signature) => reported.get(key(signature)) ?? { ...signature, reason });
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;

@@ -86,23 +86,22 @@ export function integrityViolationToCheckFailure(
             space: violation.spaceId,
             code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
             where: spaceRelative(violation.spaceId),
-            why: `Contract-space directory "${violation.spaceId}" holds the pinned files of an extension's space, and no configured extension has that space any more.`,
+            why: `${spaceRelative(violation.spaceId)} holds files \`{bin} contract emit\` wrote for extension "${violation.spaceId}", which is no longer in \`extensions\`.`,
             nextActions: [
               runCommandAction(
-                'Remove the pinned folders of spaces no configured extension has',
+                'Delete the folder, then commit the deletion',
                 '{bin} contract emit',
               ),
-              chooseAction('Or declare the extension again in `extensions`'),
+              chooseAction('Or add the extension back to `extensions`'),
             ],
           }
         : {
             space: violation.spaceId,
             code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
             where: spaceRelative(violation.spaceId),
-            why: `Directory "${violation.spaceId}" is read as a contract space, but no extension declares it and it holds no \`refs/head.json\`, so \`contract emit\` did not write it and will not remove it.`,
+            why: `${spaceRelative(violation.spaceId)} is not one of Prisma's folders. Prisma treats every folder under the migrations folder as belonging to an extension, and no extension in \`extensions\` is called "${violation.spaceId}".`,
             nextActions: [
-              chooseAction('Move or remove the directory'),
-              chooseAction('Or declare its extension in `extensions`'),
+              chooseAction('Move the folder out of the migrations folder, or remove it'),
             ],
           };
     case 'declaredButUnmigrated':

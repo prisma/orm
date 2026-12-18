@@ -211,7 +211,7 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
           ? []
           : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
         ...result.spaceFoldersNotRemoved.map((folder) =>
-          spaceFolderNotRemovedDiagnostic(folder, ctx.cwd, 'contract emit'),
+          spaceFolderNotRemovedDiagnostic(folder, ctx.cwd),
         ),
       ];
       if (result.missingTypePackages !== undefined) {

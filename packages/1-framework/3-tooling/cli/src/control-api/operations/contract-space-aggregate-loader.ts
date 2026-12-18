@@ -129,10 +129,10 @@ function layoutFix(
       ? `Run \`{bin} contract emit\` to write the pinned files of each declared extension pack under ${spaceDir}.`
       : [],
     pinned.length > 0
-      ? `Run \`{bin} contract emit\`, which removes the pinned folders of spaces no configured extension has (${folders(pinned)}), or declare the extension again in \`extensions\`.`
+      ? `${folders(pinned)} ${pinned.length === 1 ? 'belongs to an extension that is' : 'belong to extensions that are'} no longer in \`extensions\` (${pinned.map(({ spaceId }) => `"${spaceId}"`).join(', ')}). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back.`
       : [],
     other.length > 0
-      ? `Move or remove ${folders(other)} by hand, or declare its extension in \`extensions\`: \`contract emit\` removes only the folders it wrote, which hold \`refs/head.json\`.`
+      ? `${folders(other)} ${other.length === 1 ? 'is' : 'are'} not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move ${other.length === 1 ? 'it' : 'them'} out of \`${migrationsDir}/\`.`
       : [],
   ]
     .flat()

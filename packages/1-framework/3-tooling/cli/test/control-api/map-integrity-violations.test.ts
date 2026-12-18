@@ -118,7 +118,7 @@ describe('mapIntegrityViolations', () => {
     );
     expect(error?.why).toContain('migrations-postgres/');
     expect(error?.fix).toBe(
-      'Move or remove `migrations-postgres/seeds/` by hand, or declare its extension in `extensions`: `contract emit` removes only the folders it wrote, which hold `refs/head.json`.',
+      "`migrations-postgres/seeds/` is not one of Prisma's folders: Prisma treats every folder under `migrations-postgres/` as belonging to an extension. Move it out of `migrations-postgres/`.",
     );
     expect(error?.why).not.toContain('`migrations/`');
   });
@@ -146,7 +146,7 @@ describe('mapIntegrityViolations', () => {
         migrationsDir,
       );
       expect(error?.fix).toBe(
-        `Run \`{bin} contract emit\`, which removes the pinned folders of spaces no configured extension has (\`${migrationsDir}/pgvector/\`), or declare the extension again in \`extensions\`. Move or remove \`${migrationsDir}/seeds/\` by hand, or declare its extension in \`extensions\`: \`contract emit\` removes only the folders it wrote, which hold \`refs/head.json\`.`,
+        `\`${migrationsDir}/pgvector/\` belongs to an extension that is no longer in \`extensions\` ("pgvector"). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back. \`${migrationsDir}/seeds/\` is not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move it out of \`${migrationsDir}/\`.`,
       );
     });
 
@@ -159,7 +159,7 @@ describe('mapIntegrityViolations', () => {
         ).nextActions;
       expect({ pinned: actions('pgvector'), other: actions('seeds') }).toMatchObject({
         pinned: [{ command: '{bin} contract emit' }, {}],
-        other: [{ label: 'Move or remove the directory' }, {}],
+        other: [{ label: 'Move the folder out of the migrations folder, or remove it' }],
       });
     });
   });
@@ -183,7 +183,7 @@ describe('mapIntegrityViolations', () => {
       'migrations',
     );
     expect(error?.fix).toBe(
-      'Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. Move or remove `migrations/old/` by hand, or declare its extension in `extensions`: `contract emit` removes only the folders it wrote, which hold `refs/head.json`.',
+      "Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. `migrations/old/` is not one of Prisma's folders: Prisma treats every folder under `migrations/` as belonging to an extension. Move it out of `migrations/`.",
     );
   });
 

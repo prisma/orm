@@ -818,7 +818,7 @@ describe('signContractSpaces with a signature of a space the project no longer h
         {
           space: 'citext',
           storageHash: LEFTOVER_HASH,
-          reason: expect.stringContaining('another process changed'),
+          reason: 'Another process changed or removed it while this command ran.',
         },
       ],
     });

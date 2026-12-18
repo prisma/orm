@@ -40,6 +40,7 @@ describe('db verify and signatures of spaces the project does not have', () => {
   function verifyWith(signatures: ReadonlyMap<string, ReturnType<typeof rowAt>>) {
     const familyInstance = {
       readAllSignatures: async () => new Map([[APP_SPACE_ID, appRow], ...signatures]),
+      signatureLocation: 'prisma.signatures',
       readDatabaseConfig: async () => ({ policies: undefined }),
       deserializeContract: (json: unknown) => json as Contract,
     } as unknown as ControlFamilyInstance<string, unknown>;
@@ -75,14 +76,16 @@ describe('db verify and signatures of spaces the project does not have', () => {
 
     expect({ code: drift?.code, why: drift?.why, fix: drift?.fix, meta: drift?.meta }).toEqual({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      why: expect.stringContaining('another version of this project'),
+      why: expect.stringContaining('another deployment or branch of the project'),
       fix: expect.stringContaining(join(migrationsDir, 'snapshots', UNKNOWN_HASH)),
       meta: {
         violations: [
           {
             kind: 'orphanSignature',
             spaceId: 'pgvector',
-            remediation: expect.stringContaining('deploy the version that has space "pgvector"'),
+            remediation: expect.stringContaining(
+              "DELETE FROM prisma.signatures WHERE space = 'pgvector'",
+            ),
           },
         ],
       },

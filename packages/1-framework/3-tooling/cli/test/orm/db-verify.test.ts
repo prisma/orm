@@ -597,8 +597,8 @@ describe('db verify', () => {
         expect({
           exitCode: json.exitCode,
           leftover: Reflect.get(Object(json.presented?.data), 'leftoverSignatures'),
-          named: shown.includes('signature of space "pgvector"'),
-          removedBy: shown.includes('db init, db update'),
+          named: shown.includes('signature of extension "pgvector"'),
+          removedBy: shown.includes('To remove it now, run `prisma-test db sign`'),
         }).toEqual({
           exitCode,
           leftover: [{ spaceId: 'pgvector', storageHash: 'h' }],

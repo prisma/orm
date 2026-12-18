@@ -19,6 +19,7 @@ export function mapSignatureCheckFailures(
   },
   migrationsDir: string,
   invocation: CliInvocation | undefined,
+  signatureLocation: string,
 ): CliStructuredError | null {
   const violations: Array<{
     kind: string;
@@ -53,7 +54,7 @@ export function mapSignatureCheckFailures(
     violations.push({
       kind: 'orphanSignature',
       spaceId: orphan.space,
-      remediation: orphanSignatureAdvice(orphan, migrationsDir).remedy,
+      remediation: orphanSignatureAdvice([orphan], migrationsDir, signatureLocation).fix,
     });
   }
   if (violations.length === 0) return null;
@@ -70,20 +71,37 @@ export function mapSignatureCheckFailures(
   });
 }
 
-/** The commands that remove the signatures of spaces a project no longer has, as advice names them. */
-export const COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES =
-  '`db init`, `db update`, a `db migrate` that applies something, or a `db sign` that signs every space';
-
 /**
- * Why a signature of a space this project does not have, whose contract the repository does not hold, is there, and what to do about each cause.
+ * What to do about orphan signatures: signatures of extensions this project does not use whose contract the repository does not hold. In order: restore each snapshot, run the version of the project that uses the extension, and, when neither applies, delete the row.
  */
 export function orphanSignatureAdvice(
-  { space: spaceId, storageHash }: OrphanSignature,
+  orphans: readonly OrphanSignature[],
   migrationsDir: string,
-): { readonly causes: string; readonly remedy: string } {
-  const snapshotDir = join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME, storageHash);
+  signatureLocation: string,
+): { readonly causes: string; readonly fix: string } {
+  const snapshotDirOf = ({ storageHash }: OrphanSignature) =>
+    join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME, storageHash);
+  const extensions = orphans.map(({ space }) => `"${space}"`).join(', ');
+  const one = orphans.length === 1;
+  const snapshots = orphans.map((orphan) => `\`${snapshotDirOf(orphan)}/\``).join(', ');
+  const restore = orphans
+    .map((orphan) => {
+      const dir = snapshotDirOf(orphan);
+      return `\`git log --diff-filter=D -- ${dir}\` finds the commit that deleted the snapshot of extension "${orphan.space}", and \`git checkout <commit>^ -- ${dir}\` restores it`;
+    })
+    .join('; ');
+  const deletes = orphans
+    .map(
+      ({ space, storageHash }) =>
+        `\`DELETE FROM ${signatureLocation} WHERE space = '${space}' AND core_hash = '${storageHash}';\` (on MongoDB, \`db.${signatureLocation}.deleteOne({ _id: '${space}', storageHash: '${storageHash}' })\`)`,
+    )
+    .join(', ');
   return {
-    causes: `Either another version of this project uses this database and has space "${spaceId}", or this repository once had the space and its contract snapshot \`${snapshotDir}/\` is missing, for example never committed or deleted.`,
-    remedy: `If another version of this project uses this database, deploy the version that has space "${spaceId}". If this repository once had the space, restore \`${snapshotDir}/\` from version control; the next command that writes signatures (${COMMANDS_THAT_REMOVE_LEFTOVER_SIGNATURES}) then removes the signature.`,
+    causes: `The database records ${one ? 'extension' : 'extensions'} ${extensions}, which this project does not list in \`extensions\`, and this repository has no copy of the contract ${one ? 'it' : 'each'} recorded (${snapshots}). Either this project used to have ${one ? 'the extension' : 'them'} and the snapshot is missing, for example never committed or deleted, or another deployment or branch of the project that uses ${one ? 'it' : 'them'} shares this database.`,
+    fix: [
+      `If this project used to have ${one ? 'the extension' : 'them'}, restore ${snapshots} from version control and run the command again, which then removes the ${one ? 'record' : 'records'}: ${restore}.`,
+      `If another deployment or branch of the project that uses ${one ? 'the extension' : 'them'} shares this database, such as a shared development database, run the command from that version, or use a database of your own.`,
+      `If neither applies, delete the ${one ? 'record' : 'records'} from \`${signatureLocation}\` yourself: ${deletes}. This is safe only when no version of the project that uses ${one ? 'the extension' : 'them'} runs against this database; the objects ${one ? 'it' : 'they'} created stay.`,
+    ].join(' '),
   };
 }

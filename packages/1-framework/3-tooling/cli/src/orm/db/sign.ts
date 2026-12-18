@@ -412,7 +412,7 @@ function signPresentations(inputs: {
       { kind: 'tree', roots: document.spaces.map(spaceNode) },
       { kind: 'summary', status: 'ok', text: document.summary },
       ...leftoverSignatureBlocks(document.removedSignatures, 'removed'),
-      ...leftoverSignatureBlocks(document.signaturesNotRemoved, 'not removed'),
+      ...leftoverSignatureBlocks(document.signaturesNotRemoved, 'not removed after sign'),
       ...(inputs.advanced === null
         ? [
             {

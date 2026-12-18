@@ -875,15 +875,14 @@ function orphanSignaturesError(
 ): CliStructuredError | null {
   const [first] = orphans;
   if (first === undefined) return null;
-  const listed = orphans.map(({ space, storageHash }) => `"${space}" at ${storageHash}`).join(', ');
-  const advice = orphanSignatureAdvice(first, migrationsDir);
+  const advice = orphanSignatureAdvice(orphans, migrationsDir, signatureLocation);
   const summary =
     orphans.length === 1
-      ? `The database has a signature of space "${first.space}", which this project does not have`
-      : `The database has signatures of ${orphans.length} spaces this project does not have`;
+      ? `The database records extension "${first.space}", which this project does not use, and the repository has no copy of the contract it recorded`
+      : `The database records ${orphans.length} extensions this project does not use, and the repository has no copy of the contracts they recorded`;
   return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
-    why: `\`${signatureLocation}\` holds signatures of spaces this project does not have, and this repository holds none of the contracts they record: ${listed}. ${advice.causes}`,
-    fix: advice.remedy,
+    why: `Prisma keeps in \`${signatureLocation}\` a record, called a signature, of the contract each extension's part of the database is at. ${advice.causes} The command cannot tell whether a version of the project that uses ${orphans.length === 1 ? 'that extension' : 'those extensions'} still depends on ${orphans.length === 1 ? 'it' : 'them'}, so it changes nothing.`,
+    fix: advice.fix,
     docsUrl: 'https://pris.ly/contract-spaces',
     meta: {
       violations: orphans.map(({ space }) => ({ kind: 'orphanSignature', spaceId: space })),

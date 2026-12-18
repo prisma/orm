@@ -74,6 +74,7 @@ async function migrate(args: {
   readonly ref?: NamedRef;
   readonly removes?: (given: readonly LeftoverSignature[]) => readonly LeftoverSignature[];
   readonly reportsNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  readonly reportsNoRemovals?: boolean;
 }) {
   const migrationsDir = await migrationsDirWithLeftoverSnapshot();
   const given: (readonly LeftoverSignature[] | undefined)[] = [];
@@ -88,7 +89,9 @@ async function migrate(args: {
             operationsExecuted: option.plan.operations.length,
           },
         })),
-        removedSignatures: (args.removes ?? ((all) => all))(leftoverSignatures ?? []),
+        ...(args.reportsNoRemovals === true
+          ? {}
+          : { removedSignatures: (args.removes ?? ((all) => all))(leftoverSignatures ?? []) }),
         ...(args.reportsNotRemoved === undefined
           ? {}
           : { signaturesNotRemoved: args.reportsNotRemoved }),
@@ -178,7 +181,21 @@ describe('executeMigrate and a signature of a space the project no longer has', 
     expect(await migrate({ appAt: undefined, removes: () => [] })).toMatchObject({
       given: [[LEFTOVER]],
       removed: undefined,
-      notRemoved: [{ ...LEFTOVER, reason: expect.stringContaining('another process changed') }],
+      notRemoved: [
+        { ...LEFTOVER, reason: 'Another process changed or removed it while this command ran.' },
+      ],
+    });
+  });
+
+  it('says a runner that reports no removals does not remove the row, not that another process changed it', async () => {
+    expect(await migrate({ appAt: undefined, reportsNoRemovals: true })).toMatchObject({
+      notRemoved: [
+        {
+          ...LEFTOVER,
+          reason:
+            'The migration runner for this database does not remove the signatures of extensions a project no longer uses.',
+        },
+      ],
     });
   });
 
@@ -189,7 +206,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       reportsNotRemoved: [{ ...LEFTOVER, reason: 'connection lost' }],
     });
     const json = dbMigrateApplyOutputOf(lastSuccess as MigrateSuccess, null);
-    const human = leftoverSignatureBlocks(result.notRemoved, 'not removed');
+    const human = leftoverSignatureBlocks(result.notRemoved, 'not removed after apply');
 
     expect({
       notRemoved: result.notRemoved,
@@ -199,7 +216,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       notRemoved: [{ ...LEFTOVER, reason: 'connection lost' }],
       json: [{ spaceId: 'pgvector', storageHash: LEFTOVER_HASH, reason: 'connection lost' }],
       human: [
-        'Did not remove the signature of space "pgvector", which this project no longer has. connection lost. Nothing else is affected; the next command that writes signatures removes it.',
+        'The migration was applied, but Prisma did not remove the signature of extension "pgvector", which is no longer in `extensions`. connection lost. Run `{bin} db verify` to see whether it is still there.',
       ],
     });
   });
