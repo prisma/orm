@@ -126,7 +126,10 @@ function familySigning(
       signed.push([...spaces]);
       checkedPolicies.push(expectedDatabasePolicies);
       leftoversGiven.push(leftoverSignatures);
-      return { outcomes: outcomes(spaces), removedSignatures: leftoverSignatures ?? [] };
+      const removedSignatures = leftoverSignatures ?? [];
+      return removedSignatures.length === 0
+        ? outcomes(spaces)
+        : Object.assign(outcomes(spaces), { removedSignatures });
     },
   });
   return { familyInstance, calls, signed, checkedPolicies, leftoversGiven };

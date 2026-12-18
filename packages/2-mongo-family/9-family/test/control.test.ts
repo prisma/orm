@@ -176,7 +176,7 @@ describe('createMongoFamilyInstance', () => {
     const driver = { targetId: 'mongo' } as Parameters<typeof instance.signSpaces>[0]['driver'];
     const contract = instance.deserializeContract(mongoContractJson({}));
 
-    const { outcomes: signatures } = await instance.signSpaces({
+    const signatures = await instance.signSpaces({
       driver,
       spaces: [
         {
@@ -227,7 +227,7 @@ describe('createMongoFamilyInstance', () => {
     const contract = instance.deserializeContract(mongoContractJson({}));
     const driver = { targetId: 'mongo' } as Parameters<typeof instance.signSpaces>[0]['driver'];
 
-    const { outcomes: signatures } = await instance.signSpaces({
+    const signatures = await instance.signSpaces({
       driver,
       spaces: [
         { space: 'app', contract, expected: null },
@@ -275,7 +275,7 @@ describe('createMongoFamilyInstance', () => {
     const contract = instance.deserializeContract(mongoContractJson({}));
     const driver = { targetId: 'mongo' } as Parameters<typeof instance.signSpaces>[0]['driver'];
 
-    const { outcomes: signatures } = await instance.signSpaces({
+    const signatures = await instance.signSpaces({
       driver,
       spaces: [{ space: 'app', contract, expected: null }],
     });
@@ -344,7 +344,7 @@ describe('createMongoFamilyInstance', () => {
     it('signs no space when the policies moved before the first write, and reports them on the application space', async () => {
       const { instance, contract, driver, writes } = policiesStore();
 
-      const { outcomes: signatures } = await instance.signSpaces({
+      const signatures = await instance.signSpaces({
         driver,
         spaces: [
           { space: 'audit', contract, expected: null },
@@ -370,9 +370,7 @@ describe('createMongoFamilyInstance', () => {
     it('writes the application signature unguarded by the policies, which it checked before the first write', async () => {
       const { instance, contract, driver, contractHashes, writes } = policiesStore();
 
-      const {
-        outcomes: [signature],
-      } = await instance.signSpaces({
+      const [signature] = await instance.signSpaces({
         driver,
         spaces: [{ space: 'app', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
@@ -389,7 +387,7 @@ describe('createMongoFamilyInstance', () => {
         policiesAfterCheck: { change: ['reconcile'] },
       });
 
-      const { outcomes: signatures } = await instance.signSpaces({
+      const signatures = await instance.signSpaces({
         driver,
         spaces: [{ space: 'app', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
@@ -418,7 +416,7 @@ describe('createMongoFamilyInstance', () => {
     it('signs an extension space without the application space, checking the policies all the same', async () => {
       const { instance, contract, driver, contractHashes, writes } = policiesStore();
 
-      const { outcomes: signatures } = await instance.signSpaces({
+      const signatures = await instance.signSpaces({
         driver,
         spaces: [{ space: 'audit', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
@@ -469,7 +467,7 @@ describe('createMongoFamilyInstance', () => {
       });
 
       expect({
-        removed: result.removedSignatures,
+        removed: result.removedSignatures ?? [],
         deletes: writes.filter(([kind]) => kind === 'delete'),
       }).toEqual({ removed: [], deletes: [] });
     });
@@ -477,7 +475,7 @@ describe('createMongoFamilyInstance', () => {
     it('signs no extension space without the application space when the policies moved', async () => {
       const { instance, contract, driver, writes } = policiesStore();
 
-      const { outcomes: signatures } = await instance.signSpaces({
+      const signatures = await instance.signSpaces({
         driver,
         spaces: [{ space: 'audit', contract, expected }],
         expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,

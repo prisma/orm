@@ -161,8 +161,7 @@ export interface LeftoverSignature {
   readonly storageHash: string;
 }
 
-/** What `signSpaces` did: each space's outcome, and the leftover signatures it removed. */
-export interface SignSpacesResult {
-  readonly outcomes: readonly SpaceSignOutcome[];
-  readonly removedSignatures: readonly LeftoverSignature[];
-}
+/** What `signSpaces` did: each space's outcome, and, when it removed any, the leftover signatures it removed. A family that removes none returns the outcomes alone. */
+export type SignSpacesResult = readonly SpaceSignOutcome[] & {
+  readonly removedSignatures?: readonly LeftoverSignature[];
+};

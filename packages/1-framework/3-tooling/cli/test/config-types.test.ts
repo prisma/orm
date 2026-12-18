@@ -54,7 +54,7 @@ describe('defineConfig', () => {
           },
           timings: { total: 0 },
         }),
-        signSpaces: async () => ({ outcomes: [], removedSignatures: [] }),
+        signSpaces: async () => [],
         readSignature: async () => null,
         readAllSignatures: async () => new Map(),
         readLedger: async () => [],

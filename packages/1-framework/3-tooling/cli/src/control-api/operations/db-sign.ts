@@ -305,7 +305,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     : { leftover: [] };
 
   onProgress?.({ action: 'dbSign', kind: 'spanStart', spanId: 'sign', label: 'Signing database' });
-  const { outcomes, removedSignatures } = await familyInstance.signSpaces({
+  const outcomes = await familyInstance.signSpaces({
     driver,
     spaces: toSign,
     expectedDatabasePolicies: inForce,
@@ -387,6 +387,6 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
           };
     }),
     changePolicy: inForce.change,
-    removedSignatures,
+    removedSignatures: outcomes.removedSignatures ?? [],
   });
 }

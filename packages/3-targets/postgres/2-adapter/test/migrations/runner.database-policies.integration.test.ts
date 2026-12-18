@@ -315,23 +315,21 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
   }, async () => {
     await applyContract(MIGRATE_ONLY);
     const signedBefore = await signedAt();
-    const sign = async (checked: DatabasePolicies) =>
-      (
-        await familyInstance.signSpaces({
-          driver,
-          spaces: [
-            {
-              space: APP_SPACE_ID,
-              contract,
-              expected: {
-                storageHash: contract.storage.storageHash,
-                profileHash: contract.profileHash,
-              },
+    const sign = (checked: DatabasePolicies) =>
+      familyInstance.signSpaces({
+        driver,
+        spaces: [
+          {
+            space: APP_SPACE_ID,
+            contract,
+            expected: {
+              storageHash: contract.storage.storageHash,
+              profileHash: contract.profileHash,
             },
-          ],
-          expectedDatabasePolicies: checked,
-        })
-      ).outcomes;
+          },
+        ],
+        expectedDatabasePolicies: checked,
+      });
 
     const refused = await sign(DEFAULT_DATABASE_POLICIES);
     const signedAfterRefusal = await signedAt();

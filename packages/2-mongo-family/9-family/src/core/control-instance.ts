@@ -447,7 +447,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);
-        if (conflict !== undefined) return { outcomes: [conflict], removedSignatures: [] };
+        if (conflict !== undefined) return [conflict];
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of options.spaces) {
@@ -456,20 +456,17 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       if (checked !== undefined && outcomes.some(({ status }) => status !== 'conflict')) {
         const moved = await databasePoliciesHeld(mongoDriver, checked);
         if (moved !== undefined) {
-          return {
-            outcomes: [...(await undoUpdatedSignatures(mongoDriver, outcomes)), moved],
-            removedSignatures: [],
-          };
+          return [...(await undoUpdatedSignatures(mongoDriver, outcomes)), moved];
         }
       }
       const signedEverySpace =
         outcomes.length > 0 && outcomes.every(({ status }) => status !== 'conflict');
-      return {
+      return signSpacesResult(
         outcomes,
-        removedSignatures: signedEverySpace
+        signedEverySpace
           ? await removeLeftoverSignatures(mongoDriver, options.leftoverSignatures ?? [])
           : [],
-      };
+      );
     },
 
     async readSignature(options): Promise<ContractSignatureRecord | null> {
@@ -512,4 +509,14 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return [];
     },
   };
+}
+
+/** The outcomes, carrying the leftover signatures removed when there are any. */
+function signSpacesResult(
+  outcomes: readonly SpaceSignOutcome[],
+  removedSignatures: readonly LeftoverSignature[],
+): SignSpacesResult {
+  return removedSignatures.length === 0
+    ? outcomes
+    : Object.assign([...outcomes], { removedSignatures });
 }

@@ -805,7 +805,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     leftoverSignatures: readonly LeftoverSignature[],
   ): Promise<SignSpacesResult> => {
     if (spaces.length === 0) {
-      return { outcomes: [], removedSignatures: [] };
+      return [];
     }
     const controlAdapter = getControlAdapter();
     const writeSignatures = async (): Promise<SignSpacesResult> => {
@@ -815,7 +815,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           driver,
           expectedDatabasePolicies,
         );
-        if (conflict !== undefined) return { outcomes: [conflict], removedSignatures: [] };
+        if (conflict !== undefined) return [conflict];
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of spaces) {
@@ -824,7 +824,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       const removedSignatures = outcomes.some((outcome) => outcome.status === 'conflict')
         ? []
         : await removeLeftoverSignatures(controlAdapter, driver, leftoverSignatures);
-      return { outcomes, removedSignatures };
+      return signSpacesResult(outcomes, removedSignatures);
     };
     if (controlAdapter.holdSignatureLock === undefined) {
       return controlAdapter.withTransaction(driver, async () => {
@@ -1383,4 +1383,14 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           },
         }),
   };
+}
+
+/** The outcomes, carrying the leftover signatures removed when there are any. */
+function signSpacesResult(
+  outcomes: readonly SpaceSignOutcome[],
+  removedSignatures: readonly LeftoverSignature[],
+): SignSpacesResult {
+  return removedSignatures.length === 0
+    ? outcomes
+    : Object.assign([...outcomes], { removedSignatures });
 }

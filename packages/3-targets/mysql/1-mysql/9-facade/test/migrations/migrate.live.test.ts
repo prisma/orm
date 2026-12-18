@@ -202,7 +202,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
           strict: true,
           frameworkComponents,
         });
-        const { outcomes: signed } = await family.signSpaces({
+        const signed = await family.signSpaces({
           driver,
           spaces: [
             {
@@ -392,7 +392,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
       withDriver(url, async (driver, family) => {
         for (const statement of exampleTablesDdl) await driver.query(statement);
         const contract = loadExampleContract();
-        const { outcomes: signed } = await family.signSpaces({
+        const signed = await family.signSpaces({
           driver,
           spaces: [{ space: 'app', contract, expected: null }],
         });
