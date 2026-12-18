@@ -4,6 +4,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   AndExpr,
   type AnyExpression,
+  BinaryExpr,
   ColumnRef,
   LockingClause,
   type ProjectionItem,
@@ -16,6 +17,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import {
   hasContractCapability,
   isAutoIncrementColumn,
+  resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
   type UniqueStructure,
@@ -38,6 +40,7 @@ import { variantReturning } from '../query-plan-source';
 import type { ParsedMutationInput, ParsedRelationMutation } from '../relation-mutations';
 import type { AliasedTable } from '../table-scope';
 import { type CollectionState, emptyState } from '../types';
+import { paramRefForStorageColumn } from '../where-binding';
 import { rowIdentity } from '../written-keys';
 import { requireRowsThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
@@ -58,6 +61,7 @@ import {
   type KeyFilter,
   type KeyFilters,
   type Model,
+  type OnlyRows,
   type Returns,
   readBack,
   type Shape,
@@ -563,13 +567,49 @@ export function upsertGraph(
   const readKey = upsertReadKey(collection, create, conflictColumns);
   addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner);
   b.graph.setResult(
-    readBack(b, modelOf(collection), upserted, readKey, {
-      shape: shapeOf(collection),
-      by: 'keys',
-      owner,
-    }),
+    readBack(
+      b,
+      modelOf(collection),
+      upserted,
+      readKey,
+      { shape: shapeOf(collection), by: 'keys', owner },
+      rowsOfVariantOnly(collection, conflictColumns),
+    ),
   );
   return b.graph;
+}
+
+function rowsOfVariantOnly(
+  collection: DescribeCollectionRowsOptions,
+  conflictColumns: readonly string[],
+): OnlyRows | undefined {
+  const { context, modelName, namespaceId, state } = collection;
+  const { contract } = context;
+  const { root } = state.tables;
+  const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
+  const variant =
+    state.variantValue === undefined ? undefined : polyInfo?.variants.get(state.variantValue);
+  if (polyInfo === undefined || variant === undefined) {
+    return undefined;
+  }
+  return {
+    where: BinaryExpr.eq(
+      root.column(polyInfo.discriminatorColumn),
+      paramRefForStorageColumn(contract, root.storage, polyInfo.discriminatorColumn, variant.value),
+    ),
+    missing: ormError(
+      'ORM.MUTATION_ROW_MISSING',
+      `upsert() on variant "${variant.modelName}" of model "${modelName}" found the conflict values (${conflictColumns.join(', ')}) on a row of another variant, which it leaves unchanged`,
+      {
+        meta: {
+          operation: 'upsert',
+          model: modelName,
+          variant: variant.modelName,
+          phase: 'read-back',
+        },
+      },
+    ),
+  };
 }
 
 const noInputs = { filter: [], requires: [] };
