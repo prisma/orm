@@ -46,7 +46,7 @@ The pgvector, PostGIS and citext packages bring their types, codecs and query op
 2. Run `prisma contract emit`. It removes the package's old folder, `migrations/pgvector/`, `migrations/postgis/` or `migrations/citext/`.
 3. If Prisma's migrations own the database, run `prisma migration plan`, then `prisma db migrate`. On a database that already has the extension, the new migration's `CREATE EXTENSION IF NOT EXISTS` is skipped, and the migration removes the package's old signature row. If you adopt the database with `prisma db sign` instead, run it.
 
-No existing migration changes. A new database built by replaying a history that started on a release candidate with one of these packages fails at the first column of the extension's type, because nothing before the new migration creates the extension. Build such a database with `prisma db init`, or add the extension's creation to your first migration.
+No existing migration changes.
 
 If `db migrate` rolls back because the extension is in another schema than the declaration says, follow `extension-in-prisma-schema` below with that schema.
 
@@ -56,11 +56,11 @@ On a database whose connecting role is named `prisma`, an extension created with
 
 1. Declare the extension in a named namespace, such as `extension vector {}` for `public`. Not `namespace unbound`: Prisma never moves an extension declared there.
 2. Run `prisma contract emit`.
-3. Move the extension, in one of two ways:
+3. Move the extension, if PostgreSQL can relocate it, as it can `vector` and `citext`, in one of two ways:
    - `prisma db update`, which reads the database and plans `ALTER EXTENSION "vector" SET SCHEMA "public"`; or
    - `prisma migration plan`, then add `this.setExtensionSchema({ extension: 'vector', schema: 'public' })` to the planned migration's `operations`, run the migration file with `node`, and run `prisma db migrate`.
 
-PostgreSQL refuses to move an extension that cannot be relocated, such as PostGIS; the move then fails with PostgreSQL's error. Drop the extension and create it in the new schema by hand, after backing up the columns that use its types.
+PostgreSQL cannot relocate PostGIS, so do not plan a move for it. It can only be reinstalled: `DROP EXTENSION postgis CASCADE` drops every column of its types, with their data, before `CREATE EXTENSION postgis WITH SCHEMA public` can run. Save those tables' data first, for example with `pg_dump`, and restore it after the extension is recreated.
 
 ## `prisma7-listed-extension-unbound`
 

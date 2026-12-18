@@ -486,9 +486,9 @@ function entityKindsNamedOnce(entityTypes: AuthoringEntityTypeNamespace): readon
 }
 
 /**
- * Refuses a pack that declares an entity of a kind whose name is unique across namespaces, such as a Postgres extension: the application declares each one in its own contract.
+ * Refuses a pack whose contract declares an entity of a kind whose name is unique across the database's namespaces, such as a Postgres extension: the application declares each one in its own contract. Stops at the first such declaration.
  */
-export function assertPacksDeclareNoEntityNamedOnce(
+export function refusePackDeclarationsOfDatabaseWideEntities(
   extensions: readonly ComposedPackView[],
   entityTypes: AuthoringEntityTypeNamespace,
 ): void {
@@ -505,7 +505,7 @@ export function assertPacksDeclareNoEntityNamedOnce(
         if (name === undefined) continue;
         throw sqlFamilyError(
           'CONTRACT.PACK_CONTRIBUTION_INVALID',
-          `Extension pack "${ext.id}" (version ${ext.version}) declares ${kind} "${name}" in its contract. The application declares each ${kind} in its own contract, and a pack declares none. Upgrade "${ext.id}" to a version that does not declare it, and declare ${kind} "${name}" in your contract.`,
+          `The extension "${ext.id}" (version ${ext.version}) in your extensions list declares ${kind} "${name}" in its contract. The application declares each ${kind} in its own contract, and an extension in the list declares none. Upgrade "${ext.id}" to a version that does not declare it, and declare ${kind} "${name}" in your contract.`,
           { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
         );
       }
@@ -557,7 +557,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
   }
 
   assertNoCrossSpaceFkReverseReferences(extensions);
-  assertPacksDeclareNoEntityNamedOnce(extensions, stack.authoringContributions.entityTypes);
+  refusePackDeclarationsOfDatabaseWideEntities(
+    extensions,
+    stack.authoringContributions.entityTypes,
+  );
   settleSqlQueryOperations(
     {
       target: blindCast<

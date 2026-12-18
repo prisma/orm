@@ -7,7 +7,7 @@ import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { postgresError } from '../errors';
-import { PRISMA_RESERVED_SCHEMAS } from '../prisma-tables';
+import { PRISMA_TABLE_SCHEMAS } from '../prisma-tables';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
 /**
@@ -156,10 +156,10 @@ type InstalledLocation = Extract<PostgresExtensionLocation, { readonly kind: 'in
 export function unboundMisplacement(
   location: InstalledLocation,
 ): { readonly problem: string; readonly fix: string } | undefined {
-  if (PRISMA_RESERVED_SCHEMAS.has(location.schemaName)) {
+  if (PRISMA_TABLE_SCHEMAS.has(location.schemaName)) {
     return {
       problem: `is installed in schema "${location.schemaName}", which is reserved for Prisma's own tables`,
-      fix: 'Declare the extension in a namespace of the contract, such as public, instead of the unbound namespace. Then move it there with `prisma db update`, or with setExtensionSchema in the planned migration.',
+      fix: 'Declare the extension in a named namespace of the contract instead of the unbound namespace, such as `extension vector {}` for public. Then move it there with `prisma db update`, or with setExtensionSchema in the planned migration. PostgreSQL cannot move an extension that is not relocatable, such as postgis: it must be reinstalled with DROP EXTENSION … CASCADE, which drops every column of its types, so save that data first.',
     };
   }
   if (!location.searchPath.includes(location.schemaName)) {

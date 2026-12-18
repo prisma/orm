@@ -197,7 +197,7 @@ describe('db verify checks an unbound extension against the search path', () => 
       const result = verify(contract, liveDatabase({ vector: schemaName }, [schemaName, 'public']));
       expect(result.ok).toBe(false);
       expect(result.schema.issues.map((issue) => issue.explanation?.text)).toEqual([
-        `extension "vector" is installed in schema "${schemaName}", which is reserved for Prisma's own tables. Declare the extension in a namespace of the contract, such as public, instead of the unbound namespace. Then move it there with \`prisma db update\`, or with setExtensionSchema in the planned migration.`,
+        `extension "vector" is installed in schema "${schemaName}", which is reserved for Prisma's own tables. Declare the extension in a named namespace of the contract instead of the unbound namespace, such as \`extension vector {}\` for public. Then move it there with \`prisma db update\`, or with setExtensionSchema in the planned migration. PostgreSQL cannot move an extension that is not relocatable, such as postgis: it must be reinstalled with DROP EXTENSION … CASCADE, which drops every column of its types, so save that data first.`,
       ]);
     },
   );
@@ -323,7 +323,7 @@ describe('planning an unbound extension', () => {
           kind: 'unsupportedOperation',
           summary:
             'Extension "vector" is installed in schema "prisma", which is reserved for Prisma\'s own tables. The contract declares it in the unbound namespace, so the planner does not move it.',
-          why: 'Declare the extension in a namespace of the contract, such as public, instead of the unbound namespace. Then move it there with `prisma db update`, or with setExtensionSchema in the planned migration.',
+          why: 'Declare the extension in a named namespace of the contract instead of the unbound namespace, such as `extension vector {}` for public. Then move it there with `prisma db update`, or with setExtensionSchema in the planned migration. PostgreSQL cannot move an extension that is not relocatable, such as postgis: it must be reinstalled with DROP EXTENSION … CASCADE, which drops every column of its types, so save that data first.',
         },
       ],
     });
