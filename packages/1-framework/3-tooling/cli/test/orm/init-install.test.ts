@@ -424,6 +424,27 @@ describe('the printed Prisma 6 setup', () => {
   );
 
   it(
+    'fails with an error the release lookup raises before the time limit, not as a timeout',
+    async () => {
+      const { run, error } = await prisma6Run(
+        { kind: 'found', version: '8.0.0-rc.29' },
+        {
+          lookUp: async () => {
+            throw new Error('the lookup broke');
+          },
+        },
+      );
+
+      expect({
+        code: error?.code,
+        failure: JSON.stringify(error).includes('the lookup broke'),
+        warnings: unreadSummaries(run),
+      }).toEqual({ code: 'CLI.UNEXPECTED', failure: true, warnings: [] });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'asks the registry nothing about the release when the database package is installed',
     async () => {
       const { lookUpsAsked } = await prisma6Run(
