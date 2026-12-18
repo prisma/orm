@@ -1,0 +1,23 @@
+{
+  "@prisma/orm-better-auth": "8.0.0-rc.29",
+  "@prisma/orm-extension-arktype-json": "8.0.0-rc.29",
+  "@prisma/orm-extension-middleware-cache": "8.0.0-rc.29",
+  "@prisma/orm-extension-pgvector": "8.0.0-rc.29",
+  "@prisma/orm-extension-postgis": "8.0.0-rc.29",
+  "@prisma/orm-extension-supabase": "8.0.0-rc.29",
+  "@prisma/orm-family-mongo": "8.0.0-rc.29",
+  "@prisma/orm-family-sql": "8.0.0-rc.29",
+  "@prisma/orm-framework": "8.0.0-rc.29",
+  "@prisma/orm-mariadb": "8.0.0-rc.29",
+  "@prisma/orm-mongo": "8.0.0-rc.29",
+  "@prisma/orm-mysql": "8.0.0-rc.29",
+  "@prisma/orm-postgres": "8.0.0-rc.29",
+  "@prisma/orm-postgres-contrib": "8.0.0-rc.29",
+  "@prisma/orm-sqlite": "8.0.0-rc.29",
+  "@prisma/orm-target-mariadb": "8.0.0-rc.29",
+  "@prisma/orm-target-mongo": "8.0.0-rc.29",
+  "@prisma/orm-target-mysql": "8.0.0-rc.29",
+  "@prisma/orm-target-postgres": "8.0.0-rc.29",
+  "@prisma/orm-target-sqlite": "8.0.0-rc.29",
+  "@prisma/orm-toolchain": "8.0.0-rc.29"
+}

@@ -102,6 +102,7 @@ describe("the required peers of this repository's facades", () => {
       const manifests = installedManifests(projectDir, packageName);
 
       const resolved = await resolveRequiredPeers({
+        releaseVersions: new Map(),
         packageName,
         facadeLine: 'report',
         providedByCli: PROVIDED_BY_CLI,
