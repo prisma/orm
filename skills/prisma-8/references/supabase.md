@@ -174,7 +174,7 @@ const sessions = await admin.supabase.orm.auth.AuthSession.select('id', 'aal').a
 type AalLevel = (typeof admin.supabase.nativeEnums.auth.AalLevel)['Value'];
 ```
 
-**The admin root runs as your connection's login role.** Supabase gives the `auth` tables to `postgres`, the role in the project's connection string, and not to `service_role`, so `.supabase` does not switch role. It works on a stock project with no setup. If `DATABASE_URL` logs in as a role you created yourself, the admin root has only that role's privileges. Supabase gives a new role nothing in `auth`, so unless the role has privileges on the tables you read, reads fail with `permission denied for table users` (sqlState `42501`). Use the project's `postgres` connection string for an app that reads `auth.*`.
+**The admin root runs as your connection's login role.** Supabase gives the `auth` tables to `postgres`, the role in the project's connection string, and not to `service_role`, so `.supabase` does not switch role. It works on a stock project with no setup. If `DATABASE_URL` logs in as a role you created yourself, the admin root has only that role's privileges. Supabase gives a new role nothing in `auth`, so unless the role has privileges on the tables you read, reads fail with `permission denied for table users` (sqlState `42501`); and without `BYPASSRLS` (which `postgres` has), row-level security on `auth` and `storage` tables can return fewer rows with no error. With a `pg.Pool` you pass in, a role your own code left on a connection with `SET ROLE` applies too, so reset it before releasing the connection. Use the project's `postgres` connection string for an app that reads `auth.*`.
 
 Other boundaries to respect:
 
@@ -206,7 +206,7 @@ The concept: the runtime needs a **direct, session-capable** Postgres connection
 
 1. **Using the transaction pooler (port 6543).** Session GUC role binding requires a session-capable connection — use the session pooler (5432) or the direct connection.
 2. **Wiring `jwtSecret` because `supabase status` prints a `JWT_SECRET`.** Current projects sign ES256; `asUser` then throws `SUPABASE.JWT_INVALID` explaining the token is ES256 and the client needs `jwksUrl`. Configure `SUPABASE_JWKS_URL`; reserve `jwtSecret` for legacy HS256 projects.
-3. **Adding grants.** Neither your `public` tables nor admin reads of `auth.*` need grants (Supabase's default privileges cover the first; the admin root runs as your login role for the second, and `postgres` from the project's connection string can read them; RLS protects the rows). `permission denied` (42501) means a missing privilege, not a filtered result — see *Workflow — Grants*.
+3. **Adding grants.** Neither your `public` tables nor admin reads of `auth.*` need grants (Supabase's default privileges cover the first; the admin root runs as your login role for the second, and `postgres` from the project's connection string can read them). RLS protects the rows of your `public` tables; it filters admin reads only when the login role lacks `BYPASSRLS`, and `postgres` has it. `permission denied` (42501) means a missing privilege, not a filtered result — see *Workflow — Grants*.
 4. **Expecting `db.sql` / `db.orm` on the top-level `db`.** The Supabase db is role-first; bind a role, query the `RoleBoundDb`.
 5. **Forgetting `await`** — on the `supabase()` factory and on `asUser(jwt)`. Both are async; `asAnon()` / `asServiceRole()` are not.
 6. **Expecting `.supabase` on `asUser` / `asAnon`.** Admin access to `auth.*` is `service_role`-only by construction.

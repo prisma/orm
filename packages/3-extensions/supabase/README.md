@@ -171,9 +171,9 @@ try {
 The `.supabase` secondary root exists **only** on `asServiceRole()` — `asUser` / `asAnon` have no `.supabase`. It is the extension's own contract surface, never merged into the app contract.
 
 - **It runs as the login role.** Its queries run as the role the client logs in as, without switching to `service_role`: Supabase gives `service_role` no privileges on the `auth` tables, and gives them to `postgres`, the role in the project's connection string. So it works on a stock project with no setup.
-- **A custom login role has its own access.** A client that logs in as a role of its own has that role's privileges. Supabase gives a new role none on `auth`, so its reads there fail with `permission denied` unless the role has been given privileges on those tables.
+- **A custom login role has its own access.** A client that logs in as a role of its own has that role's privileges. Supabase gives a new role none on `auth`, so its reads there fail with `permission denied` unless the role has been given privileges on those tables. Most `auth` and `storage` tables also have row-level security enabled, so a role without `BYPASSRLS` sees only the rows their policies allow, with no error. `postgres` has `BYPASSRLS`.
 - **It can write.** As `postgres`, ORM creates, updates and deletes on `auth.*` succeed, so treat it as a read surface by convention. Prefer the Supabase Auth admin API for user *management*; direct SQL here is for ad-hoc admin reads (Supabase-internal schemas can drift across platform upgrades).
-- **It sees your pool's session settings.** On a `pg.Pool` you pass in, it runs with whatever session settings your own code left on a connection.
+- **It sees your pool's session settings.** On a `pg.Pool` you pass in, it runs with whatever session settings your own code left on a connection, including a role from `SET ROLE`, apart from the settings Prisma applies itself, such as `DateStyle`. Reset what you set before releasing a connection to that pool.
 
 See [ADR 237](../../../docs/architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md).
 
