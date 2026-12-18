@@ -192,7 +192,7 @@ export async function withPostgresPort<TContract extends Contract<SqlStorage>>(
     url: database.connectionString,
     verifyContractSignature: false,
   });
-  const runtime = await client.connect();
+  await client.connect();
   try {
     await fn({
       client,
@@ -201,7 +201,7 @@ export async function withPostgresPort<TContract extends Contract<SqlStorage>>(
       contract,
     });
   } finally {
-    await runtime.close();
+    await client.close();
     if (options.replaceDatabase === true) {
       databases.delete(storageHash);
       await database.close();

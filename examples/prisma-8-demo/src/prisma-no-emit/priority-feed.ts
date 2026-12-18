@@ -1,11 +1,11 @@
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
 import { MissingNamespaceError } from '../errors';
 import { enums, sql } from './context';
 
 /**
  * Reads posts by numeric priority (Low = 0, High = 1, Urgent = 2), lowest first.
  */
-export async function getPostsByPriority(runtime: Runtime) {
+export async function getPostsByPriority(runtime: QueryableRuntime) {
   const rows = await runtime.query(
     sql.post.select('id', 'title', 'priority').orderBy('priority').orderBy('id').build(),
   );

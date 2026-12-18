@@ -13,7 +13,7 @@ import { planFromAst } from '@internal/sql-relational-core/plan';
 import type {
   PreparedExecution,
   PreparedStatement,
-  Runtime,
+  QueryableRuntime,
   RuntimeQueryable,
 } from '@internal/sql-runtime';
 import {
@@ -92,8 +92,8 @@ interface Environment {
     selector: () => void,
     configure: () => void,
   ): Promise<PreparedRowQuery<GroupParams, Promise<GroupResult>>>;
-  runtime: Runtime;
-  aggregateRuntime: Runtime;
+  runtime: QueryableRuntime;
+  aggregateRuntime: QueryableRuntime;
   bigCount(id: number): Promise<PreparedRowQuery<NoParams, Promise<{ total: bigint }>>>;
   insertAggregate(target: RuntimeQueryable): Promise<unknown>;
   aggregate(

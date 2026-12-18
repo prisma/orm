@@ -7,7 +7,7 @@
  */
 
 import { sql } from '@prisma/orm-postgres/builder/runtime';
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -18,13 +18,15 @@ import { initTestDatabase } from './utils/control-client';
 
 const context = db.context;
 
-async function getRuntime(connectionString: string): Promise<Runtime> {
+async function getRuntime(
+  connectionString: string,
+): Promise<{ runtime: QueryableRuntime; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,
     extensions: db.stack.extensions,
   });
-  return client.connect();
+  return { runtime: await client.connect(), close: () => client.close() };
 }
 
 const seededUserIds = {
@@ -54,7 +56,7 @@ function unorderedPairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
-async function seedCrossAuthorSimilarity(runtime: Runtime): Promise<void> {
+async function seedCrossAuthorSimilarity(runtime: QueryableRuntime): Promise<void> {
   const builder = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
 
   const users = [
@@ -150,7 +152,7 @@ describe('SQL DSL standalone query execution (TML-2160)', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
 
         try {
           await seedCrossAuthorSimilarity(runtime);
@@ -193,7 +195,7 @@ describe('SQL DSL standalone query execution (TML-2160)', () => {
           ).toBe(true);
           expect(topTwo[0]!.distance).toBeLessThan(0.1);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -205,7 +207,7 @@ describe('SQL DSL standalone query execution (TML-2160)', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
 
         try {
           await seedCrossAuthorSimilarity(runtime);
@@ -222,7 +224,7 @@ describe('SQL DSL standalone query execution (TML-2160)', () => {
 
           expect(await fullTextSearch('alice -far', 10, runtime)).toHaveLength(1);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -234,7 +236,7 @@ describe('SQL DSL standalone query execution (TML-2160)', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const runtime = await getRuntime(connectionString);
+        const { runtime, close } = await getRuntime(connectionString);
 
         try {
           await seedCrossAuthorSimilarity(runtime);
@@ -248,7 +250,7 @@ describe('SQL DSL standalone query execution (TML-2160)', () => {
             unorderedPairKey(seededPostIds.aliceFar, seededPostIds.bobClose),
           );
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },

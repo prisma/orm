@@ -22,7 +22,7 @@ import { instantiateExecutionStack } from '@internal/framework-components/test/e
 import postgres from '@internal/postgres/runtime';
 import { contractFromJson } from '@internal/postgres/static';
 import type { ForeignKey, SqlStorage } from '@internal/sql-contract/types';
-import type { Runtime } from '@internal/sql-runtime';
+import type { QueryableRuntime } from '@internal/sql-runtime';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { Client } from 'pg';
@@ -108,7 +108,7 @@ describe('explicit namespaced accessors end-to-end (PGlite)', () => {
             'create table "public"."profile" (id int4 primary key, user_id int4 not null references "auth"."users"(id))',
           );
 
-          const runtime: Runtime = await db.connect({ pg: client });
+          const runtime: QueryableRuntime = await db.connect({ pg: client });
           const sql = db.sql;
           const orm = db.orm;
 

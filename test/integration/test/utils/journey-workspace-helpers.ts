@@ -157,7 +157,7 @@ export async function selectRows(options: {
     }
     return rows;
   } finally {
-    await runtime.close();
+    await client.close();
   }
 }
 
@@ -172,7 +172,7 @@ export async function createRowThroughOrm(options: {
     contract: contractFromJson<Contract<SqlStorage>>(options.contractJson),
     url: options.connectionString,
   });
-  const runtime = await client.connect();
+  await client.connect();
   try {
     const models = (
       client.orm as unknown as {
@@ -185,7 +185,7 @@ export async function createRowThroughOrm(options: {
     }
     return await collection.create(options.row);
   } finally {
-    await runtime.close();
+    await client.close();
   }
 }
 

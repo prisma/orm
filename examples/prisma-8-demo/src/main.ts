@@ -952,7 +952,7 @@ async function main() {
     console.error('Error:', error);
     process.exit(1);
   } finally {
-    await runtime.close();
+    await db.close();
   }
 }
 

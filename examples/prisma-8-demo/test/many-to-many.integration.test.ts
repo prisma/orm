@@ -1,5 +1,5 @@
 import { sql } from '@prisma/orm-postgres/builder/runtime';
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
 import type { DefaultModelRow } from '@prisma/orm-postgres/orm-client';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
@@ -22,7 +22,9 @@ const Priority = db.enums.public.Priority;
 
 type PostId = DefaultModelRow<Contract, 'Post'>['id'];
 
-async function getRuntime(connectionString: string): Promise<{ runtime: Runtime; orm: DemoOrm }> {
+async function getRuntime(
+  connectionString: string,
+): Promise<{ runtime: QueryableRuntime; orm: DemoOrm; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,
@@ -30,7 +32,7 @@ async function getRuntime(connectionString: string): Promise<{ runtime: Runtime;
     collections,
   });
   const runtime = await client.connect();
-  return { runtime, orm: client.orm.public };
+  return { runtime, orm: client.orm.public, close: () => client.close() };
 }
 
 const authorId = '00000000-0000-0000-0000-000000000001';
@@ -49,7 +51,7 @@ const seededTagIds = {
 
 // Alpha carries typescript + orm, Beta carries orm only, and the third post
 // stays untagged so the `every` filter's vacuous-truth semantics are visible.
-async function seedManyToManyData(runtime: Runtime): Promise<void> {
+async function seedManyToManyData(runtime: QueryableRuntime): Promise<void> {
   const sqlDb = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
 
   await runtime.execute(
@@ -113,7 +115,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -143,7 +145,7 @@ describe('ORM client many-to-many examples', () => {
             ],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -155,7 +157,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -170,7 +172,7 @@ describe('ORM client many-to-many examples', () => {
             ],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -182,7 +184,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -197,7 +199,7 @@ describe('ORM client many-to-many examples', () => {
             ],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -209,7 +211,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -232,7 +234,7 @@ describe('ORM client many-to-many examples', () => {
             tags: [{ id: seededTagIds.orm, label: 'orm' }],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -244,7 +246,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -265,7 +267,7 @@ describe('ORM client many-to-many examples', () => {
             { id: seededPostIds.untagged, title: 'Untagged post' },
           ]);
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -277,7 +279,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -296,7 +298,7 @@ describe('ORM client many-to-many examples', () => {
             ],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -308,7 +310,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -324,7 +326,7 @@ describe('ORM client many-to-many examples', () => {
             tags: [{ id: seededTagIds.typescript, label: 'typescript' }],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -336,7 +338,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -375,7 +377,7 @@ describe('ORM client many-to-many examples', () => {
             ],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
@@ -387,7 +389,7 @@ describe('ORM client many-to-many examples', () => {
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
-        const { runtime, orm } = await getRuntime(connectionString);
+        const { runtime, orm, close } = await getRuntime(connectionString);
 
         try {
           await seedManyToManyData(runtime);
@@ -426,7 +428,7 @@ describe('ORM client many-to-many examples', () => {
             ],
           });
         } finally {
-          await runtime.close();
+          await close();
         }
       });
     },
