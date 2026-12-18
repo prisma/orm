@@ -206,3 +206,7 @@ The earlier refresh's header said 2026-12-01, 20:30 UTC; it ran on 2026-11-30 at
 - Stream 6 row 11: handed to Serhii to decide (Will, 2026-12-17). The shared JSON check that MySQL, MariaDB and MongoDB use was found by the session `value-decisions`.
 
 - 2026-12-18: stream 6 row 23 (repository clean-up audit) started by session `repo-cleanup-audit` (local_d2b7f195-7048-4778-bf29-8f3f8e0500ca), cut from main.
+
+## 2026-12-18 (morgoth-84)
+
+- Stream 6 row 18: design settled with Will on 2026-12-18; spec and plan in `projects/extension-install-schema/` on branch `morgoth-84/extension-install-schema` (not pushed yet), with research and three rounds of architect and principal-engineer review in the same folder. Slices 1 and 2 started building the same day.
