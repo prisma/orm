@@ -1,51 +1,33 @@
-# Drive trial — framing + recording protocol
+# Recording a Drive finding
 
-> **The trial window has ended.** Its findings were checked on 2026-12-18: those that landed or only record what happened were dropped, and the open ones are lines under [Open process changes](README.md#open-process-changes) in `drive/README.md`, each with a Linear ticket. A new finding is filed the same way. The quality bar and tags below still apply.
+A finding is something a `drive-*` skill run ran into that a maintainer should act on. It is a Linear ticket in team TML plus one line under [Open process changes](README.md#open-process-changes) in `drive/README.md`. A lesson that has already landed goes in [`calibration/`](calibration/README.md), not here.
 
-> **Trial window:** 2026-05-19 → 2026-06-02 (two weeks). Linear synthesis ticket: [TML-2567](https://linear.app/prisma-company/issue/TML-2567/drive-trial-synthesise-findings-and-prepare-upstream-pr-to-ignite).
+## When to record
 
-## Why we're trialling
+Record a finding when either is true:
 
-The Drive skill set (the `drive-*` family) was new when the trial ran; the Drive skills now live in prisma/ignite. They formalise a Kanban-shaped workflow around Agile-style triage, sizing, briefs, retros, and project-context memory. We want to validate them through real use before sending the canonical bodies upstream to `prisma/ignite` for cross-team adoption.
+1. **Action-worthy by a maintainer.** Would a maintainer changing the skill body in prisma/ignite, or this repository's project-context README, act on it?
+2. **Repeatable friction.** The next operator running this skill is likely to hit the same thing.
 
-The trial answers three questions:
+Skip it when:
 
-1. **Did it work?** Could the skills be invoked end-to-end against real work without the operator having to fight them?
-2. **Did it provide value?** Did the rituals (triage verdicts, brief discipline, DoR/DoD, retros, health checks) measurably improve the way work moved, or were they ceremony?
-3. **Did it solve the problems we set out to solve?** Specifically: agent drift, scope creep, lost context across runs, expensive operator-side recalibration, decisions evaporating between sessions.
+- The run was routine, with no surprises.
+- Something went well and needs no action.
+- It was a one-off typo or an external blocker (a CI flake, the network) the skill did not cause.
+- A ticket already covers it: comment on that ticket instead.
 
-The end-of-trial synthesis (per the Linear ticket) produces a report of problems + suggested actions, and is the basis for the single upstream PR to ignite.
+## Tags
 
-## Recording protocol
+Tag each finding with one of:
 
-Every `drive-*` skill execution may produce one or more **findings**. A finding is a Linear ticket plus a line under [Open process changes](README.md#open-process-changes) in `drive/README.md`. Only findings that need an action are filed.
+- **`friction`**: slowed the run or needed the operator to step in.
+- **`gap`**: the skill didn't know how to do something it arguably should.
+- **`surprise`**: the skill did what its text says, but the text felt wrong.
+- **`boundary`**: friction between two skills (handoff, naming, file convention).
 
-### Quality bar — when to record
+## The ticket
 
-Record a finding when **any** of these is true:
-
-1. **Action-worthy by a maintainer.** Would a maintainer changing the canonical skill body (or its project-context README) act on this? If yes, record.
-2. **Repeatable friction.** The next operator running this skill is likely to hit the same thing. If yes, record.
-
-**Skip when:**
-
-- Routine successful invocation with no surprises.
-- Something that went well and needs no action.
-- One-off operator typo or external blocker (CI flake, network) not caused by the skill.
-- The thing is already a ticket — comment on it instead of duplicating.
-
-### Tags
-
-Each finding is tagged with one of:
-
-- **`friction`** — slowed down the run or required operator intervention.
-- **`gap`** — skill didn't know how to do something it arguably should.
-- **`surprise`** — skill behaved correctly per its spec but the spec felt wrong.
-- **`boundary`** — friction at the boundary between two skills (handoff, naming, file convention).
-
-### Format
-
-The ticket holds the finding; the line in `drive/README.md` says it in one sentence and links the ticket. The stanza below is the shape of the ticket's description.
+The ticket holds the finding; the line in `drive/README.md` says it in one sentence and links the ticket. Write the ticket's description in this shape:
 
 ````markdown
 ## 2026-05-21 · drive-create-spec · friction
@@ -60,15 +42,8 @@ offers to file one inline before proceeding.
 **Upstream candidate?** Yes — affects every consumer with Linear.
 ````
 
-Fields:
+Fields: the date, the `drive-*` skill that surfaced it, the tag, a one-paragraph summary, and optionally a suggested action and whether the change belongs in the skill in prisma/ignite (upstream) or in this repository's `drive/` notes.
 
-- Date (ISO).
-- Skill name (the `drive-*` skill that surfaced the finding).
-- Tag from the list above.
-- One-paragraph summary.
-- Optional: **suggested action** (what would resolve this for the next run).
-- Optional: **upstream candidate?** — yes / no / maybe, one-line rationale. Influences how the synthesis ticket routes the finding.
+## History
 
-## Updating this doc
-
-If the recording protocol needs to change mid-trial (clarify a tag, add a quality-bar item, change the synthesis target), update this doc directly. Don't fork the protocol per category — keep one source of truth.
+This protocol began as the recording rules of a two-week trial of the Drive skills (2026-05-19 to 2026-06-02), when they still lived in this repository. Findings were then logged in a `findings.md` beside each category README. Those logs were checked on 2026-12-18: findings that had landed, or only recorded what happened, were dropped, and the open ones became the tickets listed under Open process changes. The trial's suggestions for the skills in prisma/ignite are collected on [TML-2567](https://linear.app/prisma-company/issue/TML-2567).

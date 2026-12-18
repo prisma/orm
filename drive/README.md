@@ -44,7 +44,7 @@ The split between canonical (portable) and project-context (team-specific) is th
 
 Changes the Drive process needs. Drive's skills live in prisma/ignite, under [`skills/.pilot/`](https://github.com/prisma/ignite/tree/main/skills/.pilot). To record a finding, file a Linear ticket in team TML that stands on its own, then add one line here linking it. A lesson that has landed belongs in [`calibration/`](calibration/README.md) (for example [`failure-modes.md`](calibration/failure-modes.md)); a change still to be made belongs here. When a ticket is done or canceled, delete its line. The Drive trial's remaining suggestions for ignite's skills are on [TML-2567](https://linear.app/prisma-company/issue/TML-2567).
 
-- Drive trial: synthesise findings and prepare the upstream pull request to ignite — [TML-2567](https://linear.app/prisma-company/issue/TML-2567)
+- Send the Drive trial's open suggestions to the Drive skills in prisma/ignite — [TML-2567](https://linear.app/prisma-company/issue/TML-2567)
 - Validate the post-hoc trace parser against at least three instrumented runs — [TML-2728](https://linear.app/prisma-company/issue/TML-2728)
 - Drive judge: correctness, failure-mode and operator-turn prompt sets, calibration and automatic retro — [TML-2736](https://linear.app/prisma-company/issue/TML-2736)
 - Drive experiment engine: A/B runs, cross-run dashboard and CI regression check — [TML-2737](https://linear.app/prisma-company/issue/TML-2737)
