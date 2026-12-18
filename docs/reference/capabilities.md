@@ -48,6 +48,7 @@ The PostgreSQL target holds the table of which version provides which capability
 | `db.rightJoin` | yes | yes | yes | yes | `RIGHT JOIN` (`outerRightJoin()` in the SQL builder) |
 | `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema; a list parameter of a prepared statement (a parameter declared with `many: { elementNullable }` in `prepare`) |
 | `db.checkConstraint` | yes | yes | yes | yes | `@@check` in a Prisma schema |
+| `db.indexNullsOrder` | yes | yes | yes | yes | A nulls placement on an index column: `nulls: First` or `nulls: Last` in `sort(...)` in a Prisma schema's `@@index`, and `nulls` in `sort(...)` in a TypeScript contract's `constraints.index` |
 | `db.insertOnConflictSkip` | yes | yes | yes | yes | `createAll(rows, { onConflict: 'skip' })` and the same option of `createAndCount` |
 | `db.insertOnConflictWithoutTarget` | yes | yes | yes | yes | The same option without `conflictOn` |
 | `db.insertOnConflictTarget` | yes | yes | yes | yes | An upsert whose conflict clause names its columns |
@@ -202,8 +203,11 @@ These databases follow the same rules as PostgreSQL. Each target holds a table o
 | `db.insertOnConflictTarget` | | | yes | yes |
 | `db.rightJoin` | yes | yes | | yes |
 | `db.fullJoin` | | | | yes |
+| `db.indexNullsOrder` | | | | |
 
 `db.rightJoin` is `RIGHT JOIN` and `db.fullJoin` is `FULL JOIN`; the SQL builder offers `outerRightJoin()` and `outerFullJoin()` only to a contract that requires them. MySQL and MariaDB have no `FULL JOIN`. SQLite added both joins in 3.39, so a contract that uses them on SQLite spreads `sqlite3_39`, and signing refuses a SQLite library older than 3.39. Every Node.js version Prisma supports bundles a newer SQLite.
+
+No MySQL, MariaDB or SQLite list has `db.indexNullsOrder`: these databases keep a direction on an index column but no nulls placement, so a contract on these databases that places nulls on an index column is refused when it is built. A direction alone, such as `sort(createdAt, Desc)`, needs no key.
 
 MySQL and MariaDB have none of the three `db.insertOnConflict…` keys. `ON DUPLICATE KEY UPDATE` fires on any unique key, so it cannot be limited to named conflict columns (`db.insertOnConflictTarget`). Skipping a conflicting row would need `INSERT IGNORE`, which also turns foreign-key and `NOT NULL` errors into warnings, so the adapter refuses it (`db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`).
 
