@@ -7,7 +7,7 @@ changes:
       glob: "**/*.{prisma,psl,ts,mts,cts,js,mjs,cjs}"
       matches:
         - 'capabilities[ \t]*\{[^}]*\+(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
-        - '(?:\.\.\.|requiredCapabilities[ \t]*:[ \t]*)(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
+        - '(?:\.\.\.|requiredCapabilities[ \t]*:\s*)(?:mysql|mariadb|sqlite)\d+_\d+(?![\w$])'
   - id: transaction-needs-a-contract-type-that-requires-it
     summary: |
       On MySQL, MariaDB and SQLite, as on PostgreSQL, `transaction()` is now a type error for a client whose contract type does not name `conn.interactiveTransactions`, even when its `contract.json` requires it. A contract typed wide, such as `Contract<SqlStorage>`, a type built from it, a contract made by a test helper, or `contractFromJson` given a broad type argument, names no capability. Type it with the emitted `Contract` type from `contract.d.ts`, or, for a contract built by hand, intersect its type with one whose `requiredCapabilities` lists the keys the contract requires, `conn.interactiveTransactions` among them.
