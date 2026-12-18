@@ -549,7 +549,7 @@ describe('postgresServerless options', () => {
 });
 
 describe('postgresServerless checks its stack against the contract', () => {
-  it('warns of a connection capability its driver lacks once per client, however many connections it opens, and not when the client is created', async () => {
+  it('warns of a connection capability its driver lacks once for each connection, and not when the client is created', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const requiringPipelining = createContract<SqlStorage>({
       requiredCapabilities: ['conn.interactiveTransactions', 'conn.pipelining'],
@@ -567,28 +567,23 @@ describe('postgresServerless checks its stack against the contract', () => {
 
     expect(capabilityWarnings()).toEqual([
       [expect.objectContaining({ missing: ['conn.pipelining'] })],
+      [expect.objectContaining({ missing: ['conn.pipelining'] })],
     ]);
   });
 
-  it('warns of a connection capability the contract leaves out once per client, and again for another client', async () => {
-    const leavingOutTheDriver = createContract<SqlStorage>({ requiredCapabilities: [] });
-    const notRequiredWarnings = (log: { warn: ReturnType<typeof vi.fn> }) =>
-      log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_REQUIRED');
-    const connectTwice = async () => {
-      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-      const serverless = postgresServerless({ contract: leavingOutTheDriver, log });
-      const first = await serverless.connect({ url });
-      const second = await serverless.connect({ url });
-      await first.close();
-      await second.close();
-      return notRequiredWarnings(log);
-    };
-
-    const once = [[expect.objectContaining({ notRequired: ['conn.interactiveTransactions'] })]];
-    expect({ first: await connectTwice(), second: await connectTwice() }).toEqual({
-      first: once,
-      second: once,
+  it('warns nothing across connections when its driver provides a connection capability the contract does not require', async () => {
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const serverless = postgresServerless({
+      contract: createContract<SqlStorage>({ requiredCapabilities: [] }),
+      log,
     });
+
+    const first = await serverless.connect({ url });
+    const second = await serverless.connect({ url });
+    await first.close();
+    await second.close();
+
+    expect(log.warn).not.toHaveBeenCalled();
   });
 });
 

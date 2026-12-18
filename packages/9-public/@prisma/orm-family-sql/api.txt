@@ -1504,10 +1504,9 @@
 ./contract/index-types: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
 ./contract/normal-form: const normalizeSqlStorage: NormalizeStorage
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
-./contract/required-capabilities: function besideTheContractPath(path: string): string
 ./contract/required-capabilities: function capabilitiesBlockMissing(lists: readonly string[]): string
 ./contract/required-capabilities: function capabilitiesBlockSource(lists: readonly string[]): string
-./contract/required-capabilities: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, path: string, lists: readonly string[]): Required
+./contract/required-capabilities: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
 ./contract/required-capabilities: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract/required-capabilities: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract/required-capabilities: interface RequiredCapabilitiesFix
@@ -1846,7 +1845,6 @@
 ./contract: export RelationKeys from @prisma/orm-framework/components/runtime
 ./contract: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract: function applyFkDefaults(fk: { constraint?: boolean | undefined; index?: boolean | string | undefined; }, overrideDefaults?: { constraint?: boolean | undefined; index?: boolean | undefined; }): { constraint: boolean; index: boolean | string; }
-./contract: function besideTheContractPath(path: string): string
 ./contract: function buildSqlSchemaQualifiedView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSchemaQualifiedView<TContract>
 ./contract: function buildSqlSingleNamespaceView<TContract extends Contract<SqlStorage>>(contract: TContract): SqlSingleNamespaceView<TContract>
 ./contract: function capabilitiesBlockMissing(lists: readonly string[]): string
@@ -1874,7 +1872,7 @@
 ./contract: function renderSqlCatalogText<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function renderSqlTypeName<Params extends SqlTypeParams>(type: SqlDataType<Params>, params: SqlTypeParams): string
 ./contract: function requireSqlExpression(value: unknown, what: string): SqlExpression
-./contract: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, path: string, lists: readonly string[]): Required
+./contract: function requiredCapabilitiesBesideSchemaFor<const Required extends RequiredCapabilities>(required: Required, where: string, lists: readonly string[]): Required
 ./contract: function requiredCapabilitiesFix(module: string, lists: readonly string[]): RequiredCapabilitiesFix
 ./contract: function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(required: Required | undefined, where: string, fix?: RequiredCapabilitiesFix): Required
 ./contract: function resolveColumnValueObject(storage: Pick<StorageBase, 'namespaces'>, column: { readonly reference: EntityCoordinate<'storage', 'valueObject'>; readonly nullable: boolean; readonly many: false | { readonly elementNullable: boolean; }; }, codecs: CodecDescriptors): ResolvedColumnValueObject
@@ -2126,8 +2124,6 @@
 ./errors: class SqlQueryError, readonly required property table: string | undefined
 ./errors: class SqlQueryError, static readonly required property ERROR_NAME: "SqlQueryError"
 ./errors: class SqlQueryError, static required method is(error: unknown): error is SqlQueryError
-./family/connection-capabilities: function warnWhenNoConnectionCapability(config: ContractConfig, driverList: string, place: CapabilityListPlace, path: string): ContractConfig
-./family/connection-capabilities: type CapabilityListPlace = { readonly kind: 'besideTheContractPath'; readonly path: string; readonly module: string; } | { readonly kind: 'block'; } | { readonly kind: 'blockOrSourceOptions'; readonly module: string; } | { readonly kind: 'defineContract'; readonly module: string; } | { readonly kind: 'sourceOptions'; readonly source: string; readonly module: string; }
 ./family/contract-entry: class RequiredCapabilitiesList extends TsExpression
 ./family/contract-entry: class RequiredCapabilitiesList, constructor(module: string, lists: readonly string[])
 ./family/contract-entry: class RequiredCapabilitiesList, required method importRequirements(): readonly ImportRequirement[]
@@ -4958,7 +4954,6 @@
 ./runtime: interface RuntimeExecutionOptions, readonly optional property verifyContractSignature?: VerifyContractSignatureOption
 ./runtime: interface RuntimeOptions, readonly optional property closeRefusal?: CloseRefusal | undefined
 ./runtime: interface RuntimeOptions, readonly optional property ownsDriver?: boolean | undefined
-./runtime: interface RuntimeOptions, readonly optional property reportsConnectionCapabilities?: boolean | undefined
 ./runtime: interface RuntimeOptions, readonly required property adapter: Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>
 ./runtime: interface RuntimeOptions, readonly required property context: ExecutionContext<TContract>
 ./runtime: interface RuntimeOptions, readonly required property driver: SqlDriver<unknown>

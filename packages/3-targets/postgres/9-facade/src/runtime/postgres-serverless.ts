@@ -96,7 +96,7 @@ function connectionFailedError(url: string, cause: unknown) {
  * 20 seconds, or the password function throws or rejects. Close the connection with `await using` or `close()`.
  *
  * The client infers its contract type from `contract` and validates it once, when the client is
- * created; connections reuse it. Each connection has its own runtime, so the signature check comes once per connection. The warnings for connection capabilities the driver lacks or the contract leaves out (`CONTRACT.CAPABILITIES_NOT_PROVIDED`, `CONTRACT.CAPABILITIES_NOT_REQUIRED`) come once per client, from its first `connect()`.
+ * created; connections reuse it. Each connection has its own runtime, so the signature check and the warning for a connection capability the driver lacks (`CONTRACT.CAPABILITIES_NOT_PROVIDED`) come once per connection.
  *
  * @example
  * ```ts
@@ -192,8 +192,6 @@ export default function postgresServerless<
     };
   };
 
-  let connectionCapabilitiesReported = false;
-
   return {
     sql,
     raw,
@@ -236,9 +234,7 @@ export default function postgresServerless<
         driver,
         ...toRuntimeOptions(options),
         closeRefusal: 'when-idle',
-        reportsConnectionCapabilities: !connectionCapabilitiesReported,
       });
-      connectionCapabilitiesReported = true;
       const connection = createConnection(runtime);
 
       try {

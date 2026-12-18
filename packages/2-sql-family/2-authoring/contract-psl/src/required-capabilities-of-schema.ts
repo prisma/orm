@@ -6,7 +6,6 @@ import type { Contract } from '@internal/contract/types';
 import type { CapabilitiesSymbol } from '@internal/psl-parser';
 import type { DocumentAst, PslSources } from '@internal/psl-parser/syntax';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
-import { besideTheContractPath } from '@internal/sql-contract/required-capabilities';
 import { basename } from 'pathe';
 
 /**
@@ -109,7 +108,7 @@ function listedTwice(
   const file = input.sources.sourceFileFor(capabilities.node.syntax).filename;
   return {
     code: 'CONTRACT.ARGUMENT_INVALID',
-    message: `Your contract lists the capabilities it requires twice: in the capabilities block of ${basename(file)}, and in requiredCapabilities ${besideTheContractPath(input.schemaPath)}. List them in one place: to keep the block, delete that requiredCapabilities line from the config.`,
+    message: `Your contract lists the capabilities it requires twice: in the capabilities block of ${basename(file)}, and in requiredCapabilities beside the contract path '${input.schemaPath}' in the config. List them in one place: to keep the block, delete that requiredCapabilities line from the config.`,
     sourceId: file,
     span: capabilities.span,
   };

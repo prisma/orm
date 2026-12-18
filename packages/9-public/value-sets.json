@@ -404,12 +404,6 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "CapabilityListPlace",
-      "status": "input",
-      "reason": "A target's defineConfig passes it to warnWhenNoConnectionCapability to say where the author writes the capability list; nothing hands a value of it to users, and each kind of place is one the family's warning must word, so a catch-all member would let a place go unworded."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "type": "AggregateFn",
       "status": "closed",
       "reason": "The SQL aggregate alphabet; ADR 020 keeps it closed because renderers are exhaustive over it, and an extension adds an aggregate as an operation of its own."
