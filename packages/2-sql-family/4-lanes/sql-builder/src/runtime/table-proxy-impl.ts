@@ -222,33 +222,43 @@ export class TableProxyImpl<
     return this.#toJoined().outerLeftJoin(other, on);
   }
 
-  outerRightJoin = this._gate(
-    'db.rightJoin',
-    'outerRightJoin',
-    <Other extends JoinSource<ScopeTable, string | never>>(
-      other: Other,
-      on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-    ): JoinedTables<
-      QC,
-      MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>
-    > => {
-      return this.#toJoined().outerRightJoin(other, on);
-    },
-  ) as TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['outerRightJoin'];
+  outerRightJoin = blindCast<
+    TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['outerRightJoin'],
+    'a gated method is typed as never when the contract lacks its capability, which the runtime gate enforces'
+  >(
+    this._gate(
+      'db.rightJoin',
+      'outerRightJoin',
+      <Other extends JoinSource<ScopeTable, string | never>>(
+        other: Other,
+        on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+      ): JoinedTables<
+        QC,
+        MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>
+      > => {
+        return this.#toJoined().outerRightJoin(other, on);
+      },
+    ),
+  );
 
-  outerFullJoin = this._gate(
-    'db.fullJoin',
-    'outerFullJoin',
-    <Other extends JoinSource<ScopeTable, string | never>>(
-      other: Other,
-      on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-    ): JoinedTables<
-      QC,
-      MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
-    > => {
-      return this.#toJoined().outerFullJoin(other, on);
-    },
-  ) as TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['outerFullJoin'];
+  outerFullJoin = blindCast<
+    TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['outerFullJoin'],
+    'a gated method is typed as never when the contract lacks its capability, which the runtime gate enforces'
+  >(
+    this._gate(
+      'db.fullJoin',
+      'outerFullJoin',
+      <Other extends JoinSource<ScopeTable, string | never>>(
+        other: Other,
+        on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+      ): JoinedTables<
+        QC,
+        MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
+      > => {
+        return this.#toJoined().outerFullJoin(other, on);
+      },
+    ),
+  );
 
   insert(rows: ReadonlyArray<Record<string, unknown>>): InsertQuery<QC, AvailableScope, EmptyRow> {
     return new InsertQueryImpl(
