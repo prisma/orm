@@ -93,6 +93,17 @@ Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgen
 - Stream 6, row 9 (whether dates, times and durations read as values an application can compute with before GA) moves from Will to Serhii, with TML-3828 (Will).
 - The deprecated type names are removed before GA (stream 6, row 12; Will). These are ten names renamed during the release candidates, each still accepted with a warning: PostgreSQL's `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, MongoDB's `Int64`, SQLite's `BigIntNumber`, and `sql.String` on every SQL database. Reason: under the compatibility policy, a replaced GA API keeps working until the next major, so a PostgreSQL name still present at `8.0.0` would stay for all of Prisma 8. Removing them now means 8.0.0 starts with one name per type. Users upgrading from a release candidate rewrite each name, as the upgrade instructions for the release that renamed it already say. ADR 257's "one release line" is reworded to match: a name renamed during the release candidates is removed before `8.0.0`; after `8.0.0` the compatibility policy decides.
 
+## Changes of 2026-12-18
+
+- Stream 6 is sorted by one test: a project is Must for GA if doing it after 8.0 would break users (an API, a type, a stored format or a hash changes, or something that works today starts failing), or if we chose it for GA. Work that only adds something can ship in any 8.x.
+- Row 1b (`contract print` across contract spaces) and row 16 (warn about an out-of-date `contract.json`) are Later: both only add something.
+- Row 11 (PostgreSQL `Json` refuses values that aren't JSON) is Must as a decision: Serhii decides before 8.0 whether to do it, since afterwards it would break writes that succeed today.
+- Row 13 is split: the three changes that keep cross-space queries possible without a break are Must; the feature is Later (13b).
+- Row 14 is split: the time limit on lock waits is Must, since adding it later makes migrations fail that succeed today; the other parts of safe migrations are Later (14b).
+- Row 25 (deprecation markers on renamed `type.*` helpers) is deleted. The compatibility policy already requires a renamed name to keep working, marked deprecated; the first rename after 8.0 does that, and the API compatibility check in CI fails a PR that removes a published name.
+- Row 24 (`fns.now()`) stays Must although it only adds something: without it a PostgreSQL backfill stamps rows with the time the migration was compiled, and the docs work around that.
+- File watching in the VS Code extension's language server (prisma/orm#30535) is its own project, stream 3 row 2b, and moves to after GA. It changes no API the 8.0 promise covers, and its PR has been stalled since October.
+
 ## Changes of 2026-12-15
 
 - Indexes keep their sort order (stream 6, row 22) is Must for GA, owned by Serhii. Reason: adding sort order to the contract after 8.0 would make `db verify` reject databases it accepts today, which is a breaking change inside 8.x.
