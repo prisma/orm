@@ -303,7 +303,7 @@ describe('LedgerEntryRecord.operationCount parity across targets', {
     timeout: timeouts.databaseOperation,
   }, async () => {
     await pgDriver!.query(
-      'create table "user" (id uuid primary key, email text not null, constraint "user_email_unique" unique (email))',
+      'create table "user" (id uuid primary key, email text not null, constraint "user_email_key" unique (email))',
     );
     await pgDriver!.query('create index "user_email_idx" on "user"(email)');
     const destHash = pgContract.storage.storageHash;
