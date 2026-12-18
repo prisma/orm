@@ -548,24 +548,23 @@ jobs:
           # proves the permission first, by adding and removing a throwaway tag
           # on the release's version. Promoting the release latest already names
           # therefore checks every package and moves nothing.
+          # The tag is new to this run, so its add is a real write that proves
+          # the permission, and no tag anyone else uses is touched.
+          probe="promote-check-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           refused=()
           unremoved=()
           while read -r name version <&3; do
-            if ! { npm dist-tag add "$name@$version" promote-check || npm dist-tag add "$name@$version" promote-check; }; then
+            if ! { npm dist-tag add "$name@$version" "$probe" || npm dist-tag add "$name@$version" "$probe"; }; then
               refused+=("$name")
-            elif ! { npm dist-tag rm "$name" promote-check || npm dist-tag rm "$name" promote-check; }; then
+            elif ! { npm dist-tag rm "$name" "$probe" || npm dist-tag rm "$name" "$probe"; }; then
               unremoved+=("$name")
             fi
           done 3<<<"$entries"
+          if [ ${#unremoved[@]} -gt 0 ]; then
+            echo "::warning::Could not remove the $probe tag from: ${unremoved[*]}. Remove it by hand with: npm dist-tag rm <package> $probe"
+          fi
           if [ ${#refused[@]} -gt 0 ]; then
             echo "::error::npm refused a tag change on: ${refused[*]}. Nothing moved. Where npm said the trusted publisher cannot manage dist-tags, tick \"Allow npm dist-tag\" on that package's publish.yml trusted publisher on npmjs.com (docs/oss/releasing.md). Then run the workflow again."
-          fi
-          # An add of a tag that already names the version writes nothing, so
-          # only the removal proves the permission when a tag was left behind.
-          if [ ${#unremoved[@]} -gt 0 ]; then
-            echo "::error::Could not remove the promote-check tag from: ${unremoved[*]}. Nothing moved. If npm said the trusted publisher cannot manage dist-tags, tick \"Allow npm dist-tag\" as above; otherwise run the workflow again, which removes it."
-          fi
-          if [ ${#refused[@]} -gt 0 ] || [ ${#unremoved[@]} -gt 0 ]; then
             exit 1
           fi
 
@@ -607,8 +606,15 @@ jobs:
             echo "v$VERSION is a pre-release, which GitHub does not let be Latest; leaving it as it is."
             exit 0
           fi
-          current="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
-          current="${current#v}"
+          if latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>"$RUNNER_TEMP/latest.err")"; then
+            current="${latest_tag#v}"
+          elif grep -q "HTTP 404" "$RUNNER_TEMP/latest.err"; then
+            current=""
+          else
+            cat "$RUNNER_TEMP/latest.err"
+            echo "::error::Reading the repository's Latest release failed, so marking v$VERSION could move it back. Run the workflow again."
+            exit 1
+          fi
           if [ -n "$current" ] && semver_lt "$VERSION" "$current" && [ "$ALLOW_DOWNGRADE" != "true" ]; then
             echo "::error::The Latest release is v$current, newer than v$VERSION, so it stays. To mark an older release Latest on purpose, run the workflow with allow-downgrade on."
             exit 1
