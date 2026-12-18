@@ -2,18 +2,20 @@
 changes:
   - id: creates-honor-where
     summary: |
-      In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection filtered with `where()` or `whereUnique()` now write only rows inside the filter. After the write they read the rows back with the filter in the same transaction, and throw `ORM.ARGUMENT_INVALID` (`problem: 'row-outside-filter'`) and roll the write back when one is outside it; the filter used to be ignored. `upsert()` after `where()` used to be refused and now works: it also refuses to update an existing row outside the filter (`problem: 'existing-row-outside-filter'`). A filtered write needs a primary key or a unique key on the table and a contract that requires `conn.interactiveTransactions`. It runs in a transaction and adds reads: one after a create, per batch of keys, and for an upsert one or two before the write and one after.
+      In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection filtered with `where()` or `whereUnique()` now write only rows inside the filter. After the write they read the rows back with the filter in the same transaction, and throw `ORM.ARGUMENT_INVALID` (`problem: 'row-outside-filter'`) and roll the write back when one is outside it; the filter used to be ignored. `upsert()` after `where()` used to be refused and now works: it also refuses to update an existing row outside the filter (`problem: 'existing-row-outside-filter'`). A filtered write needs a primary key or a unique key on the table and a contract that requires `conn.interactiveTransactions`. It runs in a transaction and adds reads: one after a create, per batch of keys (per row on an MTI variant), and for an upsert one or two before the write and one after.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\.(?:create|createAll|createAndCount|upsert)\('
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
   - id: creates-refuse-paging
     summary: |
       In the SQL ORM client, `create()`, `createAll()`, `createAndCount()` and `upsert()` on a collection with a limit, an offset, a cursor, `distinct()` or `distinctOn()` are refused with `ORM.ARGUMENT_INVALID`; they ignored them before. An order is still accepted.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\.(?:create|createAll|createAndCount|upsert)\('
+        - '\.(?:create|createAll|createAndCount|upsert)\s*(?:\?\.)?\('
+        - '\[[''"](?:create|createAll|createAndCount|upsert)[''"]\]'
 ---
 
 ## `creates-honor-where`
