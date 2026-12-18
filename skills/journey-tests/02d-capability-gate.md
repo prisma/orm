@@ -18,6 +18,7 @@ capabilities {
   db.forNoKeyUpdate
   db.forShare
   db.forUpdate
+  db.fullJoin
   db.insertOnConflictSkip
   db.insertOnConflictTarget
   db.insertOnConflictWithoutTarget

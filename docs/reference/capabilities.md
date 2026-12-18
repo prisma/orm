@@ -44,6 +44,7 @@ The PostgreSQL target holds the table of which version provides which capability
 | `db.returning` | yes | yes | yes | yes | Reading back rows an insert, update or delete wrote |
 | `db.defaultInInsert` | yes | yes | yes | yes | `DEFAULT` as a value in a multi-row insert; without it the ORM client groups the rows by the columns each one sets and writes one insert per group |
 | `db.lateral` | yes | yes | yes | yes | Lateral joins |
+| `db.fullJoin` | yes | yes | yes | yes | `outerFullJoin()` |
 | `db.scalarList` | yes | yes | yes | yes | A scalar list field in a Prisma schema; a list parameter of a prepared statement (a parameter declared with `many: { elementNullable }` in `prepare`) |
 | `db.checkConstraint` | yes | yes | yes | yes | `@@check` in a Prisma schema |
 | `db.insertOnConflictSkip` | yes | yes | yes | yes | `createAll(rows, { onConflict: 'skip' })` and the same option of `createAndCount` |
@@ -160,7 +161,7 @@ A release candidate, `8.0.0-rc.25` or earlier, stored the list as `capabilities`
 | When | What is checked | On failure |
 | --- | --- | --- |
 | Authoring a Prisma schema | A feature that needs a key, such as `@@check` or a scalar list | A diagnostic, such as `PSL_CHECK_UNSUPPORTED_TARGET` or `PSL_SCALAR_LIST_UNSUPPORTED_TARGET` |
-| Type-checking a query | A method that needs a key, such as `forUpdate()` or `distinctOn()` | The method is not offered |
+| Type-checking a query | A method that needs a key, such as `forUpdate()`, `distinctOn()` or `outerFullJoin()` | The method is not offered |
 | Running a query | The same methods, for a contract whose type does not name its keys, such as a list typed as `readonly string[]` | `ORM.CAPABILITY_MISSING`. A locking clause that reaches a renderer that cannot write it fails with `RUNTIME.AST_UNSUPPORTED`: MySQL's and MariaDB's renderers refuse every row lock, even for a contract that lists a lock key |
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the key |
 | Calling `transaction()` | `conn.interactiveTransactions` | `ORM.CAPABILITY_MISSING` |
@@ -198,6 +199,8 @@ These databases follow the same rules as PostgreSQL. Each target holds a table o
 | `db.insertOnConflictSkip` | | | yes |
 | `db.insertOnConflictWithoutTarget` | | | yes |
 | `db.insertOnConflictTarget` | | | yes |
+
+None of the three has `db.fullJoin`, so `outerFullJoin()` is not offered: MySQL and MariaDB have no `FULL JOIN`, and SQLite added it in 3.39, after the oldest supported version.
 
 MySQL and MariaDB have none of the three `db.insertOnConflict…` keys. `ON DUPLICATE KEY UPDATE` fires on any unique key, so it cannot be limited to named conflict columns (`db.insertOnConflictTarget`). Skipping a conflicting row would need `INSERT IGNORE`, which also turns foreign-key and `NOT NULL` errors into warnings, so the adapter refuses it (`db.insertOnConflictSkip` and `db.insertOnConflictWithoutTarget`).
 
