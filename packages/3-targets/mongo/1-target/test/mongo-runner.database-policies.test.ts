@@ -531,7 +531,10 @@ describe('MongoMigrationRunner database policies', () => {
       DEFAULT_DATABASE_POLICIES,
       undefined,
       undefined,
-      [{ space: 'pgvector', storageHash: 'leftover-hash' }],
+      [
+        { space: 'pgvector', storageHash: 'leftover-hash' },
+        { space: 'citext', storageHash: 'citext-hash' },
+      ],
     );
 
     const value = result.assertOk();
@@ -542,7 +545,14 @@ describe('MongoMigrationRunner database policies', () => {
       left: [...store.otherSignatures.keys()],
     }).toEqual({
       removed: [],
-      notRemoved: [{ space: 'pgvector', storageHash: 'leftover-hash', reason: 'connection lost' }],
+      notRemoved: [
+        { space: 'pgvector', storageHash: 'leftover-hash', reason: 'connection lost' },
+        {
+          space: 'citext',
+          storageHash: 'citext-hash',
+          reason: 'Not attempted: removing the signature of space "pgvector" failed first.',
+        },
+      ],
       signature: DEST,
       left: ['pgvector'],
     });

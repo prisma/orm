@@ -131,7 +131,14 @@ async function removeLeftoverSignatures(
         signaturesNotRemoved: signatures
           .slice(index)
           .filter(({ space }) => !isPrismaContractSpace(space))
-          .map((left) => ({ ...left, reason })),
+          .map((left, position) =>
+            position === 0
+              ? { ...left, reason }
+              : {
+                  ...left,
+                  reason: `Not attempted: removing the signature of space "${signature.space}" failed first.`,
+                },
+          ),
       };
     }
   }

@@ -528,7 +528,9 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       const reason = error instanceof Error ? error.message : String(error);
       return {
         removedSignatures: [],
-        signaturesNotRemoved: signatures.map((signature) => ({ ...signature, reason })),
+        signaturesNotRemoved: signatures
+          .filter(({ space }) => !isPrismaContractSpace(space))
+          .map((signature) => ({ ...signature, reason })),
       };
     }
   }

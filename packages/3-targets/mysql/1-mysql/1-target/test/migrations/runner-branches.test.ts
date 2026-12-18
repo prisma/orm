@@ -477,7 +477,10 @@ describe('the MySQL migration runner, applying', () => {
 
   it('reports the apply as applied, removing nothing, when the removal fails after the spaces committed', async () => {
     const applied = run({ signature: {}, removalFails: true }, { origin: { storageHash: ORIGIN } });
-    const result = await applied.execute([{ space: 'pgvector', storageHash: 'h' }]);
+    const result = await applied.execute([
+      { space: 'pgvector', storageHash: 'h' },
+      { space: '_prisma', storageHash: 'p' },
+    ]);
     expect({
       removed: result.ok ? result.value.removedSignatures : result.failure.code,
       notRemoved: result.ok ? result.value.signaturesNotRemoved : undefined,

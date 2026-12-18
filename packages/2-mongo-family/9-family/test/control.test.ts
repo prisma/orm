@@ -479,7 +479,11 @@ describe('createMongoFamilyInstance', () => {
         removed: [{ space: 'pgvector', storageHash: 'h1' }],
         notRemoved: [
           { space: 'broken', storageHash: 'h2', reason: 'connection lost' },
-          { space: 'citext', storageHash: 'h3', reason: 'connection lost' },
+          {
+            space: 'citext',
+            storageHash: 'h3',
+            reason: 'Not attempted: removing the signature of space "broken" failed first.',
+          },
         ],
         signed: ['updated'],
       });
