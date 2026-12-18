@@ -11653,5 +11653,1094 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "97836c787144e37b",
     "reason": "It reaches `Binder`, which now requires `capabilityMixins`, the capability mixins it was built with, and `suppliedMixinOf(node)`, the mixin a `capabilities` block's inclusion such as `+postgres17` resolves to, so every consumer reads them without handling their absence. A `Binder` comes from `createBinder`, which provides both; code that implements `Binder` itself adds them. See upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/capabilities-block."
+  },
+  {
+    "path": "./components",
+    "export": "ControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dbb6e8a4ca7759eb",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "ControlFamilyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dbb6e8a4ca7759eb",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "ControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "01061023356ee961",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "ControlStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dbb6e8a4ca7759eb",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "CreateControlStackInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "10bc09bde10612a7",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "MigratableTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c474a2d77fed75d8",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "TargetMigrationsCapability",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "42d464f6f9647c23",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "createControlStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "550a4ab174fb84df",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "hasContractStore",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7945931abfd1e6b4",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "hasMigrations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c0c68660efaf70b3",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "hasOperationPreview",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e9db333dbeafe205",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "hasPslContractBuild",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a02c8ade3ab6d79f",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "hasPslContractInfer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c8d2c7ffb3875e59",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "hasSchemaSubjectClassifier",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7b15d8350779bf05",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components",
+    "export": "hasSchemaView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ff72acf6b403f06f",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dbb6e8a4ca7759eb",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlFamilyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dbb6e8a4ca7759eb",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "01061023356ee961",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "dbb6e8a4ca7759eb",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "CreateControlStackInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "10bc09bde10612a7",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "MigratableTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c474a2d77fed75d8",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "TargetMigrationsCapability",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "42d464f6f9647c23",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "createControlStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "550a4ab174fb84df",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasContractStore",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7945931abfd1e6b4",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasMigrations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c0c68660efaf70b3",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasOperationPreview",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e9db333dbeafe205",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasPslContractBuild",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a02c8ade3ab6d79f",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasPslContractInfer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c8d2c7ffb3875e59",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasSchemaSubjectClassifier",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7b15d8350779bf05",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasSchemaView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ff72acf6b403f06f",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./config",
+    "export": "PrismaConfig",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c52ff53e41e2b996",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d969e7f0fc0b7232",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./config/config-types",
+    "export": "PrismaConfig",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c52ff53e41e2b996",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./config/config-types",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d969e7f0fc0b7232",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Scope",
+    "test": "constructor",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "36e7a6354fde0ae0",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AssembledAttributeSpecs",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "edc50f5b24d28be3",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeCtx",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeSpec",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeSpecNamespace",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1a24ff8090c3d09a",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "AttributeSymbol",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Binder",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BinderResult",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "90939337e0883b1f",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockAttributeCtx",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockAttributeSpecFactory",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "bb6c9b51db20e6d6",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockEntryValueSpec",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e8812a2d20ee8a36",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockSpec",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "4fe17a4a23dc8f2e",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BlockSpecFactory",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2c4b3f23722efc2d",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "BoundSpec",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "DataTypeValueArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "EntityRefArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FieldAttributeCtx",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FieldAttributeSpecContext",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "cfa7266d3699fa10",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FieldAttributeSpecFactory",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "9c46d0a14001c3a9",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FixedIdentifierArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FixedNumArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FuncCallSig",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "FunctionSymbol",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "IdentifierArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "IntArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "MapBlockSpec",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3bac14cb1b0b31f3",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ModelAttributeCtx",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ModelAttributeSpecFactory",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "8e5d6bc295cbbe4b",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "NullArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "OneOfArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "16ef95b967596c59",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "OptionalArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a123b94d1f46489a",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Param",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "ParameterSymbol",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "PositionalParam",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "PslBlockSpecDescriptor",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "91f623eb4ab448a7",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "RejectingArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "Resolution",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "StructBlockSpec",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7b495be76d2e79a1",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "TaggedLiteralArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "TypeAlias",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d7fcc43dd30ed3c1",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "TypeAttributeSpecContext",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "650526dd6270edf2",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "UnrestrictedIdentifierArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "UnrestrictedNumArgType",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2a71c23cc33b78af",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "assembleAttributeSpecs",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "8aa4ada928886ef4",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "assertBinderSuppliesCapabilityMixins",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f2f2d52211a4a872",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "blockSpecFactoryOf",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "eafad3e402a015ff",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "bool",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "8885d220bed866b9",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "contributedTypeAliasOf",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0539f0fd135cdd3d",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "contributedTypeOf",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "00102253d4987e1c",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "createBinder",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0cdef75a830e676a",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "dataTypeValue",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "07cc60b2ad9b99ae",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "entityRef",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "528eae839fe4f5e7",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "entityReference",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c6725f94203e371b",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "enumMemberValue",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "8a1973f6c15e0ff3",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "fieldRef",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "b2f5a2354eb3ad67",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "funcCall",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "12065968b6861d6c",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "generatorAttributeSpec",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "8d200c1dc7ec2d82",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "generatorFunctionCall",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3f80031d743e7c99",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "groupedTypeLabel",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "813b5973233f6fa7",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "identifier",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "9be804b7cde8e334",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "int",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "01b8b19fa3e565f5",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "interpretAttribute",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "bd2943a801088782",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "interpretExtensionBlocks",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "6af1130febb8df48",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "json",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "20d16929c6f7378c",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "list",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "892b2c95c39c08fd",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "mapArg",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f769a76f1970bb94",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "mapBlock",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "86d7798bf1dd5649",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "num",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ed161cdc852a1ce4",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "numLiteral",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d1f310693fc4942d",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "optional",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "182d5b6ab423cb38",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "record",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0688bbdfcad11912",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "referencedFieldRef",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "15bf1987db407994",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "refineArg",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "cfffadcdd79dc0e9",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "refuseRepeatedTypeAliasAttributes",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1ce3dffa3a69734b",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "resolveTypeAliases",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "3327be680e6ab53f",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "str",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a7fbe914ae3ec897",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "taggedLiteral",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f1b30453e9bd446e",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeAliasAttributeNames",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "601c166ac3008dec",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeAliasSpecContext",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "eb2bc7840ae1081f",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeAttributeSpecContextOfField",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "636f602689acbf3b",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "typeGeneratorAttributeSpec",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "03ca683f46e2bde9",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "writtenList",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f0e60b49255e6beb",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser",
+    "export": "writtenScalar",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "b6ef84ca250b5aca",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser/interpret",
+    "export": "PslInterpretCapable",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e8863c31cf7956bd",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser/interpret",
+    "export": "PslInterpretInput",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d8c9f6a98926e121",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./psl-parser/interpret",
+    "export": "hasPslInterpreter",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "07c0a9d25ea14d3b",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
   }
 ]

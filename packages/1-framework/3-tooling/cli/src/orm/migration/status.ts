@@ -77,6 +77,7 @@ import { createToneMigrationListStyler } from '../../utils/formatters/migration-
 import type { MigrationListEntry } from '../../utils/formatters/migration-list-types';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
+import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
 import {
   type CliInvocation,
   cliCommand,
@@ -578,7 +579,7 @@ export const migrationStatusCommand = defineOrmCommand({
         aggregate
           .checkIntegrity()
           .filter(
-            (violation) =>
+            (violation): violation is ViolationNotAboutAFolder =>
               violation.kind === 'hashMismatch' || violation.kind === 'providedInvariantsMismatch',
           ),
         migrationsDir,

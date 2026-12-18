@@ -14164,5 +14164,104 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "42ee6aefb1140fce",
     "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "07816ae96d4eb9ce",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a5821582adb08b64",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./family/control",
+    "export": "checkDatabasePoliciesHeld",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "42b50f6bac36b619",
+    "reason": "The SQL migration runners remove the signatures of spaces the project no longer has through the family instance, which gains removeLeftoverSignatures; an instance written against the last release lacks it."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "SqlContractStore",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "90040c7b0cb69b4c",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "63f43d9e71cfeff1",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f21cfcf558c91412",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "60e91f8471692e98",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "60e91f8471692e98",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "60e91f8471692e98",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "e94d760f19623303",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./family/pack",
+    "export": "sqlIntegerArgumentGeneratorFunctions",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0ec6b10d8ec4e7f9",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
   }
 ]

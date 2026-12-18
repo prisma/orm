@@ -268,6 +268,24 @@ describe('SqliteControlAdapter signature/ledger writes (end-to-end)', () => {
     });
   });
 
+  it('deleteSignature deletes a row only while it holds the hash given', async () => {
+    await withDb(async (driver) => {
+      await adapter.initSignature(driver, 'pgvector', { storageHash: 'core', profileHash: 'prof' });
+      await adapter.initSignature(driver, 'app', { storageHash: 'app-core', profileHash: 'prof' });
+
+      const stale = await adapter.deleteSignature(driver, 'pgvector', 'other');
+      const matched = await adapter.deleteSignature(driver, 'pgvector', 'core');
+      const absent = await adapter.deleteSignature(driver, 'pgvector', 'core');
+
+      expect({
+        stale,
+        matched,
+        absent,
+        left: [...(await adapter.readAllSignatures(driver)).keys()],
+      }).toEqual({ stale: false, matched: true, absent: false, left: ['app'] });
+    });
+  });
+
   it('updateSignature accumulate-dedupes invariants across advances instead of overwriting', async () => {
     await withDb(async (driver) => {
       await adapter.initSignature(driver, 'app', {

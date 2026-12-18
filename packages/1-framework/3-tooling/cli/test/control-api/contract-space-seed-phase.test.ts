@@ -1,10 +1,13 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { readMigrationPackage } from '@internal/migration-tools/migration-reading';
-import { readContractSpaceHeadRef } from '@internal/migration-tools/space-directories';
+import {
+  listContractSpaceDirectories,
+  readContractSpaceHeadRef,
+} from '@internal/migration-tools/space-directories';
 import {
   emitContractSpaceArtifacts,
   spaceMigrationDirectory,
@@ -537,6 +540,123 @@ describe('runContractSpaceSeedPhase', () => {
       expect(
         await readFile(join(contractSnapshotDir(migrationsDir, HASH_B), 'contract.d.ts'), 'utf-8'),
       ).toBe('/* kept */\n');
+    });
+  });
+});
+
+describe('runContractSpaceSeedPhase and pinned folders of spaces the project no longer has', () => {
+  let migrationsDir: string;
+
+  beforeEach(async () => {
+    migrationsDir = await mkdtemp(join(tmpdir(), 'cli-cs-seed-remove-'));
+  });
+
+  afterEach(async () => {
+    await rm(migrationsDir, { recursive: true, force: true });
+  });
+
+  async function pinnedFolder(spaceId: string): Promise<void> {
+    await emitContractSpaceArtifacts(migrationsDir, spaceId, {
+      contract: makeContract(HASH_A),
+      contractDts: 'export {};',
+      headRef: { hash: HASH_A, invariants: [] },
+    });
+  }
+
+  const configured = {
+    id: 'cipherstash',
+    contractSpace: {
+      contractJson: makeContract(HASH_B),
+      headRef: { hash: HASH_B, invariants: [] },
+      migrations: [],
+    },
+  };
+
+  it('removes the pinned folder of a space no configured extension has, and keeps the snapshot store', async () => {
+    await pinnedFolder('pgvector');
+
+    const out = await runContractSpaceSeedPhase({ migrationsDir, extensions: [configured] });
+
+    expect({
+      removed: out.removed,
+      notRemoved: out.notRemoved,
+      folders: (await readdir(migrationsDir)).sort(),
+    }).toEqual({
+      removed: [{ spaceId: 'pgvector', path: spaceMigrationDirectory(migrationsDir, 'pgvector') }],
+      notRemoved: [],
+      folders: ['cipherstash', 'snapshots'],
+    });
+  });
+
+  it('removes the pinned folder of a configured extension that no longer has a contract space', async () => {
+    await pinnedFolder('citext');
+
+    const out = await runContractSpaceSeedPhase({
+      migrationsDir,
+      extensions: [{ id: 'citext' }],
+    });
+
+    expect(out.removed.map(({ spaceId }) => spaceId)).toEqual(['citext']);
+  });
+
+  it('never removes a folder without a head ref, the application space, or a migration folder', async () => {
+    await mkdir(join(migrationsDir, 'seeds'), { recursive: true });
+    await writeFile(join(migrationsDir, 'seeds', 'data.sql'), 'select 1;');
+    await mkdir(join(migrationsDir, 'app', 'refs'), { recursive: true });
+    await writeFile(join(migrationsDir, 'app', 'refs', 'head.json'), '{}');
+
+    const out = await runContractSpaceSeedPhase({ migrationsDir, extensions: [] });
+
+    expect({ removed: out.removed, folders: (await readdir(migrationsDir)).sort() }).toEqual({
+      removed: [],
+      folders: ['app', 'seeds'],
+    });
+  });
+});
+
+describe('runContractSpaceSeedPhase when removing a pinned folder fails part way', () => {
+  let migrationsDir: string;
+
+  beforeEach(async () => {
+    migrationsDir = await mkdtemp(join(tmpdir(), 'cli-cs-seed-partial-'));
+    await emitContractSpaceArtifacts(migrationsDir, 'pgvector', {
+      contract: makeContract(HASH_A),
+      contractDts: 'export {};',
+      headRef: { hash: HASH_A, invariants: [] },
+    });
+    const locked = join(migrationsDir, 'pgvector', 'locked');
+    await mkdir(locked);
+    await writeFile(join(locked, 'kept.json'), '{}');
+    await chmod(locked, 0o500);
+  });
+
+  afterEach(async () => {
+    for (const name of await readdir(migrationsDir)) {
+      const locked = join(migrationsDir, name, 'locked');
+      await chmod(locked, 0o700).catch(() => undefined);
+    }
+    await rm(migrationsDir, { recursive: true, force: true });
+  });
+
+  it('takes the folder out of the loader view at once, reports what is left, and finishes on the next run', async () => {
+    const first = await runContractSpaceSeedPhase({ migrationsDir, extensions: [] });
+    const afterFirst = (await readdir(migrationsDir)).sort();
+    const hidden = afterFirst.find((name) => name.startsWith('.removing-pgvector-'));
+    await chmod(join(migrationsDir, hidden ?? 'missing', 'locked'), 0o700);
+    const second = await runContractSpaceSeedPhase({ migrationsDir, extensions: [] });
+
+    expect({
+      removed: first.removed.map(({ spaceId }) => spaceId),
+      notRemoved: first.notRemoved.map(({ spaceId, path }) => ({ spaceId, path })),
+      spaces: await listContractSpaceDirectories(migrationsDir),
+      secondNotRemoved: second.notRemoved,
+      left: (await readdir(migrationsDir)).sort(),
+    }).toEqual({
+      removed: ['pgvector'],
+      notRemoved: [{ spaceId: 'pgvector', path: join(migrationsDir, hidden ?? 'missing') }],
+      spaces: [],
+      secondNotRemoved: [],
+      left: ['snapshots'],
     });
   });
 });

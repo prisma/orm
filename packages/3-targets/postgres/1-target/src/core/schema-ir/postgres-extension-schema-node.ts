@@ -7,6 +7,7 @@ import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { postgresError } from '../errors';
+import { PRISMA_TABLE_SCHEMAS, PRISMA_TABLES_SCHEMA } from '../prisma-tables';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
 /**
@@ -102,7 +103,7 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
     const expected = knownExtensionLocation(this.location);
     const actual = knownExtensionLocation(node.location);
     if (expected.kind === 'searchPath') {
-      return actual.kind !== 'installed' || isOnSearchPath(actual);
+      return actual.kind !== 'installed' || unboundMisplacement(this.name, actual) === undefined;
     }
     if (actual.kind === 'searchPath') return false;
     return expected.schemaName === actual.schemaName;
@@ -121,8 +122,10 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
         found.kind === 'installed',
         'an extension left to the search path differs only from an installed extension',
       );
+      const misplacement = unboundMisplacement(this.name, found);
+      invariant(misplacement !== undefined, 'an unbound extension differs only when misplaced');
       return {
-        text: `extension "${this.name}" ${offSearchPathText(found)}. ${searchPathFix(found)}`,
+        text: `extension "${this.name}" ${misplacement.problem}. ${misplacement.fix}`,
         cause: 'differs',
       };
     }
@@ -133,7 +136,7 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
       };
     }
     return {
-      text: `extension "${this.name}" is installed in schema "${found.schemaName}", and the contract declares it in schema "${expected.schemaName}"`,
+      text: `extension "${this.name}" is installed in schema "${found.schemaName}", and the contract declares it in schema "${expected.schemaName}". ${moveAdvice(this.name, expected.schemaName)}`,
       cause: 'differs',
     };
   }
@@ -149,16 +152,33 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
 
 type InstalledLocation = Extract<PostgresExtensionLocation, { readonly kind: 'installed' }>;
 
-function isOnSearchPath(location: InstalledLocation): boolean {
-  return location.searchPath.includes(location.schemaName);
+function reservedSchemaReason(schemaName: string): string {
+  return schemaName === PRISMA_TABLES_SCHEMA
+    ? `PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection's search path, which is "${schemaName}" when the connecting role is named "${schemaName}"`
+    : 'An earlier Prisma release installed it there';
 }
 
-/** Names the schema an extension is installed in and the search path that does not include it. */
-export function offSearchPathText(location: InstalledLocation): string {
-  return `is installed in schema "${location.schemaName}", which is not on the search path (${location.searchPath.join(', ')})`;
+/** How to move an installed extension to the schema the contract declares it in. */
+function moveAdvice(extensionName: string, schemaName: string): string {
+  return `\`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: '${extensionName}', schema: '${schemaName}' })\` to the migration \`prisma migration plan\` writes. An extension PostgreSQL cannot move, such as PostGIS, has to be dropped and created again in the new schema, with its data saved first.`;
 }
 
-/** What fixes an extension installed in a schema off the search path. */
-export function searchPathFix(location: InstalledLocation): string {
-  return `Add schema "${location.schemaName}" to the connection's search_path, or reinstall the extension in a schema on it.`;
+/** What is wrong with where an extension declared in the unbound namespace is installed, and what fixes it; `undefined` when it is where the declaration wants it. */
+export function unboundMisplacement(
+  extensionName: string,
+  location: InstalledLocation,
+): { readonly problem: string; readonly fix: string } | undefined {
+  if (PRISMA_TABLE_SCHEMAS.has(location.schemaName)) {
+    return {
+      problem: `is installed in schema "${location.schemaName}", which is reserved for Prisma's own tables. ${reservedSchemaReason(location.schemaName)}`,
+      fix: `Declare it in a named schema instead, for example \`extension ${extensionName} {}\` for schema public. If it was already in "${location.schemaName}" before this command, also move it. ${moveAdvice(extensionName, 'public')}`,
+    };
+  }
+  if (!location.searchPath.includes(location.schemaName)) {
+    return {
+      problem: `is installed in schema "${location.schemaName}", which is not on the search path (${location.searchPath.join(', ')})`,
+      fix: `Add schema "${location.schemaName}" to the connection's search_path, or reinstall the extension in a schema on it.`,
+    };
+  }
+  return undefined;
 }

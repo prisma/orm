@@ -2160,6 +2160,7 @@
 ./family/control-adapter: interface SqlControlAdapter, optional method holdSignatureLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
 ./family/control-adapter: interface SqlControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface SqlControlAdapter, readonly required property signatureLocation: string
+./family/control-adapter: interface SqlControlAdapter, required method deleteSignature(driver: SqlControlDriverInstance<TTarget>, space: string, storageHash: string): Promise<boolean>
 ./family/control-adapter: interface SqlControlAdapter, required method initSignature(driver: SqlControlDriverInstance<TTarget>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<TTarget>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./family/control-adapter: interface SqlControlAdapter, required method introspect(driver: SqlControlDriverInstance<TTarget>, contract?: unknown, schema?: string): Promise<SqlSchemaIRNode>
@@ -2452,6 +2453,7 @@
 ./family/control: interface SqlControlFamilyInstance, required method introspect(options: { readonly driver: SqlControlDriverInstance<string>; readonly contract?: unknown; }): Promise<SqlSchemaIRNode>
 ./family/control: interface SqlControlFamilyInstance, required method lowerAst(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): Promise<SqlExecuteRequest>
 ./family/control: interface SqlControlFamilyInstance, required method recordDatabasePolicies(options: { readonly driver: SqlControlDriverInstance<string>; readonly policies: DatabasePolicies; }): Promise<void>
+./family/control: interface SqlControlFamilyInstance, required method removeLeftoverSignatures(options: { readonly driver: SqlControlDriverInstance<string>; readonly signatures: readonly LeftoverSignature[]; }): Promise<readonly LeftoverSignature[]>
 ./family/control: interface SqlControlFamilyInstance, required method storageNameOf(operation: MigrationPlanOperation): string
 ./family/control: interface SqlControlFamilyInstance, required method toOperationPreview(operations: readonly MigrationPlanOperation[]): OperationPreview
 ./family/control: interface SqlControlFamilyInstance, required method updateSignature(options: { readonly driver: SqlControlDriverInstance<string>; readonly space: string; readonly expectedFrom: string; readonly destination: ContractSignatureDestination; }): Promise<boolean>
@@ -2515,7 +2517,7 @@
 ./family/control: interface SqlMigrationPlannerPlanOptions, readonly required property snapshotsImportPath: string
 ./family/control: interface SqlMigrationPlannerPlanOptions, readonly required property spaceId: string
 ./family/control: interface SqlMigrationPlannerPlanOptions, readonly required property statements: readonly ResolvedMigrationStatement[]
-./family/control: interface SqlMigrationRunner, required method execute(options: { readonly driver: SqlControlDriverInstance<string>; readonly perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<MigrationRunnerResult>
+./family/control: interface SqlMigrationRunner, required method execute(options: { readonly driver: SqlControlDriverInstance<string>; readonly perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>; readonly expectedDatabasePolicies?: DatabasePolicies; readonly leftoverSignatures?: readonly LeftoverSignature[]; }): Promise<MigrationRunnerResult>
 ./family/control: interface SqlMigrationRunner, required method executeOnConnection(options: SqlMigrationRunnerExecuteOptions<TTargetDetails>): Promise<SqlMigrationRunnerResult>
 ./family/control: interface SqlMigrationRunner<TTargetDetails>
 ./family/control: interface SqlMigrationRunnerExecuteCallbacks, optional method onOperationComplete?(operation: SqlMigrationPlanOperation<TTargetDetails>): void
