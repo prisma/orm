@@ -1,15 +1,33 @@
 const MASK = '****';
 const URL_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
+const LEADING_URL_USERINFO = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#\s]+)@/;
 const URL_USERINFO = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/?#\s]+)@/g;
 const PASSWORD_QUERY_PARAMETER = /([?&][^=&#\s]*password[^=&#\s]*=)([^&#\s]*)/gi;
 
-interface UrlUserinfo {
+export interface UrlUserinfo {
   readonly username: string;
   readonly password: string;
 }
 
 export function hasUrlScheme(text: string): boolean {
   return URL_SCHEME.test(text);
+}
+
+/**
+ * Reads the userinfo of a URL without parsing its hosts, so it works for URLs `new URL` rejects,
+ * such as a seed list of several `host:port` pairs. The userinfo ends at the last `@` before the
+ * first `/`, `?` or `#`.
+ */
+export function urlUserinfo(url: string): UrlUserinfo {
+  return splitUserinfo(url.match(LEADING_URL_USERINFO)?.[1] ?? '');
+}
+
+/**
+ * Reads the values of the query parameters whose key contains `password`, the same ones
+ * `redactUrlCredentials` masks, without parsing hosts.
+ */
+export function passwordQueryValues(url: string): string[] {
+  return [...url.matchAll(PASSWORD_QUERY_PARAMETER)].map((match) => match[2] ?? '');
 }
 
 /**

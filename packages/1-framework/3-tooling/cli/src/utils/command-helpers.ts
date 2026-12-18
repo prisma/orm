@@ -19,10 +19,15 @@ import {
   errorMigrationModuleMissing,
   errorRuntime,
 } from './cli-errors';
-import { hasUrlScheme, redactUrlCredentials } from './url-credentials';
+import {
+  hasUrlScheme,
+  passwordQueryValues,
+  redactUrlCredentials,
+  urlUserinfo,
+} from './url-credentials';
 
 const PASSWORD_QUERY_KEY = /password/i;
-const PASSWORD_ASSIGNMENT = /(\b\w*password\w*\s*=\s*)[^\s&'"]+/gi;
+const PASSWORD_ASSIGNMENT = /(\b\w*password\w*\s*=\s*)('[^']*'|"[^"]*"|[^\s&'"]+)/gi;
 
 export function contractTypesModuleOf(config: {
   readonly contract?: { readonly typesModule?: string };
@@ -273,9 +278,13 @@ export function sanitizeErrorMessage(message: string, connectionUrl?: string): s
   if (!hasUrlScheme(connectionUrl)) {
     return maskKeyValueCredentials(message);
   }
-  return maskPasswordAssignments(
+  let sanitized = maskPasswordAssignments(
     redactUrlCredentials(message.replaceAll(connectionUrl, maskConnectionUrl(connectionUrl))),
   );
+  for (const password of connectionUrlPasswords(connectionUrl).sort(longestFirst)) {
+    sanitized = sanitized.replaceAll(password, '****');
+  }
+  return sanitized;
 }
 
 /** A next action with the connection string removed from each of its strings. */
@@ -311,7 +320,33 @@ export function metaWithoutConnectionString(
 }
 
 function maskPasswordAssignments(text: string): string {
-  return text.replace(PASSWORD_ASSIGNMENT, '$1****');
+  return text.replace(PASSWORD_ASSIGNMENT, (_match, key: string, value: string) => {
+    const quote = value.startsWith("'") || value.startsWith('"') ? value[0] : '';
+    return `${key}${quote}****${quote}`;
+  });
+}
+
+/**
+ * The connection's passwords, masked wherever a message contains them, even where one equals an ordinary word: a leaked password costs more than a garbled word. The user name is not secret, so it is masked only inside connection URLs.
+ */
+function connectionUrlPasswords(connectionUrl: string): string[] {
+  let passwords: string[];
+  try {
+    const { password, searchParams } = new URL(connectionUrl);
+    passwords = [
+      password,
+      ...[...searchParams]
+        .filter(([key]) => PASSWORD_QUERY_KEY.test(key))
+        .map(([, value]) => value),
+    ];
+  } catch {
+    passwords = [urlUserinfo(connectionUrl).password, ...passwordQueryValues(connectionUrl)];
+  }
+  return passwords.filter(Boolean);
+}
+
+function longestFirst(a: string, b: string): number {
+  return b.length - a.length;
 }
 
 function maskKeyValueCredentials(text: string): string {
