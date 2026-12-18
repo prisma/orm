@@ -43,9 +43,7 @@ capabilities {
   +postgresDriver
 }
 
-namespace unbound {
-  extension citext {}
-}
+extension citext {}
 
 model User {
   id    Int           @id
@@ -53,4 +51,4 @@ model User {
 }
 ```
 
-Your contract declares the `citext` extension, so `db sign` adopts a database that already has it, and `db init`, `db update` and `db migrate` create it before the first table that uses it. `namespace unbound` accepts it in any schema on the connection's search path except Prisma's own schema `prisma`; a top-level `extension citext {}` would hide the package's `citext.Citext`. At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in the client's `extensions`.
+Your contract declares the `citext` extension, so `db sign` adopts a database that already has it, and `db init`, `db update` and `db migrate` create it before the first table that uses it. At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in the client's `extensions`.

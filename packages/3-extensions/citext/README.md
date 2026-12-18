@@ -37,9 +37,7 @@ capabilities {
   +postgresDriver
 }
 
-namespace unbound {
-  extension citext {}
-}
+extension citext {}
 
 model User {
   id    Int           @id
@@ -47,6 +45,6 @@ model User {
 }
 ```
 
-`namespace unbound` means "wherever the connection's search path finds it": the extension is created with no schema named, and verification accepts it in any schema on the search path except Prisma's own schema `prisma`. To pin it to a schema, declare it in that namespace, such as `namespace extensions { extension citext {} }`, and put that schema on the search path of every connection, because columns name the type `citext` with no schema. A top-level `extension citext {}` is not used here: a block named `citext` in the default namespace hides the package's `citext.Citext`.
+`extension citext {}` puts the extension in schema `public`. `namespace extensions { extension citext {} }` puts it in schema `extensions`; then put that schema on the search path of every connection, because columns name the type `citext` with no schema. `namespace unbound { extension citext {} }` creates it with no schema named, and verification accepts it in any schema on the search path except Prisma's own schema `prisma`.
 
 At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in `extensions`.

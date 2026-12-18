@@ -310,8 +310,6 @@ Where the extension goes is the declaration's namespace:
 
 Columns name the type with no schema (`vector(1536)`), so the extension's schema must be on the search path of every connection, the migration connection included. With a named namespace such as `extensions`, add that schema to the search path (for example `ALTER ROLE <role> SET search_path = "$user", public, extensions`); `db verify` does not check this, and a `CREATE TABLE` or a query on a connection without it fails with `type "vector" does not exist`. On Supabase, whose roles have `extensions` on the search path, use `namespace extensions` or `namespace unbound`.
 
-For PostGIS and citext, write the declaration inside a namespace block (`namespace unbound { extension postgis {} }`), not at the top level: a top-level block named `postgis` or `citext` hides the package's `postgis.Geometry` or `citext.Citext`, and emit fails with `PSL_UNSUPPORTED_NAMED_TYPE_CONSTRUCTOR` or `PSL_UNRESOLVED_REFERENCE`.
-
 If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 
 For canonical worked examples covering single and multi-extension setups, read `examples/prisma-8-demo/prisma.config.ts`, `examples/multi-extension-monorepo/app/prisma.config.ts` and `examples/prisma-8-postgis-demo/prisma.config.ts`.

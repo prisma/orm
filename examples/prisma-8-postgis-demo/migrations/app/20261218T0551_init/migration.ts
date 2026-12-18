@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node
 import { col, Migration, MigrationCLI, primaryKey } from '@prisma/orm-postgres/migration';
-import type { Contract as End } from '../../snapshots/3f9f317996ff0553ab6081d8f8b4310b751b06a2c5c0f8d54241518c8c7579cd/contract';
-import endContract from '../../snapshots/3f9f317996ff0553ab6081d8f8b4310b751b06a2c5c0f8d54241518c8c7579cd/contract.json' with {
+import type { Contract as End } from '../../snapshots/0097c896403793109598876756f140478e3d72ac0af7ff9cae8752b6e317131c/contract';
+import endContract from '../../snapshots/0097c896403793109598876756f140478e3d72ac0af7ff9cae8752b6e317131c/contract.json' with {
   type: 'json',
 };
 
@@ -11,7 +11,7 @@ export default class M extends Migration<never, End> {
   override get operations() {
     return [
       this.createSchema({ schema: 'public' }),
-      this.createExtension({ extension: 'postgis' }),
+      this.createExtension({ schema: 'public', extension: 'postgis' }),
       this.createTable({
         schema: 'public',
         table: 'cafe',

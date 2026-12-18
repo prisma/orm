@@ -6,11 +6,7 @@ capabilities {
 }
 
 // The application declares the PostgreSQL extension; the PostGIS package brings its types.
-// It is in namespace unbound, wherever the connection's search path finds it, because a
-// top-level `extension postgis {}` would hide the package's `postgis.Geometry` below.
-namespace unbound {
-  extension postgis {}
-}
+extension postgis {}
 
 types {
   // Geographic geometry — WGS84 (SRID 4326). Generates `geometry(Geometry, 4326)` in DDL

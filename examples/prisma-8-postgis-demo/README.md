@@ -290,11 +290,9 @@ export const db = postgres({ contract, extensions: [postgis] });
 ```
 
 The application's contract declares the PostgreSQL extension
-(`namespace unbound { extension postgis {} }` in `src/prisma/contract.prisma`),
-so `prisma db init` and the migrations create it before the tables that
-use its `geometry` type. It is in namespace `unbound`, which the connection's
-search path resolves, because a top-level `extension postgis {}` would hide
-the package's `postgis.Geometry` type constructor. The runtime descriptor registers the `pg/geometry@1`
+(`extension postgis {}` in `src/prisma/contract.prisma`, which means schema
+`public`), so `prisma db init` and the migrations create it before the tables
+that use its `geometry` type. The runtime descriptor registers the `pg/geometry@1`
 codec and the geospatial query operations (`distance`, `distanceSphere`,
 `dwithin`, `contains`, `within`, `intersects`, `intersectsBbox`).
 

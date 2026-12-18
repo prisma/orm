@@ -28,10 +28,10 @@ The pgvector, PostGIS and citext packages bring their types, codecs and query op
    | Package | Declaration in `contract.prisma` |
    | --- | --- |
    | `@prisma/orm-extension-pgvector` | `extension vector {}` |
-   | `@prisma/orm-extension-postgis` | `namespace unbound { extension postgis {} }` |
-   | `@prisma/orm-postgres-contrib/citext` | `namespace unbound { extension citext {} }` |
+   | `@prisma/orm-extension-postgis` | `extension postgis {}` |
+   | `@prisma/orm-postgres-contrib/citext` | `extension citext {}` |
 
-   Write PostGIS and citext inside a namespace block: a top-level block named `postgis` or `citext` hides the package's `postgis.Geometry` or `citext.Citext`, and emit then fails. In a TypeScript contract, return `entities: [extension('vector')]` from the `defineContract` callback, with `extension` (and `unbound`, as `extension('postgis', { namespace: unbound })`) from `@prisma/orm-postgres/contract-builder`.
+   In a TypeScript contract, return `entities: [extension('vector')]` from the `defineContract` callback, with `extension` (and `unbound`, as `extension('vector', { namespace: unbound })`) from `@prisma/orm-postgres/contract-builder`.
 
    The declaration says where the extension is:
 

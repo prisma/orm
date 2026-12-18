@@ -20,7 +20,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3f9f317996ff0553ab6081d8f8b4310b751b06a2c5c0f8d54241518c8c7579cd'>;
+  StorageHashBase<'0097c896403793109598876756f140478e3d72ac0af7ff9cae8752b6e317131c'>;
 export type ExecutionHash =
   ExecutionHashBase<'02d8180372ad17ddee18873a5d617cb3c458dfbfd5e8d15df9caa2bb6e3d9564'>;
 export type ProfileHash =
@@ -459,11 +459,6 @@ type ContractBase = Omit<
             };
           };
         };
-      };
-      readonly unbound: {
-        readonly id: 'unbound';
-        readonly kind: 'postgres-unbound-schema';
-        readonly entries: { readonly table: {} };
       };
     };
     readonly storageHash: StorageHash;

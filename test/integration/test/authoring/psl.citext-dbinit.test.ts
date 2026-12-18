@@ -69,11 +69,7 @@ describe('a citext column applied with db init', () => {
 
   async function emitContract(schemaText: string): Promise<Record<string, unknown>> {
     const schemaPath = join(testDir, 'schema.prisma');
-    writeFileSync(
-      schemaPath,
-      `// use prisma-8\n\nnamespace unbound {\n  extension citext {}\n}\n\n${schemaText}`,
-      'utf-8',
-    );
+    writeFileSync(schemaPath, `// use prisma-8\n\nextension citext {}\n\n${schemaText}`, 'utf-8');
     process.chdir(testDir);
     const contractConfig = prismaContract('./schema.prisma', {
       requiredCapabilities: [...postgres18, ...postgresDriver],

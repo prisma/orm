@@ -23,6 +23,7 @@
     "target": {
       "id": "postgres",
       "details": {
+        "schema": "public",
         "objectType": "dependency",
         "name": "postgis"
       }
@@ -43,7 +44,7 @@
     "execute": [
       {
         "description": "create extension \"postgis\"",
-        "sql": "CREATE EXTENSION IF NOT EXISTS \"postgis\""
+        "sql": "CREATE EXTENSION IF NOT EXISTS \"postgis\" WITH SCHEMA \"public\""
       }
     ],
     "postcheck": [

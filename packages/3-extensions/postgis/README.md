@@ -48,9 +48,7 @@ capabilities {
   +postgresDriver
 }
 
-namespace unbound {
-  extension postgis {}
-}
+extension postgis {}
 
 types {
   WgsGeometry = postgis.Geometry(4326)
@@ -71,7 +69,7 @@ pnpm prisma contract emit   # generates contract.json + contract.d.ts
 pnpm prisma db init         # CREATE EXTENSION postgis + CREATE TABLE
 ```
 
-The package brings the `geometry` type; your contract declares the PostgreSQL extension. `namespace unbound` means "wherever the connection's search path finds it": PostGIS is created with no schema named, and verification accepts it in any schema on the search path except Prisma's own schema `prisma`. To pin it to a schema, declare it in that namespace, such as `namespace extensions { extension postgis {} }`, and put that schema on the search path of every connection, because columns name the type `geometry` with no schema. A top-level `extension postgis {}` is not used here: a block named `postgis` in the default namespace hides the package's `postgis.Geometry`. In TypeScript, return `entities: [extension('postgis', { namespace: unbound })]` from `defineContract`.
+The package brings the `geometry` type; your contract declares the PostgreSQL extension. `extension postgis {}` puts it in schema `public`. `namespace extensions { extension postgis {} }` puts it in schema `extensions`; then put that schema on the search path of every connection, because columns name the type `geometry` with no schema. `namespace unbound { extension postgis {} }` creates it with no schema named, and verification accepts it in any schema on the search path except Prisma's own schema `prisma`. In TypeScript, return `entities: [extension('postgis')]` from `defineContract`.
 
 **4. Wire the extension into the runtime:**
 
