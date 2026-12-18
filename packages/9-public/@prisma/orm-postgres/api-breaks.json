@@ -4075,5 +4075,41 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "1b4530a70b9b2349",
     "reason": "The `type` helpers lose the type names renamed during the release candidates: `type.SmallInt()`, `type.BigIntNumber()`, `type.Numeric()`, `type.UnboundedInt()`, `type.Real()`, `type.VarChar()`, `type.VarBit()` and `type.sql.String()`. Call `type.Int2()`, `type.Int8Number()`, `type.NumericString()`, `type.NumericBigInt()`, `type.Float4()`, `type.Varchar()`, `type.Varbit()` and `type.sql.Varchar()`; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./runtime",
+    "export": "PostgresOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "7b62aa0e082470d0",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "PostgresOptionsBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "bc87346af1d47e52",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./serverless",
+    "export": "PostgresServerlessOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "1f50fff46ef19125",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./serverless",
+    "export": "PostgresServerlessOptionsBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "03889cc3d883b5ee",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   }
 ]

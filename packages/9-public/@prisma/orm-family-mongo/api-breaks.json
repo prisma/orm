@@ -2986,5 +2986,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Made private: a target builds the whole `MIGRATION.PRISMA_TABLES_MISSING` failure for Prisma's own collections with `prismaCollectionsMissingFailure`, so the text of its why is no longer published API and can change; see upgrade-instructions/pending/missing-tables-runner-failure."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoMiddleware",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "677b85e823becc4d",
+    "reason": "`beforeEncode`'s `params` argument is now required, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntimeOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "8c15e1df1a82df64",
+    "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   }
 ]

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import type { SqlParamRefMutator } from '@prisma/orm-family-sql/relational-core';
 import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { sql } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
@@ -143,8 +142,7 @@ describe('e2e: rawSql expression on SQLite', { timeout: timeouts.databaseOperati
       const middleware: SqlMiddleware = {
         name: 'param-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }
@@ -181,8 +179,7 @@ describe('e2e: rawSql expression on SQLite', { timeout: timeouts.databaseOperati
       const middleware: SqlMiddleware = {
         name: 'param-count-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }
