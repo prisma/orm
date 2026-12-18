@@ -176,7 +176,7 @@ describe('createMongoFamilyInstance', () => {
     const driver = { targetId: 'mongo' } as Parameters<typeof instance.signSpaces>[0]['driver'];
     const contract = instance.deserializeContract(mongoContractJson({}));
 
-    const signatures = await instance.signSpaces({
+    const { outcomes: signatures } = await instance.signSpaces({
       driver,
       spaces: [
         {
@@ -227,7 +227,7 @@ describe('createMongoFamilyInstance', () => {
     const contract = instance.deserializeContract(mongoContractJson({}));
     const driver = { targetId: 'mongo' } as Parameters<typeof instance.signSpaces>[0]['driver'];
 
-    const signatures = await instance.signSpaces({
+    const { outcomes: signatures } = await instance.signSpaces({
       driver,
       spaces: [
         { space: 'app', contract, expected: null },
@@ -275,7 +275,7 @@ describe('createMongoFamilyInstance', () => {
     const contract = instance.deserializeContract(mongoContractJson({}));
     const driver = { targetId: 'mongo' } as Parameters<typeof instance.signSpaces>[0]['driver'];
 
-    const signatures = await instance.signSpaces({
+    const { outcomes: signatures } = await instance.signSpaces({
       driver,
       spaces: [{ space: 'app', contract, expected: null }],
     });
@@ -320,6 +320,11 @@ describe('createMongoFamilyInstance', () => {
           writes.push(['update', ...args.slice(1)]);
           return true;
         },
+        deleteSignature: async (...args: unknown[]) => {
+          writes.push(['delete', ...args.slice(1)]);
+          if (args[1] === 'broken') throw new Error('connection lost');
+          return args[1] !== 'gone';
+        },
       } as unknown as MongoControlAdapter<'mongo'>;
       const instance = createMongoFamilyInstance(
         createControlStack({
@@ -340,7 +345,7 @@ describe('createMongoFamilyInstance', () => {
     it('signs no space when the policies moved before the first write, and reports them on the application space', async () => {
       const { instance, contract, driver, writes } = policiesStore();
 
-      const signatures = await instance.signSpaces({
+      const { outcomes: signatures } = await instance.signSpaces({
         driver,
         spaces: [
           { space: 'audit', contract, expected: null },
@@ -366,7 +371,9 @@ describe('createMongoFamilyInstance', () => {
     it('writes the application signature unguarded by the policies, which it checked before the first write', async () => {
       const { instance, contract, driver, contractHashes, writes } = policiesStore();
 
-      const [signature] = await instance.signSpaces({
+      const {
+        outcomes: [signature],
+      } = await instance.signSpaces({
         driver,
         spaces: [{ space: 'app', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
@@ -383,7 +390,7 @@ describe('createMongoFamilyInstance', () => {
         policiesAfterCheck: { change: ['reconcile'] },
       });
 
-      const signatures = await instance.signSpaces({
+      const { outcomes: signatures } = await instance.signSpaces({
         driver,
         spaces: [{ space: 'app', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
@@ -412,7 +419,7 @@ describe('createMongoFamilyInstance', () => {
     it('signs an extension space without the application space, checking the policies all the same', async () => {
       const { instance, contract, driver, contractHashes, writes } = policiesStore();
 
-      const signatures = await instance.signSpaces({
+      const { outcomes: signatures } = await instance.signSpaces({
         driver,
         spaces: [{ space: 'audit', contract, expected }],
         expectedDatabasePolicies: migrateOnly,
@@ -426,10 +433,84 @@ describe('createMongoFamilyInstance', () => {
       });
     });
 
+    it('removes the leftover signatures it is given after signing every space, never the Prisma contract space', async () => {
+      const { instance, contract, driver, contractHashes, writes } = policiesStore();
+
+      const result = await instance.signSpaces({
+        driver,
+        spaces: [{ space: 'app', contract, expected }],
+        expectedDatabasePolicies: migrateOnly,
+        leftoverSignatures: [
+          { space: 'pgvector', storageHash: 'h1' },
+          { space: 'gone', storageHash: 'h2' },
+          { space: '_prisma', storageHash: 'h3' },
+        ],
+      });
+
+      expect({ removed: result.removedSignatures, writes }).toEqual({
+        removed: [{ space: 'pgvector', storageHash: 'h1' }],
+        writes: [
+          ['update', 'app', expected, contractHashes],
+          ['delete', 'pgvector', 'h1'],
+          ['delete', 'gone', 'h2'],
+        ],
+      });
+    });
+
+    it('reports, with the cause, the leftover signatures it could not remove after the signatures were written', async () => {
+      const { instance, contract, driver } = policiesStore();
+
+      const result = await instance.signSpaces({
+        driver,
+        spaces: [{ space: 'app', contract, expected }],
+        expectedDatabasePolicies: migrateOnly,
+        leftoverSignatures: [
+          { space: 'pgvector', storageHash: 'h1' },
+          { space: 'broken', storageHash: 'h2' },
+          { space: 'citext', storageHash: 'h3' },
+        ],
+      });
+
+      expect({
+        removed: result.removedSignatures,
+        notRemoved: result.signaturesNotRemoved,
+        signed: result.outcomes.map(({ status }) => status),
+      }).toEqual({
+        removed: [{ space: 'pgvector', storageHash: 'h1' }],
+        notRemoved: [
+          { space: 'broken', storageHash: 'h2', reason: 'connection lost' },
+          {
+            space: 'citext',
+            storageHash: 'h3',
+            reason: 'Not attempted: removing the signature of space "broken" failed first.',
+          },
+        ],
+        signed: ['updated'],
+      });
+    });
+
+    it('removes no leftover signature when the policies change between its check and its write', async () => {
+      const { instance, contract, driver, writes } = policiesStore({
+        policiesAfterCheck: { change: ['reconcile'] },
+      });
+
+      const result = await instance.signSpaces({
+        driver,
+        spaces: [{ space: 'app', contract, expected }],
+        expectedDatabasePolicies: migrateOnly,
+        leftoverSignatures: [{ space: 'pgvector', storageHash: 'h1' }],
+      });
+
+      expect({
+        removed: result.removedSignatures,
+        deletes: writes.filter(([kind]) => kind === 'delete'),
+      }).toEqual({ removed: [], deletes: [] });
+    });
+
     it('signs no extension space without the application space when the policies moved', async () => {
       const { instance, contract, driver, writes } = policiesStore();
 
-      const signatures = await instance.signSpaces({
+      const { outcomes: signatures } = await instance.signSpaces({
         driver,
         spaces: [{ space: 'audit', contract, expected }],
         expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,

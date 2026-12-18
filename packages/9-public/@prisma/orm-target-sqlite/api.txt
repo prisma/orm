@@ -216,11 +216,13 @@
 (not exported) class QualifiedNameAst, required method segments(): Iterable<IdentifierAst>
 (not exported) class QualifiedNameAst, required method space(): IdentifierAst | undefined
 (not exported) class QualifiedNameAst, static required method cast(node: SyntaxNode): QualifiedNameAst | undefined
+(not exported) class Scope, abstract protected required method ownCandidates(name: string): Iterable<ScopeResolution>
 (not exported) class Scope, abstract protected required method ownNames(): Iterable<string>
 (not exported) class Scope, abstract required method lookup(name: string, place?: LookupPlace): ScopeResolution | undefined
 (not exported) class Scope, constructor(parent: Scope | undefined)
 (not exported) class Scope, protected readonly required property parent: Scope | undefined
 (not exported) class Scope, required method entries(): Iterable<readonly [string, ScopeResolution]>
+(not exported) class Scope, required method lookupQualified(qualifier: string, member: string): undefined | { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution | undefined; }
 (not exported) class SourceFile
 (not exported) class SourceFile, constructor(filename: string, text: string)
 (not exported) class SourceFile, readonly required property get filename(): string
@@ -787,6 +789,7 @@
 (not exported) type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
 (not exported) type IntegerCodecId = 'sql/int@1' | 'sqlite/bigint@1' | 'sqlite/bigintnumber@1' | 'sqlite/integer@1'
 (not exported) type LookupPlace = 'inclusion' | 'type'
+(not exported) type NamespaceLikeResolution = Extract<ScopeResolution, { kind: 'contributedNamespace' | 'namespace'; }>
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type Op = SqlMigrationPlanOperation<SqlitePlanTargetDetails>
@@ -828,6 +831,7 @@
 ./adapter/control: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter/control: class SqliteControlAdapter, readonly required property signatureLocation: "prisma_signatures"
 ./adapter/control: class SqliteControlAdapter, readonly required property targetId: "sqlite"
+./adapter/control: class SqliteControlAdapter, required method deleteSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, storageHash: string): Promise<boolean>
 ./adapter/control: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
@@ -865,6 +869,7 @@
 ./adapter: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter: class SqliteControlAdapter, readonly required property signatureLocation: "prisma_signatures"
 ./adapter: class SqliteControlAdapter, readonly required property targetId: "sqlite"
+./adapter: class SqliteControlAdapter, required method deleteSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, storageHash: string): Promise<boolean>
 ./adapter: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>

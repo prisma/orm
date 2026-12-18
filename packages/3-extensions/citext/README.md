@@ -12,7 +12,7 @@ PostgreSQL `citext` extension pack for Prisma 8. Published as the `/citext` entr
 - **Codec**: `pg/citext@1`, a `string` at runtime, with the traits of a text codec (equality, order, text matching). It refuses enums: a `CHECK` on a citext column admits a member in another case.
 - **PSL**: the type constructor `citext.Citext`, which `contract infer` prints for a `citext` column.
 - **TypeScript**: the `citext()` column type from `/column-types`.
-- **Extension**: the pack's contract declares `extension citext {}` in the unbound namespace, so it is found through the connection's search path. `db sign` checks that a database already has it in a schema on that path, so a database Prisma 7 built is adopted without running a migration, and `db verify` fails when it is missing. A new database reaches the head through one migration from the empty contract, which creates the extension with no schema named, so `db init`, `db update` and `db migrate` install the module before any table that uses it. A database built from the pack's first migration, which created the extension in `public`, reaches the head through a migration that moves the contract to the unbound namespace and has no operations. The pack records no invariant.
+- **Extension**: the package declares no PostgreSQL extension. Your contract declares `citext`, and the planner creates it before any table that uses it; `db sign` and `db verify` check it is where the contract says. A Prisma 7 schema that lists `extensions = [citext]` reads as that declaration.
 
 ## Configuration
 
@@ -37,14 +37,28 @@ capabilities {
   +postgresDriver
 }
 
+extension citext {}
+
 model User {
   id    Int           @id
   email citext.Citext @unique
 }
 ```
 
+Choose where the extension goes:
+
+- `extension citext {}` puts it in schema `public`, which is on the default search path.
+- `namespace extensions { extension citext {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "citext" does not exist`; declare the extension at the top level instead.
+- `namespace unbound { extension citext {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+
+In a TypeScript contract, list the declaration in `entities`:
+
+```typescript
+import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
+
+// entities: [extension('citext')]                              schema public
+// entities: [extension('citext', { namespace: 'extensions' })] schema extensions
+// entities: [extension('citext', { namespace: unbound })]      wherever the search path finds it
+```
+
 At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in `extensions`.
-
-## Authoring (maintainers)
-
-After changing the contract source, run `pnpm migrations:regen` from the repo root. See [ADR 212 — Contract spaces](../../../docs/architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md) for the layout.

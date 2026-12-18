@@ -27,6 +27,7 @@ import {
 } from './url-credentials';
 
 const PASSWORD_QUERY_KEY = /password/i;
+const PASSWORD_ASSIGNMENT = /(\b\w*password\w*\s*=\s*)('[^']*'|"[^"]*"|[^\s&'"]+)/gi;
 
 export function contractTypesModuleOf(config: {
   readonly contract?: { readonly typesModule?: string };
@@ -274,13 +275,14 @@ export function sanitizeErrorMessage(message: string, connectionUrl?: string): s
   if (!connectionUrl) {
     return message;
   }
-  const secrets = connectionUrlSecrets(connectionUrl);
-  if (secrets === undefined) {
+  if (!hasUrlScheme(connectionUrl)) {
     return maskKeyValueCredentials(message);
   }
-  let sanitized = message.replaceAll(connectionUrl, maskConnectionUrl(connectionUrl));
-  for (const secret of secrets.filter(Boolean).sort(longestFirst)) {
-    sanitized = sanitized.replaceAll(secret, '****');
+  let sanitized = maskPasswordAssignments(
+    redactUrlCredentials(message.replaceAll(connectionUrl, maskConnectionUrl(connectionUrl))),
+  );
+  for (const password of connectionUrlPasswords(connectionUrl).sort(longestFirst)) {
+    sanitized = sanitized.replaceAll(password, '****');
   }
   return sanitized;
 }
@@ -317,20 +319,30 @@ export function metaWithoutConnectionString(
   return Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, clean(value)]));
 }
 
-function connectionUrlSecrets(connectionUrl: string): string[] | undefined {
+function maskPasswordAssignments(text: string): string {
+  return text.replace(PASSWORD_ASSIGNMENT, (_match, key: string, value: string) => {
+    const quote = value.startsWith("'") || value.startsWith('"') ? value[0] : '';
+    return `${key}${quote}****${quote}`;
+  });
+}
+
+/**
+ * The connection's passwords, masked wherever a message contains them, even where one equals an ordinary word: a leaked password costs more than a garbled word. The user name is not secret, so it is masked only inside connection URLs.
+ */
+function connectionUrlPasswords(connectionUrl: string): string[] {
+  let passwords: string[];
   try {
-    const { username, password, searchParams } = new URL(connectionUrl);
-    const queryPasswords = [...searchParams]
-      .filter(([key]) => PASSWORD_QUERY_KEY.test(key))
-      .map(([, value]) => value);
-    return [username, password, ...queryPasswords];
+    const { password, searchParams } = new URL(connectionUrl);
+    passwords = [
+      password,
+      ...[...searchParams]
+        .filter(([key]) => PASSWORD_QUERY_KEY.test(key))
+        .map(([, value]) => value),
+    ];
   } catch {
-    if (!hasUrlScheme(connectionUrl)) {
-      return undefined;
-    }
-    const { username, password } = urlUserinfo(connectionUrl);
-    return [username, password, ...passwordQueryValues(connectionUrl)];
+    passwords = [urlUserinfo(connectionUrl).password, ...passwordQueryValues(connectionUrl)];
   }
+  return passwords.filter(Boolean);
 }
 
 function longestFirst(a: string, b: string): number {

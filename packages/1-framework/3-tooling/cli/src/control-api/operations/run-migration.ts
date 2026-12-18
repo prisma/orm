@@ -12,6 +12,8 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
   FailedTypeChange,
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationOperationPolicy,
   MigrationRunner,
   MigrationRunnerFailure,
@@ -45,6 +47,7 @@ import type {
   RowsFailingCheckReport,
   RowsHoldingValueReport,
   RunnerFailureFacts,
+  SignatureNotRemovedReport,
 } from '../types';
 import type { ContractStoring } from './contract-storing';
 
@@ -201,7 +204,10 @@ export function runnerFailureFacts(
 
 export interface RunMigrationInputs<TFamilyId extends string, TTargetId extends string>
   extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>,
-    Pick<Parameters<MigrationRunner['execute']>[0], 'expectedDatabasePolicies'> {
+    Pick<
+      Parameters<MigrationRunner['execute']>[0],
+      'expectedDatabasePolicies' | 'leftoverSignatures'
+    > {
   readonly aggregate: ContractSpaceAggregate;
   /**
    * Per-space plans, keyed by `spaceId`. Produced by either the full
@@ -257,6 +263,42 @@ export interface RunMigrationValue {
    * plus invariants) so callers can render it directly without re-reading.
    */
   readonly perSpace: readonly PerSpaceExecutionEntry[];
+  /** The leftover signatures the runner says it removed. */
+  readonly removedSignatures: readonly LeftoverSignature[];
+  /** The leftover signatures it was given and did not remove: another process changed them after they were read, or removing them failed after the apply committed. */
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
+}
+
+/** Why a write that reports no removals at all left a leftover signature: it was written against a release whose writes do not remove them. */
+const WRITE_DOES_NOT_REMOVE =
+  'The migration runner for this database does not remove the signatures of extensions a project no longer uses.';
+
+/** Why a write that reports its removals left one it neither removed nor reported: it skips a signature that no longer holds the contract the command read. */
+const CHANGED_WHILE_RUNNING = 'Another process changed or removed it while this command ran.';
+
+/** The signatures of `given` that were not removed: those the write reports with their cause, and any other it did not remove, with why. */
+export function signaturesNotRemoved(
+  given: readonly LeftoverSignature[],
+  write: {
+    readonly removedSignatures?: readonly LeftoverSignature[];
+    readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  },
+): readonly SignatureNotRemovedReport[] {
+  const key = ({ space, storageHash }: LeftoverSignature) => `${space}\0${storageHash}`;
+  const removed = new Set((write.removedSignatures ?? []).map(key));
+  const reported = new Map((write.signaturesNotRemoved ?? []).map((left) => [key(left), left]));
+  const unreported: Pick<SignatureNotRemovedReport, 'reason' | 'next'> =
+    write.removedSignatures === undefined
+      ? { reason: WRITE_DOES_NOT_REMOVE, next: 'db-sign' }
+      : { reason: CHANGED_WHILE_RUNNING, next: 'db-verify' };
+  return given
+    .filter((signature) => !removed.has(key(signature)))
+    .map((signature) => {
+      const left = reported.get(key(signature));
+      return left === undefined
+        ? { ...signature, ...unreported }
+        : { ...left, next: 'db-verify' as const };
+    });
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
@@ -342,6 +384,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     policy,
     databasePolicies,
     expectedDatabasePolicies,
+    leftoverSignatures,
     action,
     contractStoring,
     contractSerializer,
@@ -383,6 +426,9 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     driver,
     perSpaceOptions,
     ...ifDefined('expectedDatabasePolicies', expectedDatabasePolicies),
+    ...(leftoverSignatures === undefined || leftoverSignatures.length === 0
+      ? {}
+      : { leftoverSignatures }),
   });
 
   if (!runnerResult.ok) {
@@ -409,6 +455,8 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     totalOpsPlanned,
     totalOpsExecuted,
     perSpace,
+    removedSignatures: runnerResult.value.removedSignatures ?? [],
+    signaturesNotRemoved: signaturesNotRemoved(leftoverSignatures ?? [], runnerResult.value),
   });
 }
 

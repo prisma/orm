@@ -3277,10 +3277,7 @@ export type RelationNames<
 > = (string extends keyof RelationsOf<TContract, ModelName, NsId>
   ? never
   : {
-      // Filter out relation keys whose type is `never` — those are cross-space
-      // relations (Option B): declared in the contract but non-navigable via
-      // `include`. Emitting the relation as `never` in the `.d.ts` and
-      // excluding it here makes `include('relName')` a compile error.
+      // A relation typed `never` points into another contract space, which queries cannot follow (ADR 226).
       [K in keyof RelationsOf<TContract, ModelName, NsId>]: RelationsOf<
         TContract,
         ModelName,

@@ -141,7 +141,6 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
         expect(await v8('db', 'sign')).toMatchObject({
           spaces: [
             { spaceId: 'app', outcome: 'updated', contract: { storageHash: hashes.upgraded } },
-            { spaceId: 'citext', outcome: 'unchanged' },
           ],
         });
         expect(await v8('db', 'migrate')).toMatchObject({ mode: 'apply', migrations: [] });

@@ -92,7 +92,10 @@ export type {
 } from '../control/control-operation-preview';
 export type {
   ContractSignatureHashes,
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   OperationContext,
+  SignSpacesResult,
   SpaceDatabasePoliciesConflict,
   SpaceSignatureHashConflict,
   SpaceSignConflict,

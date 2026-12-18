@@ -1,5 +1,7 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mapIntegrityViolations } from '../../src/control-api/operations/contract-space-aggregate-loader';
 import { integrityViolationToCheckFailure } from '../../src/utils/integrity-violation-to-check-failure';
 
@@ -111,14 +113,83 @@ describe('mapIntegrityViolations', () => {
 
   it('interpolates the configured migrations dir into layout violation text', () => {
     const error = mapIntegrityViolations(
-      [{ kind: 'orphanSpaceDir', spaceId: 'snapshots' }],
+      [{ kind: 'orphanSpaceDir', spaceId: 'seeds' }],
       'migrations-postgres',
+      new Set(),
     );
     expect(error?.why).toContain('migrations-postgres/');
     expect(error?.fix).toBe(
-      'For a directory no extension declares, declare its extension in `extensions` or remove `migrations-postgres/<space>/`.',
+      "`migrations-postgres/seeds/` is not one of Prisma's folders: Prisma treats every folder under `migrations-postgres/` as belonging to an extension. Move it out of `migrations-postgres/`.",
     );
     expect(error?.why).not.toContain('`migrations/`');
+  });
+
+  describe('a folder of a space no extension declares', () => {
+    let migrationsDir: string;
+
+    beforeEach(async () => {
+      migrationsDir = await mkdtemp(join(tmpdir(), 'map-integrity-pinned-'));
+      await mkdir(join(migrationsDir, 'pgvector', 'refs'), { recursive: true });
+      await writeFile(join(migrationsDir, 'pgvector', 'refs', 'head.json'), '{}');
+      await mkdir(join(migrationsDir, 'seeds'), { recursive: true });
+    });
+
+    afterEach(async () => {
+      await rm(migrationsDir, { recursive: true, force: true });
+    });
+
+    it('says contract emit removes one that holds a head ref, and to move any other by hand', () => {
+      const error = mapIntegrityViolations(
+        [
+          { kind: 'orphanSpaceDir', spaceId: 'pgvector' },
+          { kind: 'orphanSpaceDir', spaceId: 'seeds' },
+        ],
+        migrationsDir,
+        new Set(),
+      );
+      expect(error?.fix).toBe(
+        `\`${migrationsDir}/pgvector/\` belongs to an extension that is no longer in \`extensions\` ("pgvector"). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back. \`${migrationsDir}/seeds/\` is not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move it out of \`${migrationsDir}/\`.`,
+      );
+    });
+
+    it('says an extension still in `extensions` no longer keeps its own migrations, without saying to add it back', () => {
+      const error = mapIntegrityViolations(
+        [{ kind: 'orphanSpaceDir', spaceId: 'pgvector' }],
+        migrationsDir,
+        new Set(['pgvector']),
+      );
+      const check = integrityViolationToCheckFailure(
+        { kind: 'orphanSpaceDir', spaceId: 'pgvector' },
+        migrationsDir,
+        migrationsDir,
+        new Set(['pgvector']),
+      );
+      expect({ fix: error?.fix, why: check.why, actions: check.nextActions.length }).toEqual({
+        fix: `\`${migrationsDir}/pgvector/\` was written by \`{bin} contract emit\` for extension "pgvector", whose package no longer keeps its own migrations. Run \`{bin} contract emit\` in your project to delete it, and commit the deletion.`,
+        why: 'pgvector holds files `{bin} contract emit` wrote for extension "pgvector", whose package no longer keeps its own migrations.',
+        actions: 1,
+      });
+    });
+
+    it('gives migration check the same two remedies', () => {
+      const actions = (spaceId: string) =>
+        integrityViolationToCheckFailure(
+          { kind: 'orphanSpaceDir', spaceId },
+          migrationsDir,
+          migrationsDir,
+          new Set(),
+        ).nextActions;
+      expect({ pinned: actions('pgvector'), other: actions('seeds') }).toMatchObject({
+        pinned: [
+          {
+            label: 'Run `{bin} contract emit` to delete it, then commit the deletion',
+            command: '{bin} contract emit',
+          },
+          {},
+        ],
+        other: [{ label: 'Move the folder out of the migrations folder, or remove it' }],
+      });
+    });
   });
 
   it('names the commands that write a declared pack space when its directory is missing', () => {
@@ -138,9 +209,10 @@ describe('mapIntegrityViolations', () => {
         { kind: 'declaredButUnmigrated', spaceId: 'pgvector' },
       ],
       'migrations',
+      new Set(),
     );
     expect(error?.fix).toBe(
-      'Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. For a directory no extension declares, declare its extension in `extensions` or remove `migrations/<space>/`.',
+      "Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. `migrations/old/` is not one of Prisma's folders: Prisma treats every folder under `migrations/` as belonging to an extension. Move it out of `migrations/`.",
     );
   });
 

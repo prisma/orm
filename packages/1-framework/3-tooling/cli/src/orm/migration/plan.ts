@@ -5,7 +5,11 @@ import { flag } from '@prisma/cli-engine';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { join, resolve } from 'pathe';
-import type { ContractSpaceSeedPhaseRecord } from '../../control-api/operations/contract-space-seed-phase';
+import type {
+  ContractSpaceSeedPhaseRecord,
+  ContractSpaceSeedPhaseResult,
+  RemovedSpaceFolder,
+} from '../../control-api/operations/contract-space-seed-phase';
 import type { MigrationPlanResult } from '../../control-api/operations/migration-plan';
 import { executeMigrationPlanCommand } from '../../control-api/operations/migration-plan';
 import type { DefaultOriginForks } from '../../control-api/operations/plan-resolution';
@@ -19,6 +23,7 @@ import {
   RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
 } from '../../utils/contract-ref-forms';
 import { previewBlockHeader } from '../../utils/formatters/migrations';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { runCommandAction } from '../../utils/next-actions';
 import {
   type CliInvocation,
@@ -32,6 +37,10 @@ import { normalizeError } from '../normalize-error';
 import { type MigrationPlanOutput, migrationPlanOutputOf } from '../output/migration';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { promptPlanQuestions } from '../plan-question-prompt';
+import {
+  removedSpaceFolderBlocks,
+  spaceFolderNotRemovedDiagnostic,
+} from '../removed-space-folders';
 import { appliedStatementBlocks } from '../statement-blocks';
 import { migrationPlanStatementVerbs } from '../statement-verbs';
 import { appMigrationsDirFor, contractPathFor, displayPath, migrationsDirFor } from './paths';
@@ -289,6 +298,9 @@ function planPresentations(inputs: {
   readonly to: string | undefined;
   readonly name: string | undefined;
   readonly invocation: CliInvocation;
+  readonly removedSpaceFolders: readonly RemovedSpaceFolder[];
+  readonly cwd: string;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   return {
     stdout: () => writtenDirs(inputs.document, inputs.migrationsRelative).map((value) => [value]),
@@ -305,6 +317,11 @@ function planPresentations(inputs: {
         ],
       },
       ...planBlocks(inputs.document, inputs.migrationsRelative),
+      ...removedSpaceFolderBlocks(
+        inputs.removedSpaceFolders,
+        inputs.cwd,
+        inputs.configuredExtensionIds,
+      ),
     ],
     json: () => inputs.output,
     next: () =>
@@ -350,6 +367,10 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
     statements: migrationPlanStatementVerbs,
     needs: { config: ormConfigSection },
     handler: async (args, ctx) => {
+      let spaceFolders: Pick<ContractSpaceSeedPhaseResult, 'removed' | 'notRemoved'> = {
+        removed: [],
+        notRemoved: [],
+      };
       const seeded = (record: ContractSpaceSeedPhaseRecord): void => {
         if (record.action !== 'updated') {
           return;
@@ -404,7 +425,12 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
           }),
         },
         Date.now(),
-        { onSeeded: seeded },
+        {
+          onSeeded: seeded,
+          onSpaceFoldersRemoved: (folders) => {
+            spaceFolders = folders;
+          },
+        },
       );
       if (!planned.ok) {
         return notOk(normalizeError(planned.failure));
@@ -417,13 +443,39 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
       });
 
       const contractPath = contractPathFor(ctx.config);
-      const output = migrationPlanOutputOf(planned.value);
+      const output = {
+        ...migrationPlanOutputOf(planned.value),
+        ...(spaceFolders.removed.length === 0
+          ? {}
+          : {
+              removedSpaceFolders: spaceFolders.removed.map(({ spaceId, path }) => ({
+                spaceId,
+                path,
+              })),
+            }),
+      };
       return ok(
         ctx.present(
-          { data: output, diagnostics: planDiagnostics(planned.value) },
+          {
+            data: output,
+            diagnostics: [
+              ...planDiagnostics(planned.value),
+              ...spaceFolders.notRemoved.map((folder) =>
+                spaceFolderNotRemovedDiagnostic(
+                  folder,
+                  ctx.cwd,
+                  configuredExtensionIdsOf(ctx.config.extensions),
+                  cliInvocation(ctx, undefined),
+                ),
+              ),
+            ],
+          },
           planPresentations({
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
             document: planned.value,
             output,
+            removedSpaceFolders: spaceFolders.removed,
+            cwd: ctx.cwd,
             contractPath:
               contractPath === undefined ? '(unset)' : displayPath(contractPath, ctx.cwd),
             appMigrationsRelative: displayPath(appMigrationsDirFor(ctx.config), ctx.cwd),

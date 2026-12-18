@@ -150,6 +150,26 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     expect(signature!.storageHash).toBe('core');
   });
 
+  it('deleteSignature deletes a row only while it holds the hash given', {
+    timeout: testTimeout,
+  }, async () => {
+    await adapter.initSignature(driver!, 'pgvector', { storageHash: 'core', profileHash: 'prof' });
+    await adapter.initSignature(driver!, 'app', { storageHash: 'app-core', profileHash: 'prof' });
+
+    const stale = await adapter.deleteSignature(driver!, 'pgvector', 'other');
+    const matched = await adapter.deleteSignature(driver!, 'pgvector', 'core');
+    const absent = await adapter.deleteSignature(driver!, 'pgvector', 'core');
+
+    expect({
+      stale,
+      matched,
+      absent,
+      left: [...(await adapter.readAllSignatures(driver!)).keys()].filter(
+        (space) => space !== '_prisma',
+      ),
+    }).toEqual({ stale: false, matched: true, absent: false, left: ['app'] });
+  });
+
   async function recordedPolicies(): Promise<readonly unknown[]> {
     const result = await driver!.query<{ policies: unknown }>('select policies from prisma.config');
     return result.rows.map((row) => row.policies);

@@ -1,0 +1,16 @@
+// use prisma-8
+
+namespace public {
+  model Task {
+    id   Uuid   @id @default(sql`gen_random_uuid()`)
+    type String
+    @@discriminator(type)
+    @@map("task")
+  }
+
+  model Bug {
+    ownerId Uuid?
+    owner   supabase:auth.AuthUser? @relation(fields: [ownerId], references: [id])
+    @@base(Task, "bug")
+  }
+}

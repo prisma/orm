@@ -140,22 +140,15 @@ function load(extensions: readonly SqlControlExtensionDescriptor<'postgres'>[]) 
 }
 
 describe('loading packs that declare entities unique across namespaces', () => {
-  it('accepts packs that declare different extensions', () => {
+  it('refuses a pack that declares an extension in the unbound namespace', () => {
     expect(() =>
-      load([
-        pack('pgvector', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } }),
-        pack('postgis', { [UNBOUND_NAMESPACE_ID]: { extension: ['postgis'] } }),
-      ]),
-    ).not.toThrow();
-  });
-
-  it('refuses a pack that declares an extension in a named namespace', () => {
-    expect(() => load([pack('pgvector', { extensions: { extension: ['vector'] } })])).toThrow(
-      'Extension pack "pgvector" declares extension "vector" in namespace "extensions". A pack declares each extension in namespace "unbound", so the connection\'s search path finds it.',
+      load([pack('pgvector', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } })]),
+    ).toThrow(
+      'The extension package "pgvector" (version 0.0.1) in your extensions list declares the database extension "vector" in its contract, but Prisma expects your contract to declare each database extension and an extension package to declare none. Upgrade the package that provides "pgvector" to a version that does not declare it, such as the one released with your prisma version, and add `namespace unbound { extension vector {} }` to your contract, which keeps the extension wherever the search path finds it, as the package did, or `extension vector {}` to put it in your default namespace.',
     );
   });
 
-  it('names the pack, the entity and the namespace in its meta', () => {
+  it('refuses a pack that declares an extension in a named namespace', () => {
     expect(() => load([pack('pgvector', { extensions: { extension: ['vector'] } })])).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
@@ -167,34 +160,9 @@ describe('loading packs that declare entities unique across namespaces', () => {
         },
       }),
     );
-    expect(() =>
-      load([
-        pack('pgvector', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } }),
-        pack('vector-copy', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } }),
-      ]),
-    ).toThrow(
-      expect.objectContaining({
-        meta: {
-          entityKind: 'extension',
-          entityName: 'vector',
-          packIds: ['pgvector', 'vector-copy'],
-        },
-      }),
-    );
   });
 
-  it('refuses two packs that declare the same extension', () => {
-    expect(() =>
-      load([
-        pack('pgvector', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } }),
-        pack('vector-copy', { [UNBOUND_NAMESPACE_ID]: { extension: ['vector'] } }),
-      ]),
-    ).toThrow(
-      'Extension packs "pgvector" and "vector-copy" both declare extension "vector". Each extension can be declared by one contract space only; compose only one of these packs.',
-    );
-  });
-
-  it('accepts two packs that declare the same entity of a kind unique per namespace only', () => {
+  it('accepts packs that declare entities of a kind unique per namespace only', () => {
     expect(() =>
       load([
         pack('supabase', { [UNBOUND_NAMESPACE_ID]: { role: ['authenticated'] } }),

@@ -33,6 +33,7 @@ The emitter validates extension usage against pack-provided (or core-convention)
 - A pack owns exactly one namespace and must not collide with core or another pack
 - Field attribute form: `@<ns>.<attr>(args?)`
 - Model attribute form: `@@<ns>.<attr>(args?)`
+- A qualified name `a.B` resolves in the nearest namespace named `a` that has a member `B`; a block, model or empty namespace of the same name, such as `extension postgis {}`, does not hide a package's namespace. When no namespace `a` has `B`, the nearest namespace `a` reports `B` as missing.
 
 ### Syntax examples
 

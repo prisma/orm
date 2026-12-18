@@ -2305,18 +2305,6 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-extensions/pgvector/src/contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/pgvector/src/contract-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
       "glob": "packages/3-extensions/pgvector/src/exports/column-types.ts",
       "domain": "extensions",
       "layer": "adapters",
@@ -2359,18 +2347,6 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-extensions/citext/src/contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/citext/src/contract-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
       "glob": "packages/3-extensions/citext/src/exports/column-types.ts",
       "domain": "extensions",
       "layer": "adapters",
@@ -2390,18 +2366,6 @@
     },
     {
       "glob": "packages/3-extensions/postgis/src/types/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/postgis/src/contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/postgis/src/contract-types.ts",
       "domain": "extensions",
       "layer": "adapters",
       "plane": "shared"

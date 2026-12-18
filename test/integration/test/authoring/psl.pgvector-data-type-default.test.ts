@@ -6,8 +6,6 @@ import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvector from '@internal/extension-pgvector/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
-import { materialiseMigrationPackage } from '@internal/migration-tools/test';
 import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
@@ -23,30 +21,9 @@ import { createIntegrationTestDir } from '../utils/cli-test-helpers';
 
 const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: false };
 
-/**
- * Materialise pgvector's pinned contract-space artifacts under
- * `<projectRoot>/migrations/pgvector/...` so the per-space db init
- * flow (sub-spec § 6) can read its head ref + baseline migration.
- *
- * Db init requires a `migrationsDir` whenever any extension publishes
- * a contract space because the apply path reads the user repo, not the
- * descriptor.
- */
-async function materialisePgvectorPinnedArtifacts(projectRoot: string): Promise<string> {
+function createMigrationsDir(projectRoot: string): string {
   const migrationsDir = join(projectRoot, 'migrations');
   mkdirSync(migrationsDir, { recursive: true });
-  const space = pgvector.contractSpace;
-  if (!space) {
-    throw new Error('pgvector descriptor must declare a contractSpace');
-  }
-  await emitContractSpaceArtifacts(migrationsDir, 'pgvector', {
-    contract: space.contractJson,
-    contractDts: '// rendered .d.ts for pgvector contract space\nexport interface Contract {}\n',
-    headRef: { hash: space.headRef.hash, invariants: [...space.headRef.invariants] },
-  });
-  for (const migration of space.migrations) {
-    await materialiseMigrationPackage(join(migrationsDir, 'pgvector'), migration);
-  }
   return migrationsDir;
 }
 
@@ -83,6 +60,8 @@ describe(
         writeFileSync(
           schemaPath,
           `// use prisma-8
+
+extension vector {}
 
 model Document {
   id Int @id @default(autoincrement())
@@ -139,7 +118,7 @@ model Document {
           value: [0.5, 0.25, 0.125],
         });
 
-        const migrationsDir = await materialisePgvectorPinnedArtifacts(testDir);
+        const migrationsDir = createMigrationsDir(testDir);
 
         await withDevDatabase(async ({ connectionString }) => {
           const client = createControlClient({

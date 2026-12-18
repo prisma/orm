@@ -6,6 +6,7 @@ import type {
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
+  LeftoverSignature,
   SchemaDiffIssue,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -19,6 +20,8 @@ import {
   requireHeadRef,
 } from '@internal/migration-tools/aggregate-planning';
 import {
+  type SignaturesOutsideAggregate,
+  signaturesOutsideAggregate,
   type VerifierOutput,
   verifyMigration,
 } from '@internal/migration-tools/aggregate-verification';
@@ -103,12 +106,14 @@ export interface ExecuteDbVerifySuccess {
   readonly appSpaceId: string;
   /**
    * Per-space signature drift the verifier found — a hash mismatch, missing
-   * invariants, an orphan signature row — as the violation envelope. The check
+   * invariants, a signature of a space outside the aggregate whose contract the repository does not hold — as the violation envelope. The check
    * completed and this is its verdict, so it rides the success value: callers
    * settle it as a finding, while the failure lane stays reserved for a check
    * that could not run (loader violations, introspection failure).
    */
   readonly signatureDrift: CliStructuredError | null;
+  /** Signatures of spaces the project no longer has, which the next command that writes signatures removes. They are not drift. Empty when the signature check was skipped. */
+  readonly leftoverSignatures: readonly LeftoverSignature[];
 }
 
 export type ExecuteDbVerifyResult = Result<ExecuteDbVerifySuccess, CliStructuredError>;
@@ -169,12 +174,21 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
     ...ifDefined('classifySubjectGranularity', classifySubjectGranularity),
     ...ifDefined('classifyEntityKind', classifyEntityKind),
   });
+  const outside = skipSignature
+    ? { leftover: [], orphan: [] }
+    : await signaturesOutsideAggregate({
+        aggregate,
+        signatures: signaturesBySpaceId,
+        migrationsDir: options.migrationsDir,
+      });
   return finaliseVerifyResult({
     verifyResult,
     aggregate,
     skipSignature,
+    outside,
     onProgress,
     migrationsDir: options.migrationsDir,
+    signatureLocation: familyInstance.signatureLocation,
     prismaContractSpaceFinding:
       skipSignature || options.prismaContractSpace === undefined
         ? null
@@ -331,8 +345,10 @@ function finaliseVerifyResult(args: {
     readonly extensions: ReadonlyArray<{ readonly spaceId: string }>;
   };
   skipSignature: boolean;
+  outside: SignaturesOutsideAggregate;
   onProgress: OnControlProgress | undefined;
   migrationsDir: string;
+  signatureLocation: string;
   prismaContractSpaceFinding: CliStructuredError | null;
   invocation: CliInvocation | undefined;
 }): ExecuteDbVerifyResult {
@@ -355,9 +371,13 @@ function finaliseVerifyResult(args: {
     ? null
     : (mapSignatureCheckFailures(
         aggregate.app.spaceId,
-        verifyResult.value.signatureCheck,
+        {
+          perSpace: verifyResult.value.signatureCheck.perSpace,
+          orphanSignatures: args.outside.orphan,
+        },
         migrationsDir,
         invocation,
+        args.signatureLocation,
       ) ?? args.prismaContractSpaceFinding);
   emitVerifySpan(onProgress, signatureDrift === null ? 'spanEndOk' : 'spanEndError');
   return ok({
@@ -366,6 +386,7 @@ function finaliseVerifyResult(args: {
     spaceOrder: [aggregate.app.spaceId, ...aggregate.extensions.map((e) => e.spaceId)],
     appSpaceId: aggregate.app.spaceId,
     signatureDrift,
+    leftoverSignatures: args.outside.leftover,
   });
 }
 

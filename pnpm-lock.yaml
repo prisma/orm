@@ -3511,9 +3511,6 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/framework-components
-      '@internal/migration-tools':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../1-framework/3-tooling/migration
       '@internal/sql-contract':
         specifier: workspace:8.0.0-rc.29
         version: link:../../2-sql-family/1-core/contract
@@ -3530,9 +3527,6 @@ importers:
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/2-adapter
-      '@internal/cli':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../1-framework/3-tooling/cli
       '@internal/driver-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/3-driver
@@ -3542,12 +3536,6 @@ importers:
       '@internal/postgres-codec-testkit':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/4-codec-testkit
-      '@internal/sql-contract-ts':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../2-sql-family/2-authoring/contract-ts
-      '@prisma/cli-engine':
-        specifier: 0.12.4
-        version: 0.12.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../test/utils
@@ -3609,9 +3597,6 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/framework-components
-      '@internal/migration-tools':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../1-framework/3-tooling/migration
       '@internal/sql-contract':
         specifier: workspace:8.0.0-rc.29
         version: link:../../2-sql-family/1-core/contract
@@ -3643,12 +3628,12 @@ importers:
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/2-adapter
-      '@internal/cli':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../1-framework/3-tooling/cli
       '@internal/driver-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/3-driver
+      '@internal/migration-tools':
+        specifier: workspace:8.0.0-rc.29
+        version: link:../../1-framework/3-tooling/migration
       '@internal/operations':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/operations
@@ -3658,12 +3643,6 @@ importers:
       '@internal/postgres-codec-testkit':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/4-codec-testkit
-      '@internal/sql-contract-ts':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../2-sql-family/2-authoring/contract-ts
-      '@prisma/cli-engine':
-        specifier: 0.12.4
-        version: 0.12.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../test/utils
@@ -3697,9 +3676,6 @@ importers:
       '@internal/framework-components':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/framework-components
-      '@internal/migration-tools':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../1-framework/3-tooling/migration
       '@internal/sql-contract':
         specifier: workspace:8.0.0-rc.29
         version: link:../../2-sql-family/1-core/contract
@@ -3731,21 +3707,12 @@ importers:
       '@internal/adapter-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/2-adapter
-      '@internal/cli':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../1-framework/3-tooling/cli
       '@internal/operations':
         specifier: workspace:8.0.0-rc.29
         version: link:../../1-framework/1-core/operations
       '@internal/postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../../3-targets/postgres/9-facade
-      '@internal/sql-contract-ts':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../../2-sql-family/2-authoring/contract-ts
-      '@prisma/cli-engine':
-        specifier: 0.12.4
-        version: 0.12.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@repo/test-utils':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../test/utils
@@ -5967,9 +5934,6 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../orm-target-postgres
-      '@prisma/orm-toolchain':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../orm-toolchain
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../0-config/tsconfig
@@ -6004,9 +5968,6 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../orm-target-postgres
-      '@prisma/orm-toolchain':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../orm-toolchain
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../0-config/tsconfig
@@ -6528,9 +6489,6 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.29
         version: link:../orm-target-postgres
-      '@prisma/orm-toolchain':
-        specifier: workspace:8.0.0-rc.29
-        version: link:../orm-toolchain
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.29
         version: link:../../../0-config/tsconfig
