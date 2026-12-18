@@ -26,6 +26,11 @@ test('each gated method is a function on a contract that lists its key', () => {
   expectTypeOf(db.public.users.delete().returning).toBeFunction();
   expectTypeOf(db.public.users.lateralJoin).toBeFunction();
   expectTypeOf(db.public.users.outerLateralJoin).toBeFunction();
+  expectTypeOf(db.public.users.outerFullJoin).toBeFunction();
+  expectTypeOf(
+    db.public.users.innerJoin(db.public.posts, (f, fns) => fns.eq(f.users.id, f.posts.user_id))
+      .outerFullJoin,
+  ).toBeFunction();
 });
 
 test('each gated method is never on a contract that lists no capability', () => {
@@ -38,6 +43,12 @@ test('each gated method is never on a contract that lists no capability', () => 
   expectTypeOf(noCapabilities.public.users.delete().returning).toBeNever();
   expectTypeOf(noCapabilities.public.users.lateralJoin).toBeNever();
   expectTypeOf(noCapabilities.public.users.outerLateralJoin).toBeNever();
+  expectTypeOf(noCapabilities.public.users.outerFullJoin).toBeNever();
+  expectTypeOf(
+    noCapabilities.public.users.innerJoin(noCapabilities.public.posts, (f, fns) =>
+      fns.eq(f.users.id, f.posts.user_id),
+    ).outerFullJoin,
+  ).toBeNever();
 });
 
 test('each gated method is never on a contract whose list of keys the type does not know', () => {
@@ -46,4 +57,5 @@ test('each gated method is never on a contract whose list of keys the type does 
   expectTypeOf(unknownCapabilities.public.users.select('id').distinctOn).toBeNever();
   expectTypeOf(unknownCapabilities.public.users.insert(row).returning).toBeNever();
   expectTypeOf(unknownCapabilities.public.users.lateralJoin).toBeNever();
+  expectTypeOf(unknownCapabilities.public.users.outerFullJoin).toBeNever();
 });

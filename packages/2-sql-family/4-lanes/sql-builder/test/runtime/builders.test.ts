@@ -616,6 +616,24 @@ describe('lateral joins', () => {
       '`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`',
     );
   });
+
+  it('outerFullJoin throws without capability', () => {
+    const d = dbNoCapabilities();
+    const users = d.public.users as unknown as { outerFullJoin(other: unknown, on: unknown): void };
+    expect(() => users.outerFullJoin(d.public.posts, () => undefined)).toThrow(
+      '`outerFullJoin()` is unavailable: your contract declares no dependency on `db.fullJoin`',
+    );
+  });
+
+  it('outerFullJoin after another join throws without capability', () => {
+    const d = dbNoCapabilities();
+    const joined = d.public.users.innerJoin(d.public.posts, (f, fns) =>
+      fns.eq(f.users.id, f.posts.user_id),
+    ) as unknown as { outerFullJoin(other: unknown, on: unknown): void };
+    expect(() => joined.outerFullJoin(d.public.profiles, () => undefined)).toThrow(
+      '`outerFullJoin()` is unavailable: your contract declares no dependency on `db.fullJoin`',
+    );
+  });
 });
 
 describe('subquery as join source', () => {
