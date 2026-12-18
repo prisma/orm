@@ -21,6 +21,7 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type LeftoverSignature,
   type MigrationOperationPolicy,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
@@ -147,6 +148,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     readonly driver: Driver;
     readonly perSpaceOptions: ReadonlyArray<Options>;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const { driver, perSpaceOptions, expectedDatabasePolicies } = options;
     if (perSpaceOptions.length === 0) return ok({ perSpaceResults: [] });
@@ -168,7 +170,13 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           );
           if (!policiesCheck.ok) return notOk(withDatabaseUnchanged(policiesCheck.failure, true));
         }
-        return this.#applySpaces(driver, perSpaceOptions);
+        const applied = await this.#applySpaces(driver, perSpaceOptions);
+        if (!applied.ok) return applied;
+        const removedSignatures = await this.#removeLeftoverSignatures(
+          driver,
+          options.leftoverSignatures ?? [],
+        );
+        return ok({ ...applied.value, removedSignatures });
       },
       (result) => result.ok,
     );
@@ -495,6 +503,24 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       }
     }
     return okVoid();
+  }
+
+  /** Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. */
+  async #removeLeftoverSignatures(
+    driver: Driver,
+    signatures: readonly LeftoverSignature[],
+  ): Promise<readonly LeftoverSignature[]> {
+    if (signatures.length === 0) return [];
+    await driver.query('START TRANSACTION');
+    let removed: readonly LeftoverSignature[];
+    try {
+      removed = await this.family.removeLeftoverSignatures({ driver, signatures });
+    } catch (error) {
+      await driver.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+    await driver.query('COMMIT');
+    return removed;
   }
 
   /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the signature write has. */

@@ -179,6 +179,25 @@ export async function compareAndSwapSignatureRow(
   return true;
 }
 
+/** Deletes the signature row of `space` while its storage hash is `storageHash`, and says whether it did. Run it in a transaction: the row is locked while it is checked. */
+export async function deleteSignatureRow(
+  driver: Driver,
+  space: string,
+  storageHash: string,
+): Promise<boolean> {
+  const { rows } = await driver.query(
+    `SELECT core_hash FROM ${SIGNATURES} WHERE space = ? FOR UPDATE`,
+    [space],
+  );
+  const [row] = rows;
+  if (row === undefined || row['core_hash'] !== storageHash) return false;
+  await driver.query(`DELETE FROM ${SIGNATURES} WHERE space = ? AND core_hash = ?`, [
+    space,
+    storageHash,
+  ]);
+  return true;
+}
+
 /** Appends a ledger entry for `space`. */
 export async function insertLedgerRow(
   driver: Driver,

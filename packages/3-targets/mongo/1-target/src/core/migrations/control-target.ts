@@ -7,9 +7,11 @@ import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import type {
   MongoControlAdapter,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import {
   isPrismaContractSpace,
+  type LeftoverSignature,
   type MigrationRunner,
   type MigrationRunnerFailure,
   type MigrationRunnerPerSpaceSuccessValue,
@@ -72,16 +74,17 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
 });
 
 /**
- * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma contract space is left out: the user's policies do not govern its migrations.
+ * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; a space whose leftover signature the run removed has none; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma contract space is left out: the user's policies do not govern its migrations.
  */
 function signatureMovedByAnotherRun(
   before: ReadonlyMap<string, ContractSignatureRecord>,
   after: ReadonlyMap<string, ContractSignatureRecord>,
-  leftAt: ReadonlyMap<string, string>,
+  leftAt: ReadonlyMap<string, string | null>,
 ): MigrationRunnerFailure | undefined {
   for (const space of new Set([...before.keys(), ...after.keys()])) {
     if (isPrismaContractSpace(space)) continue;
-    const expected = leftAt.get(space) ?? before.get(space)?.storageHash ?? null;
+    const left = leftAt.get(space);
+    const expected = left === undefined ? (before.get(space)?.storageHash ?? null) : left;
     const found = after.get(space)?.storageHash ?? null;
     if (expected === found) continue;
     return migrationRunnerFailure(
@@ -99,6 +102,21 @@ function signatureMovedByAnotherRun(
     );
   }
   return undefined;
+}
+
+/** Removes each leftover signature, while it holds the hash given, after the last space; never the Prisma contract space's. */
+async function removeLeftoverSignatures(
+  prismaCollectionOps: PrismaCollectionOperations,
+  signatures: readonly LeftoverSignature[],
+): Promise<readonly LeftoverSignature[]> {
+  const removed: LeftoverSignature[] = [];
+  for (const signature of signatures) {
+    if (isPrismaContractSpace(signature.space)) continue;
+    if (await prismaCollectionOps.deleteSignature(signature.space, signature.storageHash)) {
+      removed.push(signature);
+    }
+  }
+  return removed;
 }
 
 /** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a collection reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
@@ -192,6 +210,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           driver,
           perSpaceOptions,
           expectedDatabasePolicies,
+          leftoverSignatures,
         }): Promise<MigrationRunnerResult> {
           ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
           const writesPolicies = perSpaceOptions.some(
@@ -244,17 +263,28 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             changedDatabase ||= spaceChanged;
             perSpaceResults.push({ space, value });
           }
+          let removedSignatures: readonly LeftoverSignature[] = [];
+          if (perSpaceOptions.length > 0 && leftoverSignatures !== undefined) {
+            cachedDeps ??= family.createRunnerDependencies({ driver });
+            removedSignatures = await removeLeftoverSignatures(
+              cachedDeps.prismaCollectionOps,
+              leftoverSignatures,
+            );
+          }
           if (signaturesBefore !== undefined) {
             const moved = signatureMovedByAnotherRun(
               signaturesBefore,
               await family.readAllSignatures({ driver }),
-              new Map(
-                perSpaceOptions.map(({ space, plan }) => [space, plan.destination.storageHash]),
-              ),
+              new Map<string, string | null>([
+                ...perSpaceOptions.map(
+                  ({ space, plan }) => [space, plan.destination.storageHash] as const,
+                ),
+                ...removedSignatures.map(({ space }) => [space, null] as const),
+              ]),
             );
             if (moved !== undefined) return notOk(withDatabaseUnchanged(moved, false));
           }
-          return ok({ perSpaceResults });
+          return ok({ perSpaceResults, removedSignatures });
         },
       };
       return runner;

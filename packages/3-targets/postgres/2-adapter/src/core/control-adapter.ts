@@ -720,6 +720,20 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     return true;
   }
 
+  async deleteSignature(
+    driver: SqlControlDriverInstance<'postgres'>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean> {
+    const query = signatures
+      .delete()
+      .where(signatures.space.eq(space).and(signatures.core_hash.eq(storageHash)))
+      .returning(signatures.space)
+      .build();
+    const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
+    return rows.length > 0;
+  }
+
   /** The database's policies are the one row of `prisma.config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'postgres'>,

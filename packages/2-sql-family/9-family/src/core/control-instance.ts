@@ -30,6 +30,7 @@ import type {
   PslContractInferCapable,
   SchemaDiffIssue,
   SchemaViewCapable,
+  SignSpacesResult,
   SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
@@ -39,6 +40,8 @@ import {
   APP_SPACE_ID,
   compareDatabasePolicies,
   type DatabasePolicies,
+  isPrismaContractSpace,
+  type LeftoverSignature,
   SchemaTreeNode,
   sameContractSignatureHashes,
   VERIFY_CODE_SIGNATURE_MISMATCH,
@@ -313,6 +316,14 @@ export interface SqlControlFamilyInstance
     readonly expectedFrom: string;
     readonly destination: ContractSignatureDestination;
   }): Promise<boolean>;
+
+  /**
+   * Removes each of `signatures` while it still holds the storage hash given, and never the Prisma contract space's, and returns those it removed. A migration runner calls it after the last signature it writes, under its signature lock and in that write's transaction. See `SqlControlAdapter.deleteSignature`.
+   */
+  removeLeftoverSignatures(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly signatures: readonly LeftoverSignature[];
+  }): Promise<readonly LeftoverSignature[]>;
 
   /**
    * Records the database's policies without signing any space, as a run that changes only the policies does. See `SqlControlAdapter.recordDatabasePolicies`.
@@ -772,29 +783,48 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     };
   };
 
+  const removeLeftoverSignatures = async (
+    controlAdapter: SqlControlAdapter<string>,
+    driver: SqlControlDriverInstance<string>,
+    signatures: readonly LeftoverSignature[],
+  ): Promise<readonly LeftoverSignature[]> => {
+    const removed: LeftoverSignature[] = [];
+    for (const signature of signatures) {
+      if (isPrismaContractSpace(signature.space)) continue;
+      if (await controlAdapter.deleteSignature(driver, signature.space, signature.storageHash)) {
+        removed.push(signature);
+      }
+    }
+    return removed;
+  };
+
   const signSpaces = async (
     driver: SqlControlDriverInstance<string>,
     spaces: readonly SpaceToSign[],
     expectedDatabasePolicies: DatabasePolicies | undefined,
-  ): Promise<readonly SpaceSignOutcome[]> => {
+    leftoverSignatures: readonly LeftoverSignature[],
+  ): Promise<SignSpacesResult> => {
     if (spaces.length === 0) {
-      return [];
+      return { outcomes: [], removedSignatures: [] };
     }
     const controlAdapter = getControlAdapter();
-    const writeSignatures = async (): Promise<readonly SpaceSignOutcome[]> => {
+    const writeSignatures = async (): Promise<SignSpacesResult> => {
       if (expectedDatabasePolicies !== undefined) {
         const conflict = await databasePoliciesConflict(
           controlAdapter,
           driver,
           expectedDatabasePolicies,
         );
-        if (conflict !== undefined) return [conflict];
+        if (conflict !== undefined) return { outcomes: [conflict], removedSignatures: [] };
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of spaces) {
         outcomes.push(await signSpace(controlAdapter, driver, space));
       }
-      return outcomes;
+      const removedSignatures = outcomes.some((outcome) => outcome.status === 'conflict')
+        ? []
+        : await removeLeftoverSignatures(controlAdapter, driver, leftoverSignatures);
+      return { outcomes, removedSignatures };
     };
     if (controlAdapter.holdSignatureLock === undefined) {
       return controlAdapter.withTransaction(driver, async () => {
@@ -1010,8 +1040,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly driver: SqlControlDriverInstance<string>;
       readonly spaces: readonly SpaceToSign[];
       readonly expectedDatabasePolicies?: DatabasePolicies;
-    }): Promise<readonly SpaceSignOutcome[]> {
-      return signSpaces(options.driver, options.spaces, options.expectedDatabasePolicies);
+      readonly leftoverSignatures?: readonly LeftoverSignature[];
+    }): Promise<SignSpacesResult> {
+      return signSpaces(
+        options.driver,
+        options.spaces,
+        options.expectedDatabasePolicies,
+        options.leftoverSignatures ?? [],
+      );
+    },
+    async removeLeftoverSignatures(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+      readonly signatures: readonly LeftoverSignature[];
+    }): Promise<readonly LeftoverSignature[]> {
+      return removeLeftoverSignatures(getControlAdapter(), options.driver, options.signatures);
     },
     async readSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;

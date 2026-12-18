@@ -376,6 +376,21 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return docs.length > 0;
   }
 
+  async deleteSignature(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean> {
+    const docs = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match((f) => f.storageHash.eq(storageHash))
+        .findOneAndDelete(),
+    );
+    return docs.length > 0;
+  }
+
   async recordDatabasePolicies(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     policies: DatabasePolicies,
@@ -562,6 +577,8 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           this.initSignature(controlDriver, space, destination),
         updateSignature: (space, expected, destination) =>
           this.updateSignature(controlDriver, space, expected, destination),
+        deleteSignature: (space, storageHash) =>
+          this.deleteSignature(controlDriver, space, storageHash),
         recordDatabasePolicies: (policies, checkedPolicies) =>
           this.recordDatabasePolicies(controlDriver, policies, checkedPolicies),
         writeLedgerEntries: (space, startedFrom, entries) =>

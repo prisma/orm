@@ -21,7 +21,7 @@ import type {
   ControlDriverInstance,
   ControlFamilyInstance,
 } from './control-instances';
-import type { OperationContext } from './control-operation-results';
+import type { LeftoverSignature, OperationContext } from './control-operation-results';
 import type { DatabaseCapabilitiesNotProvided } from './database-capabilities-not-provided';
 import type { DatabasePolicies } from './database-policies';
 import type {
@@ -365,6 +365,8 @@ export interface MigrationRunnerSuccessValue {
     readonly space: string;
     readonly value: MigrationRunnerPerSpaceSuccessValue;
   }>;
+  /** The leftover signatures the run removed; see {@link MigrationRunner.execute}'s `leftoverSignatures`. Absent from a runner that removes none. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
 }
 
 /**
@@ -825,6 +827,10 @@ export interface MigrationRunner<
      * space's signature and fails the run as a concurrent change when they differ.
      */
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    /**
+     * Signatures of spaces the project no longer has. When the run applies at least one space and succeeds, the runner removes each after the last space's signature write, under its signature lock, and in the apply's transaction where it has one, while it still holds the storage hash given. It never removes the Prisma contract space's signature. A failed run removes none.
+     */
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult>;
 }
 

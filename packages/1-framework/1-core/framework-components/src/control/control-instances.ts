@@ -13,7 +13,8 @@ import type {
 } from '../shared/framework-components';
 import type { MigrationPlanOperation } from './control-migration-types';
 import type {
-  SpaceSignOutcome,
+  LeftoverSignature,
+  SignSpacesResult,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
@@ -84,7 +85,11 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
      * The database's policies as the caller read them when it checked the signature. The family compares them with the database's config before it writes any signature, under its lock where it has one, and writes the application space's signature only while it still records them. When they no longer hold it returns a `databasePolicies` conflict for the application space and signs nothing further.
      */
     readonly expectedDatabasePolicies?: DatabasePolicies;
-  }): Promise<readonly SpaceSignOutcome[]>;
+    /**
+     * Signatures of spaces the project no longer has. After its writes succeed, and only when it signed every space without a conflict, the family removes each under the same lock, and in the same transaction where it writes them all in one, while it still holds the storage hash given. It never removes the Prisma contract space's signature.
+     */
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
+  }): Promise<SignSpacesResult>;
 
   /**
    * Reads the contract signature for `space` from the database: that space's signature. Read the database's policies with {@link readDatabaseConfig}; a signature does not carry them. Returns
