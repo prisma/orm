@@ -6,6 +6,9 @@
 // none. Post's `createdAt` has that codec without null. Tag's `labels` is a
 // list of text values, and its `notes` a list of text values that may be null.
 // Tag's `addresses` is a list of value objects, stored as one jsonb value.
+//
+// Seat declares a unique index over (row, number), a partial unique index over
+// venue and a plain index over code, for the conflict targets of conflictOn.
 
 type Address {
   street String
@@ -52,4 +55,17 @@ model Tag {
   addresses Address[]
 
   @@map("tags")
+}
+
+model Seat {
+  id     Int @id
+  row    Int
+  number Int
+  venue  Int
+  code   Int
+
+  @@index([row, number], unique: true)
+  @@index([venue], unique: true, where: sql`venue > 0`)
+  @@index([code])
+  @@map("seats")
 }

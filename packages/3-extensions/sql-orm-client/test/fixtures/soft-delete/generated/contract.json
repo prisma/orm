@@ -12,6 +12,10 @@
       "model": "Post",
       "namespace": "public"
     },
+    "seats": {
+      "model": "Seat",
+      "namespace": "public"
+    },
     "tags": {
       "model": "Tag",
       "namespace": "public"
@@ -194,6 +198,67 @@
               },
               "namespaceId": "public",
               "table": "posts"
+            }
+          },
+          "Seat": {
+            "fields": {
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "number": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "row": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "venue": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "code": {
+                  "column": "code"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "number": {
+                  "column": "number"
+                },
+                "row": {
+                  "column": "row"
+                },
+                "venue": {
+                  "column": "venue"
+                }
+              },
+              "namespaceId": "public",
+              "table": "seats"
             }
           },
           "Tag": {
@@ -469,6 +534,70 @@
               },
               "uniques": []
             },
+            "seats": {
+              "columns": {
+                "code": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "number": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "row": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "venue": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "code"
+                  ],
+                  "name": "seats_code_idx_8e43b86b",
+                  "prefix": "seats_code_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "row",
+                    "number"
+                  ],
+                  "name": "seats_row_number_idx_1607af87",
+                  "prefix": "seats_row_number_idx",
+                  "unique": true
+                },
+                {
+                  "columns": [
+                    "venue"
+                  ],
+                  "name": "seats_venue_idx_3cd4512c",
+                  "prefix": "seats_venue_idx",
+                  "unique": true,
+                  "where": "venue > 0"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "tags": {
               "checks": [
                 {
@@ -573,7 +702,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "78932de7075af8eea520adad4007725e1468b6dc041f3a50b16644f52bfe96a6"
+    "storageHash": "211f89d26c98e408fa7e5e2997a35af87a52937f391fe9762b381784e0ab9f41"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",
