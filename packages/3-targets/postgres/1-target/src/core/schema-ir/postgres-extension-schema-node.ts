@@ -7,7 +7,7 @@ import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { postgresError } from '../errors';
-import { PRISMA_TABLE_SCHEMAS } from '../prisma-tables';
+import { PRISMA_TABLE_SCHEMAS, PRISMA_TABLES_SCHEMA } from '../prisma-tables';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
 /**
@@ -152,6 +152,12 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
 
 type InstalledLocation = Extract<PostgresExtensionLocation, { readonly kind: 'installed' }>;
 
+function reservedSchemaReason(schemaName: string): string {
+  return schemaName === PRISMA_TABLES_SCHEMA
+    ? `PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection's search path, which is "${schemaName}" when the connecting role is named "${schemaName}"`
+    : 'An earlier Prisma release installed it there';
+}
+
 /** What is wrong with where an extension declared in the unbound namespace is installed, and what fixes it; `undefined` when it is where the declaration wants it. */
 export function unboundMisplacement(
   extensionName: string,
@@ -159,7 +165,7 @@ export function unboundMisplacement(
 ): { readonly problem: string; readonly fix: string } | undefined {
   if (PRISMA_TABLE_SCHEMAS.has(location.schemaName)) {
     return {
-      problem: `is installed in schema "${location.schemaName}", which is reserved for Prisma's own tables. PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection's search path, which is "${location.schemaName}" when the connecting role is named "${location.schemaName}"`,
+      problem: `is installed in schema "${location.schemaName}", which is reserved for Prisma's own tables. ${reservedSchemaReason(location.schemaName)}`,
       fix: `Declare it outside namespace unbound, for example \`extension ${extensionName} {}\` for schema public. Then move it: \`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: '${extensionName}', schema: 'public' })\` to the operations of the migration \`prisma migration plan\` writes, run that file with node, and run \`prisma db migrate\`. PostgreSQL cannot move an extension that is not relocatable, such as postgis: save the data of the columns that use its types with pg_dump, run DROP EXTENSION "${extensionName}" CASCADE, which drops those columns, then CREATE EXTENSION "${extensionName}" WITH SCHEMA public, and restore the data.`,
     };
   }

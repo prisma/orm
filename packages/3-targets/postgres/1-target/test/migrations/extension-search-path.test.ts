@@ -191,13 +191,19 @@ describe('db verify checks an unbound extension against the search path', () => 
     ]);
   });
 
-  it.each(['prisma', 'prisma_contract'])(
+  it.each([
+    [
+      'prisma',
+      'PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection\'s search path, which is "prisma" when the connecting role is named "prisma"',
+    ],
+    ['prisma_contract', 'An earlier Prisma release installed it there'],
+  ])(
     'fails, naming the reserved schema, when the extension is in %s, even on the search path',
-    (schemaName) => {
+    (schemaName, reason) => {
       const result = verify(contract, liveDatabase({ vector: schemaName }, [schemaName, 'public']));
       expect(result.ok).toBe(false);
       expect(result.schema.issues.map((issue) => issue.explanation?.text)).toEqual([
-        `extension "vector" is installed in schema "${schemaName}", which is reserved for Prisma's own tables. PostgreSQL creates an extension declared in namespace unbound in the first schema on the connection's search path, which is "${schemaName}" when the connecting role is named "${schemaName}". Declare it outside namespace unbound, for example \`extension vector {}\` for schema public. Then move it: \`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: 'vector', schema: 'public' })\` to the operations of the migration \`prisma migration plan\` writes, run that file with node, and run \`prisma db migrate\`. PostgreSQL cannot move an extension that is not relocatable, such as postgis: save the data of the columns that use its types with pg_dump, run DROP EXTENSION "vector" CASCADE, which drops those columns, then CREATE EXTENSION "vector" WITH SCHEMA public, and restore the data.`,
+        `extension "vector" is installed in schema "${schemaName}", which is reserved for Prisma's own tables. ${reason}. Declare it outside namespace unbound, for example \`extension vector {}\` for schema public. Then move it: \`prisma db update\` plans the move, or add \`this.setExtensionSchema({ extension: 'vector', schema: 'public' })\` to the operations of the migration \`prisma migration plan\` writes, run that file with node, and run \`prisma db migrate\`. PostgreSQL cannot move an extension that is not relocatable, such as postgis: save the data of the columns that use its types with pg_dump, run DROP EXTENSION "vector" CASCADE, which drops those columns, then CREATE EXTENSION "vector" WITH SCHEMA public, and restore the data.`,
       ]);
     },
   );

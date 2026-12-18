@@ -21,7 +21,7 @@ changes:
 A composed extension whose contract declares a PostgreSQL extension now stops every command when the configuration loads:
 
 ```text
-The extension package "<id>" (version <version>) in your extensions list declares the database extension "<name>" in its contract, but Prisma expects your contract to declare each database extension and an extension package to declare none. Upgrade the package that provides "<id>" to a version that does not declare it, such as the one released with your prisma version, and add `extension <name> {}` to your contract.
+The extension package "<id>" (version <version>) in your extensions list declares the database extension "<name>" in its contract, but Prisma expects your contract to declare each database extension and an extension package to declare none. Upgrade the package that provides "<id>" to a version that does not declare it, such as the one released with your prisma version, and add `namespace unbound { extension <name> {} }` to your contract, which keeps the extension wherever the search path finds it, as the package did, or `extension <name> {}` to put it in your default namespace.
 ```
 
 1. Remove the `extension <name> {}` block, or the `extension('<name>', …)` entity, from your extension's contract source, and emit the contract again.
