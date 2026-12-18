@@ -278,7 +278,7 @@ export function makePslNamespaceEntries(
   return Object.freeze(container);
 }
 
-/** A document's `capabilities` block, as the names of the supplied lists it includes, such as `postgres15` for `+postgres15`. */
+/** A document's `capabilities` block, as the names of the supplied lists it includes, such as `version15` for `+version15`. */
 export interface PslCapabilitiesBlock {
   readonly includes: readonly string[];
 }

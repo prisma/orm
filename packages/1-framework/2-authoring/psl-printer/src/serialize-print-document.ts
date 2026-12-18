@@ -178,7 +178,7 @@ function serializeCapabilitiesBlock(includes: readonly string[], keys: readonly 
     if (!LIST_NAME.test(name)) {
       throw contractError(
         'CONTRACT.PRINT_UNSUPPORTED',
-        `The capabilities block includes the list "${name}", which a capabilities block cannot write: an included list is named by an identifier, as in "+postgres15"`,
+        `The capabilities block includes the list "${name}", which a capabilities block cannot write: an included list is named by an identifier, as in "+version15"`,
         { meta: { reason: 'capability-list-unwritable', name } },
       );
     }

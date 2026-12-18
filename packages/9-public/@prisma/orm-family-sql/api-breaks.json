@@ -14081,7 +14081,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "cf916e4cd0cd83e8",
+    "fingerprint": "885e56223b3acca8",
     "reason": "`CollectionState` gains the required property `variantFilter`, the filter a variant collection adds, so `upsert()` can refuse a caller's `where()` and still allow the variant's own filter; code that builds a `CollectionState` must set it."
   },
   {

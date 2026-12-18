@@ -143,7 +143,7 @@ describe('printPslFromAst given a document with a capabilities block of included
       expect.objectContaining({
         code: 'CONTRACT.PRINT_UNSUPPORTED',
         message:
-          'The capabilities block includes the list "postgres-15", which a capabilities block cannot write: an included list is named by an identifier, as in "+postgres15"',
+          'The capabilities block includes the list "postgres-15", which a capabilities block cannot write: an included list is named by an identifier, as in "+version15"',
       }),
     );
   });

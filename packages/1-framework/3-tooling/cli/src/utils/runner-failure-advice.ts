@@ -844,7 +844,7 @@ function codeAtSameContract(
  * on a target whose `dataTransform` takes no `invariantId`, so no migration can run it.
  */
 function codeRunByHand(invocation: CliInvocation): string {
-  return `${SAME_CONTRACT}, which a data transform on this database cannot provide. So run ${quoted(dbMigrateToEmitted(invocation))}; then run the SQL of that code against the database yourself, with the database's own client`;
+  return `${SAME_CONTRACT}, which a data transform on this database cannot provide. So run ${quoted(dbMigrateToEmitted(invocation))}; then run that code's statements against the database yourself, with the database's own client`;
 }
 
 const REF_PLACEHOLDER = '<ref>';
