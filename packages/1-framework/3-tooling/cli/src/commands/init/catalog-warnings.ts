@@ -1,4 +1,4 @@
-import { requirementAdmits } from '../../orm/init-version-lines';
+import { exactVersionOf, requirementAdmits } from '../../orm/init-version-lines';
 import { detectPnpmCatalogOverrides, type PnpmCatalogOverride } from './detect-pnpm-catalog';
 
 function formatCatalogWarning(
@@ -18,7 +18,8 @@ function formatCatalogWarning(
  * Honour-and-warn: says which of the packages `init` asks pnpm to add will come from the surrounding
  * workspace's catalog instead. Under `catalogMode: prefer` or `strict`, `pnpm add` saves a package
  * the catalog lists as `catalog:`, and so installs the catalog's range, when that range admits the
- * version asked for, or always when no version was asked for. Under `manual`, pnpm's default, it
+ * version asked for. When init asks for no exact version, or the range is one the matcher cannot
+ * judge, it cannot tell, so it warns. Under `manual`, pnpm's default, it
  * installs what it was asked for. `packages` are what init passes to the package manager, a name
  * with or without `@<version>`, matched against the catalog by name. Empty when there is no
  * workspace above the project or no package would come from its catalog.
@@ -33,7 +34,8 @@ export function buildCatalogWarnings(
     return [];
   }
   const fromCatalog = result.entries.filter((entry) => {
-    const version = asked.get(entry.name);
+    const requested = asked.get(entry.name);
+    const version = requested === undefined ? undefined : exactVersionOf(requested);
     return version === undefined || requirementAdmits(entry.version, version) !== false;
   });
   return fromCatalog.length === 0 ? [] : [formatCatalogWarning(result.workspaceFile, fromCatalog)];

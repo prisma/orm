@@ -60,4 +60,29 @@ describe('buildCatalogWarnings', () => {
 
     expect(buildCatalogWarnings(workspace, ASKED)).toEqual([]);
   });
+
+  it('warns when what init asks for is not an exact version, since it cannot tell', () => {
+    workspaceFile(['catalogMode: prefer', 'catalog:', '  "@prisma/client": ^7.10.0']);
+
+    const [warning] = buildCatalogWarnings(workspace, ['@prisma/client@7']);
+
+    expect(warning).toContain('@prisma/client: ^7.10.0');
+  });
+
+  it.each(['>=1 <2', 'workspace:*'])(
+    'counts a catalog range it cannot judge, %s, as admitting the version',
+    (range) => {
+      workspaceFile(['catalogMode: prefer', 'catalog:', `  left-pad: '${range}'`]);
+
+      const [warning] = buildCatalogWarnings(workspace, ['left-pad@1.3.0']);
+
+      expect(warning).toContain(`left-pad: ${range}`);
+    },
+  );
+
+  it('reads a quoted catalogMode', () => {
+    workspaceFile(['catalogMode: "prefer"', ...CATALOG]);
+
+    expect(buildCatalogWarnings(workspace, ASKED)).toHaveLength(1);
+  });
 });

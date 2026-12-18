@@ -197,7 +197,7 @@ A `warn` diagnostic on a `prisma orm init` run: `package.json` declares no `"typ
 
 ### CLI.INIT_PNPM_CATALOG_OVERRIDE
 
-A `warn` diagnostic on a `prisma orm init` run under pnpm: the surrounding workspace sets `catalogMode` to `prefer` or `strict` in `pnpm-workspace.yaml`, and its catalog lists one or more of the packages init installs at a range that admits the version init asks for (or init asks for no version). pnpm then saves those packages as `catalog:` and installs the version the catalog's range resolves to, which may differ from the one init asked for. Under pnpm's default `catalogMode`, `manual`, `pnpm add` installs what it is asked for, so init does not warn. The summary lists each package, its catalog range and the workspace file. The run still exits `0`. Payload: none.
+A `warn` diagnostic on a `prisma orm init` run under pnpm: the surrounding workspace sets `catalogMode` to `prefer` or `strict` in `pnpm-workspace.yaml`, and its catalog lists one or more of the packages init installs at a range that admits the version init asks for. When init asks for no exact version, such as `@prisma/client@7`, or the range is one init cannot judge, such as `>=1 <2` or `workspace:*`, init cannot tell, so it warns. pnpm then saves those packages as `catalog:` and installs the version the catalog's range resolves to, which may differ from the one init asked for. Under pnpm's default `catalogMode`, `manual`, `pnpm add` installs what it is asked for, so init does not warn. The summary lists each package, its catalog range and the workspace file. The run still exits `0`. Payload: none.
 
 ### CLI.INIT_PRISMA6_CLI_BROKEN
 
