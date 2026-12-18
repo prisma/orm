@@ -32,6 +32,7 @@ import { plainAggregateExpr } from './aggregate-codecs';
 import { createCallbackTools } from './callback-tools';
 import {
   addressedModel,
+  assertRelationInThisSpace,
   columnOfCallerField,
   columnOfContractField,
   type FieldColumn,
@@ -244,6 +245,7 @@ function createModelAccessorInScope<
         if (variantCoordinates && Object.hasOwn(variantCoordinates.relations, prop)) {
           const variantRelation = variantCoordinates.relations[prop];
           if (variantRelation) {
+            assertRelationInThisSpace(variantCoordinates.name, prop, variantRelation);
             return createRelationFilterAccessor(
               context,
               variantCoordinates.namespaceId,
@@ -257,6 +259,7 @@ function createModelAccessorInScope<
 
         const relation = Object.hasOwn(modelRelations, prop) ? modelRelations[prop] : undefined;
         if (relation) {
+          assertRelationInThisSpace(modelName, prop, relation);
           return createRelationFilterAccessor(
             context,
             namespaceId,

@@ -20,7 +20,7 @@ export type StorageHash =
   StorageHashBase<'de648b48ee2b3effab60699b3accb6b5613b421c6d9b77b9e8081ef1b0d50974'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'11ec05a8f36d3a493a543c7529c16b3339c8ceea91a601ee0cc6cecd148b2b8d'>;
+  ProfileHashBase<'2f767124a94e54d3cfcd34838eada49fc7bcec40b34e2df23e8859cee71791a9'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -797,6 +797,7 @@ type ContractBase = Omit<
     };
   };
   readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
     | 'db.insertOnConflictSkip'
     | 'db.insertOnConflictWithoutTarget'
     | 'db.jsonAgg'

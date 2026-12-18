@@ -193,7 +193,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
     readContract: { kind: 'missing' },
     migrate: ok({
       migrationsApplied: 1,
-      signatureHash: FIXTURE_STORAGE_HASH,
+      signature: { storageHash: FIXTURE_STORAGE_HASH },
       applied: [
         {
           spaceId: APP_SPACE_ID,

@@ -98,7 +98,7 @@ describe(
       expect(error).toMatchObject({
         code: 'CLI.INIT_PRISMA6_SCHEMA_FOUND',
         message: 'Prisma 6 MongoDB schema found',
-        why: 'prisma/schema.prisma is a Prisma 6 MongoDB schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as `prisma`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest.',
+        why: 'prisma/schema.prisma is a Prisma 6 MongoDB schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as `prisma`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI.',
         nextActions: [
           {
             kind: 'edit-file',
@@ -123,7 +123,7 @@ describe(
           {
             kind: 'run-command',
             label: 'Install the Prisma 8 CLI, which now takes the name prisma',
-            command: 'pnpm add -D prisma@latest',
+            command: 'pnpm add -D prisma@8.0.0-rc.45',
           },
           {
             kind: 'edit-file',
@@ -398,6 +398,7 @@ describe(
         const cli = createTestCli({
           commands: BIN_COMMANDS,
           groups: BIN_GROUPS,
+          version: '8.0.0-rc.45',
           packageManagerRunner: runner,
         });
 
@@ -411,7 +412,7 @@ describe(
         expect(manifest).not.toHaveProperty('type');
         expect(initWarnings(run)).toEqual(
           expect.arrayContaining([
-            'prisma/schema.prisma is a Prisma 6 MongoDB schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest. Run `prisma orm init` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.',
+            'prisma/schema.prisma is a Prisma 6 MongoDB schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI. Run `prisma orm init` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.',
           ]),
         );
         expect(existsSync(join(projectDir, 'prisma/schema.prisma'))).toBe(true);

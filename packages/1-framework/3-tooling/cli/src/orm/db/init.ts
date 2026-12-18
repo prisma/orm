@@ -30,7 +30,7 @@ import { normalizeError } from '../normalize-error';
 import { type DbUpdateOutput, dbRunOutputOf } from '../output/db';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { targetOf } from '../output/shapes';
-import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
+import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { prepareMigrationRun, storageHashOf } from './prepare';
@@ -41,7 +41,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './ref-advancement';
-import { runFindingsCollector } from './run-findings';
+import { createRunRecord } from './run-record';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
@@ -221,24 +221,24 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
-      const findings = runFindingsCollector();
-      const failedWithFindings = (error: unknown) => findings.failure(normalizeError(error));
+      const run = createRunRecord();
+      const failedWithFindings = (error: unknown) => run.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
 
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db init', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db init', ctx.cwd),
           contract: contractJson,
           mode,
           migrationsDir,
           invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
-          onPlannerWarnings: findings.onPlannerWarnings,
-          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
+          onPlannerWarnings: run.onPlannerWarnings,
+          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
-          return notOk(findings.failure(normalizeError(result.failure)));
+          return notOk(run.failure(normalizeError(result.failure)));
         }
 
         const refs = await planOrApplyRefFields(
@@ -259,7 +259,7 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = [...findings.diagnostics(), ...refs.diagnostics];
+        diagnostics = [...run.diagnostics(), ...refs.diagnostics];
 
         document = initDocument({
           mode,

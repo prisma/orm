@@ -15,7 +15,7 @@
 //
 // The script is investigation-only — it does not mutate the repo or
 // the registry. Its output is consumed by a human or by the audit
-// summary at `projects/oss-setup/assets/notice-audit.md`.
+// statement in `docs/oss/supply-chain.md`.
 //
 // Usage:
 //   node scripts/audit-notice.mjs               — human-readable text
@@ -248,7 +248,7 @@ export function runAudit({ argv = process.argv.slice(2), io = {} } = {}) {
       '  1. Review entries in RUNTIME DEPS. For each, decide whether §4(d) (or the analogous\n' +
       '     attribution clause for non-Apache licenses) obliges us to propagate the NOTICE.\n' +
       '  2. If yes for any entry: aggregate the notices into a root /NOTICE file and commit it.\n' +
-      '  3. If no for all entries: record the basis in `projects/oss-setup/assets/notice-audit.md`.\n',
+      '  3. If no for all entries: record the basis in `docs/oss/supply-chain.md`.\n',
   );
 
   return 0;

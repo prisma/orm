@@ -16,10 +16,11 @@ import {
   PUBLISHED_DIR,
   planWorkspace,
   planWorkspaceThrough,
+  RELEASE_VERSIONS_PATH,
   readPublishedManifests,
   releaseOfRootVersion,
 } from './release-plan-workspace.ts';
-import { rewriteManifestByPlan } from './set-version-utils.ts';
+import { releaseVersionsFile, rewriteManifestByPlan } from './set-version-utils.ts';
 
 const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const rootVersion: string = JSON.parse(
@@ -87,6 +88,14 @@ describe('the plan for the root version', () => {
         manifest.name,
       );
     }
+  });
+
+  it('is what the CLI records for init: each published package at its planned version', () => {
+    assert.equal(
+      readFileSync(join(rootDir, RELEASE_VERSIONS_PATH), 'utf-8'),
+      releaseVersionsFile(plan),
+      `${RELEASE_VERSIONS_PATH} is stale: node scripts/set-version.ts ${rootVersion} rewrites it`,
+    );
   });
 
   it('publishes on the 8.0.0 release candidates exactly what one version for all did: every package at the root version, exact ranges, tag latest', () => {

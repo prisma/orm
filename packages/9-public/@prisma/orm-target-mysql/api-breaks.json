@@ -3499,5 +3499,32 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "3591ee2d4782bb10",
     "reason": "An index column is `string | { name, direction?, nulls? }` where it was `string`, so code that reads an index's columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/releases/8.0.0-rc.28-to-8.0.0-rc.29/sources/index-column-shape."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "d99efef5476e17d8",
+    "reason": "`sql.String`, renamed `sql.Varchar` during the release candidates, is removed from the target's `type` namespace; see \"removed-renamed-type-names\" in the upgrade guides."
+  },
+  {
+    "path": "./target",
+    "export": "mysqlCapabilitiesByVersion",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "12702f9f4612749f",
+    "reason": "MySQL provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
+  },
+  {
+    "path": "./target/server-version",
+    "export": "mysqlCapabilitiesByVersion",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "12702f9f4612749f",
+    "reason": "MySQL provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
   }
 ]

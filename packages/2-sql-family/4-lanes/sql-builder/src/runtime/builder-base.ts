@@ -36,7 +36,7 @@ import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import { structuredError } from '@internal/utils/structured-error';
 import type {
   AggregateFunctions,
   Expression,
@@ -54,6 +54,7 @@ import type {
   ScopeTable,
 } from '../scope';
 import { assertColumnsInScope } from './column-scope';
+import { columnScopeError } from './column-scope-error';
 import { projectionAstOf } from './expression-impl';
 import { createFieldProxy } from './field-proxy';
 import { createAggregateFunctions } from './functions';
@@ -123,9 +124,9 @@ export interface BuilderContext {
    */
   readonly aggregates: SqlAggregateDescriptorRegistry;
   /**
-   * Whether the composed stack can build the codec from its id alone: a descriptor is registered and needs no type parameters. A computed result names its codec id but no codec ref; the lane stamps a ref from that id only when the runtime can resolve it.
+   * The codec ref a computed projection carries for its codec id: the id alone when its descriptor needs no type parameters, `undefined` when it needs some. Throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the composed stack registers no descriptor for the id.
    */
-  readonly materializesWithoutTypeParams: (codecId: string) => boolean;
+  readonly projectionCodecOf: (codecId: string) => CodecRef | undefined;
   readonly booleanCodecId: string;
 }
 
@@ -319,57 +320,6 @@ export function mergeScopes<A extends Scope, B extends Scope>(a: A, b: B): Merge
   );
 }
 
-function columnScopeError(
-  scope: Scope,
-  column: string,
-  method: string | undefined,
-): StructuredError {
-  const tables = Object.entries(scope.namespaces)
-    .filter(([, fields]) => Object.hasOwn(fields, column))
-    .map(([table]) => table);
-  if (tables.length < 2) {
-    const where = method === undefined ? '' : ` for ${method}`;
-    return structuredError('ORM.COLUMN_UNKNOWN', `Column "${column}" not found in scope${where}`, {
-      meta: { column },
-    });
-  }
-  const where = method === undefined ? '' : ` in ${method}`;
-  const tablePlaceholder = tables.every(isIdentifier) ? '.<table>' : "['<table>']";
-  const tableRead = `(f) => f${tablePlaceholder}${propertyAccess(column)}`;
-  const suggestion =
-    method === undefined
-      ? `select(${stringLiteral(column)}, ${tableRead})`
-      : `${method}(${tableRead})`;
-  const restOfCall =
-    method === 'orderBy'
-      ? 'keep its options'
-      : `name any other columns in a separate ${method ?? 'select'} call`;
-  return structuredError(
-    'ORM.COLUMN_AMBIGUOUS',
-    `Column "${column}"${where} is in more than one joined table (${tables.join(', ')})`,
-    {
-      fix: `Name the table the column comes from (${listOfAlternatives(tables)}); ${restOfCall}: ${suggestion}`,
-      meta: { column, candidates: tables },
-    },
-  );
-}
-
-function isIdentifier(name: string): boolean {
-  return /^[A-Za-z_$][\w$]*$/.test(name);
-}
-
-function stringLiteral(value: string): string {
-  return `'${value.replace(/['\\]/g, '\\$&')}'`;
-}
-
-function propertyAccess(name: string): string {
-  return isIdentifier(name) ? `.${name}` : `[${stringLiteral(name)}]`;
-}
-
-function listOfAlternatives(names: readonly string[]): string {
-  return `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
-}
-
 function scopeColumnNames(scope: Scope): ReadonlySet<string> {
   return new Set([
     ...Object.keys(scope.topLevel),
@@ -424,8 +374,7 @@ export function assertCapability(ctx: BuilderContext, required: string, methodNa
 }
 
 export function codecRefOf(field: ScopeField, ctx: BuilderContext): CodecRef | undefined {
-  if (field.codec !== undefined) return field.codec;
-  return ctx.materializesWithoutTypeParams(field.codecId) ? { codecId: field.codecId } : undefined;
+  return field.codec ?? ctx.projectionCodecOf(field.codecId);
 }
 
 export function resolveSelectArgs(

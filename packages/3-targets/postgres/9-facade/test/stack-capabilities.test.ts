@@ -9,6 +9,7 @@ const url = 'postgres://localhost:5432/db';
 const providedByTheStack = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver],
 });
+const databaseListOnly = defineContract({ requiredCapabilities: [...postgres18] });
 // A contract whose list names what a driver over HTTP provides, which the facade's own driver is not.
 const requiringBatches = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
@@ -37,6 +38,12 @@ describe('postgres() checks its stack against the contract when its runtime is c
   it('warns nothing when the adapter and driver provide what the contract requires', async () => {
     const log = spyLog();
     await runtimeCreatedFor(providedByTheStack, { log });
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  it('warns nothing when the driver provides a connection capability the contract does not require', async () => {
+    const log = spyLog();
+    await runtimeCreatedFor(databaseListOnly, { log });
     expect(log.warn).not.toHaveBeenCalled();
   });
 

@@ -13,6 +13,7 @@ const capabilitiesAsShipped = {
     'db.jsonAgg',
     'db.jsonAggWithoutTruncation',
     'db.outerReferencesInDerivedTables',
+    'db.rightJoin',
   ],
 };
 

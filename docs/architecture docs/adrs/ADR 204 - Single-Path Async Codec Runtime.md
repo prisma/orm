@@ -207,7 +207,7 @@ Codec authors write either sync or async query-time functions, with no annotatio
 
 ### Cleartext leakage via error envelopes
 
-The expanded encrypting-codec surface means encode/decode failures can carry plaintext into `error.message`, `details.errors`, or other envelope fields. The redaction policy (cause routing, bounded `wirePreview`, validator-message redaction trigger) is preserved unchanged from the prior runtime, but trait-gated redaction (e.g. omitting `wirePreview` and scrubbing `cause` for codecs that carry the `secret` trait) is **not** spelled in this ADR. Tracked as a follow-up; see [framework-gaps G9](../../reference/framework-gaps.md#g9--trait-gated-redaction-in-error-envelopes-cleartext-leakage-policy). The existing `it.skip` in the JSON-Schema validation tests pins the redaction-trigger seam.
+The expanded encrypting-codec surface means encode/decode failures can carry plaintext into `error.message`, `details.errors`, or other envelope fields. The redaction policy (cause routing, bounded `wirePreview`, validator-message redaction trigger) is preserved unchanged from the prior runtime, but trait-gated redaction (e.g. omitting `wirePreview` and scrubbing `cause` for codecs that carry the `secret` trait) is **not** spelled in this ADR. Trait-gated redaction of secret values in error envelopes is not built. The existing `it.skip` in the JSON-Schema validation tests pins the redaction-trigger seam.
 
 ### `Promise.all` codec dispatch is unbounded
 
@@ -215,7 +215,7 @@ The runtime encodes parameters and decodes cells via `Promise.all`. For sync-lif
 
 This is **acceptable but not safe at scale**. The standard-library `Promise.all` also propagates the first rejection without cancelling already-dispatched bodies; their results are discarded but the IO still runs to completion. Mitigations are intentionally deferred:
 
-- **Concurrency control (rate limit, batched dispatch).** Tracked under [framework-gaps G4](../../reference/framework-gaps.md#g4--per-cell-promiseall-codec-dispatch-is-unbounded-for-network-backed-codecs). The likely landing is a per-codec-or-per-trait dispatcher that bounds in-flight requests and lifts the public `Promise.all` shape into a configurable scheduler.
+- **Concurrency control (rate limit, batched dispatch).** No concurrency limit or bulk call exists for codec calls. The likely landing is a per-codec-or-per-trait dispatcher that bounds in-flight requests and lifts the public `Promise.all` shape into a configurable scheduler.
 - **`AbortSignal` plumbing.** **Resolved by [ADR 207 — Codec call context: per-query `AbortSignal` and column metadata](./ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md).** The codec dispatch surface now threads a per-execute `CodecCallContext` (`{ signal? }` at the framework level; `SqlCodecCallContext extends CodecCallContext { column? }` at the SQL layer) to every `codec.encode` / `codec.decode` call, and `runtime.execute(plan, { signal })` surfaces `RUNTIME.ABORTED` with cooperative cancellation. None of the seven walk-back constraints below are reintroduced.
 
 The single-path always-await design does not preclude either mitigation; both can land additively without changing the codec author surface.

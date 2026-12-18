@@ -30,6 +30,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadContractSpaceAggregate } from '../src/aggregate/loader';
+import type { ContractSignatureRecordLike } from '../src/aggregate/signature-types';
 import { verifyMigration } from '../src/aggregate/verifier';
 import {
   concatenateSpaceApplyInputs,
@@ -38,11 +39,7 @@ import {
 import { contractSnapshotDir } from '../src/contract-snapshot-store';
 import { emitContractSpaceArtifacts } from '../src/exports/spaces';
 import type { ContractSpaceHeadRecord } from '../src/verify-contract-spaces';
-import {
-  listContractSpaceDirectories,
-  type SpaceSignatureRecord,
-  verifyContractSpaces,
-} from '../src/verify-contract-spaces';
+import { listContractSpaceDirectories, verifyContractSpaces } from '../src/verify-contract-spaces';
 import { writeTestPackage } from './fixtures';
 
 const TEST_SPACE_ID = 'test-contract-space';
@@ -124,8 +121,8 @@ describe('per-space verifier + runner against a project with deleted node_module
       loadedSpaces: new Set(['app', TEST_SPACE_ID]),
       spaceDirsOnDisk: dirs,
       headRefsBySpace: new Map([[TEST_SPACE_ID, headJson]]),
-      signatureRowsBySpace: new Map<string, SpaceSignatureRecord>([
-        [TEST_SPACE_ID, { hash: headJson.hash, invariants: [...headJson.invariants] }],
+      signatureRowsBySpace: new Map<string, ContractSignatureRecordLike>([
+        [TEST_SPACE_ID, { storageHash: headJson.hash, invariants: [...headJson.invariants] }],
       ]),
     });
 
@@ -135,8 +132,8 @@ describe('per-space verifier + runner against a project with deleted node_module
   it('verifyContractSpaces flags hash drift on the test space, again without descriptor access', async () => {
     const dirs = await listContractSpaceDirectories(fixture.projectMigrationsDir);
 
-    const driftedSignature: SpaceSignatureRecord = {
-      hash: '00000000000000000000000000000000000000000000000000000000deadbeef',
+    const driftedSignature: ContractSignatureRecordLike = {
+      storageHash: '00000000000000000000000000000000000000000000000000000000deadbeef',
       invariants: [TEST_INVARIANT],
     };
 

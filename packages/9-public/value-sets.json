@@ -1258,7 +1258,7 @@
       "package": "@prisma/orm-target-sqlite",
       "type": "PrismaTableName",
       "status": "input",
-      "reason": "The names of the tables SQLite keeps Prisma's own records in. A caller passes them to prismaTablesMissingSummary(); a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
+      "reason": "The names of the tables SQLite keeps Prisma's own records in. A caller passes them in the missing list of prismaTablesMissingFailure() from @prisma/orm-family-sql; a later 8.x release may add a table, which adds a name and breaks no caller, and a catch-all member would remove the check that a name is one of Prisma's."
     },
     {
       "package": "@prisma/orm-target-sqlite",
@@ -1349,6 +1349,12 @@
       "type": "LookupPlace",
       "status": "input",
       "reason": "Users pass it to `Scope.lookup` to say whether a name is looked up as a type or as a mixin's inclusion; only the binder reads it."
+    },
+    {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "SqliteVersion",
+      "status": "type-parameter",
+      "reason": "It keys sqliteCapabilitiesByVersion, one key per row. A minor release adds a row when a feature needs a newer SQLite (ADR 335), which adds a key without changing any other, so code that reads a known row keeps compiling; no value of it is handed to users to switch over, and a catch-all member would make the table an index signature."
     },
     {
       "package": "@prisma/orm-family-sql",

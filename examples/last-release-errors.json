@@ -12290,5 +12290,15 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.28",
     "reason": "The last release's committed `contract.d.ts` keys the late-binding namespace `__unbound__`, which this release names `unbound`, so the types read through it no longer resolve; the error goes once the `unbound-namespace-id` upgrade script and `prisma contract emit` rewrite it (skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md); it also follows from the ORM's update() and delete() becoming updateFirst() and deleteFirst(), which the upgrade instructions for that change rename."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/slow-query-warning.test.ts",
+    "line": 74,
+    "code": "TS2554",
+    "message": "Expected 3 arguments, but got 2.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's demo test calls a middleware's `beforeEncode` without `params`, which is now required because both runtimes always pass it; the demo test now passes it."
   }
 ]

@@ -73,6 +73,13 @@ describe('what the check forbids', () => {
     assert.match(result.stderr, new RegExp(`${LEGACY}-widget`));
   });
 
+  it('fails on the old name in a gotchas file, which is not a dated record', () => {
+    write('examples/demo/gotchas.md', `Ran \`${LEGACY} migrate\` and it failed.\n`);
+    const result = run();
+    assert.equal(result.status, 1, `expected exit 1; stdout=${result.stdout}`);
+    assert.match(result.stderr, /examples\/demo\/gotchas\.md:1:/);
+  });
+
   it('fails on a link to the old repository that names no PR or issue', () => {
     write('CONTRIBUTING.md', `File issues at https://github.com/prisma/${LEGACY}/discussions.\n`);
     const result = run();
@@ -189,8 +196,8 @@ describe('what the check allows', () => {
     assert.match(allowanceFor(proof, `'${LEGACY}-queries'`).why, /prove it stays gone/);
   });
 
-  it('allows the gotcha logs and the shipped upgrade instructions as dated records', () => {
-    write('examples/demo/gotchas.md', `Ran \`${LEGACY} migrate\` and it failed.\n`);
+  it('allows the drive write-ups and the shipped upgrade instructions as dated records', () => {
+    write('drive/calibration/notes.md', `Ran \`${LEGACY} migrate\` and it failed.\n`);
     write(
       'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.1-to-8.0.0-rc.2/instructions.md',
       `- id: published-${LEGACY}-bin-retired\n`,

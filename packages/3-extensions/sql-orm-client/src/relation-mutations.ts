@@ -3,6 +3,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
+  assertRelationInThisSpace,
   type ResolvedRelation,
   type ResolvedThrough,
   resolveModelRelations,
@@ -63,6 +64,7 @@ export function parseMutationInput(
     if (value === undefined) {
       continue;
     }
+    assertRelationInThisSpace(modelName, fieldName, relation);
 
     if (!isRelationMutationCallback(value)) {
       throw ormError(

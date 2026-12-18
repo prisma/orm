@@ -28,7 +28,7 @@ The contract is a single `Profile` model in `public` with a cross-contract FK in
 
 This example's test suite is the real-Supabase acceptance run — everything here works against your own `supabase start` stack, exactly as you would run it after copying the example out of the repo. (The hermetic PGlite coverage of the same flows lives with the extension, in `packages/3-extensions/supabase/test/`.)
 
-`test/real-supabase.acceptance.test.ts` runs the RLS role-binding flows — anon read, authenticated update-own, service-role read, JWT failure, and a GoTrue-issued token verified through the project's JWKS endpoint — against a live Supabase Postgres. CI runs it on every PR via the `supabase-acceptance` job (`.github/workflows/ci.yml`): `supabase start` in this directory (the minimal `supabase/config.toml` here is what the CLI needs), then the suite with credentials exported from `supabase status`.
+`test/real-supabase.acceptance.test.ts` runs the RLS role-binding flows — anon read, authenticated update-own, service-role read, JWT failure, and a GoTrue-issued token verified through the project's JWKS endpoint — and an admin read of `auth.users` through `asServiceRole().supabase`, against a live Supabase Postgres. CI runs it on every PR via the `supabase-acceptance` job (`.github/workflows/ci.yml`): `supabase start` in this directory (the minimal `supabase/config.toml` here is what the CLI needs), then the suite with credentials exported from `supabase status`.
 
 To run it locally against your own stack (the variables must be set in the test command's environment — `supabase status` prints each value):
 
@@ -41,6 +41,6 @@ SUPABASE_ANON_KEY='…' \
 pnpm test
 ```
 
-(`DATABASE_URL` is the direct, service_role-capable DB URL; `SUPABASE_JWT_SECRET` signs the self-minted HS256 test tokens; `SUPABASE_URL` + `SUPABASE_ANON_KEY` enable the GoTrue/JWKS test.)
+(`DATABASE_URL` is the direct DB URL, logging in as `postgres`; `SUPABASE_JWT_SECRET` signs the self-minted HS256 test tokens; `SUPABASE_URL` + `SUPABASE_ANON_KEY` enable the GoTrue/JWKS test.)
 
-The suite is **skipped** (green) whenever `DATABASE_URL` or `SUPABASE_JWT_SECRET` is unset; the GoTrue/JWKS test additionally needs `SUPABASE_URL` + `SUPABASE_ANON_KEY`. Three flows self-mint HS256 tokens with the stack's real `SUPABASE_JWT_SECRET`; the JWKS flow uses a token the stack's own auth server issues (ES256 on a current stack) and verifies it through `/auth/v1/.well-known/jwks.json` — the signing configuration a new Supabase project has out of the box. Seeded `auth.users` rows are torn down after each flow.
+The suite is **skipped** (green) whenever `DATABASE_URL` or `SUPABASE_JWT_SECRET` is unset, except the admin read, which needs only `DATABASE_URL`; the GoTrue/JWKS test additionally needs `SUPABASE_URL` + `SUPABASE_ANON_KEY`. Three flows self-mint HS256 tokens with the stack's real `SUPABASE_JWT_SECRET`; the JWKS flow uses a token the stack's own auth server issues (ES256 on a current stack) and verifies it through `/auth/v1/.well-known/jwks.json` — the signing configuration a new Supabase project has out of the box. Seeded `auth.users` rows are torn down after each flow.

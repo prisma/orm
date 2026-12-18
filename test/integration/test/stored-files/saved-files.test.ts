@@ -119,7 +119,7 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     'wide-fan',
   ].map((graph) => ({
     path: `examples/prisma-8-demo/fixtures/${graph}/`,
-    why: 'migration graph examples in a contract shape from before 8.0.0-rc.1 (see gotchas.md)',
+    why: 'migration graph examples in a contract shape from before 8.0.0-rc.1 (TML-4004)',
   })),
   {
     path: 'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/cli-journeys/prisma7-rc18-stored/',

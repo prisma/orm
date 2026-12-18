@@ -1,0 +1,3 @@
+model Real {
+  id Int @id
+}

@@ -11,7 +11,6 @@ import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { param } from '@internal/sql-relational-core/expression';
-import type { SqlParamRefMutator } from '@internal/sql-relational-core/middleware';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -204,8 +203,7 @@ describe('integration: rawSql expression in typed builder', {
       const middleware: SqlMiddleware = {
         name: 'param-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }
@@ -247,8 +245,7 @@ describe('integration: rawSql expression in typed builder', {
       const middleware: SqlMiddleware = {
         name: 'param-count-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }

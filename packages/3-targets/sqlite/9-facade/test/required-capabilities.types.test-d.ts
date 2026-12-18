@@ -2,7 +2,12 @@ import type sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import type { StackProvides } from '@internal/sql-runtime';
 import { expectTypeOf, test } from 'vitest';
 import * as config from '../src/exports/config';
-import { defineContract, sqlite3_38, sqliteDriver } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  sqlite3_38,
+  sqlite3_39,
+  sqliteDriver,
+} from '../src/exports/contract-builder';
 import sqlite from '../src/exports/runtime';
 import type { SqliteStackProvides } from '../src/runtime/stack-capabilities';
 
@@ -16,8 +21,12 @@ test('the lists are typed as the union of their literal keys, the same from /con
     | 'db.outerReferencesInDerivedTables'
     | 'db.returning'
   >();
+  expectTypeOf<(typeof sqlite3_39)[number]>().toEqualTypeOf<
+    (typeof sqlite3_38)[number] | 'db.fullJoin' | 'db.rightJoin'
+  >();
   expectTypeOf<(typeof sqliteDriver)[number]>().toEqualTypeOf<'conn.interactiveTransactions'>();
   expectTypeOf(config.sqlite3_38).toEqualTypeOf(sqlite3_38);
+  expectTypeOf(config.sqlite3_39).toEqualTypeOf(sqlite3_39);
   expectTypeOf(config.sqliteDriver).toEqualTypeOf(sqliteDriver);
 });
 
@@ -70,4 +79,22 @@ test('with a driver that lacks interactive transactions, a contract that require
   expectTypeOf<
     keyof StackProvides<typeof contract, StubStack>
   >().toEqualTypeOf<"conn.interactiveTransactions is required by the contract but not provided by this client's connection">();
+});
+
+test("transaction() is a type error naming the capability for a contract without the driver's list, and accepts a callback for one with it", () => {
+  const withTheDriver = sqlite({
+    contract: defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }),
+    path: ':memory:',
+  });
+  expectTypeOf(withTheDriver.transaction(async () => 1)).toEqualTypeOf<Promise<number>>();
+  const withoutTheDriver = sqlite({
+    contract: defineContract({ requiredCapabilities: sqlite3_38 }),
+    path: ':memory:',
+  });
+  () =>
+    // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
+    withoutTheDriver.transaction(async () => 1);
+  expectTypeOf<Parameters<typeof withoutTheDriver.transaction<number>>[0]>().toExtend<{
+    readonly '`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`': never;
+  }>();
 });
