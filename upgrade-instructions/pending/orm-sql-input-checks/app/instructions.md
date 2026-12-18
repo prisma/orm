@@ -77,7 +77,7 @@ In the SQL ORM client, `upsert({ create, update, conflictOn })` throws `ORM.ARGU
 // before
 await db.orm.User.where({ email }).upsert({ create, update });
 // after
-await db.orm.User.upsert({ create: { ...create, email }, update, conflictOn: { email } });
+await db.orm.User.upsert({ create: { ...create, email }, update, conflictOn: ['email'] });
 ```
 
 `upsert()` on a single-table variant, as `db.orm.Task.variant('bug').upsert(…)`, is still accepted; only a `where()` filter is refused.

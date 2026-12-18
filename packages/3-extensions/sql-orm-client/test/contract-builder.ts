@@ -115,6 +115,8 @@ type PostgresDefinition<
   readonly types?: Types;
   readonly models?: Models;
   readonly enums?: Enums;
+  /** The capabilities the contract requires; `postgres18` when left out. The contract's type names `postgres18`'s keys either way, so a test that passes a list reads the contract as `Contract<SqlStorage>`. */
+  readonly requiredCapabilities?: readonly string[];
 };
 
 type PostgresScaffold<
@@ -164,7 +166,7 @@ export function defineContract(
   const dataTypeLookup = assembleDataTypes([postgresPack, ...extensionPacks]).lookup;
   const bound = {
     ...definition,
-    requiredCapabilities: postgres18,
+    requiredCapabilities: (definition.requiredCapabilities ?? postgres18) as typeof postgres18,
     createNamespace: postgresCreateNamespace,
     codecLookup: assemblePostgresCodecRegistryWithBuiltins(extensionPacks, dataTypeLookup),
     dataTypeLookup,

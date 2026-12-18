@@ -1,6 +1,5 @@
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
 import pgvector from '@prisma/orm-extension-pgvector/runtime';
-import { budgets, lints } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import { engagementStatsRuntime } from '../extensions/engagement-stats';
@@ -22,17 +21,10 @@ export const db = postgres({
     // the first non-`undefined` result wins, so the cache gets first claim.
     // An annotated ORM read is cached as a whole call, keyed by the
     // annotation's `key` or the call's content hash. On a hit no statement
-    // runs, so `lints`, `budgets` and the slow-query warning see nothing.
+    // runs, so the slow-query warning sees nothing.
     // An annotated SQL builder query is cached as raw rows: a hit skips the
     // driver call and `onRow`, but `beforeEncode` hooks have already run.
     createCacheMiddleware(),
-    lints(),
-    budgets({
-      maxRows: 10_000,
-      defaultTableRows: 10_000,
-      tableRows: { user: 10_000, post: 10_000 },
-      maxLatencyMs: 1_000,
-    }),
     // Custom middleware (see `slow-query-warning.ts`): observes every
     // statement's latency via `activityEnded` and logs a warning past the
     // threshold. A cached SQL builder query reaches it with

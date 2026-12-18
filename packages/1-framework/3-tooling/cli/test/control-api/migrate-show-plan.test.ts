@@ -6,6 +6,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
+import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeMigrateShowPlan } from '../../src/control-api/operations/migrate-show';
@@ -296,5 +297,64 @@ describe('executeMigrateShowPlan', () => {
       hasExplicitFrom: true,
     });
     expect(mocks.createControlClient).not.toHaveBeenCalled();
+  });
+
+  describe('naming the signatures of spaces the project no longer has', () => {
+    const LEFTOVER_HASH = 'c'.repeat(64);
+
+    function signatureAt(storageHash: string) {
+      return { storageHash, profileHash: storageHash, updatedAt: new Date(0), invariants: [] };
+    }
+
+    async function dryRun(args: {
+      readonly appAt: string;
+      readonly to?: string;
+      readonly permitPolicyChange?: boolean;
+    }) {
+      await mkdir(join(migrationsDir, 'snapshots', LEFTOVER_HASH), { recursive: true });
+      const client = {
+        connect: vi.fn(async () => undefined),
+        close: vi.fn(async () => undefined),
+        readAllSignatures: vi.fn(
+          async () =>
+            new Map([
+              ['app', signatureAt(args.appAt)],
+              ['pgvector', signatureAt(LEFTOVER_HASH)],
+            ]),
+        ),
+        readDatabaseConfig: vi.fn(async () => ({ policies: undefined })),
+        readLedger: vi.fn(async () => []),
+      };
+      const result = await executeMigrateShowPlan({
+        config: { ...config, driver: {}, db: { connection: 'postgres://db' } } as PrismaConfig,
+        cwd: tempDir,
+        invocation: { cwd: tempDir, configPath: undefined, dbGiven: true },
+        createClient: () => client as never,
+        ...(args.to === undefined ? {} : { to: args.to }),
+        ...(args.permitPolicyChange === true ? { permitPolicyChange: true } : {}),
+      });
+      return result.ok ? result.value.signaturesToRemove : result.failure.message;
+    }
+
+    it('names them when migrations would run', async () => {
+      expect(await dryRun({ appAt: HASH_A })).toEqual([
+        { space: 'pgvector', storageHash: LEFTOVER_HASH },
+      ]);
+    });
+
+    it('names them when the run would only record the policies', async () => {
+      await writeRef(join(appMigrationsDir, 'refs'), 'production', {
+        hash: HASH_B,
+        invariants: [],
+        policies: { change: ['migrate'] },
+      });
+      expect(await dryRun({ appAt: HASH_B, to: 'production', permitPolicyChange: true })).toEqual([
+        { space: 'pgvector', storageHash: LEFTOVER_HASH },
+      ]);
+    });
+
+    it('says nothing of them when the database is up to date, since no runner runs', async () => {
+      expect(await dryRun({ appAt: HASH_B })).toBeUndefined();
+    });
   });
 });

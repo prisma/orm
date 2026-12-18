@@ -1,7 +1,7 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { SelectAst, TableSource } from '@internal/sql-relational-core/ast';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
-import { lints } from '@internal/sql-runtime';
+import type { SqlMiddleware } from '@internal/sql-runtime';
 import { createContract } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +43,14 @@ function stubPlan(): SqlQueryPlan {
   };
 }
 
+const warningMiddleware: SqlMiddleware = {
+  name: 'warning',
+  familyId: 'sql',
+  beforeEncode(_plan, ctx) {
+    ctx.log.warn({ code: 'TEST.WARNING', message: 'a middleware warning' });
+  },
+};
+
 async function readAsAnon(db: Awaited<ReturnType<typeof supabase<typeof contract>>>) {
   const anon = db.asAnon();
   return anon.query(stubPlan() as unknown as Parameters<typeof anon.query>[0]).toArray();
@@ -73,20 +81,20 @@ describe('supabase log option', () => {
     await db.close();
   });
 
-  it('receives the lints() warning for a read through the auth and storage runtime', async () => {
+  it('receives the warning a middleware logs during a read through the auth and storage runtime', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const db = await supabase({
       contract,
       url: 'postgres://localhost/db',
       jwtSecret: fixtureJwt,
-      middleware: [lints()],
+      middleware: [warningMiddleware],
       log,
     });
     const internal = db.asServiceRole().supabase;
 
     await internal.query(internal.sql.auth.users.select('id').build()).toArray();
 
-    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'LINT.NO_LIMIT' }));
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'TEST.WARNING' }));
     await db.close();
   });
 

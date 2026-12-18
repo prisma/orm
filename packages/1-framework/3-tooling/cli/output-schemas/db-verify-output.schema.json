@@ -40,6 +40,22 @@
     "codecCoverageSkipped": {
       "type": "boolean"
     },
+    "leftoverSignatures": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has, which the next command that writes signatures removes. They do not fail the check",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
+    },
     "missingCodecs": {
       "type": "array",
       "items": {

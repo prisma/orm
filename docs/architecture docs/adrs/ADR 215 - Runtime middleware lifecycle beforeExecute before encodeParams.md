@@ -163,10 +163,8 @@ The reorder is safe because every existing `beforeExecute` consumer falls into o
 |---|---|---|
 | Cipherstash bulk-encrypt middleware | Walks `plan.ast`, finds envelope `ParamRef`s, calls SDK, mutates handle ciphertexts via `paramsMutator.replaceValues(...)` | Unblocked — now sees pre-encode envelopes |
 | `@internal/middleware-telemetry` | Reads `plan.meta` for telemetry tagging | Neutral — meta is unchanged across the seam |
-| SQL runtime `budgets` middleware | Reads `plan.ast` and uses `plan` identity as a Map key for per-query budget accounting | Neutral — AST is unchanged; identity is preserved |
-| SQL runtime `lints` middleware | Reads `plan.ast` for lint evaluation | Neutral — AST is unchanged across the seam |
 
-The three observability middleware never touch `params`. The audit was independently confirmed by reviewer inspection before the reorder landed; an architectural reading also supports it: telemetry, budgets, and lints are by-design read-only over the plan shape. Param-mutation is a special-purpose contract that until cipherstash had no consumer.
+The telemetry middleware never touches `params`. The audit was independently confirmed by reviewer inspection before the reorder landed; an architectural reading also supports it: telemetry is by design read-only over the plan shape. Param-mutation is a special-purpose contract that until cipherstash had no consumer.
 
 ### Decision
 
@@ -217,7 +215,7 @@ The SQL runtime override threads its family-specific `SqlParamRefMutator` (const
 #### Positive
 
 - **Param-mutating middleware is now structurally possible.** The cipherstash bulk-encrypt middleware works end-to-end without changes to the cell codec's strict `handle.ciphertext === undefined` guard. Future param-mutating middleware (deterministic-encryption codec adapters, server-side value-elaboration policies, masked-column rewrites) inherit the same ordering.
-- **No SPI change.** `RuntimeMiddleware.beforeExecute` retains its `(plan, ctx, params?)` shape and its registration semantics. Existing middleware bodies compile and run unchanged. The three observability middleware in tree (`middleware-telemetry`, `budgets`, `lints`) are reorder-neutral.
+- **No SPI change.** `RuntimeMiddleware.beforeExecute` retains its `(plan, ctx, params?)` shape and its registration semantics. Existing middleware bodies compile and run unchanged. The observability middleware in tree (`middleware-telemetry`) is reorder-neutral.
 - **Cache content-hash stability.** Interceptors observe the fully-mutated plan, so the content-hash they compute is consistent between cold and warm paths. A naïve cache implementation works correctly with param-mutating middleware in the chain.
 - **Family-specific placement of the split.** `runBeforeExecuteChain` is family-agnostic, but the pre-encode draft seam is not supplied by `RuntimeCore`. SQL and Mongo call it from their own split preparation paths; a future family must choose and implement its own equivalent seam if it needs mutation before encoding.
 - **Pre-lowered fixture path preserved.** Test fixtures that hand in a `SqlExecutionPlan` directly (skipping the AST → draft lower step) still fire `beforeExecute` and then re-encode to apply any mutations. The fixture-path encoder runs a second encode in this branch, which is intentional — the alternative (skip the second encode and trust the fixture's pre-encoded params) would defeat any mutation the middleware made.

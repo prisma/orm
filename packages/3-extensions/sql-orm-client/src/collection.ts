@@ -200,6 +200,7 @@ import {
   type ScalarUpdateValues,
   type ShorthandWhereFilter,
   type UniqueConstraintCriterion,
+  type UniqueKeyFieldList,
   type VariantAwareIncludeRelationNames,
   type VariantAwareModelAccessor,
   type VariantModelRow,
@@ -208,7 +209,11 @@ import {
 } from './types';
 import { paramRefForStorageColumn } from './where-binding';
 import { normalizeWhereArg } from './where-interop';
-import { assertBulkWriteIgnoresNothing, assertRelationUpdateIgnoresNothing } from './write-guards';
+import {
+  assertBulkWriteIgnoresNothing,
+  assertCreateIgnoresNothing,
+  assertRelationUpdateIgnoresNothing,
+} from './write-guards';
 
 type Annotations = ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
 
@@ -268,8 +273,8 @@ type UpdateCallback<
  * Ask the database to skip rows that collide with a unique constraint
  * instead of failing the whole statement.
  *
- * `conflictOn` names the scalar fields of the constraint to watch; omit
- * it to skip on any unique constraint of the table. Requires the
+ * `conflictOn` names the fields of the unique key or primary key to
+ * watch, in any order; omit it to skip on any unique constraint of the table. Requires the
  * contract capability `db.insertOnConflictSkip`, and also
  * `db.insertOnConflictTarget` when `conflictOn` is given or
  * `db.insertOnConflictWithoutTarget` when it is omitted.
@@ -280,7 +285,7 @@ export interface CreateConflictOptions<
   NsId extends string = never,
 > {
   readonly onConflict: 'skip';
-  readonly conflictOn?: readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[];
+  readonly conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>;
 }
 
 function splitCreateArguments<
@@ -1963,6 +1968,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    assertCreateIgnoresNothing(this.state, this.modelName, 'create()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'create');
     return runOrmCall(
       this.ctx.runtime,
@@ -2092,6 +2098,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<unknown> {
     assertLockCompatible(this.state, 'mutation');
+    assertCreateIgnoresNothing(this.state, this.modelName, 'createAll()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAll()');
     const annotations = this.#collectAnnotationsFromMeta(configureCallback, 'write', 'createAll');
@@ -2232,6 +2239,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): Promise<number> {
     assertLockCompatible(this.state, 'mutation');
+    assertCreateIgnoresNothing(this.state, this.modelName, 'createAndCount()');
     const { options, configureCallback } = splitCreateArguments(optionsOrConfigure, configure);
     const conflictSkip = this.#resolveConflictSkip(options, 'createAndCount()');
     const annotations = this.#collectAnnotationsFromMeta(
@@ -2267,15 +2275,16 @@ export class CollectionBase<
    * conflict. Returns the resulting row (the inserted one or the
    * updated/existing one).
    *
-   * `conflictOn` selects which unique constraint drives the conflict
-   * resolution — omit to use the model's primary key.
+   * `conflictOn` names the fields of the unique key that drives the
+   * conflict resolution, in any order — omit it to use the model's
+   * primary key. The row is found by the `create` values of those fields.
    *
    * ```typescript
    * // Insert-or-update on email uniqueness:
    * await db.orm.User.upsert({
    *   create: { email: 'alice@example.com', name: 'Alice' },
    *   update: { name: 'Alice (updated)' },
-   *   conflictOn: { email: 'alice@example.com' },
+   *   conflictOn: ['email'],
    * });
    *
    * // Conditional create: with `update: {}` the row is returned whether it
@@ -2289,7 +2298,7 @@ export class CollectionBase<
    * await db.orm.User.upsert({
    *   create: { email: 'alice@example.com', name: 'Alice' },
    *   update: {},
-   *   conflictOn: { email: 'alice@example.com' },
+   *   conflictOn: ['email'],
    * });
    * ```
    *
@@ -2300,7 +2309,7 @@ export class CollectionBase<
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId']>;
-      conflictOn?: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>;
+      conflictOn?: UniqueKeyFieldList<TContract, ModelName, State['nsId']>;
     },
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
@@ -2308,7 +2317,7 @@ export class CollectionBase<
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId']>;
-      conflictOn?: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>;
+      conflictOn?: UniqueKeyFieldList<TContract, ModelName, State['nsId']>;
     },
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
@@ -2316,29 +2325,20 @@ export class CollectionBase<
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId']>;
-      conflictOn?: UniqueConstraintCriterion<TContract, ModelName, State['nsId']>;
+      conflictOn?: UniqueKeyFieldList<TContract, ModelName, State['nsId']>;
     },
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<unknown> {
     assertLockCompatible(this.state, 'mutation');
     this.#assertNotMtiVariant('upsert()');
-    if (this.state.filters.some((filter) => filter !== this.state.variantFilter)) {
-      throw ormError(
-        'ORM.ARGUMENT_INVALID',
-        `upsert() on model "${this.modelName}" cannot follow where() or whereUnique(): it finds its row by the conflict columns, so the filter would be ignored. Remove the filter, put the values that identify the row in create, and name their fields in conflictOn.`,
-        { meta: { method: 'upsert', model: this.modelName } },
-      );
-    }
+    assertCreateIgnoresNothing(this.state, this.modelName, 'upsert()');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'upsert');
 
     const conflictColumns = resolveUpsertConflictColumns(
       this.contract,
       this.namespaceId,
       this.modelName,
-      blindCast<
-        Record<string, unknown> | undefined,
-        'typed unique criterion is read as a field-value record by conflict resolution'
-      >(input.conflictOn),
+      input.conflictOn,
     );
     if (conflictColumns.length === 0) {
       throw ormError(

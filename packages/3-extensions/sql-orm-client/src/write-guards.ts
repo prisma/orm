@@ -100,3 +100,32 @@ export function assertRelationUpdateIgnoresNothing(
     },
   );
 }
+
+/** Throws `ORM.ARGUMENT_INVALID` when the collection has a limit, an offset, a cursor or a distinct selection, which `method`, a write of new rows, would ignore. An order is accepted: it changes nothing about the rows a create writes. */
+export function assertCreateIgnoresNothing(
+  state: CollectionState,
+  modelName: string,
+  method: string,
+): void {
+  const { nouns, calls } = presentParts(state, [
+    'limit',
+    'offset',
+    'cursor',
+    'distinct',
+    'distinctOn',
+  ]);
+  if (nouns.length === 0) {
+    return;
+  }
+  const { limit, offset, cursor, distinct, distinctOn } = state;
+  const name = method.replace(/\(\)$/, '');
+  throw ormError(
+    'ORM.ARGUMENT_INVALID',
+    `Cannot ${name} ${modelName}: the collection has ${listed(nouns, 'and')}`,
+    {
+      why: `${method} writes the rows it is given. ${listed(nouns, 'and')} says nothing about which row to write, so ${method} would ignore it. ${HIDDEN_BY_A_FRAGMENT}`,
+      fix: `Remove ${listed(calls, 'and')} before ${method}. A filter is kept: the rows ${method} writes must be inside it.`,
+      meta: { model: modelName, method, limit, offset, cursor, distinct, distinctOn },
+    },
+  );
+}

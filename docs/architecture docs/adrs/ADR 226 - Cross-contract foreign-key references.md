@@ -114,7 +114,9 @@ Ownership follows the same grain. A namespace is open: multiple contracts may co
 
 ### Relations are declared but not navigable
 
-A cross-space reference declares a *relationship*, not merely a column constraint — `rel.belongsTo(AuthUser, ...)` and `user supabase:auth.AuthUser @relation(...)` both produce a relation carrier. But the emitter renders that relation so that traversing it through the ORM is a **compile-time error**: `db.public.Profile.find({ include: { user: true } })` does not type-check.
+A cross-space reference declares a *relationship*, not merely a column constraint — `rel.belongsTo(AuthUser, ...)` and `user supabase:auth.AuthUser @relation(...)` both produce a relation carrier. But a query cannot follow it. The relation is typed `never`, both in the emitted `contract.d.ts` and in a contract built with the TypeScript builder and used without emitting, so `db.orm.public.Profile.include('user')` is a **compile-time error**. Code that gets past the types, through plain JavaScript or a cast, is refused at run time: the ORM refuses to follow the relation through `include`, a relation filter or a nested write, with `ORM.RELATION_OTHER_SPACE`. Without the run-time refusal, the ORM would look the target up by namespace and model name alone, and would read the application's own table if it had a model of the same name.
+
+Building a model's relations does not refuse, so a query that does not follow the relation, such as `Profile.all()`, works as usual.
 
 This is deliberate. The relationship's value today is the database constraint — referential integrity and cascade, realized through migration DDL. Querying across spaces would require a runtime aggregate that merges loaded spaces into one queryable surface, which is a separate, unstarted design. The canonical Supabase pattern (`public.profiles` references `auth.users`, but the app does not query `auth.users` directly) needs only the constraint, so non-navigable relations deliver the real-world capability without committing us to a cross-space query model we have not designed.
 

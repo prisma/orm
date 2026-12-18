@@ -94,6 +94,7 @@ export type {
   ToManyRelationAccessor,
   ToOneRelationAccessor,
   UniqueConstraintCriterion,
+  UniqueKeyFieldList,
   VariantRelationMutator,
   WhereCallbackResult,
 } from '../types';

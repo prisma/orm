@@ -261,7 +261,7 @@ describe('Collection.upsert (write-typed)', () => {
       {
         create: { id: 1, name: 'Alice', email: 'a@b.com' },
         update: { name: 'Alice' },
-        conflictOn: { id: 1 },
+        conflictOn: ['id'],
       },
       (meta) => meta.annotate(auditAnnotation({ actor: 'system' })),
     );
@@ -272,7 +272,7 @@ describe('Collection.upsert (write-typed)', () => {
       {
         create: { id: 1, name: 'Alice', email: 'a@b.com' },
         update: { name: 'Alice' },
-        conflictOn: { id: 1 },
+        conflictOn: ['id'],
       },
       // @ts-expect-error - cache declares applicableTo: ['read'], not 'write'
       (meta) => meta.annotate(cacheAnnotation({ ttl: 60 })),

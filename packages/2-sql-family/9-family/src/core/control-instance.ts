@@ -1,9 +1,8 @@
 import { isContractBuiltInMemory } from '@internal/contract/stored-format';
-import {
-  type Contract,
-  type ContractSignatureRecord,
-  type LedgerEntryRecord,
-  UNBOUND_NAMESPACE_ID,
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
 } from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
@@ -31,6 +30,7 @@ import type {
   PslContractInferOptions,
   SchemaDiffIssue,
   SchemaViewCapable,
+  SignSpacesResult,
   SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
@@ -40,6 +40,8 @@ import {
   APP_SPACE_ID,
   compareDatabasePolicies,
   type DatabasePolicies,
+  isPrismaContractSpace,
+  type LeftoverSignature,
   SchemaTreeNode,
   sameContractSignatureHashes,
   VERIFY_CODE_SIGNATURE_MISMATCH,
@@ -319,6 +321,14 @@ export interface SqlControlFamilyInstance
   }): Promise<boolean>;
 
   /**
+   * Removes each of `signatures` while it still holds the storage hash given, and never the Prisma contract space's, and returns those it removed. A migration runner calls it after the last signature it writes, under its signature lock and in that write's transaction. See `SqlControlAdapter.deleteSignature`.
+   */
+  removeLeftoverSignatures(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly signatures: readonly LeftoverSignature[];
+  }): Promise<readonly LeftoverSignature[]>;
+
+  /**
    * Records the database's policies without signing any space, as a run that changes only the policies does. See `SqlControlAdapter.recordDatabasePolicies`.
    */
   recordDatabasePolicies(options: {
@@ -356,9 +366,10 @@ export interface SqlControlFamilyInstance
 
 export type SqlFamilyInstance = SqlControlFamilyInstance;
 
-/** A composed extension pack's id and the JSON of its contract space, as the configuration-load checks read them. */
+/** A composed extension pack's id, version and the JSON of its contract space, as the configuration-load checks read them. */
 interface ComposedPackView {
   readonly id: string;
+  readonly version: string;
   readonly contractSpace?: {
     readonly contractJson?: {
       readonly extensions?: Readonly<Record<string, unknown>>;
@@ -479,39 +490,28 @@ function entityKindsNamedOnce(entityTypes: AuthoringEntityTypeNamespace): readon
 }
 
 /**
- * Checks the packs' entities of a kind whose names are unique across namespaces, such as a Postgres extension: each must be in the unbound namespace, and no two packs may declare the same one.
+ * Refuses a pack whose contract declares an entity of a kind whose name is unique across the database's namespaces, such as a Postgres extension: the application declares each one in its own contract. Stops at the first such declaration.
  */
-export function assertPackEntitiesDeclaredOnce(
+export function refusePackDeclarationsOfDatabaseWideEntities(
   extensions: readonly ComposedPackView[],
   entityTypes: AuthoringEntityTypeNamespace,
 ): void {
-  for (const kind of entityKindsNamedOnce(entityTypes)) {
-    const declaringPack = new Map<string, string>();
-    for (const ext of extensions) {
-      const namespaces = ext.contractSpace?.contractJson?.storage?.namespaces;
-      if (!isObjectRecord(namespaces)) continue;
-      for (const [namespaceId, ns] of Object.entries(namespaces)) {
-        if (!isObjectRecord(ns) || !isObjectRecord(ns['entries'])) continue;
+  const kinds = entityKindsNamedOnce(entityTypes);
+  for (const ext of extensions) {
+    const namespaces = ext.contractSpace?.contractJson?.storage?.namespaces;
+    if (!isObjectRecord(namespaces)) continue;
+    for (const [namespaceId, ns] of Object.entries(namespaces)) {
+      if (!isObjectRecord(ns) || !isObjectRecord(ns['entries'])) continue;
+      for (const kind of kinds) {
         const declared = ns['entries'][kind];
         if (!isObjectRecord(declared)) continue;
-        for (const name of Object.keys(declared)) {
-          if (namespaceId !== UNBOUND_NAMESPACE_ID) {
-            throw sqlFamilyError(
-              'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension pack "${ext.id}" declares ${kind} "${name}" in namespace "${namespaceId}". A pack declares each ${kind} in namespace "${UNBOUND_NAMESPACE_ID}", so the connection's search path finds it.`,
-              { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
-            );
-          }
-          const earlier = declaringPack.get(name);
-          if (earlier !== undefined && earlier !== ext.id) {
-            throw sqlFamilyError(
-              'CONTRACT.PACK_CONTRIBUTION_INVALID',
-              `Extension packs "${earlier}" and "${ext.id}" both declare ${kind} "${name}". Each ${kind} can be declared by one contract space only; compose only one of these packs.`,
-              { meta: { entityKind: kind, entityName: name, packIds: [earlier, ext.id] } },
-            );
-          }
-          declaringPack.set(name, ext.id);
-        }
+        const [name] = Object.keys(declared);
+        if (name === undefined) continue;
+        throw sqlFamilyError(
+          'CONTRACT.PACK_CONTRIBUTION_INVALID',
+          `The extension package "${ext.id}" (version ${ext.version}) in your extensions list declares the database ${kind} "${name}" in its contract, but Prisma expects your contract to declare each database ${kind} and an extension package to declare none. Upgrade the package that provides "${ext.id}" to a version that does not declare it, such as the one released with your prisma version, and add \`namespace unbound { ${kind} ${name} {} }\` to your contract, which keeps the ${kind} wherever the search path finds it, as the package did, or \`${kind} ${name} {}\` to put it in your default namespace.`,
+          { meta: { entityKind: kind, entityName: name, packId: ext.id, namespaceId } },
+        );
       }
     }
   }
@@ -561,7 +561,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
   }
 
   assertNoCrossSpaceFkReverseReferences(extensions);
-  assertPackEntitiesDeclaredOnce(extensions, stack.authoringContributions.entityTypes);
+  refusePackDeclarationsOfDatabaseWideEntities(
+    extensions,
+    stack.authoringContributions.entityTypes,
+  );
   settleSqlQueryOperations(
     {
       target: blindCast<
@@ -776,29 +779,48 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     };
   };
 
+  const removeLeftoverSignatures = async (
+    controlAdapter: SqlControlAdapter<string>,
+    driver: SqlControlDriverInstance<string>,
+    signatures: readonly LeftoverSignature[],
+  ): Promise<readonly LeftoverSignature[]> => {
+    const removed: LeftoverSignature[] = [];
+    for (const signature of signatures) {
+      if (isPrismaContractSpace(signature.space)) continue;
+      if (await controlAdapter.deleteSignature(driver, signature.space, signature.storageHash)) {
+        removed.push(signature);
+      }
+    }
+    return removed;
+  };
+
   const signSpaces = async (
     driver: SqlControlDriverInstance<string>,
     spaces: readonly SpaceToSign[],
     expectedDatabasePolicies: DatabasePolicies | undefined,
-  ): Promise<readonly SpaceSignOutcome[]> => {
+    leftoverSignatures: readonly LeftoverSignature[],
+  ): Promise<SignSpacesResult> => {
     if (spaces.length === 0) {
-      return [];
+      return { outcomes: [], removedSignatures: [] };
     }
     const controlAdapter = getControlAdapter();
-    const writeSignatures = async (): Promise<readonly SpaceSignOutcome[]> => {
+    const writeSignatures = async (): Promise<SignSpacesResult> => {
       if (expectedDatabasePolicies !== undefined) {
         const conflict = await databasePoliciesConflict(
           controlAdapter,
           driver,
           expectedDatabasePolicies,
         );
-        if (conflict !== undefined) return [conflict];
+        if (conflict !== undefined) return { outcomes: [conflict], removedSignatures: [] };
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of spaces) {
         outcomes.push(await signSpace(controlAdapter, driver, space));
       }
-      return outcomes;
+      const removedSignatures = outcomes.some((outcome) => outcome.status === 'conflict')
+        ? []
+        : await removeLeftoverSignatures(controlAdapter, driver, leftoverSignatures);
+      return { outcomes, removedSignatures };
     };
     if (controlAdapter.holdSignatureLock === undefined) {
       return controlAdapter.withTransaction(driver, async () => {
@@ -1014,8 +1036,20 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly driver: SqlControlDriverInstance<string>;
       readonly spaces: readonly SpaceToSign[];
       readonly expectedDatabasePolicies?: DatabasePolicies;
-    }): Promise<readonly SpaceSignOutcome[]> {
-      return signSpaces(options.driver, options.spaces, options.expectedDatabasePolicies);
+      readonly leftoverSignatures?: readonly LeftoverSignature[];
+    }): Promise<SignSpacesResult> {
+      return signSpaces(
+        options.driver,
+        options.spaces,
+        options.expectedDatabasePolicies,
+        options.leftoverSignatures ?? [],
+      );
+    },
+    async removeLeftoverSignatures(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+      readonly signatures: readonly LeftoverSignature[];
+    }): Promise<readonly LeftoverSignature[]> {
+      return removeLeftoverSignatures(getControlAdapter(), options.driver, options.signatures);
     },
     async readSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;

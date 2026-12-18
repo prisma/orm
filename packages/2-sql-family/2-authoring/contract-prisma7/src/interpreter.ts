@@ -470,14 +470,6 @@ export function interpretPrisma7Documents(
       datasource,
       generators,
       binding: binding.extensions,
-      composedExtensions: new Set(input.composedExtensions),
-      declaredByPack: (extensionName) =>
-        packDeclares(
-          input.composedExtensionContracts,
-          binding.extensions.entityKind,
-          extensionName,
-        ),
-      defaultNamespaceId,
       diagnostics,
     });
     lowerDatasourceExtensions(extensions, namespaceEntities, input, diagnostics);
@@ -807,11 +799,10 @@ function readModelDeclaration(
   sourceId: string,
   sources: PslSources,
   defaultNamespaceId: string,
-  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'identifierMaxBytes'>,
+  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'orderedIndexTypes' | 'identifierMaxBytes'>,
   diagnostics: ContractSourceDiagnostic[],
   argumentContext: () => AttributeCtx,
 ): ModelDeclaration {
-  const { indexTypes } = binding;
   let ignored = false;
   let tableName = symbol.name;
   let namespaceId = defaultNamespaceId;
@@ -838,35 +829,17 @@ function readModelDeclaration(
           requireStringArgument(attribute, symbol.name, sourceId, diagnostics) ?? namespaceId;
         break;
       case 'id': {
-        const parsed = parseIndexAttribute(
-          attribute,
-          symbol.name,
-          sourceId,
-          indexTypes,
-          diagnostics,
-        );
+        const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
         if (parsed?.fields !== undefined) id = parsed;
         break;
       }
       case 'unique': {
-        const parsed = parseIndexAttribute(
-          attribute,
-          symbol.name,
-          sourceId,
-          indexTypes,
-          diagnostics,
-        );
+        const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
         if (parsed?.fields !== undefined) uniqueIndexes.push(parsed);
         break;
       }
       case 'index': {
-        const parsed = parseIndexAttribute(
-          attribute,
-          symbol.name,
-          sourceId,
-          indexTypes,
-          diagnostics,
-        );
+        const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
         if (parsed?.fields !== undefined) indexes.push(parsed);
         break;
       }
@@ -980,18 +953,6 @@ function readEnumDeclaration(
     members.push({ name, value, span });
   }
   return { name: block.name, typeName, namespaceId, members, span: block.span, sourceId };
-}
-
-function packDeclares(
-  packContracts: ReadonlyMap<string, Contract>,
-  entityKind: string,
-  name: string,
-): boolean {
-  return [...packContracts.values()].some((contract) =>
-    Object.values(contract.storage.namespaces).some((namespace) =>
-      Object.hasOwn(namespace.entries[entityKind] ?? {}, name),
-    ),
-  );
 }
 
 function entityContext(
@@ -1237,13 +1198,7 @@ function readField(args: ReadFieldArgs): void {
     } else if (attribute.name.startsWith('db.') && !isRelationField) {
       nativeType = { name: attribute.name.slice('db.'.length), attribute };
     } else if (attribute.name === 'id' && !isRelationField) {
-      const parsed = parseIndexAttribute(
-        attribute,
-        label,
-        sourceId,
-        binding.indexTypes,
-        diagnostics,
-      );
+      const parsed = parseIndexAttribute(attribute, label, sourceId, binding, diagnostics);
       if (parsed !== undefined) {
         build.idFields = [field.name];
         build.idMap = parsed.map;
@@ -1261,13 +1216,7 @@ function readField(args: ReadFieldArgs): void {
         );
       }
     } else if (attribute.name === 'unique' && !isRelationField) {
-      const parsed = parseIndexAttribute(
-        attribute,
-        label,
-        sourceId,
-        binding.indexTypes,
-        diagnostics,
-      );
+      const parsed = parseIndexAttribute(attribute, label, sourceId, binding, diagnostics);
       if (parsed !== undefined) build.uniqueIndexes.push({ ...parsed, fields: [field.name] });
     } else if (attribute.name === 'default' && !isRelationField) {
       defaultAttribute = attribute;

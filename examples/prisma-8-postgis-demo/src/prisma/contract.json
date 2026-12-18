@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
+  "profileHash": "6ef5a128834df3aa273a48731949517b6f132e7b44f545559a0c028b714ddb66",
   "roots": {
     "cafe": {
       "model": "Cafe",
@@ -170,6 +170,12 @@
     "namespaces": {
       "public": {
         "entries": {
+          "extension": {
+            "postgis": {
+              "kind": "extension",
+              "name": "postgis"
+            }
+          },
           "table": {
             "cafe": {
               "columns": {
@@ -276,7 +282,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6b846ef43be2036e3b0b75292d2645a62e297e69e2a763c76e71ac83e41a53b6"
+    "storageHash": "0097c896403793109598876756f140478e3d72ac0af7ff9cae8752b6e317131c"
   },
   "execution": {
     "executionHash": "02d8180372ad17ddee18873a5d617cb3c458dfbfd5e8d15df9caa2bb6e3d9564",
@@ -327,6 +333,7 @@
     "db.forNoKeyUpdate",
     "db.forShare",
     "db.forUpdate",
+    "db.fullJoin",
     "db.insertOnConflictSkip",
     "db.insertOnConflictTarget",
     "db.insertOnConflictWithoutTarget",
@@ -338,6 +345,7 @@
     "db.lockSkipLocked",
     "db.outerReferencesInDerivedTables",
     "db.returning",
+    "db.rightJoin",
     "db.scalarList"
   ],
   "extensions": {

@@ -168,12 +168,6 @@ function frozenArrayCopy<T>(values: readonly T[]): ReadonlyArray<T> {
   return Object.freeze([...values]);
 }
 
-function frozenOptionalRecordCopy<T extends Record<string, unknown>>(
-  value: T | undefined,
-): Readonly<T> | undefined {
-  return value === undefined ? undefined : Object.freeze({ ...value });
-}
-
 function frozenRecordCopy<T>(record: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
   return Object.freeze({ ...record });
 }
@@ -1695,7 +1689,6 @@ export interface SelectAstOptions {
   readonly limit: LimitOffsetValue | undefined;
   readonly offset: LimitOffsetValue | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
-  readonly selectAllIntent: { readonly table?: string } | undefined;
 }
 
 export class SelectAst extends QueryAst {
@@ -1712,7 +1705,6 @@ export class SelectAst extends QueryAst {
   readonly limit: LimitOffsetValue | undefined;
   readonly offset: LimitOffsetValue | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
-  readonly selectAllIntent: { readonly table?: string } | undefined;
 
   constructor(options: SelectAstOptions) {
     super();
@@ -1737,7 +1729,6 @@ export class SelectAst extends QueryAst {
     this.offset = options.offset;
     this.locking =
       options.locking && options.locking.length > 0 ? frozenArrayCopy(options.locking) : undefined;
-    this.selectAllIntent = frozenOptionalRecordCopy(options.selectAllIntent);
     this.freeze();
   }
 
@@ -1755,7 +1746,6 @@ export class SelectAst extends QueryAst {
       limit: undefined,
       offset: undefined,
       locking: undefined,
-      selectAllIntent: undefined,
     });
   }
 
@@ -1772,7 +1762,6 @@ export class SelectAst extends QueryAst {
       limit: undefined,
       offset: undefined,
       locking: undefined,
-      selectAllIntent: undefined,
     });
   }
 
@@ -1790,7 +1779,6 @@ export class SelectAst extends QueryAst {
       limit: this.limit,
       offset: this.offset,
       locking: this.locking,
-      selectAllIntent: this.selectAllIntent,
     };
   }
 
@@ -1867,10 +1855,6 @@ export class SelectAst extends QueryAst {
     return new SelectAst({ ...this.toOptions(), offset });
   }
 
-  withSelectAllIntent(selectAllIntent: { readonly table?: string } | undefined): SelectAst {
-    return new SelectAst({ ...this.toOptions(), selectAllIntent });
-  }
-
   rewrite(rewriter: AstRewriter): SelectAst {
     const rewrittenFrom = this.from?.rewrite(rewriter);
     const rewritten = new SelectAst({
@@ -1897,7 +1881,6 @@ export class SelectAst extends QueryAst {
       limit: rewriteLimitOffset(this.limit, rewriter),
       offset: rewriteLimitOffset(this.offset, rewriter),
       locking: this.locking,
-      selectAllIntent: this.selectAllIntent,
     });
 
     return rewriter.select ? rewriter.select(rewritten) : rewritten;

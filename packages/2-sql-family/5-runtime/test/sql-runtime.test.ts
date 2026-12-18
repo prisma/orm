@@ -590,7 +590,7 @@ describe('SqlRuntime', () => {
         context,
         driver,
         verifyContractSignature: false,
-        middleware: [{ name: 'sql-lints', familyId: 'sql' }],
+        middleware: [{ name: 'sql-only', familyId: 'sql' }],
       }),
     ).not.toThrow();
   });

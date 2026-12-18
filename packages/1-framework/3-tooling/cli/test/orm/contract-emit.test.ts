@@ -36,6 +36,8 @@ function emitResult(overrides: Record<string, unknown> = {}): ContractEmitResult
       dts: join(OUTPUT_DIR, 'contract.d.ts'),
     },
     pinnedFiles: [],
+    removedSpaceFolders: [],
+    spaceFoldersNotRemoved: [],
     ...overrides,
   } as ContractEmitResult;
 }

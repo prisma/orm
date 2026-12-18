@@ -18,6 +18,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefFile } from '@internal/migration-tools/errors';
+import { isPinnedSpaceFolder } from '@internal/migration-tools/space-directories';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
@@ -26,6 +27,12 @@ import { join, relative } from 'pathe';
 import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
 import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
+import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
+import {
+  byLeftoverExtensionKind,
+  configuredExtensionIdsOf,
+  leftoverExtensionClause,
+} from '../../utils/leftover-extension';
 import { migrationTsKeepsItsHash } from '../../utils/next-actions';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught, formatVersionFailure } from './caught-errors';
@@ -116,14 +123,29 @@ function layoutFix(
     { kind: 'orphanSpaceDir' | 'declaredButUnmigrated' }
   >[],
   migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string>,
 ): string {
   const spaceDir = `\`${migrationsDir}/<space>/\``;
+  const orphans = layout.filter((v) => v.kind === 'orphanSpaceDir');
+  const pinned = orphans.filter((v) => isPinnedSpaceFolder(migrationsDir, v.spaceId));
+  const other = orphans.filter((v) => !isPinnedSpaceFolder(migrationsDir, v.spaceId));
+  const folders = (spaces: readonly { readonly spaceId: string }[]) =>
+    spaces.map(({ spaceId }) => `\`${migrationsDir}/${spaceId}/\``).join(', ');
   return [
     layout.some((v) => v.kind === 'declaredButUnmigrated')
       ? `Run \`{bin} contract emit\` to write the pinned files of each declared extension pack under ${spaceDir}.`
       : [],
-    layout.some((v) => v.kind === 'orphanSpaceDir')
-      ? `For a directory no extension declares, declare its extension in \`extensions\` or remove ${spaceDir}.`
+    byLeftoverExtensionKind(pinned, ({ spaceId }) => spaceId, configuredExtensionIds).map(
+      ({ kind, items }) => {
+        const one = items.length === 1;
+        const names = items.map(({ spaceId }) => `"${spaceId}"`).join(', ');
+        return kind === 'removed'
+          ? `${folders(items)} ${one ? 'belongs to an extension that is' : 'belong to extensions that are'} no longer in \`extensions\` (${names}). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back.`
+          : `${folders(items)} ${one ? 'was' : 'were'} written by \`{bin} contract emit\` for ${one ? 'extension' : 'extensions'} ${names}, ${leftoverExtensionClause(kind, one)}. Run \`{bin} contract emit\` in your project to delete ${one ? 'it' : 'them'}, and commit the deletion.`;
+      },
+    ),
+    other.length > 0
+      ? `${folders(other)} ${other.length === 1 ? 'is' : 'are'} not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move ${other.length === 1 ? 'it' : 'them'} out of \`${migrationsDir}/\`.`
       : [],
   ]
     .flat()
@@ -131,8 +153,18 @@ function layoutFix(
 }
 
 export function mapIntegrityViolations(
+  violations: readonly ViolationNotAboutAFolder[],
+  migrationsDir: string,
+): CliStructuredError | null;
+export function mapIntegrityViolations(
   violations: readonly IntegrityViolation[],
   migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string>,
+): CliStructuredError | null;
+export function mapIntegrityViolations(
+  violations: readonly IntegrityViolation[],
+  migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string> = new Set(),
 ): CliStructuredError | null {
   if (violations.length === 0) return null;
 
@@ -148,7 +180,7 @@ export function mapIntegrityViolations(
         : `Contract-space layout violations detected (${layout.length})`;
     return new CliStructuredError('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION', summary, {
       why: `The on-disk \`${migrationsDir}/\` directory and your \`extensions\` declaration are not in agreement.\n${lines.join('\n')}`,
-      fix: layoutFix(layout, migrationsDir),
+      fix: layoutFix(layout, migrationsDir, configuredExtensionIds),
       docsUrl: CONTRACT_SPACES_DOCS_URL,
       meta: { violations: layout },
     });
@@ -357,8 +389,13 @@ export function refuseContractSpaceIntegrity(
   aggregate: ContractSpaceAggregate,
   options: IntegrityQueryOptions,
   migrationsDir: string,
+  configuredExtensionIds: ReadonlySet<string>,
 ): CliStructuredError | null {
-  return mapIntegrityViolations(aggregate.checkIntegrity(options), migrationsDir);
+  return mapIntegrityViolations(
+    aggregate.checkIntegrity(options),
+    migrationsDir,
+    configuredExtensionIds,
+  );
 }
 
 const PACKAGE_CORRUPTION_KINDS = new Set<IntegrityViolation['kind']>([
@@ -372,7 +409,9 @@ export function refusePackageCorruptionOnAggregate(
   aggregate: ContractSpaceAggregate,
   migrationsDir: string,
 ): CliStructuredError | null {
-  const corruption = aggregate.checkIntegrity().filter((v) => PACKAGE_CORRUPTION_KINDS.has(v.kind));
+  const corruption = aggregate
+    .checkIntegrity()
+    .filter((v): v is ViolationNotAboutAFolder => PACKAGE_CORRUPTION_KINDS.has(v.kind));
   return mapIntegrityViolations(corruption, migrationsDir);
 }
 
@@ -401,6 +440,7 @@ export async function buildContractSpaceAggregate<
       checkContracts: true,
     },
     inputs.migrationsDir,
+    configuredExtensionIdsOf(inputs.extensions),
   );
   if (failure) {
     return notOk(failure);

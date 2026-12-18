@@ -120,7 +120,7 @@ export function describeOrmWrites(server: LiveServer): void {
           await db.orm.User.upsert({
             create: { email: 'B@Example.com', role: 'USER' },
             update: { role: 'USER' },
-            conflictOn: { email: 'B@Example.com' },
+            conflictOn: ['email'],
           }),
         ).toEqual({ id: 1, email: 'b@example.com', role: 'USER' });
       });
@@ -180,7 +180,7 @@ export function describeOrmWrites(server: LiveServer): void {
           db.orm.User.upsert({
             create: { email: 'a@example.com', role: 'USER' },
             update: { role: 'ADMIN' },
-            conflictOn: { email: 'a@example.com' },
+            conflictOn: ['email'],
           });
         expect({
           updated: await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' }),
@@ -189,12 +189,12 @@ export function describeOrmWrites(server: LiveServer): void {
           created: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'USER' },
             update: {},
-            conflictOn: { email: 'b@example.com' },
+            conflictOn: ['email'],
           }),
           existing: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'ADMIN' },
             update: {},
-            conflictOn: { email: 'b@example.com' },
+            conflictOn: ['email'],
           }),
           counted: await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' }),
           deleted: await db.orm.User.where({ id: user.id }).deleteFirst(),
@@ -210,6 +210,55 @@ export function describeOrmWrites(server: LiveServer): void {
           remaining: [{ email: 'b@example.com', role: 'ADMIN' }],
         });
         expect(statements).toContain(server.expected.upsertStatement);
+      });
+    });
+
+    it('a write through a filtered collection writes rows inside the filter and rolls back a row outside it', async () => {
+      await withSeededDatabase(server, exampleTablesDdl, async (url) => {
+        await using db = server.client({ url, verifyContractSignature: false });
+        const admins = db.orm.User.where({ role: 'ADMIN' });
+        const outside = (problem: string) =>
+          expect.objectContaining({
+            code: 'ORM.ARGUMENT_INVALID',
+            meta: expect.objectContaining({ problem }),
+          });
+        await expect(admins.create({ email: 'u@example.com', role: 'USER' })).rejects.toThrow(
+          outside('row-outside-filter'),
+        );
+        const created = await admins.create({ email: 'a@example.com', role: 'ADMIN' });
+        await db.orm.User.create({ email: 'b@example.com', role: 'USER' });
+        await expect(
+          admins.upsert({
+            create: { email: 'b@example.com', role: 'ADMIN' },
+            update: { role: 'ADMIN' },
+            conflictOn: ['email'],
+          }),
+        ).rejects.toThrow(outside('existing-row-outside-filter'));
+        await expect(
+          admins.upsert({
+            create: { email: 'a@example.com', role: 'ADMIN' },
+            update: { role: 'USER' },
+            conflictOn: ['email'],
+          }),
+        ).rejects.toThrow(outside('row-outside-filter'));
+        expect({
+          created,
+          upserted: await admins.upsert({
+            create: { email: 'a@example.com', role: 'ADMIN' },
+            update: {},
+            conflictOn: ['email'],
+          }),
+          stored: await db.orm.User.select('email', 'role')
+            .orderBy((user) => user.email.asc())
+            .all(),
+        }).toEqual({
+          created: { id: 2, email: 'a@example.com', role: 'ADMIN' },
+          upserted: { id: 2, email: 'a@example.com', role: 'ADMIN' },
+          stored: [
+            { email: 'a@example.com', role: 'ADMIN' },
+            { email: 'b@example.com', role: 'USER' },
+          ],
+        });
       });
     });
 
@@ -318,7 +367,7 @@ export function describeOrmWrites(server: LiveServer): void {
           db.orm.User.upsert({
             create: { email: 'new@example.com', role: 'USER' },
             update: { role: 'ADMIN' },
-            conflictOn: { email: 'new@example.com' },
+            conflictOn: ['email'],
           }),
         ).rejects.toMatchObject({
           code: 'ORM.MUTATION_ROW_MISSING',
@@ -347,7 +396,7 @@ export function describeOrmWrites(server: LiveServer): void {
           returned: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'USER' },
             update: { role: 'ADMIN' },
-            conflictOn: { email: 'b@example.com' },
+            conflictOn: ['email'],
           }),
           stored: await db.orm.User.orderBy((user) => user.id.asc()).all(),
         }).toEqual({

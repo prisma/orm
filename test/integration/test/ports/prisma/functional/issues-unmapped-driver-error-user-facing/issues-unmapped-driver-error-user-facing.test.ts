@@ -130,12 +130,12 @@ describe('ports/prisma/functional/issues-unmapped-driver-error-user-facing', () 
         const contract = base;
 
         const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
-        const runtime = await db.connect();
+        await db.connect();
         try {
           const error = await db.orm.public.User.upsert({
             create: { id: 'u1', email: 'alice@example.com', name: 'Alice' },
             update: { name: 'Alice' },
-            conflictOn: { email: 'alice@example.com' },
+            conflictOn: ['email'],
           }).catch((e) => e);
 
           expect(SqlQueryError.is(error)).toBe(true);
@@ -144,7 +144,7 @@ describe('ports/prisma/functional/issues-unmapped-driver-error-user-facing', () 
             'there is no unique or exclusion constraint matching the ON CONFLICT specification',
           );
         } finally {
-          await runtime.close();
+          await db.close();
         }
       }),
     timeouts.spinUpPpgDev,

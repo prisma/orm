@@ -34,8 +34,8 @@ Four slices. A stack of three takes ordering from the contract and the Postgres 
 - **Slice `prisma7-sort`**
   - **Outcome:** a Prisma 7 schema with `sort:` on `@@index`, `@@unique` or `@unique` imports with `direction` and verifies against the database Prisma 7 created.
   - **Builds on:** slice 1's contract column shape and Postgres introspection.
-  - **Hands to:** nothing downstream.
-  - **Focus:** `packages/2-sql-family/2-authoring/contract-prisma7`. `length:` and `sort:` on `@id`/`@@id` stay refused. The importer reads Postgres only, so the transitional constraint on authoring surfaces is met once slice 1 lands.
+  - **Hands to:** nothing downstream. One shared detail for slice `authoring`: `Prisma7TargetBinding` gained `orderedIndexTypes` (the Postgres binding lists `btree`), which the source uses to refuse `sort:` on an index type with no column order; once the index-type registry has the `ordered` flag, the binding can take the list from it.
+  - **Focus:** `packages/2-sql-family/2-authoring/contract-prisma7`. `length:` and `sort:` on `@id`/`@@id` stay refused. The importer reads Postgres only, so the transitional constraint on authoring surfaces is met once slice 1 lands. Added in the slice spec, from running `prisma@7.10.0`: Prisma 7 accepts `sort:` on `Gin`, `Gist`, `SpGist` and `Brin` indexes and generates SQL Postgres refuses, so the source refuses `sort:` on any index type outside the binding's `orderedIndexTypes`.
 
 ## Dependencies (external)
 

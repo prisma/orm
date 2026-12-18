@@ -6,6 +6,7 @@ const mysqlOldestVersionCapabilities = Object.freeze([
   'db.jsonAgg',
   'db.jsonAggWithoutTruncation',
   'db.outerReferencesInDerivedTables',
+  'db.rightJoin',
 ] as const satisfies DatabaseCapabilities);
 
 /** The capabilities each supported MySQL version provides. `db.jsonAggWithoutTruncation` holds because Prisma's renderer sets `group_concat_max_len` for each statement that aggregates JSON. */

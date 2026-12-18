@@ -179,19 +179,13 @@ describe('a unique criterion on a nullable unique column', () => {
     accounts.whereUnique({ handle });
   });
 
-  test('conflictOn accepts a value and refuses null', () => {
+  test('conflictOn names the nullable unique key like any other', () => {
     expectTypeOf(
-      accounts.upsert({ create: { id: 1 }, update: {}, conflictOn: { handle: 'a' } }),
+      accounts.upsert({ create: { id: 1 }, update: {}, conflictOn: ['handle'] }),
     ).not.toBeAny();
     expectTypeOf(
-      accounts.upsert({ create: { id: 1 }, update: {}, conflictOn: { id: 1 } }),
+      accounts.upsert({ create: { id: 1 }, update: {}, conflictOn: ['id'] }),
     ).not.toBeAny();
-    accounts.upsert({
-      create: { id: 1 },
-      update: {},
-      // @ts-expect-error null cannot identify one row
-      conflictOn: { handle: null },
-    });
   });
 
   test('connect accepts a value and refuses null', () => {

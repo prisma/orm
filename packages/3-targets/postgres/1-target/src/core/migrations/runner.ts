@@ -40,6 +40,7 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type LeftoverSignature,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -314,6 +315,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>
     >;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const driver = options.driver;
     const perSpaceOptions = options.perSpaceOptions;
@@ -325,7 +327,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     await this.beginTransaction(driver);
     let result: MigrationRunnerResult;
     try {
-      result = await this.executeSpaces(driver, perSpaceOptions, options.expectedDatabasePolicies);
+      result = await this.executeSpaces(
+        driver,
+        perSpaceOptions,
+        options.expectedDatabasePolicies,
+        options.leftoverSignatures ?? [],
+      );
     } catch (error) {
       await this.rollbackAfterFailure(driver);
       throw error;
@@ -355,6 +362,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlControlDriverInstance<string>,
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
     expectedDatabasePolicies: DatabasePolicies | undefined,
+    leftoverSignatures: readonly LeftoverSignature[],
   ): Promise<MigrationRunnerResult> {
     ensureNoSpaceDeclaresReservedName(perSpaceOptions, POSTGRES_RESERVED_SCHEMAS);
     const capabilitiesCheck = await this.ensureDatabaseProvidesCapabilities(
@@ -383,7 +391,11 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       }
       perSpaceResults.push({ space, value: result.value });
     }
-    return ok({ perSpaceResults });
+    const removedSignatures =
+      leftoverSignatures.length === 0
+        ? []
+        : await this.family.removeLeftoverSignatures({ driver, signatures: leftoverSignatures });
+    return ok({ perSpaceResults, removedSignatures });
   }
 
   private async applyPlan(

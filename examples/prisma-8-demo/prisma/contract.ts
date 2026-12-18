@@ -3,6 +3,7 @@ import { timestamptzTemporalColumn } from '@prisma/orm-postgres/adapter/column-t
 import {
   defineContract,
   enumType,
+  extension,
   fullTextIndex,
   member,
   postgres18,
@@ -56,6 +57,7 @@ export const contract = defineContract(
     });
 
     return {
+      entities: [extension('vector')],
       enums: { Priority, user_type: UserEnum },
       models: {
         User: User.relations({

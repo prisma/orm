@@ -345,7 +345,7 @@ describe('the statements MySQL live tests send', () => {
         await db.orm.User.upsert({
           create: { email: 'B@Example.com', role: 'USER' },
           update: { role: 'USER' },
-          conflictOn: { email: 'B@Example.com' },
+          conflictOn: ['email'],
         });
       }, storedRows),
       createWithPosts: await sends(async () => {
@@ -365,18 +365,28 @@ describe('the statements MySQL live tests send', () => {
           author: (author) => author.create({ email: 'b@example.com', role: 'ADMIN' }),
         });
       }, storedRows),
+      filteredCreateAndUpsert: await sends(async () => {
+        await using db = client();
+        const admins = db.orm.User.where({ role: 'ADMIN' });
+        await admins.create({ email: 'a@example.com', role: 'ADMIN' });
+        await admins.upsert({
+          create: { email: 'a@example.com', role: 'ADMIN' },
+          update: { role: 'ADMIN' },
+          conflictOn: ['email'],
+        });
+      }, storedRows),
       updateUpsertDelete: await sends(async () => {
         await using db = client();
         await db.orm.User.where({ id: 1 }).updateFirst({ role: 'ADMIN' });
         await db.orm.User.upsert({
           create: { email: 'a@example.com', role: 'USER' },
           update: { role: 'ADMIN' },
-          conflictOn: { email: 'a@example.com' },
+          conflictOn: ['email'],
         });
         await db.orm.User.upsert({
           create: { email: 'b@example.com', role: 'USER' },
           update: {},
-          conflictOn: { email: 'b@example.com' },
+          conflictOn: ['email'],
         });
         await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' });
         await db.orm.User.where({ id: 1 }).deleteFirst();
