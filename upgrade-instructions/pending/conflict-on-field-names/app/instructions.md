@@ -25,7 +25,7 @@ In every file matched by `detection`, find each `conflictOn` given to an `upsert
 - `conflictOn: { tenantId: t, userId: u }` becomes `conflictOn: ['tenantId', 'userId']`.
 - An object built elsewhere, such as a criterion also passed to `whereUnique()`, becomes the list of its field names where `upsert()` is called; keep the object for `whereUnique()`, which still takes one.
 
-`detection` cannot see every case, so also run the type-check in `conflict-on-names-one-conflict-target`: it reports every `conflictOn` that is still an object.
+`detection` cannot see every case, so also run the type-check in `conflict-on-names-one-conflict-target`: it reports each `conflictOn` that is still an object in the code it checks, and that section's manual search covers the code it does not check.
 
 The row is still found by the `create` values of those fields, so make sure `create` gives each of them. If a value in the old object differed from the one in `create`, the call already used the `create` value; the object's value was never read.
 
