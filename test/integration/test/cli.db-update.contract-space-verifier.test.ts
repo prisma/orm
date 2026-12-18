@@ -10,8 +10,9 @@ import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update
  * Integration coverage for the signature-aware contract-space verifier wired
  * into `db update`. Locks two `db update`-level rejection cases:
  *
- * - `db update` rejects when an orphan signature row exists in the database
- *   (a signature for a space that is not declared in `extensions`).
+ * - `db update` rejects a signature row of a space that is not declared in
+ *   `extensions` when the repository holds no snapshot of the contract it
+ *   records; another version of the project may still use it.
  * - `db update` rejects when an extension is declared in `extensions`
  *   but no pinned `migrations/<space-id>/` directory exists on disk yet
  *   (`declaredButUnmigrated`).
@@ -23,7 +24,7 @@ import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update
 withTempDir(({ createTempDir }) => {
   describe('db update command - contract-space verifier wiring', () => {
     it(
-      'rejects when an orphan signature row exists for a space not in extensions (AC-13)',
+      'rejects a signature row of a space not in extensions whose contract the repository does not hold',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {
