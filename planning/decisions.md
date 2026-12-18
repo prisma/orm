@@ -95,6 +95,13 @@ Will, 2026-09-30: the emulator controls (start, stop, list, reset) are now urgen
 
 ## Changes of 2026-12-18
 
+- Stream 6 is sorted by one test: a project is Must for GA if doing it after 8.0 would break users (an API, a type, a stored format or a hash changes, or something that works today starts failing), or if we chose it for GA. Work that only adds something can ship in any 8.x.
+- Row 1b (`contract print` across contract spaces) and row 16 (warn about an out-of-date `contract.json`) are Later: both only add something.
+- Row 11 (PostgreSQL `Json` refuses values that aren't JSON) is Must as a decision: Serhii decides before 8.0 whether to do it, since afterwards it would break writes that succeed today.
+- Row 13 is split: the three changes that keep cross-space queries possible without a break are Must; the feature is Later (13b).
+- Row 14 is split: the time limit on lock waits is Must, since adding it later makes migrations fail that succeed today; the other parts of safe migrations are Later (14b).
+- Row 25 (deprecation markers on renamed `type.*` helpers) is deleted. The compatibility policy already requires a renamed name to keep working, marked deprecated; the first rename after 8.0 does that, and the API compatibility check in CI fails a PR that removes a published name.
+- Row 24 (`fns.now()`) stays Must although it only adds something: without it a PostgreSQL backfill stamps rows with the time the migration was compiled, and the docs work around that.
 - File watching in the VS Code extension's language server (prisma/orm#30535) is its own project, stream 3 row 2b, and moves to after GA. It changes no API the 8.0 promise covers, and its PR has been stalled since October.
 
 ## Changes of 2026-12-15
