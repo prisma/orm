@@ -1057,11 +1057,20 @@ export function resolveInsertConflictColumns(
   const keys = resolveConflictTargetColumnSets(contract, namespaceId, tableName);
   const columnFields = getModelColumnFields(contract, namespaceId, modelName);
   const keysText = () => keyListText(keys, columnFields);
+  const takes = `${action} on model "${modelName}" takes conflictOn as a list of the field names of one unique key, such as ['email']`;
   if (!Array.isArray(conflictOn)) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
-      `${action} on model "${modelName}" takes conflictOn as a list of the field names of one unique key, such as ['email'], not ${conflictOn === null ? 'null' : typeof conflictOn === 'object' ? 'an object' : typeof conflictOn}. The keys of the model: ${keysText()}.`,
+      `${takes}, not ${kindOf(conflictOn)}. The keys of the model: ${keysText()}.`,
       { meta: { action, model: modelName, problem: 'conflict-on-not-a-list' } },
+    );
+  }
+  const notAName = conflictOn.findIndex((fieldName: unknown) => typeof fieldName !== 'string');
+  if (notAName !== -1) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `${takes}, but element ${notAName} is ${kindOf(conflictOn[notAName])}. The keys of the model: ${keysText()}.`,
+      { meta: { action, model: modelName, problem: 'conflict-on-not-a-list', index: notAName } },
     );
   }
   if (conflictOn.length === 0) {
@@ -1071,8 +1080,8 @@ export function resolveInsertConflictColumns(
       { meta: { action, model: modelName, problem: 'conflict-on-empty' } },
     );
   }
-  const columns = conflictOn.map((fieldName: unknown) =>
-    columnOfCallerField(contract, namespaceId, fieldColumns, modelName, String(fieldName)),
+  const columns = conflictOn.map((fieldName: string) =>
+    columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName),
   );
   const named = new Set(columns);
   const isKey = keys.some(
@@ -1097,6 +1106,13 @@ export function resolveInsertConflictColumns(
     );
   }
   return columns;
+}
+
+function kindOf(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'object') return 'an object';
+  if (typeof value === 'number') return 'a number';
+  return typeof value;
 }
 
 function keyFieldName(columnFields: Readonly<Record<string, string>>, column: string): string {
