@@ -19,7 +19,8 @@ The warnings are also not needed. A contract without the driver's list already t
    - The claim that a transaction-mode pooler cannot hold a transaction open is corrected everywhere. The rule is that the author includes the list for their connection path; for every path Prisma supports today, including a transaction-mode pooler, that is the driver's list. Statement-mode pooling is the example of a path that provides no interactive transactions, and Prisma supplies no list for it.
    - The error reference, the subsystem docs, the PostgreSQL, Supabase and runtime READMEs and the Prisma 8 skill drop what they say about the warnings.
    - The pending upgrade instructions slice 6 added are deleted, since nothing they describe ships.
-4. The plan: slice 6 is replaced by this slice, and slice 7 is dropped.
+4. The MySQL, MariaDB and SQLite clients refuse `transaction()` for a contract that does not require `conn.interactiveTransactions`, as the PostgreSQL clients already do: `ORM.CAPABILITY_MISSING` with the feature-unavailable message, before a connection is taken, and a type error when the contract's type is known. It belongs here because that refusal is what replaces the warnings: with them gone, it is how an author learns the driver's list is missing. ADR 335 already promised it on every SQL database, but only PostgreSQL had it. The test contracts that call `transaction()` on those databases now require the capability, and a pending upgrade instruction says what applications and extensions change.
+5. The plan: slice 6 is replaced by this slice, and slice 7 is dropped.
 
 Two things slice 6 added stay, because they serve more than the removed warnings:
 
@@ -31,7 +32,8 @@ Two things slice 6 added stay, because they serve more than the removed warnings
 - AC1: `prisma contract emit` on a contract that requires no `conn.` key prints no warning, on PostgreSQL, MySQL, MariaDB and SQLite.
 - AC2: Creating a client whose driver provides a `conn.` key the contract does not require logs nothing, including `postgresServerless` across several `connect()` calls.
 - AC3: A contract that requires a `conn.` key the client's connection lacks still logs `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once per client, including `postgresServerless` across several `connect()` calls.
-- AC4: Calling `transaction()` on a client whose contract lacks `conn.interactiveTransactions` is still refused with the feature-unavailable message, and is a type error with a typed contract.
+- AC4: On PostgreSQL, calling `transaction()` on a client whose contract lacks `conn.interactiveTransactions` is still refused with the feature-unavailable message, and is a type error with a typed contract.
+- AC4b: On MySQL, MariaDB and SQLite, calling `transaction()` on a client whose contract lacks `conn.interactiveTransactions` is refused with `ORM.CAPABILITY_MISSING` and the same message, before a connection is taken, and is a type error with a typed contract; a contract that lists the driver's capabilities still runs transactions.
 - AC5: No source, doc, skill or test names `CONTRACT.CONNECTION_CAPABILITIES_NOT_LISTED`, `CONTRACT.CAPABILITIES_NOT_REQUIRED` or the removed export path, except the decision record's alternatives.
 - AC6: No doc says a transaction-mode pooler cannot hold a transaction.
 - AC7: API compatibility against 8.0.0-rc.29 passes with no record for anything this slice removes.
