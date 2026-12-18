@@ -3004,5 +3004,221 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "8c15e1df1a82df64",
     "reason": "It reaches `MongoMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "80e68d9af1526ccf",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "80e68d9af1526ccf",
+    "reason": "A signature write now removes the signatures of spaces the project no longer has, so each control adapter, and the operations the MongoDB runner writes through, gain deleteSignature, which deletes a signature only while it holds the hash read; one written against the last release lacks it."
+  },
+  {
+    "path": "./family",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "140476062f6df0b9",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "140476062f6df0b9",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "14d0d8677d30fefc",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "4f83bf19da06d725",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family",
+    "export": "createMongoFamilyInstance",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "63542c875454a016",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family",
+    "export": "mongoFamilyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "74769a3aef745267",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "4f83bf19da06d725",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/control",
+    "export": "createMongoFamilyInstance",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "63542c875454a016",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/control",
+    "export": "mongoFamilyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "74769a3aef745267",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "MongoControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "14d0d8677d30fefc",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "140476062f6df0b9",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "140476062f6df0b9",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "140476062f6df0b9",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "140476062f6df0b9",
+    "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "InterpretPslDocumentToMongoContractInput",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "9a2bddbf346fd78c",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "interpretPslDocumentToMongoContract",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "6a1fb552ca5ef548",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "mongoAttributeSpecs",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "867b8862b460c1e2",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./family",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0af1414398f52800",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./family",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./family/pack",
+    "export": "MongoFamilyPack",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0af1414398f52800",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./family/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "596cdb7fc8c78b79",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
+  },
+  {
+    "path": "./family/pack",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "Scope gains lookupQualified and the protected ownCandidates its subclasses implement, so a qualified name resolves in the nearest namespace that has the member. Scope is exported as a type only, so code outside the package receives scopes and cannot construct or subclass one."
   }
 ]

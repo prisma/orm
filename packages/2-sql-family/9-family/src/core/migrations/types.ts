@@ -6,6 +6,7 @@ import type {
   ControlAdapterDescriptor,
   ControlExtensionDescriptor,
   DatabasePolicies,
+  LeftoverSignature,
   MigrationOperationPolicy,
   MigrationPlan,
   MigrationPlannerConflict,
@@ -468,6 +469,8 @@ export interface SqlMigrationRunner<TTargetDetails> {
     readonly driver: SqlControlDriverInstance<string>;
     readonly perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    /** See the framework's `MigrationRunner.execute`. */
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult>;
 
   /**

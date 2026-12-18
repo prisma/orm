@@ -66,6 +66,7 @@ import type {
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
+  DeleteAst,
   type EncodedLiteralDefault,
   encodeListLiteralDefault,
   encodeLiteralDefault,
@@ -727,6 +728,18 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       await this.recordDatabasePolicies(driver, destination.databasePolicies);
     }
     return true;
+  }
+
+  async deleteSignature(
+    driver: SqlControlDriverInstance<'postgres'>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean> {
+    const query = DeleteAst.from(signatures.source)
+      .withWhere(signatures.space.eq(space).and(signatures.core_hash.eq(storageHash)).ast)
+      .withReturning([signatures.space.toProjectionItem()]);
+    const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
+    return rows.length > 0;
   }
 
   /** The database's policies are the one row of `prisma.config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */

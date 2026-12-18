@@ -113,7 +113,7 @@ describe('family instance signSpaces', () => {
             }),
           );
 
-          const signatures = await familyInstance.signSpaces({
+          const { outcomes: signatures } = await familyInstance.signSpaces({
             driver,
             spaces: [{ space: APP_SPACE_ID, contract: validatedContract, expected: null }],
           });
@@ -243,7 +243,7 @@ describe('family instance signSpaces', () => {
             }),
           );
 
-          const signatures = await familyInstance.signSpaces({
+          const { outcomes: signatures } = await familyInstance.signSpaces({
             driver,
             spaces: [
               {
@@ -448,7 +448,9 @@ describe('family instance signSpaces', () => {
             }),
           );
 
-          const [first] = await familyInstance.signSpaces({
+          const {
+            outcomes: [first],
+          } = await familyInstance.signSpaces({
             driver,
             spaces: [{ space: APP_SPACE_ID, contract: validatedContract, expected: null }],
           });
@@ -461,7 +463,9 @@ describe('family instance signSpaces', () => {
           });
           const firstUpdatedAt = signatureAfterFirst?.updatedAt;
 
-          const [second] = await familyInstance.signSpaces({
+          const {
+            outcomes: [second],
+          } = await familyInstance.signSpaces({
             driver,
             spaces: [
               {

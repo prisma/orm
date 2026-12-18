@@ -427,7 +427,7 @@ describe('ports/prisma/functional/extended-where', () => {
         const data = await db.public.User.upsert({
           create: { id: userId, referralId: newReferralId, paymentId },
           update: { referralId: newReferralId },
-          conflictOn: { id: userId },
+          conflictOn: ['id'],
         });
         expect(data.referralId).toBe(newReferralId);
       }),
@@ -442,7 +442,7 @@ describe('ports/prisma/functional/extended-where', () => {
         const data = await db.public.Post.upsert({
           create: { id: postId1, title: 'Hello World 1', authorId: userId },
           update: { title: 'Hello World 4' },
-          conflictOn: { id: postId1 },
+          conflictOn: ['id'],
         });
         expect(data.title).toBe('Hello World 4');
       }),
@@ -457,7 +457,7 @@ describe('ports/prisma/functional/extended-where', () => {
         const data = await db.public.Post.upsert({
           create: { id: postId2, title: 'Hello World 2', authorId: userId },
           update: { title: 'Hello World 5' },
-          conflictOn: { title: 'Hello World 2' },
+          conflictOn: ['title'],
         });
         expect(data.title).toBe('Hello World 5');
       }),

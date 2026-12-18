@@ -1,6 +1,7 @@
 // use prisma-8
 
 extension pg_trgm {}
+extension vector {}
 
 model User {
   id    Int     @id

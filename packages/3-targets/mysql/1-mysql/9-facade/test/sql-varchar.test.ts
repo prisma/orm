@@ -69,7 +69,8 @@ describe('sql.Varchar on MySQL', () => {
     expect(result.ok ? [] : result.failure.diagnostics).toEqual([
       expect.objectContaining({
         code: 'PSL_UNRESOLVED_REFERENCE',
-        message: 'Cannot find type "sql.String"',
+        message:
+          'Cannot find type "String" in namespace "sql". It has: Char, Cuid2, Ksuid, Nanoid, Ulid, UuidString, Varchar.',
       }),
     ]);
   });

@@ -43,10 +43,12 @@ capabilities {
   +postgresDriver
 }
 
+extension citext {}
+
 model User {
   id    Int           @id
   email citext.Citext @unique
 }
 ```
 
-The pack's contract declares the `citext` extension, so `db sign` adopts a database that already has it, and `db init`, `db update` and `db migrate` create it before the first table that uses it. At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in the client's `extensions`.
+Your contract declares the `citext` extension, so `db sign` adopts a database that already has it, and `db init`, `db update` and `db migrate` create it before the first table that uses it. At runtime, pass `@prisma/orm-postgres-contrib/citext/runtime` in the client's `extensions`.

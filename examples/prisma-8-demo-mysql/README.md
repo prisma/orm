@@ -39,7 +39,7 @@ await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' });
 await db.orm.User.upsert({
   create: { email: 'a@example.com', role: 'USER' },
   update: { role: 'ADMIN' },
-  conflictOn: { email: 'a@example.com' },
+  conflictOn: ['email'],
 });
 await db.orm.User.where({ id: user.id }).deleteFirst();
 const n = await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' });

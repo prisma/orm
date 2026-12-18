@@ -21,7 +21,7 @@ For every file matched by `detection`, find code that reads the planner's warnin
 | Name before | Code now |
 | --- | --- |
 | `typeMismatch`, `nullabilityConflict`, `indexIncompatible`, `rlsPolicyIncompatible`, `foreignKeyConflict`, `missingButNonAdditive` | `MIGRATION.POLICY_VIOLATION` when the conflict carries `refusedOperationClass`; otherwise `MIGRATION.CHANGE_CANNOT_BE_PLANNED`, except that `nullabilityConflict` with `meta.valueObjectField` is `MIGRATION.REQUIRED_FIELD_NOT_FILLED` |
-| `unsupportedOperation` | `MIGRATION.CHANGE_CANNOT_BE_PLANNED`; `MIGRATION.CONTRACT_SPACE_VIOLATION` for a name reserved for Prisma's own storage, or a database extension that another space declares; `MIGRATION.POLICY_VIOLATION` when the policy leaves out `additive` or the conflict carries `refusedOperationClass` |
+| `unsupportedOperation` | `MIGRATION.CHANGE_CANNOT_BE_PLANNED`; `MIGRATION.CONTRACT_SPACE_VIOLATION` for a name reserved for Prisma's own storage; `MIGRATION.POLICY_VIOLATION` when the policy leaves out `additive` or the conflict carries `refusedOperationClass` |
 | `policy-violation` (MongoDB) | `MIGRATION.POLICY_VIOLATION`; `MIGRATION.CHANGE_CANNOT_BE_PLANNED` for a collection option MongoDB cannot change |
 | `fieldFillRefused`, `fieldRemovalRefused`, `typeChangeRefused` | `MIGRATION.CHANGE_CANNOT_BE_PLANNED` |
 | `controlPolicySuppressedCall` | `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY` |

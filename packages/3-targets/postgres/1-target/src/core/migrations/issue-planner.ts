@@ -62,9 +62,8 @@ import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import {
   knownExtensionLocation,
-  offSearchPathText,
   PostgresExtensionSchemaNode,
-  searchPathFix,
+  unboundMisplacement,
 } from '../schema-ir/postgres-extension-schema-node';
 import type { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-schema-node';
 import type { PostgresNativeEnumSchemaNode } from '../schema-ir/postgres-native-enum-schema-node';
@@ -629,10 +628,12 @@ function mapExtensionNodeIssue(
         actualLocation.kind === 'installed',
         'an extension left to the search path differs only from an installed extension',
       );
+      const misplacement = unboundMisplacement(actual.name, actualLocation);
+      invariant(misplacement !== undefined, 'an unbound extension differs only when misplaced');
       return notOk({
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-        summary: `Extension "${actual.name}" ${offSearchPathText(actualLocation)}. The contract declares it in the unbound namespace, so the planner does not move it.`,
-        why: searchPathFix(actualLocation),
+        summary: `Extension "${actual.name}" ${misplacement.problem}. The contract declares it in the unbound namespace, so the planner does not move it.`,
+        why: misplacement.fix,
       });
     }
     return ok([new SetExtensionSchemaCall(expected.name, expectedLocation.schemaName)]);

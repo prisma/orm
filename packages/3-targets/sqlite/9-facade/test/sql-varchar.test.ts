@@ -88,7 +88,8 @@ describe('sql.Varchar on SQLite', () => {
     expect(refusals(model('sql.String(50)'))).toEqual([
       expect.objectContaining({
         code: 'PSL_UNRESOLVED_REFERENCE',
-        message: 'Cannot find type "sql.String"',
+        message:
+          'Cannot find type "String" in namespace "sql". It has: Char, Cuid2, Ksuid, Nanoid, Ulid, UuidString, Varchar.',
       }),
     ]);
   });

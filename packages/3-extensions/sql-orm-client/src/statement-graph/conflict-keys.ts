@@ -1,11 +1,10 @@
 import type { Contract } from '@internal/contract/types';
-import { indexColumnName } from '@internal/sql-contract/index-naming';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   assertInsertConflictSkipCapability,
   resolveInsertConflictColumns,
   resolvePolymorphismInfo,
-  resolveUniqueKeyColumnSets,
+  resolveSkipConflictColumnSets,
 } from '../collection-contract';
 import { ormError } from '../orm-errors';
 import { storageTableForContract } from '../storage-resolution';
@@ -28,10 +27,7 @@ export function conflictKeysOf(
     const primaryKey = table.primaryKey?.columns;
     return primaryKey === undefined || primaryKey.length === 0 ? [] : [primaryKey];
   }
-  const uniqueIndexes = table.indexes.flatMap((index) =>
-    index.unique && index.columns !== undefined ? [index.columns.map(indexColumnName)] : [],
-  );
-  return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...uniqueIndexes];
+  return resolveSkipConflictColumnSets(contract, namespaceId, tableName);
 }
 
 export function rowThatCannotConflict(
@@ -60,7 +56,7 @@ export interface ConflictCall {
 
 export interface ConflictOption {
   readonly onConflict: unknown;
-  readonly conflictOn?: readonly string[] | undefined;
+  readonly conflictOn?: unknown;
 }
 
 export interface VariantInOwnTable {
@@ -109,14 +105,20 @@ export function resolveConflict(
       { meta: { ...call.meta, variant: variantInOwnTable.variant, reason: 'mti-variant' } },
     );
   }
-  const fields = conflictOn ?? [];
+  const columns =
+    conflictOn === undefined
+      ? []
+      : resolveInsertConflictColumns(
+          contract,
+          namespaceId,
+          call.modelName,
+          call.action,
+          conflictOn,
+        );
   if (action === 'skip') {
-    assertInsertConflictSkipCapability(contract, call.action, fields.length > 0);
+    assertInsertConflictSkipCapability(contract, call.action, conflictOn !== undefined);
   }
-  return {
-    onConflict: action,
-    columns: resolveInsertConflictColumns(contract, namespaceId, call.modelName, fields),
-  };
+  return { onConflict: action, columns };
 }
 
 export function requireRowsThatCanConflict(
@@ -132,7 +134,7 @@ export function requireRowsThatCanConflict(
     throw ormError(
       'ORM.ARGUMENT_INVALID',
       onConflict === 'skip'
-        ? `${call.action} on model "${call.modelName}" has nothing to skip on: table "${tableName}" has no primary key, unique constraint or unique index over columns, so onConflict "skip" cannot skip any row`
+        ? `${call.action} on model "${call.modelName}" has nothing to skip on: table "${tableName}" has no primary key, unique constraint or unique index, so onConflict "skip" cannot skip any row`
         : `${call.action} on model "${call.modelName}" has nothing to connect on: table "${tableName}" has no primary key, so onConflict "connect" needs conflictOn`,
       { meta: { ...call.meta, problem: 'no-conflict-key' } },
     );

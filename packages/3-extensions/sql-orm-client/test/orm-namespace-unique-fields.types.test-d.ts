@@ -330,13 +330,13 @@ test('each User facet resolves upsert conflictOn and whereUnique within its own 
   await writeDb.auth.User.upsert({
     create: { token: 'tok' },
     update: {},
-    conflictOn: { token: 'tok' },
+    conflictOn: ['token'],
   });
   await writeDb.auth.User.upsert({
     create: { token: 'tok' },
     update: {},
     // @ts-expect-error `email` belongs to public.User, not auth.User
-    conflictOn: { email: 'a@example.com' },
+    conflictOn: ['email'],
   });
   writeDb.auth.User.whereUnique({ token: 'tok' });
   // @ts-expect-error `email` belongs to public.User, not auth.User

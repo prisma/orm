@@ -20,6 +20,7 @@ import {
 } from '../../control-api/operations/migration-check';
 import { errorMigrationPackageNotFound } from '../../utils/cli-errors';
 import { integrityViolationToCheckFailure } from '../../utils/integrity-violation-to-check-failure';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
@@ -216,7 +217,12 @@ export const migrationCheckCommand = defineOrmCommand({
       const failures: readonly CheckFailure[] = [
         ...checked.value.failures,
         ...scoped.map((violation) =>
-          integrityViolationToCheckFailure(violation, migrationsDir, ctx.cwd),
+          integrityViolationToCheckFailure(
+            violation,
+            migrationsDir,
+            ctx.cwd,
+            configuredExtensionIdsOf(ctx.config.extensions),
+          ),
         ),
       ];
       document =

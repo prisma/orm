@@ -15,7 +15,7 @@ export function upsertAdmin(db: Db, email: string) {
   return db.orm.User.upsert({
     create: { email, role: 'USER' },
     update: { role: 'ADMIN' },
-    conflictOn: { email },
+    conflictOn: ['email'],
   });
 }
 

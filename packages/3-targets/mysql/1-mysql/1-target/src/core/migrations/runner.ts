@@ -20,6 +20,8 @@ import {
   failedPostcheckWhy,
   failedPrecheckWhy,
   isPrismaContractSpace,
+  type LeftoverSignature,
+  type LeftoverSignatureNotRemoved,
   type MigrationOperationPolicy,
   type MigrationRunnerFailure,
   type MigrationRunnerResult,
@@ -146,6 +148,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     readonly driver: Driver;
     readonly perSpaceOptions: ReadonlyArray<Options>;
     readonly expectedDatabasePolicies?: DatabasePolicies;
+    readonly leftoverSignatures?: readonly LeftoverSignature[];
   }): Promise<MigrationRunnerResult> {
     const { driver, perSpaceOptions, expectedDatabasePolicies } = options;
     if (perSpaceOptions.length === 0) return ok({ perSpaceResults: [] });
@@ -167,7 +170,13 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           );
           if (!policiesCheck.ok) return notOk(withDatabaseUnchanged(policiesCheck.failure, true));
         }
-        return this.#applySpaces(driver, perSpaceOptions);
+        const applied = await this.#applySpaces(driver, perSpaceOptions);
+        if (!applied.ok) return applied;
+        const removal = await this.#removeLeftoverSignatures(
+          driver,
+          options.leftoverSignatures ?? [],
+        );
+        return ok({ ...applied.value, ...removal });
       },
       (result) => result.ok,
     );
@@ -497,6 +506,35 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       }
     }
     return okVoid();
+  }
+
+  /**
+   * Removes the leftover signatures after the last space, in a transaction of its own as each space's signature write has, under the lock the apply holds. Every space has committed by then, so a removal that fails does not fail the run: it removes none and reports every row as not removed, with the cause.
+   */
+  async #removeLeftoverSignatures(
+    driver: Driver,
+    signatures: readonly LeftoverSignature[],
+  ): Promise<{
+    readonly removedSignatures: readonly LeftoverSignature[];
+    readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  }> {
+    if (signatures.length === 0) return { removedSignatures: [] };
+    try {
+      await driver.query('START TRANSACTION');
+      const removed = await this.family.removeLeftoverSignatures({ driver, signatures });
+      await driver.query('COMMIT');
+      return { removedSignatures: removed };
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      await driver.query('ROLLBACK').catch(() => undefined);
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        removedSignatures: [],
+        signaturesNotRemoved: signatures
+          .filter(({ space }) => !isPrismaContractSpace(space))
+          .map((signature) => ({ ...signature, reason })),
+      };
+    }
   }
 
   /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the signature write has. */

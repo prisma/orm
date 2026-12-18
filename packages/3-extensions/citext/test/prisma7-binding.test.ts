@@ -18,11 +18,8 @@ describe('the Postgres target reads @db.Citext as this pack', () => {
       ? undefined
       : prisma7PostgresBinding.extensions.packs[declared.extension];
 
-  it('names the citext extension, declared by this pack', () => {
+  it('names the citext extension', () => {
     expect(declared?.extension).toBe('citext');
-    expect(citextControl.contractSpace?.contractJson).toMatchObject({
-      storage: { namespaces: { unbound: { entries: { extension: { citext: {} } } } } },
-    });
   });
 
   it('names the pack id and the constructor the pack registers, marked inferred', () => {

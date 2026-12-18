@@ -5,13 +5,18 @@ import type { NextAction } from '@prisma/cli-engine/protocol';
 import type { MigrationPlanArguments } from '../../control-api/operations/plan-arguments';
 import { labelsText } from '../../control-api/statements/plan-questions';
 import { statementFlag } from '../../control-api/statements/statement-flag';
-import type { PerSpaceExecutionEntry } from '../../control-api/types';
+import type { PerSpaceExecutionEntry, SignatureNotRemovedReport } from '../../control-api/types';
 import { skippedOperationsText } from '../../utils/applied-summary';
 import {
   type MigrationCommandResult,
   previewBlockHeader,
   renderPreviewStatement,
 } from '../../utils/formatters/migrations';
+import {
+  byLeftoverExtensionKind,
+  leftoverExtensionClause,
+  leftoverExtensionKind,
+} from '../../utils/leftover-extension';
 import { runCommandAction } from '../../utils/next-actions';
 import { declaredSettingsText } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
@@ -72,6 +77,56 @@ function spaceNodes(
         : []),
     ],
   }));
+}
+
+/**
+ * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created.
+ */
+export function leftoverSignatureBlocks(
+  signatures:
+    | readonly {
+        readonly space: string;
+        readonly storageHash: string;
+        readonly reason?: string;
+        readonly next?: SignatureNotRemovedReport['next'];
+      }[]
+    | undefined,
+  tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
+  configuredExtensionIds: ReadonlySet<string>,
+  invocation: CliInvocation,
+): readonly Block[] {
+  if (signatures === undefined || signatures.length === 0) return [];
+  if (tense === 'not removed after apply' || tense === 'not removed after sign') {
+    const done =
+      tense === 'not removed after apply' ? 'The migration was applied' : 'The database was signed';
+    return signatures.map(
+      (signature): Block => ({
+        kind: 'summary',
+        status: 'warn',
+        text: `${done}, but Prisma did not remove the signature of extension "${signature.space}", ${leftoverExtensionClause(leftoverExtensionKind(signature.space, configuredExtensionIds), true)}. ${(signature.reason ?? '').replace(/([^.])$/, '$1.')} ${
+          signature.next === 'db-sign'
+            ? `Run \`${cliCommand(invocation, 'db sign')}\` to remove it.`
+            : `Run \`${cliCommand(invocation, 'db verify')}\` to see whether it is still there.`
+        }`,
+      }),
+    );
+  }
+  const verb = tense === 'removed' ? 'Removed' : 'Would remove';
+  return byLeftoverExtensionKind(signatures, ({ space }) => space, configuredExtensionIds).map(
+    ({ kind, items }): Block => {
+      const one = items.length === 1;
+      const names = items.map(({ space }) => `"${space}"`).join(', ');
+      const what = `${verb} the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}: the record Prisma keeps of the contract ${one ? 'its' : 'their'} part of the database is at.`;
+      return {
+        kind: 'summary',
+        status: 'info',
+        text:
+          kind === 'removed'
+            ? `${what} The database objects ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`
+            : `${what} The database objects ${one ? 'it' : 'they'} created stay. A database extension such a package needs is declared by your contract now.`,
+      };
+    },
+  );
 }
 
 function destructiveWarningBlocks(hasDestructive: boolean): readonly Block[] {
@@ -279,6 +334,7 @@ function planBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   const planned = result.plannedAdvanceRef;
   return [
@@ -287,6 +343,12 @@ function planBlocks(
     ...temporaryValueBlocks(result, invocation, migrationPlan),
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...questionBlocks(result),
+    ...leftoverSignatureBlocks(
+      result.signaturesToRemove,
+      'would remove',
+      configuredExtensionIds,
+      invocation,
+    ),
     {
       kind: 'fields',
       rows: [
@@ -377,6 +439,7 @@ function applyBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   const advanced = result.advancedRef;
   return [
@@ -386,6 +449,18 @@ function applyBlocks(
     ...appliedStatementBlocks(result.appliedStatements ?? []),
     ...permittedStatementBlocks(result),
     ...fallbackSignatureBlocks(result),
+    ...leftoverSignatureBlocks(
+      result.removedSignatures,
+      'removed',
+      configuredExtensionIds,
+      invocation,
+    ),
+    ...leftoverSignatureBlocks(
+      result.signaturesNotRemoved,
+      'not removed after apply',
+      configuredExtensionIds,
+      invocation,
+    ),
     ...(advanced === null || advanced === undefined
       ? []
       : [
@@ -410,10 +485,11 @@ export function migrationResultBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
+  configuredExtensionIds: ReadonlySet<string>,
 ): readonly Block[] {
   return result.mode === 'plan'
-    ? planBlocks(result, invocation, migrationPlan)
-    : applyBlocks(result, invocation, migrationPlan);
+    ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds)
+    : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds);
 }
 
 /** Where the user goes next, as typed actions rather than trailing prose. */

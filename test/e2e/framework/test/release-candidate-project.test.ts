@@ -25,7 +25,7 @@ import pgvector from '@prisma/orm-extension-pgvector/runtime';
 import { postgres18, postgresDriver } from '@prisma/orm-postgres/config';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
-import { timeouts, withDevDatabase } from '@repo/test-utils';
+import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Contract as PrismaSchemaContract } from './fixtures/release-candidate/prisma-schema/src/contract.d';
 import type { Contract as TypeScriptContract } from './fixtures/release-candidate/typescript/generated/contract.d';
@@ -124,6 +124,29 @@ const fixtureHashes = {
 };
 
 const defaultCapabilities = [...postgresDriver, ...postgres18];
+
+/** The keys the released contract-hash-inputs script writes for these projects: their release candidate's `sql.` and `postgres.` keys, renamed. The script is frozen, so a key a later release adds to postgres18 is not among them. */
+const keysTheUpgradeScriptWrites = [
+  'db.checkConstraint',
+  'db.defaultInInsert',
+  'db.distinctOn',
+  'db.forKeyShare',
+  'db.forNoKeyUpdate',
+  'db.forShare',
+  'db.forUpdate',
+  'db.insertOnConflictSkip',
+  'db.insertOnConflictTarget',
+  'db.insertOnConflictWithoutTarget',
+  'db.jsonAgg',
+  'db.jsonAggWithoutTruncation',
+  'db.lateral',
+  'db.lockNowait',
+  'db.lockOf',
+  'db.lockSkipLocked',
+  'db.outerReferencesInDerivedTables',
+  'db.returning',
+  'db.scalarList',
+];
 
 const scratchDirs: string[] = [];
 
@@ -257,7 +280,7 @@ describe('a project as the last release candidate left it', {
       expect(snapshots).toHaveLength(1);
       for (const contract of [rewritten, ...snapshots]) {
         expect(contract).not.toHaveProperty('capabilities');
-        expect(contractFromJson(contract).requiredCapabilities).toEqual(postgres18);
+        expect(contractFromJson(contract).requiredCapabilities).toEqual(keysTheUpgradeScriptWrites);
       }
     },
   );
@@ -326,6 +349,10 @@ describe('a project as the last release candidate left it', {
     const emitted = await emitCopyOf(projects.typescript);
 
     await withDevDatabase(async ({ connectionString }) => {
+      // The release candidate's pgvector contract space created vector; this release leaves it to the application's contract, which this copy has not been upgraded to declare.
+      await withClient(connectionString, (client) =>
+        client.query('CREATE EXTENSION IF NOT EXISTS vector'),
+      );
       await runDbInit({ connectionString, contractJsonPath: emitted.contractJsonPath });
 
       const log = spyLog();

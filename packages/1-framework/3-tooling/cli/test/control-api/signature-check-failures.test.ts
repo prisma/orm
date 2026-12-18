@@ -12,6 +12,7 @@ describe('mapSignatureCheckFailures for a signature check result a later release
         { perSpace: new Map([['app', { kind: LATER }]]), orphanSignatures: [] },
         'migrations',
         undefined,
+        'prisma.signatures',
       ),
     ).toThrow('The signature check gave a result of kind "later".');
   });

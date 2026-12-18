@@ -10,8 +10,9 @@ import { runDbInit, setupDbInitFixture } from './utils/db-init-test-helpers';
  * Integration coverage for the signature-aware contract-space verifier wired
  * into `db init`. Locks two `db init`-level rejection cases:
  *
- * - `db init` rejects when an orphan signature row exists in the database
- *   (a signature for a space that is not declared in `extensions`).
+ * - `db init` rejects a signature row of a space that is not declared in
+ *   `extensions` when the repository holds no snapshot of the contract it
+ *   records; another version of the project may still use it.
  * - `db init` rejects when an extension is declared in `extensions`
  *   but no pinned `migrations/<space-id>/` directory exists on disk yet
  *   (`declaredButUnmigrated`).
@@ -25,7 +26,7 @@ import { runDbInit, setupDbInitFixture } from './utils/db-init-test-helpers';
 withTempDir(({ createTempDir }) => {
   describe('db init command - contract-space verifier wiring', () => {
     it(
-      'rejects when an orphan signature row exists for a space not in extensions (AC-13)',
+      'rejects a signature row of a space not in extensions whose contract the repository does not hold',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {
@@ -49,7 +50,7 @@ withTempDir(({ createTempDir }) => {
 
           expect(errorJson).toMatchObject({
             code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-            why: expect.stringContaining('`prisma.signatures` rows'),
+            why: expect.stringContaining('Prisma keeps in `prisma.signatures` a record'),
           });
           const meta = errorJson['meta'] as
             | { violations?: Array<{ kind: string; spaceId: string }> }

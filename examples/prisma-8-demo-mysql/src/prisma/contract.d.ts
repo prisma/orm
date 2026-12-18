@@ -20,7 +20,7 @@ export type StorageHash =
   StorageHashBase<'aa21846e7063147cbdb5093792711879458b25b2bf344019c5c529f3b50d58a8'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'36473b56ac1d47fe6097dab19b41f3fa8106ebdf7761f2d82c2a34450b908961'>;
+  ProfileHashBase<'fa02ff6fd37f48c633e2762275d6869d6e98b48f969c2f2fae582c8f170a7600'>;
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -780,6 +780,7 @@ type ContractBase = Omit<
     | 'db.jsonAgg'
     | 'db.jsonAggWithoutTruncation'
     | 'db.outerReferencesInDerivedTables'
+    | 'db.rightJoin'
   )[];
   readonly extensions: {};
   readonly meta: {};

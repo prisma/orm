@@ -120,7 +120,7 @@ export function describeOrmWrites(server: LiveServer): void {
           await db.orm.User.upsert({
             create: { email: 'B@Example.com', role: 'USER' },
             update: { role: 'USER' },
-            conflictOn: { email: 'B@Example.com' },
+            conflictOn: ['email'],
           }),
         ).toEqual({ id: 1, email: 'b@example.com', role: 'USER' });
       });
@@ -180,7 +180,7 @@ export function describeOrmWrites(server: LiveServer): void {
           db.orm.User.upsert({
             create: { email: 'a@example.com', role: 'USER' },
             update: { role: 'ADMIN' },
-            conflictOn: { email: 'a@example.com' },
+            conflictOn: ['email'],
           });
         expect({
           updated: await db.orm.User.where({ id: user.id }).updateFirst({ role: 'ADMIN' }),
@@ -189,12 +189,12 @@ export function describeOrmWrites(server: LiveServer): void {
           created: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'USER' },
             update: {},
-            conflictOn: { email: 'b@example.com' },
+            conflictOn: ['email'],
           }),
           existing: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'ADMIN' },
             update: {},
-            conflictOn: { email: 'b@example.com' },
+            conflictOn: ['email'],
           }),
           counted: await db.orm.User.where({ role: 'USER' }).updateAndCount({ role: 'ADMIN' }),
           deleted: await db.orm.User.where({ id: user.id }).deleteFirst(),
@@ -318,7 +318,7 @@ export function describeOrmWrites(server: LiveServer): void {
           db.orm.User.upsert({
             create: { email: 'new@example.com', role: 'USER' },
             update: { role: 'ADMIN' },
-            conflictOn: { email: 'new@example.com' },
+            conflictOn: ['email'],
           }),
         ).rejects.toMatchObject({
           code: 'ORM.MUTATION_ROW_MISSING',
@@ -347,7 +347,7 @@ export function describeOrmWrites(server: LiveServer): void {
           returned: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'USER' },
             update: { role: 'ADMIN' },
-            conflictOn: { email: 'b@example.com' },
+            conflictOn: ['email'],
           }),
           stored: await db.orm.User.orderBy((user) => user.id.asc()).all(),
         }).toEqual({
