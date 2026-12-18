@@ -84,7 +84,6 @@ function probeWarning(
   }
 }
 
-const LATEST_CLI = 'prisma@latest';
 /** Whether `name` is a Prisma Composer package: `@prisma/composer` or one whose name starts with `@prisma/composer-`. */
 function isComposerPackage(name: string): boolean {
   return name === '@prisma/composer' || name.startsWith('@prisma/composer-');
@@ -231,6 +230,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         });
       };
 
+      const cliSpecifier = `prisma@${ctx.cli.version}`;
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
       let inputs: ResolvedInitInputs;
       try {
@@ -254,6 +254,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           }),
           warn,
           packageManager,
+          cliSpecifier,
           requiredPeersFor: requiredPeersForSetup({
             cwd: ctx.cwd,
             providedByCli: PROVIDED_BY_CLI,
@@ -315,7 +316,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       // scaffolded files reference process.env, which only typechecks with
       // Node's ambient types present; a project that already pins @types/node
       // keeps its own major.
-      const cliDevDeps = [LATEST_CLI];
+      const cliDevDeps = [cliSpecifier];
       const devDeps: readonly string[] = [
         ...(scaffold.hasTypesNode ? cliDevDeps : [...cliDevDeps, '@types/node']),
         ...(movePackages !== null ? ['@prisma/prisma7@7'] : []),
@@ -485,7 +486,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (cliVersion !== undefined) {
           const written = listed.get('prisma');
           devDepsWritten = devDeps.flatMap((dep) =>
-            dep !== LATEST_CLI ? [dep] : written === undefined ? [] : [`prisma@${written}`],
+            dep !== cliSpecifier ? [dep] : written === undefined ? [] : [`prisma@${written}`],
           );
         }
         if (packageManager === 'pnpm') {

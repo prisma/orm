@@ -389,6 +389,7 @@ async function choosePrisma7Path(ctx: {
   readonly detection: Prisma7Detection;
   readonly flagTarget: TargetPackage | undefined;
   readonly warn: (text: string) => void;
+  readonly cliSpecifier: string;
 }): Promise<boolean> {
   if (ctx.flags.fromPrisma7Schema !== undefined) {
     return true;
@@ -401,6 +402,7 @@ async function choosePrisma7Path(ctx: {
       freshInitWarning(
         `${ctx.flagTarget.packageName} is not in the list of database packages that can keep a Prisma 7 schema`,
         ctx.detection,
+        ctx.cliSpecifier,
       ),
     );
     return false;
@@ -469,13 +471,19 @@ function prisma7Target(
  * What a fresh init does to a Prisma 7 project, said before its questions: the user answered yes
  * to adopting the schema and is about to be asked something else.
  */
-function freshInitWarning(cause: string, detection: Prisma7Detection): string {
+function freshInitWarning(
+  cause: string,
+  detection: Prisma7Detection,
+  cliSpecifier: string,
+): string {
   const { config, schema, cli } = detection;
   const effects = [
     ...(config.kind === 'prisma7' && config.path === CONFIG_FILE
       ? [`asks before replacing the Prisma 7 ${CONFIG_FILE}`]
       : []),
-    ...(cli.kind === 'earlier' ? ['installs prisma@latest, which replaces the Prisma 7 CLI'] : []),
+    ...(cli.kind === 'earlier'
+      ? [`installs ${cliSpecifier}, which replaces the Prisma 7 CLI`]
+      : []),
   ];
   const consequences = effects.length === 0 ? '' : ` It ${effects.join(', and it ')}.`;
   return `${cause}, so init sets up a fresh Prisma 8 project instead and leaves ${schema.path} alone.${consequences}`;
@@ -551,6 +559,7 @@ async function resolvePrisma7Inputs(ctx: {
   readonly prepareTargetPackage: PrepareTargetPackage;
   readonly checkPrisma7Source: CheckPrisma7Source;
   readonly warn: (text: string) => void;
+  readonly cliSpecifier: string;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt, detection, flagTarget } = ctx;
   const { config, schema } = detection;
@@ -593,7 +602,13 @@ async function resolvePrisma7Inputs(ctx: {
       });
     }
     if (check.outcome === 'no-source') {
-      ctx.warn(freshInitWarning(`${target.packageName} cannot read Prisma 7 schemas`, detection));
+      ctx.warn(
+        freshInitWarning(
+          `${target.packageName} cannot read Prisma 7 schemas`,
+          detection,
+          ctx.cliSpecifier,
+        ),
+      );
       return await resolveStarterInputs({
         cwd,
         flags,
@@ -875,6 +890,7 @@ function prisma6SchemaFound(
   { schema, target }: Prisma6Schema,
   packageManager: PackageManager,
   requiredPeers: RequiredPeers,
+  cliSpecifier: string,
 ) {
   const { config, cli } = detection;
   const ownConfigPath =
@@ -885,11 +901,13 @@ function prisma6SchemaFound(
   return errorInitPrisma6SchemaFound({
     schemaPath: schema.path,
     database: target.label,
+    cliSpecifier,
     setup: prisma6SideBySideSetup({
       schemaPath: schema.path,
       urlEnv: schema.urlEnv,
       packageManager,
       cliVersion: cli.kind === 'earlier' ? cli.version : undefined,
+      cliSpecifier,
       ownConfigPath,
       requiredPeers,
       peerPackages: target.peerPackages,
@@ -899,11 +917,11 @@ function prisma6SchemaFound(
 }
 
 /** Said to a starter run in a Prisma 6 project, which it leaves alone but crowds. */
-function starterBesidePrisma6Warnings(cwd: string): readonly string[] {
+function starterBesidePrisma6Warnings(cwd: string, cliSpecifier: string): readonly string[] {
   const found = prisma6Schema(detectSchema(cwd, conventionalSchemaPath(cwd).path));
   if (found === undefined) return [];
   return [
-    `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
+    `${found.schema.path} is a Prisma 6 ${found.target.label} schema, which this run leaves alone, but this run breaks the Prisma 6 CLI: it writes prisma.config.ts, which the Prisma 6 CLI reads too, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with ${cliSpecifier}. Run \`prisma orm init\` without --target and --authoring to see how to keep Prisma 6 working and read this schema instead.`,
   ];
 }
 
@@ -932,6 +950,8 @@ export async function resolveInitInputs(ctx: {
   readonly packageManager: PackageManager;
   /** The required peers of a facade, for the printed Prisma 6 setup. */
   readonly requiredPeersFor: (packageName: string) => Promise<RequiredPeers>;
+  /** The `prisma` init installs: the running CLI's version, such as `prisma@8.0.0`. */
+  readonly cliSpecifier: string;
 }): Promise<ResolvedInitInputs> {
   const { cwd, flags, prompt } = ctx;
 
@@ -960,9 +980,24 @@ export async function resolveInitInputs(ctx: {
         );
       }
       for (const warning of requiredPeers.warnings) ctx.warn(warning);
-      throw prisma6SchemaFound(detection, prisma6, ctx.packageManager, requiredPeers);
+      throw prisma6SchemaFound(
+        detection,
+        prisma6,
+        ctx.packageManager,
+        requiredPeers,
+        ctx.cliSpecifier,
+      );
     }
-    if (await choosePrisma7Path({ flags, prompt, detection, flagTarget, warn: ctx.warn })) {
+    if (
+      await choosePrisma7Path({
+        flags,
+        prompt,
+        detection,
+        flagTarget,
+        warn: ctx.warn,
+        cliSpecifier: ctx.cliSpecifier,
+      })
+    ) {
       return resolvePrisma7Inputs({
         cwd,
         flags,
@@ -972,6 +1007,7 @@ export async function resolveInitInputs(ctx: {
         prepareTargetPackage: ctx.prepareTargetPackage,
         checkPrisma7Source: ctx.checkPrisma7Source,
         warn: ctx.warn,
+        cliSpecifier: ctx.cliSpecifier,
       });
     }
     prisma7SchemaPath = looksLikePrisma7(detection) ? detection.schema.path : undefined;
@@ -984,7 +1020,7 @@ export async function resolveInitInputs(ctx: {
     target: flagTarget,
     flagAuthoring,
     prisma7SchemaPath,
-    warnings: mayAdoptPrisma7 ? [] : starterBesidePrisma6Warnings(cwd),
+    warnings: mayAdoptPrisma7 ? [] : starterBesidePrisma6Warnings(cwd, ctx.cliSpecifier),
     prepared: undefined,
     prepareTargetPackage: ctx.prepareTargetPackage,
   });

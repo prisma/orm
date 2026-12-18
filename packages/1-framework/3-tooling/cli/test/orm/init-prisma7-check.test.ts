@@ -78,6 +78,7 @@ function harness(packageManager?: PackageManagerId) {
     commands,
     groups: BIN_GROUPS,
     packageManagerRunner: runner,
+    version: '8.0.0-rc.45',
     ...(packageManager === undefined ? {} : { packageManager }),
   });
 }
@@ -295,7 +296,7 @@ describe('the Prisma 7 check before init changes the project', () => {
       });
       expect(run.presented?.data).not.toHaveProperty('prisma7');
       expect(initWarnings(run).filter((text) => text.includes('cannot read'))).toEqual([
-        '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone. It asks before replacing the Prisma 7 prisma.config.ts, and it installs prisma@latest, which replaces the Prisma 7 CLI.',
+        '@prisma/orm-postgres cannot read Prisma 7 schemas, so init sets up a fresh Prisma 8 project instead and leaves prisma/schema.prisma alone. It asks before replacing the Prisma 7 prisma.config.ts, and it installs prisma@8.0.0-rc.45, which replaces the Prisma 7 CLI.',
       ]);
       expect(projectFile('prisma.config.ts')).toContain('definePrismaConfig');
       expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);

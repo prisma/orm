@@ -172,11 +172,19 @@ export function stubCheck(
 
 type ResolveContext = Parameters<typeof resolveInitInputs>[0];
 
+/** The `prisma` init installs in these tests: the version of the CLI that runs it. */
+export const RUNNING_CLI_SPECIFIER = 'prisma@8.0.0-rc.45';
+
 /** Input resolution with a stub facade, a check that reads every schema and no warning sink, unless the test supplies its own. */
 export function resolveInputs(
   ctx: Omit<
     ResolveContext,
-    'prepareTargetPackage' | 'checkPrisma7Source' | 'warn' | 'packageManager' | 'requiredPeersFor'
+    | 'prepareTargetPackage'
+    | 'checkPrisma7Source'
+    | 'warn'
+    | 'packageManager'
+    | 'requiredPeersFor'
+    | 'cliSpecifier'
   > & {
     readonly requiredPeersFor?: ResolveContext['requiredPeersFor'];
     readonly prepareTargetPackage?: PrepareTargetPackage;
@@ -190,6 +198,7 @@ export function resolveInputs(
     checkPrisma7Source: stubCheck(),
     warn: () => {},
     packageManager: 'pnpm',
+    cliSpecifier: RUNNING_CLI_SPECIFIER,
     requiredPeersFor: async (packageName) => ({
       facade: packageName,
       packages: [],

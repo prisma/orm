@@ -7,6 +7,9 @@ import { createIntegrationTestDir } from './utils/cli-test-helpers';
 
 const WORKSPACE_ROOT = resolve(import.meta.dirname, '../../..');
 const CLI_BIN = resolve(WORKSPACE_ROOT, 'packages/1-framework/3-tooling/cli/dist/bin.mjs');
+const CLI_VERSION: string = JSON.parse(
+  readFileSync(resolve(WORKSPACE_ROOT, 'packages/1-framework/3-tooling/cli/package.json'), 'utf8'),
+).version;
 
 /**
  * What a consumer's project looks like after `orm init` where skills are
@@ -93,7 +96,7 @@ describe('init skill distribution (offline integration, real CLI)', () => {
     // the one that has to be installed. Naming @prisma/cli here (bin
     // `prisma-cli`) would leave the script calling a binary the project does
     // not have.
-    expect(commands).toContain('add -D prisma@latest @types/node');
+    expect(commands).toContain(`add -D prisma@${CLI_VERSION} @types/node`);
     expect(manifestOf(testDir).scripts).toMatchObject({
       'contract:emit': 'prisma contract emit',
     });

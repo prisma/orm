@@ -48,6 +48,7 @@ function harness() {
     commands: BIN_COMMANDS,
     groups: BIN_GROUPS,
     packageManagerRunner: runner,
+    version: '8.0.0-rc.45',
   });
 }
 
@@ -433,7 +434,9 @@ describe('init scaffold', () => {
 
         expect(run.envelope).toMatchObject({ ok: true });
         expect(run.exitCode).toBe(0);
-        expect(calls.slice(1).map((call) => call.args)).toEqual([['add', '-D', 'prisma@latest']]);
+        expect(calls.slice(1).map((call) => call.args)).toEqual([
+          ['add', '-D', 'prisma@8.0.0-rc.45'],
+        ]);
       },
       timeouts.coldTransformImport,
     );

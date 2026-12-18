@@ -38,6 +38,8 @@ export function prisma6SideBySideSetup(inputs: {
   readonly packageManager: PackageManager;
   /** The `prisma` range the project declares or has installed; `undefined` when neither. */
   readonly cliVersion: string | undefined;
+  /** The Prisma 8 `prisma` to install: the running CLI's version. */
+  readonly cliSpecifier: string;
   /** The project's own Prisma 6 `prisma.config.*`, when it has one. */
   readonly ownConfigPath: string | undefined;
   readonly requiredPeers: RequiredPeers;
@@ -117,7 +119,7 @@ export function prisma6SideBySideSetup(inputs: {
       {
         kind: 'run-command',
         label: 'Install the Prisma 8 CLI, which now takes the name prisma',
-        command: add(formatAddDevArgs(['prisma@latest'])),
+        command: add(formatAddDevArgs([inputs.cliSpecifier])),
       },
       {
         kind: 'edit-file',

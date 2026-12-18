@@ -61,11 +61,15 @@ const runner: PackageManagerRunner = async (request) => {
   return onRun(request.args) ?? script.shift() ?? { exitCode: 0, stderr: '' };
 };
 
-function harness(packageManager?: PackageManagerId) {
+/** The version of the `prisma` CLI the harness runs init under. */
+const RUNNING_CLI = '8.0.0-rc.45';
+
+function harness(packageManager?: PackageManagerId, version: string = RUNNING_CLI) {
   return createTestCli({
     commands,
     groups,
     packageManagerRunner: runner,
+    version,
     ...(packageManager === undefined ? {} : { packageManager }),
   });
 }
@@ -77,6 +81,62 @@ function scaffoldArgv(...extra: string[]): string[] {
 function skillCalls(): readonly RunnerCall[] {
   return calls.filter((call) => call.args.includes('skills'));
 }
+
+describe('the prisma init installs', () => {
+  const devInstalls = () =>
+    calls.filter((call) => call.args.includes('-D')).map((call) => call.args);
+
+  it(
+    'is the version of the prisma that runs it, not prisma@latest',
+    async () => {
+      const run = await harness(undefined, '8.0.0-dev.7').run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, devInstalls: devInstalls() }).toEqual({
+        exitCode: 0,
+        devInstalls: [['add', '-D', 'prisma@8.0.0-dev.7', '@types/node']],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'is named in the install step it prints under --skip-install',
+    async () => {
+      const run = await harness(undefined, '8.0.0-rc.45').run(
+        [...scaffoldArgv('--skip-install'), '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(JSON.stringify(run.envelope)).toContain('prisma@8.0.0-rc.45');
+      expect(JSON.stringify(run.envelope)).not.toContain('prisma@latest');
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'is named when its install fails, as for a preview build that is not on npm',
+    async () => {
+      onRun = (args) =>
+        args.includes('-D')
+          ? { exitCode: 1, stderr: 'ERR_PNPM_NO_MATCHING_VERSION No matching version found' }
+          : undefined;
+
+      const run = await harness('pnpm', '0.0.0-pr.123.abc').run([...scaffoldArgv(), '--json'], {
+        cwd: projectDir,
+      });
+      const error = run.envelope?.ok === false ? run.envelope.error : undefined;
+
+      expect({
+        code: error?.code,
+        names: JSON.stringify(error).includes('prisma@0.0.0-pr.123.abc'),
+      }).toEqual({
+        code: 'CLI.INIT_INSTALL_FAILED',
+        names: true,
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+});
 
 describe('init installs', () => {
   function installedAt(name: string, version: string, extra: Record<string, unknown> = {}): void {
@@ -178,7 +238,7 @@ describe('init installs', () => {
     );
 
   it.each([
-    ['at GA, under pnpm', pnpmLine, '8.1.0', '~8.1.0', '8.1.2', '^8.1.0', '^8.1.2', 0],
+    ['at GA, under pnpm', pnpmLine, '8.1.0', '~8.1.0', '8.1.2', '^8.1.0', '^8.1.2', 1],
     ['at GA, under npm', npmLine, '8.1.0', '~8.1.0', '8.1.2', '^8.1.0', '^8.1.2', 0],
     ['below GA, under pnpm', pnpmLine, '8.1.0-ea.0', '~8.1.0', '8.1.2', '~8.1.0', '~8.1.2', 1],
     [
@@ -189,7 +249,7 @@ describe('init installs', () => {
       '8.0.0-rc.37',
       '8.0.0-rc.28',
       '8.0.0-rc.37',
-      1,
+      0,
     ],
     [
       'naming its peers exactly, under npm',
@@ -207,7 +267,7 @@ describe('init installs', () => {
       cliAndFacadeAt(facadeVersion, peerRange, cliVersion);
       packageManagerWrites(lineFor);
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, cliVersion).run(scaffoldArgv(), { cwd: projectDir });
 
       expect({
         exitCode: run.exitCode,
@@ -224,7 +284,7 @@ describe('init installs', () => {
         toolchain: pinned,
         framework: pinned,
         line,
-        cliAdds: ['latest'],
+        cliAdds: [cliVersion],
         installRuns,
         devDeps: { packagesInstalled: { devDeps: [`prisma@${line}`, '@types/node'] } },
         warnings: [],
@@ -240,7 +300,7 @@ describe('init installs', () => {
       cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.2.0-ea.3');
       packageManagerWrites(pnpmLine);
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.2.0-ea.3').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({ exitCode: run.exitCode, line: cliLine(), warnings: cliWarnings(run) }).toEqual({
         exitCode: 0,
@@ -260,7 +320,9 @@ describe('init installs', () => {
       onRun = (args) =>
         args[0] === 'install' ? { exitCode: 1, stderr: 'ENOTFOUND registry' } : writeLines(args);
 
-      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const run = await harness('pnpm', '8.1.2').run([...scaffoldArgv(), '--json'], {
+        cwd: projectDir,
+      });
 
       expect({
         exitCode: run.exitCode,
@@ -312,7 +374,7 @@ describe('init installs', () => {
       cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
       packageManagerWrites(pnpmLine);
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({
         exitCode: run.exitCode,
@@ -342,7 +404,7 @@ describe('init installs', () => {
       cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
       packageManagerWrites(pnpmLine);
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({
         exitCode: run.exitCode,
@@ -370,7 +432,9 @@ describe('init installs', () => {
         return { exitCode: 1, stderr: 'postinstall failed' };
       };
 
-      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const run = await harness('pnpm', '8.1.2').run([...scaffoldArgv(), '--json'], {
+        cwd: projectDir,
+      });
       const error = run.envelope?.ok === false ? run.envelope.error : undefined;
 
       expect({
@@ -400,7 +464,9 @@ describe('init installs', () => {
         return { exitCode: 1, stderr: 'postinstall failed' };
       };
 
-      const run = await harness('pnpm').run([...scaffoldArgv(), '--json'], { cwd: projectDir });
+      const run = await harness('pnpm', '8.1.2').run([...scaffoldArgv(), '--json'], {
+        cwd: projectDir,
+      });
       const error = run.envelope?.ok === false ? run.envelope.error : undefined;
 
       expect({
@@ -443,7 +509,7 @@ describe('init installs', () => {
         return undefined;
       };
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({
         exitCode: run.exitCode,
@@ -533,7 +599,7 @@ describe('init installs', () => {
         });
         packageManagerWrites(pnpmLine);
 
-        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+        const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
         expect(composerWarnings(run)).toEqual([]);
       },
@@ -684,7 +750,7 @@ describe('init installs', () => {
         });
         packageManagerWrites(pnpmLine);
 
-        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+        const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
         expect(composerWarnings(run)).toEqual([
           expect.stringContaining(
@@ -707,7 +773,7 @@ describe('init installs', () => {
         });
         packageManagerWrites(pnpmLine);
 
-        const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+        const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
         expect(composerWarnings(run)).toEqual([
           'prisma 8.1.2 carries @prisma/composer-prisma-cloud 0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0. Update Composer and prisma together, so that prisma carries the Composer version the project lists.',
@@ -728,7 +794,7 @@ describe('init installs', () => {
       cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
       packageManagerWrites(pnpmLine);
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({ exitCode: run.exitCode, line: cliLine(), warnings: cliWarnings(run) }).toEqual({
         exitCode: 0,
@@ -758,7 +824,7 @@ describe('init installs', () => {
       cliAndFacadeAt('8.1.0', '~8.1.0', '8.1.2');
       packageManagerWrites(pnpmLine);
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({
         exitCode: run.exitCode,
@@ -768,7 +834,7 @@ describe('init installs', () => {
       }).toEqual({
         exitCode: 0,
         cliInstalls: 1,
-        line: '^8.1.2',
+        line: '8.1.2',
         warnings: [expect.stringContaining(`they are listed at ${named}`)],
       });
     },
@@ -786,7 +852,7 @@ describe('init installs', () => {
       cliAndFacadeAt('8.1.0-ea.0', '~8.1.0', '8.1.2');
       packageManagerWrites(pnpmLine);
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({ exitCode: run.exitCode, line: cliLine() }).toEqual({ exitCode: 0, line: '~8.1.2' });
     },
@@ -798,13 +864,13 @@ describe('init installs', () => {
     async () => {
       installedAt('prisma', '8.0.0-rc.4', { dependencies: { '@prisma/cli-engine': '0.1.1' } });
 
-      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+      const run = await harness(undefined, '8.0.0-rc.4').run(scaffoldArgv(), { cwd: projectDir });
 
       expect({ exitCode: run.exitCode, calls: calls.map((call) => call.args) }).toEqual({
         exitCode: 0,
         calls: [
           ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
-          ['add', '-D', 'prisma@latest', '@types/node'],
+          ['add', '-D', 'prisma@8.0.0-rc.4', '@types/node'],
         ],
       });
       expect(JSON.stringify(initWarnings(run))).not.toContain('cli-engine');
@@ -855,7 +921,7 @@ describe('init installs', () => {
         },
         {
           file: expect.any(String),
-          args: ['add', '-D', 'prisma@latest', '@types/node'],
+          args: ['add', '-D', `prisma@${RUNNING_CLI}`, '@types/node'],
           cwd: projectDir,
         },
       ]);
@@ -864,7 +930,7 @@ describe('init installs', () => {
         packagesInstalled: {
           status: 'installed',
           deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
-          devDeps: [`prisma@^${installedVersion('prisma')}`, '@types/node'],
+          devDeps: [`prisma@${RUNNING_CLI}`, '@types/node'],
         },
         contractEmitted: true,
       });
@@ -920,7 +986,7 @@ describe('init installs', () => {
       expect(run.exitCode).toBe(2);
       expect(calls.map((call) => call.args)).toEqual([
         ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
-        ['add', '-D', 'prisma@latest', '@types/node'],
+        ['add', '-D', `prisma@${RUNNING_CLI}`, '@types/node'],
       ]);
       expect(run.envelope).toMatchObject({
         error: {
@@ -962,7 +1028,7 @@ describe('init installs', () => {
             filesRenamed: [],
             packagesInstalled: {
               deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
-              devDeps: [`prisma@^${installedVersion('prisma')}`, '@types/node'],
+              devDeps: [`prisma@${RUNNING_CLI}`, '@types/node'],
             },
             cause: expect.stringContaining('contract source is not readable'),
           },
@@ -1065,7 +1131,7 @@ describe('init installs', () => {
       expect(calls.map((call) => call.args)).toEqual([
         ['add', '@prisma/orm-postgres'],
         ['add', 'dotenv', 'pg'],
-        ['add', '-D', 'prisma@latest', '@types/node'],
+        ['add', '-D', `prisma@${RUNNING_CLI}`, '@types/node'],
       ]);
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: { deps: ['@prisma/orm-postgres', 'dotenv', 'pg'] },
@@ -1105,7 +1171,7 @@ describe('init installs', () => {
 
         const advice = JSON.stringify(run.presented?.presentation.next);
         expect({
-          prisma: advice.includes('prisma@latest'),
+          prisma: advice.includes(`prisma@${RUNNING_CLI}`),
           engine: advice.includes('cli-engine'),
         }).toEqual({ prisma: true, engine: false });
       },
@@ -1135,7 +1201,7 @@ describe('init installs', () => {
     }
 
     it(
-      'installs the facade for the check first, then @prisma/client@7, @prisma/prisma7, and prisma@latest',
+      'installs the facade for the check first, then @prisma/client@7, @prisma/prisma7, and the running prisma',
       async () => {
         writePrisma7Project({
           name: 'app',
@@ -1149,7 +1215,7 @@ describe('init installs', () => {
         expect(calls.map((call) => call.args)).toEqual([
           ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
           ['add', '@prisma/client@7'],
-          ['add', '-D', 'prisma@latest', '@types/node', '@prisma/prisma7@7'],
+          ['add', '-D', `prisma@${RUNNING_CLI}`, '@types/node', '@prisma/prisma7@7'],
         ]);
       },
       timeouts.coldTransformImport,
@@ -1226,7 +1292,7 @@ describe('init installs', () => {
         expect(run.exitCode).toBe(0);
         expect(calls.map((call) => call.args)).toEqual([
           ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
-          ['add', '-D', 'prisma@latest', '@types/node'],
+          ['add', '-D', `prisma@${RUNNING_CLI}`, '@types/node'],
         ]);
       },
       timeouts.coldTransformImport,

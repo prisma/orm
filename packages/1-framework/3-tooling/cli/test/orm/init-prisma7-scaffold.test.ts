@@ -73,7 +73,7 @@ function installFakePrisma7(version = '7.4.1'): void {
 }
 
 /**
- * What installing `prisma@latest` does to the stub: it replaces the Prisma 7 package, so the
+ * What installing the running `prisma` does to the stub: it replaces the Prisma 7 package, so the
  * project resolves `prisma` to the workspace stand-in for the Prisma 8 package, whose
  * `prisma/config` the config init wrote imports.
  */

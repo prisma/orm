@@ -45,17 +45,18 @@ const commands: MountedTree = {
     lookUpRegistryPeers: noRegistryPeersLookup,
   }),
 };
+const RUNNING_CLI = '8.0.0-rc.45';
 let projectDir: string;
 let installs: (readonly string[])[];
 
 /**
- * Adding `prisma@latest` replaces the project's Prisma 7 `prisma` package; without it, the project
+ * Adding the running `prisma` replaces the project's Prisma 7 `prisma` package; without it, the project
  * resolves `prisma` to the workspace stand-in for the Prisma 8 package.
  */
 const runner: PackageManagerRunner = async (request) => {
   installs.push([...request.args]);
   declareAddedPackages(request);
-  if (request.args.includes('prisma@latest')) {
+  if (request.args.includes(`prisma@${RUNNING_CLI}`)) {
     rmSync(join(request.cwd, 'node_modules/prisma'), { recursive: true, force: true });
   }
   return { exitCode: 0, stderr: '' };
@@ -71,7 +72,12 @@ afterEach(() => {
 });
 
 function harness() {
-  return createTestCli({ commands, groups: BIN_GROUPS, packageManagerRunner: runner });
+  return createTestCli({
+    commands,
+    groups: BIN_GROUPS,
+    packageManagerRunner: runner,
+    version: RUNNING_CLI,
+  });
 }
 
 function writeProjectFile(relative: string, content: string): void {
