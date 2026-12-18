@@ -120,7 +120,7 @@ describe('Postgres planner, value object field fills', () => {
       ),
     ).toEqual([
       {
-        kind: 'nullabilityConflict',
+        kind: 'MIGRATION.NULLABILITY_CONFLICT',
         summary:
           'Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:\n- path "$" in column "location" of "place"',
         why: 'Add --backfill GeoPoint.country to write the value the plan fills them with.',
@@ -147,7 +147,7 @@ describe('Postgres planner, value object field fills', () => {
       ),
     ).toEqual([
       {
-        kind: 'nullabilityConflict',
+        kind: 'MIGRATION.NULLABILITY_CONFLICT',
         summary:
           'Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:\n- path "$" in column "location" of "place"',
         why: 'If it is a field renamed, add --rename GeoPoint.lat:GeoPoint.country. Otherwise add --backfill GeoPoint.country to write the value the plan fills them with. With --delete GeoPoint.lat, the new field still needs --backfill GeoPoint.country.',
@@ -209,7 +209,7 @@ describe('Postgres planner, value object field fills', () => {
         ),
       ).toMatchObject([
         {
-          kind: 'nullabilityConflict',
+          kind: 'MIGRATION.NULLABILITY_CONFLICT',
           why: expect.stringContaining('prisma migration plan --backfill GeoPoint.country'),
         },
       ]);
@@ -245,7 +245,7 @@ describe('Postgres planner, value object field fills', () => {
         ),
       ).toMatchObject([
         {
-          kind: 'nullabilityConflict',
+          kind: 'MIGRATION.NULLABILITY_CONFLICT',
           why: expect.stringContaining('prisma migration plan --backfill GeoPoint.country'),
         },
       ]);

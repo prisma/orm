@@ -3,26 +3,38 @@ import {
   migrationStatementJson,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { CliStructuredError, type Diagnostic } from '@prisma/cli-engine/protocol';
 import { migrationStatementOf } from '../output/db';
 
 const statementOf = (statement: Parameters<typeof migrationStatementJson>[0]) =>
   migrationStatementOf(migrationStatementJson(statement));
 
+const DOTTED_CODE = /^[A-Z][A-Z0-9_]*\.[A-Z][A-Z0-9_]*$/;
+
+function isDottedCode(kind: string): kind is `${string}.${string}` {
+  return DOTTED_CODE.test(kind);
+}
+
 /**
- * What the planner flagged without refusing to plan it, as a `warn` diagnostic. Its `meta` carries the warning's
- * data: `kind`, and when set `refusedOperationClass`, `refusedStatement` and `leaveOut`, each statement written as
- * `appliedStatements` writes it.
+ * What the planner flagged without refusing to plan it, as a `warn` diagnostic whose code is the warning's `kind`,
+ * the documented code its target writes there. Its `meta` carries the warning's data: when set
+ * `refusedOperationClass`, `refusedStatement` and `leaveOut`, each statement written as `appliedStatements` writes it.
+ * A kind that is not a dotted code is a bug in the target that raised it.
  */
 export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Diagnostic {
+  if (!isDottedCode(warning.kind)) {
+    throw new InvariantError(
+      `The migration planner of the database package raised a warning whose kind, ${JSON.stringify(warning.kind)}, is not a documented code such as MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL. Report it to the maintainers of the database package the project uses.`,
+    );
+  }
   return {
-    code: 'MIGRATION.PLANNER_WARNING',
+    code: warning.kind,
     severity: 'warn',
     summary: warning.summary,
     ...ifDefined('why', warning.why),
     nextActions: [],
     meta: {
-      kind: warning.kind,
       ...ifDefined('refusedOperationClass', warning.refusedOperationClass),
       ...ifDefined(
         'refusedStatement',

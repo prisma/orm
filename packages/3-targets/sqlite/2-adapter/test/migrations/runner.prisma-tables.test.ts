@@ -144,7 +144,7 @@ describe("SqliteMigrationPlanner and Prisma's own tables", () => {
   it('refuses a contract that declares a table Prisma keeps its own records in', () => {
     expect(conflicts(null)).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
         summary:
           'Table "prisma_ledger" of this contract takes a name reserved for Prisma\'s own tables.',
         why: `${RESERVED_TABLES} If the contract a database is at maps a model to table "prisma_ledger", ${THROUGH_MIGRATION}. Otherwise, ${REMAP}; if a database has a table "prisma_ledger" that the application created itself, ${byHand('prisma_ledger')}.`,

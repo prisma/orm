@@ -116,7 +116,7 @@ describe('planStatements against a database whose table already has its new name
         ),
       ),
     ).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary: 'Cannot rename table "users" to "app_users": the database has both tables',
       why: 'The table of model "app.User" changes from "users" to "app_users", and the database has both table "users" and table "app_users". One of two things happened, and each has its own fix. If the rename was half done by hand, or something created table "app_users" before db update ran, table "users" holds the rows of model "app.User": move into table "users" the rows of table "app_users" that it does not already hold, and where both tables hold a row with the same key, keep the version you want in table "users"; then drop table "app_users", and run again. If table "users" was renamed to "app_users" by hand and the name "users" then used for another table, table "app_users" holds the rows of model "app.User": drop table "users", and run again; to keep the rows of that other table, first move them into a table the contract has, since db update drops every table the contract does not have.',
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'users' },
@@ -133,7 +133,7 @@ describe('planStatements against a database whose table already has its new name
         ),
       ),
     ).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary:
         'Cannot rename table "users" to "accounts": the schema being planned from already has a table "accounts"',
       why: 'The table of model "app.User" changes from "users" to "accounts", and the schema being planned from already has table "accounts", the table of model "app.Account". Without the rename the plan would read the rows of table "accounts" as rows of model "app.User". Make the change in two plans. First, in the contract source, remove model "app.Account", or keep it and change its table to a name nothing uses, such as "prisma_swap_accounts"; then run `prisma contract emit`; then plan and apply that. Second, make this change; then run `prisma contract emit`; then plan again.',
@@ -182,7 +182,7 @@ describe('planStatements against a database whose column already has its new nam
         ),
       ),
     ).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary:
         'Cannot rename column "users"."email" to "email_address": the database has both columns',
       why: 'The column of field "app.User.email" changes from "email" to "email_address", and table "users" in the database has both column "email" and column "email_address". One of two things happened, and each has its own fix. If the rename was half done by hand, or something created column "email_address" before db update ran, column "email" holds the values of field "app.User.email": copy into column "email" the value of column "email_address" in each row where column "email_address" holds one and column "email" holds none, and where both hold a value, keep the one you want in column "email"; then drop column "email_address", and run again. If column "email" was renamed to "email_address" by hand and the name "email" then used for another column, column "email_address" holds the values of field "app.User.email": drop column "email", and run again; to keep the values of that other column, first move them into a column the contract has, since db update drops every column the contract does not have.',

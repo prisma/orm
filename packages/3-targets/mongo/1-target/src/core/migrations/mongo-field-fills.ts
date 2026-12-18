@@ -67,7 +67,7 @@ export function requiredFieldNotFilledWarning(
   reason: NotFilledReason,
 ): MigrationPlannerConflict {
   return {
-    kind: 'requiredFieldNotFilled',
+    kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
     summary: `New required field "${field}" gets no value in the existing documents`,
     why: `${NOT_FILLED_REASONS[reason]} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
   };
@@ -167,7 +167,7 @@ function newDiscriminatorRefusal(
   if (rename === undefined) return undefined;
   const text = fieldStatementText(input.contract, { ...model, field });
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.UNSUPPORTED_OPERATION',
     summary: `Cannot plan the migration: new discriminator field "${text}" has no value in the documents of collection ${collection}`,
     why: `A document's discriminator value says which variant it is, and no temporary value names a variant, so the plan does not fill the field. The documents hold their variant in "${rename.from}", which the plan removes: add ${rename.flags} to keep it, and run the command again.`,
   };

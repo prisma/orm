@@ -44,7 +44,7 @@ export function reservedNameConflicts(
 ): readonly SqlPlannerConflict[] {
   return reservedNameUses(spaceId, storage, from, reserved).map(
     ({ summary, why, location }): SqlPlannerConflict => ({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary,
       why,
       location,

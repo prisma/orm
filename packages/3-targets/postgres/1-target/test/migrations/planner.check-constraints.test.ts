@@ -191,7 +191,7 @@ describe('check planning is diff-driven', () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.failure).toMatchObject([{ kind: 'unsupportedOperation' }]);
+    expect(result.failure).toMatchObject([{ kind: 'MIGRATION.UNSUPPORTED_OPERATION' }]);
   });
 });
 

@@ -243,13 +243,13 @@ function refused(
   }
   if (change.statement === undefined) {
     return {
-      kind: 'fieldRemovalRefused',
+      kind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
       summary: `Cannot remove ${fieldText(change, contracts)}: ${reason}`,
       why: why(keptInContract('put the field back')),
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot ${describeMigrationStatement(change.statement, contracts.fromContract, contracts.contract)}: ${reason}`,
     why: why(
       `${thenEmit(`in the contract source, give ${fieldText(change, contracts)} its stored name "${change.from}" again, or put the field back and leave out this statement`)}; then run the command again`,

@@ -116,7 +116,7 @@ describe('MongoMigrationPlanner, a collection a database already has under its n
     ).toEqual({
       conflicts: [
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
           summary:
             'Cannot rename collection "users" to "app_users": the database has both collections',
           why: 'The collection of model "User" changes from "users" to "app_users", and the database has both collection "users" and collection "app_users". One of two things happened, and each has its own fix. If the rename was half done by hand, or the application wrote to collection "app_users" before db update ran, collection "users" holds the documents of model "User": move into collection "users" the documents of collection "app_users" that it does not already hold, and where both collections hold a document with the same _id, keep the version you want in collection "users"; then drop collection "app_users", and run again. If collection "users" was renamed to "app_users" by hand and the name "users" then used for another collection, collection "app_users" holds the documents of model "User": drop collection "users", and run again; to keep the documents of that other collection, first move them into a collection the contract has, since db update drops every collection the contract does not have.',

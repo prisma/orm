@@ -155,7 +155,7 @@ function mapTableIssue(issue: SchemaDiffIssue): Mapped {
         ? ok(createTableCalls(table))
         : notOk(
             notYetSupported(
-              'indexIncompatible',
+              'MIGRATION.INDEX_INCOMPATIBLE',
               'An expression index',
               issue,
               location(table.name),
@@ -167,7 +167,7 @@ function mapTableIssue(issue: SchemaDiffIssue): Mapped {
       return ok(isReservedTableName(table.name) ? [] : [new DropTableCall(table.name)]);
     }
     default:
-      return notOk(notYetSupported('unsupportedOperation', 'Changing a table', issue));
+      return notOk(notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', 'Changing a table', issue));
   }
 }
 
@@ -184,7 +184,7 @@ function mapColumnIssue(issue: SchemaDiffIssue, table: string): Mapped {
         ? ok([new AddColumnCall(table, ddlColumnFromNode(column))])
         : notOk(
             notYetSupported(
-              'nullabilityConflict',
+              'MIGRATION.NULLABILITY_CONFLICT',
               'Adding a required column without a default',
               issue,
               location(table, column.name),
@@ -198,7 +198,7 @@ function mapColumnIssue(issue: SchemaDiffIssue, table: string): Mapped {
       const typesEqual = sqlColumnTypesEqual(expected, actualNode<SqlColumnIR>(issue));
       return notOk(
         notYetSupported(
-          typesEqual ? 'nullabilityConflict' : 'typeMismatch',
+          typesEqual ? 'MIGRATION.NULLABILITY_CONFLICT' : 'MIGRATION.TYPE_MISMATCH',
           typesEqual ? "Changing a column's nullability" : "Changing a column's type",
           issue,
           location(table, expected.name),
@@ -213,7 +213,14 @@ function mapIndexIssue(issue: SchemaDiffIssue, table: string): Mapped {
     case 'not-found': {
       const index = expectedNode<SqlIndexIR>(issue);
       return index.columns === undefined
-        ? notOk(notYetSupported('indexIncompatible', 'An expression index', issue, location(table)))
+        ? notOk(
+            notYetSupported(
+              'MIGRATION.INDEX_INCOMPATIBLE',
+              'An expression index',
+              issue,
+              location(table),
+            ),
+          )
         : ok([
             new CreateIndexCall(
               table,
@@ -227,7 +234,12 @@ function mapIndexIssue(issue: SchemaDiffIssue, table: string): Mapped {
       return ok([new DropIndexCall(table, actualNode<SqlIndexIR>(issue).name)]);
     default:
       return notOk(
-        notYetSupported('indexIncompatible', 'Changing an index', issue, location(table)),
+        notYetSupported(
+          'MIGRATION.INDEX_INCOMPATIBLE',
+          'Changing an index',
+          issue,
+          location(table),
+        ),
       );
   }
 }
@@ -243,7 +255,7 @@ function mapUniqueIssue(issue: SchemaDiffIssue, table: string): Mapped {
     default:
       return notOk(
         notYetSupported(
-          'indexIncompatible',
+          'MIGRATION.INDEX_INCOMPATIBLE',
           'Changing a unique constraint',
           issue,
           location(table),
@@ -267,7 +279,12 @@ function mapForeignKeyIssue(issue: SchemaDiffIssue, table: string): Mapped {
       ]);
     default:
       return notOk(
-        notYetSupported('foreignKeyConflict', 'Changing a foreign key', issue, location(table)),
+        notYetSupported(
+          'MIGRATION.FOREIGN_KEY_CONFLICT',
+          'Changing a foreign key',
+          issue,
+          location(table),
+        ),
       );
   }
 }
@@ -276,11 +293,15 @@ export function mapIssueToCalls(issue: SchemaDiffIssue): Mapped {
   const node = issueNode(issue);
   const table = issue.path[1];
   if (node === undefined) {
-    return notOk(notYetSupported('unsupportedOperation', 'A change with no node', issue));
+    return notOk(
+      notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', 'A change with no node', issue),
+    );
   }
   if (node.nodeKind === RelationalSchemaNodeKind.table) return mapTableIssue(issue);
   if (table === undefined) {
-    return notOk(notYetSupported('unsupportedOperation', `A ${node.nodeKind} change`, issue));
+    return notOk(
+      notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', `A ${node.nodeKind} change`, issue),
+    );
   }
   switch (node.nodeKind) {
     case RelationalSchemaNodeKind.column:
@@ -294,7 +315,7 @@ export function mapIssueToCalls(issue: SchemaDiffIssue): Mapped {
     case RelationalSchemaNodeKind.columnDefault:
       return notOk(
         notYetSupported(
-          'unsupportedOperation',
+          'MIGRATION.UNSUPPORTED_OPERATION',
           "Changing a column's default",
           issue,
           location(table),
@@ -302,14 +323,26 @@ export function mapIssueToCalls(issue: SchemaDiffIssue): Mapped {
       );
     case RelationalSchemaNodeKind.primaryKey:
       return notOk(
-        notYetSupported('indexIncompatible', 'Changing a primary key', issue, location(table)),
+        notYetSupported(
+          'MIGRATION.INDEX_INCOMPATIBLE',
+          'Changing a primary key',
+          issue,
+          location(table),
+        ),
       );
     case RelationalSchemaNodeKind.check:
       return notOk(
-        notYetSupported('unsupportedOperation', 'A CHECK constraint', issue, location(table)),
+        notYetSupported(
+          'MIGRATION.UNSUPPORTED_OPERATION',
+          'A CHECK constraint',
+          issue,
+          location(table),
+        ),
       );
     default:
-      return notOk(notYetSupported('unsupportedOperation', `A ${node.nodeKind} change`, issue));
+      return notOk(
+        notYetSupported('MIGRATION.UNSUPPORTED_OPERATION', `A ${node.nodeKind} change`, issue),
+      );
   }
 }
 
@@ -349,8 +382,8 @@ export function conflictForDisallowedCall(
   return {
     kind:
       call instanceof CreateIndexCall || call instanceof DropIndexCall
-        ? 'indexIncompatible'
-        : 'missingButNonAdditive',
+        ? 'MIGRATION.INDEX_INCOMPATIBLE'
+        : 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
     summary: `Operation "${call.label}" requires class "${call.operationClass}", but policy allows only: ${allowed.join(', ')}`,
     why: 'Use `migration new` to author a custom migration for this change.',
     refusedOperationClass: call.operationClass,
@@ -417,7 +450,7 @@ function longNameConflicts(call: MysqlOpFactoryCall): readonly SqlPlannerConflic
   return namesGiven(call)
     .filter(({ name }) => Array.from(name).length > MAX_IDENTIFIER_CHARACTERS)
     .map(({ name, at }) => ({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary: `The name ${name} is longer than the ${MAX_IDENTIFIER_CHARACTERS} characters the database allows (${placeText(at)})`,
       why: `The database refuses a table, column, index or constraint name longer than ${MAX_IDENTIFIER_CHARACTERS} characters. ${changeInContractSource(`Replace the name ${name} with a shorter one`)}; then run the command again.`,
       location: at,
@@ -445,7 +478,7 @@ function autoincrementKeyConflicts(call: MysqlOpFactoryCall): readonly SqlPlanne
       (column) => isAutoincrement(column) && !column.primaryKey && !keyLeaders.has(column.name),
     )
     .map((column) => ({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary: `An autoincrement column that is not the first column of the primary key or a unique constraint is not supported by the database (${call.tableName}.${column.name})`,
       why: 'The database requires an AUTO_INCREMENT column to be the first column of a key, and refuses the table otherwise.',
       location: location(call.tableName, column.name),
@@ -557,7 +590,7 @@ function conflictForIndexAKeyUses(
   );
   if (key === undefined) return undefined;
   return {
-    kind: 'indexIncompatible',
+    kind: 'MIGRATION.INDEX_INCOMPATIBLE',
     summary: `Dropping index ${dropped.indexName}, which foreign key ${foreignKeySpecOf(key, tableName).name} uses, is not yet supported by the migration planner (${tableName})`,
     why: "The database refuses to drop an index a foreign key uses. Keep an index whose first columns are the foreign key's columns, or use `migration new` to drop the foreign key, drop the index and add the foreign key again.",
     location: { entityKind: 'table', entityName: tableName, index: dropped.indexName },

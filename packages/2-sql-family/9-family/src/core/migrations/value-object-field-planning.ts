@@ -276,13 +276,13 @@ function refused(
   const from = valueObjectFieldStatementText(fromContract, change.valueObjectField);
   if (change.statement === undefined) {
     return {
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary: `Cannot remove value object field "${from}": ${reason}`,
       why: `${why} ${handWrittenMigrationAdvice(`the JSON of ${columnText(column)}`)}`,
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot rename value object field "${from}" to "${valueObjectFieldStatementText(contract, change.statement.to)}": ${reason}`,
     why: `${why} ${handWrittenMigrationAdvice(`the JSON of ${columnText(column)}`)}`,
     refusedStatement: change.statement,

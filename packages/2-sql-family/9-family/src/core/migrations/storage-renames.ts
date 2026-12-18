@@ -585,8 +585,8 @@ export function renameRefused(
 ): SqlPlannerConflict {
   return {
     ...(statement === undefined
-      ? { kind: 'unsupportedOperation' as const }
-      : { kind: 'statementRefused' as const, refusedStatement: statement }),
+      ? { kind: 'MIGRATION.UNSUPPORTED_OPERATION' as const }
+      : { kind: 'MIGRATION.STATEMENT_REFUSED' as const, refusedStatement: statement }),
     summary,
     why,
     ...(refusedOperationClass === undefined ? {} : { refusedOperationClass }),

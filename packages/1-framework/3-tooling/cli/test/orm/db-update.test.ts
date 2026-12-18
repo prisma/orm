@@ -37,7 +37,10 @@ const MISSING_COLUMN: SchemaDiffIssue = {
   expected: { id: 'id', nodeKind: 'sql-column', isEqualTo: () => false, children: () => [] },
 };
 
-const WARNING = { kind: 'suppressed', summary: 'control policy suppressed: table "auth.x"' };
+const WARNING = {
+  kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+  summary: 'control policy suppressed: table "auth.x"',
+};
 
 const mocks = {
   connect: vi.fn(),
@@ -893,7 +896,7 @@ describe('db update', () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([
         {
-          kind: 'suppressed',
+          kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
           summary: 'Column user.legacy is dropped without a backfill',
           why: 'Its values are lost.',
         },
@@ -909,12 +912,12 @@ describe('db update', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toEqual([
       {
-        code: 'MIGRATION.PLANNER_WARNING',
+        code: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
         severity: 'warn',
         summary: 'Column user.legacy is dropped without a backfill',
         why: 'Its values are lost.',
         nextActions: [],
-        meta: { kind: 'suppressed' },
+        meta: {},
       },
     ]);
     expect(stripAnsi(run.stderr)).toContain('Column user.legacy is dropped without a backfill');
@@ -1081,7 +1084,10 @@ describe('db update', () => {
   it('reports the planner`s warnings even when the apply fails', async () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([
-        { kind: 'suppressed', summary: 'control policy suppressed: table "auth.x"' },
+        {
+          kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+          summary: 'control policy suppressed: table "auth.x"',
+        },
       ]);
       return notOk(
         dbUpdateRunnerFailureError(
@@ -1149,9 +1155,9 @@ describe('db update', () => {
       ok: true,
       diagnostics: [
         {
-          code: 'MIGRATION.PLANNER_WARNING',
+          code: WARNING.kind,
           summary: WARNING.summary,
-          meta: { kind: WARNING.kind },
+          meta: {},
         },
       ],
     });
@@ -1202,7 +1208,7 @@ describe('db update', () => {
     expect(stdoutEnvelope(run.stdout)).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.EXECUTION_FAILED' },
-      diagnostics: [{ code: 'MIGRATION.PLANNER_WARNING', summary: WARNING.summary }],
+      diagnostics: [{ code: WARNING.kind, summary: WARNING.summary }],
     });
   });
 

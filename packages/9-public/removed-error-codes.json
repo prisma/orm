@@ -1,5 +1,11 @@
 [
   {
+    "code": "MIGRATION.PLANNER_WARNING",
+    "lastRelease": "8.0.0-rc.29",
+    "replacedBy": null,
+    "reason": "Every warning of the migration planner shared this code, with its situation only in meta.kind, so a script could not branch on the code. Each warning now carries its own code, such as MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL, MIGRATION.REQUIRED_FIELD_NOT_FILLED or MIGRATION.DOCUMENTS_NOT_REWRITTEN."
+  },
+  {
     "code": "CLI.INIT_WARNING",
     "lastRelease": "8.0.0-rc.29",
     "replacedBy": null,

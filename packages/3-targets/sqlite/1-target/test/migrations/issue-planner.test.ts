@@ -117,7 +117,7 @@ describe('mapNodeIssueToCall — column', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('typeMismatch');
+    expect(result.failure.kind).toBe('MIGRATION.TYPE_MISMATCH');
   });
 
   it('returns a nullabilityConflict for a not-equal column with only a nullability change', () => {
@@ -129,7 +129,7 @@ describe('mapNodeIssueToCall — column', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('nullabilityConflict');
+    expect(result.failure.kind).toBe('MIGRATION.NULLABILITY_CONFLICT');
   });
 });
 
@@ -182,7 +182,7 @@ describe('mapNodeIssueToCall — index', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('indexIncompatible');
+    expect(result.failure.kind).toBe('MIGRATION.INDEX_INCOMPATIBLE');
   });
 });
 
@@ -197,7 +197,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('indexIncompatible');
+    expect(result.failure.kind).toBe('MIGRATION.INDEX_INCOMPATIBLE');
   });
 
   it('unique constraint: indexIncompatible', () => {
@@ -210,7 +210,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('indexIncompatible');
+    expect(result.failure.kind).toBe('MIGRATION.INDEX_INCOMPATIBLE');
   });
 
   it('foreign key: foreignKeyConflict', () => {
@@ -228,7 +228,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('foreignKeyConflict');
+    expect(result.failure.kind).toBe('MIGRATION.FOREIGN_KEY_CONFLICT');
   });
 
   it('column default: missingButNonAdditive', () => {
@@ -241,7 +241,7 @@ describe('mapNodeIssueToCall — absorbed node kinds surface as conflicts when u
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('missingButNonAdditive');
+    expect(result.failure.kind).toBe('MIGRATION.MISSING_BUT_NON_ADDITIVE');
   });
 });
 
@@ -259,7 +259,7 @@ describe('mapNodeIssueToCall — check constraint', () => {
     );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
-    expect(result.failure.kind).toBe('unsupportedOperation');
+    expect(result.failure.kind).toBe('MIGRATION.UNSUPPORTED_OPERATION');
   });
 });
 
@@ -279,7 +279,7 @@ describe('the type a not-equal column issue compares', () => {
         expectedColumn({ name: 'age', typeText: 'INTEGER', nullable: false }),
         actualColumn({ name: 'age', typeText: 'integer', nullable: true }),
       ),
-    ).toBe('nullabilityConflict');
+    ).toBe('MIGRATION.NULLABILITY_CONFLICT');
   });
 
   it('differs for a column no data type claims, even with the same type text', () => {
@@ -288,7 +288,7 @@ describe('the type a not-equal column issue compares', () => {
         expectedColumn({ name: 'age', typeText: 'numeric', nullable: false }),
         actualColumn({ name: 'age', typeText: 'numeric', nullable: true }),
       ),
-    ).toBe('typeMismatch');
+    ).toBe('MIGRATION.TYPE_MISMATCH');
   });
 });
 

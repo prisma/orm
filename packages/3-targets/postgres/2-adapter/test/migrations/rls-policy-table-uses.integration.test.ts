@@ -162,7 +162,7 @@ describe('policies that use another table', { concurrent: false }, () => {
     if (result.kind !== 'failure') return;
     expect(result.conflicts.map(({ kind, location }) => ({ kind, location }))).toEqual([
       {
-        kind: 'rlsPolicyIncompatible',
+        kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
         location: {
           namespaceId: 'enums',
           entityKind: 'table',

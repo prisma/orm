@@ -215,7 +215,7 @@ describe('planStatements', () => {
         }),
       );
       expect(conflict).toMatchObject({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         location: { namespaceId: 'app', entityKind: 'table', entityName: 'User' },
       });
       expect(conflict.summary).toContain(`control policy is "${control}"`);
@@ -232,7 +232,7 @@ describe('planStatements', () => {
         target: fakeTarget([]),
       }),
     );
-    expect(conflict.kind).toBe('statementRefused');
+    expect(conflict.kind).toBe('MIGRATION.STATEMENT_REFUSED');
     expect(conflict.summary).toContain('has no table "Profile"');
   });
 
@@ -289,7 +289,7 @@ describe('planStatements', () => {
       }),
     );
     expect(conflict).toMatchObject({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       refusedStatement: statement,
       refusedOperationClass: 'widening',
     });
@@ -306,6 +306,6 @@ describe('planStatements', () => {
         target: fakeTarget(['app.Profile']),
       }),
     );
-    expect(conflict.kind).toBe('statementRefused');
+    expect(conflict.kind).toBe('MIGRATION.STATEMENT_REFUSED');
   });
 });

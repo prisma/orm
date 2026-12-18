@@ -164,7 +164,7 @@ describe('SQLite planner, value object fields', () => {
           [statement],
         ),
       ),
-    ).toMatchObject([{ kind: 'statementRefused', refusedStatement: statement }]);
+    ).toMatchObject([{ kind: 'MIGRATION.STATEMENT_REFUSED', refusedStatement: statement }]);
   });
 
   it('refuses a rename in a column that holds a union of value objects', () => {

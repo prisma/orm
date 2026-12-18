@@ -19,7 +19,7 @@ const old = rename('OLD', 'Y');
 const cycle = [active, old];
 const other = rename('DONE', 'FINISHED');
 const conflict = {
-  kind: 'statementRefused',
+  kind: 'MIGRATION.STATEMENT_REFUSED',
   summary:
     'Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle',
   why: 'Leave out the renames in the cycle, and write the rewrites by hand.',

@@ -185,11 +185,11 @@ function absorbedConflictKind(nodeKind: string): SqlPlannerConflict['kind'] {
   switch (nodeKind) {
     case RelationalSchemaNodeKind.primaryKey:
     case RelationalSchemaNodeKind.unique:
-      return 'indexIncompatible';
+      return 'MIGRATION.INDEX_INCOMPATIBLE';
     case RelationalSchemaNodeKind.foreignKey:
-      return 'foreignKeyConflict';
+      return 'MIGRATION.FOREIGN_KEY_CONFLICT';
     default:
-      return 'missingButNonAdditive';
+      return 'MIGRATION.MISSING_BUT_NON_ADDITIVE';
   }
 }
 
@@ -256,7 +256,10 @@ function mapTableIssue(
   // Unreachable: SqlTableIR.isEqualTo is identity, so a paired table can
   // never mismatch — kept for exhaustiveness against a future node change.
   return notOk(
-    issueConflict('unsupportedOperation', `Unexpected table drift: ${issue.path.join('/')}`),
+    issueConflict(
+      'MIGRATION.UNSUPPORTED_OPERATION',
+      `Unexpected table drift: ${issue.path.join('/')}`,
+    ),
   );
 }
 
@@ -268,7 +271,7 @@ function mapColumnIssue(
   if (tableName === undefined) {
     return notOk(
       issueConflict(
-        'unsupportedOperation',
+        'MIGRATION.UNSUPPORTED_OPERATION',
         `Column issue has no table in its path: ${issue.path.join('/')}`,
       ),
     );
@@ -304,7 +307,9 @@ function mapColumnIssue(
     SqlColumnIR,
     'a not-equal column issue always carries the actual column node'
   >(issue.actual);
-  const kind = sqlColumnTypesEqual(expected, actual) ? 'nullabilityConflict' : 'typeMismatch';
+  const kind = sqlColumnTypesEqual(expected, actual)
+    ? 'MIGRATION.NULLABILITY_CONFLICT'
+    : 'MIGRATION.TYPE_MISMATCH';
   return notOk(issueConflict(kind, issue.path.join('/'), issueLocation(tableName, expected.name)));
 }
 
@@ -315,7 +320,7 @@ function mapIndexIssue(
   if (tableName === undefined) {
     return notOk(
       issueConflict(
-        'unsupportedOperation',
+        'MIGRATION.UNSUPPORTED_OPERATION',
         `Index issue has no table in its path: ${issue.path.join('/')}`,
       ),
     );
@@ -345,7 +350,9 @@ function mapIndexIssue(
   // not-equal: index type/options/uniqueness drift. SQLite can't ALTER an
   // index in place and the legacy planner never absorbed this into a
   // recreate either — surfaces as a conflict, matching `index_mismatch`.
-  return notOk(issueConflict('indexIncompatible', issue.path.join('/'), issueLocation(tableName)));
+  return notOk(
+    issueConflict('MIGRATION.INDEX_INCOMPATIBLE', issue.path.join('/'), issueLocation(tableName)),
+  );
 }
 
 export function mapNodeIssueToCall(
@@ -356,7 +363,7 @@ export function mapNodeIssueToCall(
   if (node === undefined) {
     return notOk(
       issueConflict(
-        'unsupportedOperation',
+        'MIGRATION.UNSUPPORTED_OPERATION',
         `Issue carries neither an expected nor an actual node: ${issue.path.join('/')}`,
       ),
     );
@@ -376,12 +383,14 @@ export function mapNodeIssueToCall(
     case RelationalSchemaNodeKind.check:
       return notOk(
         issueConflict(
-          'unsupportedOperation',
+          'MIGRATION.UNSUPPORTED_OPERATION',
           `The SQLite target does not support CHECK constraint DDL: ${issue.path.join('/')}`,
         ),
       );
     default:
-      return notOk(issueConflict('unsupportedOperation', `Unhandled node kind: ${node.nodeKind}`));
+      return notOk(
+        issueConflict('MIGRATION.UNSUPPORTED_OPERATION', `Unhandled node kind: ${node.nodeKind}`),
+      );
   }
 }
 
@@ -610,9 +619,9 @@ function conflictKindForCall(call: SqliteOpFactoryCall): SqlPlannerConflict['kin
   switch (call.factoryName) {
     case 'createIndex':
     case 'dropIndex':
-      return 'indexIncompatible';
+      return 'MIGRATION.INDEX_INCOMPATIBLE';
     default:
-      return 'missingButNonAdditive';
+      return 'MIGRATION.MISSING_BUT_NON_ADDITIVE';
   }
 }
 

@@ -197,7 +197,7 @@ describe('a policy the plan leaves alone that uses a table the plan drops', () =
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toEqual([
       {
-        kind: 'rlsPolicyIncompatible',
+        kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
         summary: `Table "public.dependee" cannot be dropped: policy "${policy.name}" on table "enums.dependent" uses it.`,
         why: `Dropping a policy changes who can read or write rows, so Prisma does not drop a policy to make a table drop possible. Drop policy "${policy.name}" yourself, then run the command again.`,
         location: {
@@ -242,7 +242,7 @@ describe('a policy the plan leaves alone that uses a table the plan drops', () =
     });
 
     expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'dependent', 'dependent_read_a1b2c3d4'],
+      ['MIGRATION.RLS_POLICY_INCOMPATIBLE', 'dependent', 'dependent_read_a1b2c3d4'],
     ]);
   });
 });
@@ -258,8 +258,8 @@ describe('dropped tables whose policies use each other', () => {
     });
 
     expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'left', 'left_read_a1b2c3d4'],
-      ['rlsPolicyIncompatible', 'right', 'right_read_a1b2c3d4'],
+      ['MIGRATION.RLS_POLICY_INCOMPATIBLE', 'left', 'left_read_a1b2c3d4'],
+      ['MIGRATION.RLS_POLICY_INCOMPATIBLE', 'right', 'right_read_a1b2c3d4'],
     ]);
   });
 
@@ -270,9 +270,9 @@ describe('dropped tables whose policies use each other', () => {
     });
 
     expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'a', 'a_read_a1b2c3d4'],
-      ['rlsPolicyIncompatible', 'b', 'b_read_a1b2c3d4'],
-      ['rlsPolicyIncompatible', 'c', 'c_read_a1b2c3d4'],
+      ['MIGRATION.RLS_POLICY_INCOMPATIBLE', 'a', 'a_read_a1b2c3d4'],
+      ['MIGRATION.RLS_POLICY_INCOMPATIBLE', 'b', 'b_read_a1b2c3d4'],
+      ['MIGRATION.RLS_POLICY_INCOMPATIBLE', 'c', 'c_read_a1b2c3d4'],
     ]);
   });
 
@@ -302,7 +302,7 @@ describe('dropped tables whose policies use each other', () => {
     const schema = liveDatabase({ public: [liveTable('kept'), referencing, uses('b', 'a')] });
 
     expect(blockingPolicies(plan(contract, schema))).toEqual([
-      ['rlsPolicyIncompatible', 'b', 'b_read_a1b2c3d4'],
+      ['MIGRATION.RLS_POLICY_INCOMPATIBLE', 'b', 'b_read_a1b2c3d4'],
     ]);
   });
 

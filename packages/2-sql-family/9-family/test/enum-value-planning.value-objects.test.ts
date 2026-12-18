@@ -399,7 +399,7 @@ describe('planEnumValueRewrites, members of value objects', () => {
       { members: ACTIVE, valueObjects: { Meta: { status } }, columns: [union] },
     );
     expect(refusal(result)).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary:
         'Cannot remove enum value "Status.ARCHIVED": column "meta" of "ticket" holds a union of value objects',
       why: 'The plan rewrites an enum value inside JSON only in a column that holds a value object or a list of them. This change cannot be planned yet. Until it can, in the contract source, put back the members and stored values of enum "Status" as the origin contract has them; then run `prisma contract emit`; then plan again.',
@@ -419,7 +419,7 @@ describe('planEnumValueRewrites, members of value objects', () => {
       [statement],
     );
     expect(refusal(result)).toEqual({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary:
         'Cannot rename enum value "Status.ARCHIVED" to "Status.RETIRED": column "meta" of "ticket" holds a union of value objects',
       why: 'The plan rewrites an enum value inside JSON only in a column that holds a value object or a list of them. This change cannot be planned yet. Until it can, in the contract source, put back the members and stored values of enum "Status" as the origin contract has them; then run `prisma contract emit`; then plan again.',
@@ -438,7 +438,7 @@ describe('planEnumValueRewrites, members of value objects', () => {
       },
     );
     expect(refusal(result)).toEqual({
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.UNSUPPORTED_OPERATION',
       summary:
         'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "retired": column "meta" of "ticket" holds a union of value objects',
       why: 'The plan rewrites an enum value inside JSON only in a column that holds a value object or a list of them. This change cannot be planned yet. Until it can, in the contract source, put back the members and stored values of enum "Status" as the origin contract has them; then run `prisma contract emit`; then plan again.',

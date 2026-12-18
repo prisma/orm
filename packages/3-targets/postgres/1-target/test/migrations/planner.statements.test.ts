@@ -267,7 +267,7 @@ describe('Postgres planner, model statements', () => {
     const additiveOnly = { allowedOperationClasses: ['additive'] as const };
     expect(conflictsOf(plan(from, to, [statement], undefined, additiveOnly))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         refusedOperationClass: 'widening',
         refusedStatement: statement,
       }),
@@ -281,7 +281,7 @@ describe('Postgres planner, model statements', () => {
     const statement = renameModel('Profile', 'User');
     expect(conflictsOf(plan(from, external, [statement]))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: expect.stringContaining('control policy is "external"'),
         refusedStatement: statement,
         location: { namespaceId: UNBOUND_NAMESPACE_ID, entityKind: 'table', entityName: 'User' },
@@ -296,7 +296,7 @@ describe('Postgres planner, model statements', () => {
     );
     expect(conflictsOf(plan(from, to, [renameModel('Profile', 'User')], otherSchema))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: expect.stringContaining('has no table "Profile"'),
       }),
     ]);

@@ -260,13 +260,13 @@ function refused(
 ): MigrationPlannerConflict {
   if (required.statement === undefined) {
     return {
-      kind: 'fieldFillRefused',
+      kind: 'MIGRATION.FIELD_FILL_REFUSED',
       summary: `Cannot fill ${fieldText(required, contracts.contract)}: ${reason}`,
       why: why(`${changeInContractSource('make the field optional')}; then run the command again`),
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot ${describeMigrationStatement(required.statement, contracts.fromContract, contracts.contract)}: ${reason}`,
     why: why('leave out this statement'),
     refusedStatement: required.statement,
@@ -426,7 +426,7 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
     .filter((statement) => !required.some((each) => each.statement === statement))
     .map(
       (statement): MigrationPlannerConflict => ({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot ${describeMigrationStatement(statement, fromContract ?? contract, contract)}: no existing object is known to lack it, since the origin contract has no such field that is optional, nor this value object or embedded model without it`,
         why: 'A --backfill statement fills a required field that a value object or an embedded model gains, or that was optional. Leave out this statement.',
         refusedStatement: statement,

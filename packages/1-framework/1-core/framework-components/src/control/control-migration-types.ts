@@ -294,7 +294,10 @@ export interface MigrationPlanWithAuthoringSurface extends MigrationPlan {
  * A conflict detected during migration planning.
  */
 export interface MigrationPlannerConflict {
-  /** Kind of conflict (e.g., 'typeMismatch', 'nullabilityConflict'). */
+  /**
+   * The conflict's situation, as its documented dotted code, such as `MIGRATION.TYPE_MISMATCH`. The CLI reports a
+   * planner warning under this code, and each conflict of a refusal names its situation by it.
+   */
   readonly kind: string;
   /** Human-readable summary of the conflict. */
   readonly summary: string;

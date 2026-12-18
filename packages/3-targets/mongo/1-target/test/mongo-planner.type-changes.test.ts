@@ -217,7 +217,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
         ),
       ).toEqual([
         {
-          kind: 'typeChangeRefused',
+          kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
           summary:
             'Cannot change the type of field "User.age" in collection "users" from date to int: MongoDB has no cast from date to int that keeps what the values mean',
           why: 'Its values cannot be cast, so --delete cannot keep the field. Plan the change with migration plan and --convert User.age, and write the conversion in migration.ts.',
@@ -236,7 +236,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
         ),
       ).toEqual([
         {
-          kind: 'typeChangeRefused',
+          kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
           summary:
             'Cannot change the type of field "User.active" in collection "users" from string to bool: MongoDB has no cast from string to bool that keeps what the values mean',
           why: 'Its values cannot be cast, so --delete cannot keep the field. Plan the change with migration plan and --convert User.active, and write the conversion in migration.ts.',
@@ -287,7 +287,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
         ),
       ).toEqual([
         {
-          kind: 'typeChangeRefused',
+          kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
           summary:
             'Cannot change the type of field "User.zip" in collection "users": its stored name "addr.zip" cannot be rewritten: MongoDB reads a name containing "." as a path into embedded documents',
           why: 'A cast or a conversion would have to rewrite the field. Put back the field\'s old type in the contract source, or give the field, with @map, a stored name without "." that does not start with "$"; then run `prisma contract emit`; then run the command again.',
@@ -306,7 +306,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
         ),
       ).toEqual([
         {
-          kind: 'typeChangeRefused',
+          kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
           summary:
             'Cannot cast field "age" in collection "readings": it is a time-series collection',
           why: "MongoDB updates the documents of a time-series collection only through its metaField, so the values of the field cannot be cast. Put back the field's old type in the contract source; then run `prisma contract emit`; then run the command again.",
@@ -339,7 +339,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
         ),
       ).toEqual([
         {
-          kind: 'typeChangeRefused',
+          kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
           summary:
             'Cannot cast field "age" of model "User" in collection "people": model "Admin" stores it in the same collection',
           why: 'Collection "people" stores several models and no discriminator tells their documents apart, so casting the field would cast it in the documents of "Admin" too. To change it in "User" documents only, move the models to separate collections. Or put back the field\'s old type in the contract source; then run `prisma contract emit`; then run the command again.',
@@ -434,7 +434,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
 
       expect(refusal(plan({ from: null, to: destination, schema: [live] }))).toEqual([
         {
-          kind: 'typeChangeRefused',
+          kind: 'MIGRATION.TYPE_CHANGE_REFUSED',
           summary:
             'Cannot change the type of field "users.meta" in collection "users" from any value to object, array, string, double, int, long, bool: MongoDB has no cast from any value to object, array, string, double, int, long, bool that keeps what the values mean',
           why: 'Its values cannot be cast, so --delete cannot keep the field. Plan the change with migration plan --from <hash of the migration the database is at> and --convert, and write the conversion in migration.ts.',

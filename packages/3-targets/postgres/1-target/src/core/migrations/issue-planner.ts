@@ -284,23 +284,23 @@ function depRank(call: PostgresOpFactoryCall): number {
 function conflictKindForCall(call: PostgresOpFactoryCall): SqlPlannerConflict['kind'] {
   switch (call.factoryName) {
     case 'alterColumnType':
-      return 'typeMismatch';
+      return 'MIGRATION.TYPE_MISMATCH';
     case 'setNotNull':
     case 'dropNotNull':
-      return 'nullabilityConflict';
+      return 'MIGRATION.NULLABILITY_CONFLICT';
     case 'addForeignKey':
     case 'dropConstraint':
-      return 'foreignKeyConflict';
+      return 'MIGRATION.FOREIGN_KEY_CONFLICT';
     case 'createIndex':
     case 'renameIndex':
     case 'dropIndex':
-      return 'indexIncompatible';
+      return 'MIGRATION.INDEX_INCOMPATIBLE';
     case 'createRlsPolicy':
     case 'dropRlsPolicy':
     case 'renameRlsPolicy':
-      return 'rlsPolicyIncompatible';
+      return 'MIGRATION.RLS_POLICY_INCOMPATIBLE';
     default:
-      return 'missingButNonAdditive';
+      return 'MIGRATION.MISSING_BUT_NON_ADDITIVE';
   }
 }
 
@@ -652,7 +652,7 @@ function mapExtensionNodeIssue(
         'an extension left to the search path differs only from an installed extension',
       );
       return notOk({
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
         summary: `Extension "${actual.name}" ${offSearchPathText(actualLocation)}. The contract declares it in the unbound namespace, so the planner does not move it.`,
         why: searchPathFix(actualLocation),
       });
@@ -678,7 +678,7 @@ function mapNativeEnumNodeIssue(
   if (ddlSchemaName === undefined) {
     return notOk(
       nodeConflict(
-        'unsupportedOperation',
+        'MIGRATION.UNSUPPORTED_OPERATION',
         `Enum issue has no schema in its path: ${issue.path.join('/')}`,
       ),
     );
@@ -716,7 +716,7 @@ function mapNativeEnumNodeIssue(
   }
   return notOk(
     nodeConflict(
-      'unsupportedOperation',
+      'MIGRATION.UNSUPPORTED_OPERATION',
       nativeEnumMemberChangeRefusal({
         ddlSchemaName,
         typeName: expected.typeName,
@@ -773,7 +773,7 @@ function mapTableNodeIssue(
   }
   return notOk(
     nodeConflict(
-      'unsupportedOperation',
+      'MIGRATION.UNSUPPORTED_OPERATION',
       `unhandled table-attribute drift on "${expected.name}": table not-equal with no rlsEnabled delta (a second table attribute drifted)`,
     ),
   );
@@ -870,7 +870,7 @@ function mapPrimaryKeyNodeIssue(
   tableName: string,
 ): Result<readonly PostgresOpFactoryCall[], SqlPlannerConflict> {
   if (issueOutcome(issue) !== 'not-found') {
-    return notOk(nodeConflict('indexIncompatible', issue.path.join('/')));
+    return notOk(nodeConflict('MIGRATION.INDEX_INCOMPATIBLE', issue.path.join('/')));
   }
   const pk = blindCast<
     PrimaryKey,
@@ -944,7 +944,7 @@ function mapUniqueNodeIssue(
     const name = unique.name ?? defaultUniqueName(tableName, unique.columns);
     return ok([new DropConstraintCall(schemaName, tableName, name, 'unique')]);
   }
-  return notOk(nodeConflict('indexIncompatible', issue.path.join('/')));
+  return notOk(nodeConflict('MIGRATION.INDEX_INCOMPATIBLE', issue.path.join('/')));
 }
 
 /**
@@ -997,7 +997,7 @@ function mapIndexNodeIssue(
     >(issue.actual);
     return ok([new DropIndexCall(schemaName, tableName, index.name)]);
   }
-  return notOk(nodeConflict('indexIncompatible', issue.path.join('/')));
+  return notOk(nodeConflict('MIGRATION.INDEX_INCOMPATIBLE', issue.path.join('/')));
 }
 
 /**
@@ -1026,7 +1026,7 @@ function mapCheckNodeIssue(
     >(issue.actual);
     return ok([new DropCheckConstraintCall(schemaName, tableName, check.name)]);
   }
-  return notOk(nodeConflict('unsupportedOperation', issue.path.join('/')));
+  return notOk(nodeConflict('MIGRATION.UNSUPPORTED_OPERATION', issue.path.join('/')));
 }
 
 /**
@@ -1042,7 +1042,7 @@ export function mapNodeIssueToCall(
   if (node === undefined) {
     return notOk(
       nodeConflict(
-        'unsupportedOperation',
+        'MIGRATION.UNSUPPORTED_OPERATION',
         `Issue carries neither an expected nor an actual node: ${issue.path.join('/')}`,
       ),
     );
@@ -1050,7 +1050,10 @@ export function mapNodeIssueToCall(
   if (node.nodeKind === PostgresSchemaNodeKind.namespace) {
     if (issueOutcome(issue) !== 'not-found') {
       return notOk(
-        nodeConflict('unsupportedOperation', `Unexpected namespace drift: ${issue.path.join('/')}`),
+        nodeConflict(
+          'MIGRATION.UNSUPPORTED_OPERATION',
+          `Unexpected namespace drift: ${issue.path.join('/')}`,
+        ),
       );
     }
     const namespace = blindCast<
@@ -1073,7 +1076,7 @@ export function mapNodeIssueToCall(
   if (ddlSchemaName === undefined || tableName === undefined) {
     return notOk(
       nodeConflict(
-        'unsupportedOperation',
+        'MIGRATION.UNSUPPORTED_OPERATION',
         `Issue has no schema/table in its path: ${issue.path.join('/')}`,
       ),
     );
@@ -1090,7 +1093,7 @@ export function mapNodeIssueToCall(
       if (columnName === undefined) {
         return notOk(
           nodeConflict(
-            'unsupportedOperation',
+            'MIGRATION.UNSUPPORTED_OPERATION',
             `Default issue has no column in its path: ${issue.path.join('/')}`,
           ),
         );
@@ -1108,7 +1111,9 @@ export function mapNodeIssueToCall(
     case RelationalSchemaNodeKind.check:
       return mapCheckNodeIssue(issue, schemaName, tableName);
     default:
-      return notOk(nodeConflict('unsupportedOperation', `Unhandled node kind: ${node.nodeKind}`));
+      return notOk(
+        nodeConflict('MIGRATION.UNSUPPORTED_OPERATION', `Unhandled node kind: ${node.nodeKind}`),
+      );
   }
 }
 

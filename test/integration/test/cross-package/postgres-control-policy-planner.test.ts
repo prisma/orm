@@ -184,7 +184,7 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
             summary: expect.stringContaining(
               "namespace 'unbound' has effective control 'tolerated'",
             ),
@@ -219,7 +219,7 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
             summary: expect.stringContaining(
               "namespace 'unbound' has effective control 'external'",
             ),
@@ -246,7 +246,7 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
             summary: expect.stringContaining(
               "namespace 'unbound' has effective control 'observed'",
             ),
@@ -275,7 +275,7 @@ describe('PostgresMigrationPlanner.plan control-policy partitioning', async () =
       expect(result.warnings ?? []).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'controlPolicySuppressedCall',
+            kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
             summary: expect.stringContaining(
               "has effective control 'external' but declared 'managed'",
             ),

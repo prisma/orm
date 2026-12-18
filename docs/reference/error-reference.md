@@ -8,7 +8,7 @@ Exit codes (CLI): an expected structured failure exits `2`, a user abort exits `
 
 Some codes are not failures to run at all. `db verify` and `migration check` answer a question about the project, and a bad answer is still an answer: they finish, report their findings as diagnostics on a successful envelope, and exit `4`. Exit `2` is reserved for the cases where those commands could not do the job: an unknown `--space`, a migration reference that resolves to nothing, an unreachable database, a contract that has not been emitted. Every entry whose code can arrive on one of those runs says so and names the command. Each of those commands declares the numbers it can exit with, and its `--help` text spells out what each one means. Their results say what they found in `outcome`. `db sign` is not a check: it changes the database, so a space it leaves unsigned means it did not do its job, and the run fails at exit `2` with `MIGRATION.SIGN_SPACES_NOT_SIGNED`, each unsigned space's finding beside it in the envelope's `diagnostics`. Every `migration check` finding names its file in `where.path`, its cause in `why` and its contract space in `meta.spaceId`; the same codes, reported as `warn` diagnostics by `migration list`, `graph` and `status`, carry `meta.spaceId` too.
 
-A completed run also carries warnings and notes as diagnostics with codes on this page, such as `MIGRATION.PLANNER_WARNING`. They are `warn` or `info`, so the run still exits `0`. Each entry lists the fields a diagnostic's `meta` carries under **Payload**. Wherever a code is raised, its `meta` names each thing the same way, as the commands' results do: a contract space is `spaceId`, a ref is `ref` (`{ name }`, or `{ name, hash }`), a database signature is `signature` (`{ storageHash, profileHash? }`), a migration is named by its directory as `dirName`, and a contract hash on its own is `storageHash`. Some sites of a code add fields, or carry another payload, as the code's entry says.
+A completed run also carries warnings and notes as diagnostics with codes on this page, such as `MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL`. They are `warn` or `info`, so the run still exits `0`. Each entry lists the fields a diagnostic's `meta` carries under **Payload**. Wherever a code is raised, its `meta` names each thing the same way, as the commands' results do: a contract space is `spaceId`, a ref is `ref` (`{ name }`, or `{ name, hash }`), a database signature is `signature` (`{ storageHash, profileHash? }`), a migration is named by its directory as `dirName`, and a contract hash on its own is `storageHash`. Some sites of a code add fields, or carry another payload, as the code's entry says.
 
 Codes that predate the dotted scheme were renamed at 0.16; the full old→new crosswalk (`PN-DOMAIN-NNNN` → `NAMESPACE.SUBCODE`) is in [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
@@ -1988,6 +1988,10 @@ A `migration check` finding, carried as an `error` diagnostic on a completed run
 
 A Postgres column type change names a type that no data type of the configured stack reads. `alterColumnType` checks after it runs that the column has the new type as `format_type()` prints it, and finds that text from `type`, written as a migration writes it, through the data types the target, adapter and extensions register: any of a data type's texts, such as `int4`, `integer` or `varchar(20)`, with `[]` for a list, or an enum named by its quoted name, such as `"Mood"` or `"app"."status"`; an enum in `public` may be written with or without `"public".`, and the check leaves the schema out, as `format_type()` does. The message names the call, for example `alterColumnType({ table: "User", column: "age" })`, and the text. Write the type as a migration writes it, or, for a type an extension provides, add that extension to the configuration. A raw type (ADR 273), which no data type reads, is marked in the call with `raw: true`, as the planner writes it; it is checked as written, and refused with this code when it is not one type name. Raised when `migration.ts` runs, and by the planner, which builds the same call. Also raised when a hand-written call passes no `type`, since `node migration.ts` does not check the types of its options; the message says so, and the fix gives the shape `alterColumnType` takes, `{ schema, table, column, type, using? }`. Payload: `type`, `where`.
 
+### MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL
+
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. A change the plan would make falls under a namespace, table, policy or collection whose control policy does not let Prisma make it, so the plan leaves it out; the summary names the object and its effective control policy. Payload: when set, `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
+
 ### MIGRATION.COPY_EXPRESSION_COLUMN_UNKNOWN
 
 A SQLite `recreateTable` call in `migration.ts` has a `copyExpressions` or `temporaryValues` key, or a `retypedColumns` entry, that names no column of the new table (`contractTable.columns`). Each key names the column its expression or value fills, so a mistyped key would leave the column it meant copied unchanged or without a value; each `retypedColumns` entry names a retyped column whose values the rebuild checks after its copy, so a mistyped one would leave those values unchecked. The message names the call, the key and the table's columns, for example `recreateTable({ tableName: "User" }): copyExpressions.Age names no column of the new table. Its columns are "id", "age".` Raised when `migration.ts` runs, before anything is written. Key the expression by the column's name, with the same letters and case. Payload: `call`, `key`, `columns`.
@@ -2156,6 +2160,10 @@ Runner-level failure during apply (`db init`, `db update`, `db migrate`): the pl
 
 `migration new`/`migration plan` refused to scaffold because the target migration directory already exists: each migration needs a unique directory. Pick a different `--name` or delete the existing directory. Payload: `dir`.
 
+### MIGRATION.DOCUMENTS_NOT_REWRITTEN
+
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a change to a collection's validator needs the documents already stored rewritten to fit, and no statement (`--rename`, `--delete`, `--convert`, `--backfill`) covers it, so the plan does not rewrite them. Write a `dataTransform` in `migration.ts`, before the validator change, that rewrites them; with `db update`, plan the change with `migration plan` instead. Payload: when set, `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
+
 ### MIGRATION.DUPLICATE_INVARIANT_IN_EDGE
 
 Two `dataTransform` operations on the same migration declare the same `invariantId`. Invariants are stored per-migration as a set, so two operations cannot share a routing identity; rename one, or drop the `invariantId` on the operation that need not be routing-visible. Payload: `invariantId`.
@@ -2176,13 +2184,25 @@ A migration operation's SQL step failed while being executed against the databas
 
 A PostgreSQL extension schema node (`PostgresExtensionSchemaNode`) is constructed with a location of a kind this version does not read: one other than `declared`, `searchPath` or `installed`. Only a node built by hand can have one; the adapter and the contract build only those three. Raised by the node's constructor. Payload: `extensionName`, `kind`.
 
+### MIGRATION.FIELD_FILL_REFUSED
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: on MongoDB, filling a field or a key inside a field's value in the stored documents is refused, for example in a time-series collection or where another model stores documents in the same collection. The summary says which field and why.
+
 ### MIGRATION.FIELD_NAME_UNSUPPORTED
 
 A MongoDB `renameField`, `unsetField`, `renameStoredKey`, `removeStoredKey`, `fillStoredKey`, `replaceStoredValue` or `removeStoredValue` operation names a field or a key on its path it cannot rewrite: an empty name, `_id` (MongoDB does not let a document change its `_id`), a name containing `.` (MongoDB reads it as a path into embedded documents), or a name starting with `$` (MongoDB reads it as an operator). Raised when the operation is built, before anything runs. Payload: `collection`, `field`, `reason`, and for a key `path` and `key`.
 
+### MIGRATION.FIELD_REMOVAL_REFUSED
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: on MongoDB, removing a field, or a stored enum value, from the stored documents is refused, for example in a time-series collection. The summary says which and why.
+
 ### MIGRATION.FILE_MISSING
 
 A required migration file is absent: either an on-disk package is missing `migration.json`/`ops.json` (migration-tools loader; re-emit via the package's `migration.ts`), or a `migration.ts` source file was expected at a package directory and not found (scaffold one with `migration new` or `migration plan`). Payload: `file`, `dir` (loader variant) or `dir` (source-file variant).
+
+### MIGRATION.FOREIGN_KEY_CONFLICT
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: a change to a foreign key that the plan needs, adding or dropping one, is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object.
 
 ### MIGRATION.FOREIGN_KEY_VIOLATION
 
@@ -2235,6 +2255,10 @@ Rules every printed command follows:
 | `migration new --from` a full hash no migration records | `input`, `storageHash` |
 | `migration new --from` on an empty migrations directory | `input` |
 | `migration new` with a `db` ref on an empty graph | `ref` (`{ name }`), `storageHash` |
+
+### MIGRATION.INDEX_INCOMPATIBLE
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: a change to an index, unique constraint or primary key that the plan needs is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object.
 
 ### MIGRATION.INSTALLED_SPACE_UNREACHABLE
 
@@ -2297,6 +2321,10 @@ A contract-space id (e.g. via `--space` or in planner input) does not match the 
 
 `migration list --legend` was combined with a machine-readable or silent output flag (`--json`, `--dot`, or `--quiet`); the legend is human-only decoration on stderr. Drop one of the flags. Payload: `conflictingFlag`.
 
+### MIGRATION.MISSING_BUT_NON_ADDITIVE
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: any other change the plan needs, such as creating or dropping a table or column, is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object.
+
 ### MIGRATION.MISSING_INVARIANTS
 
 A diagnostic in `migration status`: the active ref requires data invariants that the database's contract signature does not record as provided. If no path through the graph can supply them, status escalates to `MIGRATION.NO_INVARIANT_PATH`. Payload: `ref` (`{ name }`, when a ref is active), `invariants` (the missing ids).
@@ -2316,6 +2344,10 @@ The target (or named ref) requires data invariants, and no path through the migr
 ### MIGRATION.NO_MIGRATIONS
 
 `migration show` was given a non-path reference but the app space has no migration packages at all, so there is nothing to resolve against. Create a migration with `prisma migration plan` first. Payload: none.
+
+### MIGRATION.NULLABILITY_CONFLICT
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: a change to whether a column, or a field of a value object, is required that the plan needs is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object. A field of a value object that becomes required is also refused when objects already stored may lack it.
 
 ### MIGRATION.OPERATION_OPTION_REMOVED
 
@@ -2339,11 +2371,11 @@ An apply command (`db migrate`/`db update`) cannot find a path through the on-di
 
 ### MIGRATION.PLANNING_FAILED
 
-Migration planning (typically during `db init`/`db update`) failed because of conflicts, e.g. the live database already contains objects that clash with the plan. The envelope aggregates each conflict's summary and suggested fix. Payload: `conflicts`; a conflict's `location` and `refusedStatement` leave out `namespaceId` for the unbound namespace, whose id is internal.
+Migration planning (typically during `db init`/`db update`) failed because of conflicts, e.g. the live database already contains objects that clash with the plan. The envelope aggregates each conflict's summary and suggested fix. Payload: `conflicts`. Each conflict's `kind` is the code of its situation, which has its own entry on this page, such as `MIGRATION.TYPE_MISMATCH`, `MIGRATION.STATEMENT_REFUSED` or `MIGRATION.TABLE_NAME_CASE_CHANGED`; a conflict's `location` and `refusedStatement` leave out `namespaceId` for the unbound namespace, whose id is internal.
 
-**Reserved schemas (PostgreSQL).** The planner refuses a contract of any space but `_prisma` that declares a namespace whose schema is `prisma` or `prisma_contract`, which are reserved for Prisma's own tables. The conflict is `unsupportedOperation`, its `location` names the namespace (`namespaceId`), and it reads `Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma's own tables.`, with the same `why` as the runner's refusal under `MIGRATION.CONTRACT_SPACE_VIOLATION`. `contract emit` does not refuse it, because Prisma's own contract declares `prisma` and nothing in a contract says which space it is for; `migration plan`, `db init` and `db update` are the first to know.
+**Reserved schemas (PostgreSQL).** The planner refuses a contract of any space but `_prisma` that declares a namespace whose schema is `prisma` or `prisma_contract`, which are reserved for Prisma's own tables. The conflict is `MIGRATION.UNSUPPORTED_OPERATION`, its `location` names the namespace (`namespaceId`), and it reads `Namespace "prisma" of this contract is the schema "prisma", which is reserved for Prisma's own tables.`, with the same `why` as the runner's refusal under `MIGRATION.CONTRACT_SPACE_VIOLATION`. `contract emit` does not refuse it, because Prisma's own contract declares `prisma` and nothing in a contract says which space it is for; `migration plan`, `db init` and `db update` are the first to know.
 
-**Refused `--rename` statements (`statementRefused`).** The conflict carries the statement (`refusedStatement`, in namespace, model and field names). The planner refuses:
+**Refused `--rename` statements (`MIGRATION.STATEMENT_REFUSED`).** The conflict carries the statement (`refusedStatement`, in namespace, model and field names). The planner refuses:
 
 - moving a model into the unbound namespace, which has no fixed schema;
 - renaming or moving a table, or renaming a column, whose control policy is not `managed`;
@@ -2352,7 +2384,7 @@ Migration planning (typically during `db init`/`db update`) failed because of co
 - a model or field rename whose table or column other models or fields share and do not move with it, or whose new table or column other models or fields from elsewhere also move into, as in `Cannot rename table "task" to "defect": table "task" also stores models "public.Epic" and "public.Task"`. Moving the rows of some models out of a shared table, or of two tables into one, is a data migration: the message says to leave out the statement, so the plan asks about the data it drops, or to write the change as a hand-written migration;
 - a rename that produces an operation the command's operation policy does not allow.
 
-**Renames with no statement.** On Postgres, SQLite and MongoDB, a model, field or enum member with the same name in both contracts whose table or collection, column or document key, or stored value changes is renamed with no statement. That rename is refused as `unsupportedOperation`, with no `refusedStatement`:
+**Renames with no statement.** On Postgres, SQLite and MongoDB, a model, field or enum member with the same name in both contracts whose table or collection, column or document key, or stored value changes is renamed with no statement. That rename is refused as `MIGRATION.UNSUPPORTED_OPERATION`, with no `refusedStatement`:
 
 - when its new name is the old name of another rename in the same plan, a swap or a chain, as in `Cannot rename table "accounts" to "users": table "users" is renamed in the same plan`. The message gives two plans through names nothing uses, such as `prisma_swap_users`, each planned and applied before the next, and says to run `contract emit` before each, since each follows a change of the contract source;
 - when a rename statement renames something into its old name (`another rename in the same plan takes table name "users"`);
@@ -2371,15 +2403,15 @@ A swap of two tables or columns of the same shape, with nothing else changed and
 - a field whose stored name contains `.` or starts with `$`. Renaming from such a name says to rename it in the database yourself; renaming to one says to choose another stored name;
 - renaming a time-series collection. The message says to leave out the statement. With `db update`: create the new collection with the old one's time-series options; then copy the documents; then run again with `--delete`. With `migration plan`: plan with `--delete`; then copy the documents in the written `migration.ts`, right after the creation and before the drop;
 - renaming a field of a time-series collection, since MongoDB updates its documents only through the metaField. The message says to give the field its stored name again;
-- removing a field of a time-series collection, a conflict of kind `fieldRemovalRefused`. The message says to put the field back in the contract source, optional if new documents leave it out; then run `prisma contract emit`; then run the command again;
-- renaming or removing a field of one root model in a collection that stores several root models without a discriminator, when another of them stores the same field and does not rename it to the same new name in the same plan. Removal is a `fieldRemovalRefused` conflict. The message says to move the models to separate collections, or to carry out the change in a `dataTransform` operation with a filter;
+- removing a field of a time-series collection, a conflict `MIGRATION.FIELD_REMOVAL_REFUSED`. The message says to put the field back in the contract source, optional if new documents leave it out; then run `prisma contract emit`; then run the command again;
+- renaming or removing a field of one root model in a collection that stores several root models without a discriminator, when another of them stores the same field and does not rename it to the same new name in the same plan. Removal is a `MIGRATION.FIELD_REMOVAL_REFUSED` conflict. The message says to move the models to separate collections, or to carry out the change in a `dataTransform` operation with a filter;
 - a collection the schema being planned from does not have, which includes a view; a collection rename onto a name the schema already has, or onto a name MongoDB rejects (empty, containing `$` or a null character, or starting with `system.`);
 - a field stored in documents on one side of the statement only, an embedded relation, or a field of a model that is embedded on one side of the statement only;
 - a collection whose control policy is not `managed`;
 - a field rename whose model's name and collection both change with no statement renaming the model. The message says to add the model rename before the field statement, so the collection is renamed with its documents;
 - `--convert` of a variant of an embedded model, since its documents are inside another model's.
 
-**MongoDB rewrites inside documents.** The rewrites of keys inside a field's value (`renameStoredKey`, `removeStoredKey`, `fillStoredKey`), of enum values (`replaceStoredValue`, `removeStoredValue`) and of variants (`replaceStoredValue` on the discriminator, `deleteDocuments`) are refused, as `statementRefused` for a statement and as `fieldRemovalRefused` or `unsupportedOperation` otherwise:
+**MongoDB rewrites inside documents.** The rewrites of keys inside a field's value (`renameStoredKey`, `removeStoredKey`, `fillStoredKey`), of enum values (`replaceStoredValue`, `removeStoredValue`) and of variants (`replaceStoredValue` on the discriminator, `deleteDocuments`) are refused, as `MIGRATION.STATEMENT_REFUSED` for a statement and as `MIGRATION.FIELD_REMOVAL_REFUSED` or `MIGRATION.UNSUPPORTED_OPERATION` otherwise:
 
 - in a time-series collection;
 - when another root model stored in the same collection, with no discriminator value to tell them apart, would have its documents changed too;
@@ -2393,23 +2425,23 @@ MongoDB enum values are compared by their stored values: a rename is refused whe
 
 **Enum values on Postgres and SQLite.** They are compared by their stored values. The planner refuses:
 
-- an enum value rename (`statementRefused`) when the destination enum still stores the old value under another member, as in `Cannot rename enum value "Status.ARCHIVED" to "Status.RETIRED": the destination enum still stores "archived", as enum value "Status.HIDDEN"`, since every row that holds it would change;
+- an enum value rename (`MIGRATION.STATEMENT_REFUSED`) when the destination enum still stores the old value under another member, as in `Cannot rename enum value "Status.ARCHIVED" to "Status.RETIRED": the destination enum still stores "archived", as enum value "Status.HIDDEN"`, since every row that holds it would change;
 - a rename when another member of the origin enum already stores the new stored value and keeps it, as in `Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores "done", as enum value "Status.DONE"`, since the rename would merge the data of the two members. Renames that shift values along, where each value's member moves on in the same run, are planned, last value first;
-- renames that move stored values in a cycle, as in `Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle, "active" to "old" and "old" to "active", …`. The message gives two plans through a value no member stores. Members that keep their names and move stored values in a cycle are refused the same way, as `unsupportedOperation`, as in `Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, …`;
-- a member that keeps its name and takes a stored value another member of the origin enum holds, when no change moves that value away (`unsupportedOperation`), as in `Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"`. The message says to remove that member in one plan and change this one in the next. Since the first plan asks about the removed member's rows, it adds that a column that takes no NULL cannot keep them when the answer is `--delete`: before that plan applies, the rows are deleted, or set to this member's old value to merge their data on purpose;
-- a removed or renamed enum value whose stored value is not a string or a number (`unsupportedOperation`);
-- an enum value that a member of a value object holds, when a column holds that value object in a union, a dictionary or a value object that contains itself, as in `Cannot remove enum value "Status.ARCHIVED": column "meta" of "ticket" holds a union of value objects` (`unsupportedOperation`, or `statementRefused` carrying the rename), since the plan cannot list every path to the member. The message says that this change cannot be planned yet and, until it can, to put back the members and stored values of the enum in the contract source as the origin contract has them; then run `prisma contract emit`; then plan again.
+- renames that move stored values in a cycle, as in `Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle, "active" to "old" and "old" to "active", …`. The message gives two plans through a value no member stores. Members that keep their names and move stored values in a cycle are refused the same way, as `MIGRATION.UNSUPPORTED_OPERATION`, as in `Cannot change the stored values of enum "Status": enum values "Status.ACTIVE" and "Status.ARCHIVED" move stored values in a cycle, …`;
+- a member that keeps its name and takes a stored value another member of the origin enum holds, when no change moves that value away (`MIGRATION.UNSUPPORTED_OPERATION`), as in `Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"`. The message says to remove that member in one plan and change this one in the next. Since the first plan asks about the removed member's rows, it adds that a column that takes no NULL cannot keep them when the answer is `--delete`: before that plan applies, the rows are deleted, or set to this member's old value to merge their data on purpose;
+- a removed or renamed enum value whose stored value is not a string or a number (`MIGRATION.UNSUPPORTED_OPERATION`);
+- an enum value that a member of a value object holds, when a column holds that value object in a union, a dictionary or a value object that contains itself, as in `Cannot remove enum value "Status.ARCHIVED": column "meta" of "ticket" holds a union of value objects` (`MIGRATION.UNSUPPORTED_OPERATION`, or `MIGRATION.STATEMENT_REFUSED` carrying the rename), since the plan cannot list every path to the member. The message says that this change cannot be planned yet and, until it can, to put back the members and stored values of the enum in the contract source as the origin contract has them; then run `prisma contract emit`; then plan again.
 
 None of these enum messages offers a hand-written migration: on Postgres an enum stored as text or a number has a check constraint that lists its values, which a hand-written rewrite through another value would break, and whose new name the message cannot give.
 
 **Value objects and variants on SQL targets.**
 
 - A value object field rename or removal is refused the same way, as in `Cannot remove value object field "Label.icon": column "items" of "menu" holds it inside value object "NavItem", which contains itself, so the JSON can hold it at any depth`. Neither another plan nor leaving out the statement lifts it, so the message says to write the change as a hand-written migration: run `prisma migration new`; then rewrite the JSON of that column in the operations of the `migration.ts` it writes, with the other operations of the change; then run that `migration.ts` to emit its `ops.json`.
-- Two variants that move discriminator values onto each other in one plan are refused (`unsupportedOperation`), as in `Cannot rewrite discriminator value "bug" of variant "Bug" to "epic": variant "Epic" moves from that value in the same column`, since the column would hold one value for rows of two variants while the plan rewrites them. The message says to change one value in this migration and the other in a later one.
-- A field of a value object that becomes required, new or once optional, is refused (`nullabilityConflict`, meta `valueObjectField`) when objects a column holds may lack it, as in `Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:` followed by every column and path, one per line.
+- Two variants that move discriminator values onto each other in one plan are refused (`MIGRATION.UNSUPPORTED_OPERATION`), as in `Cannot rewrite discriminator value "bug" of variant "Bug" to "epic": variant "Epic" moves from that value in the same column`, since the column would hold one value for rows of two variants while the plan rewrites them. The message says to change one value in this migration and the other in a later one.
+- A field of a value object that becomes required, new or once optional, is refused (`MIGRATION.NULLABILITY_CONFLICT`, meta `valueObjectField`) when objects a column holds may lack it, as in `Value object field "GeoPoint.country" is required, and existing objects may have no value for it, at:` followed by every column and path, one per line.
   - Under `migration plan`, the message says to add `--backfill GeoPoint.country`. When the value object also lost a field no statement renames, it says first that a renamed field takes `--rename GeoPoint.lat:GeoPoint.country`, and that `--delete GeoPoint.lat` still needs the backfill, as in `If it is a field renamed, add --rename GeoPoint.lat:GeoPoint.country. Otherwise add --backfill GeoPoint.country to write the value the plan fills them with. With --delete GeoPoint.lat, the new field still needs --backfill GeoPoint.country.`
   - `db update` fills a scalar field with a temporary value its data type takes and a list with `[]`. It refuses a field that holds one value object or one enum value, whose codec declares no JSON type, or whose data type refuses the empty value of that JSON type (as a `DateTime` refuses `""`), naming `migration plan --backfill`.
-- A fill is refused (`unsupportedOperation`) when a column holds the value object in a union, a dictionary or a value object that contains itself, as in `Cannot fill value object field "GeoPoint.country": column "meta" of "place" holds a union of value objects`. The message says to write the change as a hand-written migration in the same way.
+- A fill is refused (`MIGRATION.UNSUPPORTED_OPERATION`) when a column holds the value object in a union, a dictionary or a value object that contains itself, as in `Cannot fill value object field "GeoPoint.country": column "meta" of "place" holds a union of value objects`. The message says to write the change as a hand-written migration in the same way.
 
 **Operations `db init` refuses.** `db init` applies only additive operations. When a conflict is an operation its policy refused (the conflict carries `refusedOperationClass`), such as adding a validator to a Mongo collection that already holds documents, the error's next action depends on the refused classes:
 
@@ -2433,10 +2465,6 @@ A `warn` diagnostic of `migration plan`: no `--from` was given, and the default 
 ### MIGRATION.PLAN_ORIGIN_UNKNOWN
 
 `migration plan` or `migration new` was run without `--from` and without a `db` ref while migrations already exist on disk. Planning would silently fall back to an empty-database origin and produce a migration that recreates everything the existing history already creates, so the command refuses. Set the `db` ref to the contract the database is at (`migration ref set db <contract>`, offered as a choice that names the contract when a migration records only one, and otherwise points to `migration list`, which shows them, and `migration status`, which shows the contract the database's contract signature names; or `db update`), pass `--from <contract>` (offered as a choice that names where the migration history ends when no ref can be named), or (for `migration plan`) pass `--from @empty` to deliberately plan from an empty database. Every command it prints carries the `--config` the command was given. Payload: `reachableRefs`.
-
-### MIGRATION.PLANNER_WARNING
-
-A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it, such as a column dropped without a backfill. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. Payload: `kind` (the family's name for the warning, an open set), and when set `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
 
 ### MIGRATION.POLICY_MISMATCH
 
@@ -2682,6 +2710,14 @@ Each runs once the directory is writable. On `db init` and `db update`, the re-r
 
 A reference parsed, but as the wrong kind for the argument position, e.g. a migration-only reference where a contract reference is required (raised by the shared ref-resolution mapper). The message and fix come from the resolver's own diagnosis. `db sign`, `db update --to` and `migration plan --to` raise it for the reserved references `@contract`, `@db`, and `@empty`, which they do not accept, and `migration ref set`, `migration plan --from` and `migration new --from` for `@contract` and `@db` (`migration ref set` refuses the empty contract with `MIGRATION.REF_SET_EMPTY_SENTINEL`); for `migration plan --to @empty` the message says that `@empty` is only valid as an origin; `migration plan --to empty`, the empty contract by its hash, raises it the same way. Payload: `input`, `expectedGrammar`.
 
+### MIGRATION.REQUIRED_FIELD_NOT_FILLED
+
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a new required field gets no value in the documents already stored, because its type has no temporary value or a unique index covers it. Plan with `--backfill <field>` and write the value in `migration.ts`; with `db update`, which cannot take `--backfill`, plan the change with `migration plan` instead. Payload: when set, `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
+
+### MIGRATION.RLS_POLICY_INCOMPATIBLE
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: on PostgreSQL, a change to a row-level security policy that the plan needs, or the drop of a table a policy is on, is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object.
+
 ### MIGRATION.SAME_SOURCE_AND_TARGET
 
 A migration's `from` and `to` hashes are identical and it declares no data-transform operations, a pure no-op self-edge, which is only allowed when the migration runs at least one `dataTransform`. Change the contract, add a dataTransform, or delete the migration. Payload: `dirName`, `storageHash`.
@@ -2809,6 +2845,10 @@ To store the snapshot, and for an unreadable snapshot with no good copy:
 
 Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `storageHash`, the contract the signature names, left out when there is no signature; `snapshotDirectory`; and `unreadable` when the snapshot could not be read.
 
+### MIGRATION.STATEMENT_REFUSED
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: a statement the command was given (`--rename`, `--delete`, `--convert` or `--backfill`) is refused. The conflict carries the statement as `refusedStatement`, and the summary says why; the cases are listed under `MIGRATION.PLANNING_FAILED`.
+
 ### MIGRATION.STATEMENT_UNRESOLVED
 
 A `--rename <old>:<new>` statement is well formed, but its names do not resolve in the contracts the way a rename requires. The old name must be a model (or a field of a model) in the origin contract and must not be in the destination contract; the new name must be in the destination contract and must not be in the origin contract. A field's model is named as the destination contract names it. A name without a namespace must be declared in exactly one namespace; a two-part name such as `a.b` must resolve as exactly one of `namespace.Model` and `Model.field`. A statement with one name on each side, such as `billing:finance`, reads as a namespace rename when the old name is a namespace of the origin contract: the destination must not have it, and the new name must be a namespace of the destination and not of the origin. When it reads both as a namespace rename and as a model rename, it is refused, and the message says to name the model with its namespace, `<namespace>.<Model>`. Value objects and their fields cannot be renamed in this release. Names match exactly, including case, and resolve against the application contract space only. A plan from an empty database (`migration plan --from @empty`, or a greenfield plan) has no models, so every statement is unresolved; running `db update` a second time with the same statements is unresolved too, because the database is then at a contract without the old names: the message says the rename has already happened and to leave out the statement. A statement written the wrong way round, whose new name is in the origin and old name in the destination, gets the statement written the right way round. A field statement whose model a later statement renames gets the order that works: the model statement first. The message names the contract searched and the names found there. A `--convert` or `--backfill` statement of `migration plan` names a field as the destination contract names it, after any rename; it is unresolved when the destination has no such model, namespace or field, when the field is a relation or a value object's, or when the destination model has no origin counterpart. A `--convert` is also unresolved when the origin has no such field and no rename gives it one, or when the field's type does not change; a `--backfill` when the field is optional in the destination or already required in the origin. Each message says what it found, and that the statement can be left out. Payload: `statement` (its text) and `verb` (`rename`, `convert` or `backfill`).
@@ -2837,6 +2877,14 @@ The configured target does not provide the migration support a command needs. Ei
 
 A SQLite `recreateTable` call in `migration.ts` has a `temporaryValues` entry that cannot be a temporary value. A temporary value fills a new required column in the existing rows, so it is refused for a column the old table already has (`schemaColumnNames`), where the copy would replace every value of it (`reason: 'existingColumn'`); to change those values, write a conversion in `copyExpressions` instead. It is also refused for a column that `copyExpressions` names too, which would be filled twice (`reason: 'alsoConverted'`); keep one of the two. Payload: `call`, `column`, `reason`.
 
+### MIGRATION.TYPE_CHANGE_REFUSED
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: on MongoDB, changing the type of a field in the stored documents is refused, for example in a time-series collection or where another model stores documents in the same collection. The summary says which field and why.
+
+### MIGRATION.TYPE_MISMATCH
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: a change to a column's type that the plan needs is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object.
+
 ### MIGRATION.UNFILLED_PLACEHOLDER
 
 A scaffolded migration still contains a `placeholder(...)` call that the author never replaced with a real query or value; it throws when the migration is emitted or run. The `slot` names the exact location to edit (e.g. `"backfill-product-status:check.source"`). `db migrate` raises it too, before it applies anything, when a migration to apply has no operations and its `migration.ts` still calls a `placeholder` it imports from a package or from a `#` name of the application's own package, whichever it is, by any local name or through a namespace import; a `placeholder(` in a comment or a string, or a function of the user's own named `placeholder`, is not such a call. The check reads common forms of code only. It misses a call from another file that `migration.ts` imports, every call after a regular expression literal that holds a quote or a backtick, and a call through a name `placeholder` is destructured or reassigned to, as in `const { placeholder: fill } = m` or `const fill = placeholder`. It counts as a call a class method named `placeholder`, and a call to a parameter that shadows the imported name, as in `(placeholder) => placeholder(1)`. Fill the placeholders, run that `migration.ts` with `node` to write `ops.json`, and run `db migrate` again. Payload: `slot` from `migration.ts`; `directory` from `db migrate`.
@@ -2848,6 +2896,10 @@ A ref declares required invariants that no migration anywhere in the graph provi
 ### MIGRATION.UNKNOWN_REF
 
 A ref name was used (read, resolved, or deleted via `migration ref` commands) but no ref file with that name exists. Create it with `prisma migration ref set <name> <hash>`, or run `migration ref list` to see what exists. Payload: `ref` (`{ name }`), and `filePath` or `availableRefs` depending on the site.
+
+### MIGRATION.UNSUPPORTED_OPERATION
+
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: the change needs an operation the planner for this database does not support, for example a change MySQL cannot make in place, or a fill of a value object that a column holds in a union. The summary says what and, where there is one, the way to make the change by hand.
 
 ## PLAN
 

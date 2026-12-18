@@ -213,7 +213,7 @@ function needsValue(
 ): SqlPlannerConflict {
   const [place] = places;
   return {
-    kind: 'nullabilityConflict',
+    kind: 'MIGRATION.NULLABILITY_CONFLICT',
     summary: `Value object field "${text}" is required, and existing objects may have no value for it, at:\n${places.map((each) => `- ${placeText(each)}`).join('\n')}`,
     why,
     location: {
@@ -228,7 +228,7 @@ function needsValue(
 
 function unlisted(text: string, column: string, table: string, reason: string): SqlPlannerConflict {
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.UNSUPPORTED_OPERATION',
     summary: `Cannot fill value object field "${text}": column "${column}" of "${table}" holds ${reason}`,
     why: `The plan fills a key at every path from a column to its value object, and it cannot list the paths in such a column. ${handWrittenMigrationAdvice(`the JSON of column "${column}" of "${table}"`)}`,
   };

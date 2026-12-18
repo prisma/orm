@@ -80,6 +80,6 @@ describe('planStoredRewrites', () => {
         { valueObjects: { GeoPoint: { lat: 'scalar' } }, columns: [{ ...place, shape: 'union' }] },
         [],
       ).assertNotOk(),
-    ).toMatchObject({ kind: 'unsupportedOperation' });
+    ).toMatchObject({ kind: 'MIGRATION.UNSUPPORTED_OPERATION' });
   });
 });

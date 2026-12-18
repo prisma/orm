@@ -62,7 +62,7 @@ function refuse(
   return {
     kind: 'refused',
     conflict: {
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary: `Cannot ${describeMigrationStatement(statement, contracts.fromContract, contracts.contract)}: ${reason}`,
       why,
       refusedStatement: statement,

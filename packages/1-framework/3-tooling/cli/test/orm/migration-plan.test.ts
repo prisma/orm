@@ -426,7 +426,7 @@ describe('migration plan', () => {
     const project = await plannableProject();
     const jsonProject = await plannableProject();
     const warning = {
-      kind: 'documentsNotRewritten',
+      kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
       summary: 'Field "User.status" gains enum "Status"',
       why: 'Write a dataTransform before the validator change.',
     };
@@ -447,12 +447,12 @@ describe('migration plan', () => {
       exitCode: 0,
       diagnostics: [
         {
-          code: 'MIGRATION.PLANNER_WARNING',
+          code: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
           severity: 'warn',
           summary: 'Field "User.status" gains enum "Status"',
           why: 'Write a dataTransform before the validator change.',
           nextActions: [],
-          meta: { kind: 'documentsNotRewritten' },
+          meta: {},
         },
       ],
     });

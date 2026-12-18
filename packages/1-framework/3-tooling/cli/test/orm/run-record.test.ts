@@ -8,7 +8,7 @@ const app = asNamespaceId('app');
 describe('plannerWarningDiagnostic', () => {
   it('writes the refused statement and the statements to leave out as appliedStatements writes them', () => {
     const diagnostic = plannerWarningDiagnostic({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary: 'Cannot rename column "user"."name"',
       refusedOperationClass: 'destructive',
       refusedStatement: {
@@ -27,7 +27,6 @@ describe('plannerWarningDiagnostic', () => {
     });
 
     expect(diagnostic.meta).toEqual({
-      kind: 'statementRefused',
       refusedOperationClass: 'destructive',
       refusedStatement: {
         kind: 'rename',
@@ -43,6 +42,29 @@ describe('plannerWarningDiagnostic', () => {
         },
       ],
     });
+  });
+});
+
+describe('plannerWarningDiagnostic codes', () => {
+  it.each([
+    'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+    'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+    'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
+  ])('gives the warning %s as its code, and leaves it out of meta', (kind) => {
+    const diagnostic = plannerWarningDiagnostic({ kind, summary: 'something the planner flagged' });
+
+    expect({ code: diagnostic.code, meta: diagnostic.meta }).toEqual({ code: kind, meta: {} });
+  });
+
+  it('refuses a warning whose kind is not a dotted code, as a bug in the target', () => {
+    expect(() =>
+      plannerWarningDiagnostic({ kind: 'suppressedCall', summary: 'suppressed' }),
+    ).toThrow(
+      expect.objectContaining({
+        name: 'InvariantError',
+        message: expect.stringContaining('"suppressedCall"'),
+      }),
+    );
   });
 });
 

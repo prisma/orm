@@ -225,6 +225,6 @@ export function renameRefused(
   why: string,
 ): MigrationPlannerConflict {
   return statement === undefined
-    ? { kind: 'unsupportedOperation', summary, why }
-    : { kind: 'statementRefused', summary, why, refusedStatement: statement };
+    ? { kind: 'MIGRATION.UNSUPPORTED_OPERATION', summary, why }
+    : { kind: 'MIGRATION.STATEMENT_REFUSED', summary, why, refusedStatement: statement };
 }

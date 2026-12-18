@@ -222,7 +222,7 @@ describe('MysqlMigrationPlanner', () => {
     }).toEqual({
       refused: [
         {
-          kind: 'indexIncompatible',
+          kind: 'MIGRATION.INDEX_INCOMPATIBLE',
           summary:
             'Dropping index Post_authorId_idx, which foreign key Post_authorId_fkey uses, is not yet supported by the migration planner (Post)',
           location: { entityKind: 'table', entityName: 'Post', index: 'Post_authorId_idx' },
@@ -289,7 +289,7 @@ describe('MysqlMigrationPlanner', () => {
       const result = plan(null, contractOf('to', { [table]: user }));
       expect(result.kind === 'failure' ? result.conflicts : result.kind).toEqual([
         expect.objectContaining({
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
           summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
           why: reservedTableWhyUnknown(table),
           location: { entityKind: 'table', entityName: table },

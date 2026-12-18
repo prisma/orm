@@ -194,7 +194,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },
@@ -209,7 +209,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },
@@ -224,7 +224,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },
@@ -239,7 +239,7 @@ describe('non-suffix member changes are refused with the exact diagnostic and ze
     if (result.ok) return;
     expect(result.failure).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.UNSUPPORTED_OPERATION',
         summary: refusalMessage(expected, actual),
         why: 'Use `migration new` to author a custom migration for this change.',
       },

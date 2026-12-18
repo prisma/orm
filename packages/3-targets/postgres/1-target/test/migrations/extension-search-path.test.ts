@@ -291,7 +291,7 @@ describe('planning an unbound extension', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
           summary:
             'Extension "vector" is installed in schema "extensions", which is not on the search path (pg_catalog, public). The contract declares it in the unbound namespace, so the planner does not move it.',
           why: 'Add schema "extensions" to the connection\'s search_path, or reinstall the extension in a schema on it.',
@@ -355,7 +355,7 @@ describe('planning an application beside a pack that declares the extension', ()
       kind: 'failure',
       conflicts: [
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
           summary: `Database extension "vector" is declared in namespace "${namespaceId}" by this contract, and an extension declares it in namespace "unbound".`,
           why: 'Remove this declaration from the contract source; then run `prisma contract emit`; then run the command again. The extension that declares database extension "vector" installs it.',
         },

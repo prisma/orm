@@ -321,13 +321,13 @@ function refused(
   }
   if (statement === undefined) {
     return {
-      kind: 'fieldRemovalRefused',
+      kind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
       summary: `Cannot remove ${enumValueText(enums.fromContract, change.enumValue)}: ${reason}`,
       why,
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot rename ${enumValueText(enums.fromContract, statement.from)} to "${enumValueStatementText(enums.contract, statement.to)}": ${reason}`,
     why,
     refusedStatement: statement,

@@ -293,7 +293,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       return {
         kind: 'failure',
         conflicts: reserved.map((collection) => ({
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.UNSUPPORTED_OPERATION',
           summary: reservedCollectionSummary(collection),
           why: reservedCollectionWhy(
             collection,

@@ -311,7 +311,7 @@ const migrationNewAdvice =
 describe('a primary key change the plan cannot make', () => {
   const movedUser = user({ primaryKey: ['id', 'email'], uniques: [['id']] });
   const controlPolicyRefusal = {
-    kind: 'foreignKeyConflict',
+    kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
     summary:
       'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the control policy does not let this plan change "audit"."entry".',
     why: `With \`prisma migration plan\`, in the contract source, give "audit"."entry" a control policy that lets this plan change it; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${declaredDbUpdateAdvice}`,
@@ -385,7 +385,7 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and another contract space owns "public"."post".',
           why: `Change that foreign key through the contract space that owns "public"."post", or ${migrationNewAdvice}`,
@@ -403,7 +403,7 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract does not declare "public"."post".',
           why: 'This plan allows only additive changes, as `prisma db init` does, so it cannot change a primary key. Run `prisma db update` instead, which drops "public"."post" together with its foreign key. To keep "public"."post", first add "public"."post" to the contract source; then run `prisma contract emit`; then run `prisma db update`.',
@@ -422,7 +422,7 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract leaves that foreign key out of "public"."post".',
           why: 'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. Run `prisma db update` instead, which drops that foreign key before the key change.',
@@ -456,7 +456,7 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.FOREIGN_KEY_CONFLICT',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
           why: `With \`prisma migration plan\`, declare "audit"."entry" in the contract source; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,

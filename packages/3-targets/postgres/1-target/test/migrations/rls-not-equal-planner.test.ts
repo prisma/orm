@@ -197,7 +197,7 @@ describe('not-equal policy issue (exact-mode content drift)', () => {
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toContainEqual(
       expect.objectContaining({
-        kind: 'rlsPolicyIncompatible',
+        kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
         summary: expect.stringContaining(EXACT_NAME),
         location: expect.objectContaining({
           entityKind: 'table',
@@ -231,7 +231,7 @@ describe('not-equal policy issue (exact-mode content drift)', () => {
     );
     expect(result.conflicts).toContainEqual(
       expect.objectContaining({
-        kind: 'rlsPolicyIncompatible',
+        kind: 'MIGRATION.RLS_POLICY_INCOMPATIBLE',
         summary: expect.stringContaining(EXACT_NAME),
       }),
     );
@@ -252,7 +252,7 @@ describe('not-equal policy under non-managed control policies', () => {
       expect(ops.map((op) => op.id)).toEqual([]);
       expect(result.warnings).toContainEqual(
         expect.objectContaining({
-          kind: 'controlPolicySuppressedCall',
+          kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
           summary: expect.stringContaining(`RLS policy "${EXACT_NAME}"`),
           location: expect.objectContaining({ rlsPolicy: EXACT_NAME }),
         }),
@@ -272,7 +272,7 @@ describe('not-equal policy under non-managed control policies', () => {
     expect(ops.map((op) => op.id)).toEqual([]);
     expect(result.warnings).toContainEqual(
       expect.objectContaining({
-        kind: 'controlPolicySuppressedCall',
+        kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
         summary: expect.stringContaining(`RLS policy "${EXACT_NAME}"`),
         location: expect.objectContaining({ rlsPolicy: EXACT_NAME }),
       }),
@@ -287,7 +287,7 @@ describe('not-equal policy under non-managed control policies', () => {
     expect(result.kind).toBe('success');
     if (result.kind !== 'success') return;
     const suppressions = (result.warnings ?? []).filter(
-      (w) => w.kind === 'controlPolicySuppressedCall',
+      (w) => w.kind === 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
     );
     expect(suppressions).toHaveLength(2);
     const summaries = suppressions.map((w) => w.summary);
@@ -306,7 +306,7 @@ describe('not-equal policy under non-managed control policies', () => {
     expect(ops.map((op) => op.id)).toEqual([]);
     expect(result.warnings).toContainEqual(
       expect.objectContaining({
-        kind: 'controlPolicySuppressedCall',
+        kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
         summary: expect.stringContaining("'tolerated'"),
       }),
     );

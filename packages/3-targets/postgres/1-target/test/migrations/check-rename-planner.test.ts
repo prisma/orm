@@ -273,7 +273,7 @@ describe('policy gating', () => {
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toEqual([
       expect.objectContaining({
-        kind: 'missingButNonAdditive',
+        kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
         summary: `Operation "Drop check constraint "items_email_check_ab12cd34" on "${TABLE_NAME}"" requires class "widening", but policy allows only: additive, destructive`,
       }),
     ]);

@@ -41,7 +41,10 @@ const MISSING_COLUMN: SchemaDiffIssue = {
   expected: { id: 'id', nodeKind: 'sql-column', isEqualTo: () => false, children: () => [] },
 };
 
-const WARNING = { kind: 'suppressed', summary: 'control policy suppressed: table "auth.x"' };
+const WARNING = {
+  kind: 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL',
+  summary: 'control policy suppressed: table "auth.x"',
+};
 
 const mocks = {
   connect: vi.fn(),
@@ -652,10 +655,10 @@ describe('db init', () => {
       ok: true,
       diagnostics: [
         {
-          code: 'MIGRATION.PLANNER_WARNING',
+          code: WARNING.kind,
           severity: 'warn',
           summary: WARNING.summary,
-          meta: { kind: WARNING.kind },
+          meta: {},
         },
       ],
     });
@@ -693,7 +696,7 @@ describe('db init', () => {
     expect(stdoutEnvelope(run.stdout)).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.EXECUTION_FAILED' },
-      diagnostics: [{ code: 'MIGRATION.PLANNER_WARNING', summary: WARNING.summary }],
+      diagnostics: [{ code: WARNING.kind, summary: WARNING.summary }],
     });
   });
 

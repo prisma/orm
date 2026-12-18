@@ -901,7 +901,7 @@ describe('operation-class gating of a RenameIndexCall', () => {
     const conflicts = result.failure;
     const renameConflict = conflicts.find((c) => c.summary.includes('Rename index'));
     expect(renameConflict).toMatchObject({
-      kind: 'indexIncompatible',
+      kind: 'MIGRATION.INDEX_INCOMPATIBLE',
       summary:
         'Operation "Rename index "old_email_idx" to "user_email_idx_46df9cad" on "user"" requires class "widening", but policy allows only: additive',
       refusedOperationClass: 'widening',
@@ -1111,7 +1111,7 @@ describe('a primary key change without the primary key strategy', () => {
     ],
   ])('is refused for %s, which only the strategy plans', (_label, contract) => {
     expect(() => planFor(contract, liveUser(['id']))).toThrow(
-      /"kind":"indexIncompatible","summary":"database\/public\/user\/primary-key"/,
+      /"kind":"MIGRATION.INDEX_INCOMPATIBLE","summary":"database\/public\/user\/primary-key"/,
     );
   });
 });

@@ -264,16 +264,16 @@ export interface SqlMigrationPlan<TTargetDetails> extends MigrationPlan {
 }
 
 export type SqlPlannerConflictKind = NonExhaustive<
-  | 'typeMismatch'
-  | 'nullabilityConflict'
-  | 'indexIncompatible'
-  | 'rlsPolicyIncompatible'
-  | 'foreignKeyConflict'
-  | 'missingButNonAdditive'
-  | 'unsupportedOperation'
-  | 'controlPolicySuppressedCall'
-  | 'tableNameCaseChanged'
-  | 'statementRefused'
+  | 'MIGRATION.TYPE_MISMATCH'
+  | 'MIGRATION.NULLABILITY_CONFLICT'
+  | 'MIGRATION.INDEX_INCOMPATIBLE'
+  | 'MIGRATION.RLS_POLICY_INCOMPATIBLE'
+  | 'MIGRATION.FOREIGN_KEY_CONFLICT'
+  | 'MIGRATION.MISSING_BUT_NON_ADDITIVE'
+  | 'MIGRATION.UNSUPPORTED_OPERATION'
+  | 'MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL'
+  | 'MIGRATION.TABLE_NAME_CASE_CHANGED'
+  | 'MIGRATION.STATEMENT_REFUSED'
 >;
 
 export interface SqlPlannerConflictLocation {

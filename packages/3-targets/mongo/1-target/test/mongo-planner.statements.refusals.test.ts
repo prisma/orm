@@ -33,7 +33,7 @@ describe('MongoMigrationPlanner, statements it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename namespace "billing" to "finance": MongoDB does not rename namespaces in this release',
         why: 'Leave out this statement.',
@@ -58,7 +58,7 @@ describe('MongoMigrationPlanner, statements it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: 'Cannot rename field "Profile._id" to "Profile.key": it renames _id',
         why: 'MongoDB does not let a document change its _id. Leave out this statement.',
       },
@@ -83,7 +83,7 @@ describe('MongoMigrationPlanner, statements it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename field "Profile.o.d" to "Profile.od": the stored name "o.d" cannot be rewritten',
         why: 'MongoDB reads a name containing "." as a path into embedded documents, so a statement cannot move its values. Rename it in the database yourself, or leave out this statement.',
@@ -231,7 +231,7 @@ describe('MongoMigrationPlanner, statements it refuses', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary:
             'Cannot rename field "Profile.name" to "Profile.fullName": the model\'s collection changes from "profiles" to "users", and the plan does not rename it',
           why: 'The plan renames a collection only when every model stored in it moves to the same new collection, its control policy is "managed" in both contracts, and the schema being planned from has the old collection and not the new one, so the field would be renamed in a collection the destination does not store the model in. Leave out this statement.',
@@ -257,7 +257,7 @@ describe('MongoMigrationPlanner, statements it refuses', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename field "User.name" to "User.fullName": the model\'s collection changes from "profiles" to "users", and the plan does not rename it',
         why: 'Add --rename Profile:User before this statement, so the collection is renamed with its documents.',
@@ -318,7 +318,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename field "Reading.value" to "Reading.reading": collection "readings" is a time-series collection',
         why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Give the field its stored name "value" again (with @map("value") in PSL); then run `prisma contract emit`; then run the command again without this statement.',
@@ -337,7 +337,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
       refusal(plan({ from: readings('from', ['value']), to: readings('to', []), schema })),
     ).toEqual([
       {
-        kind: 'fieldRemovalRefused',
+        kind: 'MIGRATION.FIELD_REMOVAL_REFUSED',
         summary:
           'Cannot remove field "value" from collection "readings": it is a time-series collection',
         why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the field cannot be removed from the documents that hold it. Put the field back in the contract source, as an optional field if new documents leave it out; then run `prisma contract emit`; then run the command again.',
