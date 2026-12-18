@@ -646,6 +646,8 @@ Inspect the live database schema and write an inferred PSL contract to disk. Use
 
 On Postgres it writes no model for `_prisma_migrations`, the table Prisma 7 records its applied migrations in.
 
+The written schema lists the capabilities it requires in a `capabilities` block, in the form `orm init` writes: the list your target package supplies for the database's version and the package's driver list, such as `+postgres17` and `+postgresDriver` for a PostgreSQL 17 server. A server newer than the newest supported version gets the newest version's list. So `contract emit` needs no list added, and `db sign` accepts the database the schema was read from. The block is written only when the config's Prisma schema source supplies these lists, as the target package's `defineConfig` does. When the config lists the capabilities beside the contract path, the schema has no block, since `contract emit` refuses a contract that lists them in both places.
+
 **Command:**
 ```bash
 prisma contract infer [--db <url>] [--config <path>] [--output <path>] [--json] [-v] [-q] [--color/--no-color]
@@ -965,7 +967,7 @@ prisma db init --json
 | `--no-advance-ref` | None, and no notice |
 
 - Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`.
-- `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
+- `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
 - A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref; or, when the snapshot store could not be read, repairing that entry first.
 - Without a ref the run also stores no snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads.
 - `--dry-run` reports the ref an apply would advance as `advancedRef`, with `mode: 'plan'`, and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).

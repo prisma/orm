@@ -2,18 +2,20 @@ import type { Contract } from '@internal/contract/types';
 import type {
   DatabaseCapabilitiesNotProvided,
   DatabaseCapabilitiesNotProvidedFinding,
-  DatabaseVersion,
   DiffableNode,
 } from '@internal/framework-components/control';
-import type {
-  CapabilitiesByVersion,
-  DatabaseCapabilities,
-} from '@internal/sql-contract/capability-providers';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
 import { capabilityKeysProvidedBy } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { InvariantError } from '@internal/utils/invariant-error';
+import {
+  compareVersions,
+  type ParsedDatabaseVersion,
+  rowsOf,
+  type VersionRow,
+} from '../capabilities-by-version';
 
 /** The code of a verification that failed because the database does not provide a capability the contract requires of it. */
 export const VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED =
@@ -48,57 +50,6 @@ export class DatabaseCapabilitiesNode implements DiffableNode {
   children(): readonly DiffableNode[] {
     return [];
   }
-}
-
-/** A database's version as numbers, most significant first (`[8, 4, 3]`), and as it is written (`8.4.3`). */
-export interface ParsedDatabaseVersion {
-  readonly version: readonly number[];
-  readonly label: string;
-}
-
-const LEADING_VERSION = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?/;
-
-/** The leading version numbers of `text`, such as a database's version text (`10.11.6-MariaDB-1`) or a key of a version table (`'8.4'`), or `undefined` when it does not start with one. */
-export function parseDatabaseVersion(text: string): ParsedDatabaseVersion | undefined {
-  const match = LEADING_VERSION.exec(text);
-  if (match === null) return undefined;
-  const version = match
-    .slice(1)
-    .filter((part) => part !== undefined)
-    .map(Number);
-  return { version, label: version.join('.') };
-}
-
-/** Compares two versions part by part, a missing part counting as 0. */
-function compareVersions(a: readonly number[], b: readonly number[]): number {
-  for (let index = 0; index < Math.max(a.length, b.length); index++) {
-    const difference = (a[index] ?? 0) - (b[index] ?? 0);
-    if (difference !== 0) return difference;
-  }
-  return 0;
-}
-
-interface VersionRow {
-  /** The row's key as written: a number for a whole major version, as findings show it. */
-  readonly label: DatabaseVersion;
-  readonly version: readonly number[];
-  readonly capabilities: DatabaseCapabilities;
-}
-
-function rowsOf(table: CapabilitiesByVersion): readonly VersionRow[] {
-  return Object.entries(table)
-    .map(([key, capabilities]): VersionRow => {
-      const parsed = parseDatabaseVersion(key);
-      if (parsed === undefined) {
-        throw new InvariantError(`A version table has a row "${key}" that is not a version.`);
-      }
-      return {
-        label: /^\d+$/.test(key) ? Number(key) : key,
-        version: parsed.version,
-        capabilities,
-      };
-    })
-    .sort((a, b) => compareVersions(a.version, b.version));
 }
 
 function firstRowIndexWith(rows: readonly VersionRow[], key: string): number | undefined {

@@ -130,6 +130,60 @@ describe('contract infer', () => {
     );
   });
 
+  it('passes the capability lists the configured Prisma schema source supplies to the inference', async () => {
+    const dir = await projectDir();
+    const schema = { tables: [], serverVersionNumber: 160004 };
+    mocks.introspect.mockResolvedValue(schema);
+    const capabilityMixins = [
+      { name: 'postgres16', keys: ['db.returning'], description: 'PostgreSQL 16' },
+      { name: 'postgresDriver', keys: ['conn.interactiveTransactions'], description: 'driver' },
+    ];
+    const config = ormConfig(dir);
+    const contract = config['contract'] as { readonly source: object; readonly output: string };
+
+    await harness({
+      ...config,
+      contract: { ...contract, source: { ...contract.source, capabilityMixins } },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith(schema, { capabilityMixins });
+  });
+
+  it('passes no capability lists when the config lists the capabilities beside the schema path', async () => {
+    const dir = await projectDir();
+    const config = ormConfig(dir);
+    const contract = config['contract'] as { readonly source: object; readonly output: string };
+
+    await harness({
+      ...config,
+      contract: {
+        ...contract,
+        source: {
+          ...contract.source,
+          capabilityMixins: [{ name: 'postgresDriver', keys: ['conn.x'], description: 'driver' }],
+          requiredCapabilitiesInConfig: true,
+        },
+      },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith({ tables: [] }, { capabilityMixins: [] });
+  });
+
+  it('passes no capability lists for a TypeScript contract source', async () => {
+    const dir = await projectDir();
+    const config = ormConfig(dir);
+
+    await harness({
+      ...config,
+      contract: {
+        source: { format: 'typescript', load: () => ({}) },
+        output: join(dir, 'generated', 'contract.json'),
+      },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith({ tables: [] }, { capabilityMixins: [] });
+  });
+
   it('writes the printed PSL beside the emitted contract', async () => {
     const dir = await projectDir();
 

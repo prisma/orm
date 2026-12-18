@@ -6,7 +6,7 @@ import type {
 import { isAuthoringPslBlockDescriptor } from '@internal/framework-components/authoring';
 import type { PslExtensionBlock } from '@internal/framework-components/psl-ast';
 import { UNSPECIFIED_PSL_NAMESPACE_ID } from '@internal/framework-components/psl-ast';
-import { isCapabilityKey } from '@internal/psl-parser';
+import { isCapabilityKey, isPslIdentifier } from '@internal/psl-parser';
 import { contractError } from './contract-errors';
 import type { PrintDocument, PrintNamespaceSection } from './print-document';
 import type { PrinterField, PrinterNamedType } from './types';
@@ -70,8 +70,8 @@ export function serializePrintDocument(
 
   sections.push(doc.headerComment);
 
-  if (doc.requiredCapabilities.length > 0) {
-    sections.push(serializeCapabilitiesBlock(doc.requiredCapabilities));
+  if (doc.capabilityIncludes.length > 0 || doc.requiredCapabilities.length > 0) {
+    sections.push(serializeCapabilitiesBlock(doc.capabilityIncludes, doc.requiredCapabilities));
   }
 
   const namedTypeEntries = [...doc.namedTypes].sort((a, b) => compareCodeUnits(a.name, b.name));
@@ -170,8 +170,18 @@ function wrapNamespaceBlock(name: string, innerSections: readonly string[]): str
   return `namespace ${name} {\n${indented}\n}`;
 }
 
-function serializeCapabilitiesBlock(keys: readonly string[]): string {
+function serializeCapabilitiesBlock(includes: readonly string[], keys: readonly string[]): string {
   const lines = ['capabilities {'];
+  for (const name of includes) {
+    if (!isPslIdentifier(name)) {
+      throw contractError(
+        'CONTRACT.PRINT_UNSUPPORTED',
+        `The capabilities block includes the list "${name}", which a capabilities block cannot write: an included list is named by an identifier, as in "+version15"`,
+        { meta: { reason: 'capability-list-unwritable', name } },
+      );
+    }
+    lines.push(`${PSL_INDENT_UNIT}+${name}`);
+  }
   for (const key of keys) {
     if (!isCapabilityKey(key)) {
       throw contractError(

@@ -32,6 +32,7 @@ import {
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   type CodecExpression,
+  type CodecTypesBase,
   type Expression,
   isExpression,
   type ListScopeField,
@@ -46,6 +47,7 @@ import type {
   IndexReference,
   TableIndexReferences,
 } from '@internal/sql-relational-core/index-reference';
+import type { NumericOperationEntry } from '@internal/sql-relational-core/query-operations';
 import type { ComputeColumnJsType, RuntimeScope } from '@internal/sql-relational-core/types';
 import type { ActivitySourceTarget } from '@internal/sql-runtime';
 import { listParameterElementsMayBeNull } from '@internal/sql-runtime/family-wiring';
@@ -969,10 +971,23 @@ export type OrmFunctionsOf<
   >;
 };
 
+/**
+ * An operation's implementation as the ORM's `fns` offers it. A numeric operation's generic signatures are rebuilt from its result codecs, as {@link OrmOperation} would read them at their constraints.
+ */
 type OrmOperationOf<Op, CT extends Record<string, unknown>> = Op extends {
   readonly impl: infer Impl;
 }
-  ? OrmOperation<Impl, CT>
+  ? 'numericResultCodecIds' extends keyof Op
+    ? Op extends {
+        readonly numericResultCodecIds?: infer ResultCodecIds extends Readonly<
+          Record<string, string>
+        >;
+      }
+      ? CT extends CodecTypesBase
+        ? NumericOperationEntry<CT, ResultCodecIds, Orderable>['impl']
+        : OrmOperation<Impl, CT>
+      : OrmOperation<Impl, CT>
+    : OrmOperation<Impl, CT>
   : never;
 
 /** The SQL query builder's functions for a contract, as the ORM's callbacks receive them. */

@@ -27,6 +27,7 @@ import type {
   PslContractBuildCapable,
   PslContractDocument,
   PslContractInferCapable,
+  PslContractInferOptions,
   SchemaDiffIssue,
   SchemaViewCapable,
   SignSpacesResult,
@@ -287,7 +288,10 @@ export interface SqlControlFamilyInstance
     readonly contract?: unknown;
   }): Promise<SqlSchemaIRNode>;
 
-  inferPslContract(schemaIR: SqlSchemaIRNode): Promise<PslDocumentAst>;
+  inferPslContract(
+    schemaIR: SqlSchemaIRNode,
+    options?: PslContractInferOptions,
+  ): Promise<PslDocumentAst>;
 
   lowerAst(
     ast: AnyQueryAst | DdlNode,
@@ -1126,7 +1130,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       return getControlAdapter().introspect(options.driver, options.contract);
     },
 
-    async inferPslContract(schemaIR: SqlSchemaIRNode): Promise<PslDocumentAst> {
+    async inferPslContract(
+      schemaIR: SqlSchemaIRNode,
+      options?: PslContractInferOptions,
+    ): Promise<PslDocumentAst> {
       if (!targetInferPslContract) {
         throw sqlFamilyError(
           'CONTRACT.INFER_UNSUPPORTED',
@@ -1138,7 +1145,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           },
         );
       }
-      return targetInferPslContract(schemaIR, pslBuildContext, describedContracts);
+      return targetInferPslContract(schemaIR, pslBuildContext, describedContracts, options);
     },
 
     buildPslContract(contract: Contract<SqlStorage>): PslContractDocument {
