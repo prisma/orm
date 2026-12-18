@@ -64,7 +64,7 @@ function indexColumns(fields: string, requiredCapabilities: readonly string[] | 
 }
 
 const refusal = (field: string) =>
-  `The nulls placement of index field "Post.${field}" is unavailable: your contract declares no dependency on \`db.indexNullsOrder\`. A database that does not provide it cannot store a nulls placement in an index. To enable it, add \`db.indexNullsOrder\` to your contract's required capabilities.`;
+  `The nulls placement of index field "Post.${field}" needs the capability \`db.indexNullsOrder\`, which the contract does not require. A database that does not provide it cannot store a nulls placement in an index. Remove \`nulls\` from the field and keep its direction, or write the plain field if no direction is left. If your database provides \`db.indexNullsOrder\`, add it to the contract's required capabilities instead.`;
 
 describe('a nulls placement in an @@index sort(...)', () => {
   describe.each([

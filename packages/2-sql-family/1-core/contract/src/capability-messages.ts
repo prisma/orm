@@ -23,9 +23,11 @@ export function capabilityUnavailableMessage(
 }
 
 export function indexNullsOrderUnavailableMessage(modelName: string, fieldName: string): string {
-  return capabilityUnavailableMessage(
-    `The nulls placement of index field "${modelName}.${fieldName}"`,
-    [`${DATABASE}.indexNullsOrder`],
+  const key = capabilityKeysText([`${DATABASE}.indexNullsOrder`]);
+  return [
+    `The nulls placement of index field "${modelName}.${fieldName}" needs the capability ${key}, which the contract does not require.`,
     'A database that does not provide it cannot store a nulls placement in an index.',
-  );
+    'Remove `nulls` from the field and keep its direction, or write the plain field if no direction is left.',
+    `If your database provides ${key}, add it to the contract's required capabilities instead.`,
+  ].join(' ');
 }
