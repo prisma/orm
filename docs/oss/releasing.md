@@ -129,7 +129,7 @@ The workflow runs on every push to `main`.
 
    `N` counts the builds towards one upcoming release, from 1. Each package names the others at that exact version. No range a user writes for a release accepts such a build: a range on a plain version accepts no pre-release, and `dev` sorts before `ea`, `preview` and `rc`, so `8.1.0-dev.N` sorts below every version of release 8.1.
 
-   Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, are the exception. They sort above later release candidates, so a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0. Step 8 of [release 8.0](#procedure-release-80) deprecates them.
+   Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, are the exception. They sort above later release candidates, so a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0. Step 9 of [release 8.0](#procedure-release-80) deprecates them.
 2. **When the push changed the root version, it first publishes the release:** each package at the version the release plan gives, under the tag `next` where the plan gives `latest`, and a GitHub Release whose text is the committed release notes, not marked as the repository's Latest release. It then tells prisma/prisma-cli that the release is out, and publishes the development build of the same commit, so that `dev` is never older than the newest release.
 
 So merging a release pull request is what publishes a release. It does not move `latest`: that is a separate step, [Promoting a release to `latest`](#promoting-a-release-to-latest).
