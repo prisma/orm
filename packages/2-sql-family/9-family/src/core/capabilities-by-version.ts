@@ -4,12 +4,14 @@ import type {
 } from '@internal/framework-components/control';
 import {
   type CapabilitiesByVersion,
-  type CapabilityProvider,
   CONNECTION,
   DATABASE,
   type DatabaseCapabilities,
 } from '@internal/sql-contract/capability-providers';
-import { capabilityKeysProvidedBy } from '@internal/sql-contract/family-wiring';
+import {
+  type CapabilityProvider,
+  capabilityKeysProvidedBy,
+} from '@internal/sql-contract/family-wiring';
 import { InvariantError } from '@internal/utils/invariant-error';
 
 /** A database's version as numbers, most significant first (`[8, 4, 3]`), and as it is written (`8.4.3`). */

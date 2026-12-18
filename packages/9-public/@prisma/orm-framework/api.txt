@@ -1262,8 +1262,10 @@
 ./components/control: interface PslContractDocument
 ./components/control: interface PslContractDocument, readonly required property document: PslDocumentAst
 ./components/control: interface PslContractDocument, readonly required property sourceSettings: PslSourceSettings
-./components/control: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR): Promise<PslDocumentAst>
+./components/control: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR, options?: PslContractInferOptions): Promise<PslDocumentAst>
 ./components/control: interface PslContractInferCapable<TSchemaIR = unknown>
+./components/control: interface PslContractInferOptions
+./components/control: interface PslContractInferOptions, readonly optional property capabilityMixins?: readonly SuppliedCapabilityList[]
 ./components/control: interface PslSourceSettings
 ./components/control: interface PslSourceSettings, readonly optional property defaultControlPolicy?: ControlPolicy
 ./components/control: interface ResolvedEnumValueRenameStatement
@@ -1386,6 +1388,9 @@
 ./components/control: interface SpaceToSign, readonly required property contract: Contract
 ./components/control: interface SpaceToSign, readonly required property expected: ContractSignatureHashes | null
 ./components/control: interface SpaceToSign, readonly required property space: string
+./components/control: interface SuppliedCapabilityList
+./components/control: interface SuppliedCapabilityList, readonly required property keys: readonly string[]
+./components/control: interface SuppliedCapabilityList, readonly required property name: string
 ./components/control: interface TargetMigrationsCapability, required method contractToSchema(contract: Contract | null, frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>): unknown
 ./components/control: interface TargetMigrationsCapability, required method createPlanner(adapter: ControlAdapterInstance<TFamilyId, TTargetId>): MigrationPlanner<TFamilyId, TTargetId>
 ./components/control: interface TargetMigrationsCapability, required method createRunner(family: TFamilyInstance): MigrationRunner<TFamilyId, TTargetId>
@@ -1552,6 +1557,8 @@
 ./components/psl-ast: interface PslAttributePositionalArgument, readonly required property kind: 'positional'
 ./components/psl-ast: interface PslAttributePositionalArgument, readonly required property span: PslSpan
 ./components/psl-ast: interface PslAttributePositionalArgument, readonly required property value: string
+./components/psl-ast: interface PslCapabilitiesBlock
+./components/psl-ast: interface PslCapabilitiesBlock, readonly required property includes: readonly string[]
 ./components/psl-ast: interface PslCompositeType
 ./components/psl-ast: interface PslCompositeType, readonly required property attributes: readonly PslAttribute[]
 ./components/psl-ast: interface PslCompositeType, readonly required property fields: readonly PslField[]
@@ -1564,6 +1571,7 @@
 ./components/psl-ast: interface PslDiagnostic, readonly required property sourceId: string
 ./components/psl-ast: interface PslDiagnostic, readonly required property span: PslSpan
 ./components/psl-ast: interface PslDocumentAst
+./components/psl-ast: interface PslDocumentAst, readonly optional property capabilities?: PslCapabilitiesBlock
 ./components/psl-ast: interface PslDocumentAst, readonly optional property types?: PslTypesBlock
 ./components/psl-ast: interface PslDocumentAst, readonly required property kind: 'document'
 ./components/psl-ast: interface PslDocumentAst, readonly required property namespaces: readonly PslNamespace[]
@@ -2978,6 +2986,8 @@
 ./components: interface PslAttributePositionalArgument, readonly required property kind: 'positional'
 ./components: interface PslAttributePositionalArgument, readonly required property span: PslSpan
 ./components: interface PslAttributePositionalArgument, readonly required property value: string
+./components: interface PslCapabilitiesBlock
+./components: interface PslCapabilitiesBlock, readonly required property includes: readonly string[]
 ./components: interface PslCompositeType
 ./components: interface PslCompositeType, readonly required property attributes: readonly PslAttribute[]
 ./components: interface PslCompositeType, readonly required property fields: readonly PslField[]
@@ -2989,14 +2999,17 @@
 ./components: interface PslContractDocument
 ./components: interface PslContractDocument, readonly required property document: PslDocumentAst
 ./components: interface PslContractDocument, readonly required property sourceSettings: PslSourceSettings
-./components: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR): Promise<PslDocumentAst>
+./components: interface PslContractInferCapable, required method inferPslContract(schemaIR: TSchemaIR, options?: PslContractInferOptions): Promise<PslDocumentAst>
 ./components: interface PslContractInferCapable<TSchemaIR = unknown>
+./components: interface PslContractInferOptions
+./components: interface PslContractInferOptions, readonly optional property capabilityMixins?: readonly SuppliedCapabilityList[]
 ./components: interface PslDiagnostic
 ./components: interface PslDiagnostic, readonly required property code: ContributedPslDiagnosticCode | PslDiagnosticCode
 ./components: interface PslDiagnostic, readonly required property message: string
 ./components: interface PslDiagnostic, readonly required property sourceId: string
 ./components: interface PslDiagnostic, readonly required property span: PslSpan
 ./components: interface PslDocumentAst
+./components: interface PslDocumentAst, readonly optional property capabilities?: PslCapabilitiesBlock
 ./components: interface PslDocumentAst, readonly optional property types?: PslTypesBlock
 ./components: interface PslDocumentAst, readonly required property kind: 'document'
 ./components: interface PslDocumentAst, readonly required property namespaces: readonly PslNamespace[]
@@ -3305,6 +3318,9 @@
 ./components: interface Storage, readonly required property namespaces: Readonly<Record<string, Namespace>>
 ./components: interface StorageType extends IRNode
 ./components: interface StorageType, readonly required property kind: string
+./components: interface SuppliedCapabilityList
+./components: interface SuppliedCapabilityList, readonly required property keys: readonly string[]
+./components: interface SuppliedCapabilityList, readonly required property name: string
 ./components: interface TargetDescriptor, readonly optional property sessionSettings?: SessionSettings
 ./components: interface TargetDescriptor, readonly optional property supportsNamespaces?: boolean
 ./components: interface TargetDescriptor, readonly required property familyId: TFamilyId
@@ -3562,6 +3578,7 @@
 ./config/config-types: interface PslContractSourceProvider extends ContractSourceProviderBase
 ./config/config-types: interface PslContractSourceProvider, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./config/config-types: interface PslContractSourceProvider, readonly optional property parserOptions?: PslParserOptions
+./config/config-types: interface PslContractSourceProvider, readonly optional property requiredCapabilitiesInConfig?: boolean
 ./config/config-types: interface PslContractSourceProvider, readonly required property format: 'psl'
 ./config/config-types: interface PslParserOptions
 ./config/config-types: interface PslParserOptions, readonly optional property grammar?: PslGrammar
@@ -3631,6 +3648,7 @@
 ./config: interface PslContractSourceProvider extends ContractSourceProviderBase
 ./config: interface PslContractSourceProvider, readonly optional property capabilityMixins?: readonly CapabilityMixin[]
 ./config: interface PslContractSourceProvider, readonly optional property parserOptions?: PslParserOptions
+./config: interface PslContractSourceProvider, readonly optional property requiredCapabilitiesInConfig?: boolean
 ./config: interface PslContractSourceProvider, readonly required property format: 'psl'
 ./config: interface PslParserOptions
 ./config: interface PslParserOptions, readonly optional property grammar?: PslGrammar
