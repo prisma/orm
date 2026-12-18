@@ -78,6 +78,8 @@ class PrismaCollectionsStore {
   readonly ledger: string[] = [];
   readonly #ledgerKeys = new Set<string>();
   missing: readonly string[] = [];
+  /** The storage hash of each signature of a space other than the one the run applies. */
+  readonly otherSignatures = new Map<string, string>();
 
   constructor(
     public signature: ContractSignatureRecord | null = null,
@@ -107,6 +109,11 @@ class PrismaCollectionsStore {
         profileHash: destination.profileHash,
         updatedAt: new Date(1),
       };
+      return true;
+    },
+    deleteSignature: async (space, storageHash) => {
+      if (this.otherSignatures.get(space) !== storageHash) return false;
+      this.otherSignatures.delete(space);
       return true;
     },
     recordDatabasePolicies: async (policies, checkedPolicies) => {
@@ -162,6 +169,7 @@ function runSpaces(
   executionChecks = { prechecks: false, postchecks: false, idempotencyChecks: false },
   readAllSignatures: () => Promise<ReadonlyMap<string, ContractSignatureRecord>> = async () =>
     new Map(),
+  leftoverSignatures?: readonly { readonly space: string; readonly storageHash: string }[],
 ) {
   const family = {
     createRunnerDependencies: () => dependencies,
@@ -181,6 +189,7 @@ function runSpaces(
       executionChecks,
     })),
     expectedDatabasePolicies,
+    ...(leftoverSignatures === undefined ? {} : { leftoverSignatures }),
   });
 }
 
@@ -466,6 +475,40 @@ describe('MongoMigrationRunner database policies', () => {
       storageHash: DEST,
       config: RECONCILE_ONLY,
     });
+  });
+
+  it('removes a leftover signature after the last space, and does not take its removal for another process changing it', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+    store.otherSignatures.set('pgvector', 'leftover-hash');
+    const allSignatures = async () =>
+      new Map([
+        ...(store.signature === null ? [] : [['app', store.signature] as const]),
+        ...[...store.otherSignatures].map(([space, hash]) => [space, signatureAt(hash)] as const),
+      ]);
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+          databasePolicies: RECONCILE_ONLY,
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      allSignatures,
+      [
+        { space: 'pgvector', storageHash: 'leftover-hash' },
+        { space: '_prisma', storageHash: 'leftover-hash' },
+      ],
+    );
+
+    expect({
+      removed: result.assertOk().removedSignatures,
+      left: [...store.otherSignatures.keys()],
+    }).toEqual({ removed: [{ space: 'pgvector', storageHash: 'leftover-hash' }], left: [] });
   });
 
   it('reports policies that become unreadable during a run that records policies as corrupt policies', async () => {

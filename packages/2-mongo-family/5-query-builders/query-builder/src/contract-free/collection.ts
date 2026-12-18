@@ -7,6 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  DeleteOneCommand,
   FindOneAndUpdateCommand,
   InsertOneCommand,
   MongoAndExpr,
@@ -117,6 +118,10 @@ export class FilteredBuilder<Shape extends DocShape> {
       undefined,
       opts.returnDocument ?? 'after',
     );
+  }
+
+  deleteOne(): DeleteOneCommand {
+    return new DeleteOneCommand(this.#collection, foldFilters(this.#filters));
   }
 }
 

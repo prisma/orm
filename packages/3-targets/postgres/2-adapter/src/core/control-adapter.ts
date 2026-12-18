@@ -64,6 +64,7 @@ import type {
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
+  DeleteAst,
   type EncodedLiteralDefault,
   encodeListLiteralDefault,
   encodeLiteralDefault,
@@ -725,11 +726,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     space: string,
     storageHash: string,
   ): Promise<boolean> {
-    const query = signatures
-      .delete()
-      .where(signatures.space.eq(space).and(signatures.core_hash.eq(storageHash)))
-      .returning(signatures.space)
-      .build();
+    const query = DeleteAst.from(signatures.source)
+      .withWhere(signatures.space.eq(space).and(signatures.core_hash.eq(storageHash)).ast)
+      .withReturning([signatures.space.toProjectionItem()]);
     const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
     return rows.length > 0;
   }

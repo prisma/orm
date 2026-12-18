@@ -392,10 +392,10 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       }
       perSpaceResults.push({ space, value: result.value });
     }
-    const removedSignatures = await this.family.removeLeftoverSignatures({
-      driver,
-      signatures: leftoverSignatures,
-    });
+    const removedSignatures =
+      leftoverSignatures.length === 0
+        ? []
+        : await this.family.removeLeftoverSignatures({ driver, signatures: leftoverSignatures });
     return ok({ perSpaceResults, removedSignatures });
   }
 

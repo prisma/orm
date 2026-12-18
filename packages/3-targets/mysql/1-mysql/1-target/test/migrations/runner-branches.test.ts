@@ -104,6 +104,14 @@ function setup(scenario: Scenario) {
     async writeLedgerEntry() {
       events.push('writeLedgerEntry');
     },
+    async removeLeftoverSignatures({
+      signatures,
+    }: {
+      readonly signatures: readonly { readonly space: string }[];
+    }) {
+      events.push('removeLeftoverSignatures');
+      return signatures;
+    },
   } as unknown as SqlControlFamilyInstance;
   return { events, driver, family };
 }
@@ -164,7 +172,12 @@ function run(
   const runner = createMysqlMigrationRunner(family);
   return {
     events,
-    execute: () => runner.execute({ driver, perSpaceOptions: [options] }),
+    execute: (leftoverSignatures?: readonly { space: string; storageHash: string }[]) =>
+      runner.execute({
+        driver,
+        perSpaceOptions: [options],
+        ...(leftoverSignatures === undefined ? {} : { leftoverSignatures }),
+      }),
     onConnection: () => runner.executeOnConnection(options),
     mismatched: () => runner.executeOnConnection({ ...options, space: 'other' }),
   };
@@ -432,6 +445,39 @@ describe('the MySQL migration runner, applying', () => {
     const applied = run({}, { executionChecks: { idempotencyChecks: false } });
     await applied.execute();
     expect(applied.events.filter((event) => event === 'EXEC')).toEqual(['EXEC']);
+  });
+
+  it('removes leftover signatures after the last space, in a transaction of its own, under the lock', async () => {
+    const leftover = [{ space: 'pgvector', storageHash: 'h' }];
+    const applied = run({ signature: {} }, { origin: { storageHash: ORIGIN } });
+    const result = await applied.execute(leftover);
+    expect({
+      removed: result.ok ? result.value.removedSignatures : undefined,
+      events: applied.events.filter((event) =>
+        /Signature|Ledger|TRANSACTION|COMMIT|LOCK/.test(event),
+      ),
+    }).toEqual({
+      removed: leftover,
+      events: [
+        'SELECT GET_LOCK',
+        'START TRANSACTION',
+        'updateSignature',
+        'writeLedgerEntry',
+        'COMMIT',
+        'START TRANSACTION',
+        'removeLeftoverSignatures',
+        'COMMIT',
+        'SELECT RELEASE_LOCK',
+      ],
+    });
+  });
+
+  it('removes no leftover signature when a space fails', async () => {
+    const applied = run({ signature: {}, verifies: false }, { origin: { storageHash: ORIGIN } });
+    const result = await applied.execute([{ space: 'pgvector', storageHash: 'h' }]);
+    expect({ ok: result.ok, removed: applied.events.includes('removeLeftoverSignatures') }).toEqual(
+      { ok: false, removed: false },
+    );
   });
 
   it('advances an existing signature by compare-and-swap', async () => {

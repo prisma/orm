@@ -348,10 +348,10 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         );
       }
     }
-    const removedSignatures = await this.family.removeLeftoverSignatures({
-      driver,
-      signatures: leftoverSignatures,
-    });
+    const removedSignatures =
+      leftoverSignatures.length === 0
+        ? []
+        : await this.family.removeLeftoverSignatures({ driver, signatures: leftoverSignatures });
     return ok({ perSpaceResults, removedSignatures });
   }
 

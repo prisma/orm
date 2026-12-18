@@ -381,14 +381,14 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     space: string,
     storageHash: string,
   ): Promise<boolean> {
-    const docs = await this.#execute(
+    const [result] = await this.#execute(
       driver,
       this.#signatures
         .match((f) => f._id.eq(space))
         .match((f) => f.storageHash.eq(storageHash))
-        .findOneAndDelete(),
+        .deleteOne(),
     );
-    return docs.length > 0;
+    return result?.['deletedCount'] === 1;
   }
 
   async recordDatabasePolicies(
