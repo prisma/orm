@@ -45,7 +45,7 @@ Build the write-then-check form. It keeps every promise above on all four databa
 
 ## Why this fits ADR 003
 
-ADR 003 makes one query plan one statement, and allows several statements only as explicit orchestration, such as a transaction. The ORM's statement graph is that orchestration: it already runs nested writes and read-backs as several statements in one transaction (`run-graph.ts`). The filter check is one more node in that graph, and every statement it sends is a single statement. The cost is stated in the README: one more read and a transaction for each filtered write, and a rejected row's triggers fire and its sequence value is used before the rollback.
+ADR 003 makes one query plan one statement, and allows several statements only as explicit orchestration, such as a transaction. The ORM's statement graph is that orchestration: it already runs nested writes and read-backs as several statements in one transaction (`run-graph.ts`). The filter check is one more node in that graph, and every statement it sends is a single statement. The cost is stated in the README: a transaction and extra reads for each filtered write (one after a create, per batch of keys; one or two before an upsert and one after), and a row written and rolled back fires its triggers and uses its sequence value.
 
 ## Changes after review
 
