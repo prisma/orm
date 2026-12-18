@@ -83,6 +83,13 @@ describe('postgis codecs', () => {
       ).toBe('MULTIPOINT(1 2,3 4)');
     });
 
+    it('round-trips an empty geometry between fromWire and toWire', async () => {
+      const c = asAsyncCodec();
+      const decoded = await c.fromWire('010200000000000000');
+      expect(decoded).toEqual({ type: 'LineString', coordinates: [] });
+      expect(await c.toWire(decoded)).toBe('LINESTRING EMPTY');
+    });
+
     it('rejects non-object input', async () => {
       const c = asAsyncCodec();
       await expect(c.toWire(null as unknown as Geometry)).rejects.toThrow(

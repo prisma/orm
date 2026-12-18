@@ -402,19 +402,31 @@ export function encodeEWKT(value: Geometry): string {
     case 'Point':
       return `${sridPrefix}POINT(${formatPosition(value.coordinates)})`;
     case 'LineString':
-      return `${sridPrefix}LINESTRING(${value.coordinates.map(formatPosition).join(',')})`;
+      return value.coordinates.length === 0
+        ? `${sridPrefix}LINESTRING EMPTY`
+        : `${sridPrefix}LINESTRING(${value.coordinates.map(formatPosition).join(',')})`;
     case 'Polygon':
-      return `${sridPrefix}POLYGON(${formatRings(value.coordinates)})`;
+      return value.coordinates.length === 0
+        ? `${sridPrefix}POLYGON EMPTY`
+        : `${sridPrefix}POLYGON(${formatRings(value.coordinates)})`;
     case 'MultiPoint':
-      return `${sridPrefix}MULTIPOINT(${value.coordinates.map(formatPosition).join(',')})`;
+      return value.coordinates.length === 0
+        ? `${sridPrefix}MULTIPOINT EMPTY`
+        : `${sridPrefix}MULTIPOINT(${value.coordinates.map(formatPosition).join(',')})`;
     case 'MultiLineString':
-      return `${sridPrefix}MULTILINESTRING(${value.coordinates
-        .map((line) => `(${line.map(formatPosition).join(',')})`)
-        .join(',')})`;
+      return value.coordinates.length === 0
+        ? `${sridPrefix}MULTILINESTRING EMPTY`
+        : `${sridPrefix}MULTILINESTRING(${value.coordinates
+            .map((line) =>
+              line.length === 0 ? 'EMPTY' : `(${line.map(formatPosition).join(',')})`,
+            )
+            .join(',')})`;
     case 'MultiPolygon':
-      return `${sridPrefix}MULTIPOLYGON(${value.coordinates
-        .map((poly) => `(${formatRings(poly)})`)
-        .join(',')})`;
+      return value.coordinates.length === 0
+        ? `${sridPrefix}MULTIPOLYGON EMPTY`
+        : `${sridPrefix}MULTIPOLYGON(${value.coordinates
+            .map((poly) => (poly.length === 0 ? 'EMPTY' : `(${formatRings(poly)})`))
+            .join(',')})`;
     default:
       throw unknownGeometryType(value.type);
   }

@@ -143,6 +143,79 @@ describe('postgis EWKB / EWKT', () => {
         encodeEWKT({ type: 'Point', coordinates: [Number.POSITIVE_INFINITY, 0] }),
       ).toThrow('coordinates must be finite numbers');
     });
+
+    it.each([
+      { geometry: { type: 'LineString', coordinates: [] }, expected: 'LINESTRING EMPTY' },
+      {
+        geometry: { type: 'LineString', coordinates: [], srid: 4326 },
+        expected: 'SRID=4326;LINESTRING EMPTY',
+      },
+      { geometry: { type: 'Polygon', coordinates: [] }, expected: 'POLYGON EMPTY' },
+      {
+        geometry: { type: 'Polygon', coordinates: [], srid: 4326 },
+        expected: 'SRID=4326;POLYGON EMPTY',
+      },
+      { geometry: { type: 'MultiPoint', coordinates: [] }, expected: 'MULTIPOINT EMPTY' },
+      {
+        geometry: { type: 'MultiPoint', coordinates: [], srid: 4326 },
+        expected: 'SRID=4326;MULTIPOINT EMPTY',
+      },
+      {
+        geometry: { type: 'MultiLineString', coordinates: [] },
+        expected: 'MULTILINESTRING EMPTY',
+      },
+      {
+        geometry: { type: 'MultiLineString', coordinates: [], srid: 4326 },
+        expected: 'SRID=4326;MULTILINESTRING EMPTY',
+      },
+      {
+        geometry: {
+          type: 'MultiLineString',
+          coordinates: [
+            [
+              [0, 0],
+              [1, 1],
+            ],
+            [],
+          ],
+        },
+        expected: 'MULTILINESTRING((0 0,1 1),EMPTY)',
+      },
+      { geometry: { type: 'MultiPolygon', coordinates: [] }, expected: 'MULTIPOLYGON EMPTY' },
+      {
+        geometry: { type: 'MultiPolygon', coordinates: [], srid: 4326 },
+        expected: 'SRID=4326;MULTIPOLYGON EMPTY',
+      },
+      {
+        geometry: {
+          type: 'MultiPolygon',
+          coordinates: [
+            [
+              [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 0],
+              ],
+            ],
+            [],
+          ],
+        },
+        expected: 'MULTIPOLYGON(((0 0,1 0,1 1,0 0)),EMPTY)',
+      },
+    ] satisfies ReadonlyArray<{ geometry: Geometry; expected: string }>)(
+      'encodes empty geometry $expected',
+      ({ geometry, expected }) => {
+        expect(encodeEWKT(geometry)).toBe(expected);
+        expect(encodeEWKT(decodeEWKBHex(encodeEWKBHex(geometry)))).toBe(expected);
+      },
+    );
+
+    it('round-trips PostGIS LINESTRING EMPTY EWKB hex to LINESTRING EMPTY', () => {
+      const decoded = decodeEWKBHex('010200000000000000');
+      expect(decoded).toEqual({ type: 'LineString', coordinates: [] });
+      expect(encodeEWKT(decoded)).toBe('LINESTRING EMPTY');
+    });
   });
 
   describe('decodeEWKBHex', () => {
