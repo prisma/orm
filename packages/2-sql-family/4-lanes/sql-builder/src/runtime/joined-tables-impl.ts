@@ -1,4 +1,3 @@
-import { blindCast } from '@internal/utils/casts';
 import {
   AndExpr,
   DerivedTableSource,
@@ -6,6 +5,7 @@ import {
   type TableSource,
 } from '@internal/sql-relational-core/ast';
 import { createFunctions, type Subquery } from '@internal/sql-relational-core/functions';
+import { blindCast } from '@internal/utils/casts';
 import type {
   AggregateFunctions,
   Expression,
