@@ -100,7 +100,7 @@ Each decision was reached in design discussion with the operator.
 
 ## Cross-cutting requirements
 
-- An index without `sort(...)` emits byte-identical `contract.json`, the same storage hash and the same wire name as before the project. `pnpm fixtures:check` shows no change to an existing fixture that has no sorted index.
+- An index without `sort(...)` emits the same index in `contract.json`, the same storage hash and the same wire name as before the project. Amended in slice `authoring`, with the operator: `db.indexNullsOrder` joins the Postgres version lists, so every Postgres contract built from them lists one more required capability and has a new profile hash, as `db.fullJoin` did in #31496; that slice regenerates the repository's contracts and records the upgrade fragment for signing databases again.
 - Each target either supports what the contract states or refuses it when the contract is written: `nulls` without `db.indexNullsOrder`, `sort(...)` on an unordered index type, and `sort(...)` on a constraint attribute each produce a diagnostic in PSL and the equivalent error in TS, never a failure at `migration apply`.
 - PSL and TS produce the same contract for the same index.
 - Every diagnostic says what the user wrote, why it is refused, and what to write instead.
