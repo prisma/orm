@@ -133,12 +133,11 @@ describe('rowsWithoutValueFailure', () => {
       others: [mark('b', 'nullValues', 0)],
       count: async () => 2,
       contract,
-      invariantDataTransform: true,
+      dataTransformTakesInvariant: true,
     });
-    expect(failure?.reports.map(({ invariantDataTransform }) => invariantDataTransform)).toEqual([
-      true,
-      true,
-    ]);
+    expect(
+      failure?.reports.map(({ dataTransformTakesInvariant }) => dataTransformTakesInvariant),
+    ).toEqual([true, true]);
   });
 
   it('reports nothing when no mark of the failed operation has rows', async () => {

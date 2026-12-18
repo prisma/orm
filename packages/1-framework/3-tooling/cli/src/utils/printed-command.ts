@@ -147,13 +147,17 @@ function statementsWithout(
  * `migration ref set` takes only a contract a migration on disk ends at. After `db migrate` or
  * `migration plan` the emitted contract is one, once planned; after `db update` it usually is not,
  * so there the advice says to add `--advance-ref` to the run instead (`refMovesBy`).
+ *
+ * `runs` is `several` when the advice gives a choice of runs, each to the emitted contract.
  */
 export function afterRunToEmitted(
   invocation: CliInvocation,
   stoppedRun: string,
   recordPolicies: string | undefined,
   refMovesBy: 'refSet' | 'advanceRef',
+  runs: 'one' | 'several' = 'one',
 ): readonly string[] {
+  const several = runs === 'several';
   const ref = invocation.targetRef;
   const named =
     ref === undefined
@@ -164,8 +168,9 @@ export function afterRunToEmitted(
   if (named === undefined) return [];
   const dryRun = invocation.dryRun === true;
   const goes = dryRun
-    ? `Without --dry-run, that run would go to the emitted contract, not to the one ${named} names`
-    : `That run goes to the emitted contract, not to the one ${named} names`;
+    ? `Without --dry-run, ${several ? 'each of these runs' : 'that run'} would go to the emitted contract, not to the one ${named} names`
+    : `${several ? 'Each of these runs goes' : 'That run goes'} to the emitted contract, not to the one ${named} names`;
+  const succeeds = several ? 'Once one succeeds' : 'Once it succeeds';
   if (ref === undefined) return [goes];
   const refSet = cliCommand(invocation, 'migration ref set', [
     shellQuoted(ref),
@@ -175,8 +180,8 @@ export function afterRunToEmitted(
     invocation.refToAdvance === ref
       ? [
           dryRun
-            ? `Once it succeeds, it would also move \`${ref}\` to the emitted contract`
-            : `Once it succeeds, it moves \`${ref}\` to the emitted contract`,
+            ? `${succeeds}, it would also move \`${ref}\` to the emitted contract`
+            : `${succeeds}, it moves \`${ref}\` to the emitted contract`,
         ]
       : [
           dryRun
@@ -190,8 +195,8 @@ export function afterRunToEmitted(
     recordPolicies !== undefined && (invocation.rerunArgs ?? []).includes('--permit-policy-change')
       ? [
           dryRun
-            ? `That run would record none of \`${ref}\`'s policies`
-            : `That run records none of \`${ref}\`'s policies`,
+            ? `${several ? 'These runs would' : 'That run would'} record none of \`${ref}\`'s policies`
+            : `${several ? 'These runs record' : 'That run records'} none of \`${ref}\`'s policies`,
           `Once \`${ref}\` names the emitted contract, run \`${recordPolicies}\` to record them`,
         ]
       : [];

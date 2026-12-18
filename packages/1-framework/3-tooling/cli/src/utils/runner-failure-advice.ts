@@ -95,8 +95,17 @@ function dbMigrateAgain(invocation: CliInvocation): string {
 }
 
 /** What becomes of the failed run's `--to` when advice applies to the emitted contract, as sentences. */
-function afterFailedRun(invocation: CliInvocation): readonly string[] {
-  return afterRunToEmitted(invocation, 'the failed run', dbMigrateRerun(invocation), 'refSet');
+function afterFailedRun(
+  invocation: CliInvocation,
+  runs: 'one' | 'several' = 'one',
+): readonly string[] {
+  return afterRunToEmitted(
+    invocation,
+    'the failed run',
+    dbMigrateRerun(invocation),
+    'refSet',
+    runs,
+  );
 }
 
 /**
@@ -668,7 +677,9 @@ function migrateRowsWithoutValueAdvice(
                   fields.text,
                   fields.one ? 'it' : 'them',
                   failedMigration,
-                  reports.some(({ invariantDataTransform }) => invariantDataTransform === true),
+                  reports.some(
+                    ({ dataTransformTakesInvariant }) => dataTransformTakesInvariant === true,
+                  ),
                   invocation,
                 ),
           ].filter((action) => action !== undefined);
@@ -775,14 +786,14 @@ function resolveTheCause(invocation: CliInvocation): NextAction {
 
 /**
  * Keeping `fields` optional by planning the failed migration again; none when no plan can replace it.
- * `invariantDataTransform` says whether code copied out of the failed migration can run in a
+ * `dataTransformTakesInvariant` says whether code copied out of the failed migration can run in a
  * migration that starts and ends at the same contract, for when the plan writes no migration.
  */
 function keepOptional(
   fields: string,
   pronoun: string,
   failedMigration: FailedMigrationText,
-  invariantDataTransform: boolean,
+  dataTransformTakesInvariant: boolean,
   invocation: CliInvocation,
 ): NextAction | undefined {
   const plan = replacingPlan(failedMigration, []);
@@ -790,14 +801,14 @@ function keepOptional(
   const apply = quoted(dbMigrateToEmitted(invocation));
   return editFileAction(
     withSentences(
-      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}; then run ${apply}. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied no code, run ${apply}. Either run also applies any migration the failed run left unapplied`,
+      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}; then run ${apply}. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied no code, run ${apply}. If it writes none and you copied code, ${
+        dataTransformTakesInvariant
+          ? codeAtSameContract(failedMigration, invocation)
+          : codeRunByHand(invocation)
+      }`,
       [
-        ...afterFailedRun(invocation),
-        `If it writes none and you copied code, ${
-          invariantDataTransform
-            ? codeAtSameContract(failedMigration, invocation)
-            : codeRunByHand(invocation)
-        }`,
+        'Each of these runs also applies any migration the failed run left unapplied',
+        ...afterFailedRun(invocation, 'several'),
       ],
     ),
   );
@@ -825,7 +836,7 @@ function codeAtSameContract(
     REF_PLACEHOLDER,
     CONTRACT_PLACEHOLDER,
   ]);
-  return `${SAME_CONTRACT}. So write it with ${quoted(newMigration)}; then add the code to the migration.ts it writes, in a \`dataTransform\` with an \`invariantId\`; then run that migration.ts with the \`node\` command \`migration new\` prints; then point a ref at the emitted contract with ${quoted(refSet)}, giving the emitted contract's hash, and add that \`invariantId\` to the \`invariants\` in the ref's file; then run ${quoted(dbMigrateToRef(invocation, REF_PLACEHOLDER))}, which applies any migration the failed run left unapplied and then that migration`;
+  return `${SAME_CONTRACT}. So write it with ${quoted(newMigration)}; then add the code to the migration.ts it writes, in a \`dataTransform\` with an \`invariantId\`; then run that migration.ts with the \`node\` command \`migration new\` prints; then point a ref at the emitted contract with ${quoted(refSet)}, giving the emitted contract's hash, and add that \`invariantId\` to the \`invariants\` in the ref's file; then run ${quoted(dbMigrateToRef(invocation, REF_PLACEHOLDER))}, which runs that migration`;
 }
 
 /**

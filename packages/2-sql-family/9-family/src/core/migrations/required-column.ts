@@ -144,7 +144,7 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
   readonly count: (mark: RequiredColumnMark<TOperation>) => Promise<number>;
   readonly contract: ContractWithDomain;
   /** Whether the target's `dataTransform` takes an `invariantId`; see {@link RowsWithoutValue}. */
-  readonly invariantDataTransform?: true;
+  readonly dataTransformTakesInvariant?: true;
 }): Promise<
   { readonly summary: string; readonly reports: readonly RowsWithoutValue[] } | undefined
 > {
@@ -153,7 +153,7 @@ export async function rowsWithoutValueFailure<TOperation>(input: {
     reason: mark.required.reason,
     rows,
     operationIndex: mark.operationIndex,
-    ...ifDefined('invariantDataTransform', input.invariantDataTransform),
+    ...ifDefined('dataTransformTakesInvariant', input.dataTransformTakesInvariant),
   });
   for (const mark of input.failed) {
     const rows = await input.count(mark);

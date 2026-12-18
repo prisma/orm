@@ -59,7 +59,7 @@ function inferPresentations(inputs: {
 }
 
 /**
- * The lists the configured PSL source supplies, which the inferred `capabilities` block includes as `init` writes them. None when the config lists the capabilities beside the schema's path: a schema that lists them too is refused, so the inferred schema keeps the config's list and has no block.
+ * The lists the configured PSL source supplies, from which the inferred `capabilities` block names the database's version list and the driver list, in the form `init` writes. None when the config lists the capabilities beside the schema's path: a schema that lists them too is refused, so the inferred schema keeps the config's list and has no block.
  */
 function suppliedCapabilityLists(
   source:

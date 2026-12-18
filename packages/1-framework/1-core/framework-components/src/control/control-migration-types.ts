@@ -538,7 +538,7 @@ export interface RowsWithoutValue {
    * starts and ends at the same contract: `db migrate` runs one only for an invariant the ref it goes
    * to requires.
    */
-  readonly invariantDataTransform?: true;
+  readonly dataTransformTakesInvariant?: true;
 }
 
 interface FailedTypeChangeOf {

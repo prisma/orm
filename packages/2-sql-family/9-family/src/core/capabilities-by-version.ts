@@ -64,24 +64,28 @@ export function rowsOf(table: CapabilitiesByVersion): readonly VersionRow[] {
     .sort((a, b) => compareVersions(a.version, b.version));
 }
 
-/**
- * The database capabilities (`db.`) a database at `databaseVersion` provides, by `table`: the newest row not newer than its version, so a version newer than every row reads as the newest. A version older than every row, or one that could not be read, reads as the oldest row; signing refuses such a database whatever its contract requires.
- */
+/** The index of the row a database at `databaseVersion` reads with: the newest row not newer than its version, so a version newer than every row reads as the newest. A version older than every row, or one that could not be read, reads as the oldest row; signing refuses such a database whatever its contract requires. */
+function rowIndexFor(
+  rows: readonly VersionRow[],
+  databaseVersion: ParsedDatabaseVersion | undefined,
+): number {
+  if (rows.length === 0) {
+    throw new InvariantError('A version table has no rows.');
+  }
+  if (databaseVersion === undefined) return 0;
+  const notNewer = rows.filter(
+    (row) => compareVersions(row.version, databaseVersion.version) <= 0,
+  ).length;
+  return Math.max(notNewer - 1, 0);
+}
+
+/** The database capabilities (`db.`) a database at `databaseVersion` provides, by `table`: those of the row it reads with (see `rowIndexFor`). */
 export function databaseCapabilitiesProvidedByVersion(input: {
   readonly table: CapabilitiesByVersion;
   readonly databaseVersion: ParsedDatabaseVersion | undefined;
 }): DatabaseCapabilities {
   const rows = rowsOf(input.table);
-  const { databaseVersion } = input;
-  const notNewer =
-    databaseVersion === undefined
-      ? []
-      : rows.filter((row) => compareVersions(row.version, databaseVersion.version) <= 0);
-  const row = notNewer.at(-1) ?? rows[0];
-  if (row === undefined) {
-    throw new InvariantError('A version table has no rows.');
-  }
-  return row.capabilities;
+  return rows[rowIndexFor(rows, input.databaseVersion)]?.capabilities ?? [];
 }
 
 function isListOf(list: SuppliedCapabilityList, provider: CapabilityProvider): boolean {
@@ -96,16 +100,31 @@ function sameKeys(a: readonly string[], b: readonly string[]): boolean {
   return set.size === new Set(b).size && b.every((key) => set.has(key));
 }
 
+/** The supplied list of database capabilities for the row at `rowIndex`. A target that supplies one list per row of `rows`, oldest first and with the row's keys, as every SQL package does, names each row's list by its position, so a PostgreSQL 17 server gets `postgres17` even when several versions' lists are equal. Otherwise it is the last supplied list equal to the row. */
+function versionListFor(
+  rows: readonly VersionRow[],
+  rowIndex: number,
+  supplied: readonly SuppliedCapabilityList[],
+): SuppliedCapabilityList | undefined {
+  const versionLists = supplied.filter((list) => isListOf(list, DATABASE));
+  const onePerRow =
+    versionLists.length === rows.length &&
+    versionLists.every((list, index) => sameKeys(list.keys, rows[index]?.capabilities ?? []));
+  if (onePerRow) return versionLists[rowIndex];
+  const provided = rows[rowIndex]?.capabilities ?? [];
+  return versionLists.filter((list) => sameKeys(list.keys, provided)).at(-1);
+}
+
 /**
- * The names of the supplied lists a schema inferred from a database includes, as `init` writes them: the first list of database capabilities equal to `provided`, what the database's version provides, then the first list of connection capabilities, which names the connection of the target's driver. Lists of equal keys name the same requirement, so where a target supplies its version lists oldest first, the name is that of the oldest version providing the list. `undefined` when no supplied list equals `provided`, as for a config that supplies no lists.
+ * The names of the supplied lists a schema inferred from a database at `databaseVersion` includes: the supplied list of what the row it reads with provides (see `versionListFor`), then the first supplied list of connection capabilities only. The connection pick depends on supply order: a target supplies one driver list, so the first is it. `undefined` when no supplied list equals the row, as for a config that supplies no lists.
  */
 export function capabilityListsFor(input: {
-  readonly provided: readonly string[];
+  readonly table: CapabilitiesByVersion;
+  readonly databaseVersion: ParsedDatabaseVersion | undefined;
   readonly supplied: readonly SuppliedCapabilityList[];
 }): readonly string[] | undefined {
-  const version = input.supplied.find(
-    (list) => isListOf(list, DATABASE) && sameKeys(list.keys, input.provided),
-  );
+  const rows = rowsOf(input.table);
+  const version = versionListFor(rows, rowIndexFor(rows, input.databaseVersion), input.supplied);
   if (version === undefined) return undefined;
   const connection = input.supplied.find((list) => isListOf(list, CONNECTION));
   return connection === undefined ? [version.name] : [version.name, connection.name];

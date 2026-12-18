@@ -43,11 +43,11 @@ function inferWithTheTarget(
 }
 
 describe('the capabilities block of a contract the PostgreSQL target infers', () => {
-  it('includes the supplied list of what the server provides and the driver list, as init writes them', async () => {
+  it("includes the supplied list of the server's own version and the driver list", async () => {
     const document = await inferWithTheTarget(170002, suppliedByTheFacade);
 
-    expect(document.capabilities).toEqual({ includes: ['postgres15', 'postgresDriver'] });
-    expect(printPsl(document)).toContain('capabilities {\n  +postgres15\n  +postgresDriver\n}');
+    expect(document.capabilities).toEqual({ includes: ['postgres17', 'postgresDriver'] });
+    expect(printPsl(document)).toContain('capabilities {\n  +postgres17\n  +postgresDriver\n}');
   });
 
   it('is absent when the config supplies no lists', async () => {

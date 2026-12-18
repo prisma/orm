@@ -674,7 +674,7 @@ export interface RowsWithoutValueReport {
   /** Whether the field is its model's discriminator, which the contract cannot make optional. */
   readonly discriminator: boolean;
   /** Whether the target's `dataTransform` takes an `invariantId`, so code can run in a migration that starts and ends at the same contract. */
-  readonly invariantDataTransform?: true;
+  readonly dataTransformTakesInvariant?: true;
 }
 
 /** The result of `db update`: a failure is the structured error the command reports. */

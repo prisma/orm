@@ -21,13 +21,17 @@ function inferFrom(serverVersionNumber: number) {
 }
 
 describe('the capabilities block of a contract inferred with this package', () => {
-  it.each([150008, 170002, 180001])(
-    'includes the list of what PostgreSQL %i provides and the driver list, by the names init writes',
-    async (serverVersionNumber) => {
+  it.each([
+    [150008, 'postgres15'],
+    [170002, 'postgres17'],
+    [180001, 'postgres18'],
+    [190000, 'postgres18'],
+  ])(
+    'includes the list of the server version %i, %s, and the driver list, as init names them',
+    async (serverVersionNumber, versionList) => {
       const document = await inferFrom(serverVersionNumber);
 
-      // Every PostgreSQL version's list is the same today, so the first supplied name is written.
-      expect(document.capabilities).toEqual({ includes: ['postgres15', 'postgresDriver'] });
+      expect(document.capabilities).toEqual({ includes: [versionList, 'postgresDriver'] });
     },
   );
 });
