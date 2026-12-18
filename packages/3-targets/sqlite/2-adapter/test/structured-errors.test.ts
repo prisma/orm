@@ -212,6 +212,42 @@ describe('structured error codes', () => {
     });
   });
 
+  it('CONTRACT.INTROSPECTION_UNSUPPORTED on an expression index whose CREATE INDEX statement sqlite_master does not hold', async () => {
+    const driver: SqlControlDriverInstance<'sqlite'> = {
+      familyId: 'sql',
+      targetId: 'sqlite',
+      query: async <Row = Record<string, unknown>>(sql: string) => {
+        if (sql.includes("type = 'index'")) {
+          return { rows: [{ sql: null }] as Row[] };
+        }
+        if (sql.includes('sqlite_master')) {
+          return { rows: [{ name: 't', sql: 'CREATE TABLE t (a TEXT)' }] as Row[] };
+        }
+        if (sql.includes('table_info')) {
+          return {
+            rows: [{ name: 'a', type: 'TEXT', notnull: 0, dflt_value: null, pk: 0 }] as Row[],
+          };
+        }
+        if (sql.includes('index_list')) {
+          return {
+            rows: [{ seq: 0, name: 'i', unique: 0, origin: 'c', partial: 0 }] as Row[],
+          };
+        }
+        if (sql.includes('index_info')) {
+          return { rows: [{ seqno: 0, cid: -2, name: null }] as Row[] };
+        }
+        return { rows: [] as Row[] };
+      },
+      close: async () => {},
+    };
+    const err = await catchAsyncError(() => controlAdapter.introspect(driver));
+    expect(isStructuredError(err)).toBe(true);
+    expect(err).toMatchObject({
+      code: 'CONTRACT.INTROSPECTION_UNSUPPORTED',
+      meta: { index: 'i', sql: null },
+    });
+  });
+
   it('CONTRACT.SIGNATURE_ROW_CORRUPT when signature invariants are not valid JSON', () => {
     const err = catchError(() => decodeSqliteSignatureRow({ invariants: '{not json' }));
     expect(isStructuredError(err)).toBe(true);
