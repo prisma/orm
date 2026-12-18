@@ -4172,8 +4172,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "271abc4191ec8d86",
-    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides."
+    "fingerprint": "50536e0d5da586c2",
+    "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides. Its `orderedIndexTypes` is now read from the index types the target registers as ordered, so it is typed `readonly string[]` rather than `readonly [\"btree\"]`; its value is still `['btree']`."
   },
   {
     "path": "./target/server-version",
@@ -4181,8 +4181,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "91508a933d86b3ba",
-    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0."
+    "fingerprint": "ff7b261038c2d1fe",
+    "reason": "Every PostgreSQL version provides FULL JOIN and RIGHT JOIN, so each version's list gains `db.fullJoin` and `db.rightJoin`, which `outerFullJoin()` and `outerRightJoin()` now require. A version's list cannot change within 8.x, so the keys are added before 8.0. Every PostgreSQL version also keeps a nulls placement on an index column, so each version's list gains `db.indexNullsOrder`, which `nulls` in an index's `sort(...)` requires."
   },
   {
     "path": "./adapter/control",
