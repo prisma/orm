@@ -1,3 +1,5 @@
+import { defineIndexTypes } from '@internal/sql-contract/index-types';
+import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { fixtureInterpreterTypes } from './fixture-codec-descriptors';
@@ -13,9 +15,16 @@ import { unboundTables } from './unbound-tables';
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
 
+const targetWithIndexTypes = {
+  ...postgresTarget,
+  indexTypes: defineIndexTypes()
+    .add('btree', { options: type('object'), ordered: true })
+    .add('gin', { options: type('object') }),
+};
+
 function interpret(schema: string) {
   return interpretSqlContract(schema, {
-    target: postgresTarget,
+    target: targetWithIndexTypes,
     scalarColumnDescriptors: postgresScalarTypeDescriptors,
     authoringContributions: { entityTypes: testEnumEntityContributions, type: {} },
     composedExtensionContracts: new Map(),
@@ -73,5 +82,23 @@ describe('sort(...) in attributes that take plain field lists', () => {
   ${attribute}
 }`);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('sort(...) in an @@index of a registered type', () => {
+  it('builds an ordered column on an ordered type', () => {
+    expect(indexColumns('[sort(userId, Desc)]', ', type: "btree"')).toEqual({
+      columns: [{ name: 'user_id', direction: 'desc' }],
+    });
+  });
+
+  it('refuses the contract when the type has no column order', () => {
+    expect(() => indexColumns('[sort(userId, Desc)]', ', type: "gin"')).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message:
+          'Index "post_idx" of type "gin" orders the column "user_id", but an index of this type has no column order.',
+      }),
+    );
   });
 });
