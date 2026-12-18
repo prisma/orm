@@ -10,7 +10,7 @@ function formatCatalogWarning(
     'pnpm workspace catalog overrides detected — pnpm installs these packages through the catalog, at the version its range resolves to, which may differ from the one init asked for:',
     list,
     `Catalog source: ${workspaceFile}`,
-    'To use the versions init asks for, remove or update the catalog entry, or set catalogMode to manual, then re-run `pnpm install`.',
+    'To use the versions init asks for, replace each `catalog:` reference pnpm saved in package.json with the version init asked for, or set catalogMode to manual and add those packages again at their versions, then run `pnpm install`. Changing catalogMode alone leaves the saved references in place.',
   ].join('\n');
 }
 

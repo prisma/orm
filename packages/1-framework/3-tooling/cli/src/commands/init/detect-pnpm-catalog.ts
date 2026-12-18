@@ -57,7 +57,8 @@ export function detectPnpmCatalogOverrides(
   }
 
   const contents = readFileSync(workspaceFile, 'utf-8');
-  const catalogMode = stripQuotes(/^catalogMode\s*:\s*([^#\s]+)/m.exec(contents)?.[1] ?? 'manual');
+  const setting = /^(['"]?)catalogMode\1\s*:\s*([^#\s]+)/m.exec(contents)?.[2];
+  const catalogMode = setting === undefined ? 'manual' : stripQuotes(setting);
   const catalog = extractCatalogBlock(contents);
   if (catalog === null) {
     return { workspaceFile, catalogMode, entries: [] };

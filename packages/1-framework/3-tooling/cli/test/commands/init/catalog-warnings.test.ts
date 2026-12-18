@@ -80,9 +80,21 @@ describe('buildCatalogWarnings', () => {
     },
   );
 
-  it('reads a quoted catalogMode', () => {
-    workspaceFile(['catalogMode: "prefer"', ...CATALOG]);
+  it.each(['catalogMode: "prefer"', '"catalogMode": prefer', "'catalogMode': 'strict'"])(
+    'reads a quoted catalogMode setting: %s',
+    (setting) => {
+      workspaceFile([setting, ...CATALOG]);
 
-    expect(buildCatalogWarnings(workspace, ASKED)).toHaveLength(1);
+      expect(buildCatalogWarnings(workspace, ASKED)).toHaveLength(1);
+    },
+  );
+
+  it('tells the user to replace the catalog: references pnpm saved', () => {
+    workspaceFile(['catalogMode: prefer', ...CATALOG]);
+
+    const [warning] = buildCatalogWarnings(workspace, ASKED);
+
+    expect(warning).toContain('replace each `catalog:` reference');
+    expect(warning).not.toContain('set catalogMode to manual, then');
   });
 });

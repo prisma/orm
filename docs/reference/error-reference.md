@@ -359,7 +359,7 @@ Maps to init exit code 2 (PRECONDITION). Payload: `packageName`, `installCommand
 
 ### CLI.INIT_TSCONFIG_UPDATED
 
-An `info` diagnostic on a completed `prisma orm init` run: the project already had a `tsconfig.json`, and init merged the compiler options the scaffold needs into it. It sets `resolveJsonModule` to `true`, replacing a `false`, and adds `node` to `types`, keeping the entries already there. It sets `module` to `preserve` and `moduleResolution` to `bundler`, replacing the project's values, unless the project already uses a pair the scaffold typechecks under, which it keeps: `bundler` with `preserve` or `esnext`, or, when `package.json` says `"type": "module"`, `node16` with `node18` or `node20`, or `nodenext` with `nodenext`, `node18` or `node20`. Every other option, and the file's comments and formatting, stay as they were. Payload: none.
+An `info` diagnostic on a completed `prisma orm init` run: the project already had a `tsconfig.json`, and init merged the compiler options the scaffold needs into it. It sets `resolveJsonModule` to `true`, replacing a `false`, and adds `node` to `types`, keeping the entries already there. It sets `module` to `preserve` and `moduleResolution` to `bundler`, replacing the project's values, unless the project already uses a pair the scaffold typechecks under, which it keeps: `bundler` with `preserve` or `esnext`, or, when `package.json` says `"type": "module"`, `node16` with `node18` or `node20`, or `nodenext` with `nodenext`, `node18` or `node20`. Every other option stays as it was, and so do the file's comments and formatting outside the values init replaces; a replaced value, such as the whole `types` array, loses comments inside it. Payload: none.
 
 ### CLI.INIT_USER_ABORTED
 
