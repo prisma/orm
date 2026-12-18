@@ -87,7 +87,7 @@ describe('a write through a filtered collection', () => {
 
   it('upsert() honors the filter, checking the row it inserted or updated', async () => {
     const { users, base, settled } = usersOn(true);
-    base.setNextResults([[adaRow], [{ email: ada.email }]]);
+    base.setNextResults([[], [adaRow], [{ email: ada.email }]]);
 
     const upserted = await users
       .where({ name: 'Ada' })
@@ -101,7 +101,7 @@ describe('a write through a filtered collection', () => {
 
   it('upsert() of a row outside the filter throws and rolls back', async () => {
     const { users, base, settled } = usersOn(true);
-    base.setNextResults([[graceRow], []]);
+    base.setNextResults([[], [graceRow], []]);
 
     await expect(
       users
@@ -109,6 +109,28 @@ describe('a write through a filtered collection', () => {
         .upsert({ create: grace, update: { name: 'Grace' }, conflictOn: ['email'] }),
     ).rejects.toThrow(outsideFilter('upsert()', 'the row'));
     expect(settled).toEqual(['rolled back']);
+  });
+
+  it('upsert() refuses to update an existing row outside the filter, before it writes', async () => {
+    const { users, base, settled } = usersOn(true);
+    base.setNextResults([[{ email: grace.email }], []]);
+
+    await expect(
+      users.where({ name: 'Ada' }).upsert({
+        create: { ...grace, name: 'Ada' },
+        update: { name: 'Ada' },
+        conflictOn: ['email'],
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: expect.objectContaining({ problem: 'existing-row-outside-filter' }),
+      }),
+    );
+    expect({ settled, statements: base.executions.length }).toEqual({
+      settled: ['rolled back'],
+      statements: 2,
+    });
   });
 
   it('is refused on a queryable that cannot open a transaction, before any statement', async () => {

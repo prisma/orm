@@ -2,8 +2,10 @@ import type { Contract } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
+  AndExpr,
   type AnyExpression,
   ColumnRef,
+  LockingClause,
   type ProjectionItem,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
@@ -40,8 +42,9 @@ import { requireRowsThatCanConflict } from './conflict-keys';
 import { CrossJoin } from './cross-join';
 import { DeletedRows } from './deleted-rows';
 import type { ColumnMapping, NodeId } from './edge';
+import { ExistingRowCheck } from './existing-row-check';
 import { FilterCheck } from './filter-check';
-import { FilterData } from './filter-data';
+import { FilterData, keyCondition } from './filter-data';
 import { Find } from './find';
 import { Graph } from './graph';
 import { addIncludeNodes, identityMissing } from './include-nodes';
@@ -373,6 +376,9 @@ export function createAllGraph(
   if (returns === 'rows') {
     requireIdentityColumnsForIncludes(collection);
   }
+  if (returns === 'count') {
+    requireKeysToCheckCountedRows(collection, rows);
+  }
   b.graph.setResult(
     insertRows(b, modelOf(collection), rows, {
       conflict,
@@ -541,6 +547,7 @@ export function upsertGraph(
           conflictColumns.slice(0, 1).map((column) => [column, ColumnRef.of('excluded', column)]),
         );
   const owner = { operation: 'upsert', modelName: collection.modelName };
+  addExistingRowCheck(b, collection, create, conflictColumns, owner);
   const upsert = new Insert(
     [upsertAst(contract, root, create, targeted ? conflictColumns : [], updateSet)],
     owner,
@@ -604,6 +611,82 @@ function addFilterCheck(
   );
   const check = new FilterCheck(ast, mappings, owner, method);
   b.graph.add(check, { keys: new Rows(written, mappings), state: b.graph.stateEdgesFor(check) });
+}
+
+/**
+ * When the collection has a caller's filter, adds the statements that read the row an upsert's conflict values match before the upsert runs, and fail when it exists and is outside the filter. The read locks the row where the contract requires `db.forUpdate`, so another transaction cannot change it before the upsert does.
+ */
+function addExistingRowCheck(
+  b: Builder,
+  collection: DescribeCollectionRowsOptions,
+  create: Readonly<Record<string, unknown>>,
+  conflictColumns: readonly string[],
+  owner: { readonly operation: string; readonly modelName: string },
+): void {
+  const { context, state } = collection;
+  if (!hasCallerFilter(state)) {
+    return;
+  }
+  const { contract } = context;
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  const columns = projectTableColumns(contract, root, conflictColumns);
+  const condition = keyCondition(
+    columns.map((column): ColumnMapping => [column, column]),
+    create,
+  );
+  const read = SelectAst.from(root.tableSource(contract))
+    .withProjection(columns)
+    .withWhere(condition);
+  const existing = hasContractCapability(contract, 'db.forUpdate')
+    ? read.withLocking([LockingClause.of('forUpdate', { of: [root.alias] })])
+    : read;
+  const filtered = selectAstOf(
+    context,
+    model,
+    {
+      ...emptyState(model.tables),
+      filters: state.filters,
+      variantValue: state.variantValue,
+      variantFilter: state.variantFilter,
+    },
+    'identity',
+  );
+  const inside = filtered.withWhere(
+    filtered.where === undefined ? condition : AndExpr.of([filtered.where, condition]),
+  );
+  const check = new ExistingRowCheck(existing, inside, owner);
+  b.graph.add(check, { state: b.graph.stateEdgesFor(check), requires: [] });
+}
+
+/** Refuses a filtered `createAndCount()` of several rows whose keys the database generates on a contract without `db.returning`: the check reads the rows back by their keys, and the database reports a generated key only for a one-row insert. */
+function requireKeysToCheckCountedRows(
+  collection: DescribeCollectionRowsOptions,
+  rows: readonly Readonly<Record<string, unknown>>[],
+): void {
+  const { context, state, modelName } = collection;
+  if (
+    !hasCallerFilter(state) ||
+    rows.length < 2 ||
+    hasContractCapability(context.contract, 'db.returning')
+  ) {
+    return;
+  }
+  const generated = identityColumnsOf(collection).find((column) =>
+    rows.some((row) => row[column] === undefined),
+  );
+  if (generated === undefined) {
+    return;
+  }
+  throw ormError(
+    'ORM.CAPABILITY_MISSING',
+    capabilityUnavailableMessage(
+      `\`createAndCount()\` of several rows through a filtered collection on model "${modelName}"`,
+      ['db.returning'],
+      `It reads the rows back by their keys to check them against the filter, and their key column "${generated}" is generated: without \`db.returning\` the database reports a generated value only for a one-row insert. Give each row its key, or create() each row.`,
+    ),
+    { meta: { capability: 'returning', action: 'createAndCount()' } },
+  );
 }
 
 function builderOf(collection: DescribeCollectionRowsOptions): Builder {

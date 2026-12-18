@@ -84,12 +84,13 @@ describe('a write through a filtered collection checks the rows it wrote against
     expect(asRun(graph).match(/FilterCheck/g)).toHaveLength(1);
   });
 
-  it('upsert() checks the row it inserted or updated by its conflict columns', () => {
+  it('upsert() checks, locking it, that the row its conflict values match is inside the filter, then checks the row it wrote', () => {
     expect(asRun(upsertGraph(usersWhere(), ada, { name: 'Ada' }, ['email']))).toBe(
       lines(
-        'n1 Insert users on conflict (email) do update',
-        "n2 FilterCheck users where name = 'Ada' by (email) for upsert <- Rows n1",
-        'result: n1',
+        'n1 ExistingRowCheck users for update for upsert',
+        'n2 Insert users on conflict (email) do update',
+        "n3 FilterCheck users where name = 'Ada' by (email) for upsert <- Rows n2",
+        'result: n2',
       ),
     );
   });
@@ -107,10 +108,11 @@ describe('a write through a filtered collection checks the rows it wrote against
     };
     expect(asRun(upsertGraph(target, { label: 'a', slug: 'a' }, { label: 'a' }, ['slug']))).toBe(
       lines(
-        'n1 Insert counters on conflict do update',
-        "n2 FilterCheck counters where label = 'a' by (slug) for upsert <- Rows n1",
-        'n3 FindByKeys counters by (slug) for upsert <- Rows n1',
-        'result: n3',
+        'n1 ExistingRowCheck counters for upsert',
+        'n2 Insert counters on conflict do update',
+        "n3 FilterCheck counters where label = 'a' by (slug) for upsert <- Rows n2",
+        'n4 FindByKeys counters by (slug) for upsert <- Rows n2',
+        'result: n4',
       ),
     );
   });

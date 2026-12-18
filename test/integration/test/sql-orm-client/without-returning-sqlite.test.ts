@@ -516,4 +516,36 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       [answersPostInserts],
     );
   });
+
+  it('a write through a filtered collection checks the rows it wrote by key and rolls back a row outside the filter', async () => {
+    await withDatabase(async ({ db, database }) => {
+      await expect(db.User.where({ name: 'Ada' }).create(grace)).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'create()', problem: 'row-outside-filter' },
+      });
+      await expect(
+        db.User.where({ name: 'Ada' }).createAndCount([
+          { id: 1, ...ada },
+          { id: 2, ...grace },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { method: 'createAndCount()', problem: 'row-outside-filter' },
+      });
+      expect(rowsOf(database, 'users')).toEqual([]);
+      expect(await db.User.where({ name: 'Ada' }).create(ada)).toEqual({ id: 1, ...ada });
+    });
+  });
+
+  it('refuses a filtered createAndCount() of several rows whose keys the database generates, before any statement', async () => {
+    await withDatabase(async ({ db, statements }) => {
+      await expect(
+        db.User.where({ name: 'Ada' }).createAndCount([ada, { ...ada, email: 'ada2@example.com' }]),
+      ).rejects.toMatchObject({
+        code: 'ORM.CAPABILITY_MISSING',
+        meta: { capability: 'returning', action: 'createAndCount()' },
+      });
+      expect(statements).toEqual([]);
+    });
+  });
 });
