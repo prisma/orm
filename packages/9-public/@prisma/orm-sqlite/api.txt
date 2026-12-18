@@ -33,6 +33,7 @@
 ./components/runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./config: const capabilityMixins: readonly CapabilityMixin[]
 ./config: const sqlite3_38: readonly ["db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning"]
+./config: const sqlite3_39: readonly ["db.fullJoin", "db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning", "db.rightJoin"]
 ./config: const sqliteDriver: readonly ["conn.interactiveTransactions"]
 ./config: export type FutureCase from @prisma/orm-framework/utils/types
 ./config: export type NonExhaustive from @prisma/orm-framework/utils/types
@@ -50,6 +51,7 @@
 ./contract-builder: const field: SqliteHelpers['field']
 ./contract-builder: const gen: ComposedAuthoringHelpers<typeof sqlFamilyPack, typeof sqlitePackRef, undefined>['gen']
 ./contract-builder: const sqlite3_38: readonly ["db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning"]
+./contract-builder: const sqlite3_39: readonly ["db.fullJoin", "db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning", "db.rightJoin"]
 ./contract-builder: const sqliteDriver: readonly ["conn.interactiveTransactions"]
 ./contract-builder: const type: SqliteHelpers['type']
 ./contract-builder: export autoincrement from @prisma/orm-family-sql/contract-ts/contract-builder

@@ -1495,10 +1495,10 @@
 ./target/runtime: type SqliteContractView<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> = SqlSingleNamespaceView<TContract>
 ./target/runtime: type SqliteIsolationLevel = (typeof sqliteIsolationLevels)[keyof typeof sqliteIsolationLevels]
 ./target/server-version-range: const SQLITE_MIN_VERSION = "3.38"
-./target/server-version-range: const SQLITE_NEWEST_VERSION = "3.38"
+./target/server-version-range: const SQLITE_NEWEST_VERSION = "3.39"
 ./target/server-version-range: type SqliteVersion = typeof SQLITE_MIN_VERSION | typeof SQLITE_NEWEST_VERSION
 ./target/server-version: const SQLITE_VERSION_QUERY = "SELECT sqlite_version()"
-./target/server-version: const sqliteCapabilitiesByVersion: { readonly '3.38': readonly ["db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning"]; }
+./target/server-version: const sqliteCapabilitiesByVersion: { readonly '3.38': readonly ["db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning"]; readonly '3.39': readonly ["db.fullJoin", "db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning", "db.rightJoin"]; }
 ./target/server-version: function readSqliteVersionText(driver: Pick<SqlControlDriverInstance<string>, 'query'>): Promise<string | undefined>
 ./target/sql-utils: function escapeLiteral(value: string): string
 ./target/sql-utils: function quoteIdentifier(identifier: string): string
@@ -1908,7 +1908,7 @@
 ./target: const SQLITE_INTEGER_CODEC_ID: "sqlite/integer@1"
 ./target: const SQLITE_JSON_CODEC_ID: "sqlite/json@1"
 ./target: const SQLITE_MIN_VERSION = "3.38"
-./target: const SQLITE_NEWEST_VERSION = "3.38"
+./target: const SQLITE_NEWEST_VERSION = "3.39"
 ./target: const SQLITE_NOW_EXPRESSION = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 ./target: const SQLITE_REAL_CODEC_ID: "sqlite/real@1"
 ./target: const SQLITE_TEXT_CODEC_ID: "sqlite/text@1"
@@ -1927,7 +1927,7 @@
 ./target: const sqliteBlobColumn: () => ColumnSpec<SqliteBlobCodec, undefined>
 ./target: const sqliteBoolean: SqlDataType<Readonly<Record<string, unknown>>>
 ./target: const sqliteBooleanColumn: () => ColumnSpec<SqliteBooleanCodec, undefined>
-./target: const sqliteCapabilitiesByVersion: { readonly '3.38': readonly ["db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning"]; }
+./target: const sqliteCapabilitiesByVersion: { readonly '3.38': readonly ["db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning"]; readonly '3.39': readonly ["db.fullJoin", "db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.outerReferencesInDerivedTables", "db.returning", "db.rightJoin"]; }
 ./target: const sqliteCharacter: SqlDataType<{ length?: number; }>
 ./target: const sqliteCharacterLengthParams: ObjectType<{ length?: number; }, {}>
 ./target: const sqliteCharacterVarying: SqlDataType<{ length?: number; }>
