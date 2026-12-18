@@ -352,6 +352,7 @@ export const recreateTableStrategy: CallMigrationStrategy = (issues, ctx) => {
     const indexes: SqliteIndexSpec[] = expectedTable.indexes.map((idx) => ({
       name: idx.name,
       columns: idx.columns ?? [],
+      ...(idx.unique ? { unique: true } : {}),
     }));
 
     calls.push(

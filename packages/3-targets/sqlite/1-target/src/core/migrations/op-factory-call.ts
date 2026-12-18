@@ -835,6 +835,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
           this.indexes.map((index) => ({
             name: index.name,
             columns: index.columns.map(writtenIndexColumn),
+            ...(index.unique === true ? { unique: true } : {}),
           })),
         ),
       ],
@@ -993,15 +994,22 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
   readonly tableName: string;
   readonly indexName: string;
   readonly columns: readonly IndexColumn[];
+  readonly unique: boolean;
   readonly label: string;
 
-  constructor(tableName: string, indexName: string, columns: readonly IndexColumn[]) {
+  constructor(
+    tableName: string,
+    indexName: string,
+    columns: readonly IndexColumn[],
+    unique = false,
+  ) {
     super();
     this.tableName = tableName;
     this.indexName = indexName;
     this.columns = columns;
+    this.unique = unique;
     refuseIndexNulls(indexName, columns);
-    this.label = `Create index ${indexName} on ${tableName}`;
+    this.label = `Create ${unique ? 'unique ' : ''}index ${indexName} on ${tableName}`;
     this.freeze();
   }
 
@@ -1025,8 +1033,8 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
     const present = await lowerer.lowerToExecuteRequest(checks.indexPresent());
     return {
       id: this.operationId,
-      label: `Create index ${this.indexName} on ${this.tableName}`,
-      summary: `Creates index ${this.indexName} on ${this.tableName}`,
+      label: this.label,
+      summary: `Creates ${this.unique ? 'unique ' : ''}index ${this.indexName} on ${this.tableName}`,
       operationClass: 'additive',
       target: {
         id: 'sqlite',
@@ -1043,7 +1051,7 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
       execute: [
         step(
           `create index "${this.indexName}"`,
-          buildCreateIndexSql(this.tableName, this.indexName, this.columns),
+          buildCreateIndexSql(this.tableName, this.indexName, this.columns, this.unique),
         ),
       ],
       postcheck: [
@@ -1053,13 +1061,13 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
           present.params,
           expectPresent(`index "${this.indexName}"`),
         ),
-        indexDefinitionCheck(this.tableName, this.indexName, this.columns, false),
+        indexDefinitionCheck(this.tableName, this.indexName, this.columns, this.unique),
       ],
     };
   }
 
   renderTypeScript(): string {
-    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns.map(writtenIndexColumn))} })`;
+    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns.map(writtenIndexColumn))}${this.unique ? ', unique: true' : ''} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {

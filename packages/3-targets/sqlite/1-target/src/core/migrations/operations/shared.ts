@@ -165,6 +165,7 @@ export interface SqliteTableSpec {
 export interface SqliteIndexSpec {
   readonly name: string;
   readonly columns: readonly IndexColumn[];
+  readonly unique?: boolean;
 }
 
 /**

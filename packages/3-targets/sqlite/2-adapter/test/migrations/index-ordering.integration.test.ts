@@ -42,6 +42,7 @@ function postContract(
   seed: string,
   indexes: Readonly<Record<string, readonly IndexColumn[]>>,
   score: StorageColumn = integer,
+  unique: ReadonlySet<string> = new Set(),
 ): Contract<SqlStorage> {
   return {
     target: 'sqlite',
@@ -61,7 +62,7 @@ function postContract(
                 indexes: Object.entries(indexes).map(([name, columns]) => ({
                   name,
                   columns,
-                  unique: false,
+                  unique: unique.has(name),
                 })),
                 foreignKeys: [],
               },
@@ -84,6 +85,15 @@ const orderedWithScoreDefault = postContract('ordered-score-default', ORDERED, {
   ...integer,
   default: { kind: 'literal', value: '0' },
 });
+
+const UNIQUE_MIXED = new Set(['Post_mixed_idx']);
+const uniqueOrdered = postContract('unique-ordered', ORDERED, integer, UNIQUE_MIXED);
+const uniqueOrderedWithScoreDefault = postContract(
+  'unique-ordered-score-default',
+  ORDERED,
+  { ...integer, default: { kind: 'literal', value: '0' } },
+  UNIQUE_MIXED,
+);
 
 const STORED_ORDERED = [
   { name: 'Post_asc_idx', sql: 'CREATE INDEX "Post_asc_idx" ON "Post" ("score" ASC)' },
@@ -209,6 +219,45 @@ describe('ordered index columns on SQLite', { timeout: timeouts.databaseOperatio
       stored: STORED_ORDERED,
       verified: true,
       planAgain: 0,
+    });
+  });
+
+  it('creates a unique ordered index that refuses a duplicate row, verifies, and stays unique through a table recreation', async () => {
+    testDb = await createTestDatabase();
+    await planAndApply(uniqueOrdered);
+    const created = {
+      stored: (await storedIndexes()).filter((row) => row['name'] === 'Post_mixed_idx'),
+      verified: await verify(uniqueOrdered),
+      planAgain: (await plan(uniqueOrdered)).operations.length,
+    };
+    const applied = await planAndApply(uniqueOrderedWithScoreDefault);
+    await testDb.driver.query(
+      'INSERT INTO "Post" ("id", "userId", "createdAt", "score") VALUES (1, 1, 1, 1)',
+    );
+    await expect(
+      testDb.driver.query(
+        'INSERT INTO "Post" ("id", "userId", "createdAt", "score") VALUES (2, 1, 1, 1)',
+      ),
+    ).rejects.toThrow('UNIQUE constraint failed');
+    expect({
+      created,
+      applied,
+      verified: await verify(uniqueOrderedWithScoreDefault),
+      withoutUnique: await verify(orderedWithScoreDefault),
+    }).toEqual({
+      created: {
+        stored: [
+          {
+            name: 'Post_mixed_idx',
+            sql: 'CREATE UNIQUE INDEX "Post_mixed_idx" ON "Post" ("userId", "createdAt" DESC, "score" ASC)',
+          },
+        ],
+        verified: true,
+        planAgain: 0,
+      },
+      applied: ['Recreate table Post'],
+      verified: true,
+      withoutUnique: ['index:Post_mixed_idx'],
     });
   });
 });

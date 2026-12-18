@@ -19,12 +19,12 @@ const ORDERED: readonly IndexColumn[] = [
 
 const integer = { dataType: 'sqlite/integer', codecId: 'sqlite/integer@1', nullable: false };
 
-function exactIndex(name: string, columns: readonly IndexColumn[]): IndexInput {
+function exactIndex(name: string, columns: readonly IndexColumn[], unique = false): IndexInput {
   return {
     columns,
     naming: { kind: 'exact', name },
     where: undefined,
-    unique: false,
+    unique,
     type: undefined,
     options: undefined,
   };
@@ -75,6 +75,9 @@ async function statements(planned: ReturnType<typeof plan>): Promise<string[]> {
 }
 
 const ORDERED_SQL = 'CREATE INDEX "item_abc_idx" ON "item" ("a", "b" DESC, "c" ASC)';
+const UNIQUE_SQL = 'CREATE UNIQUE INDEX "item_abc_idx" ON "item" ("a", "b" DESC, "c" ASC)';
+const ITEM_DDL =
+  'CREATE TABLE "item" ("id" INTEGER PRIMARY KEY, "a" INTEGER, "b" INTEGER, "c" INTEGER)';
 
 describe('SQLite planner with ordered index columns', () => {
   const ordered = withItem('b', item([exactIndex('item_abc_idx', ORDERED)]));
@@ -89,9 +92,7 @@ describe('SQLite planner with ordered index columns', () => {
     const sql = await statements(planned);
     const db = new DatabaseSync(':memory:');
     try {
-      db.exec(
-        'CREATE TABLE "item" ("id" INTEGER PRIMARY KEY, "a" INTEGER, "b" INTEGER, "c" INTEGER)',
-      );
+      db.exec(ITEM_DDL);
       for (const statement of sql) db.exec(statement);
       expect({
         sql,
@@ -129,9 +130,7 @@ describe('SQLite planner with ordered index columns', () => {
     const sql = await statements(planned);
     const db = new DatabaseSync(':memory:');
     try {
-      db.exec(
-        'CREATE TABLE "item" ("id" INTEGER PRIMARY KEY, "a" INTEGER, "b" INTEGER, "c" INTEGER)',
-      );
+      db.exec(ITEM_DDL);
       db.exec('CREATE INDEX "item_idx" ON "item" ("a")');
       for (const statement of sql) db.exec(statement);
       expect(
@@ -152,6 +151,68 @@ describe('SQLite planner with ordered index columns', () => {
       ),
     ).toThrow(
       'Index "item_a_idx" orders nulls in column "a", but SQLite cannot order nulls in an index.',
+    );
+  });
+});
+
+describe('SQLite planner with a unique ordered index', () => {
+  const unique = withItem('b', item([exactIndex('item_abc_idx', ORDERED, true)]));
+
+  it('creates a unique index that refuses a duplicate row and passes its postcheck', async () => {
+    const planned = plan(sqliteContractToSchema(withItem('a', item([])), sqliteTestTypes), unique);
+    const operations = await Promise.all(planned.operations);
+    const db = new DatabaseSync(':memory:');
+    try {
+      db.exec(ITEM_DDL);
+      for (const op of operations) for (const step of op.execute) db.exec(step.sql);
+      const definition = operations
+        .flatMap((op) => op.postcheck)
+        .find((check) => check.description.includes('covers'));
+      expect({
+        sql: operations.flatMap((op) => op.execute.map((step) => step.sql)),
+        postcheck: Object.values(db.prepare(definition?.sql ?? 'SELECT 0').get() ?? {}),
+        source: compact(planned.renderTypeScript(workspaceMigrationModule.sqlite)).includes(
+          'this.createIndex({table:"item",index:"item_abc_idx",columns:["a",{name:"b",direction:"desc"},{name:"c",direction:"asc"}],unique:true})',
+        ),
+      }).toEqual({ sql: [UNIQUE_SQL], postcheck: [1], source: true });
+      db.exec('INSERT INTO "item" ("id", "a", "b", "c") VALUES (1, 1, 1, 1)');
+      expect(() => db.exec('INSERT INTO "item" ("id", "a", "b", "c") VALUES (2, 1, 1, 1)')).toThrow(
+        'UNIQUE constraint failed',
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  it('creates the unique index again when it recreates the table', async () => {
+    const planned = plan(
+      sqliteContractToSchema(
+        withItem('a', item([exactIndex('item_abc_idx', ORDERED, true)])),
+        sqliteTestTypes,
+      ),
+      withItem(
+        'b',
+        item([exactIndex('item_abc_idx', ORDERED, true)], { kind: 'literal', value: 0 }),
+      ),
+    );
+    expect({
+      sql: (await statements(planned)).includes(UNIQUE_SQL),
+      source: compact(planned.renderTypeScript(workspaceMigrationModule.sqlite)).includes(
+        'indexes:[{name:"item_abc_idx",columns:["a",{name:"b",direction:"desc"},{name:"c",direction:"asc"}],unique:true}]',
+      ),
+    }).toEqual({ sql: true, source: true });
+  });
+
+  it('keeps the index unique when it replaces an index whose name differs only in case', async () => {
+    const planned = plan(
+      sqliteContractToSchema(
+        withItem('a', item([exactIndex('item_idx', ['a'], true)])),
+        sqliteTestTypes,
+      ),
+      withItem('b', item([exactIndex('Item_Idx', ORDERED, true)])),
+    );
+    expect(await statements(planned)).toContain(
+      'CREATE UNIQUE INDEX "Item_Idx" ON "item" ("a", "b" DESC, "c" ASC)',
     );
   });
 });

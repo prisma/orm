@@ -439,8 +439,9 @@ export abstract class SqliteMigration<
     readonly table: string;
     readonly index: string;
     readonly columns: readonly IndexColumn[];
+    readonly unique?: boolean;
   }): Promise<Op> {
-    return new CreateIndexCall(options.table, options.index, options.columns).toOp(
+    return new CreateIndexCall(options.table, options.index, options.columns, options.unique).toOp(
       this.controlAdapterFor('createIndex'),
     );
   }
