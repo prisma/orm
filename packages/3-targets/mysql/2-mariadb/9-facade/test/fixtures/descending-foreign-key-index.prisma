@@ -1,0 +1,14 @@
+// use prisma-8
+
+model Post {
+  id       Int       @id
+  comments Comment[]
+}
+
+model Comment {
+  id     Int  @id
+  postId Int
+  post   Post @relation(fields: [postId], references: [id], map: "Comment_postId_fkey")
+
+  @@index([sort(postId, Desc)], map: "Comment_postId_desc_idx")
+}

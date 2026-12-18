@@ -326,6 +326,63 @@ describe('MysqlMigrationPlanner', () => {
     );
   });
 
+  it('creates an ordered index with a new table and on an existing table, and writes its columns into the migration', async () => {
+    const ordered = {
+      ...user,
+      columns: { ...user.columns, createdAt: int, score: int },
+      indexes: [
+        {
+          columns: [
+            'email',
+            { name: 'createdAt', direction: 'desc' },
+            { name: 'score', direction: 'asc' },
+          ],
+          name: 'User_ordered_idx',
+        },
+      ],
+    };
+    const from = contractOf(A, {
+      User: { ...user, columns: { ...user.columns, createdAt: int, score: int } },
+    });
+    const to = contractOf(B, { User: ordered });
+    const added = plan(from, to);
+    const createIndexSql =
+      'CREATE INDEX `User_ordered_idx` ON `User` (`email`, `createdAt` DESC, `score` ASC)';
+    expect({
+      created: (await sqlOf(plan(null, to))).filter(({ id }) => id.startsWith('index.')),
+      added: await sqlOf(added),
+      source:
+        added.kind === 'success' &&
+        added.plan
+          .renderTypeScript(workspaceMigrationModule.mysql)
+          .includes(
+            [
+              'this.createIndex({ table: "User", index: "User_ordered_idx", columns: [',
+              '        "email",',
+              '        { name: "createdAt", direction: "desc" },',
+              '        { name: "score", direction: "asc" },',
+              '      ] })',
+            ].join('\n'),
+          ),
+    }).toEqual({
+      created: [{ id: 'index.User.User_ordered_idx', sql: [createIndexSql] }],
+      added: [{ id: 'index.User.User_ordered_idx', sql: [createIndexSql] }],
+      source: true,
+    });
+  });
+
+  it('refuses an index column that orders nulls', () => {
+    const to = contractOf('to', {
+      User: {
+        ...user,
+        indexes: [{ columns: [{ name: 'email', nulls: 'first' }], name: 'User_email_idx' }],
+      },
+    });
+    expect(() => plan(contractOf('from', { User: user }), to)).toThrow(
+      'Index "User_email_idx" orders nulls in column "email", but MySQL and MariaDB cannot order nulls in an index.',
+    );
+  });
+
   it('adds a column with a default through the lowerer', async () => {
     const from = contractOf('from', { User: user });
     const to = contractOf('to', {

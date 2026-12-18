@@ -3587,7 +3587,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b8176d6a7f98d5d7",
+    "fingerprint": "240a60e1b568befd",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3596,7 +3596,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "b8176d6a7f98d5d7",
+    "fingerprint": "240a60e1b568befd",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3605,7 +3605,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1cdbf948fe331277",
+    "fingerprint": "eeb05f24a8b5e3f3",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3614,7 +3614,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1cdbf948fe331277",
+    "fingerprint": "eeb05f24a8b5e3f3",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3623,7 +3623,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1cdbf948fe331277",
+    "fingerprint": "eeb05f24a8b5e3f3",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3632,7 +3632,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "68f10f74650e3850",
+    "fingerprint": "c2bf24150bc8b86a",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3641,7 +3641,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "68f10f74650e3850",
+    "fingerprint": "c2bf24150bc8b86a",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3650,7 +3650,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "68f10f74650e3850",
+    "fingerprint": "c2bf24150bc8b86a",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3659,7 +3659,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "94ef5aff0c550cfe",
+    "fingerprint": "845a33d3d95ee81b",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3668,7 +3668,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "94ef5aff0c550cfe",
+    "fingerprint": "845a33d3d95ee81b",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3677,7 +3677,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7a9366d5a557268c",
+    "fingerprint": "405253e092c2990e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3686,7 +3686,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7113127977a8e596",
+    "fingerprint": "918a7d240829b45e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3695,7 +3695,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7113127977a8e596",
+    "fingerprint": "918a7d240829b45e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3704,7 +3704,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "35ad1db5a045984a",
+    "fingerprint": "cb84fb8fc884b70e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3713,7 +3713,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1cdbf948fe331277",
+    "fingerprint": "eeb05f24a8b5e3f3",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3722,7 +3722,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1cdbf948fe331277",
+    "fingerprint": "eeb05f24a8b5e3f3",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3731,7 +3731,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "1cdbf948fe331277",
+    "fingerprint": "eeb05f24a8b5e3f3",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3740,7 +3740,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "68f10f74650e3850",
+    "fingerprint": "c2bf24150bc8b86a",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3749,7 +3749,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "68f10f74650e3850",
+    "fingerprint": "c2bf24150bc8b86a",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3758,7 +3758,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "68f10f74650e3850",
+    "fingerprint": "c2bf24150bc8b86a",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3767,7 +3767,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "94ef5aff0c550cfe",
+    "fingerprint": "845a33d3d95ee81b",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3776,7 +3776,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "94ef5aff0c550cfe",
+    "fingerprint": "845a33d3d95ee81b",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3785,7 +3785,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7a9366d5a557268c",
+    "fingerprint": "405253e092c2990e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3794,7 +3794,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7113127977a8e596",
+    "fingerprint": "918a7d240829b45e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3803,7 +3803,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7113127977a8e596",
+    "fingerprint": "918a7d240829b45e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -3812,7 +3812,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "35ad1db5a045984a",
+    "fingerprint": "cb84fb8fc884b70e",
     "reason": "signSpaces returns { outcomes, removedSignatures } in place of the array of outcomes, the shape the migration runner's result has, so the leftover signatures it removed cannot be lost when the outcomes are copied; a family implements it and a caller reads it as that object."
   },
   {
@@ -4073,8 +4073,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "a689ee75dc4b2803",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -4082,8 +4082,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "a689ee75dc4b2803",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target",
@@ -4307,7 +4307,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "94ef5aff0c550cfe",
+    "fingerprint": "845a33d3d95ee81b",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -4379,7 +4379,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7113127977a8e596",
+    "fingerprint": "918a7d240829b45e",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -4730,8 +4730,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "a689ee75dc4b2803",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/migration",
@@ -4739,8 +4739,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "a689ee75dc4b2803",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "041be8c886fac239",
+    "reason": "`CreateIndexCall`'s `columns` is `readonly IndexColumn[]` where it was `readonly string[]`, so MySQL and MariaDB create an index column with `DESC` or `ASC`; code that reads its columns as strings has to read each column's name with `indexColumnName`; see upgrade-instructions/pending/index-call-columns. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
     "path": "./target/migration",
@@ -4856,7 +4856,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "94ef5aff0c550cfe",
+    "fingerprint": "845a33d3d95ee81b",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {
@@ -4883,7 +4883,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "7113127977a8e596",
+    "fingerprint": "918a7d240829b45e",
     "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
   },
   {

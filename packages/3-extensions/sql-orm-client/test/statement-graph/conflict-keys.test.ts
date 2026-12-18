@@ -7,6 +7,7 @@ import { createCollectionTables } from '../../src/collection-tables';
 import {
   conflictKeysOf,
   requireRowsThatCanConflict,
+  resolveConflict,
   rowThatCannotConflict,
 } from '../../src/statement-graph/conflict-keys';
 import { createRowsOf } from '../../src/statement-graph/storage-rows';
@@ -29,6 +30,32 @@ describe('conflictKeysOf', () => {
       conflictKeysOf(context.contract, 'public', 'users', onConflict, conflictColumns),
     ).toEqual(keys);
   });
+});
+
+describe('resolveConflict', () => {
+  it.each([
+    ['skip', 'skip on any unique key of the table'],
+    ['connect', 'connect on the primary key'],
+  ] as const)(
+    'refuses an empty conflictOn with %s, saying what leaving it out does',
+    (onConflict, omitted) => {
+      expect(() =>
+        resolveConflict(
+          context.contract,
+          { action: 'create()', modelName: 'User', meta: {} },
+          'public',
+          { onConflict, conflictOn: [] },
+          ['skip', 'connect'],
+          undefined,
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'ORM.ARGUMENT_INVALID',
+          message: `create() on model "User" takes no empty conflictOn. Leave conflictOn out to ${omitted}, or name the fields of one key: ['id'], ['email'].`,
+        }),
+      );
+    },
+  );
 });
 
 const invitedBy = [['invited_by_id']];

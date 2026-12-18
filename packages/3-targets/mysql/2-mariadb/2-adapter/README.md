@@ -14,7 +14,7 @@ Builds MySQL's control adapter ([`@internal/adapter-mysql`](../../1-mysql/2-adap
 
 ## Responsibilities
 
-- **Catalog reader** (`src/core/migrations/catalog.ts`): reads indexes with `NULL AS expression`, since MariaDB has no functional indexes and no `STATISTICS.EXPRESSION` column, and converts each column row:
+- **Catalog reader** (`src/core/migrations/catalog.ts`): reads indexes with `NULL AS expression`, since MariaDB has no functional indexes and no `STATISTICS.EXPRESSION` column, and with `STATISTICS.COLLATION`, which MariaDB reports as `D` for a descending index column as MySQL does; it converts each column row:
   - the display width of `tinyint`, `smallint`, `mediumint`, `int` and `bigint` is removed, keeping `unsigned`: `int(11)` reads as `int` and `int(10) unsigned` as `int unsigned`. A signed `tinyint(1)` and a `zerofill` column keep their width, as MySQL 8.4 prints them; MySQL 8.4 prints `tinyint(1) unsigned` as `tinyint unsigned`, and so does the reader;
   - a default MariaDB reports as the text `NULL` is no default;
   - a quoted literal default is unquoted, with `''` and backslash escapes read as MariaDB reads them, so `'it''s'` is `it's`;

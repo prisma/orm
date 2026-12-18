@@ -49,7 +49,7 @@ describe('telemetry POST /events', () => {
   });
 
   afterEach(async () => {
-    await db.runtime().close();
+    await db.close();
   });
 
   async function postEvent(payload: unknown): Promise<Response> {

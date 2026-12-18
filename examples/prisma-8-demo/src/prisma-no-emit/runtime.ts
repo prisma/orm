@@ -22,7 +22,7 @@ export async function connectClient(
   if (orm === undefined) {
     throw new MissingNamespaceError('public', 'ORM client');
   }
-  return { runtime, orm };
+  return { runtime, orm, close: () => client.close() };
 }
 
 export type NoEmitOrm = Awaited<ReturnType<typeof connectClient>>['orm'];

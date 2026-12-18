@@ -4172,7 +4172,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "42185562236175a9",
+    "fingerprint": "271abc4191ec8d86",
     "reason": "The type names renamed during the release candidates are removed from the target's `type` namespace: `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar`, `VarBit` and `sql.String`. Write `Int2`, `Int8Number`, `NumericString`, `NumericBigInt`, `Float4`, `Varchar`, `Varbit` and `sql.Varchar`; see \"removed-renamed-type-names\" in the upgrade guides."
   },
   {

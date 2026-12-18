@@ -21,7 +21,7 @@ Four slices. A stack of three takes ordering from the contract and the Postgres 
    - **Outcome:** MySQL, MariaDB and SQLite plan, apply, introspect and verify an index with `direction`.
    - **Builds on:** slice 1's contract column shape and `SqlIndexIR` ordering.
    - **Hands to:** every SQL target honours `direction`, which is what slice 3 needs before authoring can expose it.
-   - **Focus:** DDL rendering and introspection (`information_schema.STATISTICS.COLLATION`, `PRAGMA index_xinfo`) in the three targets. `nulls` is not reachable on these targets, because no contract for them can require `db.indexNullsOrder`.
+   - **Focus:** DDL rendering and introspection (`information_schema.STATISTICS.COLLATION`, `PRAGMA index_xinfo`) in the three targets. `nulls` is not reachable on these targets, because no contract for them can require `db.indexNullsOrder`. Found during the slice: for a foreign key whose only index is descending, MySQL 8.4 adds its own ascending index beside it (MariaDB 10.11 uses the descending one); introspection hides InnoDB's index, so `db verify` shows no drift on either. A unique index with a descending column is introspected as a unique index, not a unique constraint. SQLite introspection has thrown on expression indexes since slice 1 added a column-shape check to `SqlIndexIR`; the operator moved the fix to a separate PR (#31477), which merged first; this slice reads its expression check from `PRAGMA index_xinfo` key columns. Found in PR review: SQLite created `@@index(..., unique: true)` without `UNIQUE` (already so for unordered columns), and this slice passes the uniqueness through. Left as a follow-up: on MySQL, dropping a foreign key whose only index is descending leaves InnoDB's own index behind.
 
 3. **Slice `authoring`**
    - **Outcome:** users write `sort(...)` in PSL `@@index` and TS `index()`, and `contract infer` and the PSL printer write it back.
@@ -34,8 +34,8 @@ Four slices. A stack of three takes ordering from the contract and the Postgres 
 - **Slice `prisma7-sort`**
   - **Outcome:** a Prisma 7 schema with `sort:` on `@@index`, `@@unique` or `@unique` imports with `direction` and verifies against the database Prisma 7 created.
   - **Builds on:** slice 1's contract column shape and Postgres introspection.
-  - **Hands to:** nothing downstream.
-  - **Focus:** `packages/2-sql-family/2-authoring/contract-prisma7`. `length:` and `sort:` on `@id`/`@@id` stay refused. The importer reads Postgres only, so the transitional constraint on authoring surfaces is met once slice 1 lands.
+  - **Hands to:** nothing downstream. One shared detail for slice `authoring`: `Prisma7TargetBinding` gained `orderedIndexTypes` (the Postgres binding lists `btree`), which the source uses to refuse `sort:` on an index type with no column order; once the index-type registry has the `ordered` flag, the binding can take the list from it.
+  - **Focus:** `packages/2-sql-family/2-authoring/contract-prisma7`. `length:` and `sort:` on `@id`/`@@id` stay refused. The importer reads Postgres only, so the transitional constraint on authoring surfaces is met once slice 1 lands. Added in the slice spec, from running `prisma@7.10.0`: Prisma 7 accepts `sort:` on `Gin`, `Gist`, `SpGist` and `Brin` indexes and generates SQL Postgres refuses, so the source refuses `sort:` on any index type outside the binding's `orderedIndexTypes`.
 
 ## Dependencies (external)
 

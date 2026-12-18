@@ -20,7 +20,7 @@ Prisma 8 separates `family → target → adapter → driver`. For D1 we add a s
 - **Adapter SQL generation** (`packages/3-targets/sqlite/2-adapter/src/core/adapter.ts`). Pure SQL rendering, no runtime coupling, no Node-specific imports. D1 understands this SQL as-is.
 - **Codecs and column types** (`codecs.ts`, `column-types.ts`).
 - **PSL type mappings** (`control-mutation-defaults.ts` from PR #341) — maps PSL scalars to SQLite native types; identical for D1.
-- **Schema introspection** (`control-adapter.ts` from PR #341). Uses `SELECT FROM sqlite_master` plus read-only PRAGMAs (`table_info`, `foreign_key_list`, `index_list`, `index_info`), all of which D1 honors as regular queries.
+- **Schema introspection** (`control-adapter.ts` from PR #341). Uses `SELECT FROM sqlite_master` plus read-only PRAGMAs (`table_info`, `foreign_key_list`, `index_list`, `index_xinfo`), all of which D1 honors as regular queries.
 - **Migration planner + DDL builders** (`planner.ts`, `planner-ddl-builders.ts`, `statement-builders.ts` from PR #341). The planner takes a contract and a schema IR and produces operations; it never touches the driver. DDL builders emit pure SQL strings.
 - **Default parsing** (`readSqliteDefault`).
 - **Prisma's own tables** `prisma_signatures`, `prisma_config` and `prisma_ledger` — created by the SQLite target's `_prisma` contract space; their migration uses SQLite's JSON functions and the `->` operator (SQLite 3.38), which D1 supports.

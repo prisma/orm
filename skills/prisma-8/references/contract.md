@@ -184,10 +184,10 @@ model Post {
 }
 ```
 
-- PostgreSQL creates an index with the direction and nulls placement you wrote, and `db verify` compares them with the database. MySQL, MariaDB and SQLite refuse to plan an index with any `sort(...)` column.
-- The contract keeps what you wrote, so writing `sort(x, Asc)` where you had `x` changes a wire-named index's name, and the migration renames it.
+- PostgreSQL creates an index with the direction and nulls placement you wrote, and `db verify` compares them with the database. MySQL, MariaDB and SQLite create an index with the direction you wrote, `DESC` or `ASC`, and `db verify` compares it with the database. They cannot order nulls in an index, so planning a migration for them refuses a `sort(...)` with `nulls:`.
+- The contract keeps what you wrote, so writing `sort(x, Asc)` where you had `x` changes a wire-named index's name. On PostgreSQL the migration renames the index; on MySQL, MariaDB and SQLite it creates an index under the new name and drops the old one.
 - `sort(...)` works only in `@@index`. `@@unique` and `@@id` take plain fields, so a unique ordered index is written `@@index(..., unique: true)`, as `posts_published_latest` above.
-- A plain, non-unique `@@index` on exactly a foreign key's columns, in the foreign key's order, replaces the index the foreign key would derive, whatever the direction or nulls placement of its columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`.
+- A plain, non-unique `@@index` on exactly a foreign key's columns, in the foreign key's order, replaces the index the foreign key would derive, whatever the direction or nulls placement of its columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`. On MySQL, InnoDB still adds its own ascending index on `authorId` for the foreign key, named after the foreign key, and `db verify` does not report it. MariaDB uses the descending index for the foreign key and adds none.
 
 `name:` declares a wire-named index (physical name `<name>_<8-hex hash>`, renames plan as `ALTER INDEX … RENAME`); `map:` adopts an exact physical name verbatim (for infer-captured objects — combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint). An `expression:` requires `name:` or `map:`. The TS builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 

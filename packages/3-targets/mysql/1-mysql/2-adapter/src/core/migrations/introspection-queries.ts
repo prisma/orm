@@ -22,7 +22,7 @@ const COLUMNS = `SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name,
 
 const INDEXES = `SELECT TABLE_NAME AS table_name, INDEX_NAME AS index_name,
     NON_UNIQUE AS non_unique, SEQ_IN_INDEX AS seq_in_index,
-    COLUMN_NAME AS column_name, EXPRESSION AS expression
+    COLUMN_NAME AS column_name, EXPRESSION AS expression, COLLATION AS collation
   FROM information_schema.STATISTICS
   WHERE TABLE_SCHEMA = DATABASE()
   ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX`;

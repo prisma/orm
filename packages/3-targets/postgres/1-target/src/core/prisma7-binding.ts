@@ -122,6 +122,7 @@ export const prisma7PostgresBinding = {
     SpGist: 'spgist',
     Brin: 'brin',
   },
+  orderedIndexTypes: ['btree'],
   /** `NAMEDATALEN - 1`. */
   identifierMaxBytes: 63,
   defaultConstraintNames: { primaryKey: defaultPrimaryKeyName, foreignKey: defaultForeignKeyName },

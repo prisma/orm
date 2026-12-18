@@ -126,7 +126,7 @@ describe('ports/prisma/functional/issues-TML-1664-unknown-enum-value-read-error'
         const contract = base;
 
         const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
-        const runtime = await db.connect();
+        await db.connect();
         try {
           let caughtError: unknown;
           try {
@@ -140,7 +140,7 @@ describe('ports/prisma/functional/issues-TML-1664-unknown-enum-value-read-error'
             "Value 'UNKNOWN_TO_PRISMA' not found in enum 'Status'",
           );
         } finally {
-          await runtime.close();
+          await db.close();
         }
       }),
     timeouts.spinUpPpgDev,

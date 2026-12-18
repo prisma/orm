@@ -20,6 +20,7 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
   InteractiveTransactionsListed,
@@ -126,8 +127,8 @@ export interface SqliteClient<
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends SqliteQueryMembers<TContract, TCollections>,
     SqliteStaticMembers<TContract> {
-  connect(bindingInput?: { readonly path: string }): Promise<Runtime>;
-  runtime(): Runtime;
+  connect(bindingInput?: { readonly path: string }): Promise<ClientRuntime>;
+  runtime(): ClientRuntime;
   transaction<R>(
     fn: SqliteTransactionCallback<TContract, TCollections, R>,
     options?: SqliteTransactionOptions,
@@ -251,13 +252,14 @@ export default function sqlite<
   }: SqliteStaticContext<TContract> = buildSqliteStaticContext<TContract>(contract, context, stack);
 
   let runtimeInstance: Runtime | undefined;
-  let runtimeDriver: { connect(binding: unknown): Promise<void> } | undefined;
+  let runtimeDriver:
+    | { connect(binding: unknown): Promise<void>; close(): Promise<void> }
+    | undefined;
   let driverConnected = false;
   let connectPromise: Promise<void> | undefined;
   let closePromise: Promise<void> | undefined;
   let backgroundConnectError: unknown;
   let closed = false;
-  let ownedDispose: (() => Promise<void>) | undefined;
 
   const closedError = () =>
     sqliteError('DRIVER.NOT_CONNECTED', 'SQLite client is closed', {
@@ -298,7 +300,6 @@ export default function sqlite<
     const driverDescriptor = stack.driver;
 
     const driver = driverDescriptor.create();
-    ownedDispose = () => driver.close();
     runtimeDriver = driver;
     if (binding !== undefined) {
       void connectDriver(binding).catch(() => undefined);
@@ -440,9 +441,10 @@ export default function sqlite<
     close(): Promise<void> {
       if (closePromise) return closePromise;
       closed = true;
+      const runtimeClosing = runtimeInstance?.close();
       closePromise = (async () => {
-        await connectPromise?.catch(() => undefined);
-        await ownedDispose?.();
+        await Promise.all([runtimeClosing, connectPromise?.catch(() => undefined)]);
+        await runtimeDriver?.close();
       })();
       return closePromise;
     },
