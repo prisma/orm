@@ -920,7 +920,7 @@ type IsExpressionIndex<Constraint> = [Constraint] extends [{ readonly fields?: i
     : false
   : true;
 
-type IndexElements<Definition, ModelName extends ModelNames<Definition>, Constraint> =
+type BuiltIndexElements<Definition, ModelName extends ModelNames<Definition>, Constraint> =
   IsExpressionIndex<Constraint> extends true
     ? { readonly expression: string }
     : { readonly columns: IndexColumns<Definition, ModelName, Constraint> };
@@ -945,7 +945,7 @@ type BuiltDeclaredIndexOf<
   ModelName extends ModelNames<Definition>,
   Constraint,
 > = IndexNaming<Definition, ModelName, Constraint> &
-  IndexElements<Definition, ModelName, Constraint> & {
+  BuiltIndexElements<Definition, ModelName, Constraint> & {
     readonly unique: IndexUnique<Constraint>;
   } & IndexPredicate<Constraint> &
   IndexMethod<Definition, ModelName, Constraint>;
