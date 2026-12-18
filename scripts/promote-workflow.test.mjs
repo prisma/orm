@@ -24,7 +24,7 @@ function read(file) {
 // Runs the move step against a stand-in registry client that logs its calls. `latest` gives a
 // package's current latest; `missing` lists name@version the registry lacks; `failing` lists
 // name@version whose move of latest fails; `unticked` lists packages whose trusted publisher
-// refuses every tag move.
+// refuses every tag change; `removalFails` lists packages whose throwaway tag cannot be removed.
 function runMove(
   plan,
   {
@@ -32,6 +32,7 @@ function runMove(
     missing = [],
     failing = [],
     unticked = [],
+    removalFails = [],
     allowDowngrade = false,
     lookupFailsOnce = [],
   } = {},
@@ -57,6 +58,7 @@ function runMove(
         '  echo 0.0.0; exit 0',
         'fi',
         `for u in ${list(unticked)}; do [ "$1" = dist-tag ] && [ "\${3%@*}" = "$u" ] && exit 1; done`,
+        `for r in ${list(removalFails)}; do [ "$2" = rm ] && [ "$3" = "$r" ] && exit 1; done`,
         `for f in ${list(failing)}; do [ "$f" = "$3" ] && [ "$4" = latest ] && exit 1; done`,
         'exit 0',
         '',
@@ -193,8 +195,15 @@ describe('the permission check before any move', () => {
     assert.deepEqual(result.moves, []);
     assert.match(
       result.log,
-      /npm refused a tag move on: @prisma\/orm-b @prisma\/orm-c\. Nothing moved\. Tick "Allow npm dist-tag"/,
+      /npm refused a tag change on: @prisma\/orm-b @prisma\/orm-c\. Nothing moved\..*tick "Allow npm dist-tag"/,
     );
+  });
+
+  it('treats a throwaway tag it cannot remove as a refusal, since an add of a tag already there writes nothing', () => {
+    const result = runMove(plan, { removalFails: ['@prisma/orm-a'] });
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(result.moves, []);
+    assert.match(result.log, /npm refused a tag change on: @prisma\/orm-a\. Nothing moved/);
   });
 });
 

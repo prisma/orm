@@ -544,16 +544,15 @@ jobs:
           # proves the permission first, by adding and removing a throwaway tag
           # on the release's version. Promoting the release latest already names
           # therefore checks every package and moves nothing.
-          unticked=()
+          refused=()
           while read -r name version <&3; do
-            if npm dist-tag add "$name@$version" promote-check; then
-              npm dist-tag rm "$name" promote-check || echo "::warning::Could not remove the promote-check tag from $name; remove it by hand."
-            else
-              unticked+=("$name")
+            if ! { npm dist-tag add "$name@$version" promote-check || npm dist-tag add "$name@$version" promote-check; } ||
+              ! { npm dist-tag rm "$name" promote-check || npm dist-tag rm "$name" promote-check; }; then
+              refused+=("$name")
             fi
           done 3<<<"$entries"
-          if [ ${#unticked[@]} -gt 0 ]; then
-            echo "::error::npm refused a tag move on: ${unticked[*]}. Nothing moved. Tick \"Allow npm dist-tag\" on each one's publish.yml trusted publisher on npmjs.com (docs/oss/releasing.md), then run the workflow again."
+          if [ ${#refused[@]} -gt 0 ]; then
+            echo "::error::npm refused a tag change on: ${refused[*]}. Nothing moved. Where npm said the trusted publisher cannot manage dist-tags, tick \"Allow npm dist-tag\" on that package's publish.yml trusted publisher on npmjs.com (docs/oss/releasing.md). Then run the workflow again."
             exit 1
           fi
 
