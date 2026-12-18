@@ -1,9 +1,8 @@
 import { isContractBuiltInMemory } from '@internal/contract/stored-format';
-import {
-  type Contract,
-  type ContractSignatureRecord,
-  type LedgerEntryRecord,
-  UNBOUND_NAMESPACE_ID,
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
 } from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
@@ -363,9 +362,10 @@ export interface SqlControlFamilyInstance
 
 export type SqlFamilyInstance = SqlControlFamilyInstance;
 
-/** A composed extension pack's id and the JSON of its contract space, as the configuration-load checks read them. */
+/** A composed extension pack's id, version and the JSON of its contract space, as the configuration-load checks read them. */
 interface ComposedPackView {
   readonly id: string;
+  readonly version: string;
   readonly contractSpace?: {
     readonly contractJson?: {
       readonly extensions?: Readonly<Record<string, unknown>>;
