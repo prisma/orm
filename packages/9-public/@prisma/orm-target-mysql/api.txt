@@ -831,6 +831,7 @@
 (not exported) interface MysqlForeignKeySpec, readonly required property name: string
 (not exported) interface MysqlForeignKeySpec, readonly required property references: { readonly table: string; readonly columns: readonly string[]; }
 (not exported) interface MysqlIndexRow
+(not exported) interface MysqlIndexRow, readonly optional property collation?: null | string
 (not exported) interface MysqlIndexRow, readonly required property column_name: null | string
 (not exported) interface MysqlIndexRow, readonly required property expression: null | string
 (not exported) interface MysqlIndexRow, readonly required property index_name: string
@@ -1328,8 +1329,8 @@
 ./target/migration: class AddUniqueCall, required method renderTypeScript(): string
 ./target/migration: class AddUniqueCall, required method toOp(_lowerer?: ExecuteRequestLowerer, targetId?: string): Op
 ./target/migration: class CreateIndexCall extends MysqlOpFactoryCallNode
-./target/migration: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[], unique: boolean)
-./target/migration: class CreateIndexCall, readonly required property columns: readonly string[]
+./target/migration: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly IndexColumn[], unique: boolean)
+./target/migration: class CreateIndexCall, readonly required property columns: readonly IndexColumn[]
 ./target/migration: class CreateIndexCall, readonly required property factoryName: "createIndex"
 ./target/migration: class CreateIndexCall, readonly required property indexName: string
 ./target/migration: class CreateIndexCall, readonly required property label: string
@@ -1400,7 +1401,7 @@
 ./target/migration: class MysqlMigrationBase, protected required method addColumn(options: { readonly table: string; readonly column: DdlColumn; }): Promise<Op>
 ./target/migration: class MysqlMigrationBase, protected required method addForeignKey(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; readonly references: { readonly table: string; readonly columns: readonly string[]; }; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; }): Op
 ./target/migration: class MysqlMigrationBase, protected required method addUnique(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; }): Op
-./target/migration: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; readonly unique?: boolean; }): Op
+./target/migration: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly IndexColumn[]; readonly unique?: boolean; }): Op
 ./target/migration: class MysqlMigrationBase, protected required method createTable(options: { readonly table: string; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): Promise<Op>
 ./target/migration: class MysqlMigrationBase, protected required method dropColumn(options: { readonly table: string; readonly column: string; }): Op
 ./target/migration: class MysqlMigrationBase, protected required method dropForeignKey(options: { readonly table: string; readonly name: string; }): Op
@@ -1529,8 +1530,8 @@
 ./target: class AddUniqueCall, required method renderTypeScript(): string
 ./target: class AddUniqueCall, required method toOp(_lowerer?: ExecuteRequestLowerer, targetId?: string): Op
 ./target: class CreateIndexCall extends MysqlOpFactoryCallNode
-./target: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly string[], unique: boolean)
-./target: class CreateIndexCall, readonly required property columns: readonly string[]
+./target: class CreateIndexCall, constructor(tableName: string, indexName: string, columns: readonly IndexColumn[], unique: boolean)
+./target: class CreateIndexCall, readonly required property columns: readonly IndexColumn[]
 ./target: class CreateIndexCall, readonly required property factoryName: "createIndex"
 ./target: class CreateIndexCall, readonly required property indexName: string
 ./target: class CreateIndexCall, readonly required property label: string
@@ -1627,7 +1628,7 @@
 ./target: class MysqlMigrationBase, protected required method addColumn(options: { readonly table: string; readonly column: DdlColumn; }): Promise<Op>
 ./target: class MysqlMigrationBase, protected required method addForeignKey(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; readonly references: { readonly table: string; readonly columns: readonly string[]; }; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; }): Op
 ./target: class MysqlMigrationBase, protected required method addUnique(options: { readonly table: string; readonly name: string; readonly columns: readonly string[]; }): Op
-./target: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly string[]; readonly unique?: boolean; }): Op
+./target: class MysqlMigrationBase, protected required method createIndex(options: { readonly table: string; readonly index: string; readonly columns: readonly IndexColumn[]; readonly unique?: boolean; }): Op
 ./target: class MysqlMigrationBase, protected required method createTable(options: { readonly table: string; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): Promise<Op>
 ./target: class MysqlMigrationBase, protected required method dropColumn(options: { readonly table: string; readonly column: string; }): Op
 ./target: class MysqlMigrationBase, protected required method dropForeignKey(options: { readonly table: string; readonly name: string; }): Op

@@ -233,8 +233,8 @@ describe('structured error codes', () => {
             rows: [{ seq: 0, name: 'i', unique: 0, origin: 'c', partial: 0 }] as Row[],
           };
         }
-        if (sql.includes('index_info')) {
-          return { rows: [{ seqno: 0, cid: -2, name: null }] as Row[] };
+        if (sql.includes('index_xinfo')) {
+          return { rows: [{ seqno: 0, cid: -2, name: null, desc: 0, key: 1 }] as Row[] };
         }
         return { rows: [] as Row[] };
       },
