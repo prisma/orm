@@ -23,9 +23,9 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
 | Docs and the new user's first hour | 8 of 9 (89%) | `█████████░` | 1 | 0 |
-| Work found along the way | 13 of 21 (62%) | `██████░░░░` | 4 | 4 |
+| Work found along the way | 13 of 20 (65%) | `███████░░░` | 4 | 3 |
 | Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| **All streams** | **59 of 69 (86%)** | `█████████░` | **6** | **4** |
+| **All streams** | **59 of 68 (87%)** | `█████████░` | **6** | **3** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -126,7 +126,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 
 ## Stream 6: Work found along the way
 
-**GA readiness:** 13 of 21 Must projects done (62%). 4 in progress (rows 9, 20, 22, 27), 4 not started (rows 11, 14, 21, 24).
+**GA readiness:** 13 of 20 Must projects done (65%). 4 in progress (rows 9, 20, 22, 27), 3 not started (rows 11, 21, 24).
 
 Work found after the plan was made goes here, so the first five streams keep the scope they started with (Will, 2026-10-21).
 
@@ -147,7 +147,7 @@ Work found after the plan was made goes here, so the first five streams keep the
 | 12 | ✅ | Remove the deprecated type names before GA: PostgreSQL's `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, MongoDB's `Int64`, SQLite's `BigIntNumber` and `sql.String` | Must | Will | Done 2026-12-17 (prisma/orm#31474). |  |
 | 13 | ✅ | Querying other contract spaces: two bug fixes. Type a relation into another contract space as `never` in the TypeScript builder, and refuse at run time to follow one (today it can read the application's own table of the same name and return the wrong rows) | Later | Will | faust-64 found on 2026-12-18 that neither must land before 8.0: the run-time fix turns wrong data into an error, which is a bug fix allowed in any 8.x, and the type fix only stops code that always fails at run time. The run-time fix is still worth doing soon, because it returns wrong data. A draft design for the feature is on branch `design/cross-space-queries`; it is not agreed. Done 2026-12-18: both fixes merged in prisma/orm#31497. |  |
 | 13b | ⏳ | Querying other contract spaces: an application's queries reach the models of another space, such as an extension pack's | Later | Will | Designed (same design as row 13); not built. |  |
-| 14 | ⏳ | A time limit on each wait for a table lock while migrations run on PostgreSQL. Today the runner waits with no limit, so a migration blocked by a long query blocks every query on that table behind it. Adding the limit after 8.0 would make migrations fail that succeed today | Must | Will | Not started by us. The design is in issue prisma/orm#31182. An outside contributor's PR, prisma/orm#31265, implements it and needs review. | Review prisma/orm#31265 against the design |
+| 14 | ⏳ | A time limit on each wait for a table lock while migrations run on PostgreSQL. Today the runner waits with no limit, so a migration blocked by a long query blocks every query on that table behind it. It can ship in any 8.x: off by default first, or on after a release that warns | Later | Will | Not started by us. The design is in issue prisma/orm#31182. An outside contributor's PR, prisma/orm#31265, implements it and needs review. | Review prisma/orm#31265 against the design |
 | 14b | ⏳ | The rest of safe migrations on large tables: a migration states which groups of its operations run in a transaction (so `CREATE INDEX CONCURRENTLY` is possible), operations that take the low-lock form of a change, and table size estimates given at plan time | Later | Will | Not started. |  |
 | 15 | ⏳ | Finish renaming "extension pack" to "extension" in the docs, the code and the docs site | Later | Will | Not started. |  |
 | 16 | ⏳ | Report a `contract.json` that is out of date with the source it was emitted from. `contract.json` is emitted from the contract source (a Prisma schema file or a TypeScript `defineContract`). If the source changes, or the installed Prisma release changes what emitting produces, and nobody emits again, then the client, signing and the command-line tool all work from the old file, and each reports a symptom of that as if it were the real problem. Example: the client's capabilities warning names a capability an earlier release wrote into `contract.json`, and the user looks for it in a source that no longer lists it. This is one problem whatever made the file stale, so it gets its own detection, and individual messages do not try to diagnose it | Later | Will | Not started. No design, no ticket. |  |
