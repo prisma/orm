@@ -22,10 +22,10 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Upgrade path from Prisma 7 | 7 of 7 (100%) | `██████████` | 0 | 0 |
 | Editor and tools | 4 of 4 (100%) | `██████████` | 0 | 0 |
 | Query features | 12 of 12 (100%) | `██████████` | 0 | 0 |
-| Docs and the new user's first hour | 8 of 9 (89%) | `█████████░` | 1 | 0 |
+| Docs and the new user's first hour | 9 of 9 (100%) | `██████████` | 0 | 0 |
 | Work found along the way | 12 of 19 (63%) | `██████░░░░` | 4 | 3 |
 | Compatibility policy | 7 of 8 (88%) | `█████████░` | 1 | 0 |
-| **All streams** | **58 of 67 (87%)** | `█████████░` | **6** | **3** |
+| **All streams** | **59 of 67 (88%)** | `█████████░` | **5** | **3** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -103,7 +103,7 @@ Everything here is additive, so nothing here can block a breaking change.
 
 ## Stream 5: Docs and the new user's first hour
 
-**GA readiness:** 8 of 9 Must projects done (89%). 1 in progress, 0 not started.
+**GA readiness:** 9 of 9 Must projects done (100%). 0 in progress, 0 not started.
 
 Test: the getting-started eval passes, in few steps and with no workarounds.
 
@@ -118,7 +118,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 | 7 | 🔄 6/7 | Update the records that contradict the code | Aim | Will | One record is left: the failing-test records, which don't match the `test.fails` markers. The SQL builder's `STATUS.md` was deleted in prisma/orm#31489 (2026-12-18); its gaps are Linear tickets. | Make the failing-test records match the `test.fails` markers |
 | 8 | ⏳ | The Supabase page of the Prisma ORM 8 docs | Later | Will | Waits on Ankur's draft, prisma/web#8131. Supabase is Early Access at 8.0. |  |
 | 9 | ⏳ | Example repositories in prisma/prisma-examples, one folder per starting state, with their versions bumped in each docs sync | Later | Will | The shape is decided. No PR. |  |
-| 10 | 🔄 2/3 | Fix the Prisma tool defects that the docs work around. A fixed list, set 2026-12-18 by balto-40: each item gives a reader who follows the 8.0 docs broken code or a wrong result. New findings go to Linear, not to this list | Must (started) | Will | balto-40 coordinates. (1) prisma/orm#31490: five defects (recovery advice after a failed precheck, `contract infer` writes no `capabilities`, `fns.add` on `Int`, the CI notice wording, error links). Approved, in the merge queue. (2) Done: prisma/orm#31271 merged 2026-12-18; a planned `--backfill` migration now passes the contract `dataTransform` expects. (3) Done: the docs dropped their workarounds for (1) and (2) (prisma/web#9189) and the create-prisma `DATABASE_URL` steps (prisma/web#9188), both merged 2026-12-18. Six Next.js deploy pages keep their `DATABASE_URL` steps until TML-4225, outside this list. Everything else from the audit is in row 28 of stream 6, in Linear, or in prisma/prisma-cli#339 and #458. | Merge prisma/orm#31490 |
+| 10 | ✅ 3/3 | Fix the Prisma tool defects that the docs work around. A fixed list, set 2026-12-18 by balto-40: each item gives a reader who follows the 8.0 docs broken code or a wrong result. New findings go to Linear, not to this list | Must (started) | Will | Done 2026-12-18. The ORM fixes merged (prisma/orm#31490, #31271) and the docs dropped their workarounds (prisma/web#9188, #9189). Follow-ups for after 8.0 are in Linear: TML-4223, TML-4225 (six Next.js deploy pages), TML-4226 and TML-4227. |  |
 | 11 | ✅ | The docs say what an application installs now that it lists the platform packages. Since prisma/orm#31204 an application's `package.json` lists the package for its database and each platform package that one is built from, so that it has one copy of each; `prisma orm init` writes those lines. Every page with an install step or a `package.json` sample is affected: the install step, the quick start and the upgrade guide from Prisma 7 | Must | Will | Done 2026-12-03. Two tool problems it found are still open: an Early Access app pinned to 8.0 with a tilde breaks once `prisma@latest` is 8.1, and `orm init` may no longer add `"type": "module"`. |  |
 | 12 | ✅ | The docs name each database's maturity level with the four level names. Today `apps/docs/content/docs/orm/supported-databases.mdx` and `supported-versions.mdx` in prisma/web call MySQL and MariaDB "early preview" and SQLite "experimental". At release 8.0 all three are Early Access, and "preview" clashes with the Preview level | Must | Will | Done 2026-11-30. |  |
 | 13 | ✅ | Three ORM pages leave databases out of their lists, contradicting `supported-databases`: `orm/fundamentals/advanced-queries.mdx` and `orm/reference/index.mdx` leave MariaDB out of the SQL query builder's list, `orm/reference/index.mdx` leaves it out of the ORM client's, and `orm/migrations/applying-a-migration.mdx` leaves MySQL and MariaDB out of the databases `db migrate` runs on | Aim | Will | Done 2026-11-30. |  |
