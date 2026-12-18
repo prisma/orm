@@ -1,26 +1,26 @@
 # Open items
 
-Every open item this repository records, in one place: what Prisma 8 cannot do yet, surprises people hit when they use it, and changes the team's Drive process needs. Each line names a Linear ticket, which holds the detail and the status. The list was checked against the code and Linear on 2026-12-18.
+An index, by area, of every open item this repository records: what Prisma 8 cannot do yet, and surprises people hit when they use it. Each line links a Linear ticket. Linear is where each item's detail, status and priority live; this page only says what is open and where it belongs. The release procedure in [`docs/oss/releasing.md`](oss/releasing.md) re-checks every line against Linear before each release and deletes lines whose ticket is done or canceled. The list was last checked against the code and Linear on 2026-12-18.
 
-**Adding an item.** File a Linear ticket that stands on its own (what happens, where in the code, why it matters, what done looks like), then add one line for it under its area here. A surprise someone hit while using Prisma 8 goes under [Gotchas](#gotchas), through the `record-gotcha` skill. A change the Drive process needs goes under [Drive](#drive). **Closing an item.** When its ticket is done or dropped, delete its line in the same pull request, or in the next one that touches this page.
+**Adding an item.** File a Linear ticket that stands on its own (what happens, where in the code, why it matters, what done looks like), then add one line for it under its area here. A surprise someone hit while using Prisma 8 goes under [Gotchas](#gotchas), through the `record-gotcha` skill. **Closing an item.** When its ticket is done or canceled, delete its line in the same pull request, or in the next one that touches this page. **Gotchas are the exception to both rules.** A gotcha that Prisma 8 cannot fix may have no ticket, and the line says why. A resolved gotcha moves to the section's "Resolved" list, with what fixed it, instead of being deleted, so the history of what users met stays.
 
 ## Contents
 
-- [SQL ORM client](#sql-orm-client) (15)
-- [SQL query builder](#sql-query-builder) (18)
-- [MongoDB](#mongodb) (15)
-- [Schema language and contract](#schema-language-and-contract) (23)
-- [Migrations](#migrations) (88)
-- [CLI and contract infer](#cli-and-contract-infer) (18)
-- [Types and values](#types-and-values) (4)
-- [Extensions and codecs](#extensions-and-codecs) (14)
-- [Observability](#observability) (1)
-- [Packaging and release](#packaging-and-release) (8)
-- [Upgrade from Prisma 7](#upgrade-from-prisma-7) (4)
-- [Docs](#docs) (7)
-- [Repository and CI](#repository-and-ci) (12)
+- [SQL ORM client](#sql-orm-client)
+- [SQL query builder](#sql-query-builder)
+- [MongoDB](#mongodb)
+- [Schema language and contract](#schema-language-and-contract)
+- [Migrations](#migrations)
+- [CLI and contract infer](#cli-and-contract-infer)
+- [Types and values](#types-and-values)
+- [Extensions and codecs](#extensions-and-codecs)
+- [Observability](#observability)
+- [Packaging and release](#packaging-and-release)
+- [Upgrade from Prisma 7](#upgrade-from-prisma-7)
+- [Docs](#docs)
+- [Repository and CI](#repository-and-ci)
 - [Gotchas](#gotchas)
-- [Drive](#drive) (7)
+- Changes the team's Drive process needs are listed in [`drive/README.md`](../drive/README.md#open-process-changes).
 
 ## SQL ORM client
 
@@ -48,7 +48,6 @@ Every open item this repository records, in one place: what Prisma 8 cannot do y
 - Offline TypedSQL aware prisma generate — [TML-1511](https://linear.app/prisma-company/issue/TML-1511)
 - HAVING operands are typed as number while aggregate results are bigint or decimal strings — [TML-3151](https://linear.app/prisma-company/issue/TML-3151)
 - SQL builder has no string functions such as replace, so a data migration that rewrites text needs raw SQL — [TML-3376](https://linear.app/prisma-company/issue/TML-3376)
-- Type AdapterProfile.capabilities as CapabilityMatrix, so the Postgres adapter renders against its own profile — [TML-3493](https://linear.app/prisma-company/issue/TML-3493)
 - SQL builder has no arithmetic, conditional or date-and-time expressions — [TML-3509](https://linear.app/prisma-company/issue/TML-3509)
 - SQL builder has no UNION ALL — [TML-3518](https://linear.app/prisma-company/issue/TML-3518)
 - Prisma 8 has no TypedSQL: decide whether to build the CLI that ADR 019 describes, or drop it — [TML-4185](https://linear.app/prisma-company/issue/TML-4185)
@@ -98,7 +97,6 @@ Every open item this repository records, in one place: what Prisma 8 cannot do y
 - Prisma 8 syntax for columns and tables no model maps, and contract print and infer for them — [TML-3469](https://linear.app/prisma-company/issue/TML-3469)
 - A SQL contract written in TypeScript cannot declare a value object — [TML-4137](https://linear.app/prisma-company/issue/TML-4137)
 - A SQL contract built with no required capabilities, or an empty list, is emitted without any refusal — [TML-4162](https://linear.app/prisma-company/issue/TML-4162)
-- Runtime adapters still carry a capabilities member that is always an empty list — [TML-4173](https://linear.app/prisma-company/issue/TML-4173)
 - The contract's Source type has a capabilities flag map that nothing reads — [TML-4174](https://linear.app/prisma-company/issue/TML-4174)
 - A top-level PSL block written without a name, such as enum {}, is dropped with no error — [TML-4176](https://linear.app/prisma-company/issue/TML-4176)
 - The schema's capabilities block can write only prefix.name keys, though a capability key may be any string — [TML-4178](https://linear.app/prisma-company/issue/TML-4178)
@@ -229,7 +227,7 @@ Every open item this repository records, in one place: what Prisma 8 cannot do y
 - Better Auth adapter: move what it knows about Postgres and SQLite into one object per database — [TML-3982](https://linear.app/prisma-company/issue/TML-3982)
 - Redact cleartext in codec error envelopes and the JSON-Schema validator, gated by trait — [TML-2329](https://linear.app/prisma-company/issue/TML-2329)
 - Parameterized codecs for the MongoDB family and target (mongo/vector@1 end to end) — [TML-2442](https://linear.app/prisma-company/issue/TML-2442)
-- Skill: author a Prisma Next extension — [TML-2492](https://linear.app/prisma-company/issue/TML-2492)
+- Skill: author a Prisma 8 extension — [TML-2492](https://linear.app/prisma-company/issue/TML-2492)
 - PostGIS geometry canonical JSON: decide the SRID representation and provide a database that can host it — [TML-3105](https://linear.app/prisma-company/issue/TML-3105)
 - Explicit-codec enum reference failures: align validateParams diagnostics with renderTypedParam — [TML-3114](https://linear.app/prisma-company/issue/TML-3114)
 - @prisma/orm-better-auth supports MySQL and MariaDB clients — [TML-3920](https://linear.app/prisma-company/issue/TML-3920)
@@ -240,6 +238,8 @@ Every open item this repository records, in one place: what Prisma 8 cannot do y
 - Decide where an extension pack states the database extension version it needs, such as pgvector 0.5 for HNSW indexes — [TML-4175](https://linear.app/prisma-company/issue/TML-4175)
 - A codec backed by a network service gets one call per cell, all at once, with no bulk call or concurrency limit — [TML-4202](https://linear.app/prisma-company/issue/TML-4202)
 - Outside extension authors cannot use the codec conformance test kit, because it is a private package — [TML-4203](https://linear.app/prisma-company/issue/TML-4203)
+- Type AdapterProfile.capabilities as CapabilityMatrix, so the Postgres adapter renders against its own profile — [TML-3493](https://linear.app/prisma-company/issue/TML-3493)
+- Runtime adapters still carry a capabilities member that is always an empty list — [TML-4173](https://linear.app/prisma-company/issue/TML-4173)
 
 ## Observability
 
@@ -267,7 +267,7 @@ Every open item this repository records, in one place: what Prisma 8 cannot do y
 
 - The CONFIG.VERSION_MARKER_MISSING documentation tells users to write the config that raises the error — [TML-3259](https://linear.app/prisma-company/issue/TML-3259)
 - Document DDL as a target-contributed query-AST kind with an adapter lowering step (ADR and subsystem docs) — [TML-2923](https://linear.app/prisma-company/issue/TML-2923)
-- Eleven ADR numbers are used twice in the architecture docs — [TML-3020](https://linear.app/prisma-company/issue/TML-3020)
+- Thirteen ADR numbers are used twice in the architecture docs — [TML-3020](https://linear.app/prisma-company/issue/TML-3020)
 - Public docs tell extension authors to pin every @prisma/orm-* package at one version and peer on the target — [TML-3747](https://linear.app/prisma-company/issue/TML-3747)
 - Prisma 8 docs site: what an application installs, the four maturity levels, and each package's level — [TML-3938](https://linear.app/prisma-company/issue/TML-3938)
 - ADRs 027, 068, 105, 106 and the includeMany passages in ADRs 003, 020 and 030 describe things the code does not have — [TML-4171](https://linear.app/prisma-company/issue/TML-4171)
@@ -277,7 +277,6 @@ Every open item this repository records, in one place: what Prisma 8 cannot do y
 
 - Investigate the parallel-execution flake in pnpm test:packages — [TML-2402](https://linear.app/prisma-company/issue/TML-2402)
 - Turbo cache keys miss transitive AST and type-system dependency changes — [TML-2403](https://linear.app/prisma-company/issue/TML-2403)
-- Delete projects/migration-domain-model/ after QA close-out — [TML-2553](https://linear.app/prisma-company/issue/TML-2553)
 - Replay fixture chains have no way to regenerate, so old-key snapshots go stale — [TML-3082](https://linear.app/prisma-company/issue/TML-3082)
 - telemetry-backend needs a contract hash-advance migration before its next deploy — [TML-3083](https://linear.app/prisma-company/issue/TML-3083)
 - The ported Prisma test corpus has no fixtures:check coverage, so its committed contracts go stale silently — [TML-3090](https://linear.app/prisma-company/issue/TML-3090)
@@ -306,14 +305,4 @@ Resolved, kept so the history of what users met is not lost:
 - Every Prisma 7 command needed `--config prisma7.config.ts` once Prisma 8 owned `prisma.config.ts`; Prisma 7.10.0 finds `prisma7.config.*` first.
 - In the PostGIS demo, `db init` failed unless `migration plan` ran first, and its error named a command that does not exist; `contract emit` now writes the extension's files, and the error names it ([TML-2495](https://linear.app/prisma-company/issue/TML-2495)).
 
-## Drive
-
-Changes the Drive process needs. Drive's skills live in [prisma/ignite](https://github.com/prisma/ignite/tree/main/skills/.pilot); this repository's own Drive notes are under [`drive/`](../drive/README.md). The findings recorded during the Drive trial were checked on 2026-12-18: those whose action landed, or that only record what happened, were dropped, and the open ones are below or listed on the trial's synthesis ticket, [TML-2567](https://linear.app/prisma-company/issue/TML-2567).
-
-- Drive trial: synthesise findings and prepare the upstream pull request to ignite — [TML-2567](https://linear.app/prisma-company/issue/TML-2567)
-- Validate the post-hoc trace parser against at least three instrumented runs — [TML-2728](https://linear.app/prisma-company/issue/TML-2728)
-- Drive judge: correctness, failure-mode and operator-turn prompt sets, calibration and automatic retro — [TML-2736](https://linear.app/prisma-company/issue/TML-2736)
-- Drive experiment engine: A/B runs, cross-run dashboard and CI regression check — [TML-2737](https://linear.app/prisma-company/issue/TML-2737)
-- Drive failure modes: record that adding a required member to an interface that emitted contract.d.ts literals are checked against breaks every consumer — [TML-4199](https://linear.app/prisma-company/issue/TML-4199)
-- Drive grep library: a type-narrowing change must count type tests and hand-written fixture types that write contract literals — [TML-4200](https://linear.app/prisma-company/issue/TML-4200)
-- Drive sizing: a brief that adds a mechanism every family declares into under-counts its files by about half — [TML-4201](https://linear.app/prisma-company/issue/TML-4201)
+Changes the team's Drive process needs are listed in [`drive/README.md`](../drive/README.md#open-process-changes).

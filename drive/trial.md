@@ -1,12 +1,12 @@
 # Drive trial — framing + recording protocol
 
-> **The trial window has ended.** Its findings were checked on 2026-12-18: those that landed or only record what happened were dropped, and the open ones are lines in the Drive section of [`docs/follow-ups.md`](../docs/follow-ups.md#drive), each with a Linear ticket. A new finding is filed the same way. The quality bar and tags below still apply.
+> **The trial window has ended.** Its findings were checked on 2026-12-18: those that landed or only record what happened were dropped, and the open ones are lines under [Open process changes](README.md#open-process-changes) in `drive/README.md`, each with a Linear ticket. A new finding is filed the same way. The quality bar and tags below still apply.
 
 > **Trial window:** 2026-05-19 → 2026-06-02 (two weeks). Linear synthesis ticket: [TML-2567](https://linear.app/prisma-company/issue/TML-2567/drive-trial-synthesise-findings-and-prepare-upstream-pr-to-ignite).
 
 ## Why we're trialling
 
-The Drive skill set (the `drive-*` family in `skills-contrib/`) and its supporting principles (under `docs/drive/principles/`, migrated from the `drive-domain-model` project) are new. They formalise a Kanban-shaped workflow around Agile-style triage, sizing, briefs, retros, and project-context memory. We want to validate them through real use before sending the canonical bodies upstream to `prisma/ignite` for cross-team adoption.
+The Drive skill set (the `drive-*` family) was new when the trial ran; the Drive skills now live in prisma/ignite. They formalise a Kanban-shaped workflow around Agile-style triage, sizing, briefs, retros, and project-context memory. We want to validate them through real use before sending the canonical bodies upstream to `prisma/ignite` for cross-team adoption.
 
 The trial answers three questions:
 
@@ -18,7 +18,7 @@ The end-of-trial synthesis (per the Linear ticket) produces a report of problems
 
 ## Recording protocol
 
-Every `drive-*` skill execution may produce one or more **findings**. A finding is a Linear ticket plus a line in the Drive section of [`docs/follow-ups.md`](../docs/follow-ups.md#drive).
+Every `drive-*` skill execution may produce one or more **findings**. A finding is a Linear ticket plus a line under [Open process changes](README.md#open-process-changes) in `drive/README.md`. Only findings that need an action are filed.
 
 ### Quality bar — when to record
 
@@ -26,11 +26,11 @@ Record a finding when **any** of these is true:
 
 1. **Action-worthy by a maintainer.** Would a maintainer changing the canonical skill body (or its project-context README) act on this? If yes, record.
 2. **Repeatable friction.** The next operator running this skill is likely to hit the same thing. If yes, record.
-3. **First-use of a skill or skill combination.** The first end-to-end run is worth a brief "first-run notes" entry regardless of outcome — calibrates expectations and gives the synthesis report a baseline.
 
 **Skip when:**
 
 - Routine successful invocation with no surprises.
+- Something that went well and needs no action.
 - One-off operator typo or external blocker (CI flake, network) not caused by the skill.
 - The thing is already a ticket — comment on it instead of duplicating.
 
@@ -40,13 +40,12 @@ Each finding is tagged with one of:
 
 - **`friction`** — slowed down the run or required operator intervention.
 - **`gap`** — skill didn't know how to do something it arguably should.
-- **`win`** — skill did something unexpectedly well; worth amplifying.
 - **`surprise`** — skill behaved correctly per its spec but the spec felt wrong.
 - **`boundary`** — friction at the boundary between two skills (handoff, naming, file convention).
 
 ### Format
 
-The ticket holds the finding; the line in `docs/follow-ups.md` says it in one sentence and links the ticket. The stanza below is the shape of the ticket's description.
+The ticket holds the finding; the line in `drive/README.md` says it in one sentence and links the ticket. The stanza below is the shape of the ticket's description.
 
 ````markdown
 ## 2026-05-21 · drive-create-spec · friction

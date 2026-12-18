@@ -39,3 +39,15 @@ Each category README documents how this team operates the matching skill — the
 Lessons accumulate in `calibration/` from `drive-run-retro` invocations. When a lesson generalises across teams, it gets promoted to canonical via `drive-update-skills`. When a canonical body changes upstream, `drive-reconcile-skills` flags overlays that may now be redundant or contradictory.
 
 The split between canonical (portable) and project-context (team-specific) is the load-bearing protocol-as-memory architecture. Don't move team-specific things into canonical; don't keep cross-team things only in project-context.
+
+## Open process changes
+
+Changes the Drive process needs. Drive's skills live in prisma/ignite, under [`skills/.pilot/`](https://github.com/prisma/ignite/tree/main/skills/.pilot). To record a finding, file a Linear ticket in team TML that stands on its own, then add one line here linking it. A lesson that has landed belongs in [`calibration/`](calibration/README.md) (for example [`failure-modes.md`](calibration/failure-modes.md)); a change still to be made belongs here. When a ticket is done or canceled, delete its line. The Drive trial's remaining suggestions for ignite's skills are on [TML-2567](https://linear.app/prisma-company/issue/TML-2567).
+
+- Drive trial: synthesise findings and prepare the upstream pull request to ignite — [TML-2567](https://linear.app/prisma-company/issue/TML-2567)
+- Validate the post-hoc trace parser against at least three instrumented runs — [TML-2728](https://linear.app/prisma-company/issue/TML-2728)
+- Drive judge: correctness, failure-mode and operator-turn prompt sets, calibration and automatic retro — [TML-2736](https://linear.app/prisma-company/issue/TML-2736)
+- Drive experiment engine: A/B runs, cross-run dashboard and CI regression check — [TML-2737](https://linear.app/prisma-company/issue/TML-2737)
+- Drive failure modes: record that adding a required member to an interface that emitted contract.d.ts literals are checked against breaks every consumer — [TML-4199](https://linear.app/prisma-company/issue/TML-4199)
+- Drive grep library: a type-narrowing change must count type tests and hand-written fixture types that write contract literals — [TML-4200](https://linear.app/prisma-company/issue/TML-4200)
+- Drive sizing: a brief that adds a mechanism every family declares into under-counts its files by about half — [TML-4201](https://linear.app/prisma-company/issue/TML-4201)

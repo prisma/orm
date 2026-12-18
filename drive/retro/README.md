@@ -2,7 +2,7 @@
 
 Loaded by `drive-run-retro`. Holds prisma-next's retro conventions, recurring-pattern catalogue, and landing-surface preferences.
 
-> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket and add a line for it to the Drive section of [`docs/follow-ups.md`](../../docs/follow-ups.md#drive). The quality bar is in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket and add a line for it under [Open process changes](../README.md#open-process-changes) in `drive/README.md`. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Landing-surface preferences
 
