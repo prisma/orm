@@ -17,6 +17,7 @@ export {
   field,
   model,
   rel,
+  sort,
 } from '../contract-builder';
 export type {
   AttachedEntities,
@@ -46,10 +47,16 @@ export type {
   DeferredIndexColumn,
   DeferredIndexExpression,
   DeferredIndexOptions,
+  IndexColumnOrdering,
   IndexConstraint,
   IndexExpressionInput,
+  IndexField,
+  IndexFieldRef,
+  IndexFields,
   IndexOptionsFunction,
   IndexOptionsInput,
+  SortedColumnRef,
+  SortedIndexField,
   TargetFieldRef,
 } from '../contract-dsl';
 export type { ExtractCodecTypesFromPack } from '../contract-types';

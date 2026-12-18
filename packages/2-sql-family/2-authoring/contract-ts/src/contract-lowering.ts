@@ -17,6 +17,8 @@ import {
   type ExtensionPackRef,
   type GeneratorFunctionRegistry,
 } from '@internal/framework-components/components';
+import { indexNullsOrderUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type {
   ResolvedEntityHandleRef,
   ResolvedPackEntityHandle,
@@ -27,7 +29,7 @@ import {
   readSqlExpression,
   sqlColumnLength,
 } from '@internal/sql-contract/family-wiring';
-import type { AuthoredIndexMethod } from '@internal/sql-contract/index-naming';
+import type { AuthoredIndexMethod, IndexColumn } from '@internal/sql-contract/index-naming';
 import { requireSqlExpression, SqlExpression } from '@internal/sql-contract/sql-expression';
 import type { AuthoredStorageTypeInstance } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
@@ -57,6 +59,8 @@ import {
   type IdConstraint,
   type IndexConstraint,
   type IndexExpressionInput,
+  type IndexField,
+  indexFieldName,
   isCrossSpaceHandle,
   type ModelAttributesSpec,
   normalizeRelationFieldNames,
@@ -925,12 +929,62 @@ function constraintOwner(
 
 /** The fields an index covers, in order: its own, or those of its deferred expression. */
 function coveredFieldNames(index: IndexConstraint): readonly string[] {
-  if (index.fields !== undefined) return index.fields;
+  if (index.fields !== undefined) return index.fields.map(indexFieldName);
   const { expression } = index;
   if (expression === undefined || isSqlExpression(expression) || typeof expression !== 'object') {
     return [];
   }
   return expression.fields.map((ref) => ref.fieldName);
+}
+
+function indexColumnsOf(
+  spec: Pick<RuntimeModelSpec, 'modelName' | 'fieldToColumn'>,
+  fields: readonly IndexField[],
+  requiredCapabilities: readonly string[],
+): readonly IndexColumn[] {
+  for (const field of fields) {
+    const fieldName = indexFieldName(field);
+    if (
+      typeof field !== 'string' &&
+      field.nulls !== undefined &&
+      !requiredCapabilities.includes(`${DATABASE}.indexNullsOrder`)
+    ) {
+      throw contractError(
+        'CONTRACT.INDEX_INVALID',
+        indexNullsOrderUnavailableMessage(spec.modelName, fieldName),
+        {
+          meta: {
+            modelName: spec.modelName,
+            fieldName,
+            capability: `${DATABASE}.indexNullsOrder`,
+          },
+        },
+      );
+    }
+  }
+  const columnNames = mapFieldNamesToColumnNames(
+    spec.modelName,
+    fields.map(indexFieldName),
+    spec.fieldToColumn,
+  );
+  return fields.map((field, position): IndexColumn => {
+    const name = columnNames[position];
+    if (name === undefined) {
+      throw new InvariantError(
+        `Index on "${spec.modelName}" resolved no column for field "${indexFieldName(field)}"`,
+      );
+    }
+    if (typeof field === 'string') return name;
+    if (field.direction !== undefined) {
+      return { name, direction: field.direction, ...ifDefined('nulls', field.nulls) };
+    }
+    if (field.nulls !== undefined) return { name, nulls: field.nulls };
+    throw contractError(
+      'CONTRACT.INDEX_INVALID',
+      `\`sort(${field.field})\` needs a direction or a nulls placement; write the plain column for an index column without ordering.`,
+      { meta: { modelName: spec.modelName, fieldName: field.field } },
+    );
+  });
 }
 
 /**
@@ -1018,6 +1072,7 @@ function resolveModelNode(
   allSpecs: ReadonlyMap<string, RuntimeModelSpec>,
   generatorFunctions: GeneratorFunctionRegistry,
   columnLength: ColumnLength,
+  requiredCapabilities: readonly string[],
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
 ): ModelNode {
   const fields: FieldNode[] = [];
@@ -1100,11 +1155,7 @@ function resolveModelNode(
         }
       : {
           ...carried,
-          columns: mapFieldNamesToColumnNames(
-            spec.modelName,
-            index.fields ?? [],
-            spec.fieldToColumn,
-          ),
+          columns: indexColumnsOf(spec, index.fields ?? [], requiredCapabilities),
         };
   });
   const checks = (spec.sqlSpec?.checks ?? []).map(
@@ -1257,13 +1308,21 @@ function lowerModels(
   collection: RuntimeCollection,
   generatorFunctions: GeneratorFunctionRegistry,
   columnLength: ColumnLength,
+  requiredCapabilities: readonly string[],
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
 ): readonly ModelNode[] {
   assertRelationsReadable(collection);
   emitTypedCrossModelFallbackWarnings(collection);
 
   return Array.from(collection.modelSpecs.values()).map((spec) =>
-    resolveModelNode(spec, collection.modelSpecs, generatorFunctions, columnLength, extensions),
+    resolveModelNode(
+      spec,
+      collection.modelSpecs,
+      generatorFunctions,
+      columnLength,
+      requiredCapabilities,
+      extensions,
+    ),
   );
 }
 
@@ -1437,7 +1496,13 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
     paramsSchemaOf: (codecId) => definition.codecLookup.descriptorFor(codecId)?.paramsSchema,
     fieldLength: ({ codecId, typeParams }) => columnLength(codecId, typeParams),
   });
-  const models = lowerModels(collection, generatorFunctions, columnLength, definition.extensions);
+  const models = lowerModels(
+    collection,
+    generatorFunctions,
+    columnLength,
+    definition.requiredCapabilities ?? [],
+    definition.extensions,
+  );
   const attachedEntities = lowerPackEntityHandles(definition, collection.modelSpecs);
 
   return {

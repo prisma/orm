@@ -163,6 +163,7 @@ A release candidate, `8.0.0-rc.25` or earlier, stored the list as `capabilities`
 | When | What is checked | On failure |
 | --- | --- | --- |
 | Authoring a Prisma schema | A feature that needs a key, such as `@@check`, a scalar list, or `nulls:` in an `@@index` `sort(...)` | A diagnostic at the feature, such as `PSL_CHECK_UNSUPPORTED_TARGET`, `PSL_SCALAR_LIST_UNSUPPORTED_TARGET` or `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET` |
+| Building a TypeScript contract | `nulls` in a `constraints.index` `sort(...)` | `CONTRACT.INDEX_INVALID`, naming the field and `db.indexNullsOrder` |
 | Type-checking a query | A method that needs a key, such as `forUpdate()`, `distinctOn()` or `outerFullJoin()` | The method is not offered |
 | Running a query | The same methods, for a contract whose type does not name its keys, such as a list typed as `readonly string[]` | `ORM.CAPABILITY_MISSING`. A locking clause that reaches a renderer that cannot write it fails with `RUNTIME.AST_UNSUPPORTED`: MySQL's and MariaDB's renderers refuse every row lock, even for a contract that lists a lock key |
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the key |

@@ -84,7 +84,10 @@ import type {
   SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
-import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import {
+  capabilityUnavailableMessage,
+  indexNullsOrderUnavailableMessage,
+} from '@internal/sql-contract/capability-messages';
 import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type {
   LoweredPackEntity,
@@ -3292,11 +3295,7 @@ function indexNullsPlacementDiagnostics(
       : [
           {
             code: 'PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET',
-            message: capabilityUnavailableMessage(
-              `The nulls placement of index field "${modelName}.${indexFieldName(element)}"`,
-              [capability],
-              'A database that does not provide it cannot store a nulls placement in an index.',
-            ),
+            message: indexNullsOrderUnavailableMessage(modelName, indexFieldName(element)),
             ...source.at(element.span),
           },
         ],
