@@ -276,8 +276,8 @@
 ./relational-core/ast: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: class Ea_PostgresRuntimeImpl, protected required method getListDecoder(): PostgresListDecoder_2
 ./runtime: class Ea_PostgresRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
-./runtime: const isPgClient: (pg: Client | Pool) => pg is Client
-./runtime: const isPgPool: (pg: Client | Pool) => pg is Pool
+./runtime: const isPgClient: (pg: object) => pg is Client
+./runtime: const isPgPool: (pg: object) => pg is Pool
 ./runtime: export BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./runtime: export IsolationLevel = postgresIsolationLevels from @prisma/orm-target-postgres/target/runtime
 ./runtime: export default = function postgres<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: PostgresOptions<TContract, TCollections> & PostgresStackProvides<TContract>): PostgresClient<TContract, TCollections>

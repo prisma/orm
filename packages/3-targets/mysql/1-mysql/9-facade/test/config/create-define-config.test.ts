@@ -36,7 +36,7 @@ const mariadbComponents = {
   migrationModule: '#migration-helpers',
   contractBuilderModule: '@prisma/orm-mariadb/contract-builder',
   configModule: '@prisma/orm-mariadb/config',
-  capabilityLists: { newestVersion: 'mariadb10_11', driver: 'mariadbDriver' },
+  requiredCapabilityLists: ['mariadb10_11', 'mariadbDriver'],
   capabilityMixins: [
     { name: 'mariadb10_11', keys: mysql8_4, description: 'MariaDB 10.11' },
     { name: 'mariadbDriver', keys: mysqlDriver, description: 'The MariaDB driver' },
@@ -44,17 +44,16 @@ const mariadbComponents = {
 };
 
 describe('createMysqlDefineConfig', () => {
-  it.each([
-    ['the newest version', 'mariadb10_11', mariadbComponents.capabilityMixins.slice(1)],
-    ['the driver', 'mariadbDriver', mariadbComponents.capabilityMixins.slice(0, 1)],
-  ])(
-    "refuses components that supply no mixin for %s's list, which a refusal or warning would tell an author to include",
-    (_, list, capabilityMixins) => {
-      expect(() => createMysqlDefineConfig({ ...mariadbComponents, capabilityMixins })).toThrow(
-        `The target "mariadb" names lists it supplies no mixin for, which its refusals and warnings would tell an author to include: ${list}`,
-      );
-    },
-  );
+  it('refuses components whose refusal would name a list they supply no mixin for', () => {
+    expect(() =>
+      createMysqlDefineConfig({
+        ...mariadbComponents,
+        capabilityMixins: mariadbComponents.capabilityMixins.slice(1),
+      }),
+    ).toThrow(
+      'The target "mariadb" names lists it supplies no mixin for, which its refusals would tell an author to include: mariadb10_11',
+    );
+  });
 
   it('builds the defineConfig of a target that extends MySQL from its components', () => {
     const config = createMysqlDefineConfig(mariadbComponents)({

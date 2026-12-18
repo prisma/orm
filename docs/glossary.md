@@ -343,6 +343,10 @@ A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (
 
 A ref is a specific kind of [contract reference](#contract-reference) — the named, file-backed, persistent kind.
 
+### Statement (migration)
+
+A command-line flag that says what a change between two contracts means: `--rename <old>:<new>`, `--delete`, `--convert` and `--backfill` on `migration plan`, and `--allow` on `db update`. `db update` also takes `--rename`, `--delete` and `--convert` of a variant; it refuses `--backfill` and `--convert` of a field, which need a migration file to fill. A statement names things by the names in the contract source, applies to one planning run, and never enters the contract or its hashes. See [ADR 348](architecture%20docs/adrs/ADR%20348%20-%20Migration%20intent%20is%20stated%20on%20the%20command%20line%2C%20not%20in%20the%20contract.md) and [Migration System § Statements](architecture%20docs/subsystems/7.%20Migration%20System.md#statements). Not to be confused with a SQL statement, which a query sends to the database.
+
 ### Invariant
 
 Two different things, which share the word.

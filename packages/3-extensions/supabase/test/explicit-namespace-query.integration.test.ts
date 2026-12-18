@@ -98,17 +98,12 @@ describe('service_role queries auth/storage via the .supabase secondary root', (
   }, timeouts.spinUpPpgDev);
 
   it(
-    'asServiceRole().supabase reads auth.users (sql + orm) as service_role; emitted SQL targets auth.users',
+    'asServiceRole().supabase reads auth.users (sql + orm) as the login role; emitted SQL targets auth.users',
     async () => {
       const { connectionString } = database;
 
       await withClient(connectionString, async (pg) => {
         await setUpSupabaseMockSchema(pg);
-        // The documented narrow grant for admin reads of auth.users through
-        // the `.supabase` secondary root — real Supabase (and the shim)
-        // gives service_role no table privileges on auth.* by default.
-        await pg.query('GRANT USAGE ON SCHEMA auth TO service_role');
-        await pg.query('GRANT SELECT ON TABLE auth.users TO service_role');
       });
       await runDbInit(connectionString, migrationsDir);
 
@@ -151,18 +146,22 @@ describe('service_role queries auth/storage via the .supabase secondary root', (
           `Expected a SQL query targeting "auth"."users"; saw: ${JSON.stringify(recorder.sqls)}`,
         ).toBeDefined();
 
-        // Pin the bound role: the connection serving the secondary root must run
-        // as service_role, not as the pool's owner/superuser (which would also
-        // have had grants and passed the read above). This is the security boundary.
+        // Supabase grants auth.* to the login role (postgres), not to service_role, so the
+        // secondary root must not switch roles.
+        const loginRole = await withClient(connectionString, async (pg) => {
+          const result = await pg.query<{ role: string }>('SELECT current_user AS role');
+          return result.rows[0]?.role;
+        });
         const [boundRole] = await internal
           .query(
             internal.sql.auth.users
-              .select('role', (_f, fns) => fns.raw`current_setting('role')`.returns('pg/text@1'))
+              .select('role', (_f, fns) => fns.raw`current_user::text`.returns('pg/text@1'))
               .where((f, fns) => fns.eq(f.id, userId))
               .build(),
           )
           .toArray();
-        expect(boundRole).toEqual({ role: 'service_role' });
+        expect(boundRole).toEqual({ role: loginRole });
+        expect(loginRole).not.toBe('service_role');
 
         // ORM path reaches auth through the secondary root: orm.auth.AuthUser maps
         // to "auth"."users". Reads back the same seeded row as the .sql assertion.
@@ -184,11 +183,6 @@ describe('service_role queries auth/storage via the .supabase secondary root', (
 
       await withClient(connectionString, async (pg) => {
         await setUpSupabaseMockSchema(pg);
-        // The documented narrow grant for admin reads of auth.users through
-        // the `.supabase` secondary root — real Supabase (and the shim)
-        // gives service_role no table privileges on auth.* by default.
-        await pg.query('GRANT USAGE ON SCHEMA auth TO service_role');
-        await pg.query('GRANT SELECT ON TABLE auth.users TO service_role');
       });
       await runDbInit(connectionString, migrationsDir);
 
