@@ -6,13 +6,13 @@
 
 | Slice | State | Pull request |
 | --- | --- | --- |
-| 1. Signature writes remove leftover rows | Spec in review | |
-| 2. pgvector, PostGIS and citext stop carrying a contract space | Spec in review | |
-| 3. ParadeDB, in `prisma/orm-extension-paradedb` | Not started | |
+| 1. Signature writes remove leftover rows | Merged | prisma/orm#31495 |
+| 2. pgvector, PostGIS and citext stop carrying a contract space | Merged | prisma/orm#31495 |
+| 3. ParadeDB, in `prisma/orm-extension-paradedb` | Built; waits for an ORM development build with #31495, then gets its upgrade test | branch `morgoth-84/no-contract-space` |
 
 ## Order
 
-Slice 1 merges first: without it, removing the packages' spaces leaves every release-candidate database with a signature row that `db verify` reports and `db update` refuses. Slice 2 follows and can ship in the same release. Slice 3 follows slice 2's release.
+Slices 1 and 2 ship in one pull request, prisma/orm#31495: without slice 1, removing the packages' spaces would leave every release-candidate database with a signature row that `db verify` reports and `db update` refuses. Slice 3 follows once an ORM development build carries them.
 
 The framework change (signature writes remove leftover rows) was agreed in the design discussion before slice 1.
 
