@@ -13,9 +13,10 @@ const never = new AbortController().signal;
 
 const published = new Map<string, Record<string, string>>([
   [
-    '@prisma/orm-mongo@latest',
+    `@prisma/orm-mongo@${VERSION}`,
     { '@prisma/orm-framework': VERSION, '@prisma/orm-family-mongo': VERSION, mongodb: '^7' },
   ],
+  ['@prisma/orm-mongo@latest', { '@prisma/orm-framework': '8.0.0', mongodb: '^7' }],
   [`@prisma/orm-family-mongo@${VERSION}`, { '@prisma/orm-framework': VERSION }],
   [`@prisma/orm-framework@${VERSION}`, {}],
 ]);
@@ -66,6 +67,7 @@ function forSetup(
   return requiredPeersForSetup({
     cwd: projectDir,
     providedByCli: new Set(),
+    facadeVersion: VERSION,
     signal: never,
     readPublished: read,
   });
@@ -97,7 +99,7 @@ describe('the list the printed Prisma 6 setup names', () => {
         warnings: [],
       },
       asked: [
-        '@prisma/orm-mongo@latest',
+        `@prisma/orm-mongo@${VERSION}`,
         `@prisma/orm-framework@${VERSION}`,
         `@prisma/orm-family-mongo@${VERSION}`,
       ],
@@ -204,6 +206,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
     const list = requiredPeersForSetup({
       cwd: projectDir,
       providedByCli: new Set(),
+      facadeVersion: VERSION,
       signal: never,
       readPublished: slowRead({
         '@prisma/orm-mongo': firstRead,
@@ -224,6 +227,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
     const list = requiredPeersForSetup({
       cwd: projectDir,
       providedByCli: new Set(),
+      facadeVersion: VERSION,
       signal: command.signal,
       readPublished: slowRead({}),
     })('@prisma/orm-mongo');

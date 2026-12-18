@@ -169,6 +169,8 @@ export function requiredPeersForSetup(ctx: {
   readonly cwd: string;
   /** Packages the CLI brings to the project, which the list leaves out. */
   readonly providedByCli: ReadonlySet<string>;
+  /** The version of a listed facade published with the running toolchain, read when the project has none installed. */
+  readonly facadeVersion: string;
   readonly signal: AbortSignal;
   readonly readPublished: (
     name: string,
@@ -187,7 +189,11 @@ export function requiredPeersForSetup(ctx: {
       const local = readInstalled(ctx.cwd, name);
       if (local !== undefined) return local;
       try {
-        const published = await ctx.readPublished(name, range ?? 'latest', signal);
+        const published = await ctx.readPublished(
+          name,
+          range ?? (name === packageName ? ctx.facadeVersion : 'latest'),
+          signal,
+        );
         return published === undefined
           ? undefined
           : manifestFrom(

@@ -2,6 +2,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { flag } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { buildCatalogWarnings } from '../commands/init/catalog-warnings';
 import { quoteSpec } from '../commands/init/detect-package-manager';
 import { errorInitProbeFailed } from '../commands/init/errors';
@@ -84,7 +85,6 @@ function probeWarning(
   }
 }
 
-const LATEST_CLI = 'prisma@latest';
 /** Whether `name` is a Prisma Composer package: `@prisma/composer` or one whose name starts with `@prisma/composer-`. */
 function isComposerPackage(name: string): boolean {
   return name === '@prisma/composer' || name.startsWith('@prisma/composer-');
@@ -232,6 +232,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       };
 
       const packageManager = await resolveScaffoldPackageManager({ cwd: ctx.cwd, env: ctx.env });
+      const runningCli = `prisma@${ctx.cli.version}`;
       let inputs: ResolvedInitInputs;
       try {
         inputs = await resolveInitInputs({
@@ -254,8 +255,10 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           }),
           warn,
           packageManager,
+          runningCli,
           requiredPeersFor: requiredPeersForSetup({
             cwd: ctx.cwd,
+            facadeVersion: TOOLCHAIN_VERSION,
             providedByCli: PROVIDED_BY_CLI,
             signal: ctx.signal,
             readPublished: (name, spec, signal) =>
@@ -315,7 +318,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       // scaffolded files reference process.env, which only typechecks with
       // Node's ambient types present; a project that already pins @types/node
       // keeps its own major.
-      const cliDevDeps = [LATEST_CLI];
+      const cliDevDeps = [runningCli];
       const devDeps: readonly string[] = [
         ...(scaffold.hasTypesNode ? cliDevDeps : [...cliDevDeps, '@types/node']),
         ...(movePackages !== null ? ['@prisma/prisma7@7'] : []),
@@ -485,7 +488,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         if (cliVersion !== undefined) {
           const written = listed.get('prisma');
           devDepsWritten = devDeps.flatMap((dep) =>
-            dep !== LATEST_CLI ? [dep] : written === undefined ? [] : [`prisma@${written}`],
+            dep !== runningCli ? [dep] : written === undefined ? [] : [`prisma@${written}`],
           );
         }
         if (packageManager === 'pnpm') {
