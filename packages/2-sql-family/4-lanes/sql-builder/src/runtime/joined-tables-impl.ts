@@ -5,6 +5,7 @@ import {
   type TableSource,
 } from '@internal/sql-relational-core/ast';
 import { createFunctions, type Subquery } from '@internal/sql-relational-core/functions';
+import { blindCast } from '@internal/utils/casts';
 import type {
   AggregateFunctions,
   Expression,
@@ -139,30 +140,51 @@ export class JoinedTablesImpl<QC extends QueryContext, AvailableScope extends Sc
     return this.#addJoin(other, 'left', targetScope, on);
   }
 
-  outerRightJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<QC, MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>> {
-    const targetScope = mergeScopes(
-      nullableScope(this.#state.scope as AvailableScope),
-      other.getJoinOuterScope() as Other[typeof JoinOuterScope],
-    );
-    return this.#addJoin(other, 'right', targetScope, on);
-  }
+  outerRightJoin = blindCast<
+    JoinedTables<QC, AvailableScope>['outerRightJoin'],
+    'a gated method is typed as never when the contract lacks its capability, which the runtime gate enforces'
+  >(
+    this._gate(
+      'db.rightJoin',
+      'outerRightJoin',
+      <Other extends JoinSource<ScopeTable, string | never>>(
+        other: Other,
+        on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+      ): JoinedTables<
+        QC,
+        MergeScopes<NullableScope<AvailableScope>, Other[typeof JoinOuterScope]>
+      > => {
+        const targetScope = mergeScopes(
+          nullableScope(this.#state.scope as AvailableScope),
+          other.getJoinOuterScope() as Other[typeof JoinOuterScope],
+        );
+        return this.#addJoin(other, 'right', targetScope, on);
+      },
+    ),
+  );
 
-  outerFullJoin<Other extends JoinSource<ScopeTable, string | never>>(
-    other: Other,
-    on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
-  ): JoinedTables<
-    QC,
-    MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
-  > {
-    const targetScope = mergeScopes(
-      nullableScope(this.#state.scope as AvailableScope),
-      nullableScope(other.getJoinOuterScope() as Other[typeof JoinOuterScope]),
-    );
-    return this.#addJoin(other, 'full', targetScope, on);
-  }
+  outerFullJoin = blindCast<
+    JoinedTables<QC, AvailableScope>['outerFullJoin'],
+    'a gated method is typed as never when the contract lacks its capability, which the runtime gate enforces'
+  >(
+    this._gate(
+      'db.fullJoin',
+      'outerFullJoin',
+      <Other extends JoinSource<ScopeTable, string | never>>(
+        other: Other,
+        on: ExpressionBuilder<MergeScopes<AvailableScope, Other[typeof JoinOuterScope]>, QC>,
+      ): JoinedTables<
+        QC,
+        MergeScopes<NullableScope<AvailableScope>, NullableScope<Other[typeof JoinOuterScope]>>
+      > => {
+        const targetScope = mergeScopes(
+          nullableScope(this.#state.scope as AvailableScope),
+          nullableScope(other.getJoinOuterScope() as Other[typeof JoinOuterScope]),
+        );
+        return this.#addJoin(other, 'full', targetScope, on);
+      },
+    ),
+  );
 
   #addJoin<Other extends JoinSource<ScopeTable, string | never>, ResultScope extends Scope>(
     other: Other,

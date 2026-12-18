@@ -3895,5 +3895,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "7ca1dca8194b2b2a",
     "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./config",
+    "export": "mysql8_4",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a2bec561a9552475",
+    "reason": "MySQL provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
+  },
+  {
+    "path": "./contract-builder",
+    "export": "mysql8_4",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a2bec561a9552475",
+    "reason": "MySQL provides RIGHT JOIN, so its list gains `db.rightJoin`, which `outerRightJoin()` now requires. A version's list cannot change within 8.x, so the key is added before 8.0."
   }
 ]

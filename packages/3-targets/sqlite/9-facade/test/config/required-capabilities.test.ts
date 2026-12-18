@@ -59,7 +59,7 @@ describe('contract emit writes exactly the list the author states, sorted, leavi
 
 describe('defineContract refuses a contract that does not list its capabilities', () => {
   const fix =
-    "Write this in defineContract, with its import:\n\nrequiredCapabilities: [...sqlite3_38, ...sqliteDriver]\n\nimport { sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';";
+    "Write this in defineContract, with its import:\n\nrequiredCapabilities: [...sqlite3_39, ...sqliteDriver]\n\nimport { sqlite3_39, sqliteDriver } from '@internal/sqlite/contract-builder';";
 
   it('with no list', () => {
     expect(() => defineContract({} as never)).toThrow(
@@ -95,7 +95,7 @@ describe('defineContract refuses a contract that does not list its capabilities'
 
 describe('the contract entry of the config', () => {
   const where = `beside the contract path '${schemaPath}' in the config`;
-  const block = 'capabilities {\n  +sqlite3_38\n  +sqliteDriver\n}';
+  const block = 'capabilities {\n  +sqlite3_39\n  +sqliteDriver\n}';
 
   it('takes a Prisma schema given by its path alone, or by an entry with no list, since its schema can list them', () => {
     expect(() => defineConfig({ contract: './prisma/contract.prisma' })).not.toThrow();
@@ -234,7 +234,7 @@ describe('a Prisma schema that lists its capabilities in a capabilities block', 
 
     await expect(emittedCapabilities(config)).rejects.toThrow(
       JSON.stringify(
-        'State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\ncapabilities {\n  +sqlite3_38\n  +sqliteDriver\n}',
+        'State the capabilities your contract requires in a capabilities block in your schema. The schema has none, and the config lists none. Add this to your schema:\n\ncapabilities {\n  +sqlite3_39\n  +sqliteDriver\n}',
       ).slice(1, -1),
     );
   });

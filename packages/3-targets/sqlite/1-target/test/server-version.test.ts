@@ -17,11 +17,22 @@ const capabilitiesAsShipped = {
     'db.outerReferencesInDerivedTables',
     'db.returning',
   ],
+  '3.39': [
+    'db.fullJoin',
+    'db.insertOnConflictSkip',
+    'db.insertOnConflictTarget',
+    'db.insertOnConflictWithoutTarget',
+    'db.jsonAgg',
+    'db.jsonAggWithoutTruncation',
+    'db.outerReferencesInDerivedTables',
+    'db.returning',
+    'db.rightJoin',
+  ],
 };
 
 describe('the capabilities by SQLite version', () => {
-  it('lists version 3.38', () => {
-    expect(Object.keys(sqliteCapabilitiesByVersion)).toEqual(['3.38']);
+  it('lists versions 3.38 and 3.39', () => {
+    expect(Object.keys(sqliteCapabilitiesByVersion)).toEqual(['3.38', '3.39']);
   });
 
   it('names the oldest and newest versions, typed as literals, as the first and last rows of the table', () => {
@@ -30,7 +41,7 @@ describe('the capabilities by SQLite version', () => {
       oldest: versions[0],
       newest: versions.at(-1),
     });
-    expectTypeOf<SqliteVersion>().toEqualTypeOf<'3.38'>();
+    expectTypeOf<SqliteVersion>().toEqualTypeOf<'3.38' | '3.39'>();
   });
 });
 

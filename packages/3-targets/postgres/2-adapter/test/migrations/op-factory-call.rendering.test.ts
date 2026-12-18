@@ -224,7 +224,7 @@ describe('renderCallsToTypeScript', () => {
     ]);
     expect(source).toContain(
       [
-        '      this.dataTransform(endContract, "Backfill user emails", {',
+        '      this.dataTransform(this.endContract, "Backfill user emails", {',
         '        check: () => placeholder("check-emails"),',
         '        run: () => placeholder("run-emails"),',
         '      })',

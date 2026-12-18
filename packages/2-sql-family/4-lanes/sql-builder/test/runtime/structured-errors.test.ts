@@ -197,6 +197,34 @@ describe('sql() builder structured error codes', () => {
     });
   });
 
+  it('outerFullJoin without capability raises ORM.CAPABILITY_MISSING', () => {
+    const d = dbNoCapabilities();
+    const users = d.public.users as unknown as { outerFullJoin(other: unknown, on: unknown): void };
+    const error = capture(() => users.outerFullJoin(d.public.posts, () => undefined));
+    expect(isStructuredError(error)).toBe(true);
+    expect(error).toMatchObject({
+      code: 'ORM.CAPABILITY_MISSING',
+      message:
+        "`outerFullJoin()` is unavailable: your contract declares no dependency on `db.fullJoin`. To enable it, add `db.fullJoin` to your contract's required capabilities.",
+      meta: { method: 'outerFullJoin', capability: 'db.fullJoin' },
+    });
+  });
+
+  it('outerRightJoin without capability raises ORM.CAPABILITY_MISSING', () => {
+    const d = dbNoCapabilities();
+    const users = d.public.users as unknown as {
+      outerRightJoin(other: unknown, on: unknown): void;
+    };
+    const error = capture(() => users.outerRightJoin(d.public.posts, () => undefined));
+    expect(isStructuredError(error)).toBe(true);
+    expect(error).toMatchObject({
+      code: 'ORM.CAPABILITY_MISSING',
+      message:
+        "`outerRightJoin()` is unavailable: your contract declares no dependency on `db.rightJoin`. To enable it, add `db.rightJoin` to your contract's required capabilities.",
+      meta: { method: 'outerRightJoin', capability: 'db.rightJoin' },
+    });
+  });
+
   it('a NaN limit raises ORM.ARGUMENT_INVALID when the query is built', () => {
     expect(() => db().public.users.select('id').limit(Number.NaN).build()).toThrow(
       expect.objectContaining({

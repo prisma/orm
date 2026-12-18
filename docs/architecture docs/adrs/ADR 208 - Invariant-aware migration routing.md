@@ -10,6 +10,8 @@ import { col, Migration, MigrationCLI } from '@internal/postgres/migration';
 import endContract from './end-contract.json' with { type: 'json' };
 
 export default class AddPhoneNotNull extends Migration {
+  override readonly endContractJson = endContract;
+
   override describe() {
     return { from: '…', to: '…' };
   }
@@ -19,14 +21,14 @@ export default class AddPhoneNotNull extends Migration {
       this.addColumn({ schema: 'public', table: 'users', column: col('phone', 'text') }),
 
       // Routing-visible — refs can require this invariant.
-      this.dataTransform(endContract, 'Backfill users.phone', {
+      this.dataTransform(this.endContract, 'Backfill users.phone', {
         invariantId: 'backfill-user-phone',
         check: () => /* … select users where phone is null */,
         run:   () => /* … update those rows to set phone   */,
       }),
 
       // Path-dependent cleanup; no invariantId, not addressable from refs.
-      this.dataTransform(endContract, 'Trim trailing whitespace', {
+      this.dataTransform(this.endContract, 'Trim trailing whitespace', {
         check: () => /* … */,
         run:   () => /* … */,
       }),

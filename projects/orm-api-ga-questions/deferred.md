@@ -1,0 +1,3 @@
+# Deferred
+
+- **An applied migration's `migration.ts` breaks when the query builder changes.** Found reviewing the `db.fullJoin` change. A data transform is type-checked against today's builder and the migration's own snapshot contract, so any breaking change to the builder (or a capability the old snapshot lacks) makes an already-applied migration fail to type-check, and the drift check the Migration System doc plans (re-run `migration.ts`, compare with `ops.json`) would fail on it. The upgrade note for `db.fullJoin` tells users to mark the call with `// @ts-expect-error`. Needs its own design question for the Migration System: how applied migrations stay type-checkable across builder changes. Not an 8.0 blocker for this project.
