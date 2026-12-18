@@ -47,8 +47,10 @@ const emittedDb = {} as SupabaseDb<EmittedContract>;
 const builtDb = {} as SupabaseDb<BuiltContract>;
 
 test('an emitted relation to another contract space cannot be included', () => {
+  const profiles = emittedDb.asServiceRole().orm.public.Profile;
+  expectTypeOf(profiles.where({ username: 'ada' }).select('id', 'userId')).not.toBeNever();
   // @ts-expect-error a relation to another contract space cannot be followed in a query
-  emittedDb.asServiceRole().orm.public.Profile.include('user');
+  profiles.include('user');
 });
 
 test('a TypeScript-built relation to another contract space is typed never', () => {
@@ -56,8 +58,10 @@ test('a TypeScript-built relation to another contract space is typed never', () 
 });
 
 test('a TypeScript-built relation to another contract space cannot be included', () => {
+  const profiles = builtDb.asServiceRole().orm.public.Profile;
+  expectTypeOf(profiles.select('id', 'userId')).not.toBeNever();
   // @ts-expect-error a relation to another contract space cannot be followed in a query
-  builtDb.asServiceRole().orm.public.Profile.include('user');
+  profiles.include('user');
 });
 
 test('a TypeScript-built relation within the contract keeps its target', () => {
