@@ -536,12 +536,13 @@ describe('differ verdict — foreign keys', () => {
     expect(failureOutcomesByNodeKind(lenient)).toContainEqual(['sql-index', 'not-found']);
   });
 
-  it('referential-action directionality: undeclared expected never flags live actions', () => {
-    const { strict } = runBothModes({
+  it('an undeclared expected action is noAction, so a live action is drift', () => {
+    const { lenient } = runBothModes({
       contract: contractWithFk(),
       schema: schemaWithFk({ onDelete: 'cascade' }),
     });
-    expect(strict.ok).toBe(true);
+    expect(lenient.ok).toBe(false);
+    expect(failureOutcomesByNodeKind(lenient)).toContainEqual(['sql-foreign-key', 'not-equal']);
   });
 
   it('referential-action directionality: declared expected flags divergent live action', () => {
@@ -558,7 +559,13 @@ describe('differ verdict — foreign keys', () => {
       contract: contractWithFk({ onDelete: 'noAction' }),
       schema: schemaWithFk({ onDelete: 'cascade' }),
     });
-    expect(noActionExpected.strict.ok).toBe(true);
+    expect(noActionExpected.strict.ok).toBe(false);
+
+    const undeclaredBoth = runBothModes({
+      contract: contractWithFk({ onDelete: 'noAction' }),
+      schema: schemaWithFk(),
+    });
+    expect(undeclaredBoth.strict.ok).toBe(true);
 
     const noActionActual = runBothModes({
       contract: contractWithFk({ onDelete: 'cascade' }),

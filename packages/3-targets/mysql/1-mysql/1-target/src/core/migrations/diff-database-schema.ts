@@ -7,7 +7,11 @@ import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { diffSchemas } from '@internal/framework-components/control';
 import { entityAt } from '@internal/framework-components/ir';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
-import { SqlSchemaIR, type SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
+import {
+  type SqlReferentialAction,
+  SqlSchemaIR,
+  type SqlSchemaIRNode,
+} from '@internal/sql-schema-ir/types';
 import { mysqlResolveDefault } from '../default-normalizer';
 import { mysqlError } from '../errors';
 
@@ -21,9 +25,18 @@ export function mysqlContractToSchema(
   return contractToSchemaIR(contract, {
     annotationNamespace: 'mysql',
     resolveDefault: mysqlResolveDefault,
+    resolveReferentialAction: mysqlReferentialAction,
     dataTypeLookup: types.dataTypeLookup,
     codecLookup: types.codecLookup,
   });
+}
+
+/**
+ * InnoDB enforces `RESTRICT` exactly as `NO ACTION`, its default, and MariaDB stores an undeclared action as
+ * `RESTRICT`, so a declared `restrict` is the default action on MySQL and MariaDB.
+ */
+function mysqlReferentialAction(action: SqlReferentialAction): SqlReferentialAction | undefined {
+  return action === 'restrict' ? undefined : action;
 }
 
 /** The control policy of the table an issue is about. The tree is flat, so the table's name is the second segment of the issue's path. */
