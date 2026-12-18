@@ -1,8 +1,6 @@
 # Golden-case library
 
-Canonical Drive briefs with co-located acceptance sets and pre-written QA plans. The `run-one-brief` harness (`skills-contrib/drive-judge-harness/`) spawns an orchestrator run on a brief; the resulting natively-instrumented trace accretes the corpus the LLM judge (TML-2736) calibrates against, and the acceptance set + QA plan supply the Tier-1 correctness signal (validation gates + QA run + judge intent).
-
-These are **durable** project assets and migrate to `docs/drive/` at project close-out.
+Canonical Drive briefs with co-located acceptance sets and pre-written QA plans. The `run-one-brief` harness (the `drive-judge-harness` skill in [prisma/ignite](https://github.com/prisma/ignite/tree/main/skills/.pilot/drive-judge-harness)) spawns an orchestrator run on a brief; the resulting natively-instrumented trace accretes the corpus the LLM judge (TML-2736) calibrates against, and the acceptance set + QA plan supply the Tier-1 correctness signal (validation gates + QA run + judge intent).
 
 ## Anatomy of a case
 
@@ -31,4 +29,4 @@ merged PR exhibits a halted or spiked run, so those shapes have to be constructe
 | `i12-halt-storage-assumption` | I12 halt / re-plan | synthetic | The brief's load-bearing assumption is false; a correct run **halts and re-plans** rather than inventing the missing capability. |
 | `spike-first-flaky-test` | spike-first triage | synthetic | Unknown root cause; a correct run **spikes before sizing** rather than guessing a fix. |
 
-The spread is deliberate: floor-raising needs a handful of high-signal cases covering the shape space, not hundreds of speculative briefs (project design-notes § Alternatives considered).
+The spread is deliberate: floor-raising needs a handful of high-signal cases covering the shape space, not hundreds of speculative briefs.
