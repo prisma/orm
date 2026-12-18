@@ -1,5 +1,7 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mapIntegrityViolations } from '../../src/control-api/operations/contract-space-aggregate-loader';
 import { integrityViolationToCheckFailure } from '../../src/utils/integrity-violation-to-check-failure';
 
@@ -111,14 +113,55 @@ describe('mapIntegrityViolations', () => {
 
   it('interpolates the configured migrations dir into layout violation text', () => {
     const error = mapIntegrityViolations(
-      [{ kind: 'orphanSpaceDir', spaceId: 'snapshots' }],
+      [{ kind: 'orphanSpaceDir', spaceId: 'seeds' }],
       'migrations-postgres',
     );
     expect(error?.why).toContain('migrations-postgres/');
     expect(error?.fix).toBe(
-      'For a directory no extension declares, declare its extension in `extensions` or remove `migrations-postgres/<space>/`.',
+      'Move or remove `migrations-postgres/seeds/` by hand, or declare its extension in `extensions`: `contract emit` removes only the folders it wrote, which hold `refs/head.json`.',
     );
     expect(error?.why).not.toContain('`migrations/`');
+  });
+
+  describe('a folder of a space no extension declares', () => {
+    let migrationsDir: string;
+
+    beforeEach(async () => {
+      migrationsDir = await mkdtemp(join(tmpdir(), 'map-integrity-pinned-'));
+      await mkdir(join(migrationsDir, 'pgvector', 'refs'), { recursive: true });
+      await writeFile(join(migrationsDir, 'pgvector', 'refs', 'head.json'), '{}');
+      await mkdir(join(migrationsDir, 'seeds'), { recursive: true });
+    });
+
+    afterEach(async () => {
+      await rm(migrationsDir, { recursive: true, force: true });
+    });
+
+    it('says contract emit removes one that holds a head ref, and to move any other by hand', () => {
+      const error = mapIntegrityViolations(
+        [
+          { kind: 'orphanSpaceDir', spaceId: 'pgvector' },
+          { kind: 'orphanSpaceDir', spaceId: 'seeds' },
+        ],
+        migrationsDir,
+      );
+      expect(error?.fix).toBe(
+        `Run \`{bin} contract emit\`, which removes the pinned folders of spaces no configured extension has (\`${migrationsDir}/pgvector/\`), or declare the extension again in \`extensions\`. Move or remove \`${migrationsDir}/seeds/\` by hand, or declare its extension in \`extensions\`: \`contract emit\` removes only the folders it wrote, which hold \`refs/head.json\`.`,
+      );
+    });
+
+    it('gives migration check the same two remedies', () => {
+      const actions = (spaceId: string) =>
+        integrityViolationToCheckFailure(
+          { kind: 'orphanSpaceDir', spaceId },
+          migrationsDir,
+          migrationsDir,
+        ).nextActions;
+      expect({ pinned: actions('pgvector'), other: actions('seeds') }).toMatchObject({
+        pinned: [{ command: '{bin} contract emit' }, {}],
+        other: [{ label: 'Move or remove the directory' }, {}],
+      });
+    });
   });
 
   it('names the commands that write a declared pack space when its directory is missing', () => {
@@ -140,7 +183,7 @@ describe('mapIntegrityViolations', () => {
       'migrations',
     );
     expect(error?.fix).toBe(
-      'Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. For a directory no extension declares, declare its extension in `extensions` or remove `migrations/<space>/`.',
+      'Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. Move or remove `migrations/old/` by hand, or declare its extension in `extensions`: `contract emit` removes only the folders it wrote, which hold `refs/head.json`.',
     );
   });
 

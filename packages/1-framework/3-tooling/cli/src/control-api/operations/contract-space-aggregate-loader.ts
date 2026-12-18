@@ -27,6 +27,7 @@ import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors'
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
 import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
 import { migrationTsKeepsItsHash } from '../../utils/next-actions';
+import { isPinnedSpaceFolder } from '../../utils/pinned-space-folder';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught, formatVersionFailure } from './caught-errors';
 
@@ -118,12 +119,20 @@ function layoutFix(
   migrationsDir: string,
 ): string {
   const spaceDir = `\`${migrationsDir}/<space>/\``;
+  const orphans = layout.filter((v) => v.kind === 'orphanSpaceDir');
+  const pinned = orphans.filter((v) => isPinnedSpaceFolder(migrationsDir, v.spaceId));
+  const other = orphans.filter((v) => !isPinnedSpaceFolder(migrationsDir, v.spaceId));
+  const folders = (spaces: readonly { readonly spaceId: string }[]) =>
+    spaces.map(({ spaceId }) => `\`${migrationsDir}/${spaceId}/\``).join(', ');
   return [
     layout.some((v) => v.kind === 'declaredButUnmigrated')
       ? `Run \`{bin} contract emit\` to write the pinned files of each declared extension pack under ${spaceDir}.`
       : [],
-    layout.some((v) => v.kind === 'orphanSpaceDir')
-      ? `For a directory no extension declares, declare its extension in \`extensions\` or remove ${spaceDir}.`
+    pinned.length > 0
+      ? `Run \`{bin} contract emit\`, which removes the pinned folders of spaces no configured extension has (${folders(pinned)}), or declare the extension again in \`extensions\`.`
+      : [],
+    other.length > 0
+      ? `Move or remove ${folders(other)} by hand, or declare its extension in \`extensions\`: \`contract emit\` removes only the folders it wrote, which hold \`refs/head.json\`.`
       : [],
   ]
     .flat()

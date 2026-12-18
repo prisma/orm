@@ -965,6 +965,14 @@ export interface ContractEmitResult {
   };
   /** Each file or directory written under the migrations directory for a composed extension pack's space, with that space's id. Empty when nothing there changed or the contract went to an output path of its own. */
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
+  /** Each pinned folder under the migrations directory that emit removed, because no configured extension has its space any more. Empty with an output path of its own. */
+  readonly removedSpaceFolders: readonly { readonly spaceId: string; readonly path: string }[];
+  /** Such folders emit could not remove, with the reason; emitting again removes them. */
+  readonly spaceFoldersNotRemoved: readonly {
+    readonly spaceId: string;
+    readonly path: string;
+    readonly reason: string;
+  }[];
   /** The snapshot of this contract, when `updateSnapshotProfile` gave it the emitted profile in place of another. */
   readonly rewrittenSnapshot?: RewrittenSnapshot;
   /** The snapshot of this contract, when `updateSnapshotProfile` could not tell its profile or could not give it the emitted one. */

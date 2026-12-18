@@ -540,3 +540,73 @@ describe('runContractSpaceSeedPhase', () => {
     });
   });
 });
+
+describe('runContractSpaceSeedPhase and pinned folders of spaces the project no longer has', () => {
+  let migrationsDir: string;
+
+  beforeEach(async () => {
+    migrationsDir = await mkdtemp(join(tmpdir(), 'cli-cs-seed-remove-'));
+  });
+
+  afterEach(async () => {
+    await rm(migrationsDir, { recursive: true, force: true });
+  });
+
+  async function pinnedFolder(spaceId: string): Promise<void> {
+    await emitContractSpaceArtifacts(migrationsDir, spaceId, {
+      contract: makeContract(HASH_A),
+      contractDts: 'export {};',
+      headRef: { hash: HASH_A, invariants: [] },
+    });
+  }
+
+  const configured = {
+    id: 'cipherstash',
+    contractSpace: {
+      contractJson: makeContract(HASH_B),
+      headRef: { hash: HASH_B, invariants: [] },
+      migrations: [],
+    },
+  };
+
+  it('removes the pinned folder of a space no configured extension has, and keeps the snapshot store', async () => {
+    await pinnedFolder('pgvector');
+
+    const out = await runContractSpaceSeedPhase({ migrationsDir, extensions: [configured] });
+
+    expect({
+      removed: out.removed,
+      notRemoved: out.notRemoved,
+      folders: (await readdir(migrationsDir)).sort(),
+    }).toEqual({
+      removed: [{ spaceId: 'pgvector', path: spaceMigrationDirectory(migrationsDir, 'pgvector') }],
+      notRemoved: [],
+      folders: ['cipherstash', 'snapshots'],
+    });
+  });
+
+  it('removes the pinned folder of a configured extension that no longer has a contract space', async () => {
+    await pinnedFolder('citext');
+
+    const out = await runContractSpaceSeedPhase({
+      migrationsDir,
+      extensions: [{ id: 'citext' }],
+    });
+
+    expect(out.removed.map(({ spaceId }) => spaceId)).toEqual(['citext']);
+  });
+
+  it('never removes a folder without a head ref, the application space, or a migration folder', async () => {
+    await mkdir(join(migrationsDir, 'seeds'), { recursive: true });
+    await writeFile(join(migrationsDir, 'seeds', 'data.sql'), 'select 1;');
+    await mkdir(join(migrationsDir, 'app', 'refs'), { recursive: true });
+    await writeFile(join(migrationsDir, 'app', 'refs', 'head.json'), '{}');
+
+    const out = await runContractSpaceSeedPhase({ migrationsDir, extensions: [] });
+
+    expect({ removed: out.removed, folders: (await readdir(migrationsDir)).sort() }).toEqual({
+      removed: [],
+      folders: ['app', 'seeds'],
+    });
+  });
+});

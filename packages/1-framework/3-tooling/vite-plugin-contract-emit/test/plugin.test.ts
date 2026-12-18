@@ -51,6 +51,8 @@ const successfulEmitResult = {
   profileHash: 'def456',
   files: { json: '/out/contract.json', dts: '/out/contract.d.ts' },
   pinnedFiles: [],
+  removedSpaceFolders: [],
+  spaceFoldersNotRemoved: [],
 } satisfies Awaited<ReturnType<typeof executeContractEmit>>;
 
 type LoadedConfig = PrismaConfig;

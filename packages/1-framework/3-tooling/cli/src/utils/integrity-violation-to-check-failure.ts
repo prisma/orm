@@ -10,6 +10,7 @@ import {
   runCommandAction,
   snapshotRepairActions,
 } from './next-actions';
+import { isPinnedSpaceFolder } from './pinned-space-folder';
 
 export type { CheckFailure } from '../commands/json/schemas';
 
@@ -80,16 +81,30 @@ export function integrityViolationToCheckFailure(
         ],
       };
     case 'orphanSpaceDir':
-      return {
-        space: violation.spaceId,
-        code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
-        where: spaceRelative(violation.spaceId),
-        why: `Contract-space directory "${violation.spaceId}" exists on disk but no extension declares it.`,
-        nextActions: [
-          chooseAction('Remove the orphan directory'),
-          chooseAction('Or declare the extension in `extensions`'),
-        ],
-      };
+      return isPinnedSpaceFolder(migrationsDir, violation.spaceId)
+        ? {
+            space: violation.spaceId,
+            code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
+            where: spaceRelative(violation.spaceId),
+            why: `Contract-space directory "${violation.spaceId}" holds the pinned files of an extension's space, and no configured extension has that space any more.`,
+            nextActions: [
+              runCommandAction(
+                'Remove the pinned folders of spaces no configured extension has',
+                '{bin} contract emit',
+              ),
+              chooseAction('Or declare the extension again in `extensions`'),
+            ],
+          }
+        : {
+            space: violation.spaceId,
+            code: 'MIGRATION.CHECK_ORPHAN_SPACE_DIR',
+            where: spaceRelative(violation.spaceId),
+            why: `Directory "${violation.spaceId}" is read as a contract space, but no extension declares it and it holds no \`refs/head.json\`, so \`contract emit\` did not write it and will not remove it.`,
+            nextActions: [
+              chooseAction('Move or remove the directory'),
+              chooseAction('Or declare its extension in `extensions`'),
+            ],
+          };
     case 'declaredButUnmigrated':
       return {
         space: violation.spaceId,

@@ -12,6 +12,10 @@ import { defineOrmCommand } from '../define-command';
 import type { ContractEmitOutput } from '../output/contract';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { controlProgressReporter } from '../progress';
+import {
+  removedSpaceFolderBlocks,
+  spaceFolderNotRemovedDiagnostic,
+} from '../removed-space-folders';
 
 type EmitDocument = ContractEmitOutput;
 
@@ -134,6 +138,7 @@ function emitPresentations(inputs: {
               })),
             },
           ]),
+      ...removedSpaceFolderBlocks(document.removedSpaceFolders ?? [], cwd),
       ...(document.rewrittenSnapshot === undefined
         ? []
         : rewrittenSnapshotBlocks(document.rewrittenSnapshot, cwd)),
@@ -205,6 +210,9 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         ...(result.snapshotLeftAlone === undefined
           ? []
           : [snapshotLeftAloneWarning(result.snapshotLeftAlone, ctx.cwd)]),
+        ...result.spaceFoldersNotRemoved.map((folder) =>
+          spaceFolderNotRemovedDiagnostic(folder, ctx.cwd, 'contract emit'),
+        ),
       ];
       if (result.missingTypePackages !== undefined) {
         diagnostics.push(typePackagesMissingDiagnostic(result.missingTypePackages));
@@ -218,6 +226,14 @@ export function createContractEmitCommand({ executeContractEmit }: ContractEmitC
         },
         files: { json: result.files.json, dts: result.files.dts },
         pinnedFiles: result.pinnedFiles.map(({ spaceId, path }) => ({ spaceId, path })),
+        ...(result.removedSpaceFolders.length === 0
+          ? {}
+          : {
+              removedSpaceFolders: result.removedSpaceFolders.map(({ spaceId, path }) => ({
+                spaceId,
+                path,
+              })),
+            }),
         ...ifDefined(
           'rewrittenSnapshot',
           result.rewrittenSnapshot === undefined

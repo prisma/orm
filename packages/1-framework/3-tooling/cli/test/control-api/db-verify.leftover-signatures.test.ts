@@ -1,0 +1,91 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import type { Contract } from '@internal/contract/types';
+import type {
+  ControlDriverInstance,
+  ControlFamilyInstance,
+} from '@internal/framework-components/control';
+import { APP_SPACE_ID } from '@internal/framework-components/control';
+import { createContract } from '@repo/test-utils';
+import { join } from 'pathe';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { executeDbVerify } from '../../src/control-api/operations/db-verify';
+
+const LEFTOVER_HASH = 'a'.repeat(64);
+const UNKNOWN_HASH = 'b'.repeat(64);
+
+const appContract = createContract();
+const appRow = {
+  storageHash: appContract.storage.storageHash,
+  profileHash: appContract.profileHash,
+  invariants: [],
+};
+
+function rowAt(storageHash: string) {
+  return { storageHash, profileHash: storageHash, invariants: [] };
+}
+
+describe('db verify and signatures of spaces the project does not have', () => {
+  let migrationsDir: string;
+
+  beforeEach(async () => {
+    migrationsDir = await mkdtemp(join(tmpdir(), 'db-verify-leftover-'));
+    await mkdir(join(migrationsDir, 'snapshots', LEFTOVER_HASH), { recursive: true });
+  });
+
+  afterEach(async () => {
+    await rm(migrationsDir, { recursive: true, force: true });
+  });
+
+  function verifyWith(signatures: ReadonlyMap<string, ReturnType<typeof rowAt>>) {
+    const familyInstance = {
+      readAllSignatures: async () => new Map([[APP_SPACE_ID, appRow], ...signatures]),
+      readDatabaseConfig: async () => ({ policies: undefined }),
+      deserializeContract: (json: unknown) => json as Contract,
+    } as unknown as ControlFamilyInstance<string, unknown>;
+    return executeDbVerify({
+      driver: {} as ControlDriverInstance<string, string>,
+      familyInstance,
+      contract: appContract,
+      migrationsDir,
+      targetId: 'postgres',
+      extensions: [],
+      frameworkComponents: [],
+      mode: 'lenient',
+      skipSchema: true,
+      skipSignature: false,
+    });
+  }
+
+  it('passes with a signature whose contract the repository holds, and lists it', async () => {
+    const verified = (await verifyWith(new Map([['pgvector', rowAt(LEFTOVER_HASH)]]))).assertOk();
+
+    expect({
+      drift: verified.signatureDrift,
+      leftover: verified.leftoverSignatures,
+    }).toEqual({
+      drift: null,
+      leftover: [{ space: 'pgvector', storageHash: LEFTOVER_HASH }],
+    });
+  });
+
+  it('reports a signature whose contract the repository does not hold, naming both causes and the snapshot to restore', async () => {
+    const drift = (await verifyWith(new Map([['pgvector', rowAt(UNKNOWN_HASH)]]))).assertOk()
+      .signatureDrift;
+
+    expect({ code: drift?.code, why: drift?.why, fix: drift?.fix, meta: drift?.meta }).toEqual({
+      code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      why: expect.stringContaining('another version of this project'),
+      fix: expect.stringContaining(join(migrationsDir, 'snapshots', UNKNOWN_HASH)),
+      meta: {
+        violations: [
+          {
+            kind: 'orphanSignature',
+            spaceId: 'pgvector',
+            remediation: expect.stringContaining('deploy the version that has space "pgvector"'),
+          },
+        ],
+      },
+    });
+  });
+});

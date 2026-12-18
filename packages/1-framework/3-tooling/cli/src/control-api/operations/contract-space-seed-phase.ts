@@ -1,11 +1,18 @@
+import { rm, stat } from 'node:fs/promises';
+import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { materialiseExtensionMigrationPackageIfMissing } from '@internal/migration-tools/io';
-import { readContractSpaceHeadRef } from '@internal/migration-tools/space-directories';
+import {
+  isValidSpaceId,
+  listContractSpaceDirectories,
+  readContractSpaceHeadRef,
+} from '@internal/migration-tools/space-directories';
 import { planAllSpaces, type SpacePlanOutput } from '@internal/migration-tools/space-planning';
 import {
   emitContractSpaceArtifacts,
   spaceMigrationDirectory,
+  spaceRefsDirectory,
 } from '@internal/migration-tools/spaces';
 import type { NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
@@ -57,8 +64,19 @@ export interface ContractSpaceSeedPhaseRecord {
   readonly writtenPaths: readonly string[];
 }
 
+/** A pinned folder of a space the project no longer has. */
+export interface RemovedSpaceFolder {
+  readonly spaceId: string;
+  /** Absolute path of the folder. */
+  readonly path: string;
+}
+
 export interface ContractSpaceSeedPhaseResult {
   readonly seeded: readonly ContractSpaceSeedPhaseRecord[];
+  /** The pinned folders of spaces no configured extension has any more, which the phase removed. */
+  readonly removed: readonly RemovedSpaceFolder[];
+  /** Such folders it could not remove, each with the reason; running it again removes them. */
+  readonly notRemoved: readonly (RemovedSpaceFolder & { readonly reason: string })[];
 }
 
 /**
@@ -187,7 +205,52 @@ export async function runContractSpaceSeedPhase(
     });
   }
 
-  return { seeded };
+  const { removed, notRemoved } = await removeStalePinnedFolders(
+    inputs.migrationsDir,
+    new Set(descriptorBySpace.keys()),
+    inputs.signal,
+  );
+  return { seeded, removed, notRemoved };
+}
+
+/**
+ * Removes each folder under `migrations/` that the aggregate loader would load as an extension space, that holds `refs/head.json`, and whose space is not a configured extension with a contract space: the framework wrote it, and nothing writes it again. A folder without `refs/head.json`, such as a user's `migrations/seeds/`, is never removed. A folder it fails to remove is reported and left with the others it has not reached removed.
+ */
+async function removeStalePinnedFolders(
+  migrationsDir: string,
+  configuredSpaces: ReadonlySet<string>,
+  signal: AbortSignal | undefined,
+): Promise<Pick<ContractSpaceSeedPhaseResult, 'removed' | 'notRemoved'>> {
+  const stale = (await listContractSpaceDirectories(migrationsDir)).filter(
+    (spaceId) =>
+      spaceId !== APP_SPACE_ID && isValidSpaceId(spaceId) && !configuredSpaces.has(spaceId),
+  );
+  const removed: RemovedSpaceFolder[] = [];
+  const notRemoved: (RemovedSpaceFolder & { reason: string })[] = [];
+  for (const spaceId of stale) {
+    const path = spaceMigrationDirectory(migrationsDir, spaceId);
+    if (!(await fileExists(join(spaceRefsDirectory(path), 'head.json')))) continue;
+    signal?.throwIfAborted();
+    try {
+      await rm(path, { recursive: true });
+      removed.push({ spaceId, path });
+    } catch (error) {
+      notRemoved.push({
+        spaceId,
+        path,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return { removed, notRemoved };
+}
+
+async function fileExists(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /** The head the space's `refs/head.json` holds before the seed phase writes it; null when it is absent or its content cannot be read, since the seed phase writes it again from the installed extension. A format version this release does not read is still refused. */

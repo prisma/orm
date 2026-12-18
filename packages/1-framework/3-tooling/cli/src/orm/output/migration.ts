@@ -181,6 +181,11 @@ export const migrationPlanOutput = type({
   emittedExtensionMigrations: type({ spaceId: 'string', dirName: 'string' })
     .array()
     .describe("The extension spaces' migrations this plan wrote beside the application's"),
+  'removedSpaceFolders?': type({ spaceId: 'string', path: 'string' })
+    .array()
+    .describe(
+      'Pinned folders under the migrations directory that the plan removed, because no configured extension has their space any more',
+    ),
   operations: operationOutput.array(),
   'baselineOperations?': operationOutput.array(),
   'preview?': previewOutput,
