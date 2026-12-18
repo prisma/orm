@@ -61,7 +61,15 @@ function asRun(graph: Graph, state = false): string {
   return printGraph(graph, { state });
 }
 
-function generatedTarget(modelName: 'Counter' | 'Note' | 'Owner') {
+function generatedTarget(
+  modelName:
+    | 'Counter'
+    | 'CodedCounter'
+    | 'PartlyCodedCounter'
+    | 'LowerCodedCounter'
+    | 'Note'
+    | 'Owner',
+) {
   return {
     context: generatedContext,
     state: emptyState(createCollectionTables(generatedContext.contract, 'public', modelName)),
@@ -361,6 +369,30 @@ describe('write graphs as they run, on a contract without returning', () => {
       }),
     );
   });
+
+  it.each([
+    ['a unique index over plain columns', 'CodedCounter', '(code)'],
+    ['a partial unique index, which may cover the row', 'PartlyCodedCounter', '(code)'],
+    [
+      'an expression unique index, whose values it cannot tell',
+      'LowerCodedCounter',
+      '(lower(code))',
+    ],
+  ] as const)(
+    'upsert() without insertOnConflictTarget is refused when the create values can collide on %s',
+    (_case, modelName, key) => {
+      expect(() =>
+        upsertGraph(generatedTarget(modelName), { slug: 'a', code: 'x' }, { code: 'y' }, ['slug']),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'ORM.CAPABILITY_MISSING',
+          message: expect.stringContaining(
+            `can also collide on ${key}, which would update a row other than the one conflictOn names`,
+          ),
+        }),
+      );
+    },
+  );
 
   it.each([
     ['updates a conflict column', { label: 'a', slug: 'a' }, { slug: 'b' }],

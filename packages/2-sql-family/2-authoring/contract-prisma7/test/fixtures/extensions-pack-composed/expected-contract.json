@@ -50,7 +50,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "ff57602576a6af8966126d934bfa1f2089fdde204c4c833c5d741a58499c9f55",
+    "storageHash": "d1ca1149d1888d28b164f2e95387e7eb9fcf692071499c9e8986a9095ba657f0",
     "namespaces": {
       "public": {
         "id": "public",
@@ -72,6 +72,19 @@
               "primaryKey": {
                 "columns": ["id"]
               }
+            }
+          }
+        }
+      },
+      "unbound": {
+        "id": "unbound",
+        "kind": "postgres-unbound-schema",
+        "entries": {
+          "table": {},
+          "extension": {
+            "vector": {
+              "kind": "extension",
+              "name": "vector"
             }
           }
         }

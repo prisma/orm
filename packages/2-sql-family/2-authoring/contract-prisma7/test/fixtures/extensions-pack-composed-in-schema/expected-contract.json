@@ -50,8 +50,21 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "ff57602576a6af8966126d934bfa1f2089fdde204c4c833c5d741a58499c9f55",
+    "storageHash": "e666ea24c8a55002a7a851aa069b069b4e5a535b1af02b64836f1c973354894b",
     "namespaces": {
+      "extensions": {
+        "id": "extensions",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {},
+          "extension": {
+            "vector": {
+              "kind": "extension",
+              "name": "vector"
+            }
+          }
+        }
+      },
       "public": {
         "id": "public",
         "kind": "postgres-schema",

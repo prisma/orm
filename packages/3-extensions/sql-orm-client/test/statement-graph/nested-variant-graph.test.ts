@@ -894,7 +894,7 @@ describe('the discriminator in update data', () => {
         tasks.variant('bug').upsert({
           create: { id: 1, title: 'Crash', projectId: 1, severity: 'high' } as never,
           update: { type: 'feature' } as never,
-          conflictOn: { id: 1 } as never,
+          conflictOn: ['id'] as never,
         }),
     ];
 

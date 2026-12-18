@@ -15,7 +15,8 @@ import {
   isAutoIncrementColumn,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
-  resolveUniqueKeyColumnSets,
+  type UniqueStructure,
+  uniqueStructuresOf,
 } from '../collection-contract';
 import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
 import { loadsIncludesPerRelation } from '../include-strategy';
@@ -565,22 +566,32 @@ export function requireOnlyCollidingKey(
 ): void {
   const { namespaceId, tableName } = tables.root.storage;
   const named = new Set(conflictColumns);
-  const colliding = resolveUniqueKeyColumnSets(context.contract, namespaceId, tableName).find(
-    (columns) =>
+  const canCollide = (structure: UniqueStructure): boolean => {
+    if (structure.kind === 'expression-index') return true;
+    const { columns } = structure;
+    return (
       !(columns.length === named.size && columns.every((column) => named.has(column))) &&
       !columns.some(
         (column) =>
           (!Object.hasOwn(create, column) || create[column] === undefined) &&
           isAutoIncrementColumn(context.contract, namespaceId, tableName, column),
-      ),
-  );
+      )
+    );
+  };
+  const colliding = uniqueStructuresOf(context.contract, namespaceId, tableName).find(canCollide);
   if (colliding === undefined) return;
+  const collidingText =
+    colliding.kind === 'expression-index'
+      ? colliding.expression.startsWith('(')
+        ? colliding.expression
+        : `(${colliding.expression})`
+      : `(${colliding.columns.join(', ')})`;
   throw ormError(
     'ORM.CAPABILITY_MISSING',
     capabilityUnavailableMessage(
       `\`${action}\` on model "${modelName}"`,
       ['db.insertOnConflictTarget'],
-      `Without it the conflict clause applies to every unique key, and the create values can also collide on (${colliding.join(', ')}), which would update a row other than the one conflictOn names.`,
+      `Without it the conflict clause applies to every unique key, and the create values can also collide on ${collidingText}, which would update a row other than the one conflictOn names.`,
     ),
     { meta: { capability: 'insertOnConflictTarget', action } },
   );

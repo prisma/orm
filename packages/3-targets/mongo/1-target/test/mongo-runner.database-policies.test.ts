@@ -78,6 +78,10 @@ class PrismaCollectionsStore {
   readonly ledger: string[] = [];
   readonly #ledgerKeys = new Set<string>();
   missing: readonly string[] = [];
+  /** The storage hash of each signature of a space other than the one the run applies. */
+  readonly otherSignatures = new Map<string, string>();
+  /** Whether deleting a signature throws. */
+  deleteFails = false;
 
   constructor(
     public signature: ContractSignatureRecord | null = null,
@@ -107,6 +111,12 @@ class PrismaCollectionsStore {
         profileHash: destination.profileHash,
         updatedAt: new Date(1),
       };
+      return true;
+    },
+    deleteSignature: async (space, storageHash) => {
+      if (this.deleteFails) throw new Error('connection lost');
+      if (this.otherSignatures.get(space) !== storageHash) return false;
+      this.otherSignatures.delete(space);
       return true;
     },
     recordDatabasePolicies: async (policies, checkedPolicies) => {
@@ -162,6 +172,7 @@ function runSpaces(
   executionChecks = { prechecks: false, postchecks: false, idempotencyChecks: false },
   readAllSignatures: () => Promise<ReadonlyMap<string, ContractSignatureRecord>> = async () =>
     new Map(),
+  leftoverSignatures?: readonly { readonly space: string; readonly storageHash: string }[],
 ) {
   const family = {
     createRunnerDependencies: () => dependencies,
@@ -181,6 +192,7 @@ function runSpaces(
       executionChecks,
     })),
     expectedDatabasePolicies,
+    ...(leftoverSignatures === undefined ? {} : { leftoverSignatures }),
   });
 }
 
@@ -465,6 +477,84 @@ describe('MongoMigrationRunner database policies', () => {
     expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
       storageHash: DEST,
       config: RECONCILE_ONLY,
+    });
+  });
+
+  it('removes a leftover signature after the last space, and does not take its removal for another process changing it', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+    store.otherSignatures.set('pgvector', 'leftover-hash');
+    const allSignatures = async () =>
+      new Map([
+        ...(store.signature === null ? [] : [['app', store.signature] as const]),
+        ...[...store.otherSignatures].map(([space, hash]) => [space, signatureAt(hash)] as const),
+      ]);
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+          databasePolicies: RECONCILE_ONLY,
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      allSignatures,
+      [
+        { space: 'pgvector', storageHash: 'leftover-hash' },
+        { space: '_prisma', storageHash: 'leftover-hash' },
+      ],
+    );
+
+    expect({
+      removed: result.assertOk().removedSignatures,
+      left: [...store.otherSignatures.keys()],
+    }).toEqual({ removed: [{ space: 'pgvector', storageHash: 'leftover-hash' }], left: [] });
+  });
+
+  it('reports the run as applied, removing nothing, when deleting a leftover signature fails after the space was signed', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+    store.otherSignatures.set('pgvector', 'leftover-hash');
+    store.deleteFails = true;
+
+    const result = await runSpaces(
+      makeDependencies(store),
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      undefined,
+      [
+        { space: 'pgvector', storageHash: 'leftover-hash' },
+        { space: 'citext', storageHash: 'citext-hash' },
+      ],
+    );
+
+    const value = result.assertOk();
+    expect({
+      removed: value.removedSignatures,
+      notRemoved: value.signaturesNotRemoved,
+      signature: store.signature?.storageHash,
+      left: [...store.otherSignatures.keys()],
+    }).toEqual({
+      removed: [],
+      notRemoved: [
+        { space: 'pgvector', storageHash: 'leftover-hash', reason: 'connection lost' },
+        {
+          space: 'citext',
+          storageHash: 'citext-hash',
+          reason: 'Not attempted: removing the signature of space "pgvector" failed first.',
+        },
+      ],
+      signature: DEST,
+      left: ['pgvector'],
     });
   });
 

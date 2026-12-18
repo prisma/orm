@@ -1,9 +1,10 @@
+import { statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
 import type { ContractSignatureRecordLike } from './aggregate/signature-types';
 import { MANIFEST_FILE } from './io';
-import { APP_SPACE_ID, RESERVED_SPACE_SUBDIR_NAMES } from './space-layout';
+import { APP_SPACE_ID, RESERVED_SPACE_SUBDIR_NAMES, SPACE_REFS_DIRNAME } from './space-layout';
 
 function hasErrnoCode(error: unknown, code: string): boolean {
   return error instanceof Error && (error as { code?: string }).code === code;
@@ -64,6 +65,18 @@ export async function listContractSpaceDirectories(
   );
 
   return manifestChecks.filter((c) => !c.isMigrationDir).map((c) => c.name);
+}
+
+/**
+ * Whether `migrations/<spaceId>/` holds `refs/head.json`, as the folders `contract emit` writes for an extension's space do. Emit removes such a folder once no configured extension has the space, and never any other, so advice that names `contract emit` for a leftover folder asks this too.
+ */
+export function isPinnedSpaceFolder(projectMigrationsDir: string, spaceId: string): boolean {
+  try {
+    return statSync(join(projectMigrationsDir, spaceId, SPACE_REFS_DIRNAME, 'head.json')).isFile();
+  } catch (error) {
+    if (hasErrnoCode(error, 'ENOENT') || hasErrnoCode(error, 'ENOTDIR')) return false;
+    throw error;
+  }
 }
 
 /**

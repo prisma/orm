@@ -16,7 +16,7 @@ describe('upsert() after where() or whereUnique()', () => {
       collection.where({ name: 'Alice' }).upsert({
         create: { id: 1, name: 'Alice', email: 'a@b.com' },
         update: { name: 'Alice' },
-        conflictOn: { id: 1 },
+        conflictOn: ['id'],
       }),
     ).rejects.toThrow(expect.objectContaining(refusal));
     expect(runtime.executions).toEqual([]);
@@ -29,7 +29,7 @@ describe('upsert() after where() or whereUnique()', () => {
       collection.whereUnique({ id: 1 }).upsert({
         create: { id: 1, name: 'Alice', email: 'a@b.com' },
         update: {},
-        conflictOn: { id: 1 },
+        conflictOn: ['id'],
       }),
     ).rejects.toThrow(expect.objectContaining(refusal));
   });
@@ -43,7 +43,7 @@ describe('upsert() after where() or whereUnique()', () => {
         .upsert({
           create: { id: 1, name: 'Alice', email: 'a@b.com' },
           update: {},
-          conflictOn: { id: 1 },
+          conflictOn: ['id'],
         }),
     ).rejects.toThrow(expect.objectContaining(refusal));
   });

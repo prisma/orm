@@ -175,6 +175,24 @@ describe('initSignature', () => {
   });
 });
 
+describe('deleteSignature', () => {
+  it('deletes the signature of a space only while it holds the hash given', async () => {
+    await controlAdapter.initSignature(driver, APP, { storageHash: 'app1', profileHash: 'p' });
+    await controlAdapter.initSignature(driver, EXT, { storageHash: 'ext1', profileHash: 'p' });
+
+    const stale = await controlAdapter.deleteSignature(driver, EXT, 'other');
+    const matched = await controlAdapter.deleteSignature(driver, EXT, 'ext1');
+    const absent = await controlAdapter.deleteSignature(driver, EXT, 'ext1');
+
+    expect({
+      stale,
+      matched,
+      absent,
+      left: [...(await controlAdapter.readAllSignatures(driver)).keys()],
+    }).toEqual({ stale: false, matched: true, absent: false, left: [APP] });
+  });
+});
+
 describe('updateSignature', () => {
   it('succeeds with correct expected hash (CAS)', async () => {
     await controlAdapter.initSignature(driver, APP, {

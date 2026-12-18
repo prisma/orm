@@ -273,6 +273,7 @@ describe('MongoMigrationRunner schema verification', () => {
         calls.updateSignature++;
         return true;
       },
+      deleteSignature: async () => false,
       recordDatabasePolicies: async () => true,
       writeLedgerEntries: async (_space, _startedFrom, entries) => {
         calls.writeLedgerEntry += entries.length;
@@ -425,6 +426,7 @@ function makeLedgerHarness(): {
     readDatabaseConfig: async () => ({ policies: undefined }),
     initSignature: async () => true,
     updateSignature: async () => true,
+    deleteSignature: async () => false,
     recordDatabasePolicies: async () => true,
     writeLedgerEntries: async (_space, _startedFrom, entries) => {
       ledgerEntries.push(...entries);
