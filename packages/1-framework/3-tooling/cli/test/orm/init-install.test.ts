@@ -169,7 +169,7 @@ describe('the prisma init installs', () => {
   );
 
   it(
-    'is named when its install fails, as for a preview build that is not on npm',
+    'is named when its install fails, and the failure says the running build may not be published',
     async () => {
       onRun = (args) =>
         args.includes('-D')
@@ -183,10 +183,16 @@ describe('the prisma init installs', () => {
 
       expect({
         code: error?.code,
-        names: JSON.stringify(error).includes('prisma@0.0.0-pr.123.abc'),
+        why: error?.why,
+        retry: error?.nextActions.find((action) => action.kind === 'run-command'),
       }).toEqual({
         code: 'CLI.INIT_INSTALL_FAILED',
-        names: true,
+        why: expect.stringContaining(
+          'init installs prisma@0.0.0-pr.123.abc, the version of prisma that is running. If that build is not published, as for a local or preview build, run init from a published prisma.',
+        ),
+        retry: expect.objectContaining({
+          command: 'pnpm add -D prisma@0.0.0-pr.123.abc @types/node',
+        }),
       });
     },
     timeouts.coldTransformImport,
@@ -289,7 +295,7 @@ describe('init installs', () => {
 
   const cliWarnings = (run: Parameters<typeof initWarnings>[0]) =>
     initWarningDiagnostics(run)
-      .filter(({ code }) => code === 'CLI.INIT_PRISMA_LINE_UNDECIDED')
+      .filter(({ code }) => code === 'CLI.INIT_PRISMA_LINE_KEPT')
       .map(({ summary }) => summary);
 
   it.each([
@@ -581,13 +587,7 @@ describe('init installs', () => {
 
   describe('in an application that uses Prisma Composer', () => {
     const composerWarnings = (run: Parameters<typeof initWarnings>[0]) =>
-      initWarningDiagnostics(run)
-        .filter(
-          ({ code }) =>
-            code === 'CLI.INIT_COMPOSER_LINE_UNREAD' ||
-            code === 'CLI.INIT_COMPOSER_VERSION_MISMATCH',
-        )
-        .map(({ summary }) => summary);
+      initWarningDiagnostics(run).filter(({ code }) => code.startsWith('CLI.INIT_COMPOSER_'));
 
     function composerProject(): void {
       listsBefore({
@@ -792,7 +792,11 @@ describe('init installs', () => {
         }).toEqual({
           line: '^8.1.0',
           warnings: [
-            'init could not read the installed version of @prisma/orm-extension-unread, so it left its line in package.json as it is. This project uses Prisma Composer, so list @prisma/orm-extension-unread at an exact version: the one installed, or the one your Composer version names.',
+            {
+              code: 'CLI.INIT_COMPOSER_LINE_UNREAD',
+              summary:
+                'init could not read the installed version of @prisma/orm-extension-unread, so it left its line in package.json as it is. This project uses Prisma Composer, so list @prisma/orm-extension-unread at an exact version: the one installed, or the one your Composer version names.',
+            },
           ],
         });
       },
@@ -814,9 +818,12 @@ describe('init installs', () => {
         const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
         expect(composerWarnings(run)).toEqual([
-          expect.stringContaining(
-            'prisma 8.1.2 carries @prisma/composer-prisma-cloud ^0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0',
-          ),
+          {
+            code: 'CLI.INIT_COMPOSER_VERSION_MISMATCH',
+            summary: expect.stringContaining(
+              'prisma 8.1.2 carries @prisma/composer-prisma-cloud ^0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0',
+            ),
+          },
         ]);
       },
       timeouts.coldTransformImport,
@@ -837,7 +844,11 @@ describe('init installs', () => {
         const run = await harness(undefined, '8.1.2').run(scaffoldArgv(), { cwd: projectDir });
 
         expect(composerWarnings(run)).toEqual([
-          'prisma 8.1.2 carries @prisma/composer-prisma-cloud 0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0. Update Composer and prisma together, so that prisma carries the Composer version the project lists.',
+          {
+            code: 'CLI.INIT_COMPOSER_VERSION_MISMATCH',
+            summary:
+              'prisma 8.1.2 carries @prisma/composer-prisma-cloud 0.44.0, but package.json lists @prisma/composer-prisma-cloud at 0.43.0. Update Composer and prisma together, so that prisma carries the Composer version the project lists.',
+          },
         ]);
       },
       timeouts.coldTransformImport,

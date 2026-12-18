@@ -36,13 +36,13 @@ import {
 } from '../commands/init/templates/tsconfig';
 import type { ResolvedInitInputs } from './init-inputs';
 import { PROVIDED_BY_CLI } from './init-packages';
-import type { InitWarning } from './init-warnings';
+import type { InitNote, InitWarning } from './init-warnings';
 
 interface FileEntry {
   readonly path: string;
   readonly content: string;
   /** Said after the file is written, where a merge is worth reporting. */
-  readonly note?: string;
+  readonly note?: InitNote;
 }
 
 interface RenameEntry {
@@ -114,7 +114,7 @@ export interface ScaffoldOutcome {
   /** `package.json` scripts now invoking `prisma7` instead of `prisma`. */
   readonly scriptsRewritten: readonly string[];
   readonly warnings: readonly InitWarning[];
-  readonly notes: readonly string[];
+  readonly notes: readonly InitNote[];
   /** The project already pins `@types/node` itself, so the install leaves it alone. */
   readonly hasTypesNode: boolean;
 }
@@ -128,7 +128,7 @@ function listedCliPackageWarnings(parsed: Record<string, unknown> | null): InitW
   return [...PROVIDED_BY_CLI]
     .filter((name) => parsed !== null && hasDirectDep(parsed, name))
     .map((name) => ({
-      code: 'CLI.INIT_CLI_PACKAGE_LISTED',
+      code: 'CLI.INIT_PROVIDED_BY_CLI_LISTED',
       summary: `package.json lists ${name}. The prisma package already brings it, at the version it runs on, so you can remove that line unless the project's own code imports ${name}.`,
     }));
 }
@@ -379,7 +379,10 @@ function planScaffold(ctx: {
     files.push({
       path: 'tsconfig.json',
       content: merged,
-      note: 'Updated tsconfig.json with required compiler options.',
+      note: {
+        code: 'CLI.INIT_TSCONFIG_UPDATED',
+        summary: 'Updated tsconfig.json with required compiler options.',
+      },
     });
   } else {
     files.push({ path: 'tsconfig.json', content: defaultTsConfig() });
@@ -486,7 +489,7 @@ export function scaffoldProject(ctx: {
   const filesWritten: string[] = [];
   const filesDeleted: string[] = [];
   const filesRenamed: { readonly from: string; readonly to: string }[] = [];
-  const notes: string[] = [];
+  const notes: InitNote[] = [];
 
   // The rename comes first so the config written below lands on a free name.
   for (const rename of plan.renames) {

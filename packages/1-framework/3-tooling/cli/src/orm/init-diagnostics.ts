@@ -59,9 +59,14 @@ export function installFailedError(
   failure: CliStructuredError,
   changed: InitFilesChanged,
   linesWritten?: ReadonlyMap<string, string>,
+  cliSpecifier?: string,
 ): CliStructuredError {
   const { filesWritten } = changed;
-  const cause = failure.why ?? failure.message;
+  const failed = failure.why ?? failure.message;
+  const cause =
+    cliSpecifier === undefined
+      ? failed
+      : `${failed} init installs ${cliSpecifier}, the version of prisma that is running. If that build is not published, as for a local or preview build, run init from a published prisma.`;
   return initFailure('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
     why:
       linesWritten === undefined

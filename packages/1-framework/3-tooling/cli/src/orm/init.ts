@@ -86,7 +86,7 @@ function probeWarning(
       return strictProbe
         ? { warning: undefined, fatal: outcome.message }
         : {
-            warning: { code: 'CLI.INIT_PROBE_INCONCLUSIVE', summary: outcome.message },
+            warning: { code: 'CLI.INIT_PROBE_FAILED', summary: outcome.message },
             fatal: undefined,
           };
   }
@@ -148,7 +148,7 @@ function specifierLine(specifier: string): string | undefined {
 function cliLineUndecided(pinned: readonly (string | undefined)[], version: string): InitWarning {
   const [toolchain, framework] = pinned.map((line) => line ?? 'no line');
   return {
-    code: 'CLI.INIT_PRISMA_LINE_UNDECIDED',
+    code: 'CLI.INIT_PRISMA_LINE_KEPT',
     summary: `init left the prisma line as the package manager wrote it. prisma pins @prisma/orm-toolchain and @prisma/orm-framework, so its line takes the kind of range package.json lists those two at, and they are listed at ${toolchain} and ${framework}, which are not both an exact version, both a tilde or both a caret. Give both of them and prisma the same kind of range, on prisma's version ${version}, so that one update moves them together.`,
   };
 }
@@ -299,8 +299,8 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       for (const warning of scaffold.warnings) {
         warn(warning);
       }
-      for (const note of scaffold.notes) {
-        run.add({ code: 'CLI.INIT_NOTE', severity: 'info', summary: note, nextActions: [] });
+      for (const { code, summary } of scaffold.notes) {
+        run.add({ code, severity: 'info', summary, nextActions: [] });
       }
 
       // Prisma 7 requires CLI and client at the same version, so when the CLI
@@ -423,14 +423,25 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       };
 
       if (inputs.install) {
-        const installFailure = await installProjectDependencies({
+        const depsFailure = await installProjectDependencies({
           packages: ctx.packages,
           cwd: ctx.cwd,
           deps: depsToInstall,
+          devDeps: [],
+        });
+        if (depsFailure !== undefined) {
+          return notOk(run.failure(installFailedError(depsFailure, scaffold)));
+        }
+        const devDepsFailure = await installProjectDependencies({
+          packages: ctx.packages,
+          cwd: ctx.cwd,
+          deps: [],
           devDeps,
         });
-        if (installFailure !== undefined) {
-          return notOk(run.failure(installFailedError(installFailure, scaffold)));
+        if (devDepsFailure !== undefined) {
+          return notOk(
+            run.failure(installFailedError(devDepsFailure, scaffold, undefined, cliSpecifier)),
+          );
         }
         const declared = declaredPackages(ctx.cwd);
         const cliVersion = installedCliVersion(ctx.cwd);

@@ -243,7 +243,7 @@ describe(
 
         expect(inputs.warnings).toEqual([
           {
-            code: 'CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED',
+            code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
             summary: expect.stringContaining('prisma7.config.ts'),
           },
         ]);

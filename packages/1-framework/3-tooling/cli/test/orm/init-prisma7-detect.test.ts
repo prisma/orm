@@ -236,7 +236,7 @@ describe('detectPrisma7Project', () => {
         expect(detection.schemaPathSource).toBe('default');
         expect(detection.warnings).toEqual([
           {
-            code: 'CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED',
+            code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
             summary: expect.stringContaining('prisma.config.ts could not be evaluated'),
           },
         ]);
@@ -300,7 +300,7 @@ describe('detectPrisma7Project', () => {
           schemaPathSource: 'config',
           warnings: [
             {
-              code: 'CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED',
+              code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
               summary: expect.stringContaining('prisma.config.ts could not be evaluated'),
             },
           ],
@@ -361,7 +361,7 @@ describe('detectPrisma7Project', () => {
         expect(detection.schemaPathSource).toBe('default');
         expect(detection.warnings).toEqual([
           {
-            code: 'CLI.INIT_PRISMA7_CONFIGS_BOTH_PRESENT',
+            code: 'CLI.INIT_PRISMA7_CONFIG_COLLISION',
             summary: expect.stringContaining('prisma7.config.mts'),
           },
         ]);

@@ -292,7 +292,7 @@ function warningsFor(config: Prisma7ConfigDetection): InitWarning[] {
     case 'unreadable':
       return [
         {
-          code: 'CLI.INIT_PRISMA7_CONFIG_NOT_EVALUATED',
+          code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
           summary:
             config.schema === undefined
               ? `${config.path} could not be evaluated, so the default schema path is assumed: ${config.why}`
@@ -302,7 +302,7 @@ function warningsFor(config: Prisma7ConfigDetection): InitWarning[] {
     case 'collision':
       return [
         {
-          code: 'CLI.INIT_PRISMA7_CONFIGS_BOTH_PRESENT',
+          code: 'CLI.INIT_PRISMA7_CONFIG_COLLISION',
           summary: `${config.prismaConfigPath} is a Prisma 7 config, but ${config.prisma7ConfigPath} already exists; init cannot rename one onto the other.`,
         },
       ];

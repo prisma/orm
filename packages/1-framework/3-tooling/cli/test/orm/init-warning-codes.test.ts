@@ -1,10 +1,10 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
-import { INIT_WARNING_CODES } from '../../src/orm/init-warnings';
+import { INIT_NOTE_CODES, INIT_WARNING_CODES } from '../../src/orm/init-warnings';
 import { initWarningDiagnostics } from '../helpers/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -39,13 +39,25 @@ function writeProjectFile(relative: string, content: string): void {
 }
 
 describe('init warning codes', () => {
-  it('are distinct, and none is the shared code every warning used to carry', () => {
-    const codes: readonly string[] = INIT_WARNING_CODES;
+  it('are distinct, and none is a code every warning or note used to share', () => {
+    const codes: readonly string[] = [...INIT_WARNING_CODES, ...INIT_NOTE_CODES];
     expect({
       distinct: new Set(codes).size === codes.length,
-      shared: codes.includes('CLI.INIT_WARNING'),
+      shared: codes.filter((code) => code === 'CLI.INIT_WARNING' || code === 'CLI.INIT_NOTE'),
       outsideInit: codes.filter((code) => !code.startsWith('CLI.INIT_')),
-    }).toEqual({ distinct: true, shared: false, outsideInit: [] });
+    }).toEqual({ distinct: true, shared: [], outsideInit: [] });
+  });
+
+  it('each have an entry in the error reference', () => {
+    const reference = readFileSync(
+      join(import.meta.dirname, '../../../../../../docs/reference/error-reference.md'),
+      'utf-8',
+    );
+    const headings = new Set(reference.split('\n').filter((line) => line.startsWith('### ')));
+
+    expect(
+      [...INIT_WARNING_CODES, ...INIT_NOTE_CODES].filter((code) => !headings.has(`### ${code}`)),
+    ).toEqual([]);
   });
 
   it(
@@ -75,7 +87,7 @@ describe('init warning codes', () => {
         },
         { code: 'CLI.INIT_ENV_FILE_KEPT', summary: expect.stringContaining('.env already exists') },
         {
-          code: 'CLI.INIT_CLI_PACKAGE_LISTED',
+          code: 'CLI.INIT_PROVIDED_BY_CLI_LISTED',
           summary: expect.stringContaining('package.json lists @prisma/cli-engine'),
         },
         {
