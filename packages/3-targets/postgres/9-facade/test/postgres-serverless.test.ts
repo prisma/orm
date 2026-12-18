@@ -2,7 +2,7 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { FunctionCallExpr } from '@internal/sql-relational-core/ast';
 import type {
-  QueryableRuntime,
+  ClientRuntime,
   Runtime,
   SqlMiddleware,
   SqlRuntimeExtensionDescriptor,
@@ -73,7 +73,7 @@ import postgres from '../src/runtime/postgres';
 import postgresServerless from '../src/runtime/postgres-serverless';
 
 /** The runtime the client owns, whose `close()` and `prepare()` these tests watch; `runtime()` gives callers only its queryable view. */
-function ownedRuntimeOf(db: { runtime(): QueryableRuntime }): Runtime {
+function ownedRuntimeOf(db: { runtime(): ClientRuntime }): Runtime {
   return blindCast<Runtime, 'a client hands out the Runtime it owns, typed as its queryable view'>(
     db.runtime(),
   );

@@ -1,5 +1,5 @@
 import pgvector from '@prisma/orm-extension-pgvector/runtime';
-import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -37,7 +37,7 @@ const seed = [
 
 async function openRuntime(
   connectionString: string,
-): Promise<{ runtime: QueryableRuntime; close: () => Promise<void> }> {
+): Promise<{ runtime: ClientRuntime; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,

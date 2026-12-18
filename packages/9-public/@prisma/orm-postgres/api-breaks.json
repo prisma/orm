@@ -4118,8 +4118,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "f18f7f39835a9aa3",
-    "reason": "`runtime()` and `connect()` return the client's runtime as a `QueryableRuntime`, without `close()`, `prepare()` or `telemetry()`: the client owns its runtime, so `close()` on it closed the driver while the client still looked open. Close the client with `close()` and prepare statements with `prepare()`."
+    "fingerprint": "3daf90ad7a58d4ec",
+    "reason": "`runtime()` and `connect()` return the client's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the client owns its runtime, so `close()` on it closed the driver while the client still looked open. Close the client with `close()` and prepare statements with `prepare()`."
   },
   {
     "path": "./serverless",
@@ -4127,7 +4127,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "9856268386438c4a",
-    "reason": "`runtime()` returns the connection's runtime as a `QueryableRuntime`, without `close()`, `prepare()` or `telemetry()`: the connection owns its runtime. Close the connection with `close()` and prepare statements with `prepare()`."
+    "fingerprint": "8ebf6c82968ef4c4",
+    "reason": "`runtime()` returns the connection's runtime as a `ClientRuntime`, without `close()`, `prepare()` or `telemetry()`: the connection owns its runtime. Close the connection with `close()` and prepare statements with `prepare()`."
   }
 ]

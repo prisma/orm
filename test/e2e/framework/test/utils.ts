@@ -11,7 +11,7 @@ import type { Db } from '@prisma/orm-postgres/builder/types';
 import type { Contract } from '@prisma/orm-postgres/contract/types';
 import { type ControlClient, createPostgresControlClient } from '@prisma/orm-postgres/control';
 import type { SqlStorage } from '@prisma/orm-postgres/family-contract/types';
-import type { ExecutionContext, QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime, ExecutionContext } from '@prisma/orm-postgres/family-runtime';
 import { materialiseExtensionMigrationPackageIfMissing } from '@prisma/orm-postgres/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';
 import postgres, { type PostgresClient } from '@prisma/orm-postgres/runtime';
@@ -213,7 +213,7 @@ export interface TestRuntimeContext<TContract extends Contract<SqlStorage>> {
   /** The SQL query context for building queries */
   readonly context: ExecutionContext<TContract>;
   /** The test runtime for executing queries */
-  readonly runtime: QueryableRuntime;
+  readonly runtime: ClientRuntime;
   /** The client's `prepare`, for prepared statements */
   readonly prepare: PostgresClient<TContract>['prepare'];
   /** The sql-builder proxy for building and executing queries */

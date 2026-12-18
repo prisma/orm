@@ -155,8 +155,8 @@
 ./runtime: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./runtime: interface SqliteClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface SqliteClient, required method close(): Promise<void>
-./runtime: interface SqliteClient, required method connect(bindingInput?: { readonly path: string; }): Promise<QueryableRuntime>
-./runtime: interface SqliteClient, required method runtime(): QueryableRuntime
+./runtime: interface SqliteClient, required method connect(bindingInput?: { readonly path: string; }): Promise<ClientRuntime>
+./runtime: interface SqliteClient, required method runtime(): ClientRuntime
 ./runtime: interface SqliteClient, required method transaction<R>(fn: SqliteTransactionCallback<TContract, TCollections, R>, options?: SqliteTransactionOptions): Promise<R>
 ./runtime: interface SqliteClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends SqliteQueryMembers<TContract, TCollections>, SqliteStaticMembers<TContract>
 ./runtime: interface SqliteOptionsBase extends SqlExecutionOptions<SqliteTargetId>

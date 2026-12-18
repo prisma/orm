@@ -17,11 +17,11 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
   InteractiveTransactionsListed,
   ParamsFromDeclaration,
-  QueryableRuntime,
   Runtime,
   SqlExecutionStackWithDriver,
   ToSqlMember,
@@ -128,7 +128,7 @@ export interface PostgresRuntimeBoundMembers<
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends PrepareMember<TContract> {
   readonly orm: OrmClient<TContract, TCollections>;
-  runtime(): QueryableRuntime;
+  runtime(): ClientRuntime;
   transaction<R>(
     fn: PostgresTransactionCallback<TContract, TCollections, R>,
     options?: PostgresTransactionOptions,

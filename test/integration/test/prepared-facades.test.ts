@@ -11,9 +11,9 @@ import { RawQueryAst } from '@internal/sql-relational-core/ast';
 import type { AffectedCount } from '@internal/sql-relational-core/expression';
 import { planFromAst } from '@internal/sql-relational-core/plan';
 import type {
+  ClientRuntime,
   PreparedExecution,
   PreparedStatement,
-  QueryableRuntime,
   RuntimeQueryable,
 } from '@internal/sql-runtime';
 import {
@@ -92,8 +92,8 @@ interface Environment {
     selector: () => void,
     configure: () => void,
   ): Promise<PreparedRowQuery<GroupParams, Promise<GroupResult>>>;
-  runtime: QueryableRuntime;
-  aggregateRuntime: QueryableRuntime;
+  runtime: ClientRuntime;
+  aggregateRuntime: ClientRuntime;
   bigCount(id: number): Promise<PreparedRowQuery<NoParams, Promise<{ total: bigint }>>>;
   insertAggregate(target: RuntimeQueryable): Promise<unknown>;
   aggregate(

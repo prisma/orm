@@ -1,5 +1,5 @@
 import { field, type } from '@prisma/orm-postgres/contract-builder';
-import type { ExecutionContext, QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime, ExecutionContext } from '@prisma/orm-postgres/family-runtime';
 import {
   type CodecField,
   type CodecListField,
@@ -24,7 +24,7 @@ type Labels = CodecListField<Contract, 'pg/text@1'>;
 export const labelledAs = (labels: readonly string[]) => (row: { labels: Labels }) =>
   row.labels.eq(labels);
 
-declare const runtime: QueryableRuntime;
+declare const runtime: ClientRuntime;
 declare const context: ExecutionContext<Contract>;
 
 const client = orm({ runtime, context });

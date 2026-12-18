@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { sql } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
-import type { QueryableRuntime, SqlMiddleware } from '@prisma/orm-sqlite/family-runtime';
+import type { ClientRuntime, SqlMiddleware } from '@prisma/orm-sqlite/family-runtime';
 import sqlite, { param } from '@prisma/orm-sqlite/runtime';
 import { contractFromJson } from '@prisma/orm-sqlite/static';
 import { sqliteRawCodecInferer } from '@prisma/orm-target-sqlite/adapter/adapter';
@@ -19,7 +19,7 @@ const contractJsonPath = resolve(__dirname, 'fixtures/generated/contract.json');
 
 interface Harness {
   readonly db: Db<Contract>;
-  readonly runtime: QueryableRuntime;
+  readonly runtime: ClientRuntime;
   readonly close: () => Promise<void>;
 }
 

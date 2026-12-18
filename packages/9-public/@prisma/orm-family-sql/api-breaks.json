@@ -14100,7 +14100,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "881b5cda64f60c3b",
-    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break."
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. `Runtime` now extends the new `ClientRuntime`, with the same members, which is not a break either."
   },
   {
     "path": "./runtime",
@@ -14126,8 +14126,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "4757f7632a16c383",
-    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break."
+    "fingerprint": "599a9f423acc71da",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. `Runtime` now extends the new `ClientRuntime`, with the same members, which is not a break either."
   },
   {
     "path": "./runtime",
@@ -14135,8 +14135,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "4757f7632a16c383",
-    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break."
+    "fingerprint": "599a9f423acc71da",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. `Runtime` now extends the new `ClientRuntime`, with the same members, which is not a break either."
   },
   {
     "path": "./runtime",

@@ -1,10 +1,10 @@
-import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import pg from 'pg';
 import { db } from '../../src/prisma/db';
 
-let runtimePromise: Promise<QueryableRuntime> | undefined;
+let runtimePromise: Promise<ClientRuntime> | undefined;
 
-export function getRuntime(): Promise<QueryableRuntime> {
+export function getRuntime(): Promise<ClientRuntime> {
   if (!runtimePromise) {
     const url = getDatabaseUrl();
     runtimePromise = db.connect({ url }).catch((error) => {

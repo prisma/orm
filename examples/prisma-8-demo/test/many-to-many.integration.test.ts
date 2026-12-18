@@ -1,5 +1,5 @@
 import { sql } from '@prisma/orm-postgres/builder/runtime';
-import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import type { DefaultModelRow } from '@prisma/orm-postgres/orm-client';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
@@ -24,7 +24,7 @@ type PostId = DefaultModelRow<Contract, 'Post'>['id'];
 
 async function getRuntime(
   connectionString: string,
-): Promise<{ runtime: QueryableRuntime; orm: DemoOrm; close: () => Promise<void> }> {
+): Promise<{ runtime: ClientRuntime; orm: DemoOrm; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,
@@ -51,7 +51,7 @@ const seededTagIds = {
 
 // Alpha carries typescript + orm, Beta carries orm only, and the third post
 // stays untagged so the `every` filter's vacuous-truth semantics are visible.
-async function seedManyToManyData(runtime: QueryableRuntime): Promise<void> {
+async function seedManyToManyData(runtime: ClientRuntime): Promise<void> {
   const sqlDb = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
 
   await runtime.execute(

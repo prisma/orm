@@ -68,9 +68,9 @@ export {
 } from '../sql-context';
 export type {
   ActivityRoute,
+  ClientRuntime,
   CloseRefusal,
   ConnectionProvider,
-  QueryableRuntime,
   Runtime,
   RuntimeConnection,
   RuntimeExecutionOptions,

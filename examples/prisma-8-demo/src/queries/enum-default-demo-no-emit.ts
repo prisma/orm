@@ -1,4 +1,4 @@
-import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import { NotFoundError } from '../errors';
 import { sql } from '../prisma-no-emit/context';
 
@@ -10,7 +10,7 @@ const demoUserId = '00000000-feed-0000-0000-000000000002';
  * field carries `.default(Priority.members.Low)` in the inline TS contract —
  * omitting it lets the database supply 0, which we verify by reading back.
  */
-export async function enumDefaultDemoNoEmit(runtime: QueryableRuntime): Promise<void> {
+export async function enumDefaultDemoNoEmit(runtime: ClientRuntime): Promise<void> {
   await runtime.execute(
     sql.user.insert([{ id: demoUserId, email: 'demo@example.com', kind: 'user' }]).build(),
   );

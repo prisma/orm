@@ -1,7 +1,7 @@
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
 import type { SqlDriver } from '@prisma/orm-family-sql/relational-core/ast';
 import { sql } from '@prisma/orm-postgres/builder/runtime';
-import type { QueryableRuntime, SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime, SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
@@ -46,7 +46,7 @@ const Priority = db.enums.public.Priority;
 
 async function getRuntime(
   connectionString: string,
-): Promise<{ runtime: QueryableRuntime; orm: DemoOrm; close: () => Promise<void> }> {
+): Promise<{ runtime: ClientRuntime; orm: DemoOrm; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,
@@ -61,7 +61,7 @@ async function getRuntimeWithMiddleware(
   connectionString: string,
   middleware: readonly SqlMiddleware[],
 ): Promise<{
-  runtime: QueryableRuntime;
+  runtime: ClientRuntime;
   orm: DemoOrm;
   driver: SqlDriver<unknown>;
   close: () => Promise<void>;
@@ -115,7 +115,7 @@ function makeVector(leadingValues: number[]): number[] {
   return vec;
 }
 
-async function seedOrmClientData(runtime: QueryableRuntime): Promise<void> {
+async function seedOrmClientData(runtime: ClientRuntime): Promise<void> {
   const db = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
 
   const users = [
@@ -198,7 +198,7 @@ async function seedOrmClientData(runtime: QueryableRuntime): Promise<void> {
 
 const seededTag = { id: '30000000-0000-0000-0000-000000000001', label: 'orm' };
 
-async function tagAdminDeepDive(runtime: QueryableRuntime): Promise<void> {
+async function tagAdminDeepDive(runtime: ClientRuntime): Promise<void> {
   const db = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
   await runtime.execute(db.tag.insert([seededTag]).build());
   await runtime.execute(
@@ -206,7 +206,7 @@ async function tagAdminDeepDive(runtime: QueryableRuntime): Promise<void> {
   );
 }
 
-async function seedEmbeddingPosts(runtime: QueryableRuntime): Promise<void> {
+async function seedEmbeddingPosts(runtime: ClientRuntime): Promise<void> {
   const db = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
   const posts = [
     {

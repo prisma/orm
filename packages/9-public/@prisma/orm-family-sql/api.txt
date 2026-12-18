@@ -4899,6 +4899,8 @@
 ./runtime: interface BudgetsOptions, readonly optional property maxRows?: number
 ./runtime: interface BudgetsOptions, readonly optional property severities?: { readonly rowCount?: 'error' | 'warn'; readonly latency?: 'error' | 'warn'; }
 ./runtime: interface BudgetsOptions, readonly optional property tableRows?: Record<string, number>
+./runtime: interface ClientRuntime extends RuntimeQueryable
+./runtime: interface ClientRuntime, required method connection(): Promise<RuntimeConnection>
 ./runtime: interface ConnectionProvider
 ./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'>>
 ./runtime: interface Ea_PreparedStatementExecuteTarget extends RuntimeScope
@@ -4940,12 +4942,10 @@
 ./runtime: interface PreparedStatement, readonly required property sql: string
 ./runtime: interface PreparedStatement, required method query(target: RuntimeScope, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface PreparedStatement<Params, Row>
-./runtime: interface QueryableRuntime extends RuntimeQueryable
-./runtime: interface QueryableRuntime, required method connection(): Promise<RuntimeConnection>
 ./runtime: interface RenderedSql
 ./runtime: interface RenderedSql, readonly required property params: readonly unknown[]
 ./runtime: interface RenderedSql, readonly required property sql: string
-./runtime: interface Runtime extends QueryableRuntime
+./runtime: interface Runtime extends ClientRuntime
 ./runtime: interface Runtime, required method close(): Promise<void>
 ./runtime: interface Runtime, required method prepare<D extends Declaration<CT>, Row, CT extends CodecTypesBase = CodecTypesBase>(declaration: D, callback: PrepareCallback<D, Row>): Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>>
 ./runtime: interface Runtime, required method telemetry(): RuntimeTelemetryEvent | null

@@ -26,11 +26,11 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
   InteractiveTransactionsListed,
   ParamsFromDeclaration,
-  QueryableRuntime,
   Runtime,
   SqlExecutionOptions,
   SqlExecutionStackWithDriver,
@@ -142,8 +142,8 @@ export interface MysqlClient<
   TargetId extends string = MysqlTargetId,
 > extends MysqlQueryMembers<TContract, TCollections>,
     MysqlStaticMembers<TContract, TargetId> {
-  connect(bindingInput?: { readonly url: string }): Promise<QueryableRuntime>;
-  runtime(): QueryableRuntime;
+  connect(bindingInput?: { readonly url: string }): Promise<ClientRuntime>;
+  runtime(): ClientRuntime;
   transaction<R>(
     fn: MysqlTransactionCallback<TContract, TCollections, R>,
     options?: MysqlTransactionOptions,

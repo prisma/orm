@@ -1,5 +1,5 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { QueryableRuntime, Runtime } from '@internal/sql-runtime';
+import type { ClientRuntime, Runtime } from '@internal/sql-runtime';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,7 +53,7 @@ import { Client, Pool } from 'pg';
 import postgres from '../src/runtime/postgres';
 
 /** The runtime the client owns, whose `close()` and `prepare()` these tests watch; `runtime()` gives callers only its queryable view. */
-function ownedRuntimeOf(db: { runtime(): QueryableRuntime }): Runtime {
+function ownedRuntimeOf(db: { runtime(): ClientRuntime }): Runtime {
   return blindCast<Runtime, 'a client hands out the Runtime it owns, typed as its queryable view'>(
     db.runtime(),
   );

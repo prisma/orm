@@ -7,7 +7,7 @@
  */
 
 import { sql } from '@prisma/orm-postgres/builder/runtime';
-import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -20,7 +20,7 @@ const context = db.context;
 
 async function getRuntime(
   connectionString: string,
-): Promise<{ runtime: QueryableRuntime; close: () => Promise<void> }> {
+): Promise<{ runtime: ClientRuntime; close: () => Promise<void> }> {
   const client = postgres({
     contract,
     url: connectionString,
@@ -56,7 +56,7 @@ function unorderedPairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
-async function seedCrossAuthorSimilarity(runtime: QueryableRuntime): Promise<void> {
+async function seedCrossAuthorSimilarity(runtime: ClientRuntime): Promise<void> {
   const builder = sql({ context, rawCodecInferer: { inferCodec: () => 'pg/text' } }).public;
 
   const users = [

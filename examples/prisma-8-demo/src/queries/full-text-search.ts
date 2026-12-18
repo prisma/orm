@@ -1,4 +1,4 @@
-import type { QueryableRuntime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import { db } from '../prisma/db';
 
 /**
@@ -12,7 +12,7 @@ import { db } from '../prisma/db';
  * member; the builder is the surface to reach for when the result needs a
  * computed column the ORM's `select()` cannot express.
  */
-export async function fullTextSearch(query: string, limit: number, runtime: QueryableRuntime) {
+export async function fullTextSearch(query: string, limit: number, runtime: ClientRuntime) {
   const post = db.sql.public.post;
   const titleSearch = post.indexes.post_title_search;
   const plan = post

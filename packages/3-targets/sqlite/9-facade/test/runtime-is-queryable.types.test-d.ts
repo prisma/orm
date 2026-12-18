@@ -1,9 +1,9 @@
 import type { ContractWithTypeMaps, TypeMapsPhantomKey } from '@internal/sql-contract/types';
 import type { RuntimeQueryable as OrmRuntimeQueryable } from '@internal/sql-orm-client';
 import type {
+  ClientRuntime,
   PreparedExecution,
   PreparedStatement,
-  QueryableRuntime,
   startActivityOn,
   withTransaction,
 } from '@internal/sql-runtime';
@@ -23,8 +23,8 @@ declare const execution: PreparedExecution<Record<string, never>>;
 
 describe('db.runtime() and db.connect() give the runtime of the client as a queryable', () => {
   test('without the lifecycle the client owns', () => {
-    expectTypeOf(db.runtime()).toEqualTypeOf<QueryableRuntime>();
-    expectTypeOf(db.connect()).toEqualTypeOf<Promise<QueryableRuntime>>();
+    expectTypeOf(db.runtime()).toEqualTypeOf<ClientRuntime>();
+    expectTypeOf(db.connect()).toEqualTypeOf<Promise<ClientRuntime>>();
     expectTypeOf(db.runtime()).not.toHaveProperty('close');
     expectTypeOf(db.runtime()).not.toHaveProperty('telemetry');
     expectTypeOf(db.runtime()).not.toHaveProperty('prepare');

@@ -20,11 +20,11 @@ import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/pla
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import type {
   BindSiteParams,
+  ClientRuntime,
   Declaration,
   ExecutionContext,
   InteractiveTransactionsListed,
   ParamsFromDeclaration,
-  QueryableRuntime,
   Runtime,
   SqlExecutionOptions,
   SqlExecutionStackWithDriver,
@@ -127,8 +127,8 @@ export interface SqliteClient<
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends SqliteQueryMembers<TContract, TCollections>,
     SqliteStaticMembers<TContract> {
-  connect(bindingInput?: { readonly path: string }): Promise<QueryableRuntime>;
-  runtime(): QueryableRuntime;
+  connect(bindingInput?: { readonly path: string }): Promise<ClientRuntime>;
+  runtime(): ClientRuntime;
   transaction<R>(
     fn: SqliteTransactionCallback<TContract, TCollections, R>,
     options?: SqliteTransactionOptions,
