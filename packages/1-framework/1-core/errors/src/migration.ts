@@ -72,7 +72,7 @@ export function errorDataTransformContractMismatch(options: {
     'dataTransform query plan built against wrong contract',
     {
       why: `Data transform "${options.dataTransformName}" produced a query plan whose storage hash (${options.actual}) does not match the migration's contract (${options.expected}). The query builder was built over a different contract than the one passed to this.dataTransform(...).`,
-      fix: 'Keep `this.endContract` as the first argument of `this.dataTransform`, and build the queries with a client over the same end contract: `postgres({ contract: contractFromJson<End>(endContract) }).sql`.',
+      fix: 'Keep `this.endContract` as the first argument of `this.dataTransform`, and build the queries with a client over the same end contract the migration imports.',
       meta: {
         dataTransformName: options.dataTransformName,
         expected: options.expected,

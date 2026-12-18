@@ -2028,7 +2028,7 @@ MongoDB only: a migration check, such as a data transform's precheck or postchec
 
 ### MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH
 
-At migration authoring/emit time, a `this.dataTransform(this.endContract, …)` produced a query plan whose storage hash does not match the contract passed to `this.dataTransform`: the query builder was built over a different contract than the migration's end contract. Keep `this.endContract` as the first argument, and build the queries with `postgres({ contract: contractFromJson<End>(endContract) }).sql`. Payload: `dataTransformName`, `expected`, `actual`.
+At migration authoring/emit time, a `this.dataTransform(this.endContract, …)` produced a query plan whose storage hash does not match the contract passed to `this.dataTransform`: the query builder was built over a different contract than the migration's end contract. Keep `this.endContract` as the first argument, and build the queries with a client over the same end contract. On PostgreSQL that is `postgres({ contract: contractFromJson<End>(endContract) }).sql`, with `postgres` the default export of `@prisma/orm-postgres/runtime` and `contractFromJson` from `@prisma/orm-postgres/static`. Payload: `dataTransformName`, `expected`, `actual`.
 
 ### MIGRATION.DESCRIBE_INVALID
 

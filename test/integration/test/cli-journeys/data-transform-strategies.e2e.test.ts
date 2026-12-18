@@ -463,8 +463,6 @@ withTempDir(({ createTempDir }) => {
         const [dirName] = readdirSync(migrationsDir).filter((d) => d.includes('add_required_name'));
         expect(dirName, 'planned migration dir exists').toBeDefined();
         const migrationTsPath = join(migrationsDir, dirName ?? '', 'migration.ts');
-        const scaffold = readFileSync(migrationTsPath, 'utf-8');
-        expect(scaffold).toContain('this.dataTransform(this.endContract,');
 
         writeFileSync(
           join(ctx.testDir, 'tsconfig.json'),
@@ -495,6 +493,9 @@ withTempDir(({ createTempDir }) => {
         await execFileAsync(tscPath, ['--noEmit', '--project', 'tsconfig.json'], {
           cwd: ctx.testDir,
         });
+        expect(readFileSync(migrationTsPath, 'utf-8')).toContain(
+          'this.dataTransform(this.endContract,',
+        );
       },
       timeouts.typeScriptCompilation,
     );
