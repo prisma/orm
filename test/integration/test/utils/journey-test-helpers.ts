@@ -1006,8 +1006,7 @@ export async function sql(
 }
 
 /**
- * Adds pgvector to a journey project's config, as a user declaring an
- * extension would.
+ * Adds the pgvector package to a journey project's config, as a user who wants its types would.
  *
  * Lives here rather than in the test that uses it because it edits the config
  * this module wrote, by matching the import line the fixture template carries.
