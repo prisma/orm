@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import matter from 'gray-matter';
 
 const workflow = matter(
-  `---\n${readFileSync(new URL('../.github/workflows/promote.yml', import.meta.url), 'utf8')}\n---`,
+  `---\n${readFileSync(new URL('../.github/workflows/publish.yml', import.meta.url), 'utf8')}\n---`,
 ).data;
 const moveStep = workflow.jobs.promote.steps.find((step) => step.id === 'move');
 const markStep = workflow.jobs['mark-latest'].steps.at(-1);
@@ -61,7 +61,6 @@ function runMove(
       env: {
         PATH: `${dir}:${process.env.PATH}`,
         PLAN: JSON.stringify(plan),
-        NODE_AUTH_TOKEN: 'the-token',
         RUNNER_TEMP: dir,
         GITHUB_OUTPUT: output,
         SEMVER_LT: semverLt,
@@ -75,7 +74,6 @@ function runMove(
         .split('\n')
         .filter((line) => line.startsWith('dist-tag')),
       output: read(output).trim(),
-      config: read(join(dir, 'promote.npmrc')),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -87,39 +85,71 @@ const plan = {
   packages: ['a', 'b', 'c'].map((letter) => ({ name: `@prisma/orm-${letter}`, version: '8.1.0' })),
 };
 
-describe('promote.yml', () => {
-  it('keeps the token away from repository code and repository write access', () => {
-    const { check, promote } = workflow.jobs;
+describe('the promotion jobs of publish.yml', () => {
+  it('give the npm identity only to the job that runs no repository code and cannot write the repository', () => {
+    const { publish, check, promote } = workflow.jobs;
     assert.equal(promote.environment, 'npm-promote');
-    assert.deepEqual(promote.permissions, {});
+    assert.deepEqual(promote.permissions, { 'id-token': 'write' });
     assert.ok(promote.steps.every((step) => step.uses === undefined));
-    for (const job of [check, workflow.jobs['mark-latest']]) {
-      assert.equal(JSON.stringify(job).includes('NPM_PROMOTE_TOKEN'), false);
-    }
+    assert.deepEqual(check.permissions, { contents: 'read' });
+    assert.deepEqual(workflow.jobs['mark-latest'].permissions, { contents: 'write' });
     assert.match(promote.if, /refs\/heads\/main/);
     assert.match(promote.if, /!inputs\.dry-run/);
+    assert.match(check.if, /inputs\.promote-version != ''/);
+    assert.match(publish.if, /inputs\.promote-version == ''/);
+  });
+
+  it('use no stored npm token', () => {
+    for (const job of Object.values(workflow.jobs).filter((job) => job !== workflow.jobs.publish)) {
+      assert.doesNotMatch(JSON.stringify(job), /secrets\.|NODE_AUTH_TOKEN:/);
+    }
+  });
+});
+
+describe('the npm version check', () => {
+  const step = workflow.jobs.promote.steps.find((s) => s.name === 'Check the npm version');
+
+  function accepts(version) {
+    const dir = mkdtempSync(join(tmpdir(), 'promote-npm-version-'));
+    try {
+      writeFileSync(join(dir, 'npm'), `#!/bin/bash\necho ${version}\n`);
+      chmodSync(join(dir, 'npm'), 0o755);
+      const result = spawnSync('bash', ['-e', '-c', step.run], {
+        encoding: 'utf8',
+        env: { PATH: `${dir}:${process.env.PATH}`, SEMVER_LT: semverLt },
+      });
+      return result.status === 0;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('accepts only an npm that can move a dist-tag through trusted publishing', () => {
+    const versions = ['10.9.4', '11.20.9', '11.21.0', '11.21.3', '12.1.9', '12.2.0', '13.0.0'];
+    assert.deepEqual(Object.fromEntries(versions.map((v) => [v, accepts(v)])), {
+      '10.9.4': false,
+      '11.20.9': false,
+      '11.21.0': true,
+      '11.21.3': true,
+      '12.1.9': false,
+      '12.2.0': true,
+      '13.0.0': true,
+    });
   });
 });
 
 describe('the move step', () => {
-  it('moves latest for each package not already there, and refers to the token without writing it', () => {
+  it('moves latest for each package not already there', () => {
     const result = runMove(plan, { latest: { '@prisma/orm-a': '8.1.0' } });
     assert.equal(result.status, 0, result.log);
     assert.deepEqual(
-      {
-        moves: result.moves,
-        output: result.output,
-        tokenInConfig: result.config.includes('the-token'),
-        reference: result.config.includes('${NODE_AUTH_TOKEN}'),
-      },
+      { moves: result.moves, output: result.output },
       {
         moves: [
           'dist-tag add @prisma/orm-b@8.1.0 latest',
           'dist-tag add @prisma/orm-c@8.1.0 latest',
         ],
         output: 'version=8.1.0',
-        tokenInConfig: false,
-        reference: true,
       },
     );
   });
@@ -148,7 +178,7 @@ describe('the move step', () => {
     assert.notEqual(result.status, 0);
     assert.match(
       result.log,
-      /Moved in this run: @prisma\/orm-a\. Run the workflow again to move the rest/,
+      /Moved in this run: @prisma\/orm-a\. If npm says this trusted publisher cannot manage dist-tags, tick "Allow npm dist-tag".*Then run the workflow again to move the rest/,
     );
     assert.deepEqual(result.moves, [
       'dist-tag add @prisma/orm-a@8.1.0 latest',

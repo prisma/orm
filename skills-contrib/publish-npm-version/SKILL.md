@@ -28,7 +28,7 @@ Read [`docs/oss/releasing.md`](../../docs/oss/releasing.md) before running this 
 - The source-of-truth model (root `package.json` `version`).
 - Each published package at the version the release plan gives it from the root version and the package's level in `levels.ts`: `8.1.0` for a Generally Available (GA) package and `8.1.0-ea.0` for an Early Access one (until release 8.0, every package at the root version).
 - The v8 RC line (`8.0.0-rc.N`) and release 8.0, which is cut once, as `8.0.1`, by its own procedure.
-- The npm tags (`latest`, `next`, `ea` / `preview` / `rc`, `dev`, `beta`): a release is published under `next`, and a separate workflow promotes it to `latest` once Composer and the `prisma` CLI that go with it are released.
+- The npm tags (`latest`, `next`, `ea` / `preview` / `rc`, `dev`, `beta`): a release is published under `next`, and a later run of the same workflow, with `promote-version` set, promotes it to `latest` once Composer and the `prisma` CLI that go with it are released.
 - How to change a package's level. A level below GA can be lowered only in a release pull request.
 - The full release procedure (this skill covers steps 1-2; merging the PR is the publish trigger, and promoting the release to `latest` is a separate, later step).
 - That there are no patch releases: a fix ships in the next release, which is cut early when the fix cannot wait.
