@@ -145,7 +145,7 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
     options: {
       readonly log?: Log;
       readonly verifyContractSignature?: false;
-      readonly reportsConnectionCapabilities?: false;
+      readonly reportsCapabilitiesNotProvided?: false;
     },
   ) {
     const stub = createStubAdapter();
@@ -213,7 +213,7 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
     const log = spyLog();
     runtimeFor(['conn.pipelining'], {}, { log });
     runtimeFor(['conn.pipelining'], {}, { log });
-    runtimeFor(['conn.pipelining'], {}, { log, reportsConnectionCapabilities: false });
+    runtimeFor(['conn.pipelining'], {}, { log, reportsCapabilitiesNotProvided: false });
 
     expect(log.warn.mock.calls.map(([warning]) => warning.code)).toEqual([
       'CONTRACT.CAPABILITIES_NOT_PROVIDED',
