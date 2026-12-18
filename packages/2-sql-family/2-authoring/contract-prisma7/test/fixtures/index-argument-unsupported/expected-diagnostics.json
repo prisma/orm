@@ -3,36 +3,114 @@
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 10,
-    "message": "\"Post\": @index field arguments such as sort or length are not supported; Prisma 8 indexes carry none."
+    "message": "\"Post\": @index argument \"length\" on field \"body\" is not supported: a Prisma 8 index column has no prefix length. Remove \"length\"."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 11,
-    "message": "\"Post\": @index field arguments such as sort or length are not supported; Prisma 8 indexes carry none."
+    "message": "\"Post\": @index argument \"ops\" on field \"title\" is not supported: a Prisma 8 index column carries no operator class. Remove \"ops\"; the index then uses the column type's default operator class."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 12,
-    "message": "\"Post\": @index argument \"ops\" is not supported."
+    "message": "\"Post\": @index argument \"collate\" on field \"title\" is not supported: the only argument an index field takes is \"sort\". Remove it."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 13,
-    "message": "\"Post\": @index type \"constructor\" is not an index type Prisma 8 supports."
+    "message": "\"Post\": @index argument \"ops\" is not supported: a Prisma 8 index column carries no operator class. Remove \"ops\"; the index then uses the column type's default operator class."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 14,
-    "message": "\"Post\": @index lists the dotted path \"title.length\"; an index lists fields of its model by name, and Prisma 7 refuses the path as an unknown field."
+    "message": "\"Post\": @index type \"constructor\" is not an index type Prisma 8 supports."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 15,
+    "message": "\"Post\": @index lists the dotted path \"title.length\"; an index lists fields of its model by name, and Prisma 7 refuses the path as an unknown field."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 16,
     "message": "\"Post\": @unique lists the dotted path \"body.length\"; an index lists fields of its model by name, and Prisma 7 refuses the path as an unknown field."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 17,
+    "message": "\"Post\": @index argument \"sort\" on field \"title\" must be Asc or Desc. Write sort: Asc or sort: Desc."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 18,
+    "message": "\"Post\": @index argument \"sort\" is not supported on the attribute; write it on a field of the list, as in title(sort: Desc)."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 19,
+    "message": "\"Post\": @index sorts \"title\" with \"sort\", but type \"Hash\" is an index type whose columns have no order, so no database Prisma 7 migrated holds this index. Remove \"sort\", or drop type \"Hash\" to get a B-tree index."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 20,
+    "message": "\"Post\": @index sorts \"title\" with \"sort\", but type \"Gin\" is an index type whose columns have no order, so no database Prisma 7 migrated holds this index. Remove \"sort\", or drop type \"Gin\" to get a B-tree index."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "\"Post\": @index sorts \"body\" with \"sort\", but type \"Brin\" is an index type whose columns have no order, so no database Prisma 7 migrated holds this index. Remove \"sort\", or drop type \"Brin\" to get a B-tree index."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 39,
+    "message": "\"KeyedByModel\": @id argument \"sort\" on field \"a\" is not supported: a primary key takes column names only. Remove \"sort\" from the primary key; to sort the same columns, add an @@index with sort."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 45,
+    "message": "\"KeyedWithLength\": @id argument \"length\" on field \"a\" is not supported: a Prisma 8 index column has no prefix length. Remove \"length\"."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 51,
+    "message": "\"KeyedByAttributeSort\": @id argument \"sort\" is not supported: a primary key takes column names only. Remove \"sort\" from the primary key; to sort the same columns, add an @@index with sort."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 26,
+    "message": "\"Field \"Hashed.token\"\": @unique sorts its field with \"sort\", but type \"Hash\" is an index type whose columns have no order, so no database Prisma 7 migrated holds this index. Remove \"sort\", or drop type \"Hash\" to get a B-tree index."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 27,
+    "message": "\"Field \"Hashed.code\"\": @unique argument \"sort\" must be Asc or Desc. Write sort: Asc or sort: Desc."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 28,
+    "message": "\"Field \"Hashed.size\"\": @unique argument \"length\" is not supported: a Prisma 8 index column has no prefix length. Remove \"length\"."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 32,
+    "message": "\"Field \"KeyedByField.id\"\": @id argument \"sort\" is not supported: a primary key takes column names only. Remove \"sort\" from the primary key; to sort the same columns, add an @@index with sort."
   }
 ]

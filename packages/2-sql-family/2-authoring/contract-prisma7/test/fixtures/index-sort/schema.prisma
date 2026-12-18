@@ -1,0 +1,36 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id       Int     @id
+  email    String  @unique(sort: Desc)
+  handle   String  @unique(sort: Asc)
+  nickname String  @unique
+  posts    Post[]
+  comments Comment[]
+}
+
+model Post {
+  id        Int      @id
+  title     String
+  body      String
+  createdAt DateTime
+  authorId  Int
+  author    User     @relation(fields: [authorId], references: [id])
+  slug      String
+  code      String
+
+  @@index([createdAt(sort: Desc)])
+  @@index([title(sort: Asc), body(sort: Desc)])
+  @@index([title, createdAt(sort: Desc)], map: "post_title_created_at")
+  @@index([authorId(sort: Desc)])
+  @@unique([slug(sort: Desc), createdAt])
+  @@unique([code(sort: Asc), title(sort: Desc)])
+}
+
+model Comment {
+  id          Int    @id
+  authorEmail String
+  author      User   @relation(fields: [authorEmail], references: [email])
+}

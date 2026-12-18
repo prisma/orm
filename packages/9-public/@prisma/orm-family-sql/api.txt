@@ -1156,6 +1156,7 @@
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping extends Prisma7TypeMapping
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping, readonly required property extension: string
 ./contract-prisma7/provider: interface Prisma7TargetBinding
+./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property orderedIndexTypes?: readonly string[]
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property defaultConstraintNames: { readonly primaryKey: (tableName: string) => string; readonly foreignKey: (tableName: string, columns: readonly string[]) => string; }
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property extensions: Prisma7DatabaseExtensions

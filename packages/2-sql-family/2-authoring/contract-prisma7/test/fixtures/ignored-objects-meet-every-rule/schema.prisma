@@ -6,7 +6,7 @@ model Event {
   id Int      @id
   at DateTime
 
-  @@index([at(sort: Desc)])
+  @@index([at(length: 4)])
   @@ignore
 }
 
