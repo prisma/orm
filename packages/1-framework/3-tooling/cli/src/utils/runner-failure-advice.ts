@@ -841,7 +841,7 @@ function codeAtSameContract(
 
 /**
  * What to do with code copied out of a deleted migration when planning it again writes no migration,
- * on a target whose `dataTransform` takes no `invariantId`, so no migration can run it.
+ * on a target whose `dataTransform` takes no `invariantId`, so the advice runs it by hand.
  */
 function codeRunByHand(invocation: CliInvocation): string {
   return `${SAME_CONTRACT}, which a data transform on this database cannot provide. So run ${quoted(dbMigrateToEmitted(invocation))}; then run that code's statements against the database yourself, with the database's own client`;
