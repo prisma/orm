@@ -864,9 +864,33 @@ type IndexColumns<Definition, ModelName extends ModelNames<Definition>, Constrai
     : readonly []
   : readonly [];
 
-type IndexSpecOfConstraint<Constraint> = [Constraint] extends [{ readonly __spec?: infer Spec }]
-  ? Present<Spec>
-  : never;
+type PlainIndexSpec<Constraint> = {
+  readonly map: [Constraint] extends [{ readonly map: infer Map extends string }] ? Map : undefined;
+  readonly type: [Constraint] extends [{ readonly type: infer Type extends string }]
+    ? Type
+    : undefined;
+  readonly options: [Constraint] extends [{ readonly options: infer Options }]
+    ? Options
+    : undefined;
+  readonly partial: [Constraint] extends [{ readonly where: infer Where }]
+    ? [Where] extends [undefined]
+      ? false
+      : true
+    : 'where' extends keyof Constraint
+      ? boolean
+      : false;
+  readonly unique: [Constraint] extends [{ readonly unique: infer Unique }]
+    ? Unique
+    : 'unique' extends keyof Constraint
+      ? boolean
+      : undefined;
+};
+
+type IndexSpecOfConstraint<Constraint> = '__spec' extends keyof Constraint
+  ? [Constraint] extends [{ readonly __spec?: infer Spec }]
+    ? Present<Spec>
+    : never
+  : PlainIndexSpec<Constraint>;
 
 type IndexMapOf<Constraint> =
   IndexSpecOfConstraint<Constraint> extends {
@@ -914,20 +938,21 @@ type IndexMethodOfSpec<Definition, ModelName extends ModelNames<Definition>, Spe
         }
     : Record<never, never>);
 
-type IsExpressionIndex<Constraint> = [Constraint] extends [{ readonly fields?: infer Fields }]
-  ? [Present<Fields>] extends [never]
-    ? true
-    : false
-  : true;
+type IsExpressionIndex<Constraint> = [Constraint] extends [{ readonly expression: object }]
+  ? true
+  : [Constraint] extends [{ readonly fields?: infer Fields }]
+    ? [Present<Fields>] extends [never]
+      ? true
+      : false
+    : true;
 
 type BuiltIndexElements<Definition, ModelName extends ModelNames<Definition>, Constraint> =
   IsExpressionIndex<Constraint> extends true
     ? { readonly expression: string }
     : { readonly columns: IndexColumns<Definition, ModelName, Constraint> };
 
-type IndexUnique<Constraint> = [IndexSpecOfConstraint<Constraint>] extends [never]
-  ? boolean
-  : IndexSpecOfConstraint<Constraint> extends { readonly unique: infer Unique }
+type IndexUnique<Constraint> =
+  IndexSpecOfConstraint<Constraint> extends { readonly unique: infer Unique }
     ? [Unique] extends [true]
       ? true
       : [Unique] extends [false | undefined]

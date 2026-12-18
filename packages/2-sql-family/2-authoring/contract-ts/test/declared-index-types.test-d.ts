@@ -45,12 +45,32 @@ const contract = defineContract({
         constraints.index([cols.code], { name: 'tickets_code' }),
       ],
     })),
+    RawTicket: model('RawTicket', {
+      fields: { id: int().id(), seat: int(), venue: int(), label: int(), code: int() },
+    }).sql({
+      table: 'raw_tickets',
+      indexes: [
+        { kind: 'index', fields: ['seat'], name: 'raw_seat', unique: true },
+        {
+          kind: 'index',
+          fields: ['venue'],
+          name: 'raw_venue',
+          unique: true,
+          where: sql`venue > 0`,
+        },
+        { kind: 'index', expression: sql`abs(label)`, name: 'raw_label', unique: true },
+        { kind: 'index', fields: ['code'], name: 'raw_code' },
+      ],
+    }),
   },
 });
 
 type Index =
   (typeof contract)['storage']['namespaces']['public']['entries']['table']['tickets']['indexes'][number];
 type Named<Prefix extends string> = Extract<Index, { readonly prefix: Prefix }>;
+type RawIndex =
+  (typeof contract)['storage']['namespaces']['public']['entries']['table']['raw_tickets']['indexes'][number];
+type RawNamed<Prefix extends string> = Extract<RawIndex, { readonly prefix: Prefix }>;
 
 describe('a declared index is typed as the emitted contract types it', () => {
   test('a unique index has its columns and unique: true', () => {
@@ -76,5 +96,28 @@ describe('a declared index is typed as the emitted contract types it', () => {
     expectTypeOf<Named<'tickets_code'>['columns']>().toEqualTypeOf<readonly ['code']>();
     expectTypeOf<Named<'tickets_code'>['unique']>().toEqualTypeOf<false>();
     expectTypeOf<Named<'tickets_code'>>().not.toHaveProperty('where');
+  });
+});
+
+describe('an index declared as a plain object is typed from what the object says', () => {
+  test('a unique index keeps unique: true and has no condition', () => {
+    expectTypeOf<RawNamed<'raw_seat'>['columns']>().toEqualTypeOf<readonly ['seat']>();
+    expectTypeOf<RawNamed<'raw_seat'>['unique']>().toEqualTypeOf<true>();
+    expectTypeOf<RawNamed<'raw_seat'>>().not.toHaveProperty('where');
+  });
+
+  test('a partial unique index has its condition', () => {
+    expectTypeOf<RawNamed<'raw_venue'>['unique']>().toEqualTypeOf<true>();
+    expectTypeOf<RawNamed<'raw_venue'>['where']>().toEqualTypeOf<string>();
+  });
+
+  test('an expression unique index has its expression in place of columns', () => {
+    expectTypeOf<RawNamed<'raw_label'>['expression']>().toEqualTypeOf<string>();
+    expectTypeOf<RawNamed<'raw_label'>>().not.toHaveProperty('columns');
+  });
+
+  test('a plain index has unique: false', () => {
+    expectTypeOf<RawNamed<'raw_code'>['unique']>().toEqualTypeOf<false>();
+    expectTypeOf<RawNamed<'raw_code'>>().not.toHaveProperty('where');
   });
 });
