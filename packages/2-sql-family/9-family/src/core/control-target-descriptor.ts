@@ -103,6 +103,10 @@ export interface SqlControlTargetDescriptor<
    */
   readonly databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn;
   /**
+   * The database capabilities (`db.`) the introspected database provides, by its version. `contract infer` lists them, with the driver's, in the contract it writes, so the contract requires only what the database it was read from provides. Optional: a target without `contract infer` omits it.
+   */
+  readonly databaseCapabilitiesProvided?: (schema: SqlSchemaIRNode) => readonly string[];
+  /**
    * Classifies a diff-tree node's `nodeKind` into its framework-neutral
    * {@link DiffSubjectGranularity} — the target owns the full node vocabulary
    * that appears in its diff tree (its own kinds plus the relational kinds it

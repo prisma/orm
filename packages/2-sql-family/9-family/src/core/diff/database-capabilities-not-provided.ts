@@ -186,3 +186,23 @@ export function databaseCapabilitiesNotProvidedByVersion(input: {
   ].filter((finding) => finding !== undefined);
   return first === undefined ? undefined : { database: input.database, findings: [first, ...rest] };
 }
+
+/**
+ * The database capabilities (`db.`) a database at `databaseVersion` provides, by `table`: the newest row not newer than its version, the newest row for a version newer than every row, and the oldest row for a version older than every row or one that could not be read, since each row holds every key of the row before it.
+ */
+export function databaseCapabilitiesProvidedByVersion(input: {
+  readonly table: CapabilitiesByVersion;
+  readonly databaseVersion: ParsedDatabaseVersion | undefined;
+}): DatabaseCapabilities {
+  const rows = rowsOf(input.table);
+  const { databaseVersion } = input;
+  const notNewer =
+    databaseVersion === undefined
+      ? []
+      : rows.filter((row) => compareVersions(row.version, databaseVersion.version) <= 0);
+  const row = notNewer.at(-1) ?? rows[0];
+  if (row === undefined) {
+    throw new InvariantError('A version table has no rows.');
+  }
+  return row.capabilities;
+}

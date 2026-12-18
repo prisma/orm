@@ -55,6 +55,23 @@ export function hasPslContractInfer<TFamilyId extends string, TSchemaIR>(
 }
 
 /**
+ * Capability declaring that a family can say which capabilities an introspected database and the stack's connection provide, as keys such as `db.returning`. `undefined` when the target cannot tell. `prisma contract infer` lists them in the contract it writes, so the contract requires only what the database it was read from provides.
+ */
+export interface ProvidedCapabilitiesCapable<TSchemaIR = unknown> {
+  providedCapabilities(schemaIR: TSchemaIR): readonly string[] | undefined;
+}
+
+export function hasProvidedCapabilities<TFamilyId extends string, TSchemaIR>(
+  instance: ControlFamilyInstance<TFamilyId, TSchemaIR>,
+): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> &
+  ProvidedCapabilitiesCapable<TSchemaIR> {
+  return (
+    'providedCapabilities' in instance &&
+    typeof Reflect.get(instance, 'providedCapabilities') === 'function'
+  );
+}
+
+/**
  * Settings a PSL contract source takes from the config, because a PSL file
  * cannot carry them. Emitting the PSL file produces the same contract only
  * when the config sets each of them on the new source.

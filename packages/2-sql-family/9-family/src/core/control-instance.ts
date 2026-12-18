@@ -9,9 +9,10 @@ import {
   type AuthoringEntityTypeNamespace,
   isAuthoringEntityTypeDescriptor,
 } from '@internal/framework-components/authoring';
-import type {
-  TargetBoundComponentDescriptor,
-  TargetDescriptor,
+import {
+  capabilityKeysDeclaredBy,
+  type TargetBoundComponentDescriptor,
+  type TargetDescriptor,
 } from '@internal/framework-components/components';
 import type {
   ContractSignatureDestination,
@@ -25,6 +26,7 @@ import type {
   MigrationPlanOperation,
   OperationPreview,
   OperationPreviewCapable,
+  ProvidedCapabilitiesCapable,
   PslContractBuildCapable,
   PslContractDocument,
   PslContractInferCapable,
@@ -223,6 +225,7 @@ export interface SqlControlFamilyInstance
   extends ControlFamilyInstance<'sql', SqlSchemaIRNode>,
     SchemaViewCapable<SqlSchemaIRNode>,
     PslContractInferCapable<SqlSchemaIRNode>,
+    ProvidedCapabilitiesCapable<SqlSchemaIRNode>,
     PslContractBuildCapable<Contract<SqlStorage>>,
     OperationPreviewCapable,
     SqlFamilyInstanceState {
@@ -635,6 +638,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     SqlControlTargetDescriptor<TTargetId, unknown>,
     'reading the optional target-descriptor databaseCapabilitiesNotProvided hook'
   >(target).databaseCapabilitiesNotProvided;
+  const targetDatabaseCapabilitiesProvided = blindCast<
+    SqlControlTargetDescriptor<TTargetId, unknown>,
+    'reading the optional target-descriptor databaseCapabilitiesProvided hook'
+  >(target).databaseCapabilitiesProvided;
   // The target's nodeKind → granularity classifier, resolved on demand by the
   // verdict and by the instance's `classifySubjectGranularity` method below —
   // never stamped onto an issue. Read lazily for the same
@@ -1105,6 +1112,15 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         );
       }
       return targetInferPslContract(schemaIR, pslBuildContext, describedContracts);
+    },
+
+    providedCapabilities(schemaIR: SqlSchemaIRNode): readonly string[] | undefined {
+      if (!targetDatabaseCapabilitiesProvided) return undefined;
+      const provided = new Set([
+        ...targetDatabaseCapabilitiesProvided(schemaIR),
+        ...(stack.driver === undefined ? [] : capabilityKeysDeclaredBy(stack.driver)),
+      ]);
+      return [...provided].sort();
     },
 
     buildPslContract(contract: Contract<SqlStorage>): PslContractDocument {

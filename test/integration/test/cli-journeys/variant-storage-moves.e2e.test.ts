@@ -93,7 +93,7 @@ const BUG_RENAME_REFUSED: Diagnostic = {
       },
     ],
   },
-  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 async function task(journey: StoredNameJourney) {

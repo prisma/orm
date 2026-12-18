@@ -1,4 +1,7 @@
-import { databaseCapabilitiesNotProvidedByVersion } from '@internal/family-sql/control';
+import {
+  databaseCapabilitiesNotProvidedByVersion,
+  databaseCapabilitiesProvidedByVersion,
+} from '@internal/family-sql/control';
 import type { DatabaseCapabilitiesNotProvided } from '@internal/framework-components/control';
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { postgresCapabilitiesByVersion } from './server-version';
@@ -55,5 +58,23 @@ export function postgresDatabaseCapabilitiesNotProvidedByTable(
     required,
     table: postgresCapabilitiesByVersion,
     serverVersionNumber,
+  });
+}
+
+/** The database capabilities a PostgreSQL server at `serverVersionNumber` provides, by `table`. */
+export function postgresDatabaseCapabilitiesProvided(input: {
+  readonly table: CapabilitiesByVersion;
+  readonly serverVersionNumber: number | undefined;
+}): readonly string[] {
+  const { serverVersionNumber } = input;
+  return databaseCapabilitiesProvidedByVersion({
+    table: input.table,
+    databaseVersion:
+      serverVersionNumber === undefined
+        ? undefined
+        : {
+            version: [majorOf(serverVersionNumber), minorOf(serverVersionNumber)],
+            label: versionText(serverVersionNumber),
+          },
   });
 }

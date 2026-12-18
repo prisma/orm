@@ -1156,6 +1156,11 @@ export interface ControlClient {
   inferPslContract(schemaIR: unknown): Promise<PslDocumentAst | undefined>;
 
   /**
+   * The capabilities the introspected database and the stack's connection provide, or `undefined` when the family or target cannot tell. `contract infer` lists them in the contract it writes.
+   */
+  providedCapabilities(schemaIR: unknown): readonly string[] | undefined;
+
+  /**
    * Returns the assembled PSL block descriptors from the control stack — the full
    * set of extension-contributed top-level block descriptors. The CLI's
    * `contract infer` command threads these through to `printPsl` so

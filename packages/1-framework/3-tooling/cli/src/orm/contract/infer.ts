@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { ormConfigSection } from '@internal/config-loader';
 import { printPsl as printPslFromAst } from '@internal/psl-printer';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
@@ -64,7 +65,7 @@ function overwriteQuestion(displayPath: string): string {
 /** What `contract infer` uses of the control client; doubles implement just this. */
 export type InferControlClient = Pick<
   ControlClient,
-  'introspect' | 'inferPslContract' | 'getPslBlockDescriptors' | 'close'
+  'introspect' | 'inferPslContract' | 'providedCapabilities' | 'getPslBlockDescriptors' | 'close'
 >;
 
 export interface ContractInferCommandDeps {
@@ -179,6 +180,7 @@ export function createContractInferCommand({
           pslBlockDescriptors: client.getPslBlockDescriptors(),
           description:
             'Contract inferred from the live database schema. Edit as needed, then run `prisma contract emit`.',
+          ...ifDefined('requiredCapabilities', client.providedCapabilities(schema)),
         });
       } catch (error) {
         return notOk(

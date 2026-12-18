@@ -22,9 +22,11 @@ import { chooseAction, editFileAction } from './next-actions';
 import {
   afterRunToEmitted,
   type CliInvocation,
+  CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
   dbMigrateToEmitted,
+  dbMigrateToRef,
   dbUpdateRerun,
   dbUpdateToEmitted,
   type PrintedPlan,
@@ -777,11 +779,34 @@ function keepOptional(
   const apply = quoted(dbMigrateToEmitted(invocation));
   return editFileAction(
     withSentences(
-      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied code, write a migration for that code with ${quoted(printedNewMigration(invocation, failedMigration.replanFrom, failedMigration.name))}; then add the code to the migration.ts it writes; then run that migration.ts with the \`node\` command \`migration new\` prints. Then run ${apply}, which also applies any migration the failed run left unapplied`,
+      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied code, ${codeAtSameContract(failedMigration, invocation)}. Then run ${apply}, which also applies any migration the failed run left unapplied`,
       afterFailedRun(invocation),
     ),
   );
 }
+
+/**
+ * Where code copied out of a deleted migration goes when planning it again writes no migration: a
+ * migration from the emitted contract to itself, which `db migrate` runs only for an invariant that
+ * the ref it goes to requires.
+ */
+function codeAtSameContract(
+  failedMigration: FailedMigrationText,
+  invocation: CliInvocation,
+): string {
+  const newMigration = printedNewMigration(
+    invocation,
+    failedMigration.replanFrom,
+    failedMigration.name,
+  );
+  const refSet = cliCommand(invocation, 'migration ref set', [
+    REF_PLACEHOLDER,
+    CONTRACT_PLACEHOLDER,
+  ]);
+  return `a migration for that code starts and ends at the same contract, and \`db migrate\` runs such a migration only when the ref it goes to requires an invariant the migration provides. So write it with ${quoted(newMigration)}; then add the code to the migration.ts it writes, in a \`dataTransform\` with an \`invariantId\`; then run that migration.ts with the \`node\` command \`migration new\` prints; then point a ref at the emitted contract with ${quoted(refSet)}, giving the emitted contract's hash, and add that \`invariantId\` to the \`invariants\` in the ref's file. After the \`db migrate\` below, run ${quoted(dbMigrateToRef(invocation, REF_PLACEHOLDER))}, which runs that migration`;
+}
+
+const REF_PLACEHOLDER = '<ref>';
 
 function theRows(rows: number): string {
   return rows === 1 ? 'that row' : `those ${rows} rows`;

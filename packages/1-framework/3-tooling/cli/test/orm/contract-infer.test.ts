@@ -24,6 +24,7 @@ const EDITED = 'model Edited {\n  id Int @id\n}\n';
 const mocks = {
   introspect: vi.fn(),
   inferPslContract: vi.fn(),
+  providedCapabilities: vi.fn(),
   getPslBlockDescriptors: vi.fn(),
   close: vi.fn(),
   printPsl: vi.fn(),
@@ -34,6 +35,7 @@ const commands: MountedTree = {
     createControlClient: () => ({
       introspect: mocks.introspect,
       inferPslContract: mocks.inferPslContract,
+      providedCapabilities: mocks.providedCapabilities,
       getPslBlockDescriptors: mocks.getPslBlockDescriptors,
       close: mocks.close,
     }),
@@ -60,6 +62,7 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.introspect.mockReset().mockResolvedValue({ tables: [] });
   mocks.inferPslContract.mockReset().mockReturnValue({ kind: 'psl-document' });
+  mocks.providedCapabilities.mockReset().mockReturnValue(undefined);
   mocks.getPslBlockDescriptors.mockReset().mockReturnValue({});
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.printPsl.mockReset().mockReturnValue(PSL);
@@ -126,6 +129,23 @@ describe('contract infer', () => {
       expect.objectContaining({
         description:
           'Contract inferred from the live database schema. Edit as needed, then run `prisma contract emit`.',
+      }),
+    );
+  });
+
+  it('lists the capabilities the database and the connection provide', async () => {
+    const dir = await projectDir();
+    const schema = { tables: [], serverVersionNumber: 160004 };
+    mocks.introspect.mockResolvedValue(schema);
+    mocks.providedCapabilities.mockReturnValue(['conn.interactiveTransactions', 'db.returning']);
+
+    await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.providedCapabilities).toHaveBeenCalledWith(schema);
+    expect(mocks.printPsl).toHaveBeenCalledWith(
+      { kind: 'psl-document' },
+      expect.objectContaining({
+        requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
       }),
     );
   });

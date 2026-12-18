@@ -13,6 +13,7 @@ export type { SqlDefaultFunctionName } from '../core/default-functions';
 export { sqlDefaultFunctions } from '../core/default-functions';
 export {
   databaseCapabilitiesNotProvidedByVersion,
+  databaseCapabilitiesProvidedByVersion,
   type ParsedDatabaseVersion,
   parseDatabaseVersion,
   type SqlDatabaseCapabilitiesNotProvidedFn,

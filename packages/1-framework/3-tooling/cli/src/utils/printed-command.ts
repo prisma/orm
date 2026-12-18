@@ -98,6 +98,11 @@ export function dbMigrateToEmitted(invocation: CliInvocation): string {
   return cliCommand(invocation, 'db migrate', flagsToEmitted(invocation));
 }
 
+/** Like {@link dbMigrateToEmitted}, but to `ref`, so it runs the migrations that provide the invariants `ref` requires. */
+export function dbMigrateToRef(invocation: CliInvocation, ref: string): string {
+  return cliCommand(invocation, 'db migrate', ['--to', ref, ...flagsToEmitted(invocation)]);
+}
+
 /**
  * The `db update` that follows a change of the contract source: like {@link dbMigrateToEmitted}, it
  * goes to the new emitted contract, so it leaves out the user's `--to` and `--permit-policy-change`,

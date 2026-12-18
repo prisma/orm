@@ -19,7 +19,10 @@ import createTablesOps from '../../migrations/20261126T1200_create_prisma_tables
 };
 import headRef from '../../migrations/refs/head.json' with { type: 'json' };
 import contractJson from '../contract.json' with { type: 'json' };
-import { postgresDatabaseCapabilitiesNotProvidedByTable } from '../core/database-capabilities-not-provided';
+import {
+  postgresDatabaseCapabilitiesNotProvidedByTable,
+  postgresDatabaseCapabilitiesProvided,
+} from '../core/database-capabilities-not-provided';
 import { postgresTargetDescriptorMeta } from '../core/descriptor-meta';
 import { recordedAccessChangesOf } from '../core/migrations/access-changes';
 import { diffPostgresSchema } from '../core/migrations/diff-database-schema';
@@ -38,6 +41,7 @@ import {
   postgresDiffSubjectEntityKind,
   postgresDiffSubjectGranularity,
 } from '../core/schema-ir/schema-node-kinds';
+import { postgresCapabilitiesByVersion } from '../core/server-version';
 
 const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
   spaceId: PRISMA_CONTRACT_SPACE_ID,
@@ -79,6 +83,13 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
         contract.requiredCapabilities,
         schema.serverVersionNumber,
       );
+    },
+    databaseCapabilitiesProvided(schema) {
+      PostgresDatabaseSchemaNode.assert(schema);
+      return postgresDatabaseCapabilitiesProvided({
+        table: postgresCapabilitiesByVersion,
+        serverVersionNumber: schema.serverVersionNumber,
+      });
     },
     classifySubjectGranularity: postgresDiffSubjectGranularity,
     classifyEntityKind: postgresDiffSubjectEntityKind,

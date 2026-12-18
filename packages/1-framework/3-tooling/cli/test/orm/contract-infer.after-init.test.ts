@@ -28,6 +28,7 @@ const commands: MountedTree = {
         return { tables: [] };
       }),
       inferPslContract: vi.fn().mockResolvedValue({ kind: 'psl-document' }),
+      providedCapabilities: vi.fn().mockReturnValue(undefined),
       getPslBlockDescriptors: vi.fn().mockReturnValue({}),
       close: vi.fn().mockResolvedValue(undefined),
     }),

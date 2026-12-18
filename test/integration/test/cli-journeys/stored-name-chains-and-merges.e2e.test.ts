@@ -212,7 +212,7 @@ withTempDir(({ createTempDir }) => {
               ],
             },
             docsUrl:
-              'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+              'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
           });
 
           expect(

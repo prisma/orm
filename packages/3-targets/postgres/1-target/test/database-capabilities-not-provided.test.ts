@@ -1,6 +1,9 @@
 import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
 import { describe, expect, it } from 'vitest';
-import { postgresDatabaseCapabilitiesNotProvided } from '../src/core/database-capabilities-not-provided';
+import {
+  postgresDatabaseCapabilitiesNotProvided,
+  postgresDatabaseCapabilitiesProvided,
+} from '../src/core/database-capabilities-not-provided';
 import { postgresCapabilitiesByVersion } from '../src/core/server-version';
 
 // Every row of the shipped table is the same, since no PostgreSQL feature Prisma supports needs a version above 15. This table has rows that differ.
@@ -203,5 +206,30 @@ describe("PostgreSQL's table of versions", () => {
         17: ['db.mergeReturning'],
       }),
     ).toEqual([{ version: 17, previous: 16, dropped: ['db.returning'] }]);
+  });
+});
+
+describe('what a PostgreSQL database provides', () => {
+  function providedOn(serverVersionNumber: number | undefined) {
+    return postgresDatabaseCapabilitiesProvided({ table, serverVersionNumber });
+  }
+
+  it("is its own version's row, so a contract inferred from it can be signed against it", () => {
+    expect(providedOn(160004)).toEqual(['db.jsonTable', 'db.returning']);
+    expect(
+      postgresDatabaseCapabilitiesNotProvided({
+        required: providedOn(160004),
+        table,
+        serverVersionNumber: 160004,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('is the last row on a server newer than every row', () => {
+    expect(providedOn(180001)).toEqual(['db.jsonTable', 'db.mergeReturning', 'db.returning']);
+  });
+
+  it('is the oldest row when the version could not be read', () => {
+    expect(providedOn(undefined)).toEqual(['db.returning']);
   });
 });

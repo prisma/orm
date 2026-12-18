@@ -17,7 +17,7 @@ const { requiredCapabilities: _requiredCapabilities, ...contract } = createContr
 });
 
 const WRITTEN_BY_EARLIER_RELEASE =
-  'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.VALIDATION_FAILED';
+  'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://www.prisma.io/docs/orm/reference/error-reference#CONTRACT.VALIDATION_FAILED';
 
 describe('the required capabilities of a stored contract', () => {
   it('are read as the list of keys the file stores, in a file of either format version', () => {

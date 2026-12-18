@@ -87,7 +87,7 @@ const SPLIT_REFUSAL = {
       },
     ],
   },
-  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 const MERGE_REFUSAL = {
@@ -132,7 +132,7 @@ const MERGE_REFUSAL = {
       },
     ],
   },
-  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PLANNING_FAILED',
+  docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.PLANNING_FAILED',
 };
 
 withTempDir(({ createTempDir }) => {

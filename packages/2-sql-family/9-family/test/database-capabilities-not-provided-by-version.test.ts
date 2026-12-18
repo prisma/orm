@@ -2,6 +2,7 @@ import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-pr
 import { describe, expect, it } from 'vitest';
 import {
   databaseCapabilitiesNotProvidedByVersion,
+  databaseCapabilitiesProvidedByVersion,
   parseDatabaseVersion,
 } from '../src/core/diff/database-capabilities-not-provided';
 
@@ -125,6 +126,34 @@ describe('databaseCapabilitiesNotProvidedByVersion', () => {
         database: 'PostgreSQL',
         findings: [{ kind: 'older-than-supported', databaseVersion: '14.9', oldestSupported: 15 }],
       },
+    });
+  });
+});
+
+describe('databaseCapabilitiesProvidedByVersion', () => {
+  function provided(versionText: string | undefined) {
+    return databaseCapabilitiesProvidedByVersion({
+      table,
+      databaseVersion: versionText === undefined ? undefined : parseDatabaseVersion(versionText),
+    });
+  }
+
+  it('is the newest row not newer than the database', () => {
+    expect(provided('9.2.1')).toEqual(['db.defaultInInsert', 'db.returning']);
+  });
+
+  it('is the row of the version itself', () => {
+    expect(provided('9.1')).toEqual(['db.defaultInInsert', 'db.returning']);
+  });
+
+  it('is the newest row for a database newer than every row', () => {
+    expect(provided('11.0')).toEqual(['db.defaultInInsert', 'db.lateral', 'db.returning']);
+  });
+
+  it('is the oldest row for a database older than every row, or of a version not read', () => {
+    expect({ older: provided('8.0.36'), unread: provided(undefined) }).toEqual({
+      older: ['db.defaultInInsert'],
+      unread: ['db.defaultInInsert'],
     });
   });
 });

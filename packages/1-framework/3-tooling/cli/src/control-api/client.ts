@@ -29,6 +29,7 @@ import {
   hasContractStore,
   hasMigrations,
   hasOperationPreview,
+  hasProvidedCapabilities,
   hasPslContractInfer,
   hasSchemaView,
   isPrismaContractSpace,
@@ -776,6 +777,14 @@ class ControlClientImpl implements ControlClient {
     this.init();
     if (this.familyInstance && hasPslContractInfer(this.familyInstance)) {
       return this.familyInstance.inferPslContract(schemaIR);
+    }
+    return undefined;
+  }
+
+  providedCapabilities(schemaIR: unknown): readonly string[] | undefined {
+    this.init();
+    if (this.familyInstance && hasProvidedCapabilities(this.familyInstance)) {
+      return this.familyInstance.providedCapabilities(schemaIR);
     }
     return undefined;
   }
