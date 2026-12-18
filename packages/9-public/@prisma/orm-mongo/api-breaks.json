@@ -339,7 +339,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "41c4b4b36ca6ee27",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract. It uses AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, AttributeSymbol.level, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StatementActivity.returns, StatementEnded, StringLiteralQuote, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. It uses AccessWideningLevel, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, AttributeSymbol.level, ChangeStrategy, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DataLossLevel, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StatementActivity.returns, StatementEnded, StringLiteralQuote, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./static",
@@ -2544,7 +2544,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "ba2f4a77c9784772",
-    "reason": "The control client\u2019s `migrate` success, `MigrateSuccess`, names the application space\u2019s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
   },
   {
     "path": "./runtime",

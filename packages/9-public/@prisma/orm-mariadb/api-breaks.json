@@ -1239,7 +1239,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "It now takes the contract\u2019s codec types, as `FunctionCondition<CodecTypes>`, so a use without type arguments no longer compiles."
+    "reason": "It now takes the contract’s codec types, as `FunctionCondition<CodecTypes>`, so a use without type arguments no longer compiles."
   },
   {
     "path": "./relational-core/ast",
@@ -1275,7 +1275,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.26",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "It now takes the contract\u2019s codec types, as `BooleanCodecType<CodecTypes>`, so a use without type arguments no longer compiles."
+    "reason": "It now takes the contract’s codec types, as `BooleanCodecType<CodecTypes>`, so a use without type arguments no longer compiles."
   },
   {
     "path": "./builder/runtime",
@@ -3336,7 +3336,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "15662c5df26d30d1",
-    "reason": "The control client\u2019s `migrate` success, `MigrateSuccess`, names the application space\u2019s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+    "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
   },
   {
     "path": "./runtime",
