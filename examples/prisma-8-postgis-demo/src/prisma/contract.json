@@ -274,9 +274,22 @@
         },
         "id": "public",
         "kind": "postgres-schema"
+      },
+      "unbound": {
+        "entries": {
+          "extension": {
+            "postgis": {
+              "kind": "extension",
+              "name": "postgis"
+            }
+          },
+          "table": {}
+        },
+        "id": "unbound",
+        "kind": "postgres-unbound-schema"
       }
     },
-    "storageHash": "6b846ef43be2036e3b0b75292d2645a62e297e69e2a763c76e71ac83e41a53b6"
+    "storageHash": "3f9f317996ff0553ab6081d8f8b4310b751b06a2c5c0f8d54241518c8c7579cd"
   },
   "execution": {
     "executionHash": "02d8180372ad17ddee18873a5d617cb3c458dfbfd5e8d15df9caa2bb6e3d9564",
