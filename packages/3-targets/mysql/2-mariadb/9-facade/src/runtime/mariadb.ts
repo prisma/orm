@@ -10,6 +10,7 @@ import {
   type MysqlOrm,
   type MysqlQueryMembers,
   type MysqlStaticMembers,
+  type MysqlTransactionCallback,
   type MysqlTransactionContext,
   mysqlUrlSchemes,
 } from '@internal/mysql/runtime';
@@ -50,6 +51,12 @@ export type MariadbTransactionContext<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 > = MysqlTransactionContext<TContract, TCollections>;
+
+export type MariadbTransactionCallback<
+  TContract extends Contract<SqlStorage>,
+  TCollections extends CollectionClasses,
+  R,
+> = MysqlTransactionCallback<TContract, TCollections, R>;
 
 /**
  * Creates a lazy MariaDB client, as `mysql()` creates a MySQL one. It takes a `mariadb://` or `mysql://` URL. The database opens on the first query or `connect()`.
