@@ -12302,6 +12302,206 @@
     "reason": "The last release's demo test calls a middleware's `beforeEncode` without `params`, which is now required because both runtimes always pass it; the demo test now passes it."
   },
   {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 172,
+    "code": "TS2339",
+    "message": "Property 'close' does not exist on type 'ClientRuntime'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/main.ts",
+    "line": 312,
+    "code": "TS2339",
+    "message": "Property 'close' does not exist on type 'ClientRuntime'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 272,
+    "code": "TS2339",
+    "message": "Property 'close' does not exist on type 'ClientRuntime'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main-no-emit.ts",
+    "line": 46,
+    "code": "TS2345",
+    "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main-no-emit.ts",
+    "line": 54,
+    "code": "TS2345",
+    "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main-no-emit.ts",
+    "line": 62,
+    "code": "TS2345",
+    "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main-no-emit.ts",
+    "line": 73,
+    "code": "TS2345",
+    "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main-no-emit.ts",
+    "line": 85,
+    "code": "TS2339",
+    "message": "Property 'close' does not exist on type 'ClientRuntime'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main.ts",
+    "line": 711,
+    "code": "TS2345",
+    "message": "Argument of type 'ClientRuntime' is not assignable to parameter of type 'Runtime'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main.ts",
+    "line": 955,
+    "code": "TS2339",
+    "message": "Property 'close' does not exist on type 'ClientRuntime'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/enum-surface.integration.test.ts",
+    "line": 47,
+    "code": "TS2739",
+    "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/many-to-many.integration.test.ts",
+    "line": 33,
+    "code": "TS2739",
+    "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/raw-query.integration.test.ts",
+    "line": 31,
+    "code": "TS2739",
+    "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/repositories.integration.test.ts",
+    "line": 55,
+    "code": "TS2739",
+    "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/repositories.integration.test.ts",
+    "line": 71,
+    "code": "TS2739",
+    "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/sql-dsl.integration.test.ts",
+    "line": 27,
+    "code": "TS2739",
+    "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "app/lib/db.ts",
+    "line": 10,
+    "code": "TS2322",
+    "message": "Type 'Promise<ClientRuntime>' is not assignable to type 'Promise<Runtime>'. Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "app/lib/db.ts",
+    "line": 15,
+    "code": "TS2322",
+    "message": "Type 'Promise<Runtime> | undefined' is not assignable to type 'Promise<Runtime>'. Type 'undefined' is not assignable to type 'Promise<Runtime>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "Follows from the error above it in the same file: the cached `db.connect()` promise is typed `Promise<Runtime>`, which a client's `ClientRuntime` no longer fills, so the narrowing that removed `undefined` is lost; the app now types it `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "scripts/seed.ts",
+    "line": 42,
+    "code": "TS2339",
+    "message": "Property 'close' does not exist on type 'ClientRuntime'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app closes the runtime `db.connect()` returned. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without `close()`, because the client owns its runtime and `db.close()` closes it; the app now calls `db.close()` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "test/queries.e2e.test.ts",
+    "line": 39,
+    "code": "TS2739",
+    "message": "Type 'ClientRuntime' is missing the following properties from type 'Runtime': telemetry, close, prepare",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The last release's app types the runtime a client hands out as `Runtime`. A client's `db.runtime()` and `db.connect()` now return a `ClientRuntime`, without the owner's `close()`, `prepare()` and `telemetry()`; the app now writes `ClientRuntime` (upgrade-instructions/pending/runtime-returns-queryable)."
+  },
+  {
     "app": "prisma-8-demo-mariadb",
     "file": "src/orm-client/user-writes.ts",
     "line": 18,

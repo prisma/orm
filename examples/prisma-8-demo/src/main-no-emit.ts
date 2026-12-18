@@ -38,7 +38,7 @@ const [cmd, ...args] = argv;
 
 async function main() {
   const { databaseUrl } = loadAppConfig();
-  const { runtime, orm } = await connectClient(databaseUrl);
+  const { runtime, orm, close } = await connectClient(databaseUrl);
   try {
     if (cmd === 'users') {
       const parsedLimit = args[0] ? Number.parseInt(args[0], 10) : 10;
@@ -82,7 +82,7 @@ async function main() {
     console.error('Error:', error);
     process.exit(1);
   } finally {
-    await runtime.close();
+    await close();
   }
 }
 

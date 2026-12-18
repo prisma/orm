@@ -14100,7 +14100,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "2777fe03bba05983",
-    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. `Runtime` now extends the new `ClientRuntime`, with the same members, which is not a break either. Also: It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./runtime",
@@ -14126,8 +14126,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e6f5afe7b66ec701",
-    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "8ba7816f80554de6",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. `Runtime` now extends the new `ClientRuntime`, with the same members, which is not a break either. Also: It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./runtime",
@@ -14135,8 +14135,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e6f5afe7b66ec701",
-    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "8ba7816f80554de6",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. `Runtime` now extends the new `ClientRuntime`, with the same members, which is not a break either. Also: It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it. `RuntimeOptions` also gains the optional `reportsCapabilitiesNotProvided`, which is not a break. It also reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./runtime",
@@ -14567,8 +14567,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "0638ae79f6aecc72",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "ff646d92b2e23a1b",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./relational-core",
@@ -17915,8 +17915,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e8860692dc8a098b",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "962130ed6a01c37e",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./runtime",
@@ -18068,8 +18068,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "d5c0e5c1b8bd1508",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "7113a3d6c41af875",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./runtime",
@@ -18140,8 +18140,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "e6f5afe7b66ec701",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "8ba7816f80554de6",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./runtime",
@@ -18230,8 +18230,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
-    "fingerprint": "06e9aceb48d90203",
-    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware."
+    "fingerprint": "09783770cf2b8f95",
+    "reason": "It reaches `SelectAst`, which no longer has `selectAllIntent` or `withSelectAllIntent()`: only the removed `lints()` middleware read them; see upgrade-instructions/pending/remove-lints-and-budgets-middleware. This change also moves `close()`, `prepare()` and `telemetry()` of the SQL `Runtime` onto it from the new `ClientRuntime` it extends, which changes the type this export reaches; no member is removed."
   },
   {
     "path": "./runtime",

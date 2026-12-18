@@ -7,7 +7,7 @@
  */
 
 import { point, polygon } from '@prisma/orm-extension-postgis/geojson';
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import { timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../src/prisma/db';
@@ -32,7 +32,7 @@ const SIGHTGLASS = cafeBy('Sightglass Coffee')!;
 const ANDYTOWN = cafeBy('Andytown (Outer Sunset)')!;
 
 describe.runIf(await isPostgisAvailable())('postgis e2e', () => {
-  let runtime: Runtime;
+  let runtime: ClientRuntime;
 
   beforeAll(async () => {
     await resetTestDatabase(contract);
@@ -50,7 +50,7 @@ describe.runIf(await isPostgisAvailable())('postgis e2e', () => {
   }, timeouts.spinUpPpgDev);
 
   afterAll(async () => {
-    await runtime?.close();
+    await db.close();
   });
 
   it('seed data round-trips Point/LineString/Polygon geometry intact', async () => {
