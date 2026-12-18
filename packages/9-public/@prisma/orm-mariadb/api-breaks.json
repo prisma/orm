@@ -3337,5 +3337,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "15662c5df26d30d1",
     "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "0fef90f16a9bd425",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A MariaDB contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "2815be719f6578ba",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A MariaDB contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
   }
 ]

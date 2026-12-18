@@ -3823,5 +3823,41 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "53948b4b5df4622a",
     "reason": "The control client’s `migrate` success, `MigrateSuccess`, names the application space’s signature after the run `signature: { storageHash }`, as its `perSpace[].signature` and the `--json` result of `db migrate` do; it was `signatureHash`. See upgrade-instructions/pending/control-api-migrate-signature."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "98ebd3f7708e86ee",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A MySQL contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlClientFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "471a4c96bd1b1504",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A MySQL contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMysqlClient",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "78d8f4de4d38f190",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A MySQL contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "a802a2e27df57018",
+    "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A MySQL contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
   }
 ]
