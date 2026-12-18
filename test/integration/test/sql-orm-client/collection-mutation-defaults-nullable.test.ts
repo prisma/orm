@@ -173,7 +173,7 @@ describe('nullable generated fields from a PSL contract', () => {
       await collection.upsert({
         create: { id: 1, title: 'a' },
         update: { title: 'b' },
-        conflictOn: { id: 1 },
+        conflictOn: ['id'],
       });
 
       const ast = astOf(runtime);
@@ -193,7 +193,7 @@ describe('nullable generated fields from a PSL contract', () => {
       await collection.upsert({
         create: { id: 1, title: 'a', token: null, editedAt: null },
         update: { title: 'b', token: null, editedAt: null },
-        conflictOn: { id: 1 },
+        conflictOn: ['id'],
       });
 
       const ast = astOf(runtime);

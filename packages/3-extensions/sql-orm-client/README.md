@@ -349,7 +349,9 @@ The argument is checked at compile time. These are refused:
 
 The same rule is checked again when the call runs, for code that gets past the types, such as plain JavaScript or a value cast to the key's type. A criterion that does not give a value for every field of the primary key or of one unique constraint throws `ORM.ARGUMENT_INVALID`. A field whose value is `undefined` or `null` counts as not given, so `whereUnique({ id: undefined })` throws instead of reading or writing some other row. A query expression is not accepted as a key value either: a key field given as an expression, such as another column, counts as not given.
 
-On a polymorphic model, the accepted keys are those of the model's own table. `conflictOn` in `upsert` and the criteria of a relation `connect` or `disconnect` take the same object and follow the same rules.
+On a polymorphic model, the accepted keys are those of the model's own table. The criteria of a relation `connect` or `disconnect` take the same object and follow the same rules.
+
+`conflictOn` in `upsert`, `createAll`, `createAndCount` and a nested `create` is not a criterion: it is the list of the field names of the primary key or of one unique constraint, in any order, such as `['email']` or `['roleId', 'userId']`. The row is found by the `create` values of those fields, so the list holds no values. A list that is not exactly one key, such as part of a compound key or a field that is not unique, is a type error, and is refused when the call runs with `ORM.ARGUMENT_INVALID`, which names the model's keys. On a polymorphic model the keys are those of the model's own table.
 
 After `whereUnique`:
 

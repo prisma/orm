@@ -24,7 +24,7 @@ describe('ports/prisma/functional/bytes-upsert', () => {
           db.public.TestByteId.upsert({
             create: { bytes: byteId },
             update: {},
-            conflictOn: { bytes: byteId },
+            conflictOn: ['bytes'],
           });
 
         await upsertByteRow();
