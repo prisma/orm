@@ -1,7 +1,5 @@
 # ADR 001 — Migrations as Edges
 
-> **Update — 2026-10:** the planner hints this ADR anticipates for renames are not built. A rename is stated on the command line as a statement, `--rename <old>:<new>`, which never enters the contract or the migration edge. See [Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements).
-
 ## Context
 
 Traditional migration systems rely on the order of files on disk to decide what to run next. That creates coupling to file sequencing, makes squashing brittle, and complicates collaboration when branches diverge. Agents and CI need deterministic, machine-verifiable answers to basic questions like “is it safe to apply this change” and “how do I get from here to there.”
@@ -31,7 +29,7 @@ The database stores a contract signature:
 
 The planner computes edges by diffing contracts:
 - for the MVP we support additive changes
-- renames and drops follow via explicit hints to keep planning deterministic
+- renames, deletions and conversions are stated on the command line as statements (`--rename <old>:<new>`, `--delete`, `--allow`, `--convert`, `--backfill`), which never enter the contract or the edge, so planning stays deterministic ([Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements))
 
 The runner applies edges with safety controls:
 - advisory lock per database
@@ -52,7 +50,6 @@ CI checks migrations offline with `migration check`. There is no preflight and n
 - `id` stable identifier for human reference
 - `fromHash`, `toHash` contract IDs
 - `fromContract`, `toContract` complete contract JSON for state reconstruction
-- `hints` planner hints and strategies used during planning
 - `ops[]` ordered schema operations with pre and post checks
 - `tasks[]` optional data operations with verifications and retry guidance
 - metadata: createdAt and the invariants the migration provides
@@ -85,7 +82,7 @@ The storage overhead is minimal (contracts are small JSON files) while providing
 
 ### Planner responsibilities
 - compute minimal, deterministic ops for a pair of contracts
-- fail fast on non-additive changes unless supported via hints
+- refuse a change that would lose data unless a statement covers it
 - include required supporting operations such as equality indexes for foreign keys
 
 ### Runner responsibilities
@@ -141,7 +138,6 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 - node tasks for simple backfills
 
 ### Out of scope for MVP
-- renames and drops without hints
 - cross-database families and multi-target edges
 - UI for graph visualization
 
@@ -153,7 +149,6 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 - recommend squashing once teams adopt the new model for clean baselines
 
 ## Open questions
-- minimum hint vocabulary to make renames and drops deterministic
 - consistent error taxonomy for planner and runner diagnostics
 - retry policies and timeouts for long-running operations
 - how to handle capability changes that alter execution but not meaning, tracked via `profileHash`
