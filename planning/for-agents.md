@@ -1,59 +1,23 @@
 # Instructions for agents
 
-Notes for planning Prisma 8 GA with Will Madden, shared with the team. They live on the branch `planning/prisma-8-ga` in `prisma/orm`. Fetch it from and push it to the `bot` remote. Other sessions push here too, so fetch and merge before every push, and confirm the push with `git ls-remote`. Never open a pull request from it and never merge it into `main`.
+The session that holds this work keeps the plan true for Will. It does not build features. Fetch the branch `planning/prisma-8-ga` from the `bot` remote and push to it there (`git push bot HEAD:planning/prisma-8-ga`). Other sessions push too, so fetch and merge (never rebase) before every push.
 
-This file is for an agent picking up the planning discussion with Will. People should read [README.md](README.md). Start with [handover.md](handover.md), then read this file, then [plan.md](plan.md), [decisions.md](decisions.md) and [context.md](context.md). Read the other files only when the discussion needs them.
+## What Will asks for
 
-## Files
+- **"refresh the plan"**: check every row against GitHub (prisma/orm, prisma/composer, prisma/prisma-cli, and prisma/web for docs) and Linear, then update plan.md and push.
+- **"what's my next highest priority"**: name the top unstarted Must row in Will's streams. Never name work already in flight.
+- **A decision from Will or Serhii**: write it into decisions.md with its reason, change plan.md if a row or the order changes, then commit and push in the same turn.
 
-| File | What it holds | How current |
-| --- | --- | --- |
-| [plan.md](plan.md) | The projects in priority order, by stream | Kept current. This is the source of truth for order. |
-| [`projects/ga-compatibility/`](https://github.com/prisma/orm/tree/ga-compatibility/projects/ga-compatibility) on the branch `ga-compatibility` | Stream 7: the compatibility policy (`spec.md`), the maturity levels, the plan of 12 projects (`plan.md`) and the research | `spec.md` holds only decisions agreed with Will. |
-| [evidence.md](evidence.md) | The pull requests, tickets and dates behind each status in plan.md | Kept current with plan.md. |
-| [decisions.md](decisions.md) | Every decision Will has made, with reasons, and the principles | Kept current. |
-| [context.md](context.md) | Findings and reasoning behind the decisions, and the changes made in Linear and pull requests | Written 2026-09-29 |
-| [query-feature-gaps.md](query-feature-gaps.md) | What Prisma 7 queries can do that Prisma 8 cannot | Gathered 2026-09-28. Several entries were found to be stale. Check the code before relying on a line. |
-| [eval-friction-2026-09-28.md](eval-friction-2026-09-28.md) | The 36 friction items from one nightly run of the getting-started eval, sorted by owner | A snapshot of one run |
-| [open-projects.md](open-projects.md) | First inventory of Linear projects and open pull requests | A snapshot of 2026-09-28. Superseded by plan.md where they differ. |
+## How plan.md is kept
 
-## How to work with Will in this discussion
+- A Status cell holds the current state only, with the pull requests that show it. No history and no dated log: Will reads the plan to see where things stand now.
+- A project is done when all its parts have merged. Waiting for a release is not a project's remaining work, because every merged change waits for one. Release state goes only in the "States were last checked" line near the top.
+- A project that has started is Must. A project is Must if doing it after 8.0 would break users, or if we chose it for GA.
+- After changing any Progress cell, recount the totals at the top and the "GA readiness" line under each stream.
 
-1. This is a discussion. Do not produce drafts, strategies or documents unless Will asks. Ask, listen, and record what he decides.
-2. Plan for the team as a whole. Do not ask who builds what, and do not comment on how work is split between people.
-3. Stay on the big picture unless Will asks for detail.
-4. Answer factual questions from the code, the pull requests and Linear before asking Will. When you state that something exists or is missing, say whether you verified it.
-5. Treat notes that Will pastes in as input, not as decisions, unless he says otherwise.
-6. When Will decides something, write it into decisions.md in the same turn, and update the order in plan.md if it changes. Commit and push.
-7. Keep tracking in these files. Do not create Linear tickets for plan items unless Will asks. TML-3340 is the one exception so far.
-8. Write short, plain English. Follow the global rules in `~/.claude/CLAUDE.md`.
+## Checking facts
 
-## How to refresh the facts
-
-Linear and the ported test records drift from the code. Before relying on a status:
-
-- Work on a row can live in prisma/composer or prisma/prisma-cli as well as prisma/orm. Search open and merged PRs in all three, and the code, before calling a row not started.
-- Re-read the state of every PR you report right before you report it. PRs merge between checks.
-- Merging a PR closes the ticket in its title, including ADR-only PRs. Check ticket states against the code and reopen wrongly closed tickets.
+- Work on a row can be in prisma/orm, prisma/composer or prisma/prisma-cli. Search all three, and the code, before calling a row not started.
+- Re-read a pull request's state right before you report it. Pull requests merge between checks.
+- Merging a pull request closes the ticket in its title, even when the work is not finished. Check ticket states against the code.
 - `StevenMcClankerton` is Serhii's bot account; `wmadden-electric` is Will's.
-- A project that has started is Must (Will, 2026-10-16), and counts toward GA readiness.
-- After changing any Progress cell, recount the "How far from GA" table at the top of plan.md and the "GA readiness" line under each stream heading.
-
-- Open pull requests by the bot: `gh search prs --author wmadden-electric --state open`
-- Whether a ticket is done: search pull requests for its identifier, then read the code.
-- The eval: the newest scheduled run of "Nightly getting-started check" in `prisma/getting-started-eval`. The `report` artifact holds `report.md` and `report.html`.
-- Public positions: `apps/docs/content/docs/orm/coming-from-prisma-orm-7.mdx` and `release-status.mdx` in `prisma/web`.
-- Designs in progress sit on local branches in other worktrees: `data-types-completion` (rest of ADR 254) and `tml-3282-sql-expression-literals`. Read them with `git show <branch>:<path>`.
-
-## Open questions, as of 2026-09-29
-
-Will has not answered these yet. Ask them when the discussion resumes, a few at a time.
-
-1. Should the required work be laid out week by week, to test whether October is realistic?
-
-Settled and not to be raised again: ADR numbering (fixed), stale In Progress issues in Linear (moved back to To-do on 2026-09-29), the eval's ORM scenario (a task in plan.md).
-
-## Work agreed for after the plan is finished
-
-- Update every record that contradicts the code: the ported test records and the documents listed in query-feature-gaps.md.
-- Decide whether plan items become Linear tickets.

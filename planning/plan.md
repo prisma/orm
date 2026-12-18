@@ -1,8 +1,8 @@
 # Plan: Prisma 8 GA
 
-**Goal:** ship Prisma 8 GA at the end of October 2026. November is the fallback.
+**Goal:** ship Prisma 8 GA. How the release goes out is in [rollout-8.0.md](rollout-8.0.md).
 
-This page lists the projects in priority order, by stream. Work the streams in parallel. Inside a stream, work from the top. The reasons behind each decision are in [decisions.md](decisions.md). The pull requests and tickets behind each status are in [evidence.md](evidence.md), one entry per row.
+This page lists the projects in priority order, by stream. Work the streams in parallel. Inside a stream, work from the top. The reasons behind each decision are in [decisions.md](decisions.md).
 
 **GA column:** **Must** means GA does not ship without it. **Aim** means wanted at GA, but it can ship just after. **Later** means after GA. **Not decided** means Will has not placed it yet. A project that has started is Must, whatever it was placed as before (Will, 2026-10-16).
 

@@ -49,7 +49,7 @@ Existing Prisma 7 users must be able to upgrade. They reacted badly to the relea
 | Document cursor pagination | Settled 2026-09-29: Prisma 8 starts after the cursor row on purpose, confirmed by the team. Prisma 7 includes the cursor row. The docs do not mention the difference yet. The 13 ported tests that fail on it are expected to fail. |
 | Remove `@noCheck`, `.noCheck()` and the `noCheck` field in the contract | Will, 2026-09-29: it was a workaround and must go. It is breaking, so it happens before GA. Facts (read on `main`): ADR 244 defines it. It has two kinds. `elementNotNull` waives the check that list elements are not null, and the Prisma 7 source sets it on every list column. `membership` waives the check that a value belongs to its enum. Replacements, decided by Will on 2026-09-29. For lists: finish prisma/orm#30051, so the contract can state that list elements may be null. For enums: no opt-out. Prisma 8 adds the membership constraint to the database. Will, 2026-10-15: a Prisma 7 `String[]` is read as nullable elements, because a Prisma 7 schema must pass `db verify` under Prisma 8 with no migration; `contract infer` writes `String?[]` for a list column with no element check. Shipped in prisma/orm#30741 (TML-3595) on 2026-10-16. |
 | Correct the query reference in the agent skill (`skills/prisma-8/references/queries-postgres.md`) | Urgent, same kind of fault as TML-3340. It sends users to `db.sql` for set operations and window functions, and neither exists. `prisma init` copies the skill into every new project. |
-| Correct the other documents that contradict the code | Listed in [query-feature-gaps.md](query-feature-gaps.md). |
+| Correct the other documents that contradict the code | Listed in `query-feature-gaps.md` (removed 2026-12-18; it is in this branch's history). |
 | Decide what project the ORM scenario of the eval builds, then build the scenario | It is the GA test for the new user. It runs without a deploy, against every database. |
 | Design how a query leaves fields out, the Prisma 8 replacement for `omit` | Design work. If it is not built by GA, a clear plan must exist. |
 | Large `IN` lists: not a task (Will, 2026-09-30) | In Prisma 7 the problem came from joining in memory. Prisma 8 joins in the database, so it does not create large `IN` lists itself. Earlier text: Prisma 8 does not split them, and will not. On PostgreSQL an oversized query drops the connection today. Lowest priority on this list. |
@@ -58,7 +58,7 @@ Existing Prisma 7 users must be able to upgrade. They reacted badly to the relea
 
 Fix `contract infer` printing `Unsupported(...)`. (The `pg/opaque` codec was removed from the spec's deferred list in prisma/orm#30449.)
 
-Update every record that contradicts the code. Known so far: the non-portable and failing test records under `test/integration/test/ports/`, and the documents listed in [query-feature-gaps.md](query-feature-gaps.md). Four stale records found so far: nulls ordering, full-text search, raw SQL, comparing two columns.
+Update every record that contradicts the code. Known so far: the non-portable and failing test records under `test/integration/test/ports/`, and the documents listed in `query-feature-gaps.md` (removed 2026-12-18; it is in this branch's history). Four stale records found so far: nulls ordering, full-text search, raw SQL, comparing two columns.
 
 ## Principles
 
