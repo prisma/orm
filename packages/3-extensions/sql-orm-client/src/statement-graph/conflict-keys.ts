@@ -105,16 +105,20 @@ export function resolveConflict(
       { meta: { ...call.meta, variant: variantInOwnTable.variant, reason: 'mti-variant' } },
     );
   }
-  const targeted = conflictOn !== undefined;
+  const columns =
+    conflictOn === undefined
+      ? []
+      : resolveInsertConflictColumns(
+          contract,
+          namespaceId,
+          call.modelName,
+          call.action,
+          conflictOn,
+        );
   if (action === 'skip') {
-    assertInsertConflictSkipCapability(contract, call.action, targeted);
+    assertInsertConflictSkipCapability(contract, call.action, conflictOn !== undefined);
   }
-  return {
-    onConflict: action,
-    columns: targeted
-      ? resolveInsertConflictColumns(contract, namespaceId, call.modelName, call.action, conflictOn)
-      : [],
-  };
+  return { onConflict: action, columns };
 }
 
 export function requireRowsThatCanConflict(

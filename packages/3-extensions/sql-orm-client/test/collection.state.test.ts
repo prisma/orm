@@ -549,6 +549,35 @@ describe('Collection', () => {
       expect(lastInsertAst(runtime).onConflict?.columns).toEqual([ColumnRef.of('users', 'email')]);
     });
 
+    it('createAll() without insertOnConflictTarget checks conflictOn before the capability', () => {
+      const { collection, runtime } = createReturningCollectionWithoutCapabilities('User', [
+        'insertOnConflictTarget',
+      ]);
+      const createAll = (conflictOn: unknown) =>
+        collection.createAll([{ id: 1, name: 'Alice', email: 'alice@example.com' }], {
+          onConflict: 'skip',
+          conflictOn: conflictOn as never,
+        });
+      const refused = (problem: string) =>
+        expect.objectContaining({
+          code: 'ORM.ARGUMENT_INVALID',
+          meta: expect.objectContaining({ problem }),
+        });
+
+      expect(() => createAll([])).toThrow(refused('conflict-on-empty'));
+      expect(() => createAll(null)).toThrow(refused('conflict-on-not-a-list'));
+      expect(() => createAll({ email: 'alice@example.com' })).toThrow(
+        refused('conflict-on-not-a-list'),
+      );
+      expect(() => createAll(['email'])).toThrow(
+        expect.objectContaining({
+          code: 'ORM.CAPABILITY_MISSING',
+          meta: { capability: 'insertOnConflictTarget', action: 'createAll()' },
+        }),
+      );
+      expect(runtime.executions).toHaveLength(0);
+    });
+
     it('createAll() refuses a conflictOn field that is not a scalar field of the model', async () => {
       const { collection, runtime } = createReturningCollectionFor('User');
 
