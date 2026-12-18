@@ -421,7 +421,6 @@ await withDevDatabase(async ({ connectionString }) => {
 - Better parallel execution: Multiple tests can run simultaneously without conflicts
 - Simpler code: Less boilerplate in test files
 - `codecs.integration.test.ts`: 54003-54005
-- `budgets.integration.test.ts`: 54010-54012
 - `runtime.integration.test.ts`: 53213-53215
 - `marker.test.ts`: 54216-54218
 - `e2e-tests/runtime.e2e.test.ts`: 54020-54112 (multiple tests, each with unique range)

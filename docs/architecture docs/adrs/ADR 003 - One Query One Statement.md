@@ -4,8 +4,8 @@
 
 - Prisma 7 often mapped a single high-level call to multiple database round-trips
   - Examples include relation loading, pagination with count, and follow-up reads for computed results
-- Hidden multi-statement behavior makes performance unpredictable, complicates guardrails, and is hard for agents to reason about
-- Our runtime plugins, budgets, and preflight checks work best when a query has a single, verifiable statement boundary
+- Hidden multi-statement behavior makes performance unpredictable and is hard for agents to reason about
+- Our runtime middleware and preflight checks work best when a query has a single, verifiable statement boundary
 - Postgres and other SQL engines already support powerful single-statement composition via joins, CTEs, lateral subqueries, and JSON aggregation
 
 ## Decision
@@ -13,7 +13,7 @@
 - A Plan produced by the query lanes (DSL or TypedSQL) must compile to exactly one database statement
   - No hidden follow-up reads or writes
 - Higher-level conveniences must lower to one statement or be expressed as explicit multi-statement workflows outside the query lane
-- The runtime will treat one Plan as one parse/bind/execute cycle and apply guardrails, verification, and budgets to that single statement
+- The runtime will treat one Plan as one parse/bind/execute cycle and apply verification to that single statement
 - Any multi-statement behavior must use explicit orchestration APIs (e.g., transactions or pipelines) and will be subject to a separate policy surface
 
 ## Details
@@ -42,26 +42,26 @@
 ### Expressing multi-statement workflows
 
 - Use explicit orchestration APIs such as `beginTransaction` or `runPipeline([Plan, Plan, …])`
-- Each step is a Plan with its own verification and guardrails
+- Each step is a Plan with its own verification
 - Policies can require a transaction for certain multi-Plan patterns
 
 ## Why this matters
 
-- **Deterministic verification**: Guardrails, EXPLAIN budgets, and plan hashing are meaningful at a single statement boundary
+- **Deterministic verification**: Contract verification and plan hashing are meaningful at a single statement boundary
 - **Predictable performance**: No surprise N+1 or hidden fan-out
 - **Agent ergonomics**: The system returns a single diagnostic per query and actionable hints to fix it
 
 ## Alternatives considered
 
 - **Allow hidden multi-query expansions inside the DSL**: More ergonomic for some patterns, but breaks verification and performance predictability
-- **Auto-batching and transparent data loaders**: Helpful for specific cases but re-introduces non-determinism and complicates budgets and lints
+- **Auto-batching and transparent data loaders**: Helpful for specific cases but re-introduces non-determinism
 - **Force everything into stored procedures**: Uniform statement boundary but poor portability and harder local reasoning
 
 ## Consequences
 
 ### Positive
 
-- Strong alignment with verification, guardrails, and CI preflight
+- Strong alignment with verification and CI preflight
 - Easier to reason about performance and capacity
 - Clear, teachable mental model for users and agents
 
@@ -77,7 +77,7 @@
 
 - Enforce one Plan → one statement in the DSL and TypedSQL lanes
 - Provide transaction and pipeline APIs for explicit multi-statement workflows
-- Preflight and budgets operate at the statement boundary
+- Preflight operates at the statement boundary
 
 ### Out of scope for MVP
 
@@ -99,5 +99,5 @@
 ## Decision record
 
 - Adopt a strict one query → one statement rule for all query Plans
-- Provide explicit orchestration for multi-statement workflows and keep them under separate policies and budgets
+- Provide explicit orchestration for multi-statement workflows and keep them under separate policies
 - Favor compiler lowerings and SQL features to preserve ergonomics without sacrificing determinism and safety

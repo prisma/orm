@@ -60,7 +60,7 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 
 - Runtime accepts `{ contract }` (TS object) or `{ contractJson }`
 - When given a TS object, runtime canonicalizes at startup, validates, and computes coreHash
-- Contract signature verification and guardrails operate identically regardless of input form
+- Contract signature verification operates identically regardless of input form
 
 ### Tooling consumption
 

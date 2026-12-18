@@ -20,7 +20,7 @@
 ## Goals
 
 - Preserve the clarity and power of hand-authored SQL while keeping safety guarantees
-- Produce Plans that flow through the same guardrails, budgets, and telemetry as other lanes
+- Produce Plans that flow through the same verification and telemetry as other lanes
 - Keep outputs small, deterministic, and easy for agents to consume
 - Avoid a regenerate-everything client step
 
@@ -77,7 +77,7 @@ All outputs are deterministic given the same inputs, contract, and CLI version.
 ## Integration with runtime
 
 - Consumers import factories and call them to get Plans
-- Plans run through the same hook pipeline, lints, budgets, and hashing as other lanes
+- Plans run through the same hook pipeline and hashing as other lanes
 - No dependency on a specific runtime implementation is generated
 
 ## Versioning and compatibility
@@ -126,7 +126,6 @@ All outputs are deterministic given the same inputs, contract, and CLI version.
 ### Trade-offs
 
 - Type inference requires a live DB or explicit hints
-- Optional `refs`/`projection` may be absent for very complex SQL, which weakens some lints
 
 ## Testing
 
@@ -136,7 +135,7 @@ All outputs are deterministic given the same inputs, contract, and CLI version.
 
 ## Open questions
 
-- Extending header hints to declare explicit `refs` or `projection` for stronger guardrails
+- Extending header hints to declare explicit `refs` or `projection`
 - Support for multi-statement files via labeled sections and whether to permit them at all
 - Future support for additional dialects using adapter profiles
 

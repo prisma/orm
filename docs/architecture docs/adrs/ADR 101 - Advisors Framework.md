@@ -10,7 +10,7 @@ We added a "squash advisor" concept to nudge teams toward keeping a small active
 - Hygiene and safety guidance is scattered across commands and hard to tune
 - CI and PPg need consistent, machine-readable diagnostics with suggested actions
 - Teams have different appetites for advisory strictness and noise
-- We need a place for future hygiene checks without bloating lints or runtime hooks
+- We need a place for future hygiene checks without bloating runtime hooks
 
 ## Goals
 
@@ -22,7 +22,7 @@ We added a "squash advisor" concept to nudge teams toward keeping a small active
 
 ## Non-goals
 
-- Per-Plan linting or policy enforcement (covered by ADR 022)
+- Per-Plan policy enforcement
 - Heavy analyzers requiring full SQL parsing or deep DB introspection
 - Replacing human review with automated graph surgery
 
@@ -125,7 +125,7 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 ## Alternatives considered
 
 - **Hard-coded warnings in each command**
-- **Folding checks into lints or budgets**
+- **Folding checks into runtime middleware**
 - **Relying solely on documentation**
 
 ## Implementation notes
@@ -143,7 +143,6 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 
 ## References
 
-- ADR 022 — Lint rule taxonomy & configuration model
 - ADR 047 — Diagnostics artifacts & formats
 - ADR 051 — PPg preflight-as-a-service contract
 - ADR 028 — Migration structure & operations
