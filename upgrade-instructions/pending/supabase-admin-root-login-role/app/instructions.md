@@ -4,7 +4,7 @@ changes:
     summary: |
       `db.asServiceRole().supabase` from `@prisma/orm-extension-supabase/runtime` now runs its queries as the role in the client's connection string, not as `service_role`. On a Supabase project that role is `postgres`, which can read the `auth` tables, so admin reads of `auth.*` work with no grants. Grants to `service_role` on `auth` tables, added only for these reads, are no longer needed.
     detection:
-      glob: "**/*.{sql,ts,mts,cts,js,mjs,cjs}"
+      glob: "**/*.{sql,ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - 'auth\.[^;]*\b[Tt][Oo]\s+service_role'
         - '\.supabase\b'
