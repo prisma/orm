@@ -172,7 +172,7 @@ describe('select', () => {
     expect(ast.projection.map((item) => item.codec)).toEqual([{ codecId: 'pg/bool@1' }]);
   });
 
-  it('a computed projection whose codec id the stack does not register carries no codec', () => {
+  it('a computed projection whose codec id the stack does not register is refused', () => {
     const d = sql({
       context: {
         ...stubBase,
@@ -181,8 +181,9 @@ describe('select', () => {
       } as unknown as ExecutionContext<typeof sqlContract>,
       rawCodecInferer: stubInferer,
     });
-    const ast = getAst(d.public.users.select('isFirst', (f, fns) => fns.eq(f.id, 1)));
-    expect(ast.projection.map((item) => item.codec)).toEqual([undefined]);
+    expect(() => d.public.users.select('isFirst', (f, fns) => fns.eq(f.id, 1))).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING' }),
+    );
   });
 
   it('a computed projection whose codec needs type parameters carries no codec', () => {
@@ -582,7 +583,7 @@ describe('lateral joins', () => {
 
   it('inside a lateral subquery, a name the parent tables also have needs its table', () => {
     const d = db();
-    const topLevelNames: string[][] = [];
+    const fields: object[] = [];
     d.public.users
       .innerJoin(d.public.posts, (f, fns) => fns.eq(f.users.id, f.posts.user_id))
       .lateralJoin('profile', (lateral) =>
@@ -590,11 +591,16 @@ describe('lateral joins', () => {
           .from(d.public.profiles)
           .select('bio')
           .where((f, fns) => {
-            topLevelNames.push(['id', 'bio'].filter((name) => Reflect.get(f, name) !== undefined));
+            fields.push(f);
             return fns.eq(f.profiles.user_id, f.users.id);
           }),
       );
-    expect(topLevelNames).toEqual([['bio']]);
+    expect(fields).toHaveLength(1);
+    const [f] = fields;
+    expect(Reflect.get(f ?? {}, 'bio')).toBeDefined();
+    expect(() => Reflect.get(f ?? {}, 'id')).toThrow(
+      expect.objectContaining({ code: 'ORM.COLUMN_AMBIGUOUS' }),
+    );
   });
 
   it('lateralJoin throws without capability', () => {

@@ -4,6 +4,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { initConfigFile } from '../../src/commands/init/contract-entry';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
@@ -13,6 +14,7 @@ import {
   type RegistryLookup,
   lookUpRegistryKeywords as realRegistryLookup,
 } from '../../src/orm/registry-keywords';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
@@ -87,6 +89,7 @@ function harness(
       importFromProject: loadModule,
       lookUpRegistryKeywords,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({
@@ -821,7 +824,9 @@ describe('init with a listed facade', () => {
 
       expect(run.exitCode).toBe(2);
       expect(run.envelope).toMatchObject({ error: { code: 'CLI.INIT_INSTALL_FAILED' } });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
       expect(projectEntries()).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -848,7 +853,12 @@ describe('init with a listed facade', () => {
       const run = await harness().run(starter('@prisma/orm-postgres'), { cwd: projectDir });
 
       expect(run.exitCode).toBe(0);
-      expect(installs[0]).toEqual(['add', '@prisma/orm-postgres', 'dotenv', 'pg']);
+      expect(installs[0]).toEqual([
+        'add',
+        `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`,
+        'dotenv',
+        'pg',
+      ]);
       expect(run.presented?.data).toMatchObject({
         targetPackage: { name: '@prisma/orm-postgres', shortName: 'postgres' },
       });

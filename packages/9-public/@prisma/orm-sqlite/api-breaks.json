@@ -3697,5 +3697,41 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "626232c2c8622353",
     "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A SQLite contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "26d94d9b31c31e7b",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteOptionsBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "f894d3220ef610d4",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c6a6e58d022526da",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   }
 ]

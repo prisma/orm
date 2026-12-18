@@ -6,6 +6,19 @@ import { baseContract, createCollectionFor } from './collection-fixtures';
 import { getTestAggregates } from './helpers';
 
 describe('cursor() after an order it cannot key on', () => {
+  it('rejects a collection with no order', () => {
+    const { collection } = createCollectionFor('Post');
+    const unordered = collection as unknown as { cursor(values: { id: number }): unknown };
+
+    expect(() => unordered.cursor({ id: 1 })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: expect.stringContaining('cursor() needs an orderBy()'),
+        meta: { method: 'cursor' },
+      }),
+    );
+  });
+
   it('rejects a relation order and names its position', () => {
     const { collection } = createCollectionFor('Post');
     const ordered = collection.orderBy([(post) => post.id.asc(), (post) => post.author.name.asc()]);
@@ -27,6 +40,15 @@ describe('cursor() after an order it cannot key on', () => {
         code: 'ORM.ARGUMENT_INVALID',
         message: expect.stringContaining('orderBy item 1'),
       }),
+    );
+  });
+
+  it('refuses to build a keyset for a cursor with no order', () => {
+    const { collection } = createCollectionFor('Post');
+    const state = { ...collection.state, cursor: { id: 1 } };
+
+    expect(() => compileSelect(baseContract, 'Post', state)).toThrow(
+      expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID', meta: { method: 'cursor' } }),
     );
   });
 

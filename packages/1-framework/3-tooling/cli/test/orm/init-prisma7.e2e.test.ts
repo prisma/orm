@@ -15,10 +15,12 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import { emitScaffoldedContract } from '../../src/orm/init-emit';
 import { importFromProject } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
@@ -43,19 +45,20 @@ const commands: MountedTree = {
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
     lookUpRegistryPeers: noRegistryPeersLookup,
+    releaseVersions: RELEASE_VERSIONS,
   }),
 };
 let projectDir: string;
 let installs: (readonly string[])[];
 
 /**
- * Adding `prisma@latest` replaces the project's Prisma 7 `prisma` package; without it, the project
+ * Adding `prisma@8.0.0-rc.45`, the `prisma` running init, replaces the project's Prisma 7 `prisma` package; without it, the project
  * resolves `prisma` to the workspace stand-in for the Prisma 8 package.
  */
 const runner: PackageManagerRunner = async (request) => {
   installs.push([...request.args]);
   declareAddedPackages(request);
-  if (request.args.includes('prisma@latest')) {
+  if (request.args.includes('prisma@8.0.0-rc.45')) {
     rmSync(join(request.cwd, 'node_modules/prisma'), { recursive: true, force: true });
   }
   return { exitCode: 0, stderr: '' };
@@ -71,7 +74,12 @@ afterEach(() => {
 });
 
 function harness() {
-  return createTestCli({ commands, groups: BIN_GROUPS, packageManagerRunner: runner });
+  return createTestCli({
+    commands,
+    groups: BIN_GROUPS,
+    version: '8.0.0-rc.45',
+    packageManagerRunner: runner,
+  });
 }
 
 function writeProjectFile(relative: string, content: string): void {
@@ -267,7 +275,9 @@ describe('init on the Prisma 7 fixture, end to end', () => {
       );
       expect(existsSync(join(projectDir, 'prisma7.config.ts'))).toBe(false);
       expect(existsSync(join(projectDir, 'src/prisma'))).toBe(false);
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', 'pg'],
+      ]);
     },
     timeouts.coldTransformImport,
   );

@@ -71,7 +71,12 @@ async function runStatement(
   warnEvents: unknown[],
 ): Promise<void> {
   const ctx = makeContext(warnEvents);
-  await middleware.beforeEncode?.(makeExecutionPlan(), ctx);
+  const noParams: Parameters<NonNullable<typeof middleware.beforeEncode>>[2] = {
+    entries: () => [].values(),
+    replaceValue: () => {},
+    replaceValues: () => {},
+  };
+  await middleware.beforeEncode?.(makeExecutionPlan(), ctx, noParams);
   await middleware.activityEnded?.(makeActivity(), makeResult(latencyMs), ctx);
 }
 

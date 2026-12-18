@@ -271,6 +271,11 @@ describe('supabase() binding option', () => {
       { kind: 'pgPool', pool: undefined },
       'The pool in the binding option must be a pg.Pool',
     ],
+    [
+      'a pool that is an object but no pg.Pool',
+      { kind: 'pgPool', pool: {} },
+      'The pool in the binding option must be a pg.Pool',
+    ],
   ])(
     'rejects a binding with %s with RUNTIME.BINDING_INVALID, with no value in the error',
     async (_name, binding, message) => {

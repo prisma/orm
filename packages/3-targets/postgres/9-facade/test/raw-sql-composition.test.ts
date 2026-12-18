@@ -66,7 +66,8 @@ function makeStubContext(): ExecutionContext<Contract> {
     queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
     aggregateDescriptors: countOnlyAggregates,
     codecDescriptors: {
-      descriptorFor: () => undefined,
+      descriptorFor: (codecId: string) =>
+        ['pg/int4@1', 'pg/int8@1', 'pg/text@1'].includes(codecId) ? { codecId } : undefined,
       values: () => [{ codecId: 'pg/bool@1', traits: ['equality', 'boolean'] }].values(),
     },
     applyMutationDefaults: () => [],

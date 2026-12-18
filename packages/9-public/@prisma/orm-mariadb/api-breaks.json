@@ -3355,5 +3355,23 @@
     "lastRelease": "8.0.0-rc.29",
     "fingerprint": "2815be719f6578ba",
     "reason": "transaction() now refuses a contract that does not require `conn.interactiveTransactions`, as on PostgreSQL: its callback is a type error naming the capability when the contract's type is known, and the call rejects with `ORM.CAPABILITY_MISSING`. A MariaDB contract that leaves out the driver's list, or is typed wide, must list the capability or name it in its type; see upgrade-instructions/pending/transaction-needs-driver-capabilities."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5473c2132313aaed",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbOptionsBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "5d85431e6c166f9d",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
   }
 ]
