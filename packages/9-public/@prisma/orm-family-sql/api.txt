@@ -3444,7 +3444,6 @@
 ./relational-core/ast: class SelectAst, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core/ast: class SelectAst, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core/ast: class SelectAst, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core/ast: class SelectAst, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core/ast: class SelectAst, readonly required property where: AnyExpression | undefined
 ./relational-core/ast: class SelectAst, required method addProjection(alias: string, expr: ProjectionExpr): SelectAst
 ./relational-core/ast: class SelectAst, required method collectColumnRefs(): ColumnRef[]
@@ -3462,7 +3461,6 @@
 ./relational-core/ast: class SelectAst, required method withOffset(offset: LimitOffsetValue | undefined): SelectAst
 ./relational-core/ast: class SelectAst, required method withOrderBy(orderBy: ReadonlyArray<OrderByItem>): SelectAst
 ./relational-core/ast: class SelectAst, required method withProjection(projection: ReadonlyArray<ProjectionItem>): SelectAst
-./relational-core/ast: class SelectAst, required method withSelectAllIntent(selectAllIntent: undefined | { readonly table?: string; }): SelectAst
 ./relational-core/ast: class SelectAst, required method withWhere(where: AnyExpression | undefined): SelectAst
 ./relational-core/ast: class SelectAst, static required method from(from: AnyFromSource): SelectAst
 ./relational-core/ast: class SelectAst, static required method noFrom(): SelectAst
@@ -3708,7 +3706,6 @@
 ./relational-core/ast: interface SelectAstOptions, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core/ast: interface SelectAstOptions, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core/ast: interface SelectAstOptions, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core/ast: interface SelectAstOptions, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core/ast: interface SelectAstOptions, readonly required property where: AnyExpression | undefined
 ./relational-core/ast: interface SqlCodecCallContext extends CodecCallContext
 ./relational-core/ast: interface SqlCodecCallContext, readonly optional property column?: SqlColumnRef
@@ -4387,7 +4384,6 @@
 ./relational-core: class SelectAst, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core: class SelectAst, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core: class SelectAst, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core: class SelectAst, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core: class SelectAst, readonly required property where: AnyExpression | undefined
 ./relational-core: class SelectAst, required method addProjection(alias: string, expr: ProjectionExpr): SelectAst
 ./relational-core: class SelectAst, required method collectColumnRefs(): ColumnRef[]
@@ -4405,7 +4401,6 @@
 ./relational-core: class SelectAst, required method withOffset(offset: LimitOffsetValue | undefined): SelectAst
 ./relational-core: class SelectAst, required method withOrderBy(orderBy: ReadonlyArray<OrderByItem>): SelectAst
 ./relational-core: class SelectAst, required method withProjection(projection: ReadonlyArray<ProjectionItem>): SelectAst
-./relational-core: class SelectAst, required method withSelectAllIntent(selectAllIntent: undefined | { readonly table?: string; }): SelectAst
 ./relational-core: class SelectAst, required method withWhere(where: AnyExpression | undefined): SelectAst
 ./relational-core: class SelectAst, static required method from(from: AnyFromSource): SelectAst
 ./relational-core: class SelectAst, static required method noFrom(): SelectAst
@@ -4697,7 +4692,6 @@
 ./relational-core: interface SelectAstOptions, readonly required property offset: LimitOffsetValue | undefined
 ./relational-core: interface SelectAstOptions, readonly required property orderBy: ReadonlyArray<OrderByItem> | undefined
 ./relational-core: interface SelectAstOptions, readonly required property projection: ReadonlyArray<ProjectionItem>
-./relational-core: interface SelectAstOptions, readonly required property selectAllIntent: undefined | { readonly table?: string; }
 ./relational-core: interface SelectAstOptions, readonly required property where: AnyExpression | undefined
 ./relational-core: interface SqlAggregateDescriptorRegistry
 ./relational-core: interface SqlAggregateDescriptorRegistry, required method resolve(operation: string, input?: CodecRef): ResolvedSqlAggregate | undefined
@@ -4861,7 +4855,6 @@
 ./runtime: const ea_preparedStatementQuery: unique symbol
 ./runtime: const ea_transactionStart: unique symbol
 ./runtime: function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void
-./runtime: function budgets(options?: BudgetsOptions): SqlMiddleware
 ./runtime: function createAstCodecRegistry(descriptors: CodecDescriptorRegistry): ContractCodecRegistry
 ./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId>; readonly driver?: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }): ExecutionContext<TContract>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId> & { readonly driver: SqlExecutionStackWithDriver<TTargetId>['driver']; }): SqlExecutionStackWithDriver<TTargetId>
@@ -4874,7 +4867,6 @@
 ./runtime: function encodeParamsWithMetadata(values: readonly unknown[], metadata: readonly ParamMetadata[], ctx: SqlCodecCallContext, contractCodecs?: ContractCodecRegistry): Promise<readonly unknown[]>
 ./runtime: function findActivitySource(target: RuntimeScope): ActivitySource | undefined
 ./runtime: function interactiveTransactionsAvailable(contract: Contract<SqlStorage>): boolean
-./runtime: function lints(options?: LintsOptions): SqlMiddleware
 ./runtime: function planContentHashOn(target: RuntimeScope, plan: HashablePlan): Promise<string>
 ./runtime: function startActivityOn<K extends ClientActivityKind>(target: RuntimeScope, activity: StartActivity<K>): Promise<ActivityHandle<K>>
 ./runtime: function toRuntimeOptions<TTargetId extends string>(options: SqlExecutionOptions<TTargetId>): RuntimeExecutionOptions
@@ -4905,14 +4897,6 @@
 ./runtime: interface BoundPreparedStatement
 ./runtime: interface BoundPreparedStatement, readonly required property params: unknown
 ./runtime: interface BoundPreparedStatement, readonly required property statement: PreparedExecution<unknown> | PreparedStatement<unknown, unknown>
-./runtime: interface BudgetsOptions
-./runtime: interface BudgetsOptions, readonly optional property defaultTableRows?: number
-./runtime: interface BudgetsOptions, readonly optional property maxLatencyMs?: number
-./runtime: interface BudgetsOptions, readonly optional property maxRows?: number
-./runtime: interface BudgetsOptions, readonly optional property severities?: { readonly rowCount?: 'error' | 'warn'; readonly latency?: 'error' | 'warn'; }
-./runtime: interface BudgetsOptions, readonly optional property tableRows?: Record<string, number>
-./runtime: interface ClientRuntime extends RuntimeQueryable
-./runtime: interface ClientRuntime, required method connection(): Promise<RuntimeConnection>
 ./runtime: interface ConnectionProvider
 ./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'>>
 ./runtime: interface Ea_PreparedStatementExecuteTarget extends RuntimeScope
@@ -4929,9 +4913,6 @@
 ./runtime: interface ExecutionContext, readonly required property contractCodecs: ContractCodecRegistry
 ./runtime: interface ExecutionContext, readonly required property queryOperations: SqlQueryOperations
 ./runtime: interface ExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends MutationDefaults
-./runtime: interface LintsOptions
-./runtime: interface LintsOptions, readonly optional property fallbackWhenAstMissing?: 'raw' | 'skip'
-./runtime: interface LintsOptions, readonly optional property severities?: { readonly selectStar?: 'error' | 'warn'; readonly noLimit?: 'error' | 'warn'; readonly deleteWithoutWhere?: 'error' | 'warn'; readonly updateWithoutWhere?: 'error' | 'warn'; readonly readOnlyMutation?: 'error' | 'warn'; }
 ./runtime: interface LoweredPreparedStatement
 ./runtime: interface LoweredPreparedStatement, readonly required property ast: AnyQueryAst
 ./runtime: interface LoweredPreparedStatement, readonly required property decodeContext: DecodeContext
@@ -4957,8 +4938,9 @@
 ./runtime: interface RenderedSql
 ./runtime: interface RenderedSql, readonly required property params: readonly unknown[]
 ./runtime: interface RenderedSql, readonly required property sql: string
-./runtime: interface Runtime extends ClientRuntime
+./runtime: interface Runtime extends RuntimeQueryable
 ./runtime: interface Runtime, required method close(): Promise<void>
+./runtime: interface Runtime, required method connection(): Promise<RuntimeConnection>
 ./runtime: interface Runtime, required method prepare<D extends Declaration<CT>, Row, CT extends CodecTypesBase = CodecTypesBase>(declaration: D, callback: PrepareCallback<D, Row>): Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>>
 ./runtime: interface Runtime, required method telemetry(): RuntimeTelemetryEvent | null
 ./runtime: interface RuntimeConnection extends RuntimeQueryable

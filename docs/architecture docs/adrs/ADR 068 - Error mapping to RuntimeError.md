@@ -9,7 +9,7 @@ Introduce a deterministic translation layer that maps source-specific failures (
 ## Why
 
 - Give users and agents stable, portable error semantics regardless of database or driver
-- Enable policy engines, budgets, and CI to act on errors by code rather than by string matching
+- Enable policy engines and CI to act on errors by code rather than by string matching
 - Preserve useful vendor context without leaking sensitive details per ADR 024
 - Make error handling testable via fixtures and golden results
 
@@ -119,7 +119,7 @@ Use codes from ADR 027, examples included here for clarity:
 - **`details`**:
   - `vendor`: sanitized fields such as sqlstate, errno, constraint, table
   - `capabilities`: only if relevant to the failure
-  - `policy`: lint or budget that triggered
+  - `policy`: the policy that triggered
   - `origin`: `db | driver | adapter | compileProfile | lane`
 
 ## SPI for mappings

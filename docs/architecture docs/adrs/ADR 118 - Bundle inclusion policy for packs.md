@@ -73,7 +73,6 @@ On bundle ingestion PPg performs:
 
 - Pack declarations, and the contract with its required capabilities
 - References to extension-specific operators or types in Plan annotations
-- Optional declarative guardrail policies shipped by packs (JSON), evaluated by PPg guardrail engine
 
 ### Excluded
 
@@ -130,5 +129,4 @@ On bundle ingestion PPg performs:
 
 ## Open questions
 
-- Should PPg allow opt-in degraded EXPLAIN without extensions for limited lint-only scenarios
 - Do we expose an API to preview regional pack availability for IDE tooling

@@ -30,12 +30,12 @@ before(() => {
   });
   pkg('examples/mixed', {
     'src/db.ts': "import postgres from '@prisma/orm-postgres/runtime';",
-    'src/query.ts': "import { budgets } from '@internal/sql-runtime';",
+    'src/query.ts': "import { withTransaction } from '@internal/sql-runtime';",
   });
   pkg('examples/parent', { 'src/app.ts': "import x from '@prisma/orm-mongo/runtime';" });
   pkg('examples/parent/nested', { 'src/app.ts': "import y from '@internal/mongo-orm';" });
   pkg('test/integration', {
-    'test/query.ts': "import { budgets } from '@internal/sql-runtime';",
+    'test/query.ts': "import { withTransaction } from '@internal/sql-runtime';",
     'test/packaging/tarball.test.ts': "await import('@prisma/orm-postgres/runtime');",
   });
 });
@@ -85,7 +85,7 @@ describe('findMixedPackages', () => {
       writeFileSync(join(integration, 'package.json'), '{"name":"fixture"}');
       writeFileSync(
         join(integration, 'query.ts'),
-        "import { budgets } from '@internal/sql-runtime';",
+        "import { withTransaction } from '@internal/sql-runtime';",
       );
       writeFileSync(join(fixture, 'db.ts'), "import postgres from '@prisma/orm-postgres/runtime';");
 
@@ -104,7 +104,7 @@ describe('findMixedPackages', () => {
       writeFileSync(join(integration, 'package.json'), '{"name":"fixture"}');
       writeFileSync(
         join(integration, 'query.ts'),
-        "import { budgets } from '@internal/sql-runtime';",
+        "import { withTransaction } from '@internal/sql-runtime';",
       );
       writeFileSync(
         join(fragment, 'detection.test.ts'),

@@ -296,6 +296,5 @@ function bindSelectAst(
     limit: ast.limit,
     offset: ast.offset,
     locking: ast.locking,
-    selectAllIntent: ast.selectAllIntent,
   });
 }

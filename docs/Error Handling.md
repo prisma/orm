@@ -21,7 +21,6 @@ Examples:
 - Invalid user input or config shape
 - Plan-builder misuse (e.g., missing `from()` / missing `select()`)
 - Capability gating (feature requires capability but it’s absent/false)
-- Policy/guardrail blocks (e.g., budgets/lints in strict mode)
 
 Properties:
 - **Actionable**: caller can fix something deterministically.
@@ -134,7 +133,7 @@ See:
 
 ### Plan/build-time failures: stable RuntimeError codes
 
-Plan-building failures are represented as a `RuntimeErrorEnvelope` with a dotted `NAMESPACE.SUBCODE` code (e.g. `PLAN.*`, `CONTRACT.*`, `LINT.*`, `BUDGET.*`, `DRIVER.*`, `MIGRATION.*`, `ORM.*`); see `RuntimeErrorEnvelope`/`runtimeError` in `packages/1-framework/1-core/framework-components/src/shared/runtime-error.ts`.
+Plan-building failures are represented as a `RuntimeErrorEnvelope` with a dotted `NAMESPACE.SUBCODE` code (e.g. `PLAN.*`, `CONTRACT.*`, `DRIVER.*`, `MIGRATION.*`, `ORM.*`); see `RuntimeErrorEnvelope`/`runtimeError` in `packages/1-framework/1-core/framework-components/src/shared/runtime-error.ts`.
 
 Migration runner failures are structured errors with stable `MIGRATION.*` codes (e.g., `MIGRATION.EXECUTION_FAILED`, `MIGRATION.SCHEMA_VERIFY_FAILED`, `MIGRATION.PRECHECK_FAILED`, `MIGRATION.POSTCHECK_FAILED`), returned as the failure of the runner's `Result`. `MigrationRunnerFailure` declares the typed facts in their `meta`. `db init`, `db update` and `db migrate` report a runner failure with its own code and `meta`, adding only their advice.
 
@@ -146,12 +145,10 @@ See:
 
 Runtime execution is modeled as an `AsyncIterable` that throws on error. This is a deliberate shape: it allows early abort and preserves context/stack in async workflows.
 
-Guardrails (budgets/lints) may block execution by throwing a structured runtime error (a failure) in strict mode.
+A middleware may block execution by throwing a structured runtime error (a failure).
 
 See:
 - `packages/1-framework/1-core/framework-components/src/runtime-core.ts`
-- `packages/2-sql-family/5-runtime/src/middleware/budgets.ts`
-- `packages/2-sql-family/5-runtime/src/middleware/lints.ts`
 
 ## Guidelines
 
@@ -172,7 +169,7 @@ Boundaries include:
 
 ### 3) Provide stable codes for “expected failures”
 
-- “Failure” surfaces should use stable dotted codes (e.g., `CONFIG.FILE_NOT_FOUND`, `MIGRATION.PRECHECK_FAILED`, `BUDGET.ROWS_EXCEEDED`).
+- “Failure” surfaces should use stable dotted codes (e.g., `CONFIG.FILE_NOT_FOUND`, `MIGRATION.PRECHECK_FAILED`, `PLAN.HASH_MISMATCH`).
 - Codes are how agents/CI should match and branch—not brittle string matching.
 
 ### 4) Preserve stacks where they matter

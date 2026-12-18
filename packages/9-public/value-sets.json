@@ -542,12 +542,6 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "LintsOptions.fallbackWhenAstMissing",
-      "status": "input",
-      "reason": "An option users pass in; adding a value never breaks them, and a catch-all member would remove the spelling check."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "type": "LockStrength",
       "status": "input",
       "reason": "Users pass it to lock(); Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."

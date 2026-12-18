@@ -12520,5 +12520,55 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.29",
     "reason": "`conflictOn` on `upsert()` is now the field names of one unique key (`['email']`); the object form's values were never read. The upgrade note `conflict-on-field-names` rewrites it."
+  },
+  {
+    "app": "prisma-8-cloudflare-worker",
+    "file": "src/prisma/db.ts",
+    "line": 1,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-runtime\"' has no exported member 'budgets'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The `budgets()` middleware is removed with no replacement; the upgrade instructions for removing lints and budgets remove the import and its use."
+  },
+  {
+    "app": "prisma-8-cloudflare-worker",
+    "file": "src/prisma/db.ts",
+    "line": 1,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-runtime\"' has no exported member 'lints'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The `lints()` middleware is removed with no replacement; the upgrade instructions for removing lints and budgets remove the import and its use."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/prisma-no-emit/runtime.ts",
+    "line": 3,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-runtime\"' has no exported member 'budgets'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The `budgets()` middleware is removed with no replacement; the upgrade instructions for removing lints and budgets remove the import and its use."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/prisma/db.ts",
+    "line": 3,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-runtime\"' has no exported member 'budgets'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The `budgets()` middleware is removed with no replacement; the upgrade instructions for removing lints and budgets remove the import and its use."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/prisma/db.ts",
+    "line": 3,
+    "code": "TS2305",
+    "message": "Module '\"@prisma/orm-postgres/family-runtime\"' has no exported member 'lints'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "reason": "The `lints()` middleware is removed with no replacement; the upgrade instructions for removing lints and budgets remove the import and its use."
   }
 ]
