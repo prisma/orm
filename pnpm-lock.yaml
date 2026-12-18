@@ -5934,9 +5934,6 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../orm-target-postgres
-      '@prisma/orm-toolchain':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../orm-toolchain
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-config/tsconfig
@@ -5971,9 +5968,6 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../orm-target-postgres
-      '@prisma/orm-toolchain':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../orm-toolchain
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-config/tsconfig
@@ -6495,9 +6489,6 @@ importers:
       '@prisma/orm-target-postgres':
         specifier: workspace:8.0.0-rc.28
         version: link:../orm-target-postgres
-      '@prisma/orm-toolchain':
-        specifier: workspace:8.0.0-rc.28
-        version: link:../orm-toolchain
       '@repo/tsconfig':
         specifier: workspace:8.0.0-rc.28
         version: link:../../../0-config/tsconfig
