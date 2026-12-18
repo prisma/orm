@@ -179,6 +179,22 @@
       },
       "required": ["statements"]
     },
+    "removedSignatures": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the run removed; in `apply` mode only",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
+    },
     "signature": {
       "type": "object",
       "description": "The application space's signature after the run; in `apply` mode only",
@@ -191,6 +207,22 @@
         }
       },
       "required": ["storageHash"]
+    },
+    "signaturesToRemove": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that an apply would remove; in `plan` mode only",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
     }
   },
   "required": ["mode", "operations", "target", "to"]

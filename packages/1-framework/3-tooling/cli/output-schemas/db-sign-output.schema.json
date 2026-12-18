@@ -60,6 +60,22 @@
         },
         "required": ["contract", "outcome", "spaceId"]
       }
+    },
+    "removedSignatures": {
+      "type": "array",
+      "description": "Signatures of spaces the project no longer has that the sign removed",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spaceId": {
+            "type": "string"
+          },
+          "storageHash": {
+            "type": "string"
+          }
+        },
+        "required": ["spaceId", "storageHash"]
+      }
     }
   },
   "required": ["advancedRefs", "spaces"]

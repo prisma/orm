@@ -285,6 +285,22 @@
         }
       },
       "required": ["statements"]
+    },
+    "removedSpaceFolders": {
+      "type": "array",
+      "description": "Pinned folders under the migrations directory that the plan removed, because no configured extension has their space any more",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["path", "spaceId"]
+      }
     }
   },
   "required": [
