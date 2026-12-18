@@ -586,6 +586,50 @@ describe('a primary key change the plan cannot make', () => {
     ]);
   });
 
+  it.each([
+    ['db update', ALL_CLASSES],
+    ['only additive changes', ['additive'] as const],
+  ])(
+    "refuses under %s when the end contract declares the referencing table's schema with no tables and no contract declares the table, as a plan never drops it",
+    (_, allowed) => {
+      const live = contractOf({
+        public: { user: user({ primaryKey: ['id'] }) },
+        audit: { entry },
+      });
+      const before = contractOf({ public: { user: user({ primaryKey: ['id'] }) } });
+      const after = contractOf({ public: { user: movedUser }, audit: {} });
+
+      const result = createPostgresMigrationPlanner(stubLowerer).plan({
+        contract: after,
+        schema: postgresContractToSchema(live, postgresTypeComponents),
+        policy: { allowedOperationClasses: [...allowed] },
+        fromContract: before,
+        origin: null,
+        statements: [],
+        frameworkComponents: postgresTypeComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+
+      expect(
+        result.kind === 'failure'
+          ? result.conflicts.map(({ kind, summary, refusedOperationClass }) => ({
+              kind,
+              summary,
+              refusedOperationClass,
+            }))
+          : result,
+      ).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary:
+            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
+          refusedOperationClass: undefined,
+        },
+      ]);
+    },
+  );
+
   it('gives the plain db update advice when the contract does not declare the foreign key', () => {
     const unlinked = { ...entry, foreignKeys: [], control: 'external' as const };
     const before = contractOf({

@@ -156,6 +156,8 @@ export interface StrategyContext {
   readonly startTree: PostgresDatabaseSchemaNode;
   /** The whole end tree of the plan, every namespace. */
   readonly endTree: PostgresDatabaseSchemaNode;
+  /** The DDL schemas whose live objects the plan owns: a live table in one that the contract leaves out is dropped when the policy allows it. */
+  readonly ownedSchemas: ReadonlySet<string>;
   /** Every issue of the plan, including those earlier strategies consumed. */
   readonly allIssues: readonly SchemaDiffIssue[];
   /** Whether the plan may drop a foreign key of the start tree, by the control policy and contract-space ownership rules that filtered the plan's issues. */

@@ -1,4 +1,3 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   changeInContractSource,
   type SqlPlannerConflict,
@@ -33,7 +32,6 @@ import {
   type PostgresOpFactoryCall,
 } from './op-factory-call';
 import type { CallMigrationStrategy, StrategyContext } from './planner-strategies';
-import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 
 interface ForeignKeyAt {
   readonly ddlSchemaName: string;
@@ -214,19 +212,6 @@ function allowsOnlyAdditive(ctx: StrategyContext): boolean {
   return !allowed.includes('widening') && !allowed.includes('destructive');
 }
 
-/** Whether either contract declares the schema of `at`, with or without tables: a plan that may drop tables drops one in such a schema. */
-function schemaOwnedByContracts(ctx: StrategyContext, at: ForeignKeyAt): boolean {
-  return [ctx.toContract, ctx.fromContract].some(
-    (contract) =>
-      contract !== null &&
-      Object.keys(contract.storage.namespaces).some(
-        (namespaceId) =>
-          namespaceId !== UNBOUND_NAMESPACE_ID &&
-          resolveDdlSchemaForNamespaceStorage(contract.storage, namespaceId) === at.ddlSchemaName,
-      ),
-  );
-}
-
 function tableInEndTree(endTree: PostgresDatabaseSchemaNode, at: ForeignKeyAt): boolean {
   return Object.values(endTree.namespaces).some(
     (namespace) =>
@@ -304,7 +289,7 @@ export function primaryKeyChangeStrategy(
         changeConflicts.push(
           tableInEndTree(ctx.endTree, at)
             ? removedForeignKeyRefusal(change, at)
-            : allowsOnlyAdditive(ctx) && schemaOwnedByContracts(ctx, at)
+            : allowsOnlyAdditive(ctx) && ctx.ownedSchemas.has(at.ddlSchemaName)
               ? undeclaredTableRefusal(change, at)
               : undeclaredSchemaRefusal(change, at),
         );

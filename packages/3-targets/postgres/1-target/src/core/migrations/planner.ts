@@ -302,7 +302,11 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     const { schema } = statements.value;
     const removedSchemas = removedNamespaceSchemas(options, schema);
-    const { issues: rawIssues, expected: expectedSchema } = buildPostgresPlanDiff({
+    const {
+      issues: rawIssues,
+      expected: expectedSchema,
+      ownedSchemas,
+    } = buildPostgresPlanDiff({
       contract: options.contract,
       actualSchema: schema,
       frameworkComponents: options.frameworkComponents,
@@ -460,6 +464,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       ...ifDefined('schema', relationalSchema),
       startTree: schema,
       endTree: expectedSchema,
+      ownedSchemas,
       foreignKeyDropAuthority: (ddlSchemaName, tableName, foreignKey) => {
         const namespaceId = resolveNamespaceIdForDdlSchema(options.contract, ddlSchemaName);
         const ownedElsewhere =

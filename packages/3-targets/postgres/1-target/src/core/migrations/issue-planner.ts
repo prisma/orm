@@ -1089,6 +1089,7 @@ export interface IssuePlannerOptions {
   readonly startTree: PostgresDatabaseSchemaNode;
   /** The whole end tree of the plan, every namespace. */
   readonly endTree: PostgresDatabaseSchemaNode;
+  readonly ownedSchemas: ReadonlySet<string>;
   /** Whether the plan may drop a foreign key of the start tree, by the rules that filtered `issues`. */
   readonly foreignKeyDropAuthority: StrategyContext['foreignKeyDropAuthority'];
   /**
@@ -1131,6 +1132,7 @@ export function planIssues(
     schema,
     startTree: options.startTree,
     endTree: options.endTree,
+    ownedSchemas: options.ownedSchemas,
     allIssues: options.issues,
     foreignKeyDropAuthority: options.foreignKeyDropAuthority,
     policy,
