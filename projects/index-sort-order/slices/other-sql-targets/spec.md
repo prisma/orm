@@ -68,7 +68,7 @@ The slice does one thing in three targets: replace the slice 1 refusal with rend
 **Out:**
 
 - Ordering on primary keys and unique constraints, including a SQLite `UNIQUE (a DESC)` table constraint and a MySQL `PRIMARY KEY (a DESC)`: they keep column names only (project non-goal).
-- Expression indexes: unchanged on every target. On SQLite, "unchanged" turned out to be a crash (found in D4): since slice 1 added an `isIndexColumn` check to the `SqlIndexIR` constructor, introspecting a database with an expression index throws, because the reader passes the expression part's `NULL` name as a column. The operator decided the fix is a separate PR (branch `sqlite-expression-index-introspection`), which reads such an index as an `expression` index. This slice pins today's throw in a test, and the second of the two PRs to merge replaces it.
+- Expression indexes: unchanged on every target. On SQLite, "unchanged" turned out to be a crash (found in D4): since slice 1 added an `isIndexColumn` check to the `SqlIndexIR` constructor, introspecting a database with an expression index throws, because the reader passes the expression part's `NULL` name as a column. The operator decided the fix is a separate PR (#31477), which reads such an index as an `expression` index. It merged first, so this slice removed the test that pinned the throw and reads the expression check from the `PRAGMA index_xinfo` key columns.
 - `contract infer` and the PSL printer: neither exists for MySQL or SQLite.
 - The `db.indexNullsOrder` capability, the `ordered` flag, TS `sort(...)`, refusals on constraint attributes (slice `authoring`).
 - MySQL's `createIndex` postcheck checking columns: it checks no columns today.

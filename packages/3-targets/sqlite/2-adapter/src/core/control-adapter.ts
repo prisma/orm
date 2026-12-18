@@ -831,24 +831,24 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
         );
 
         if (idx.origin === 'u') {
-        uniques.push({
-          columns: Object.freeze([...idxColumns]),
-          name: idx.name,
-          dependsOn: flatColumnDependsOn(tableName, idxColumns),
-        });
-      } else if (idx.origin === 'c') {
-        indexes.push({
-          naming: { kind: 'exact', name: idx.name },
-          columns: Object.freeze([...orderedColumns]),
-          where: undefined,
-          unique: idx.unique === 1,
-          partial: idx.partial === 1,
-          type: undefined,
-          options: undefined,
-          annotations: undefined,
-          dependsOn: flatColumnDependsOn(tableName, idxColumns),
-        });
-      }
+          uniques.push({
+            columns: Object.freeze([...idxColumns]),
+            name: idx.name,
+            dependsOn: flatColumnDependsOn(tableName, idxColumns),
+          });
+        } else if (idx.origin === 'c') {
+          indexes.push({
+            naming: { kind: 'exact', name: idx.name },
+            columns: Object.freeze([...orderedColumns]),
+            where: undefined,
+            unique: idx.unique === 1,
+            partial: idx.partial === 1,
+            type: undefined,
+            options: undefined,
+            annotations: undefined,
+            dependsOn: flatColumnDependsOn(tableName, idxColumns),
+          });
+        }
         // Skip 'pk' origin — already captured in primaryKey
       }
 
