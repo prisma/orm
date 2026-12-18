@@ -1,6 +1,9 @@
-import { defineConfig as ormConfig } from '@internal/sqlite/config';
+import { defineConfig as ormConfig, sqlite3_38, sqliteDriver } from '@internal/sqlite/config';
 import { definePrismaConfig } from '@prisma/cli-engine';
 
 export default definePrismaConfig({
-  orm: ormConfig({ contract: './contract.prisma', output: 'generated' }),
+  orm: ormConfig({
+    contract: { path: './contract.prisma', requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+    output: 'generated',
+  }),
 });

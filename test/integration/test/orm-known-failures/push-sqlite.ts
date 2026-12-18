@@ -1,11 +1,13 @@
 import sqliteAdapterControl from '@internal/adapter-sqlite/control';
 import type { Contract } from '@internal/contract/types';
 import sqliteDriverControl from '@internal/driver-sqlite/control';
-import sqlFamilyControl, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyControl from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import sqliteTargetControl from '@internal/target-sqlite/control';
+import { createSqlitePrismaTables } from '../sqlite-bootstrap';
 
 const stack = createControlStack({
   family: sqlFamilyControl,
@@ -35,6 +37,7 @@ export async function pushContract(path: string, contractJson: unknown): Promise
     if (planned.kind !== 'success') {
       throw new Error(`Contract push planning failed: ${JSON.stringify(planned)}`);
     }
+    await createSqlitePrismaTables(driver);
     const applied = await sqliteTargetControl.createRunner(controlFamily).execute({
       driver,
       perSpaceOptions: [
@@ -43,7 +46,7 @@ export async function pushContract(path: string, contractJson: unknown): Promise
           plan: planned.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planned.plan.origin?.storageHash,
+              currentSignatureStorageHash: planned.plan.origin?.storageHash,
               destinationStorageHash: planned.plan.destination.storageHash,
               operationCount: planned.plan.operations.length,
             }),

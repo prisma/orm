@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { orm } from '@internal/sql-orm-client';
 import sqlite from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
@@ -20,7 +20,7 @@ async function withDatabase(run: (db: Client) => Promise<void>): Promise<void> {
   const path = join(directory, 'test.db');
   await pushContract(path, contractJson);
   try {
-    await using db = sqlite({ contract, path, verifyMarker: false });
+    await using db = sqlite({ contract, path, verifyContractSignature: false });
     await run(db);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -29,14 +29,14 @@ async function withDatabase(run: (db: Client) => Promise<void>): Promise<void> {
 
 function withoutReturning(db: Client) {
   return orm({
-    context: withoutCapabilities(db.context, ['returning']),
+    context: withoutCapabilities(db.context, ['db.returning']),
     runtime: db.runtime(),
   })[UNBOUND_NAMESPACE_ID];
 }
 
 describe('SQLite ORM calls known to fail', () => {
   describe('a BigInt beyond the safe integer range', () => {
-    it.fails('is returned by the create that stores it', async () => {
+    it('is returned by the create that stores it', async () => {
       await withDatabase(async (db) => {
         expect(await db.orm.Counter.create({ id: 1, big: 2n ** 62n })).toEqual({
           id: 1,
@@ -45,7 +45,7 @@ describe('SQLite ORM calls known to fail', () => {
       });
     });
 
-    it.fails('is read back', async () => {
+    it('is read back', async () => {
       await withDatabase(async (db) => {
         await db.orm.Counter.createAndCount([{ id: 1, big: 2n ** 62n }]);
         expect(await db.orm.Counter.select('id', 'big').all()).toEqual([{ id: 1, big: 2n ** 62n }]);
@@ -101,21 +101,21 @@ describe('SQLite ORM calls known to fail', () => {
         const upserted = await chores.upsert({
           create: { id: 1, title: 'Dishes', effort: 2 },
           update: {},
-          conflictOn: { id: 1 },
+          conflictOn: ['id'],
         });
         expect(await chores.whereUnique({ id: 1 }).first()).toEqual(upserted);
       });
     });
   });
 
-  describe('update whose filter its own nested write stops matching', () => {
+  describe('updateFirst whose filter its own nested write stops matching', () => {
     it.fails('updates the record it found', async () => {
       await withDatabase(async (db) => {
         await db.orm.Person.createAndCount([{ id: 41, managerId: null }]);
         const updated = await db.orm.Person.whereUnique({ id: 41 })
           .where((person) => person.reports.every((report) => report.id.lt(100)))
           .select('id', 'managerId')
-          .update({
+          .updateFirst({
             manager: (manager) =>
               manager.create({ id: 200, manager: (above) => above.connect({ id: 41 }) }),
           });
@@ -157,12 +157,12 @@ describe('SQLite ORM calls known to fail', () => {
       expect(deleted[0]).toEqual(deleted[1]);
     });
 
-    it.fails('is returned by update as the table holds it', async () => {
+    it.fails('is returned by updateFirst as the table holds it', async () => {
       await withDatabase(async (db) => {
         await db.orm.Person.createAndCount([{ id: 4, managerId: null }]);
         const updated = await db.orm.Person.whereUnique({ id: 4 })
           .select('id', 'managerId')
-          .update({ id: 21, managerId: 4 });
+          .updateFirst({ id: 21, managerId: 4 });
         expect(updated).toEqual(
           await db.orm.Person.whereUnique({ id: 21 }).select('id', 'managerId').first(),
         );

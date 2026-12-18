@@ -1,38 +1,38 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53",
+  "profileHash": "9b8b51d2caea1e538fa1c8d18e20a0e0b08051d67a1be828489cc796fd9e6a20",
   "roots": {
     "Counter": {
       "model": "Counter",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Label": {
       "model": "Label",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Person": {
       "model": "Person",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Project": {
       "model": "Project",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Task": {
       "model": "Task",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Bug": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "severity": {
@@ -50,14 +50,14 @@
                   "column": "severity"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Task"
             }
           },
           "Chore": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "effort": {
@@ -75,7 +75,7 @@
                   "column": "effort"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Task"
             }
           },
@@ -106,14 +106,14 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Counter"
             }
           },
           "Feature": {
             "base": {
               "model": "Task",
-              "namespace": "__unbound__"
+              "namespace": "unbound"
             },
             "fields": {
               "priority": {
@@ -131,7 +131,7 @@
                   "column": "priority"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "features"
             }
           },
@@ -165,7 +165,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Label"
             }
           },
@@ -200,7 +200,7 @@
                 },
                 "to": {
                   "model": "Person",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               },
               "reports": {
@@ -215,7 +215,7 @@
                 },
                 "to": {
                   "model": "Person",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -228,7 +228,7 @@
                   "column": "managerId"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Person"
             }
           },
@@ -255,7 +255,7 @@
                 },
                 "to": {
                   "model": "Task",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -265,7 +265,7 @@
                   "column": "id"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Project"
             }
           },
@@ -317,7 +317,7 @@
                 },
                 "to": {
                   "model": "Project",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 }
               }
             },
@@ -336,21 +336,21 @@
                   "column": "title"
                 }
               },
-              "namespaceId": "__unbound__",
+              "namespaceId": "unbound",
               "table": "Task"
             },
             "variants": {
               "bug": {
                 "model": "Bug",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               },
               "chore": {
                 "model": "Chore",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               },
               "feature": {
                 "model": "Feature",
-                "namespace": "__unbound__"
+                "namespace": "unbound"
               }
             }
           }
@@ -360,7 +360,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "table": {
             "Counter": {
@@ -434,14 +434,14 @@
                     "columns": [
                       "managerId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Person"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Person"
                   }
                 }
@@ -499,7 +499,7 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Task.kind",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 },
@@ -528,14 +528,14 @@
                     "columns": [
                       "projectId"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Task"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Project"
                   }
                 }
@@ -580,14 +580,14 @@
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "features"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "tableName": "Task"
                   }
                 }
@@ -612,25 +612,21 @@
             }
           }
         },
-        "id": "__unbound__"
+        "id": "unbound"
       }
     },
-    "storageHash": "5f44650c7458357a8674c59f3115a518c6cf45cc731ea6139b180eb8c322eba8"
+    "storageHash": "bbae2bc2a6243943e909c35c77b512b6a47359e50e2d457818f961248b117ba6"
   },
-  "capabilities": {
-    "sql": {
-      "foreignKeys": true,
-      "insertOnConflictSkip": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictWithoutTarget": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "limit": true,
-      "orderBy": true,
-      "outerReferencesInDerivedTables": true,
-      "returning": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.outerReferencesInDerivedTables",
+    "db.returning"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {
