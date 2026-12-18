@@ -6,12 +6,12 @@ changes:
     detection:
       glob: "**/{package.json,pnpm-workspace.yaml}"
       matches:
-        - '(?<![\s\S])(?:(?=\s*\{)(?=[\s\S]*(?:"@prisma/orm-[a-z-]+"\s*:|"(?:overrides|resolutions)"\s*:\s*\{(?:[^{}]|\{[^{}]*\})*?(?:\{[^{}]*?)?@prisma/cli-engine(?:@[^"\s]*)?"\s*:))|(?!\s*\{))[\s\S]*@prisma/cli-engine(?:@[^''"\s:]*)?[''"]?\s*:(?!\s*[''"]?0\.12\.4[''"]?\s*(?:[,}\r\n#]|$))'
+        - '@prisma/cli-engine(?:@[^''"\s:]*)?[''"]?\s*:(?!\s*[''"]?0\.12\.4[''"]?\s*(?:[,}\r\n#]|$))'
 ---
 
 ## `engine-pin-moves-to-0-12-4`
 
-What the detection finds: every declaration of `@prisma/cli-engine` in a `pnpm-workspace.yaml`, and every one in a `package.json` that lists an `@prisma/orm-*` package or has an entry for the engine at the top level of `overrides` or `resolutions` or one level down, under another package. It skips a plain `0.12.4`, the version the toolchain peers. It also matches an exact pin in npm's object form, `{ ".": "0.12.4" }`, which needs no change.
+What the detection finds: every declaration of `@prisma/cli-engine` in any `package.json` or `pnpm-workspace.yaml`, in YAML or JSON form: a dependency line, an `overrides` or `resolutions` entry, a catalog entry, or a pnpm `"<package>>@prisma/cli-engine"` key, including one in a workspace-root `package.json` that lists no `@prisma/orm-*` package. It skips a plain `0.12.4`, the version the toolchain peers. It also matches an exact pin in npm's object form, `{ ".": "0.12.4" }`, which needs no change. Not every match needs a change: judge each one by the lists below.
 
 Leave these as they are:
 
@@ -27,7 +27,7 @@ Change every other `@prisma/cli-engine` version, such as `0.12.3`, `0.12.2`, `0.
 - **npm's nested override under an `@prisma/orm-*` package, or under a package that depends on one,** such as `"@prisma/orm-toolchain": { "@prisma/cli-engine": "0.11.0" }`. It applies to every copy of the engine below that package.
 - **pnpm's `"<package>>@prisma/cli-engine"` when `<package>` is an `@prisma/orm-*` package,** such as `"@prisma/orm-toolchain>@prisma/cli-engine"`. It applies to that package's own dependency on the engine.
 - **A `pnpm-workspace.yaml` pin,** when a package that takes the engine from it lists an `@prisma/orm-*` package. The detection matches every `pnpm-workspace.yaml` that declares the engine, whatever its packages are.
-- **An override nested more than one level down,** such as npm's `"a": { "b": { "@prisma/cli-engine": "0.11.0" } }`, by the rule for the package it is scoped under. The detection finds one only in a `package.json` that it matches for another reason, as described above; otherwise, look for one by hand.
-- **A workspace-root pin that an ORM package uses.** For example, a root `package.json` lists `"devDependencies": { "@prisma/cli-engine": "0.11.0" }`, and `apps/web` lists `@prisma/orm-postgres` and takes the engine from the root: change the root pin to `0.12.4`. The detection does not match a root `package.json` that lists no `@prisma/orm-*` package and has no `overrides` or `resolutions` entry for the engine, so check the root by hand.
+- **An override nested more than one level down,** such as npm's `"a": { "b": { "@prisma/cli-engine": "0.11.0" } }`, by the rule for the package it is scoped under.
+- **A workspace-root pin that an ORM package uses.** For example, a root `package.json` lists `"devDependencies": { "@prisma/cli-engine": "0.11.0" }`, and `apps/web` lists `@prisma/orm-postgres` and takes the engine from the root: change the root pin to `0.12.4`.
 
 Projects assembled by the `prisma` CLI resolve the engine automatically.
