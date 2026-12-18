@@ -4,6 +4,7 @@ import { migrationPlanForDatabase } from '../src/control-api/operations/plan-arg
 import {
   errorStatementNeedsMigrationFile,
   errorStatementOriginUnknown,
+  noSignatureSteps,
 } from '../src/utils/cli-errors';
 import { buildGraph, entry } from './utils/graph-helpers';
 import { NOT_RECORDED, reference, toEmitted } from './utils/plan-origins';
@@ -93,12 +94,54 @@ describe('errorStatementOriginUnknown', () => {
       [
         'Store the snapshot of the contract the database is at, then run the rename:',
         '1. Put the contract source back to the version the database is at; then run `{bin} contract emit`.',
-        '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; if `--db` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
+        '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; for any other database, give here and in step 3 a ref name that no ref in your migrations uses yet, never a ref a deploy runs to, such as `production`), and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
         '3. Put the new contract source back; then run `{bin} contract emit`; then run the refused command again with `--advance-ref db`, or with the ref name you gave in step 2.',
         'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
       ].join('\n'),
     );
   });
+
+  it('gives a database with no signature the steps that record the contract it is at, beside leaving the statements out', () => {
+    const envelope = variants['no signature'].toEnvelope();
+    expect(envelope.fix).toBe(
+      [
+        'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+        'Or keep the data of what was renamed: record the contract the database is at, then run the command again with the statements.',
+        ...noSignatureSteps(undefined),
+      ].join('\n'),
+    );
+    expect((envelope.nextActions ?? []).map(({ label }) => label)).toEqual([
+      'Leave out the statements, and preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+      "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+      'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+    ]);
+  });
+
+  it.each([
+    ['no signature', null],
+    ['missing snapshot', HASH],
+  ] as const)(
+    'tells a command run with --no-advance-ref to replace it when run again (%s)',
+    (_, hash) => {
+      const envelope = errorStatementOriginUnknown(
+        { hash, snapshotDirectory: DIR, unreadable: undefined },
+        {
+          cwd: '/work',
+          configPath: undefined,
+          dbGiven: false,
+          rerunArgs: ['--no-advance-ref', '--rename', 'Profile:User'],
+        },
+      ).toEnvelope();
+
+      const again =
+        'then run the refused command again with `--advance-ref db` in place of `--no-advance-ref`, or with the ref name you gave in step 2.';
+      expect(envelope.fix).toContain(again);
+      expect((envelope.nextActions ?? []).at(-1)?.label).toBe(
+        'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db in place of --no-advance-ref, or with the ref name you used above',
+      );
+    },
+  );
 
   it('names the same ref in its actions as in its steps', () => {
     const envelope = variants['missing snapshot'].toEnvelope();
@@ -109,7 +152,7 @@ describe('errorStatementOriginUnknown', () => {
     ).toEqual([
       ['Put the contract source back to the version the database is at, and emit it'],
       [
-        'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
+        'Check that it plans no operations. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to',
         '{bin} db update --advance-ref db --dry-run',
       ],
       [
@@ -190,7 +233,7 @@ describe('errorStatementNeedsMigrationFile', () => {
         'user-choice',
         'Write what these statements ask for in the migration.ts of the migration on disk that changes the field, and run that migration.ts with `node`',
       ],
-      ['user-choice', adopt],
+      ['user-choice', `${adopt}.`],
       ['run-command', 'Then apply the migrations on disk'],
       ['user-choice', 'Or run db update without these statements'],
     ]);

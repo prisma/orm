@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { Contract } from '@internal/contract/types';
-import { createControlStack } from '@internal/framework-components/control';
+import { createControlStack, type LeftoverSignature } from '@internal/framework-components/control';
 import { contractHashAtSignature } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
@@ -59,6 +59,7 @@ import {
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../utils/formatters/migration-graph-palette';
 import { createToneMigrationListStyler } from '../utils/formatters/migration-list-styler';
 import { toneDrawing } from '../utils/formatters/tone-markup';
+import { configuredExtensionIdsOf } from '../utils/leftover-extension';
 import { runCommandAction } from '../utils/next-actions';
 import { errorPermitPolicyChangeNeedsRef } from '../utils/policy-errors';
 import {
@@ -68,7 +69,7 @@ import {
   rerunFlags,
 } from '../utils/printed-command';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
-import { perSpaceBlocks } from './db/migration-blocks';
+import { leftoverSignatureBlocks, perSpaceBlocks } from './db/migration-blocks';
 import { prepareMigrationRun } from './db/prepare';
 import {
   advanceRefAfterChange,
@@ -78,7 +79,7 @@ import {
   refAdvancementDecision,
   refAdvancementRefusal,
 } from './db/ref-advancement';
-import { runFindingsCollector } from './db/run-findings';
+import { createRunRecord } from './db/run-record';
 import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import {
@@ -92,7 +93,7 @@ import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
 import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
 import { outputSchemaSpecifier } from './output/schema-files';
-import { reportPrismaContractSpaceApplied } from './prisma-contract-space-report';
+import { prismaContractSpaceAppliedReporter } from './prisma-contract-space-report';
 import { controlProgressReporter } from './progress';
 
 /** What `migrate --dry-run` reports. Read-only; no writes performed. */
@@ -146,6 +147,9 @@ function showPresentations(inputs: {
   readonly database: string | undefined;
   readonly from: string | undefined;
   readonly to: string | undefined;
+  readonly signaturesToRemove: readonly LeftoverSignature[] | undefined;
+  readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const { document, graph, runList, output } = inputs;
   const count = document.migrations.length;
@@ -180,6 +184,12 @@ function showPresentations(inputs: {
             },
             { kind: 'drawing' as const, lines: toneDrawing(runList.join('\n')) },
           ]),
+      ...leftoverSignatureBlocks(
+        inputs.signaturesToRemove,
+        'would remove',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
     ],
     json: () => output,
   };
@@ -192,6 +202,7 @@ function applyPresentations(inputs: {
   readonly database: string | undefined;
   readonly to: string | undefined;
   readonly invocation: CliInvocation;
+  readonly configuredExtensionIds: ReadonlySet<string>;
 }): Presentations {
   const { success, advancedRef: advanced } = inputs.document;
   return {
@@ -215,6 +226,18 @@ function applyPresentations(inputs: {
       },
       { kind: 'summary', status: 'ok', text: success.summary },
       ...(success.perSpace.length === 0 ? [] : perSpaceBlocks(success.perSpace, 'apply')),
+      ...leftoverSignatureBlocks(
+        success.removedSignatures,
+        'removed',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
+      ...leftoverSignatureBlocks(
+        success.signaturesNotRemoved,
+        'not removed after apply',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
       ...(advanced === null
         ? []
         : [
@@ -377,11 +400,14 @@ export function createMigrateCommand(
           pathDecision: plan.pathDecision,
           advancedRef:
             plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
+          signaturesToRemove: plan.signaturesToRemove,
         });
         return ok(
           ctx.present(
             { data: output },
             showPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,
               graph: rendering.graphOutput,
@@ -393,6 +419,7 @@ export function createMigrateCommand(
                   : undefined,
               from: args.flags.from,
               to: args.flags.to,
+              signaturesToRemove: plan.signaturesToRemove,
             }),
           ),
         );
@@ -404,7 +431,7 @@ export function createMigrateCommand(
       }
       const liveTarget = isLiveSignatureRef(args.flags.to);
       const startedAt = Date.now();
-      const findings = runFindingsCollector();
+      const run = createRunRecord();
       const prepared = await prepareMigrationRun({
         config: ctx.config,
         cwd: ctx.cwd,
@@ -461,6 +488,7 @@ export function createMigrateCommand(
           checkContracts: true,
         },
         migrationsDir,
+        configuredExtensionIdsOf(ctx.config.extensions),
       );
       if (integrityFailure) {
         return notOk(normalizeError(integrityFailure));
@@ -493,7 +521,7 @@ export function createMigrateCommand(
           ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
         );
         const prismaContractSpaceApplied = prismaContractSpace?.outcome === 'applied';
-        if (prismaContractSpaceApplied) reportPrismaContractSpaceApplied(ctx.report);
+        if (prismaContractSpaceApplied) prismaContractSpaceAppliedReporter(ctx.report, run)();
         const appGraph = aggregate.app.graph();
         const signatures = await client.readAllSignatures();
         const appSignature = signatures.get(aggregate.app.spaceId) ?? null;
@@ -523,7 +551,7 @@ export function createMigrateCommand(
           change: inForce.change,
         });
         if (!planned.ok) {
-          return notOk(normalizeError(planned.failure));
+          return notOk(run.failure(normalizeError(planned.failure)));
         }
         if (refEntry !== undefined && refEntry.invariants.length > 0) {
           const invariantRefusal = refuseUnknownInvariants({
@@ -533,7 +561,7 @@ export function createMigrateCommand(
             ...ifDefined('refName', target.refName),
           });
           if (invariantRefusal) {
-            return notOk(normalizeError(invariantRefusal));
+            return notOk(run.failure(normalizeError(invariantRefusal)));
           }
         }
 
@@ -568,7 +596,7 @@ export function createMigrateCommand(
                   : {}),
               });
               if (!mapped.ok) {
-                return notOk(normalizeError(mapped.failure));
+                return notOk(run.failure(normalizeError(mapped.failure)));
               }
               throw error;
             }
@@ -599,7 +627,7 @@ export function createMigrateCommand(
           ),
         );
         if (refusal !== undefined) {
-          return notOk(normalizeError(refusal));
+          return notOk(run.failure(normalizeError(refusal)));
         }
         let advancement: RefAdvancement | null = null;
         if (decision.kind === 'advance') {
@@ -613,14 +641,14 @@ export function createMigrateCommand(
             client,
           });
           if (!prepared.ok) {
-            return notOk(normalizeError(prepared.failure));
+            return notOk(run.failure(normalizeError(prepared.failure)));
           }
           advancement = prepared.value;
         }
 
         const applied = await client.migrate({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(findings.add, 'db migrate', ctx.cwd),
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db migrate', ctx.cwd),
           contract: applyContract,
           migrationsDir,
           invocation: {
@@ -636,16 +664,16 @@ export function createMigrateCommand(
           prismaContractSpaceApplied,
         });
         if (!applied.ok) {
-          return notOk(findings.failure(normalizeError(applied.failure)));
+          return notOk(run.failure(normalizeError(applied.failure)));
         }
-        diagnostics.push(...findings.diagnostics());
+        diagnostics.push(...run.diagnostics());
         const { value } = applied;
 
         const invocation = cliInvocation(ctx, args.flags.db);
         const refAfterChange = await advanceRefAfterChange({
           decision,
           advancement,
-          hash: value.signatureHash,
+          hash: value.signature.storageHash,
           refsDir,
           migrationsDir,
           writePointer: writeRefPointer,
@@ -668,7 +696,7 @@ export function createMigrateCommand(
         document = { success: value, advancedRef };
       } catch (error) {
         return notOk(
-          findings.failure(
+          run.failure(
             normalizeError(
               errorFromCaught(error, (message) => `Unexpected error during migrate: ${message}`, {
                 connection: typeof dbConnection === 'string' ? dbConnection : undefined,
@@ -691,6 +719,7 @@ export function createMigrateCommand(
         ctx.present(
           { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           applyPresentations({
+            configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
             document,
             output,
             migrationsDir: migrationsRelative,

@@ -11,6 +11,7 @@ import type {
   ControlExtensionDescriptor,
   ControlFamilyInstance,
   DatabasePolicies,
+  LeftoverSignature,
   MigrationAccessChange,
   MigrationOperationPolicy,
   MigrationOperationSubject,
@@ -34,6 +35,7 @@ import {
 import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
+  signaturesOutsideAggregate,
 } from '@internal/migration-tools/aggregate-verification';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
@@ -73,6 +75,7 @@ import type {
   MigrateTarget,
   OnControlProgress,
   PerSpaceExecutionEntry,
+  SignatureNotRemovedReport,
   UnrecordedSnapshotListener,
 } from '../types';
 import {
@@ -215,6 +218,11 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   const aggregate = loaded.value;
 
   const signatureRows = await familyInstance.readAllSignatures({ driver });
+  const { leftover: leftoverSignatures } = await signaturesOutsideAggregate({
+    aggregate,
+    signatures: signatureRows,
+    migrationsDir,
+  });
   const appTargetHash =
     target === undefined
       ? requireHeadRef(aggregate.app).hash
@@ -369,6 +377,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       canonicalOrder,
       policiesToWrite,
       inForce,
+      leftoverSignatures,
     });
   }
   if (!hasPendingWork) {
@@ -430,6 +439,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     policy: MIGRATE_POLICY,
     ...ifDefined('databasePolicies', policiesToWrite?.policies),
     expectedDatabasePolicies: inForce,
+    leftoverSignatures,
     action: 'migrate',
     contractStoring,
     contractSerializer: options.contractSerializer,
@@ -500,7 +510,21 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       summary,
     }),
     ...ifDefined('databasePoliciesUpdated', policiesToWrite?.differences),
+    ...removedSignaturesOf(applied.value),
   });
+}
+
+function removedSignaturesOf({
+  removedSignatures,
+  signaturesNotRemoved,
+}: {
+  readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
+}): Pick<MigrateSuccess, 'removedSignatures' | 'signaturesNotRemoved'> {
+  return {
+    ...(removedSignatures.length === 0 ? {} : { removedSignatures }),
+    ...(signaturesNotRemoved.length === 0 ? {} : { signaturesNotRemoved }),
+  };
 }
 
 /** The migration of `edges` that holds the operation at `operationIndex` of their joined operations. */
@@ -583,6 +607,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     readonly canonicalOrder: readonly string[];
     readonly policiesToWrite: DatabasePoliciesToWrite;
     readonly inForce: DatabasePolicies;
+    readonly leftoverSignatures: readonly LeftoverSignature[];
   },
 ): Promise<MigrateResult> {
   const { aggregate, plans, policiesToWrite } = args;
@@ -603,6 +628,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
     policy: MIGRATE_POLICY,
     databasePolicies: policiesToWrite.policies,
     expectedDatabasePolicies: args.inForce,
+    leftoverSignatures: args.leftoverSignatures,
     action: 'migrate',
     contractStoring: 'none',
     contractSerializer: args.contractSerializer,
@@ -639,6 +665,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
       summary: `Policies updated: ${declaredSettingsText(policiesToWrite.differences)}`,
     }),
     databasePoliciesUpdated: policiesToWrite.differences,
+    ...removedSignaturesOf(applied.value),
   });
 }
 
@@ -1040,9 +1067,6 @@ export function migratePathDecisionOf(plan: PerSpacePlan): MigratePathDecision |
 }
 
 function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
-  // The signature hash surfaced at the top level is the **app space's**
-  // post-migrate signature (the top-level `signatureHash` field).
-  // Per-space signatures live on `perSpace[].signature.storageHash`.
   const appResolution = args.orderedResolutions.find(
     (r) => r.spaceId === args.aggregate.app.spaceId,
   );
@@ -1069,7 +1093,7 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
 
   return {
     migrationsApplied: applied.length,
-    signatureHash: appSignatureHash,
+    signature: { storageHash: appSignatureHash },
     applied,
     summary: args.summary,
     perSpace: args.perSpace,

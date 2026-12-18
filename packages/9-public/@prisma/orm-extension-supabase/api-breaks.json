@@ -340,5 +340,32 @@
     "lastRelease": "8.0.0-rc.28",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "`@prisma/orm-extension-supabase/runtime` no longer re-exports it: an extension publishes only its own names. Import it from `@prisma/orm-postgres/runtime`, which exports the same declaration. See \"names-re-exported-from-another-package\" in the application upgrade guide."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "c9a7eef3dc87a906",
+    "reason": "It reaches `SqlMiddleware`, whose `beforeEncode` now requires its `params` argument, because both runtimes always pass it: a middleware that declared it optional still works, but code that calls `beforeEncode` itself must pass it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseSchemasContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.29",
+    "fingerprint": "85cded0733027dba",
+    "reason": "The Supabase contract is built from the PostgreSQL list, which gains `db.fullJoin` and `db.rightJoin`, so its capability list and profile hash change."
   }
 ]

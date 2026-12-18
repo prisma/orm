@@ -61,7 +61,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
     }
     ```
 
-    The names to include: `+postgres18` and `+postgresDriver`, or `+postgres15` to `+postgres17` for an older PostgreSQL; `+mysql8_4` and `+mysqlDriver`; `+mariadb10_11` and `+mariadbDriver`; `+sqlite3_38` and `+sqliteDriver`. A TypeScript contract spreads the same lists from the database package's `/contract-builder`, such as `[...postgres18, ...postgresDriver]` or `[...mysql8_4, ...mysqlDriver]`. The version list is what that database version provides; the driver list is what the driver's connection provides, such as interactive transactions. Both forms give the same `contract.json` and profile hash.
+    The names to include: `+postgres18` and `+postgresDriver`, or `+postgres15` to `+postgres17` for an older PostgreSQL; `+mysql8_4` and `+mysqlDriver`; `+mariadb10_11` and `+mariadbDriver`; `+sqlite3_39` and `+sqliteDriver`, or `+sqlite3_38` for a SQLite library older than 3.39, which has no `FULL JOIN` or `RIGHT JOIN`. A TypeScript contract spreads the same lists from the database package's `/contract-builder`, such as `[...postgres18, ...postgresDriver]` or `[...mysql8_4, ...mysqlDriver]`. The version list is what that database version provides; the driver list is what the driver's connection provides, such as interactive transactions. Both forms give the same `contract.json` and profile hash.
   - **The block is written once, at the top level of one schema file.** Each member is a key, such as `db.returning`, alone on its line, or an inclusion such as `+postgres18`. A key the block gets twice is an error, so include one version list only. The [capabilities reference](https://github.com/prisma/orm/blob/main/docs/reference/capabilities.md) has the full rules.
   - **To leave one key out of a version's list,** write the keys out and delete it. `prisma contract print` prints the schema with the block written out key by key; copy that block over yours and delete the key. Or declare a `capabilities mixin` of your own with the keys you want and include it. In TypeScript, filter the list: `[...mysql8_4.filter((c) => c !== 'db.defaultInInsert'), ...mysqlDriver]`.
   - **Moving a project from the config's list to the block:** delete the `requiredCapabilities` line beside the contract path in `prisma.config.ts` (the entry becomes `contract: './src/prisma/contract.prisma'`), and add a block that includes the same lists, such as `+postgres18` and `+postgresDriver` for `[...postgres18, ...postgresDriver]`. Emit: the list, and so the profile hash, is unchanged, and no database needs signing again.
@@ -260,7 +260,7 @@ Mongo timestamps the ORM fills: in PSL, write `createdAt DateTime @onCreate(now(
 
 ## Workflow — Add an extension-typed scalar (pgvector)
 
-The concept: an extension contributes a namespace (`pgvector.*`) plus two descriptor flavours — a *control* descriptor for the config and a *pack* descriptor for the TS builder. Register the control descriptor in `ormConfig`'s `extensions` (array form). If you're authoring with the TS builder, also register the pack descriptor in `defineContract.extensions` (record form). Then reference the namespaced constructor from the contract.
+The concept: an extension package contributes a namespace (`pgvector.*`) plus two descriptor flavours — a *control* descriptor for the config and a *pack* descriptor for the TS builder. Register the control descriptor in `ormConfig`'s `extensions` (array form). If you're authoring with the TS builder, also register the pack descriptor in `defineContract.extensions` (record form). Then declare the PostgreSQL extension the type needs, and reference the namespaced constructor from the contract. The package declares no PostgreSQL extension: the application's contract does, in the schema it chooses.
 
 `prisma.config.ts`:
 
@@ -289,6 +289,8 @@ capabilities {
   +postgresDriver
 }
 
+extension vector {}
+
 model Document {
   id        Int                          @id @default(autoincrement())
   content   String
@@ -296,7 +298,19 @@ model Document {
 }
 ```
 
-Emit. The named-type lowering puts `vector(1536)` on the column and the type map in `contract.d.ts` carries the right TS type.
+Emit. The named-type lowering puts `vector(1536)` on the column and the type map in `contract.d.ts` carries the right TS type. The planner creates the extension (`CREATE EXTENSION IF NOT EXISTS "vector" WITH SCHEMA "public"`) before the table, and `db sign` / `db verify` check it is there. Without `extension vector {}`, the first migration fails inside its transaction with PostgreSQL's `type "vector" does not exist`, and nothing is committed. In `contract.ts`, return `entities: [extension('vector')]` from the `defineContract` callback, with `extension` from `@prisma/orm-postgres/contract-builder`.
+
+Where the extension goes is the declaration's namespace:
+
+| Declaration | Where the extension is created and checked |
+| --- | --- |
+| `extension vector {}` | schema `public` |
+| `namespace extensions { extension vector {} }` | schema `extensions`, created first |
+| `namespace unbound { extension vector {} }` | no schema named: the first schema on the connection's search path; verification accepts any schema on the search path except Prisma's own `prisma` |
+
+Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit.
+
+With `namespace unbound`, if the database role is named `prisma`, the first schema on the search path is Prisma's own schema `prisma`: PostgreSQL creates the extension there, Prisma refuses it, and the command rolls back. Such a project names a schema.
 
 If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 

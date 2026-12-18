@@ -193,10 +193,6 @@ const redirects: readonly RedirectSpec[] = [
     reason:
       '`contract format` formats the PSL schema files your prisma.config.ts names as the contract source, in place. It leaves a schema written in TypeScript untouched.',
   }),
-  v7Command('studio', {
-    docsUrl: CLI_DOCS_URL,
-    reason: 'Prisma 8 has no Studio command for browsing and editing your data in a browser.',
-  }),
   v7Command('db pull', {
     replacement: '{bin} contract infer',
     help: 'contract infer',

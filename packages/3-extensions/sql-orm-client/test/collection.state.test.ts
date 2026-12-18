@@ -412,36 +412,40 @@ describe('Collection', () => {
     });
 
     it('createAll() maps conflictOn fields to their storage columns', async () => {
-      const { collection, runtime } = createReturningCollectionFor('User');
-      runtime.setNextResults([
-        [{ id: 1, name: 'Alice', email: 'alice@example.com', invited_by_id: null, address: null }],
-      ]);
+      const { collection, runtime } = createReturningCollectionFor('UserRole');
+      runtime.setNextResults([[{ user_id: 1, role_id: 'r1', level: 1 }]]);
 
       await collection
-        .createAll([{ id: 1, name: 'Alice', email: 'alice@example.com', invitedById: 2 }], {
+        .createAll([{ userId: 1, roleId: 'r1', level: 1 }], {
           onConflict: 'skip',
-          conflictOn: ['invitedById'],
+          conflictOn: ['userId', 'roleId'],
         })
         .toArray();
 
       const ast = lastInsertAst(runtime);
-      expect(ast.onConflict?.columns).toEqual([ColumnRef.of('users', 'invited_by_id')]);
+      expect(ast.onConflict?.columns).toEqual([
+        ColumnRef.of('user_roles', 'user_id'),
+        ColumnRef.of('user_roles', 'role_id'),
+      ]);
     });
 
-    it('createAll() treats an empty conflictOn as untargeted', async () => {
+    it('createAll() refuses an empty conflictOn, which names no key', () => {
       const { collection, runtime } = createReturningCollectionFor('User');
-      runtime.setNextResults([
-        [{ id: 1, name: 'Alice', email: 'alice@example.com', invited_by_id: null, address: null }],
-      ]);
 
-      await collection
-        .createAll([{ id: 1, name: 'Alice', email: 'alice@example.com' }], {
+      expect(() =>
+        collection.createAll([{ id: 1, name: 'Alice', email: 'alice@example.com' }], {
           onConflict: 'skip',
-          conflictOn: [],
-        })
-        .toArray();
-
-      expect(lastInsertAst(runtime).onConflict?.columns).toEqual([]);
+          conflictOn: [] as never,
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'ORM.ARGUMENT_INVALID',
+          message:
+            "createAll() on model \"User\" takes no empty conflictOn. Leave conflictOn out to skip on any unique key of the table, or name the fields of one key: ['id'], ['email'].",
+          meta: { action: 'createAll()', model: 'User', problem: 'conflict-on-empty' },
+        }),
+      );
+      expect(runtime.executions).toEqual([]);
     });
 
     it('createAll() keeps the configure callback working in second position', async () => {
@@ -543,6 +547,35 @@ describe('Collection', () => {
         .toArray();
 
       expect(lastInsertAst(runtime).onConflict?.columns).toEqual([ColumnRef.of('users', 'email')]);
+    });
+
+    it('createAll() without insertOnConflictTarget checks conflictOn before the capability', () => {
+      const { collection, runtime } = createReturningCollectionWithoutCapabilities('User', [
+        'insertOnConflictTarget',
+      ]);
+      const createAll = (conflictOn: unknown) =>
+        collection.createAll([{ id: 1, name: 'Alice', email: 'alice@example.com' }], {
+          onConflict: 'skip',
+          conflictOn: conflictOn as never,
+        });
+      const refused = (problem: string) =>
+        expect.objectContaining({
+          code: 'ORM.ARGUMENT_INVALID',
+          meta: expect.objectContaining({ problem }),
+        });
+
+      expect(() => createAll([])).toThrow(refused('conflict-on-empty'));
+      expect(() => createAll(null)).toThrow(refused('conflict-on-not-a-list'));
+      expect(() => createAll({ email: 'alice@example.com' })).toThrow(
+        refused('conflict-on-not-a-list'),
+      );
+      expect(() => createAll(['email'])).toThrow(
+        expect.objectContaining({
+          code: 'ORM.CAPABILITY_MISSING',
+          meta: { capability: 'insertOnConflictTarget', action: 'createAll()' },
+        }),
+      );
+      expect(runtime.executions).toHaveLength(0);
     });
 
     it('createAll() refuses a conflictOn field that is not a scalar field of the model', async () => {

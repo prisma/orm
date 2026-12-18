@@ -378,3 +378,51 @@ describe.skipIf(!process.env['DATABASE_URL'] || !process.env['SUPABASE_JWT_SECRE
     );
   },
 );
+
+describe.skipIf(!process.env['DATABASE_URL'])(
+  'service_role admin root reads Supabase-owned tables (real Supabase)',
+  () => {
+    it(
+      'asServiceRole().supabase reads auth.users through the sql builder and the ORM with no grants',
+      async () => {
+        const connectionString = process.env['DATABASE_URL'] ?? '';
+        const userId = crypto.randomUUID();
+        const email = acceptanceEmail(userId);
+        const now = new Date().toISOString();
+
+        try {
+          await withClient(connectionString, async (pg) => {
+            await pg.query(
+              'INSERT INTO auth.users (id, email, created_at, updated_at) VALUES ($1, $2, $3, $3)',
+              [userId, email, now],
+            );
+          });
+
+          const db = await createDb(connectionString);
+          try {
+            const admin = db.asServiceRole().supabase;
+            const rows = await admin
+              .query(
+                admin.sql.auth.users
+                  .select('id', 'email')
+                  .where((f, fns) => fns.eq(f.id, userId))
+                  .build(),
+              )
+              .toArray();
+            expect(rows).toEqual([{ id: userId, email }]);
+
+            const user = await admin.orm.auth.AuthUser.select('id', 'email').first({ id: userId });
+            expect(user).toEqual({ id: userId, email });
+          } finally {
+            await db.close();
+          }
+        } finally {
+          await withClient(connectionString, (pg) =>
+            pg.query('DELETE FROM auth.users WHERE id = $1', [userId]),
+          );
+        }
+      },
+      timeouts.spinUpPpgDev * 2,
+    );
+  },
+);

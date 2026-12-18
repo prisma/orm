@@ -58,7 +58,7 @@ import {
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
-import type { CliStructuredError } from '../../utils/cli-errors';
+import { CliStructuredError } from '../../utils/cli-errors';
 import {
   closeQuietly,
   maskConnectionUrl,
@@ -77,6 +77,7 @@ import { createToneMigrationListStyler } from '../../utils/formatters/migration-
 import type { MigrationListEntry } from '../../utils/formatters/migration-list-types';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
+import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
 import {
   type CliInvocation,
   cliCommand,
@@ -95,6 +96,7 @@ import {
   type StatusOriginKind,
 } from '../output/migration';
 import { outputSchemaSpecifier } from '../output/schema-files';
+import { databasePoliciesOutputOf } from '../output/shapes';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
@@ -116,7 +118,7 @@ interface DatabaseState {
   readonly signaturesBySpace: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ledgersBySpace: ReadonlyMap<string, readonly LedgerEntryRecord[]>;
   /**
-   * Reads the database's config, or why a role may not read it, which `migration status` reports and goes on. Status reads it only when a finding or its advice needs the policies, so a role that may not read the config runs plain status without touching it.
+   * Reads the database's config once, or why a role may not read it. Status shows the policies it holds, and warns that they cannot be read only when a finding or its advice needs them, so a role that may not read the config runs plain status with no warning.
    */
   readonly readConfig: () => Promise<Result<DatabaseConfigRecord, CliStructuredError>>;
   /** Closes the connection the config is read on. */
@@ -160,6 +162,33 @@ function databasePoliciesRead(
   return read.ok
     ? ok(read.value)
     : notOk(errorDatabasePoliciesCorrupt({ why: read.failure.why, databaseConfigLocation }));
+}
+
+/** The database's policies as `migration status` shows them: read, not valid, or not read because the read failed. */
+type PoliciesShown =
+  | { readonly kind: 'read'; readonly policies: DatabasePolicies }
+  | { readonly kind: 'corrupt'; readonly error: CliStructuredError }
+  | { readonly kind: 'unreadable'; readonly code: string; readonly databaseConfigLocation: string };
+
+/** Reads the policies to show them. A failed read, refused or not, is shown and never fails the command; policies that are not valid are a fault in the database, which status warns of; a fault in Prisma's own code still fails it. */
+async function policiesToShow(
+  database: DatabaseState,
+  databaseConfigLocation: string,
+): Promise<PoliciesShown> {
+  let config: Result<DatabaseConfigRecord, CliStructuredError>;
+  try {
+    config = await database.readConfig();
+  } catch (error) {
+    if (!CliStructuredError.is(error)) throw error;
+    return { kind: 'unreadable', code: error.code, databaseConfigLocation };
+  }
+  if (!config.ok) {
+    return { kind: 'unreadable', code: config.failure.code, databaseConfigLocation };
+  }
+  const read = databasePoliciesRead(config, databaseConfigLocation);
+  return read.ok
+    ? { kind: 'read', policies: read.value }
+    : { kind: 'corrupt', error: read.failure };
 }
 
 type ControlClient = ReturnType<typeof createControlClient>;
@@ -326,6 +355,8 @@ export function buildStatusHeadline(args: {
   readonly refName?: string | undefined;
   readonly signatureDiverged: boolean;
   readonly signatureHash: string | undefined;
+  /** The database has no signature, so `db migrate` would apply every migration from the first and fits only an empty database. */
+  readonly unsigned: boolean;
   /** The command line whose `--config` and `--db` the suggested run repeats. */
   readonly invocation: CliInvocation | undefined;
 }): string {
@@ -337,7 +368,10 @@ export function buildStatusHeadline(args: {
   }
   const to =
     args.refName === undefined ? shortDisplayHash(args.targetHash) : shellQuoted(args.refName);
-  return `${args.pendingCount} pending — run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
+  const migrate = `run \`${cliCommand(args.invocation, 'db migrate', ['--to', to])}\``;
+  return args.unsigned
+    ? `${args.pendingCount} pending — the database has no contract signature; if it is empty, ${migrate}`
+    : `${args.pendingCount} pending — ${migrate}`;
 }
 
 interface SpaceSection {
@@ -386,12 +420,33 @@ function differencesBlock(differences: readonly DatabasePolicyDifference[]): Blo
   };
 }
 
+function policiesRows(
+  policies: PoliciesShown | undefined,
+): readonly { readonly label: string; readonly value: string }[] {
+  if (policies === undefined || policies.kind === 'corrupt') return [];
+  if (policies.kind === 'unreadable') {
+    return [
+      { label: 'policies', value: `could not be read from ${policies.databaseConfigLocation}` },
+    ];
+  }
+  const { change, dataProtection } = policies.policies;
+  return [
+    { label: 'change policy', value: change.join(', ') },
+    {
+      label: 'data protection',
+      value: `${dataProtection.dataLoss}, ${dataProtection.accessWidening}`,
+    },
+  ];
+}
+
 function statusPresentations(inputs: {
   readonly document: MigrationStatusOutput;
   readonly sections: readonly SpaceSection[];
   readonly headline: Block;
   readonly migrationsDir: string;
   readonly database: string | undefined;
+  /** The database's policies as status shows them; undefined when no database was read. */
+  readonly policies: PoliciesShown | undefined;
   readonly ref: string | undefined;
   readonly differences: readonly DatabasePolicyDifference[];
   readonly from: string | undefined;
@@ -419,6 +474,7 @@ function statusPresentations(inputs: {
         rows: [
           { label: 'migrations', value: inputs.migrationsDir },
           ...(inputs.database === undefined ? [] : [{ label: 'database', value: inputs.database }]),
+          ...policiesRows(inputs.policies),
           ...(inputs.ref === undefined ? [] : [{ label: 'ref', value: inputs.ref }]),
           ...(inputs.from === undefined ? [] : [{ label: 'from', value: inputs.from }]),
           ...(inputs.space === undefined ? [] : [{ label: 'space', value: inputs.space }]),
@@ -523,7 +579,7 @@ export const migrationStatusCommand = defineOrmCommand({
         aggregate
           .checkIntegrity()
           .filter(
-            (violation) =>
+            (violation): violation is ViolationNotAboutAFolder =>
               violation.kind === 'hashMismatch' || violation.kind === 'providedInvariantsMismatch',
           ),
         migrationsDir,
@@ -704,11 +760,20 @@ export const migrationStatusCommand = defineOrmCommand({
         if (signatureDiverged) {
           divergedSignature ??= { space: entry.space, signatureHash: readSignature.storageHash };
           findings.push(
-            signatureNotInGraphFinding(
-              entry.space,
-              (await appPoliciesInForce())?.change,
+            signatureNotInGraphFinding({
+              spaceId: entry.space,
+              owner: isAppSpace
+                ? { kind: 'application', emittedContractHash: space.headRef?.hash ?? contractHash }
+                : { kind: 'extension' },
+              signatureHash: readSignature.storageHash,
+              targetHash,
+              graph,
+              migrationsDir,
+              ledger: database.ledgersBySpace.get(entry.space),
               invocation,
-            ),
+              change: (await appPoliciesInForce())?.change,
+              targetRefName: isAppSpace ? activeRefName : undefined,
+            }),
           );
         }
         const hasNoPath =
@@ -834,6 +899,11 @@ export const migrationStatusCommand = defineOrmCommand({
         };
       });
 
+      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
+      if (adoptFirstText !== undefined) {
+        findings.push(signatureMissingFinding(adoptFirstText));
+      }
+
       const everySpaceEmpty = scopedSpaces.every((entry) => entry.migrations.length === 0);
       const pathSummary = everySpaceEmpty
         ? firstPlanText(firstPlan)
@@ -845,6 +915,7 @@ export const migrationStatusCommand = defineOrmCommand({
               refName: activeRefName,
               signatureDiverged: divergedSignature !== undefined,
               signatureHash: divergedSignature?.signatureHash,
+              unsigned: adoptFirstText !== undefined,
               invocation,
             });
 
@@ -853,14 +924,32 @@ export const migrationStatusCommand = defineOrmCommand({
           ? `${pathSummary}; policies differ from ${activeRefName}`
           : pathSummary;
 
-      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
-      if (adoptFirstText !== undefined) {
-        findings.push(signatureMissingFinding(adoptFirstText));
+      const policiesShown = connects
+        ? await policiesToShow(database, databaseConfigLocation)
+        : undefined;
+      if (policiesShown?.kind === 'corrupt' && !reportedUnreadablePolicies) {
+        reportedUnreadablePolicies = true;
+        findings.push(policiesUnreadableFinding(policiesShown.error));
       }
 
       const diagnostics: readonly Diagnostic[] = findings;
       const document: MigrationStatusOutput = {
         spaces: statusSpaces,
+        ...ifDefined(
+          'policies',
+          policiesShown?.kind === 'read'
+            ? databasePoliciesOutputOf(policiesShown.policies)
+            : undefined,
+        ),
+        ...ifDefined(
+          'policiesUnreadable',
+          policiesShown?.kind === 'unreadable'
+            ? {
+                code: policiesShown.code,
+                databaseConfigLocation: policiesShown.databaseConfigLocation,
+              }
+            : undefined,
+        ),
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };
       const alarming =
@@ -881,6 +970,7 @@ export const migrationStatusCommand = defineOrmCommand({
               connects && typeof dbConnection === 'string'
                 ? maskConnectionUrl(dbConnection)
                 : undefined,
+            policies: policiesShown,
             ref: activeRefName,
             differences: differences ?? [],
             from: args.flags.from,

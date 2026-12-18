@@ -13,9 +13,10 @@ const never = new AbortController().signal;
 
 const published = new Map<string, Record<string, string>>([
   [
-    '@prisma/orm-mongo@latest',
+    `@prisma/orm-mongo@${VERSION}`,
     { '@prisma/orm-framework': VERSION, '@prisma/orm-family-mongo': VERSION, mongodb: '^7' },
   ],
+  ['@prisma/orm-mongo@latest', { '@prisma/orm-framework': '8.0.0', mongodb: '^7' }],
   [`@prisma/orm-family-mongo@${VERSION}`, { '@prisma/orm-framework': VERSION }],
   [`@prisma/orm-framework@${VERSION}`, {}],
 ]);
@@ -66,6 +67,7 @@ function forSetup(
   return requiredPeersForSetup({
     cwd: projectDir,
     providedByCli: new Set(),
+    releaseVersions: new Map([['@prisma/orm-mongo', VERSION]]),
     signal: never,
     readPublished: read,
   });
@@ -97,7 +99,7 @@ describe('the list the printed Prisma 6 setup names', () => {
         warnings: [],
       },
       asked: [
-        '@prisma/orm-mongo@latest',
+        `@prisma/orm-mongo@${VERSION}`,
         `@prisma/orm-framework@${VERSION}`,
         `@prisma/orm-family-mongo@${VERSION}`,
       ],
@@ -149,16 +151,87 @@ describe('the list the printed Prisma 6 setup names', () => {
     });
   });
 
-  it('names the facade alone, and says it could not read it, when the registry cannot be read', async () => {
+  it('names the facade at the version released with this toolchain, and says it could not read it, when the registry cannot be read', async () => {
     const list = await forSetup(async () => {
       throw new Error('ENOTFOUND registry.npmjs.org');
     })('@prisma/orm-mongo');
 
     expect(list).toEqual({
-      facade: '@prisma/orm-mongo',
+      facade: `@prisma/orm-mongo@${VERSION}`,
       packages: [],
       unread: ['@prisma/orm-mongo'],
       warnings: [],
+    });
+  });
+
+  it('names the facade and every package of ours at the versions released with this toolchain, which the ranges admit, not at what the registry calls latest', async () => {
+    const released = new Map([
+      ['@prisma/orm-mongo', '8.1.1-ea.0'],
+      ['@prisma/orm-family-mongo', '8.1.1-ea.0'],
+      ['@prisma/orm-framework', '8.1.1'],
+    ]);
+    const manifests = new Map<string, PublishedPackage>([
+      [
+        '@prisma/orm-mongo@8.1.1-ea.0',
+        {
+          version: '8.1.1-ea.0',
+          peerDependencies: {
+            '@prisma/orm-family-mongo': '~8.1.1-ea.0',
+            '@prisma/orm-framework': '~8.1.1',
+          },
+          peerDependenciesMeta: undefined,
+        },
+      ],
+      [
+        '@prisma/orm-family-mongo@~8.1.1-ea.0',
+        {
+          version: '8.1.1-ea.0',
+          peerDependencies: { '@prisma/orm-framework': '~8.1.1' },
+          peerDependenciesMeta: undefined,
+        },
+      ],
+      [
+        '@prisma/orm-framework@~8.1.1',
+        { version: '8.1.3', peerDependencies: {}, peerDependenciesMeta: undefined },
+      ],
+    ]);
+
+    const list = await requiredPeersForSetup({
+      cwd: projectDir,
+      providedByCli: new Set(),
+      releaseVersions: released,
+      signal: never,
+      readPublished: async (name, spec) => {
+        asked.push(`${name}@${spec}`);
+        return manifests.get(`${name}@${spec}`);
+      },
+    })('@prisma/orm-mongo');
+
+    expect({ list, asked }).toEqual({
+      list: {
+        facade: '@prisma/orm-mongo@8.1.1-ea.0',
+        packages: [
+          {
+            name: '@prisma/orm-family-mongo',
+            line: '8.1.1-ea.0',
+            requirement: '~8.1.1-ea.0',
+            outcome: 'to-install',
+          },
+          {
+            name: '@prisma/orm-framework',
+            line: '8.1.1',
+            requirement: '~8.1.1',
+            outcome: 'to-install',
+          },
+        ],
+        unread: [],
+        warnings: [],
+      },
+      asked: [
+        '@prisma/orm-mongo@8.1.1-ea.0',
+        '@prisma/orm-family-mongo@~8.1.1-ea.0',
+        '@prisma/orm-framework@~8.1.1',
+      ],
     });
   });
 
@@ -204,6 +277,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
     const list = requiredPeersForSetup({
       cwd: projectDir,
       providedByCli: new Set(),
+      releaseVersions: new Map([['@prisma/orm-mongo', VERSION]]),
       signal: never,
       readPublished: slowRead({
         '@prisma/orm-mongo': firstRead,
@@ -224,6 +298,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
     const list = requiredPeersForSetup({
       cwd: projectDir,
       providedByCli: new Set(),
+      releaseVersions: new Map([['@prisma/orm-mongo', VERSION]]),
       signal: command.signal,
       readPublished: slowRead({}),
     })('@prisma/orm-mongo');
@@ -242,6 +317,7 @@ describe('whether a package the project lists is at the version asked for', () =
 
   function outcomeFor(line: string, installed: string | undefined) {
     return resolveRequiredPeers({
+      releaseVersions: new Map(),
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
       providedByCli: new Set(),
@@ -288,6 +364,7 @@ describe('whether a package the project lists is at the version asked for', () =
 
   it('counts a caret line init wrote for one release candidate once the next is installed and asked for', async () => {
     const resolved = await resolveRequiredPeers({
+      releaseVersions: new Map(),
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
       providedByCli: new Set(),
@@ -345,6 +422,7 @@ describe('a package installed at a version other than the one asked for', () => 
     const installs: (readonly string[])[] = [];
     let frameworkVersion = '8.0.0';
     const resolved = await resolveRequiredPeers({
+      releaseVersions: new Map(),
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
       providedByCli: new Set(),
@@ -398,6 +476,7 @@ describe('the packages init installs in a round', () => {
     const installs: (readonly string[])[] = [];
     let frameworkPeers = new Map<string, string>();
     const resolved = await resolveRequiredPeers({
+      releaseVersions: new Map(),
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
       providedByCli: new Set(),
@@ -446,6 +525,7 @@ describe('the lines init writes for each line of releases', () => {
   ) {
     const installs: (readonly string[])[] = [];
     const resolved = await resolveRequiredPeers({
+      releaseVersions: new Map(),
       packageName: '@prisma/orm-mysql',
       facadeLine,
       providedByCli: new Set(),
@@ -624,6 +704,7 @@ describe('the lines init writes for each line of releases', () => {
 describe('a required version written with a v prefix', () => {
   it('stands for the same version listed and installed without it', async () => {
     const resolved = await resolveRequiredPeers({
+      releaseVersions: new Map(),
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
       providedByCli: new Set(),
@@ -646,6 +727,7 @@ describe('a required version written with a v prefix', () => {
 describe('a required peer that is not a Prisma ORM package, listed at another exact version', () => {
   it('is left at that version with a warning that says to change the line', async () => {
     const resolved = await resolveRequiredPeers({
+      releaseVersions: new Map(),
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
       providedByCli: new Set(),

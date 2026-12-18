@@ -40,7 +40,7 @@
     "@internal/migration-tools": "workspace:8.0.0-rc.29",
     "@internal/psl-parser": "workspace:8.0.0-rc.29",
     "@internal/sql-errors": "workspace:8.0.0-rc.29",
-    "@prisma/cli-engine": "0.12.2",
+    "@prisma/cli-engine": "0.12.4",
     "@repo/test-utils": "workspace:8.0.0-rc.29",
     "@repo/tsconfig": "workspace:8.0.0-rc.29",
     "@repo/tsdown": "workspace:8.0.0-rc.29",

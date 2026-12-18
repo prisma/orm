@@ -66,7 +66,6 @@ describe('Prisma 7 fixtures', () => {
       'extensions-no-pack',
       'extensions-pack-composed',
       'extensions-pack-composed-in-schema',
-      'extensions-pack-missing',
       'extensions-preview-feature-missing',
       'extensions-schema',
       'extensions-version-refused',

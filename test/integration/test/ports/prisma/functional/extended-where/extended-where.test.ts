@@ -424,10 +424,10 @@ describe('ports/prisma/functional/extended-where', () => {
         // the existing paymentId so we can provide it in the create path.
         const existingUser = await db.public.User.first({ id: userId });
         const paymentId = existingUser?.paymentId ?? '';
-        const data = await db.public.User.where({ id: userId }).upsert({
+        const data = await db.public.User.upsert({
           create: { id: userId, referralId: newReferralId, paymentId },
           update: { referralId: newReferralId },
-          conflictOn: { id: userId },
+          conflictOn: ['id'],
         });
         expect(data.referralId).toBe(newReferralId);
       }),
@@ -439,13 +439,11 @@ describe('ports/prisma/functional/extended-where', () => {
     () =>
       withExtendedWhere(async ({ db }) => {
         const { postId1, userId } = await createTestData(db);
-        const data = await db.public.Post.where({ id: postId1 })
-          .where({ title: 'Hello World 1' })
-          .upsert({
-            create: { id: postId1, title: 'Hello World 1', authorId: userId },
-            update: { title: 'Hello World 4' },
-            conflictOn: { id: postId1 },
-          });
+        const data = await db.public.Post.upsert({
+          create: { id: postId1, title: 'Hello World 1', authorId: userId },
+          update: { title: 'Hello World 4' },
+          conflictOn: ['id'],
+        });
         expect(data.title).toBe('Hello World 4');
       }),
     timeouts.spinUpPpgDev,
@@ -459,7 +457,7 @@ describe('ports/prisma/functional/extended-where', () => {
         const data = await db.public.Post.upsert({
           create: { id: postId2, title: 'Hello World 2', authorId: userId },
           update: { title: 'Hello World 5' },
-          conflictOn: { title: 'Hello World 2' },
+          conflictOn: ['title'],
         });
         expect(data.title).toBe('Hello World 5');
       }),

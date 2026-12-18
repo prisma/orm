@@ -4,6 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   createControlStack,
+  type LeftoverSignature,
   sameContractSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
@@ -31,6 +32,7 @@ import {
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
+import type { SignatureNotRemovedReport } from '../../control-api/types';
 import {
   type CliStructuredError,
   errorAdvanceRefArgConflict,
@@ -47,6 +49,7 @@ import {
 } from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
+import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
 import { type SnapshotHead, snapshotRewriteAt } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -55,9 +58,12 @@ import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { type DbSignOutput, type DbSignSpaceResult, schemaIssueOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
-import { reportPrismaContractSpaceApplied } from '../prisma-contract-space-report';
+import { leftoverSignaturesOf, signaturesNotRemovedOf } from '../output/shapes';
+import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
+import { leftoverSignatureBlocks } from './migration-blocks';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
+import { createRunRecord } from './run-record';
 import {
   databaseRefusedWhy,
   includesDatabaseCapabilitiesNotProvided,
@@ -107,6 +113,8 @@ interface DbSignDocument {
   readonly summary: string;
   readonly spaces: readonly SignedOutcome[];
   readonly advancedRefs: readonly AdvancedRef[];
+  readonly removedSignatures: readonly LeftoverSignature[];
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
 }
 
 /** The contract that was signed, as the bytes the snapshot store keeps. */
@@ -395,6 +403,8 @@ function signPresentations(inputs: {
     | readonly (AdvancedRef & { readonly previousHash: string | undefined })[]
     | null;
   readonly header: Block;
+  readonly configuredExtensionIds: ReadonlySet<string>;
+  readonly invocation: CliInvocation;
 }): Presentations {
   const { document } = inputs;
   return {
@@ -405,6 +415,18 @@ function signPresentations(inputs: {
       inputs.header,
       { kind: 'tree', roots: document.spaces.map(spaceNode) },
       { kind: 'summary', status: 'ok', text: document.summary },
+      ...leftoverSignatureBlocks(
+        document.removedSignatures,
+        'removed',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
+      ...leftoverSignatureBlocks(
+        document.signaturesNotRemoved,
+        'not removed after sign',
+        inputs.configuredExtensionIds,
+        inputs.invocation,
+      ),
       ...(inputs.advanced === null
         ? [
             {
@@ -710,6 +732,7 @@ export function createDbSignCommand(
         database: typeof dbConnection === 'string' ? maskConnectionUrl(dbConnection) : undefined,
       });
 
+      const run = createRunRecord();
       try {
         const signed = await client.dbSign({
           contract,
@@ -717,11 +740,11 @@ export function createDbSignCommand(
           invocation,
           connection: dbConnection,
           force: args.flags.force,
-          onPrismaContractSpaceApplied: () => reportPrismaContractSpaceApplied(ctx.report),
+          onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!signed.ok) {
-          return notOk(normalizeError(signed.failure));
+          return notOk(run.failure(normalizeError(signed.failure)));
         }
         const spaces = signed.value.spaces.map(knownDbSignSpaceOutcome);
 
@@ -803,35 +826,37 @@ export function createDbSignCommand(
         });
         if (unwritten.length > 0) {
           return notOk(
-            normalizeError(
-              errorSignRefsNotWritten({
-                signedSpaces: spaces.filter(isSigned).map((outcome) => outcome.space),
-                failedSpaces: spaces
-                  .filter((outcome) => outcome.status === 'failed' && failsSchema(outcome))
-                  .map((outcome) => outcome.space),
-                lackingSpaces: spaces
-                  .filter(refusedForDatabaseCapabilities)
-                  .map((outcome) => outcome.space),
-                conflictSpaces: spaces
-                  .filter((outcome) => outcome.status === 'conflict')
-                  .map((outcome) => outcome.space),
-                refusedSpaces: spaces.flatMap((outcome) =>
-                  outcome.status === 'missing-invariants'
-                    ? [{ space: outcome.space, missingInvariants: outcome.missingInvariants }]
-                    : [],
-                ),
-                unwrittenRefs: unwritten.map(({ space, name, hash, reason }) => ({
-                  space,
-                  name,
-                  hash,
-                  reason,
-                })),
-                advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
-                rerunCommand: rerun,
-                migrateCommand: databaseRefused ? undefined : migrate,
-                diagnostics,
-                cause: unwritten[0]?.cause,
-              }),
+            run.failure(
+              normalizeError(
+                errorSignRefsNotWritten({
+                  signedSpaces: spaces.filter(isSigned).map((outcome) => outcome.space),
+                  failedSpaces: spaces
+                    .filter((outcome) => outcome.status === 'failed' && failsSchema(outcome))
+                    .map((outcome) => outcome.space),
+                  lackingSpaces: spaces
+                    .filter(refusedForDatabaseCapabilities)
+                    .map((outcome) => outcome.space),
+                  conflictSpaces: spaces
+                    .filter((outcome) => outcome.status === 'conflict')
+                    .map((outcome) => outcome.space),
+                  refusedSpaces: spaces.flatMap((outcome) =>
+                    outcome.status === 'missing-invariants'
+                      ? [{ space: outcome.space, missingInvariants: outcome.missingInvariants }]
+                      : [],
+                  ),
+                  unwrittenRefs: unwritten.map(({ space, name, hash, reason }) => ({
+                    space,
+                    name,
+                    hash,
+                    reason,
+                  })),
+                  advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
+                  rerunCommand: rerun,
+                  migrateCommand: databaseRefused ? undefined : migrate,
+                  diagnostics,
+                  cause: unwritten[0]?.cause,
+                }),
+              ),
             ),
           );
         }
@@ -844,13 +869,15 @@ export function createDbSignCommand(
         const results = spaces.map(spaceResultOf);
         if (spaces.some((outcome) => !isSigned(outcome))) {
           return notOk(
-            normalizeError(
-              errorSignSpacesNotSigned({
-                summary: signSummary(spaces),
-                spaces: results,
-                advancedRefs,
-                diagnostics,
-              }),
+            run.failure(
+              normalizeError(
+                errorSignSpacesNotSigned({
+                  summary: signSummary(spaces),
+                  spaces: results,
+                  advancedRefs,
+                  diagnostics,
+                }),
+              ),
             ),
           );
         }
@@ -858,8 +885,18 @@ export function createDbSignCommand(
           summary: signSummary(spaces),
           spaces: spaces.filter(isSigned),
           advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
+          removedSignatures: signed.value.removedSignatures,
+          signaturesNotRemoved: signed.value.signaturesNotRemoved,
         };
-        const output: DbSignOutput = { spaces: results.map(signedSpaceOf), advancedRefs };
+        const output: DbSignOutput = {
+          spaces: results.map(signedSpaceOf),
+          advancedRefs,
+          ...ifDefined('removedSignatures', leftoverSignaturesOf(signed.value.removedSignatures)),
+          ...ifDefined(
+            'signaturesNotRemoved',
+            signaturesNotRemovedOf(signed.value.signaturesNotRemoved),
+          ),
+        };
         return ok(
           ctx.present(
             {
@@ -867,6 +904,8 @@ export function createDbSignCommand(
               ...(diagnostics.length === 0 ? {} : { diagnostics }),
             },
             signPresentations({
+              invocation: cliInvocation(ctx, args.flags.db),
+              configuredExtensionIds: configuredExtensionIdsOf(ctx.config.extensions),
               document,
               output,
               advanced: advancement === null ? null : advanced,
@@ -876,7 +915,9 @@ export function createDbSignCommand(
         );
       } catch (error) {
         return notOk(
-          verificationThrow({ error, commandLine: 'db sign', connection: dbConnection }),
+          run.failure(
+            verificationThrow({ error, commandLine: 'db sign', connection: dbConnection }),
+          ),
         );
       } finally {
         await closeQuietly(client);

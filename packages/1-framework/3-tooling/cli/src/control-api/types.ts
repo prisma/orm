@@ -24,6 +24,8 @@ import type {
   FailedConversion,
   FailedTypeChange,
   KeepDataEdit,
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationAccessChange,
   MigrationDataLoss,
   MigrationOperationSubject,
@@ -478,6 +480,12 @@ export interface PerSpaceExecutionEntry {
   };
 }
 
+/** A leftover signature a command was to remove and did not: why, and what to run next. */
+export interface SignatureNotRemovedReport extends LeftoverSignatureNotRemoved {
+  /** `db-sign` when the write that ran never removes such signatures, so \`db sign\` is what removes it; `db-verify` when it may be gone or changed, so \`db verify\` tells whether it is still there. */
+  readonly next: NonExhaustive<'db-sign' | 'db-verify'>;
+}
+
 /**
  * Successful dbInit result.
  */
@@ -518,6 +526,12 @@ export interface DbInitSuccess {
    * See {@link PerSpaceExecutionEntry}.
    */
   readonly perSpace?: ReadonlyArray<PerSpaceExecutionEntry>;
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'apply'` only: such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
+  /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. Present only when there are some. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
   readonly summary: string;
 }
 
@@ -601,6 +615,12 @@ export interface DbUpdateSuccess
   readonly databasePoliciesUpdated?: readonly DatabasePolicyDifference[];
   /** The data protection settings at their `permitted` level, so an apply asks nothing about the operations they cover. Present only when some are. */
   readonly permitted?: readonly DataProtectionKey[];
+  /** `mode: 'apply'` only: the signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** `mode: 'apply'` only: such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
+  /** `mode: 'plan'` only: the signatures of spaces the project no longer has that an apply would remove. Present only when there are some. */
+  readonly signaturesToRemove?: readonly LeftoverSignature[];
 }
 
 /**
@@ -821,12 +841,6 @@ export interface MigrateRanEntry {
 }
 
 /**
- * Successful migrate result. Carries both the top-level fields
- * (`signatureHash` is the **app space's** post-migrate signature) and the
- * per-space breakdown (`perSpace` — signatures / operations in canonical
- * schedule order).
- */
-/**
  * Path-decision summary for the **app space** post-migrate. Surfaced
  * at the top level (and consumed by the cli-journeys suite, which
  * inspects `requiredInvariants`/`satisfiedInvariants`/
@@ -852,9 +866,13 @@ export interface MigratePathDecision {
   }[];
 }
 
+/**
+ * Successful migrate result: the application space's signature after the run, and the per-space breakdown (`perSpace`, in canonical schedule order).
+ */
 export interface MigrateSuccess {
   readonly migrationsApplied: number;
-  readonly signatureHash: string;
+  /** The application space's contract signature after the run, as `perSpace[].signature` names each space's. */
+  readonly signature: { readonly storageHash: string };
   readonly applied: readonly MigrateRanEntry[];
   readonly summary: string;
   /**
@@ -872,6 +890,10 @@ export interface MigrateSuccess {
   readonly pathDecision?: MigratePathDecision;
   /** The settings the run recorded as the database's policies, with the values they replaced. Present only when it recorded some. */
   readonly databasePoliciesUpdated?: readonly DatabasePolicyDifference[];
+  /** The signatures of spaces the project no longer has that the run removed. Present only when it removed some. */
+  readonly removedSignatures?: readonly LeftoverSignature[];
+  /** Such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
+  readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
 }
 
 /** The result of `db migrate`: a failure is the structured error the command reports. */
@@ -954,6 +976,14 @@ export interface ContractEmitResult {
   };
   /** Each file or directory written under the migrations directory for a composed extension pack's space, with that space's id. Empty when nothing there changed or the contract went to an output path of its own. */
   readonly pinnedFiles: readonly { readonly spaceId: string; readonly path: string }[];
+  /** Each pinned folder under the migrations directory that emit removed, because no configured extension has its space any more. Empty with an output path of its own. */
+  readonly removedSpaceFolders: readonly { readonly spaceId: string; readonly path: string }[];
+  /** Such folders emit could not remove, with the reason; emitting again removes them. */
+  readonly spaceFoldersNotRemoved: readonly {
+    readonly spaceId: string;
+    readonly path: string;
+    readonly reason: string;
+  }[];
   /** The snapshot of this contract, when `updateSnapshotProfile` gave it the emitted profile in place of another. */
   readonly rewrittenSnapshot?: RewrittenSnapshot;
   /** The snapshot of this contract, when `updateSnapshotProfile` could not tell its profile or could not give it the emitted one. */

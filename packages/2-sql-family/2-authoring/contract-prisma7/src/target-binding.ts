@@ -36,7 +36,7 @@ export interface Prisma7DatabaseExtensions {
   readonly previewFeature: string;
   /** The entity kind the target registers for a database extension. */
   readonly entityKind: string;
-  /** The extensions an extension pack declares, by name, with that pack; a datasource `extensions` entry and a `@db.*` type the extension provides are both read through it. */
+  /** For each extension whose column types an extension pack provides, that pack; a `@db.*` type the extension provides is read through it. */
   readonly packs: Readonly<Record<string, Prisma7ExtensionPack>>;
 }
 

@@ -89,17 +89,9 @@ withTempDir(({ createTempDir }) => {
               missingMigrations: [deleted],
             },
           });
+          const { summary, why, nextActions, meta } = errorOf(drift);
           expect(engineDiagnostics(status)).toMatchObject([
-            {
-              code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-              nextActions: [
-                {
-                  kind: 'user-choice',
-                  label:
-                    "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again",
-                },
-              ],
-            },
+            { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', summary, why, nextActions, meta },
           ]);
         });
       },

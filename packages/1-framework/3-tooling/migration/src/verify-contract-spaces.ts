@@ -1,8 +1,10 @@
+import { statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { join } from 'pathe';
+import type { ContractSignatureRecordLike } from './aggregate/signature-types';
 import { MANIFEST_FILE } from './io';
-import { APP_SPACE_ID, RESERVED_SPACE_SUBDIR_NAMES } from './space-layout';
+import { APP_SPACE_ID, RESERVED_SPACE_SUBDIR_NAMES, SPACE_REFS_DIRNAME } from './space-layout';
 
 function hasErrnoCode(error: unknown, code: string): boolean {
   return error instanceof Error && (error as { code?: string }).code === code;
@@ -66,22 +68,24 @@ export async function listContractSpaceDirectories(
 }
 
 /**
+ * Whether `migrations/<spaceId>/` holds `refs/head.json`, as the folders `contract emit` writes for an extension's space do. Emit removes such a folder once no configured extension has the space, and never any other, so advice that names `contract emit` for a leftover folder asks this too.
+ */
+export function isPinnedSpaceFolder(projectMigrationsDir: string, spaceId: string): boolean {
+  try {
+    return statSync(join(projectMigrationsDir, spaceId, SPACE_REFS_DIRNAME, 'head.json')).isFile();
+  } catch (error) {
+    if (hasErrnoCode(error, 'ENOENT') || hasErrnoCode(error, 'ENOTDIR')) return false;
+    throw error;
+  }
+}
+
+/**
  * On-disk head value (`(hash, invariants)`) for one contract space.
  * The verifier compares this against the signature row for the same space
  * to detect drift between the user-emitted artifacts and the live DB
  * signature.
  */
 export interface ContractSpaceHeadRecord {
-  readonly hash: string;
-  readonly invariants: readonly string[];
-}
-
-/**
- * Signature row read from the target's signature store (one per `space`).
- * Caller resolves these via the family runtime's signature reader before
- * invoking {@link verifyContractSpaces}.
- */
-export interface SpaceSignatureRecord {
   readonly hash: string;
   readonly invariants: readonly string[];
 }
@@ -115,7 +119,7 @@ export interface VerifyContractSpacesInputs {
   /**
    * Signature rows keyed by `space`, read from the target's signature store.
    */
-  readonly signatureRowsBySpace: ReadonlyMap<string, SpaceSignatureRecord>;
+  readonly signatureRowsBySpace: ReadonlyMap<string, ContractSignatureRecordLike>;
 
   /** Where the target keeps the signatures, as the remediation names it: the target's `signatureLocation`. */
   readonly signatureLocation: string;
@@ -212,13 +216,13 @@ export function verifyContractSpaces(
       continue;
     }
 
-    if (head.hash !== signature.hash) {
+    if (head.hash !== signature.storageHash) {
       violations.push({
         kind: 'hashMismatch',
         spaceId,
         priorHeadHash: head.hash,
-        signatureHash: signature.hash,
-        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.hash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
+        signatureHash: signature.storageHash,
+        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.storageHash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
       });
       continue;
     }

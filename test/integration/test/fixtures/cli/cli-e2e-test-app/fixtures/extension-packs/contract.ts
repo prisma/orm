@@ -1,10 +1,12 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import {
   defineContract,
+  extension,
   field,
   model,
   postgres18,
   postgresDriver,
+  unbound,
 } from '@internal/postgres/contract-builder';
 
 export const contract = defineContract({
@@ -17,4 +19,5 @@ export const contract = defineContract({
       },
     }).sql({ table: 'user' }),
   },
+  entities: [extension('vector', { namespace: unbound })],
 });

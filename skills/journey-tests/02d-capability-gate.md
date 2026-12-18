@@ -18,6 +18,7 @@ capabilities {
   db.forNoKeyUpdate
   db.forShare
   db.forUpdate
+  db.fullJoin
   db.insertOnConflictSkip
   db.insertOnConflictTarget
   db.insertOnConflictWithoutTarget
@@ -28,6 +29,7 @@ capabilities {
   db.lockOf
   db.lockSkipLocked
   db.outerReferencesInDerivedTables
+  db.rightJoin
   db.scalarList
 }
 ```

@@ -29,6 +29,8 @@ import type { MigrationCommandResult, PlannedSubjectJson } from '../../utils/for
 import {
   everyValueOf,
   type KnownCases,
+  leftoverSignatureOutput,
+  leftoverSignaturesOf,
   migrationEndsOf,
   migrationOutput,
   openSet,
@@ -38,6 +40,8 @@ import {
   policyDifferenceOf,
   policyDifferenceOutput,
   previewOutput,
+  signatureNotRemovedOutput,
+  signaturesNotRemovedOf,
   type TargetOutput,
   targetOutput,
 } from './shapes';
@@ -224,6 +228,21 @@ const dbRunFields = {
   'databasePoliciesUpdated?': policyDifferenceOutput.array(),
   'perSpace?': perSpaceOutput.array(),
   'advancedRef?': advancedRefOutput,
+  'removedSignatures?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the run removed; in `apply` mode only',
+    ),
+  'signaturesNotRemoved?': signatureNotRemovedOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the run was to remove and did not; the next command that writes signatures removes them. In `apply` mode only',
+    ),
+  'signaturesToRemove?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that an apply would remove; in `plan` mode only',
+    ),
 } as const;
 
 export const dbInitOutput = type(dbRunFields);
@@ -287,6 +306,21 @@ export const dbMigrateOutput = type({
   },
   'advancedRef?': advancedRefOutput,
   'databasePoliciesUpdated?': policyDifferenceOutput.array(),
+  'removedSignatures?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the run removed; in `apply` mode only',
+    ),
+  'signaturesNotRemoved?': signatureNotRemovedOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that the run was to remove and did not; the next command that writes signatures removes them. In `apply` mode only',
+    ),
+  'signaturesToRemove?': leftoverSignatureOutput
+    .array()
+    .describe(
+      'Signatures of spaces the project no longer has that an apply would remove; in `plan` mode, when the dry run read the database',
+    ),
 });
 export type DbMigrateOutput = typeof dbMigrateOutput.infer;
 
@@ -325,6 +359,9 @@ export function dbRunOutputOf(
     ),
     ...ifDefined('perSpace', result.perSpace?.map(perSpaceOf)),
     ...ifDefined('advancedRef', refOf(result.advancedRef ?? result.plannedAdvanceRef)),
+    ...ifDefined('removedSignatures', leftoverSignaturesOf(result.removedSignatures)),
+    ...ifDefined('signaturesNotRemoved', signaturesNotRemovedOf(result.signaturesNotRemoved)),
+    ...ifDefined('signaturesToRemove', leftoverSignaturesOf(result.signaturesToRemove)),
     ...ifDefined(
       'changedStorageEntities',
       result.changedStorageEntities?.map(changedStorageEntityOf),
@@ -551,6 +588,9 @@ export function dbMigrateOutputOf(inputs: {
   readonly advancedRef: { readonly name: string; readonly hash: string } | null | undefined;
   readonly signatureHash?: string;
   readonly databasePoliciesUpdated?: MigrateSuccess['databasePoliciesUpdated'];
+  readonly removedSignatures?: MigrateSuccess['removedSignatures'];
+  readonly signaturesNotRemoved?: MigrateSuccess['signaturesNotRemoved'];
+  readonly signaturesToRemove?: MigrateSuccess['removedSignatures'];
 }): DbMigrateOutput {
   return {
     mode: inputs.mode,
@@ -569,6 +609,9 @@ export function dbMigrateOutputOf(inputs: {
       'databasePoliciesUpdated',
       inputs.databasePoliciesUpdated?.map(policyDifferenceOf),
     ),
+    ...ifDefined('removedSignatures', leftoverSignaturesOf(inputs.removedSignatures)),
+    ...ifDefined('signaturesNotRemoved', signaturesNotRemovedOf(inputs.signaturesNotRemoved)),
+    ...ifDefined('signaturesToRemove', leftoverSignaturesOf(inputs.signaturesToRemove)),
   };
 }
 
@@ -582,7 +625,9 @@ export function dbMigrateApplyOutputOf(
     perSpace: success.perSpace,
     pathDecision: success.pathDecision,
     advancedRef,
-    signatureHash: success.signatureHash,
+    signatureHash: success.signature.storageHash,
     databasePoliciesUpdated: success.databasePoliciesUpdated,
+    removedSignatures: success.removedSignatures,
+    signaturesNotRemoved: success.signaturesNotRemoved,
   });
 }

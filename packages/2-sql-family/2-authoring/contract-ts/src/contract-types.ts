@@ -676,10 +676,10 @@ type IsOtherSpaceTarget<State> = State extends { readonly __targetSpaceId?: infe
     : true
   : false;
 
-// A relation to a model in another contract space keeps the general type, whatever the target's name.
+// A relation into another contract space only declares a foreign key; `never` keeps queries from following it, as in emitted contract types.
 type BuiltRelation<Definition, ModelName extends ModelNames<Definition>, State> =
   IsOtherSpaceTarget<State> extends true
-    ? ContractRelation
+    ? never
     : BuiltSameSpaceRelation<Definition, ModelName, State>;
 
 type BuiltSameSpaceRelation<
@@ -914,14 +914,41 @@ type IndexMethodOfSpec<Definition, ModelName extends ModelNames<Definition>, Spe
         }
     : Record<never, never>);
 
+type IsExpressionIndex<Constraint> = [Constraint] extends [{ readonly fields?: infer Fields }]
+  ? [Present<Fields>] extends [never]
+    ? true
+    : false
+  : true;
+
+type BuiltIndexElements<Definition, ModelName extends ModelNames<Definition>, Constraint> =
+  IsExpressionIndex<Constraint> extends true
+    ? { readonly expression: string }
+    : { readonly columns: IndexColumns<Definition, ModelName, Constraint> };
+
+type IndexUnique<Constraint> = [IndexSpecOfConstraint<Constraint>] extends [never]
+  ? boolean
+  : IndexSpecOfConstraint<Constraint> extends { readonly unique: infer Unique }
+    ? [Unique] extends [true]
+      ? true
+      : [Unique] extends [false | undefined]
+        ? false
+        : boolean
+    : boolean;
+
+type IndexPredicate<Constraint> =
+  IndexSpecOfConstraint<Constraint> extends { readonly partial: true }
+    ? { readonly where: string }
+    : Record<never, never>;
+
 type BuiltDeclaredIndexOf<
   Definition,
   ModelName extends ModelNames<Definition>,
   Constraint,
-> = IndexNaming<Definition, ModelName, Constraint> & {
-  readonly columns: IndexColumns<Definition, ModelName, Constraint>;
-  readonly unique: boolean;
-} & IndexMethod<Definition, ModelName, Constraint>;
+> = IndexNaming<Definition, ModelName, Constraint> &
+  BuiltIndexElements<Definition, ModelName, Constraint> & {
+    readonly unique: IndexUnique<Constraint>;
+  } & IndexPredicate<Constraint> &
+  IndexMethod<Definition, ModelName, Constraint>;
 
 type BuiltDeclaredIndexesOf<
   Definition,

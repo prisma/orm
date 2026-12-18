@@ -2,14 +2,14 @@
 
 Geospatial data for Prisma 8 on PostgreSQL, powered by [PostGIS](https://postgis.net).
 
-Model points, lines, and polygons as first-class columns, query them with a type-safe DSL (`distance`, `containment`, `intersection`, `bounding-box`), and let the framework handle the wire format, SRID metadata, and `CREATE EXTENSION postgis` for you.
+Model points, lines, and polygons as first-class columns, query them with a type-safe DSL (`distance`, `containment`, `intersection`, `bounding-box`), and let the framework handle the wire format and SRID metadata. Your contract declares the `postgis` extension, and the planner creates it.
 
 ## What you get
 
 - **`Geometry` column type** — store Points, LineStrings, Polygons, and their Multi-\* variants as a single `geometry` column. Optional SRID parameter (e.g. `Geometry(4326)` for WGS84 lng/lat) flows through to `contract.d.ts` and DDL.
 - **GeoJSON-shaped runtime values** — read and write geometries as plain `{ type, coordinates }` objects. No PostGIS-specific client APIs to learn.
 - **Seven query operations** on geometry columns: `distance`, `distanceSphere`, `dwithin`, `contains`, `within`, `intersects`, `intersectsBbox`.
-- **Automatic `CREATE EXTENSION`** — the pack's contract declares the `postgis` extension, so `prisma db init` and `prisma db migrate` create it if it is missing, and `prisma db sign` adopts a database that already has it in any schema on the connection's search path, such as a Supabase project's `extensions` schema.
+- **`CREATE EXTENSION` from your contract** — declare `postgis` in your contract and `prisma db init` and `prisma db migrate` create it before the tables that use `geometry`; `prisma db sign` and `prisma db verify` check it is where the contract says.
 - **Both authoring paths** — works with PSL schemas and the TypeScript contract builder.
 
 ## Prerequisites
@@ -38,7 +38,7 @@ export default defineConfig({
 });
 ```
 
-**2. Declare a geometry column in your schema (PSL):**
+**2. Declare the extension and a geometry column in your schema (PSL):**
 
 ```prisma
 // use prisma-8
@@ -47,6 +47,8 @@ capabilities {
   +postgres18
   +postgresDriver
 }
+
+extension postgis {}
 
 types {
   WgsGeometry = postgis.Geometry(4326)
@@ -65,6 +67,22 @@ model Cafe {
 ```bash
 pnpm prisma contract emit   # generates contract.json + contract.d.ts
 pnpm prisma db init         # CREATE EXTENSION postgis + CREATE TABLE
+```
+
+The package brings the `geometry` type; your contract declares the PostgreSQL extension. Choose where the extension goes:
+
+- `extension postgis {}` puts it in schema `public`, which is on the default search path.
+- `namespace extensions { extension postgis {} }` puts it in schema `extensions`. This works when `extensions` is already on the search path of the connections that run migrations and queries, as it is on Supabase. Otherwise a migration that creates a column of its type fails with `type "geometry" does not exist`; declare the extension at the top level instead.
+- `namespace unbound { extension postgis {} }` lets PostgreSQL pick the schema: the first one on the search path. Verification accepts it in any schema on the search path except Prisma's own. If your database role is named `prisma`, that first schema is Prisma's own schema `prisma`, which Prisma refuses, and the command rolls back; such a project names a schema instead.
+
+In a TypeScript contract, list the declaration in `entities`:
+
+```typescript
+import { extension, unbound } from '@prisma/orm-postgres/contract-builder';
+
+// entities: [extension('postgis')]                              schema public
+// entities: [extension('postgis', { namespace: 'extensions' })] schema extensions
+// entities: [extension('postgis', { namespace: unbound })]      wherever the search path finds it
 ```
 
 **4. Wire the extension into the runtime:**

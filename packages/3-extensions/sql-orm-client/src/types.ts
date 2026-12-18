@@ -129,6 +129,8 @@ export interface CollectionState {
   readonly limit: LimitOffsetValue | undefined;
   readonly offset: LimitOffsetValue | undefined;
   readonly variantValue: string | undefined;
+  /** The discriminator filter `variant()` added to `filters`, which the contract implies, apart from the caller's own filters. */
+  readonly variantFilter: AnyExpression | undefined;
   readonly locking: ReadonlyArray<LockingClause> | undefined;
 }
 
@@ -145,6 +147,7 @@ export function emptyState(tables: CollectionTables): CollectionState {
     limit: undefined,
     offset: undefined,
     variantValue: undefined,
+    variantFilter: undefined,
     locking: undefined,
   };
 }
@@ -1515,17 +1518,50 @@ export type ShorthandWhereFilter<
   ModelName extends string,
 > = Partial<{
   [K in keyof DefaultModelInputRow<TContract, ModelName, NsId> & string]:
-    | DefaultModelInputRow<TContract, ModelName, NsId>[K]
-    | ('equality' extends FieldTraits<TContract, ModelName, K, NsId>
-        ? Expression<{
-            codecId: FieldCodecId<TContract, ModelName, K, NsId>;
-            nullable: boolean;
-            many?: never;
-          }>
+    | (ShorthandComparesForEquality<TContract, ModelName, K, NsId> extends true
+        ?
+            | DefaultModelInputRow<TContract, ModelName, NsId>[K]
+            | Expression<{
+                codecId: FieldCodecId<TContract, ModelName, K, NsId>;
+                nullable: boolean;
+                many?: never;
+              }>
         : never)
     | null
     | undefined;
 }>;
+
+/**
+ * Whether shorthand `where` may compare the field for equality, as the runtime check in `filters.ts` decides: a scalar field whose codec has the `equality` trait. A field or codec the types cannot resolve answers `true`, and the runtime check decides.
+ */
+type ShorthandComparesForEquality<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  FieldName extends string,
+  NsId extends string,
+> =
+  ModelFieldDef<TContract, ModelName, FieldName, NsId> extends {
+    readonly type: { readonly kind: infer Kind };
+  }
+    ? 'scalar' extends Kind
+      ? CodecComparesForEquality<TContract, ModelName, FieldName, NsId>
+      : false
+    : CodecComparesForEquality<TContract, ModelName, FieldName, NsId>;
+
+type CodecComparesForEquality<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  FieldName extends string,
+  NsId extends string,
+> = [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [never]
+  ? true
+  : [FieldCodecId<TContract, ModelName, FieldName, NsId>] extends [
+        keyof ExtractCodecTypes<TContract>,
+      ]
+    ? 'equality' extends FieldTraits<TContract, ModelName, FieldName, NsId>
+      ? true
+      : false
+    : true;
 
 // Read by the facet resolution path so same-named models across namespaces
 // resolve to each namespace's own model.
@@ -2180,6 +2216,68 @@ export type UniqueConstraintCriterion<
       : never
     : never;
 
+type UniqueIndexColumnName<Column> = Column extends string
+  ? Column
+  : Column extends { readonly name: infer Name extends string }
+    ? Name
+    : never;
+
+type UniqueIndexConstraintColumns<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  ModelStorageTableDef<TContract, ModelName, NsId> extends {
+    readonly indexes: infer Indexes;
+  }
+    ? Indexes extends ReadonlyArray<infer Index>
+      ? Index extends {
+          readonly unique: true;
+          readonly columns: infer Columns extends readonly unknown[];
+        }
+        ? Index extends { readonly where: string }
+          ? never
+          : { readonly [I in keyof Columns]: UniqueIndexColumnName<Columns[I]> }
+        : never
+      : never
+    : never;
+
+type ConflictTargetColumnsUnion<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> =
+  | ConstraintColumnsUnion<TContract, ModelName, NsId>
+  | UniqueIndexConstraintColumns<TContract, ModelName, NsId>;
+
+type FieldNamesOfColumns<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  Columns extends string,
+  NsId extends string = never,
+> = Columns extends unknown ? FieldNameForColumn<TContract, ModelName, Columns, NsId> : never;
+
+type KeyFieldSlots<Columns extends readonly string[], Fields extends string> = {
+  readonly [I in keyof Columns]: Fields;
+};
+
+/**
+ * One list per conflict target of the model, the primary key, a unique constraint or a unique index over plain columns with no condition: as many slots as the key has fields, each one of its fields, so its fields fit in any order. A repeated field fits the type and is refused when the call runs. A list of any field names when the contract's type does not name the keys.
+ */
+export type UniqueKeyFieldList<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string = never,
+> = [ConflictTargetColumnsUnion<TContract, ModelName, NsId>] extends [never]
+  ? readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[]
+  : ConflictTargetColumnsUnion<TContract, ModelName, NsId> extends infer Columns
+    ? Columns extends readonly string[]
+      ? string extends Columns[number]
+        ? readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[]
+        : KeyFieldSlots<Columns, FieldNamesOfColumns<TContract, ModelName, Columns[number], NsId>>
+      : never
+    : never;
+
 type RelationConnectCriterion<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -2197,7 +2295,7 @@ export interface NestedCreateOptions<
   NsId extends string = never,
 > {
   readonly onConflict: ConflictAction;
-  readonly conflictOn?: readonly (keyof DefaultModelRow<TContract, ModelName, NsId> & string)[];
+  readonly conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>;
 }
 
 export interface RelationMutationCreate<
@@ -3179,10 +3277,7 @@ export type RelationNames<
 > = (string extends keyof RelationsOf<TContract, ModelName, NsId>
   ? never
   : {
-      // Filter out relation keys whose type is `never` — those are cross-space
-      // relations (Option B): declared in the contract but non-navigable via
-      // `include`. Emitting the relation as `never` in the `.d.ts` and
-      // excluding it here makes `include('relName')` a compile error.
+      // A relation typed `never` points into another contract space, which queries cannot follow (ADR 226).
       [K in keyof RelationsOf<TContract, ModelName, NsId>]: RelationsOf<
         TContract,
         ModelName,

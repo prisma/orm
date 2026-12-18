@@ -45,7 +45,7 @@ describe('integration/contract that does not require insertOnConflictTarget', ()
           users.select('id', 'name').upsert({
             create: { id: 2, name: 'Alice', email: 'alice@example.com', invitedById: null },
             update: { name: 'Alice Updated' },
-            conflictOn: { email: 'alice@example.com' },
+            conflictOn: ['email'],
           }),
         ).rejects.toThrow(missingConflictTarget('upsert()'));
 

@@ -7,6 +7,7 @@ import type { CliStructuredError } from '@internal/errors/control';
 import {
   errorDatabasePoliciesReadFailed,
   parseSignatureRowSafely,
+  withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import {
@@ -58,6 +59,7 @@ import type {
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
+  DeleteAst,
   encodeLiteralDefault,
   isDdlNode,
   type LiteralDefaultColumn,
@@ -382,11 +384,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', signatureLocation: SQLITE_LEDGER_TABLE };
-    return withSignatureReadErrorHandling(
-      () => this.readLedgerResult(driver, space),
-      ledgerContext,
-    );
+    return withLedgerReadErrorHandling(() => this.readLedgerResult(driver, space), {
+      space,
+      ledgerLocation: SQLITE_LEDGER_TABLE,
+    });
   }
 
   private async readLedgerResult(
@@ -524,6 +525,18 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
       await this.recordDatabasePolicies(driver, destination.databasePolicies);
     }
     return true;
+  }
+
+  async deleteSignature(
+    driver: SqlControlDriverInstance<'sqlite'>,
+    space: string,
+    storageHash: string,
+  ): Promise<boolean> {
+    const query = DeleteAst.from(signatures.source)
+      .withWhere(signatures.space.eq(space).and(signatures.core_hash.eq(storageHash)).ast)
+      .withReturning([signatures.space.toProjectionItem()]);
+    const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
+    return rows.length > 0;
   }
 
   /** The database's policies are the one row of `prisma_config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */

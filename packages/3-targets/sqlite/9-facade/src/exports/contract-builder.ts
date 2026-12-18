@@ -36,7 +36,7 @@ export type {
   SameCodecIds,
 } from '@internal/sql-relational-core/query-operations';
 export type { Temporal } from 'temporal-spec';
-export { sqlite3_38, sqliteDriver } from '../contract/contract-capabilities';
+export { sqlite3_38, sqlite3_39, sqliteDriver } from '../contract/contract-capabilities';
 export { defineContract } from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';
 export { field, type } from '../contract/field';

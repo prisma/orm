@@ -331,14 +331,22 @@ describe('isolation across Supabase roots and user roles', () => {
     ]);
   });
 
-  it('keeps implicit activity starts on both actual root scopes free of callback defaults', async () => {
+  it('keeps implicit activity starts on both roots free of callback defaults', async () => {
     const original = roleRuntime.roleScope;
     const scopes: ReturnType<typeof original>[] = [];
-    const capture = vi.spyOn(roleRuntime, 'roleScope').mockImplementation((...args) => {
+    const captureScopes = vi.spyOn(roleRuntime, 'roleScope').mockImplementation((...args) => {
       const scope = original(...args);
       scopes.push(scope);
       return scope;
     });
+    const runtimes = new Set<roleRuntime.SupabaseRuntimeImpl>();
+    const originalQuery = roleRuntime.SupabaseRuntimeImpl.prototype.query;
+    const captureRuntime = vi
+      .spyOn(roleRuntime.SupabaseRuntimeImpl.prototype, 'query')
+      .mockImplementation(function (this: roleRuntime.SupabaseRuntimeImpl, ...args) {
+        runtimes.add(this);
+        return originalQuery.apply(this, args);
+      });
     try {
       await using db = await supabase({
         contract,
@@ -347,13 +355,17 @@ describe('isolation across Supabase roots and user roles', () => {
         verifyContractSignature: false,
         transactionOptions: { isolationLevel: 'Serializable', timeout: 1 },
       });
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const service = db.asServiceRole();
       expect('transaction' in service.supabase).toBe(false);
-      expect(scopes).toHaveLength(2);
-      for (const scope of scopes) {
+      expect(scopes).toHaveLength(1);
+      await service.supabase.query(service.supabase.sql.auth.users.select('id').build()).toArray();
+      expect(runtimes.size).toBe(1);
+      const [adminRuntime] = runtimes;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+
+      const runImplicitTransaction = async (target: Parameters<typeof startActivityOn>[0]) => {
         recorded.statements.length = 0;
-        const activity = await startActivityOn(scope, {
+        const activity = await startActivityOn(target, {
           kind: 'test-call',
           contentHash: async () => 'test',
         });
@@ -362,10 +374,20 @@ describe('isolation across Supabase roots and user roles', () => {
           expect(vi.getTimerCount()).toBe(0);
         });
         await activity.end({ outcome: 'succeeded' });
-        expect(recorded.statements).toEqual(underRole('service_role', [['BEGIN'], ['COMMIT']]));
-      }
+        return recorded.statements.map(({ text }) => text);
+      };
+
+      const appStatements = await runImplicitTransaction(scopes[0] as (typeof scopes)[number]);
+      const adminStatements = await runImplicitTransaction(
+        adminRuntime as roleRuntime.SupabaseRuntimeImpl,
+      );
+      expect({ appStatements, adminStatements }).toEqual({
+        appStatements: underRole('service_role', [['BEGIN'], ['COMMIT']]).map(({ text }) => text),
+        adminStatements: ['BEGIN', 'COMMIT'],
+      });
     } finally {
-      capture.mockRestore();
+      captureScopes.mockRestore();
+      captureRuntime.mockRestore();
     }
   });
 });

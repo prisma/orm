@@ -12,11 +12,16 @@ import {
   TableSource,
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
+import { createSqlParamRefMutator } from '@internal/sql-relational-core/middleware';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { lints } from '../src/middleware/lints';
-import type { SqlMiddlewareContext } from '../src/middleware/sql-middleware';
+import type { SqlMiddleware, SqlMiddlewareContext } from '../src/middleware/sql-middleware';
+
+function beforeEncode(mw: SqlMiddleware, plan: SqlExecutionPlan, ctx: SqlMiddlewareContext) {
+  return mw.beforeEncode?.(plan, ctx, createSqlParamRefMutator(plan));
+}
 
 function createMiddlewareContext(): SqlMiddlewareContext {
   return {
@@ -65,7 +70,7 @@ describe('lints middleware', () => {
       const mw = lints();
       const ctx = createMiddlewareContext();
 
-      await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+      await expect(beforeEncode(mw, plan, ctx)).rejects.toMatchObject({
         code: 'LINT.DELETE_WITHOUT_WHERE',
         details: { table: 'user' },
       });
@@ -84,7 +89,7 @@ describe('lints middleware', () => {
       const mw = lints();
       const ctx = createMiddlewareContext();
 
-      await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+      await expect(beforeEncode(mw, plan, ctx)).rejects.toMatchObject({
         code: 'LINT.UPDATE_WITHOUT_WHERE',
         details: { table: 'user' },
       });
@@ -102,7 +107,7 @@ describe('lints middleware', () => {
       const mw = lints();
       const ctx = createMiddlewareContext();
 
-      await mw.beforeEncode?.(plan, ctx);
+      await beforeEncode(mw, plan, ctx);
       expect(ctx.log.warn).toHaveBeenCalledWith(
         expect.objectContaining({ code: 'LINT.NO_LIMIT', details: { table: 'user' } }),
       );
@@ -127,7 +132,7 @@ describe('lints middleware', () => {
       const mw = lints();
       const ctx = createMiddlewareContext();
 
-      await mw.beforeEncode?.(plan, ctx);
+      await beforeEncode(mw, plan, ctx);
       expect(ctx.log.warn).toHaveBeenCalledWith(
         expect.objectContaining({
           code: 'LINT.NO_LIMIT',
@@ -162,8 +167,8 @@ describe('lints middleware', () => {
       const mw = lints();
       const ctx = createMiddlewareContext();
 
-      await mw.beforeEncode?.(selectPlan, ctx);
-      await mw.beforeEncode?.(updatePlan, ctx);
+      await beforeEncode(mw, selectPlan, ctx);
+      await beforeEncode(mw, updatePlan, ctx);
       expect(ctx.log.warn).not.toHaveBeenCalled();
     },
     timeouts.default,
@@ -213,7 +218,7 @@ describe('lints middleware', () => {
         const mw = lints({ severities });
         const ctx = createMiddlewareContext();
         const wantsError = Object.values(severities)[0] === 'error';
-        const promise = mw.beforeEncode?.(plan(), ctx);
+        const promise = beforeEncode(mw, plan(), ctx);
         if (wantsError) {
           await expect(promise).rejects.toMatchObject({ code });
         } else {
@@ -235,7 +240,7 @@ describe('lints middleware', () => {
       const mw = lints({ severities: { deleteWithoutWhere: 'warn' } });
       const ctx = createMiddlewareContext();
 
-      await mw.beforeEncode?.(createPlan({ ast }), ctx);
+      await beforeEncode(mw, createPlan({ ast }), ctx);
       expect(ctx.log.warn).toHaveBeenCalledWith(
         expect.objectContaining({ code: 'LINT.SELECT_STAR' }),
       );
@@ -250,7 +255,7 @@ describe('lints middleware', () => {
       const mw = lints();
       const ctx = createMiddlewareContext();
 
-      await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+      await expect(beforeEncode(mw, plan, ctx)).rejects.toMatchObject({
         code: 'LINT.SELECT_STAR',
       });
     },
@@ -264,7 +269,7 @@ describe('lints middleware', () => {
       const mw = lints({ severities: { selectStar: 'warn' } });
       const ctx = createMiddlewareContext();
 
-      await mw.beforeEncode?.(plan, ctx);
+      await beforeEncode(mw, plan, ctx);
       expect(ctx.log.warn).toHaveBeenCalledWith(
         expect.objectContaining({ code: 'LINT.SELECT_STAR' }),
       );
@@ -284,7 +289,7 @@ describe('lints middleware', () => {
       const mw = lints();
       const ctx = createMiddlewareContext();
 
-      await expect(mw.beforeEncode?.(plan, ctx)).rejects.toMatchObject({
+      await expect(beforeEncode(mw, plan, ctx)).rejects.toMatchObject({
         code: 'LINT.SELECT_STAR',
       });
     },
@@ -298,7 +303,7 @@ describe('lints middleware', () => {
       const mw = lints({ fallbackWhenAstMissing: 'skip' });
       const ctx = createMiddlewareContext();
 
-      await mw.beforeEncode?.(plan, ctx);
+      await beforeEncode(mw, plan, ctx);
       expect(ctx.log.warn).not.toHaveBeenCalled();
     },
     timeouts.default,
