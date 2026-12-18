@@ -20,7 +20,11 @@ import {
   resolveTableForContract,
   storageTableForContract,
 } from './storage-resolution';
-import type { IncludeThroughDescriptor, RelationCardinalityTag } from './types';
+import type {
+  IncludeThroughDescriptor,
+  NestedCreateConflictAction,
+  RelationCardinalityTag,
+} from './types';
 
 type ModelStorageFields = Record<string, { column?: string }>;
 type ModelEntry = {
@@ -809,7 +813,14 @@ export function resolveUpsertConflictColumns(
   conflictOn: readonly string[] | undefined,
 ): string[] {
   if (conflictOn !== undefined) {
-    return resolveInsertConflictColumns(contract, namespaceId, modelName, 'upsert()', conflictOn);
+    return resolveInsertConflictColumns(
+      contract,
+      namespaceId,
+      modelName,
+      'upsert()',
+      conflictOn,
+      'update',
+    );
   }
   const tableName = resolveModelTableName(contract, namespaceId, modelName);
   const primaryKeyColumns =
@@ -1051,6 +1062,7 @@ export function resolveInsertConflictColumns(
   modelName: string,
   action: string,
   conflictOn: unknown,
+  onConflict: 'update' | NestedCreateConflictAction,
 ): string[] {
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   const tableName = resolveModelTableName(contract, namespaceId, modelName);
@@ -1076,7 +1088,7 @@ export function resolveInsertConflictColumns(
   if (conflictOn.length === 0) {
     throw ormError(
       'ORM.ARGUMENT_INVALID',
-      `${action} on model "${modelName}" takes no empty conflictOn. Leave conflictOn out to ${action === 'upsert()' ? 'resolve conflicts on the primary key' : 'skip on any unique key of the table'}, or name the fields of one key: ${keysText()}.`,
+      `${action} on model "${modelName}" takes no empty conflictOn. Leave conflictOn out to ${whenOmitted[onConflict]}, or name the fields of one key: ${keysText()}.`,
       { meta: { action, model: modelName, problem: 'conflict-on-empty' } },
     );
   }
@@ -1107,6 +1119,12 @@ export function resolveInsertConflictColumns(
   }
   return columns;
 }
+
+const whenOmitted = {
+  update: 'resolve conflicts on the primary key',
+  skip: 'skip on any unique key of the table',
+  connect: 'connect on the primary key',
+} as const satisfies Record<'update' | NestedCreateConflictAction, string>;
 
 function kindOf(value: unknown): string {
   if (value === null) return 'null';
