@@ -1363,6 +1363,9 @@
 ./components/control: interface SchemaVerifyResult, readonly required property ok: boolean
 ./components/control: interface SchemaViewCapable, required method toSchemaView(schema: TSchemaIR): CoreSchemaView
 ./components/control: interface SchemaViewCapable<TSchemaIR = unknown>
+./components/control: interface SignSpacesResult
+./components/control: interface SignSpacesResult, readonly required property outcomes: readonly SpaceSignOutcome[]
+./components/control: interface SignSpacesResult, readonly required property removedSignatures: readonly LeftoverSignature[]
 ./components/control: interface SourceDiagnostic
 ./components/control: interface SourceDiagnostic, readonly optional property data?: Readonly<Record<string, unknown>>
 ./components/control: interface SourceDiagnostic, readonly optional property span?: SourceSpan
@@ -1452,7 +1455,6 @@
 ./components/control: type SchemaLabelPartRole = NonExhaustive<'detail' | 'keyword' | 'name' | 'title'>
 ./components/control: type SchemaNodeRef = readonly { readonly nodeKind: string; readonly id: string; }[]
 ./components/control: type SchemaViewNodeKind = NonExhaustive<'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root'>
-./components/control: type SignSpacesResult = readonly SpaceSignOutcome[] & { readonly removedSignatures?: readonly LeftoverSignature[]; }
 ./components/control: type SpaceSignConflict = NonExhaustive<SpaceDatabasePoliciesConflict | SpaceSignatureHashConflict, 'reason'>
 ./components/control: type SpaceSignOutcome = NonExhaustive<SpaceSignConflict | SpaceSigned, 'status', 'space'>
 ./components/control: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: ContractSignatureHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: ContractSignatureHashes; readonly previous: ContractSignatureHashes; }
@@ -3259,6 +3261,9 @@
 ./components: interface SettledAggregateOverloads, readonly required property duplicates: readonly AggregateOverloadDuplicate<TDescriptor>[]
 ./components: interface SettledAggregateOverloads, readonly required property operations: ReadonlyMap<string, SettledAggregateOperation<TDescriptor>>
 ./components: interface SettledAggregateOverloads<TDescriptor extends AggregateDescriptor>
+./components: interface SignSpacesResult
+./components: interface SignSpacesResult, readonly required property outcomes: readonly SpaceSignOutcome[]
+./components: interface SignSpacesResult, readonly required property removedSignatures: readonly LeftoverSignature[]
 ./components: interface SignatureArgumentOutput, readonly optional property _out?: T
 ./components: interface SignatureArgumentOutput<T>
 ./components: interface SignatureOptionalArgument
@@ -3491,7 +3496,6 @@
 ./components: type SessionSettings = Readonly<Record<string, string>>
 ./components: type Shape<M, Spec extends ShapeSpec<M, Spec> = Record<never, never>> = ShapeOf<M, Spec>
 ./components: type ShapeSpec<M, Spec> = { readonly [K in keyof Spec]: K extends '+' ? Exclude<PlusNames<M, Spec>, keyof Spec> : K extends '-' ? ScalarNamesOf<M> : K extends RelationNamesOf<M> ? ShapeSpec<RelatedModel<M, K>, Spec[K]> : UnknownSpecKey<M, K>; }
-./components: type SignSpacesResult = readonly SpaceSignOutcome[] & { readonly removedSignatures?: readonly LeftoverSignature[]; }
 ./components: type SingleNamespaceView<TEntries, TBuiltinKinds extends string> = { readonly [K in TBuiltinKinds]-?: K extends keyof TEntries ? NonNullable<TEntries[K]> : Record<string, never>; } & { readonly entries: { readonly [K in Exclude<keyof TEntries, TBuiltinKinds | number | symbol> as string extends K ? never : K]: TEntries[K]; }; }
 ./components: type SpaceSignConflict = NonExhaustive<SpaceDatabasePoliciesConflict | SpaceSignatureHashConflict, 'reason'>
 ./components: type SpaceSignOutcome = NonExhaustive<SpaceSignConflict | SpaceSigned, 'status', 'space'>
