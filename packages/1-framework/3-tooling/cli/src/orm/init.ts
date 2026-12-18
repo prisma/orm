@@ -48,8 +48,10 @@ import { type ImportFromProject, importFromProject } from './project-modules';
 import {
   type LookUpRegistryKeywords,
   type LookUpRegistryPeers,
+  type LookUpReleaseVersion,
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
+  lookUpReleaseVersion,
 } from './registry-keywords';
 
 function targetPackageOf(target: TargetPackage): OrmInitOutput['targetPackage'] {
@@ -165,6 +167,7 @@ export interface InitCommandDependencies {
   readonly importFromProject: ImportFromProject;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
   readonly lookUpRegistryPeers: LookUpRegistryPeers;
+  readonly lookUpReleaseVersion: LookUpReleaseVersion;
 }
 
 export const createInitCommand = (injected: InitCommandDependencies) =>
@@ -256,6 +259,8 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             install: !args.flags.skipInstall,
             importFromProject: injected.importFromProject,
             lookUpRegistryKeywords: injected.lookUpRegistryKeywords,
+            lookUpReleaseVersion: injected.lookUpReleaseVersion,
+            cliVersion: ctx.cli.version,
             signal: ctx.signal,
           }),
           checkPrisma7Source: createPrisma7SourceCheck({
@@ -271,6 +276,13 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             signal: ctx.signal,
             readPublished: (name, spec, signal) =>
               injected.lookUpRegistryPeers(name, spec, { env: ctx.env, signal }),
+            facadeVersion: async (name, signal) => {
+              const release = await injected.lookUpReleaseVersion(name, ctx.cli.version, {
+                env: ctx.env,
+                signal,
+              });
+              return release.kind === 'found' ? release.version : undefined;
+            },
           }),
         });
       } catch (error) {
@@ -561,4 +573,5 @@ export const initCommand = createInitCommand({
   importFromProject,
   lookUpRegistryKeywords,
   lookUpRegistryPeers,
+  lookUpReleaseVersion,
 });

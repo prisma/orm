@@ -9,7 +9,11 @@ import { createInitCommand } from '../../src/orm/init';
 import { importFromProject } from '../../src/orm/project-modules';
 import { initWarnings } from '../helpers/init-warnings';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
-import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
+import {
+  noRegistryLookup,
+  noRegistryPeersLookup,
+  unknownRelease,
+} from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
 const FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project');
@@ -21,6 +25,7 @@ const commands: MountedTree = {
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
     lookUpRegistryPeers: noRegistryPeersLookup,
+    lookUpReleaseVersion: unknownRelease,
   }),
 };
 

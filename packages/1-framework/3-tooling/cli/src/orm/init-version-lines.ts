@@ -149,6 +149,12 @@ function semverOf(version: string): Semver | undefined {
   };
 }
 
+/** How two exact versions order, by semver precedence; `undefined` when either is not a version. */
+export function compareVersions(a: string, b: string): number | undefined {
+  const [left, right] = [semverOf(a), semverOf(b)];
+  return left === undefined || right === undefined ? undefined : compareSemver(left, right);
+}
+
 function compareSemver(a: Semver, b: Semver): number {
   const byNumber = a.major - b.major || a.minor - b.minor || a.patch - b.patch;
   if (byNumber !== 0) return byNumber;

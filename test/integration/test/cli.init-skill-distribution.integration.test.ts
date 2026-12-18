@@ -48,6 +48,8 @@ function initProject(...extraArgs: string[]): {
     {
       PATH: `${fakeBinDir}${pathDelimiter}${process.env['PATH'] ?? ''}`,
       TEST_FAKE_DLX_LOG: logPath,
+      // No registry answers, so init installs the database package by name and stays offline.
+      npm_config_registry: 'http://127.0.0.1:9',
     },
     ...extraArgs,
   );
@@ -122,6 +124,8 @@ describe('init skill distribution (offline integration, real CLI)', () => {
     const { exitCode, stderr } = runEngineInit(testDir, {
       PATH: `${fakeBinDir}${pathDelimiter}${process.env['PATH'] ?? ''}`,
       TEST_FAKE_DLX_LOG: logPath,
+      // No registry answers, so init installs the database package by name and stays offline.
+      npm_config_registry: 'http://127.0.0.1:9',
     });
 
     expect(exitCode, stderr).toBe(0);

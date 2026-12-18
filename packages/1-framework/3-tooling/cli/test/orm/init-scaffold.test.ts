@@ -4,8 +4,9 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { BIN_GROUPS } from '../../src/orm/cli';
 import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
+import { OFFLINE_BIN_COMMANDS } from '../utils/offline-commands';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 let projectDir: string;
@@ -45,7 +46,7 @@ const addingDependencies: PackageManagerRunner = async (request) => {
 
 function harness() {
   return createTestCli({
-    commands: BIN_COMMANDS,
+    commands: OFFLINE_BIN_COMMANDS,
     groups: BIN_GROUPS,
     packageManagerRunner: runner,
     version: '8.0.0-rc.45',
@@ -243,7 +244,7 @@ describe('init scaffold', () => {
         installFakeProjectLocalCli(projectDir);
 
         const run = await createTestCli({
-          commands: BIN_COMMANDS,
+          commands: OFFLINE_BIN_COMMANDS,
           groups: BIN_GROUPS,
           packageManagerRunner: addingDependencies,
         }).run([...scaffoldArgv(), '--json'], { cwd: projectDir });

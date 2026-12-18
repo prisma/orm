@@ -1,5 +1,6 @@
 import { type } from 'arktype';
 import { redactUrlCredentials } from '../utils/url-credentials';
+import { pinnedToolchain, type ReleaseVersion, releaseVersionOf } from './init-release';
 import { keywordsOf } from './package-manifest';
 
 /** What asking the registry for the latest version of a package gave. `registry` is the URL asked, without credentials. */
@@ -29,6 +30,13 @@ export const REGISTRY_MANIFEST_LIMIT_BYTES = 1024 * 1024;
 const REGISTRY_VARIABLE = 'npm_config_registry';
 
 const LatestManifest = type({ name: 'string', version: 'string' });
+
+/** Every published version, with its `peerDependencies`; it grows with each release, so it may be far larger than one manifest. */
+export const REGISTRY_PACKUMENT_LIMIT_BYTES = 64 * 1024 * 1024;
+
+const ABBREVIATED_PACKUMENT = 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8';
+
+const Packument = type({ name: 'string', versions: 'Record<string, unknown>' });
 
 class ManifestTooLarge extends Error {}
 
@@ -89,7 +97,7 @@ function abortedWith(signal: AbortSignal): Promise<never> {
   });
 }
 
-async function readBody(response: Response, signal: AbortSignal): Promise<string> {
+async function readBody(response: Response, signal: AbortSignal, limit: number): Promise<string> {
   if (response.body === null) {
     return '';
   }
@@ -104,7 +112,7 @@ async function readBody(response: Response, signal: AbortSignal): Promise<string
         break;
       }
       size += value.byteLength;
-      if (size > REGISTRY_MANIFEST_LIMIT_BYTES) {
+      if (size > limit) {
         throw new ManifestTooLarge();
       }
       chunks.push(value);
@@ -118,23 +126,38 @@ async function readBody(response: Response, signal: AbortSignal): Promise<string
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-async function readLatest(
+async function readDocument(
   url: string,
   signal: AbortSignal,
+  request: DocumentRequest,
 ): Promise<{ readonly status: number; readonly ok: boolean; readonly text: string }> {
   const response = await Promise.race([
-    fetch(url, { signal, headers: { accept: 'application/json' } }),
+    fetch(url, { signal, headers: { accept: request.accept } }),
     abortedWith(signal),
   ]);
-  return { status: response.status, ok: response.ok, text: await readBody(response, signal) };
+  return {
+    status: response.status,
+    ok: response.ok,
+    text: await readBody(response, signal, request.limit),
+  };
 }
+
+interface DocumentRequest {
+  readonly accept: string;
+  readonly limit: number;
+}
+
+const MANIFEST_REQUEST: DocumentRequest = {
+  accept: 'application/json',
+  limit: REGISTRY_MANIFEST_LIMIT_BYTES,
+};
 
 /** A version's manifest, as the registry gave it, or why it could not be read. */
 type ManifestLookup =
   | { readonly kind: 'read'; readonly registry: string; readonly manifest: Record<string, unknown> }
   | Exclude<RegistryLookup, { readonly kind: 'read' }>;
 
-async function lookUpManifest(
+function lookUpManifest(
   packageName: string,
   spec: string,
   options: {
@@ -142,9 +165,29 @@ async function lookUpManifest(
     readonly signal: AbortSignal;
   },
 ): Promise<ManifestLookup> {
+  return lookUpDocument(
+    `${packageName.replace('/', '%2F')}/${encodeURIComponent(spec)}`,
+    options,
+    MANIFEST_REQUEST,
+    (body) => {
+      const manifest = LatestManifest(body);
+      return manifest instanceof type.errors ? manifest.summary : manifest;
+    },
+  );
+}
+
+async function lookUpDocument(
+  path: string,
+  options: {
+    readonly env: Readonly<Record<string, string | undefined>>;
+    readonly signal: AbortSignal;
+  },
+  request: DocumentRequest,
+  validate: (body: unknown) => Record<string, unknown> | string,
+): Promise<ManifestLookup> {
   const configured = registryOf(options.env);
   const registry = withoutCredentials(configured);
-  const url = `${registry}/${packageName.replace('/', '%2F')}/${encodeURIComponent(spec)}`;
+  const url = `${registry}/${path}`;
   const failed = (cause: string): ManifestLookup => ({
     kind: 'lookup-failed',
     registry,
@@ -154,9 +197,9 @@ async function lookUpManifest(
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), REGISTRY_LOOKUP_TIMEOUT_MILLIS);
   const signal = AbortSignal.any([options.signal, timeout.signal]);
-  let answer: Awaited<ReturnType<typeof readLatest>>;
+  let answer: Awaited<ReturnType<typeof readDocument>>;
   try {
-    answer = await readLatest(url, signal);
+    answer = await readDocument(url, signal, request);
   } catch (error) {
     if (options.signal.aborted) {
       throw options.signal.reason;
@@ -167,9 +210,7 @@ async function lookUpManifest(
       );
     }
     if (error instanceof ManifestTooLarge) {
-      return failed(
-        `the registry's answer is larger than ${REGISTRY_MANIFEST_LIMIT_BYTES / 1024 / 1024} MiB`,
-      );
+      return failed(`the registry's answer is larger than ${request.limit / 1024 / 1024} MiB`);
     }
     return failed(failureMessage(error));
   } finally {
@@ -188,9 +229,9 @@ async function lookUpManifest(
   } catch (error) {
     return failed(`the registry's answer is not a package manifest: ${failureMessage(error)}`);
   }
-  const manifest = LatestManifest(body);
-  if (manifest instanceof type.errors) {
-    return failed(`the registry's answer is not a package manifest: ${manifest.summary}`);
+  const manifest = validate(body);
+  if (typeof manifest === 'string') {
+    return failed(`the registry's answer is not a package manifest: ${manifest}`);
   }
   return { kind: 'read', registry, manifest };
 }
@@ -242,4 +283,64 @@ export interface PublishedPackage {
   readonly peerDependencies: Readonly<Record<string, string>>;
   /** Its `peerDependenciesMeta`, as published, which says which peers are optional. */
   readonly peerDependenciesMeta: unknown;
+}
+
+/**
+ * The version of `packageName` from the release of the running `prisma`, `cliVersion`: the
+ * registry's manifest of that `prisma` names the toolchain it pins, and the package's published
+ * versions name the toolchain each belongs with. Rejects with the signal's reason when `signal`
+ * aborts.
+ */
+export type LookUpReleaseVersion = (
+  packageName: string,
+  cliVersion: string,
+  options: {
+    readonly env: Readonly<Record<string, string | undefined>>;
+    readonly signal: AbortSignal;
+  },
+) => Promise<ReleaseVersion>;
+
+export const lookUpReleaseVersion: LookUpReleaseVersion = async (
+  packageName,
+  cliVersion,
+  options,
+) => {
+  const cli = await lookUpManifest('prisma', cliVersion, options);
+  const toolchain = cli.kind === 'read' ? pinnedToolchain(cli.manifest['dependencies']) : undefined;
+  if (toolchain === undefined) return { kind: 'unknown' };
+  const packument = await lookUpDocument(
+    packageName.replace('/', '%2F'),
+    options,
+    { accept: ABBREVIATED_PACKUMENT, limit: REGISTRY_PACKUMENT_LIMIT_BYTES },
+    (body) => {
+      const read = Packument(body);
+      return read instanceof type.errors ? read.summary : read;
+    },
+  );
+  if (packument.kind !== 'read') return { kind: 'unknown' };
+  const versions = packument.manifest['versions'];
+  const published =
+    typeof versions === 'object' && versions !== null
+      ? Object.fromEntries(
+          Object.entries(versions).map(([version, manifest]) => [
+            version,
+            stringRecord(
+              typeof manifest === 'object' && manifest !== null
+                ? Reflect.get(manifest, 'peerDependencies')
+                : undefined,
+            ),
+          ]),
+        )
+      : {};
+  return releaseVersionOf(published, toolchain);
+};
+
+function stringRecord(value: unknown): Readonly<Record<string, string>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      )
+    : {};
 }

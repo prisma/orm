@@ -21,7 +21,11 @@ import { createInitCommand } from '../../src/orm/init';
 import { type ImportFromProject, importFromProject } from '../../src/orm/project-modules';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
-import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
+import {
+  noRegistryLookup,
+  noRegistryPeersLookup,
+  unknownRelease,
+} from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
 const FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project');
@@ -72,6 +76,7 @@ function harness(packageManager?: PackageManagerId) {
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : loadTargetConfig(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      lookUpReleaseVersion: unknownRelease,
     }),
   };
   return createTestCli({

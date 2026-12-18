@@ -43,7 +43,11 @@ import { catalogWarnings, type InitWarning } from './init-warnings';
 import { normalizeError } from './normalize-error';
 import { keywordsOf } from './package-manifest';
 import { type ImportFromProject, installedManifest } from './project-modules';
-import type { LookUpRegistryKeywords, RegistryLookup } from './registry-keywords';
+import type {
+  LookUpRegistryKeywords,
+  LookUpReleaseVersion,
+  RegistryLookup,
+} from './registry-keywords';
 
 const InitContributionSchema = type({
   label: 'string',
@@ -164,6 +168,9 @@ export function createTargetPackagePreparation(ctx: {
   readonly install: boolean;
   readonly importFromProject: ImportFromProject;
   readonly lookUpRegistryKeywords: LookUpRegistryKeywords;
+  readonly lookUpReleaseVersion: LookUpReleaseVersion;
+  /** The version of the `prisma` running init, whose release the facade is installed from. */
+  readonly cliVersion: string;
   readonly signal: AbortSignal;
 }): PrepareTargetPackage {
   return async (target) => {
@@ -187,8 +194,10 @@ export function createTargetPackagePreparation(ctx: {
     let ranCommand: string | undefined;
 
     if (ctx.install) {
+      const facade = installsTarget ? await facadeFromRelease(ctx, target) : undefined;
+      if (facade?.warning !== undefined) warnings.push(facade.warning);
       const deps = [
-        ...(installsTarget ? [packageName] : []),
+        ...(facade === undefined ? [] : [facade.specifier]),
         ...['dotenv', ...drivers].filter((dep) => !declaredBefore.has(dep)),
       ];
       const installFailure = await installProjectDependencies({
@@ -574,4 +583,39 @@ export function declaredPackages(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The facade at its version from the running `prisma`'s release, so the toolchain it peers is the one
+ * that `prisma` pins; `latest` may name an older or newer release. A package that names no toolchain
+ * peer, or a registry that cannot say, leaves the package manager to choose, as for any package.
+ */
+async function facadeFromRelease(
+  ctx: {
+    readonly env: Readonly<Record<string, string | undefined>>;
+    readonly lookUpReleaseVersion: LookUpReleaseVersion;
+    readonly cliVersion: string;
+    readonly signal: AbortSignal;
+  },
+  target: TargetPackage,
+): Promise<{ readonly specifier: string; readonly warning: InitWarning | undefined }> {
+  const { packageName } = target;
+  const release = await ctx.lookUpReleaseVersion(packageName, ctx.cliVersion, {
+    env: ctx.env,
+    signal: ctx.signal,
+  });
+  switch (release.kind) {
+    case 'found':
+      return { specifier: `${packageName}@${release.version}`, warning: undefined };
+    case 'none-admits':
+      return {
+        specifier: packageName,
+        warning: {
+          code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
+          summary: `The registry has no version of ${packageName} for the release of prisma ${ctx.cliVersion}, so init installed the version the package manager chose. If it belongs to another release, the project gets a second copy of @prisma/orm-toolchain; install the version of ${packageName} whose peer dependency on @prisma/orm-toolchain admits the one prisma ${ctx.cliVersion} depends on.`,
+        },
+      };
+    case 'unknown':
+      return { specifier: packageName, warning: undefined };
+  }
 }

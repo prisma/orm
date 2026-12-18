@@ -16,7 +16,11 @@ import { errorCodeOf } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
-import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
+import {
+  noRegistryLookup,
+  noRegistryPeersLookup,
+  unknownRelease,
+} from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const VERSION = '8.1.0';
@@ -57,6 +61,7 @@ async function harness(loaded?: ProjectImport) {
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : importFromProject(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      lookUpReleaseVersion: unknownRelease,
     }),
   };
   return createTestCli({

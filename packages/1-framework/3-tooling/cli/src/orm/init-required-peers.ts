@@ -176,6 +176,8 @@ export function requiredPeersForSetup(ctx: {
     spec: string,
     signal: AbortSignal,
   ) => Promise<PublishedPackage | undefined>;
+  /** The facade's version from the running `prisma`'s release; `undefined` reads `latest`. */
+  readonly facadeVersion: (name: string, signal: AbortSignal) => Promise<string | undefined>;
 }): (packageName: string) => Promise<RequiredPeers> {
   return async (packageName) => {
     const limit = new AbortController();
@@ -184,11 +186,21 @@ export function requiredPeersForSetup(ctx: {
       REGISTRY_LOOKUP_TIMEOUT_MILLIS,
     );
     const signal = AbortSignal.any([ctx.signal, limit.signal]);
+    const facadeSpec = async () => {
+      try {
+        return (await ctx.facadeVersion(packageName, signal)) ?? 'latest';
+      } catch (error) {
+        if (ctx.signal.aborted) throw error;
+        return 'latest';
+      }
+    };
     const read: ReadPackage = async (name, range) => {
       const local = readInstalled(ctx.cwd, name);
       if (local !== undefined) return local;
       try {
-        const published = await ctx.readPublished(name, range ?? 'latest', signal);
+        const spec = range ?? (await facadeSpec());
+        signal.throwIfAborted();
+        const published = await ctx.readPublished(name, spec, signal);
         return published === undefined
           ? undefined
           : manifestFrom(

@@ -64,6 +64,7 @@ function forSetup(
   read: (name: string, spec: string) => Promise<PublishedPackage | undefined> = readPublished,
 ) {
   return requiredPeersForSetup({
+    facadeVersion: async () => undefined,
     cwd: projectDir,
     providedByCli: new Set(),
     signal: never,
@@ -202,6 +203,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
     vi.useFakeTimers();
     const firstRead = REGISTRY_LOOKUP_TIMEOUT_MILLIS * 0.6;
     const list = requiredPeersForSetup({
+      facadeVersion: async () => undefined,
       cwd: projectDir,
       providedByCli: new Set(),
       signal: never,
@@ -222,6 +224,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
   it('passes the command being cancelled through instead of naming an unread package', async () => {
     const command = new AbortController();
     const list = requiredPeersForSetup({
+      facadeVersion: async () => undefined,
       cwd: projectDir,
       providedByCli: new Set(),
       signal: command.signal,

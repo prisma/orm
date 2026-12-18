@@ -17,7 +17,7 @@ import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
-import { noRegistryPeersLookup } from '../utils/registry-keywords';
+import { noRegistryPeersLookup, unknownRelease } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const UNLISTED = 'prisma-orm-somedb';
@@ -87,6 +87,7 @@ function harness(
       importFromProject: loadModule,
       lookUpRegistryKeywords,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      lookUpReleaseVersion: unknownRelease,
     }),
   };
   return createTestCli({

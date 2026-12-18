@@ -6,12 +6,16 @@ import { basename, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
+import type { ReleaseVersion } from '../../src/orm/init-release';
 import { importFromProject } from '../../src/orm/project-modules';
 import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const emit = vi.fn();
+/** What the registry says the database package's version from the running prisma's release is. */
+let release: ReleaseVersion;
+const releaseAsked: { readonly packageName: string; readonly cliVersion: string }[] = [];
 
 /** The production tree, with `init` rebuilt around the injected fake emit. */
 const commands: MountedTree = {
@@ -21,6 +25,10 @@ const commands: MountedTree = {
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
     lookUpRegistryPeers: noRegistryPeersLookup,
+    lookUpReleaseVersion: async (packageName, cliVersion) => {
+      releaseAsked.push({ packageName, cliVersion });
+      return release;
+    },
   }),
 };
 const groups = BIN_GROUPS;
@@ -49,6 +57,8 @@ beforeEach(() => {
   calls = [];
   script = [];
   onRun = () => undefined;
+  release = { kind: 'unknown' };
+  releaseAsked.length = 0;
   emit.mockReset().mockResolvedValue(undefined);
 });
 
@@ -81,6 +91,51 @@ function scaffoldArgv(...extra: string[]): string[] {
 function skillCalls(): readonly RunnerCall[] {
   return calls.filter((call) => call.args.includes('skills'));
 }
+
+describe('the database package init installs', () => {
+  const firstInstall = () => calls[0]?.args;
+
+  it(
+    "is the version from the running prisma's release, not the one latest names",
+    async () => {
+      release = { kind: 'found', version: '8.0.0-rc.29' };
+
+      const run = await harness(undefined, '8.0.0-rc.45').run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, firstInstall: firstInstall(), releaseAsked }).toEqual({
+        exitCode: 0,
+        firstInstall: ['add', '@prisma/orm-postgres@8.0.0-rc.29', 'dotenv', 'pg'],
+        releaseAsked: [{ packageName: '@prisma/orm-postgres', cliVersion: '8.0.0-rc.45' }],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'is installed by its name, and the run warns, when the registry has no version from that release',
+    async () => {
+      release = { kind: 'none-admits' };
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({
+        firstInstall: firstInstall(),
+        warnings: initWarningDiagnostics(run).filter(
+          ({ code }) => code === 'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
+        ),
+      }).toEqual({
+        firstInstall: ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        warnings: [
+          {
+            code: 'CLI.INIT_TARGET_PACKAGE_RELEASE_NOT_FOUND',
+            summary: expect.stringContaining(`prisma ${RUNNING_CLI}`),
+          },
+        ],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+});
 
 describe('the prisma init installs', () => {
   const devInstalls = () =>

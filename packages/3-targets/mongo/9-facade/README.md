@@ -86,12 +86,18 @@ The contract carries no `$jsonSchema` validators, because a Prisma 6 database ha
 
 ##### Running the Prisma 6 and Prisma 8 CLIs in one project
 
-Both CLIs are published as `prisma`, so one package name cannot resolve to both. Keep Prisma 8 as `prisma` (`prisma.config.ts` imports its `prisma/config`) and install the Prisma 6 CLI under an npm alias, `prisma6`, at the version of your `@prisma/client` (6.19.3 here). Give every `@prisma/orm-*` package the same version, `<version>`: the release the `prisma` CLI you install runs, which is the version of `@prisma/orm-toolchain` that `prisma` depends on. With `prisma@latest`, as below, that is the latest release (`pnpm view prisma@latest dependencies` names it). For an older release, install the `prisma` version that depends on it instead of `prisma@latest`:
+Both CLIs are published as `prisma`, so one package name cannot resolve to both. Keep Prisma 8 as `prisma` (`prisma.config.ts` imports its `prisma/config`) and install the Prisma 6 CLI under an npm alias, `prisma6`, at the version of your `@prisma/client` (6.19.3 here). Install every Prisma 8 package from one release, the release of the `prisma` you install, `<prisma-version>`:
+
+- `pnpm view prisma@<prisma-version> dependencies` names the `@prisma/orm-toolchain` version that `prisma` pins.
+- Install `@prisma/orm-mongo` at the version, `<mongo-version>`, whose peer dependency on `@prisma/orm-toolchain` admits that toolchain version (`pnpm view @prisma/orm-mongo@<mongo-version> peerDependencies`). Each package's version follows its own maturity level, so it need not equal the toolchain's.
+- Install the other `@prisma/orm-*` packages at the versions `@prisma/orm-mongo@<mongo-version>` names as peers.
+
+Run in this project, `prisma orm init` changes nothing and prints these steps with the versions filled in, for the `prisma` that is running.
 
 ```sh
-pnpm add @prisma/orm-mongo@<version> @prisma/orm-framework@<version> @prisma/orm-family-mongo@<version> @prisma/orm-target-mongo@<version> @prisma/orm-toolchain@<version>
+pnpm add @prisma/orm-mongo@<mongo-version> @prisma/orm-framework@<framework-version> @prisma/orm-family-mongo@<family-version> @prisma/orm-target-mongo@<target-version> @prisma/orm-toolchain@<toolchain-version>
 pnpm add dotenv mongodb
-pnpm add -D prisma@latest prisma6@npm:prisma@6.19.3
+pnpm add -D prisma@<prisma-version> prisma6@npm:prisma@6.19.3
 ```
 
 Then add a script that runs the aliased Prisma 6 CLI:
