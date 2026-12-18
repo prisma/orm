@@ -1,11 +1,10 @@
 import type { Contract } from '@internal/contract/types';
-import { indexColumnName } from '@internal/sql-contract/index-naming';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   assertInsertConflictSkipCapability,
   resolveInsertConflictColumns,
   resolvePolymorphismInfo,
-  resolveUniqueKeyColumnSets,
+  resolveSkipConflictColumnSets,
 } from '../collection-contract';
 import { ormError } from '../orm-errors';
 import { storageTableForContract } from '../storage-resolution';
@@ -28,10 +27,7 @@ export function conflictKeysOf(
     const primaryKey = table.primaryKey?.columns;
     return primaryKey === undefined || primaryKey.length === 0 ? [] : [primaryKey];
   }
-  const uniqueIndexes = table.indexes.flatMap((index) =>
-    index.unique && index.columns !== undefined ? [index.columns.map(indexColumnName)] : [],
-  );
-  return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...uniqueIndexes];
+  return resolveSkipConflictColumnSets(contract, namespaceId, tableName);
 }
 
 export function rowThatCannotConflict(

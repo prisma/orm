@@ -61,7 +61,7 @@ describe('conflictOn names the fields of one unique key or of the primary key', 
     >();
   });
 
-  test('a declared unique index over plain columns is a key; a partial one and a plain index are not', () => {
+  test('a declared unique index over plain columns is a key; a partial one, an expression one and a plain index are not', () => {
     expectTypeOf<UniqueKeyFieldList<SoftDeleteContract, 'Seat'>>().toEqualTypeOf<
       readonly ['id'] | readonly ['row' | 'number', 'row' | 'number']
     >();

@@ -107,9 +107,9 @@ describe('nested create options when two namespaces declare the target model wit
     };
     const shadowFieldInPublic: MutationUpdateInput<ShadowedWithKeyField, 'Project', 'public'> = {
       tasks: (tasks) =>
-        // @ts-expect-error taskId is a field of shadow.Task only
         tasks
           .variant('bug')
+          // @ts-expect-error taskId is a field of shadow.Task only
           .create({ title: 'Crash' }, { onConflict: 'skip', conflictOn: ['taskId'] }),
     };
     const inShadow: MutationUpdateInput<ShadowedWithKeyField, 'Project', 'shadow'> = {

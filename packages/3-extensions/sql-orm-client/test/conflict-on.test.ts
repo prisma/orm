@@ -101,7 +101,7 @@ describe('conflictOn', () => {
     expect(runtime.executions).toEqual([]);
   });
 
-  it('accepts a declared unique index over plain columns, and refuses a partial one and a plain index', () => {
+  it('accepts a declared unique index over plain columns, and refuses a partial one, an expression one and a plain index', () => {
     const contract = deserializeTestContract(softDeleteJson);
     const resolve = (conflictOn: readonly string[]) =>
       resolveInsertConflictColumns(contract, 'public', 'Seat', 'createAll()', conflictOn);
@@ -110,6 +110,7 @@ describe('conflictOn', () => {
     expect(resolve(['number', 'row'])).toEqual(['number', 'row']);
     expect(() => resolve(['venue'])).toThrow(notAKey('createAll()', 'Seat', ['venue'], keys));
     expect(() => resolve(['code'])).toThrow(notAKey('createAll()', 'Seat', ['code'], keys));
+    expect(() => resolve(['label'])).toThrow(notAKey('createAll()', 'Seat', ['label'], keys));
   });
 
   it('refuses a key field named twice, which the type lets through', () => {

@@ -880,9 +880,64 @@ export function resolveUniqueKeyColumnSets(
   namespaceId: string,
   tableName: string,
 ): readonly (readonly string[])[] {
-  const table = storageTableForContract(contract, namespaceId, tableName);
-  return [table.primaryKey?.columns ?? [], ...table.uniques.map((unique) => unique.columns)].filter(
-    (columns) => columns.length > 0,
+  return uniqueStructuresOf(contract, namespaceId, tableName).flatMap((structure) =>
+    structure.kind === 'key' ? [structure.columns] : [],
+  );
+}
+
+/**
+ * A structure that makes rows of a table unique: the primary key or a unique constraint (`key`), or a unique index the contract declares (`index`), over columns or, for an expression index, over an expression.
+ */
+export type UniqueStructure =
+  | { readonly kind: 'key'; readonly columns: readonly string[] }
+  | {
+      readonly kind: 'index';
+      readonly columns: readonly string[];
+      readonly partial: boolean;
+    }
+  | { readonly kind: 'expression-index'; readonly expression: string };
+
+/** Every unique structure of the table. The sets the ORM uses are subsets of it: `resolveUniqueKeyColumnSets` for criteria, `resolveConflictTargetColumnSets` for `conflictOn`, `resolveSkipConflictColumnSets` for a skip without a target. */
+export function uniqueStructuresOf(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+): readonly UniqueStructure[] {
+  return cachedFor(contract, ['uniqueStructures', namespaceId, tableName], () => {
+    const table = storageTableForContract(contract, namespaceId, tableName);
+    const keys: UniqueStructure[] = [
+      table.primaryKey?.columns ?? [],
+      ...table.uniques.map((unique) => unique.columns),
+    ]
+      .filter((columns) => columns.length > 0)
+      .map((columns) => ({ kind: 'key', columns }));
+    const indexes = table.indexes.flatMap((index): UniqueStructure[] => {
+      if (!index.unique) return [];
+      if (index.columns === undefined) {
+        return index.expression === undefined
+          ? []
+          : [{ kind: 'expression-index', expression: index.expression }];
+      }
+      return [
+        {
+          kind: 'index',
+          columns: index.columns.map(indexColumnName),
+          partial: index.where !== undefined,
+        },
+      ];
+    });
+    return [...keys, ...indexes];
+  });
+}
+
+/** The column sets a row can collide on when an insert skips on any unique structure: every unique key and every unique index over columns, partial ones included. */
+export function resolveSkipConflictColumnSets(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+): readonly (readonly string[])[] {
+  return uniqueStructuresOf(contract, namespaceId, tableName).flatMap((structure) =>
+    structure.kind === 'expression-index' ? [] : [structure.columns],
   );
 }
 
@@ -980,13 +1035,11 @@ export function resolveConflictTargetColumnSets(
   namespaceId: string,
   tableName: string,
 ): readonly (readonly string[])[] {
-  const table = storageTableForContract(contract, namespaceId, tableName);
-  const uniqueIndexes = table.indexes.flatMap((index) =>
-    index.unique && index.columns !== undefined && index.where === undefined
-      ? [index.columns.map(indexColumnName)]
+  return uniqueStructuresOf(contract, namespaceId, tableName).flatMap((structure) =>
+    structure.kind === 'key' || (structure.kind === 'index' && !structure.partial)
+      ? [structure.columns]
       : [],
   );
-  return [...resolveUniqueKeyColumnSets(contract, namespaceId, tableName), ...uniqueIndexes];
 }
 
 /**
