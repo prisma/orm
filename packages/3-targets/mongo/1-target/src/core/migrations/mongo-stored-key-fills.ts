@@ -399,7 +399,7 @@ function plannedRewriteOf(fill: PlannedFill, contract: MongoContract): PlannedRe
     variant: fill.place.variant,
     model: fill.place.model,
     storedKey: { key: fieldText(fill.required, contract), together: fill.models },
-    statement: undefined,
+    statement: fill.required.statement,
     keepAdvice: fill.required.statement === undefined ? 'make the field optional' : undefined,
   };
 }
