@@ -180,10 +180,10 @@ function originForksDiagnostic(forks: DefaultOriginForks): Diagnostic {
 }
 
 /** The origin caveat and the planner's warnings, as `warn` diagnostics. */
-function planDiagnostics(result: MigrationPlanResult): readonly Diagnostic[] {
+function planDiagnostics(result: MigrationPlanResult, targetId: string): readonly Diagnostic[] {
   return [
     ...(result.originForks === undefined ? [] : [originForksDiagnostic(result.originForks)]),
-    ...(result.plannerWarnings ?? []).map(plannerWarningDiagnostic),
+    ...(result.plannerWarnings ?? []).map((warning) => plannerWarningDiagnostic(targetId, warning)),
   ];
 }
 
@@ -420,7 +420,7 @@ export function createMigrationPlanCommand(createClient: CreateControlClient) {
       const output = migrationPlanOutputOf(planned.value);
       return ok(
         ctx.present(
-          { data: output, diagnostics: planDiagnostics(planned.value) },
+          { data: output, diagnostics: planDiagnostics(planned.value, ctx.config.target.targetId) },
           planPresentations({
             document: planned.value,
             output,

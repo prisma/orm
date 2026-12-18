@@ -446,6 +446,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           migrationPlan,
           statements: texts,
           resolved,
+          targetId,
         }),
       });
     }

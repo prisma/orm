@@ -12,7 +12,6 @@ import {
   type EnumValueCoordinate,
   enumValueCoordinateJson,
   enumValueStatementText,
-  type MigrationPlannerConflict,
   modelStatementText,
   type ResolvedEnumValueRenameStatement,
   type ResolvedRenameStatement,
@@ -43,6 +42,7 @@ import {
   twoContractChangesText,
   twoPlansText,
 } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import { renameRefused } from './mongo-storage-renames';
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
@@ -310,7 +310,7 @@ function refused(
   },
   reason: string,
   why: string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const { statement } = change;
   if (statement === undefined && change.to !== undefined) {
     return renameRefused(
@@ -338,7 +338,7 @@ function unsupportedValueRefusal(
   enums: EnumComparison,
   change: ComparedChange,
   stored: JsonValue,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   return refused(
     enums,
     change,
@@ -371,7 +371,7 @@ function stillStoredRefusal(
   statement: ResolvedEnumValueRenameStatement,
   stored: StoredValue,
   holder: string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const holderText = enumValueStatementText(enums.contract, { ...statement.to, member: holder });
   return refused(
     enums,
@@ -387,7 +387,7 @@ function mergingRefusal(
   from: StoredValue,
   to: StoredValue,
   holder: string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const holderText = enumValueStatementText(enums.fromContract, {
     ...statement.from,
     member: holder,
@@ -404,7 +404,7 @@ function unlistedRefusal(
   enums: EnumComparison,
   change: ValueChange,
   unlisted: UnlistedPlace,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const where = `field "${unlisted.field}" of collection "${unlisted.collection}"`;
   const keep = keepAdvice(enums, change);
   const cannot = `The plan cannot change the stored values of this enum while ${where} holds them. ${capitalized(keep)}.`;
@@ -547,7 +547,7 @@ function movesRefusal(
   moves: readonly MemberMove[],
   cycle: boolean,
   taken: readonly JsonValue[],
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const [first] = moves;
   const members = joinedList(moves.map(({ enumValue }) => memberText(enums, enumValue)));
   const listed = joinedList(moves.map(({ from, to }) => `${valueText(from)} to ${valueText(to)}`));
@@ -566,7 +566,7 @@ function memberMergingRefusal(
   enums: EnumComparison,
   move: MemberMove,
   holder: string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const member = memberText(enums, move.enumValue);
   const holderText = memberText(enums, { ...move.enumValue, member: holder });
   const holderFlag = enumValueStatementText(enums.fromContract, {
@@ -591,7 +591,7 @@ function memberMovesRefusal(
   enums: EnumComparison,
   changes: readonly ValueChange[],
   taken: readonly JsonValue[],
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const moves = changes.flatMap((change): MemberMove[] =>
     change.statement === undefined && change.to !== undefined ? [{ ...change, to: change.to }] : [],
   );
@@ -646,7 +646,7 @@ export interface EnumValueInput {
  */
 export function planEnumValueRewrites(
   input: EnumValueInput,
-): Result<EnumValueRewrites, readonly MigrationPlannerConflict[]> {
+): Result<EnumValueRewrites, readonly MongoPlannerConflict[]> {
   const { fromContract, contract } = input;
   if (fromContract === null) return ok({ replacements: [], removals: [] });
   const valueRenames = input.statements.filter(
@@ -654,7 +654,7 @@ export function planEnumValueRewrites(
   );
   const replacements: EnumValueReplacement[] = [];
   const removals: EnumValueRewrite<RemoveStoredValueCall>[] = [];
-  const conflicts: MigrationPlannerConflict[] = [];
+  const conflicts: MongoPlannerConflict[] = [];
   for (const [namespaceId, namespace] of Object.entries(fromContract.domain?.namespaces ?? {})) {
     for (const [enumName, originEnum] of Object.entries(namespace.enum ?? {})) {
       const destinationEnum = contract.domain?.namespaces[namespaceId]?.enum?.[enumName];
@@ -709,7 +709,7 @@ function planEnum(
   enumName: string,
   valueRenames: readonly ResolvedEnumValueRenameStatement[],
   input: EnumValueInput,
-): Result<EnumValueRewrites, readonly MigrationPlannerConflict[]> {
+): Result<EnumValueRewrites, readonly MongoPlannerConflict[]> {
   const { originEnum, destinationEnum, contract } = enums;
   const raw = valueChanges(
     enums,
@@ -834,10 +834,10 @@ function placeRefusals(
   changes: readonly ValueChange[],
   places: readonly EnumPlace[],
   input: EnumValueInput,
-): readonly MigrationPlannerConflict[] {
-  const conflicts: MigrationPlannerConflict[] = [];
+): readonly MongoPlannerConflict[] {
+  const conflicts: MongoPlannerConflict[] = [];
   const seen = new Set<string>();
-  const push = (conflict: MigrationPlannerConflict) => {
+  const push = (conflict: MongoPlannerConflict) => {
     const key = JSON.stringify([conflict.kind, conflict.summary]);
     if (seen.has(key)) return;
     seen.add(key);

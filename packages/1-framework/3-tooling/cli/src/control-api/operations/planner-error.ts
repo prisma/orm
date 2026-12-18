@@ -29,6 +29,8 @@ export function mapPlannerError(
     readonly migrationPlan: MigrationPlanArguments;
     readonly statements: readonly StatementText[];
     readonly resolved: readonly ResolvedMigrationStatement[];
+    /** The target whose planner refused, as the config names it. */
+    readonly targetId: string;
   },
 ): CliStructuredError {
   if (error.kind === 'planFromDiffFailed') {
@@ -36,12 +38,14 @@ export function mapPlannerError(
       ? dbInitPlanningFailedError(error.conflicts, {
           migrationPlanOrigin: context.migrationPlan.from,
           invocation: context.invocation,
+          targetId: context.targetId,
         })
       : planningRefusedError(error.conflicts, {
           invocation: context.invocation,
           migrationPlan: context.migrationPlan,
           statements: context.statements,
           resolved: context.resolved,
+          targetId: context.targetId,
         });
   }
   if (error.kind === 'policyConflict') {

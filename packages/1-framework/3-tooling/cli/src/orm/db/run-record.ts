@@ -3,33 +3,24 @@ import {
   migrationStatementJson,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
 import { CliStructuredError, type Diagnostic } from '@prisma/cli-engine/protocol';
+import { plannerConflictCode } from '../../utils/planner-conflict-code';
 import { migrationStatementOf } from '../output/db';
 
 const statementOf = (statement: Parameters<typeof migrationStatementJson>[0]) =>
   migrationStatementOf(migrationStatementJson(statement));
 
-const DOTTED_CODE = /^[A-Z][A-Z0-9_]*\.[A-Z][A-Z0-9_]*$/;
-
-function isDottedCode(kind: string): kind is `${string}.${string}` {
-  return DOTTED_CODE.test(kind);
-}
-
 /**
- * What the planner flagged without refusing to plan it, as a `warn` diagnostic whose code is the warning's `kind`,
- * the documented code its target writes there. Its `meta` carries the warning's data: when set
+ * What the planner of the `targetId` target flagged without refusing to plan it, as a `warn` diagnostic whose code is
+ * the warning's `kind`, the documented code its target writes there. Its `meta` carries the warning's data: when set
  * `refusedOperationClass`, `refusedStatement` and `leaveOut`, each statement written as `appliedStatements` writes it.
- * A kind that is not a dotted code is a bug in the target that raised it.
  */
-export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Diagnostic {
-  if (!isDottedCode(warning.kind)) {
-    throw new InvariantError(
-      `The migration planner of the database package raised a warning whose kind, ${JSON.stringify(warning.kind)}, is not a documented code such as MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL. Report it to the maintainers of the database package the project uses.`,
-    );
-  }
+export function plannerWarningDiagnostic(
+  targetId: string,
+  warning: MigrationPlannerConflict,
+): Diagnostic {
   return {
-    code: warning.kind,
+    code: plannerConflictCode(warning.kind, targetId, 'warning'),
     severity: 'warn',
     summary: warning.summary,
     ...ifDefined('why', warning.why),
@@ -53,17 +44,28 @@ export function plannerWarningDiagnostic(warning: MigrationPlannerConflict): Dia
  * keeping its code, so `--json` says both either way.
  */
 export function createRunRecord() {
-  let plannerWarnings: readonly MigrationPlannerConflict[] = [];
+  let plannerWarnings: {
+    readonly targetId: string;
+    readonly warnings: readonly MigrationPlannerConflict[];
+  } = {
+    targetId: '',
+    warnings: [],
+  };
   let prismaContractSpaceApplied = false;
   const found: Diagnostic[] = [];
   const diagnostics = (): readonly Diagnostic[] => [
     ...found,
-    ...plannerWarnings.map(plannerWarningDiagnostic),
+    ...plannerWarnings.warnings.map((warning) =>
+      plannerWarningDiagnostic(plannerWarnings.targetId, warning),
+    ),
   ];
   return {
-    onPlannerWarnings: (warnings: readonly MigrationPlannerConflict[]): void => {
-      plannerWarnings = warnings;
-    },
+    /** The listener for the warnings of the planner of the `targetId` target. */
+    onPlannerWarnings:
+      (targetId: string) =>
+      (warnings: readonly MigrationPlannerConflict[]): void => {
+        plannerWarnings = { targetId, warnings };
+      },
     add: (diagnostic: Diagnostic): void => {
       found.push(diagnostic);
     },

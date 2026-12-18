@@ -461,6 +461,7 @@ function adviceAfterDbUpdate(
                 { verb: 'backfill', text: 'User.age' },
               ],
               resolved: [rewrite, { kind: 'backfill' } as never],
+              targetId: 'postgres',
             },
           ).toEnvelope().nextActions ?? []
         )

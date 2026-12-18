@@ -788,6 +788,7 @@ async function executeMigrationPlanCommandInner(
         },
         statements: texts,
         resolved,
+        targetId: config.target.targetId,
       });
 
   let destinationDeclarations: string | null = null;

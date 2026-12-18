@@ -3,7 +3,6 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import {
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ResolvedFieldConvertStatement,
 } from '@internal/framework-components/control';
@@ -24,6 +23,7 @@ import { type CastFieldOptions, unrewritableFieldNameReason } from './migration-
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import { thenEmit } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   destinationFieldOf,
   destinationModelOf,
@@ -262,7 +262,7 @@ function fieldText(change: TypeChange, contract: ContractWithDomain): string {
 export function unrewritableTypeChangeRefusals(
   changes: readonly TypeChange[],
   contract: ContractWithDomain,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   return changes.flatMap((change) => {
     const reason = unrewritableFieldNameReason(change.field);
     if (reason === undefined) return [];
@@ -280,7 +280,7 @@ export function unrewritableTypeChangeRefusals(
 export function noCastRefusals(
   changes: readonly TypeChange[],
   contract: ContractWithDomain,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   return changes
     .filter((change) => change.cast === undefined)
     .map((change) => {

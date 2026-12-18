@@ -71,6 +71,8 @@
 (not exported) interface MongoPlanOptions, readonly required property snapshotsImportPath: string
 (not exported) interface MongoPlanOptions, readonly required property spaceId: string
 (not exported) interface MongoPlanOptions, readonly required property statements: readonly ResolvedMigrationStatement[]
+(not exported) interface MongoPlannerConflict extends MigrationPlannerConflict
+(not exported) interface MongoPlannerConflict, readonly required property kind: `MIGRATION.${string}`
 (not exported) interface MongoSpaceSuccessValue extends MigrationRunnerPerSpaceSuccessValue
 (not exported) interface MongoSpaceSuccessValue, readonly required property changedDatabase: boolean
 (not exported) interface MongoTargetDatabaseInput
@@ -334,7 +336,7 @@
 ./target/control: type MongoMigrationRunnerErrorCode = 'MIGRATION.CONCURRENT_CHANGE' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH' | (`MIGRATION.${string}` & {})
 ./target/control: type MongoMigrationRunnerResult = Result<MongoSpaceSuccessValue, MongoMigrationRunnerFailure>
 ./target/control: type MongoTargetContract = Omit<MongoContract, 'storage'> & { readonly storage: MongoStorage; }
-./target/control: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MigrationPlannerConflict[]; }
+./target/control: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MongoPlannerConflict[]; }
 ./target/data-types: const mongoBinary: MongoDataType
 ./target/data-types: const mongoBool: MongoDataType
 ./target/data-types: const mongoBson: MongoDataType
@@ -661,5 +663,5 @@
 ./target: type MongoMigrationRunnerErrorCode = 'MIGRATION.CONCURRENT_CHANGE' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH' | (`MIGRATION.${string}` & {})
 ./target: type MongoMigrationRunnerResult = Result<MongoSpaceSuccessValue, MongoMigrationRunnerFailure>
 ./target: type MongoTargetContract = Omit<MongoContract, 'storage'> & { readonly storage: MongoStorage; }
-./target: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MigrationPlannerConflict[]; }
+./target: type PlanCallsResult = { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[]; } | { readonly kind: 'success'; readonly calls: OpFactoryCall[]; readonly warnings: readonly MongoPlannerConflict[]; }
 ./target: type Vector<N extends number = number> = readonly number[] & { readonly __vectorLength?: N; }

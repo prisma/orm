@@ -25,7 +25,11 @@ import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
-const PLAN_CONTEXT = { migrationPlanOrigin: reference('@empty'), invocation: undefined };
+const PLAN_CONTEXT = {
+  migrationPlanOrigin: reference('@empty'),
+  invocation: undefined,
+  targetId: 'postgres',
+};
 
 const REFUSAL =
   'Column "at": The contract holds this default in a form its data type does not store: pg/timestamptz needs a UTC offset, but "2024-01-01 00:00:00" has none. Add Z for UTC or an offset such as +02:00, as in "2024-01-01T12:34:56Z". Re-emit the contract, then try again.';
@@ -504,7 +508,7 @@ describe('db init', () => {
         dbInitPlanningFailedError(
           [
             {
-              kind: 'policy-violation',
+              kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
               summary: 'destructive operation disallowed: Add validator on events',
               why: "Policy does not allow 'destructive' operations",
               refusedOperationClass: 'destructive',
@@ -539,7 +543,7 @@ describe('db init', () => {
 
   function refusedClass(refusedOperationClass: 'widening' | 'destructive' | 'data') {
     return {
-      kind: 'policy-violation',
+      kind: 'MIGRATION.MISSING_BUT_NON_ADDITIVE',
       summary: `${refusedOperationClass} operation disallowed`,
       why: `Policy does not allow '${refusedOperationClass}' operations`,
       refusedOperationClass,

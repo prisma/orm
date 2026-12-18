@@ -1990,7 +1990,7 @@ A Postgres column type change names a type that no data type of the configured s
 
 ### MIGRATION.CONTROL_POLICY_SUPPRESSED_CALL
 
-A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. A change the plan would make falls under a namespace, table, policy or collection whose control policy does not let Prisma make it, so the plan leaves it out; the summary names the object and its effective control policy. Payload: when set, `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. A change the plan would make falls under a namespace, table, policy or collection whose control policy does not let Prisma make it, so the plan leaves it out; the summary names the object and its effective control policy. Payload: none.
 
 ### MIGRATION.COPY_EXPRESSION_COLUMN_UNKNOWN
 
@@ -2162,7 +2162,7 @@ Runner-level failure during apply (`db init`, `db update`, `db migrate`): the pl
 
 ### MIGRATION.DOCUMENTS_NOT_REWRITTEN
 
-A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a change to a collection's validator needs the documents already stored rewritten to fit, and no statement (`--rename`, `--delete`, `--convert`, `--backfill`) covers it, so the plan does not rewrite them. Write a `dataTransform` in `migration.ts`, before the validator change, that rewrites them; with `db update`, plan the change with `migration plan` instead. Payload: when set, `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a change to a collection's validator needs the documents already stored rewritten to fit, and no statement (`--rename`, `--delete`, `--convert`, `--backfill`) covers it, so the plan does not rewrite them. Write a `dataTransform` in `migration.ts`, before the validator change, that rewrites them; with `db update`, plan the change with `migration plan` instead. Payload: none.
 
 ### MIGRATION.DUPLICATE_INVARIANT_IN_EDGE
 
@@ -2323,7 +2323,7 @@ A contract-space id (e.g. via `--space` or in planner input) does not match the 
 
 ### MIGRATION.MISSING_BUT_NON_ADDITIVE
 
-A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: any other change the plan needs, such as creating or dropping a table or column, is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object.
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: any other change the plan needs, such as creating or dropping a table, a column or, on MongoDB, a collection, is refused: the operation classes the command allows do not include it, as `db init` allows only additive changes, or the planner cannot make it in place. The summary names the object.
 
 ### MIGRATION.MISSING_INVARIANTS
 
@@ -2712,7 +2712,7 @@ A reference parsed, but as the wrong kind for the argument position, e.g. a migr
 
 ### MIGRATION.REQUIRED_FIELD_NOT_FILLED
 
-A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a new required field gets no value in the documents already stored, because its type has no temporary value or a unique index covers it. Plan with `--backfill <field>` and write the value in `migration.ts`; with `db update`, which cannot take `--backfill`, plan the change with `migration plan` instead. Payload: when set, `refusedOperationClass`, `refusedStatement` and `leaveOut` (statements in the JSON form `appliedStatements` uses).
+A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a new required field gets no value in the documents already stored, because its type has no temporary value or a unique index covers it. Plan with `--backfill <field>` and write the value in `migration.ts`; with `db update`, which cannot take `--backfill`, plan the change with `migration plan` instead. Payload: none.
 
 ### MIGRATION.RLS_POLICY_INCOMPATIBLE
 
@@ -2899,7 +2899,7 @@ A ref name was used (read, resolved, or deleted via `migration ref` commands) bu
 
 ### MIGRATION.UNSUPPORTED_OPERATION
 
-A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: the change needs an operation the planner for this database does not support, for example a change MySQL cannot make in place, or a fill of a value object that a column holds in a union. The summary says what and, where there is one, the way to make the change by hand.
+A conflict in the `conflicts` of `MIGRATION.PLANNING_FAILED`, from `db init`, `db update` and `migration plan`: the change needs an operation the planner for this database does not support, for example a change MySQL cannot make in place, a change to an option MongoDB fixes when it creates a collection, or a fill of a value object that a column holds in a union. The summary says what and, where there is one, the way to make the change by hand.
 
 ## PLAN
 

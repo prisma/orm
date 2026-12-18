@@ -1,6 +1,6 @@
-import type { MigrationPlannerConflict } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import type { CollectionControl } from './mongo-control-policy';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import type { OpFactoryCall } from './op-factory-call';
 
 /**
@@ -10,7 +10,7 @@ export function suppressedCallWarning(
   call: OpFactoryCall,
   collection: string,
   control: CollectionControl,
-): MigrationPlannerConflict & { readonly meta: Record<string, string> } {
+): MongoPlannerConflict & { readonly meta: Record<string, string> } {
   const declared =
     control.declared !== undefined && control.declared !== control.policy
       ? ` but declared '${control.declared}'`

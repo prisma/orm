@@ -375,7 +375,7 @@ describe('MongoMigrationPlanner', () => {
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
       expect(result.conflicts).toHaveLength(1);
-      expect(result.conflicts[0]!.kind).toBe('policy-violation');
+      expect(result.conflicts[0]!.kind).toBe('MIGRATION.MISSING_BUT_NON_ADDITIVE');
     });
 
     it('allows additive operations with additive-only policy', () => {
@@ -1706,7 +1706,9 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result.conflicts.find((c) => c.summary.includes('immutable'))?.kind).toBe(
+        'MIGRATION.UNSUPPORTED_OPERATION',
+      );
     });
 
     it('reports conflict when adding collation to existing collection without options', () => {

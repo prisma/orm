@@ -233,7 +233,7 @@ export function createDbInitCommand(
           mode,
           migrationsDir,
           invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
-          onPlannerWarnings: run.onPlannerWarnings,
+          onPlannerWarnings: run.onPlannerWarnings(ctx.config.target.targetId),
           onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onProgress: controlProgressReporter(ctx.report),
         });

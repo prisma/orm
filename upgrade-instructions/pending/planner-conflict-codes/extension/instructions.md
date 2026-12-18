@@ -2,7 +2,7 @@
 changes:
   - id: planner-conflict-kind-is-a-code
     summary: |
-      A migration planner writes the documented dotted code of a conflict's situation as its `kind`, such as `MIGRATION.STATEMENT_REFUSED`, for warnings and refusals alike. The CLI reports each warning under that code, and stops with an internal error, naming the kind, when a warning's kind is not a dotted code. `SqlPlannerConflictKind` now lists codes in place of names, such as `MIGRATION.TYPE_MISMATCH` for `typeMismatch`.
+      A migration planner writes the documented dotted code of a conflict's situation as its `kind`, such as `MIGRATION.STATEMENT_REFUSED`, for warnings and refusals alike. The CLI reports each warning under that code, and stops with an internal error, naming the kind, when a warning's kind is not a dotted code. `SqlPlannerConflictKind` now lists codes in place of names, such as `MIGRATION.TYPE_MISMATCH` for `typeMismatch`, and a `SqlPlannerConflict`'s `kind` is typed `` `MIGRATION.${string}` ``. The CLI also stops with an internal error naming the target when a refusal's conflict has such a kind.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:

@@ -287,7 +287,8 @@ export interface SqlPlannerConflictLocation {
 }
 
 export interface SqlPlannerConflict extends MigrationPlannerConflict {
-  readonly kind: SqlPlannerConflictKind;
+  /** The documented code of the conflict's situation, one of {@link SqlPlannerConflictKind}'s. */
+  readonly kind: `MIGRATION.${string}`;
   readonly location?: SqlPlannerConflictLocation;
   readonly meta?: AnyRecord;
 }

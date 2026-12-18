@@ -3,7 +3,6 @@ import {
   describeMigrationStatement,
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type ResolvedFieldBackfillStatement,
   type ResolvedFieldConvertStatement,
 } from '@internal/framework-components/control';
@@ -23,6 +22,7 @@ import {
   unrewritableFieldNameReason,
 } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import type { PlannedRewrite } from './mongo-rewrite-refusals';
 import {
   embeddedModelReason,
@@ -32,7 +32,6 @@ import {
   originFieldOf,
   originModelOf,
 } from './mongo-statement-planning';
-
 import type { TypeChange } from './mongo-type-changes';
 import { DataTransformCall } from './op-factory-call';
 
@@ -45,7 +44,7 @@ export type StatementTransform =
       readonly call: DataTransformCall;
       readonly rewrite: PlannedRewrite;
     }
-  | { readonly kind: 'refused'; readonly conflict: MigrationPlannerConflict };
+  | { readonly kind: 'refused'; readonly conflict: MongoPlannerConflict };
 
 /** A convert or backfill statement of a field, with what the plan does for it. */
 export interface PlannedTransform {

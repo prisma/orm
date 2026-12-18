@@ -39,6 +39,7 @@ describe('a planning refusal that can be written by hand', () => {
         { verb: 'rename', text: 'Status.OLD:Status.Y' },
       ],
       resolved: [active, other, old],
+      targetId: 'postgres',
     });
 
     expect({
@@ -59,6 +60,7 @@ describe('a planning refusal that can be written by hand', () => {
       migrationPlan: { from: reference('sha256:0123'), to: reference('staging') },
       statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
       resolved: [active],
+      targetId: 'postgres',
     });
 
     expect((error.nextActions ?? []).map(({ label }) => label)).toEqual([
@@ -75,7 +77,27 @@ describe('a planning refusal that can be written by hand', () => {
         migrationPlan: { from: NOT_RECORDED, to: { kind: 'default' } },
         statements: [],
         resolved: [],
+        targetId: 'postgres',
       }).nextActions ?? [],
     ).toEqual([]);
+  });
+});
+
+describe('a planning refusal whose conflict kind is not a code', () => {
+  it('is a bug in the target, which it names', () => {
+    expect(() =>
+      planningRefusedError([{ kind: 'statementRefused', summary: 'refused' }], {
+        invocation: PROJECT,
+        migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
+        statements: [],
+        resolved: [],
+        targetId: 'mongo',
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        name: 'InvariantError',
+        message: expect.stringContaining('"statementRefused"'),
+      }),
+    );
   });
 });

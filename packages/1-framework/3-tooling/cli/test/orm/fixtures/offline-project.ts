@@ -314,7 +314,11 @@ function fakePlanner(script: FakePlannerScript): Record<string, unknown> {
         return {
           kind: 'failure',
           conflicts: [
-            { kind: 'writeByHand', summary: 'Write by hand', leaveOut: options.statements },
+            {
+              kind: 'MIGRATION.STATEMENT_REFUSED',
+              summary: 'Write by hand',
+              leaveOut: options.statements,
+            },
           ],
         };
       }

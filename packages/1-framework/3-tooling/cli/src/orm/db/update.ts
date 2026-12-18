@@ -522,7 +522,7 @@ export function createDbUpdateCommand(
             ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
-          onPlannerWarnings: run.onPlannerWarnings,
+          onPlannerWarnings: run.onPlannerWarnings(ctx.config.target.targetId),
           onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onUnreadableOrigin: ({ path, reason }) =>
             run.add({

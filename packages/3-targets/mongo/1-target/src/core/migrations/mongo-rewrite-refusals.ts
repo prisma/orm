@@ -1,6 +1,5 @@
 import type { ContractWithDomain } from '@internal/contract/types';
 import type {
-  MigrationPlannerConflict,
   ModelCoordinate,
   ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
@@ -17,6 +16,7 @@ import {
   quotedList,
   thenEmit,
 } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { renameRefused } from './mongo-storage-renames';
 
 export const SEPARATE_THE_MODELS =
@@ -95,7 +95,7 @@ export interface PlannedRewrite {
 
 interface RewriteWords {
   /** The kind of a refusal; `undefined` for a rename or a value replacement, refused as a statement or a contract change the plan cannot make. */
-  readonly conflictKind: string | undefined;
+  readonly conflictKind: MongoPlannerConflict['kind'] | undefined;
   readonly verb: string;
   /** The verb for a key a rewrite names, as in "rename value object field "Address.street" inside". */
   readonly keyVerb: string | undefined;
@@ -226,18 +226,14 @@ function action(rewrite: PlannedRewrite): string {
 }
 
 /** The refusal of `rewrite`, of its kind's conflict kind, or built as a rename refusal when its kind has none. */
-function refusalOf(
-  rewrite: PlannedRewrite,
-  summary: string,
-  why: string,
-): MigrationPlannerConflict {
+function refusalOf(rewrite: PlannedRewrite, summary: string, why: string): MongoPlannerConflict {
   const { conflictKind } = WORDS[rewrite.kind];
   return conflictKind === undefined
     ? renameRefused(rewrite.renameStatement, summary, why)
     : { kind: conflictKind, summary, why };
 }
 
-function timeSeriesRefusal(rewrite: PlannedRewrite): MigrationPlannerConflict {
+function timeSeriesRefusal(rewrite: PlannedRewrite): MongoPlannerConflict {
   const words = WORDS[rewrite.kind];
   return refusalOf(
     rewrite,
@@ -259,7 +255,7 @@ function sharedCollectionRefusal(
   contract: ContractWithDomain,
   validator: unknown,
   arrivalOf: ArrivalOf | undefined,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const words = WORDS[rewrite.kind];
   const { collection, field, model } = rewrite;
   if (model === undefined) {
@@ -317,7 +313,7 @@ export function rewriteRefusals(
   contract: ContractWithDomain,
   collection: RewriteCollection,
   arrivalOf: ArrivalOf | undefined,
-): readonly MigrationPlannerConflict[] {
+): readonly MongoPlannerConflict[] {
   const shared = sharedCollectionRefusal(rewrite, contract, collection.validator, arrivalOf);
   return [
     ...(collection.timeSeries ? [timeSeriesRefusal(rewrite)] : []),

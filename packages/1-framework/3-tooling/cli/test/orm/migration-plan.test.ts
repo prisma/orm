@@ -1324,7 +1324,11 @@ describe('migration plan', () => {
     const project = await plannableProject();
 
     const run = await harness(project, {
-      script: { conflicts: [{ kind: 'unsupportedChange', summary: 'cannot narrow this column' }] },
+      script: {
+        conflicts: [
+          { kind: 'MIGRATION.UNSUPPORTED_OPERATION', summary: 'cannot narrow this column' },
+        ],
+      },
     }).run(['migration', 'plan', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
