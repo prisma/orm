@@ -365,6 +365,16 @@ describe('the statements MySQL live tests send', () => {
           author: (author) => author.create({ email: 'b@example.com', role: 'ADMIN' }),
         });
       }, storedRows),
+      filteredCreateAndUpsert: await sends(async () => {
+        await using db = client();
+        const admins = db.orm.User.where({ role: 'ADMIN' });
+        await admins.create({ email: 'a@example.com', role: 'ADMIN' });
+        await admins.upsert({
+          create: { email: 'a@example.com', role: 'ADMIN' },
+          update: { role: 'ADMIN' },
+          conflictOn: ['email'],
+        });
+      }, storedRows),
       updateUpsertDelete: await sends(async () => {
         await using db = client();
         await db.orm.User.where({ id: 1 }).updateFirst({ role: 'ADMIN' });
