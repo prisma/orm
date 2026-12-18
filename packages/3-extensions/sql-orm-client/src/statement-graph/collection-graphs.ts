@@ -560,16 +560,10 @@ export function upsertGraph(
     owner,
   );
   const upserted = b.graph.add(upsert, { state: b.graph.stateEdgesFor(upsert) });
-  addFilterCheck(
-    b,
-    collection,
-    upserted,
-    upsertCheckColumns(collection, create, conflictColumns),
-    'upsert()',
-    owner,
-  );
+  const readKey = upsertReadKey(collection, create, conflictColumns);
+  addFilterCheck(b, collection, upserted, readKey, 'upsert()', owner);
   b.graph.setResult(
-    readBack(b, modelOf(collection), upserted, conflictColumns, {
+    readBack(b, modelOf(collection), upserted, readKey, {
       shape: shapeOf(collection),
       by: 'keys',
       owner,
@@ -586,20 +580,20 @@ function hasCallerFilter(state: CollectionState): boolean {
 }
 
 /**
- * The columns a filtered upsert's check reads its row back by: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
+ * The columns an upsert reads its row back by, for its result and for a filter's check: the row's identity, which the upsert returns, where the contract requires `db.returning`; otherwise its conflict columns, whose values the create gives. A null conflict value matches no row by `=`, so without `db.returning` a filtered upsert with one is refused.
  */
-function upsertCheckColumns(
+function upsertReadKey(
   collection: DescribeCollectionRowsOptions,
   create: Readonly<Record<string, unknown>>,
   conflictColumns: readonly string[],
 ): readonly string[] {
   const { context, state, modelName } = collection;
-  if (!hasCallerFilter(state)) {
-    return conflictColumns;
-  }
   const identity = identityColumnsOf(collection);
   if (hasContractCapability(context.contract, 'db.returning') && identity.length > 0) {
     return identity;
+  }
+  if (!hasCallerFilter(state)) {
+    return conflictColumns;
   }
   const nullColumn = conflictColumns.find((column) => (create[column] ?? null) === null);
   if (nullColumn !== undefined) {

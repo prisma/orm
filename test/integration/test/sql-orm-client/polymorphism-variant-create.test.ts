@@ -211,4 +211,41 @@ describe('integration/polymorphism-variant-create', () => {
     },
     timeouts.spinUpPpgDev,
   );
+
+  it(
+    'an upsert with includes on a null nullable unique conflict value reads back the row it wrote, filtered or not',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        await setupPolySchema(runtime);
+        await runtime.query('drop table if exists task_comments');
+        await runtime.query(
+          'create table task_comments (id serial primary key, body text not null, task_id integer)',
+        );
+        const bugs = new Collection({ runtime, context: polyContext }, 'Task', {
+          namespaceId: 'public',
+        }).variant('bug');
+        const upsert = (collection: typeof bugs, title: string) =>
+          collection
+            .select('title', 'pinnedById')
+            .include('comments', (comments) => comments.select('body'))
+            .upsert({
+              create: { title, severity: 'low', pinnedById: null },
+              update: { title },
+              conflictOn: ['pinnedById'],
+            });
+
+        expect({
+          unfiltered: await upsert(bugs, 'Plain'),
+          filtered: await upsert(
+            bugs.where((task) => task.title.eq('Scoped')),
+            'Scoped',
+          ),
+        }).toEqual({
+          unfiltered: { title: 'Plain', pinnedById: null, comments: [] },
+          filtered: { title: 'Scoped', pinnedById: null, comments: [] },
+        });
+      }, polyContext.contract);
+    },
+    timeouts.spinUpPpgDev,
+  );
 });
