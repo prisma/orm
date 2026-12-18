@@ -212,6 +212,12 @@ function allowsOnlyAdditive(ctx: StrategyContext): boolean {
   return !allowed.includes('widening') && !allowed.includes('destructive');
 }
 
+function schemaInEndTree(endTree: PostgresDatabaseSchemaNode, at: ForeignKeyAt): boolean {
+  return Object.values(endTree.namespaces).some(
+    (namespace) => namespace.schemaName === at.ddlSchemaName,
+  );
+}
+
 function tableInEndTree(endTree: PostgresDatabaseSchemaNode, at: ForeignKeyAt): boolean {
   return Object.values(endTree.namespaces).some(
     (namespace) =>
@@ -289,7 +295,7 @@ export function primaryKeyChangeStrategy(
         changeConflicts.push(
           tableInEndTree(ctx.endTree, at)
             ? removedForeignKeyRefusal(change, at)
-            : allowsOnlyAdditive(ctx)
+            : allowsOnlyAdditive(ctx) && schemaInEndTree(ctx.endTree, at)
               ? undeclaredTableRefusal(change, at)
               : undeclaredSchemaRefusal(change, at),
         );

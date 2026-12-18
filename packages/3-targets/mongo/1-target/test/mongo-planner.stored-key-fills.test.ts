@@ -377,6 +377,35 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       [],
     ]);
   });
+
+  it('refuses a --backfill in a time-series collection, carrying the statement', () => {
+    const readings = (seed: string, address: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          Reading: {
+            collection: 'readings',
+            fields: ['_id', 'at', 'place'],
+            types: { _id: OBJECT_ID, at: DATE, place: voField('Address') },
+          },
+        },
+        { readings: { timeField: 'at' } },
+        { Address: address },
+      );
+    const statement = backfillAddress('zip');
+    const result = plan({
+      from: readings('from', {}),
+      to: readings('to', { zip: STRING }),
+      schema: [schemaCollection('readings', { timeseries: true })],
+      statements: [statement],
+    });
+
+    expect(
+      result.kind === 'failure'
+        ? result.conflicts.map(({ kind, refusedStatement }) => ({ kind, refusedStatement }))
+        : result,
+    ).toEqual([{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', refusedStatement: statement }]);
+  });
 });
 
 function usersHolding(types: Record<string, FieldTypeSpec>): Readonly<Record<string, ModelSpec>> {

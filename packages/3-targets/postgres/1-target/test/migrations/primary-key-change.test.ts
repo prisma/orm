@@ -478,6 +478,44 @@ describe('a primary key change the plan cannot make', () => {
     });
   });
 
+  it('refuses, with only additive changes allowed, when the referencing table is in a live schema neither contract declares, as a schema a plan never drops', () => {
+    const live = contractOf({
+      public: { user: user({ primaryKey: ['id'] }) },
+      audit: { entry },
+    });
+    const before = contractOf({ public: { user: user({ primaryKey: ['id'] }) } });
+    const after = contractOf({ public: { user: movedUser } });
+
+    const result = createPostgresMigrationPlanner(stubLowerer).plan({
+      contract: after,
+      schema: postgresContractToSchema(live, postgresTypeComponents),
+      policy: { allowedOperationClasses: ['additive'] },
+      fromContract: before,
+      origin: null,
+      statements: [],
+      frameworkComponents: postgresTypeComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+
+    expect(
+      result.kind === 'failure'
+        ? result.conflicts.map(({ kind, summary, refusedOperationClass }) => ({
+            kind,
+            summary,
+            refusedOperationClass,
+          }))
+        : result,
+    ).toEqual([
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        summary:
+          'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
+        refusedOperationClass: undefined,
+      },
+    ]);
+  });
+
   it('drops the referencing foreign key before the key change when the end contract removes its schema', async () => {
     const before = contractOf({
       public: { user: user({ primaryKey: ['id'] }) },
