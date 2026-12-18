@@ -43,8 +43,8 @@ export function computeNextReleaseVersion(current: string): string {
 }
 
 /**
- * The dist-tag a release is published under. A release never moves `latest`: the promotion
- * workflow (`.github/workflows/promote.yml`) moves it once the products that depend on each
+ * The dist-tag a release is published under. A release never moves `latest`: a dispatch of
+ * `.github/workflows/publish.yml` with `promote-version` moves it once the products that depend on each
  * other are all released (docs/oss/releasing.md).
  */
 export const RELEASE_TAG = 'next';
@@ -104,7 +104,7 @@ export function planDispatchPublish(
 ): VersionResult {
   if (tag === 'latest') {
     throw new Error(
-      `A publish never moves the latest dist-tag. To publish release ${base}, dispatch with dist-tag=${RELEASE_TAG}; to move latest to it, run the "Promote a release to latest" workflow (docs/oss/releasing.md).`,
+      `A publish never moves the latest dist-tag. To publish release ${base}, dispatch with dist-tag=${RELEASE_TAG}; to move latest to it, dispatch this workflow with promote-version=${base} (docs/oss/releasing.md).`,
     );
   }
   if (tag !== RELEASE_TAG) return { version: base, tag, release: false };
