@@ -221,15 +221,6 @@ export function ageSignaturesOnSqlite(db: DatabaseSync): void {
   expect([app.changes, extension.changes]).toEqual([1, 1]);
 }
 
-export async function createPgvectorSchema(connectionString: string): Promise<void> {
-  await withClient(connectionString, async (client) => {
-    await client.query(
-      'CREATE TABLE "user" (id integer NOT NULL, email text NOT NULL, PRIMARY KEY (id))',
-    );
-    await client.query('CREATE EXTENSION vector');
-  });
-}
-
 export async function createPostgresTables(connectionString: string): Promise<void> {
   await withClient(connectionString, async (client) => {
     await client.query(
