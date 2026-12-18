@@ -1,12 +1,13 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash } from '@internal/contract/types';
+import sqliteDriver from '@internal/driver-sqlite/runtime';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { RawQueryAst } from '@internal/sql-relational-core/ast';
 import { planFromAst } from '@internal/sql-relational-core/plan';
-import { startActivityOn } from '@internal/sql-runtime';
+import { type SqlMiddleware, startActivityOn } from '@internal/sql-runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { createContract } from '@repo/test-utils';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // No third-party mocks needed: node:sqlite (built-in) drives the real driver.
 
@@ -29,6 +30,30 @@ declare module '@internal/framework-components/runtime' {
 }
 
 const testCall = { kind: 'sqlite-close-call', contentHash: async () => 'call' } as const;
+const postgresOnly = {
+  name: 'postgres-only',
+  familyId: 'sql',
+  targetId: 'postgres',
+} as SqlMiddleware;
+
+function driverCloseCalls() {
+  const calls = { count: 0 };
+  const createDriver = sqliteDriver.create.bind(sqliteDriver);
+  vi.spyOn(sqliteDriver, 'create').mockImplementationOnce(() => {
+    const driver = createDriver();
+    const close = driver.close.bind(driver);
+    vi.spyOn(driver, 'close').mockImplementation(() => {
+      calls.count += 1;
+      return close();
+    });
+    return driver;
+  });
+  return calls;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('sqlite close()', () => {
   it("closes through the runtime, so an activity open on the client's runtime runs its next statement and the close waits for its end", async () => {
@@ -61,6 +86,18 @@ describe('sqlite close()', () => {
 
     // Driver was cleaned up: subsequent runtime() calls throw
     expect(() => db.runtime()).toThrow('SQLite client is closed');
+  });
+
+  it('closes the driver when building the runtime failed after the driver was created', async () => {
+    const closes = driverCloseCalls();
+    const db = sqlite({ contract, path: ':memory:', middleware: [postgresOnly] });
+
+    await expect(db.connect()).rejects.toMatchObject({
+      code: 'RUNTIME.MIDDLEWARE_TARGET_MISMATCH',
+    });
+    await db.close();
+
+    expect(closes.count).toBe(1);
   });
 
   it('is idempotent: calling twice does not throw and does not double-dispose', async () => {

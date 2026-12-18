@@ -324,7 +324,9 @@ export function createMysqlClient<
     );
 
     let runtimeInstance: Runtime | undefined;
-    let runtimeDriver: { connect(binding: unknown): Promise<void> } | undefined;
+    let runtimeDriver:
+      | { connect(binding: unknown): Promise<void>; close(): Promise<void> }
+      | undefined;
     let driverConnected = false;
     let connectPromise: Promise<void> | undefined;
     let closePromise: Promise<void> | undefined;
@@ -519,11 +521,10 @@ export function createMysqlClient<
       close(): Promise<void> {
         if (closePromise) return closePromise;
         closed = true;
+        const runtimeClosing = runtimeInstance?.close();
         closePromise = (async () => {
-          if (!driverConnected) {
-            await connectPromise?.catch(() => undefined);
-          }
-          await runtimeInstance?.close();
+          await Promise.all([runtimeClosing, connectPromise?.catch(() => undefined)]);
+          await runtimeDriver?.close();
         })();
         return closePromise;
       },
